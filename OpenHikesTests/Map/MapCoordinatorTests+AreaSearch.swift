@@ -30,28 +30,14 @@
 //  whole of what its caption advises.
 //
 
-import CoreLocation
 import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
 
 extension MapCoordinatorTests {
-    private static let metersPerDegree: Double = 111_320
     /// Tens of kilometres north of the resting region.
     private static let pannedLatitude = 48.03
-
-    private static func areaRegion(
-        latitude: Double = 47.63,
-        longitude: Double = 12.86,
-        spanMeters: Double = 20_000
-    ) -> MKCoordinateRegion {
-        let degrees = spanMeters / metersPerDegree
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
 
     /// A browser that has opted in and answered once.
     ///
@@ -66,7 +52,7 @@ extension MapCoordinatorTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.areaRegion())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         while browser.requestsInFlight > 0 {
             await Task.yield()
@@ -85,7 +71,7 @@ extension MapCoordinatorTests {
     /// asserts about an enabled pill re-settles somewhere askable after the
     /// attach, for the same reason.
     private func searchThisArea(_ browser: CommunityBrowser) async {
-        browser.regionDidSettle(Self.areaRegion(latitude: Self.pannedLatitude))
+        browser.regionDidSettle(communityRegion(latitude: Self.pannedLatitude))
         #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
         while browser.requestsInFlight > 0 {
@@ -134,7 +120,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let pill = try #require(coordinator.areaSearchControl)
 
-        browser.regionDidSettle(Self.areaRegion(latitude: Self.pannedLatitude))
+        browser.regionDidSettle(communityRegion(latitude: Self.pannedLatitude))
         #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
         await settle(until: "the answer to land") { browser.requestsInFlight == 0 }
@@ -213,7 +199,7 @@ extension MapCoordinatorTests {
         transport.listingsResult = .success([])
         let held = AsyncGate()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.areaRegion())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         while browser.requestsInFlight > 0 { await Task.yield() }
         let coordinator = MapView.Coordinator()
@@ -223,7 +209,7 @@ extension MapCoordinatorTests {
         #expect(!pill.isSearching, "nothing has been asked yet")
 
         transport.beforeListingsReturn = { await held.wait() }
-        browser.regionDidSettle(Self.areaRegion(latitude: Self.pannedLatitude))
+        browser.regionDidSettle(communityRegion(latitude: Self.pannedLatitude))
         #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
 
@@ -270,11 +256,11 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let pill = try #require(coordinator.areaSearchControl)
 
-        browser.regionDidSettle(Self.areaRegion(spanMeters: 2_000_000))
+        browser.regionDidSettle(communityRegion(spanMeters: 2_000_000))
         await settle(until: "the pill to be disabled") { !pill.isEnabled }
         #expect(!pill.isHidden, "the footer explains a dimmed pill, not a missing one")
 
-        browser.regionDidSettle(Self.areaRegion(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         await settle(until: "the pill to answer again") { pill.isEnabled }
         #endif
     }

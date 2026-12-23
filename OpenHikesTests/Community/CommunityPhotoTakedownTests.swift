@@ -175,7 +175,7 @@ struct CommunityPhotoTakedownTests {
     /// been observed, so both have to read as gone.
     @Test("a partial failure made only of missing records is read as already gone")
     func partialFailureOfMissingRecords() async throws {
-        let run = try await Self.takeDown(contribution: CKError(.partialFailure, partial: [CKError(.unknownItem)]))
+        let run = try await Self.takeDown(contribution: CKError.partialFailure([0: CKError(.unknownItem)]))
 
         #expect(run.answer == .success(.complete))
         #expect(run.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
@@ -193,38 +193,13 @@ struct CommunityPhotoTakedownTests {
         ]
     )
     func partialFailureWithAnythingElse(inside codes: [CKError.Code]) async throws {
-        let run = try await Self.takeDown(
-            contribution: CKError(.partialFailure, partial: codes.map { CKError($0) })
-        )
+        let errors = Dictionary(uniqueKeysWithValues: codes.enumerated().map { ($0.offset, CKError($0.element)) })
+        let run = try await Self.takeDown(contribution: CKError.partialFailure(errors))
 
         guard case .failure(.unavailable) = run.answer else {
             Issue.record("A partial failure that is not only missing records should not be read as already gone.")
             return
         }
         #expect(run.deleted == [Self.photos.contributionID], "the submission is left alone")
-    }
-}
-
-nonisolated private extension CKError {
-    /// `CKError` has no public initializer, and a real one needs the service —
-    /// the same shape ``CommunityFailureMappingTests`` builds.
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-
-    /// A partial failure carrying `partial` under the key CloudKit files its
-    /// per-item errors on. Keyed by position, because nothing here reads the
-    /// item IDs — only the errors behind them.
-    init(_ code: Code, partial: [any Error]) {
-        let byItemID = Dictionary(
-            uniqueKeysWithValues: partial.enumerated().map { ($0.offset as AnyHashable, $0.element) }
-        )
-        self.init(
-            _nsError: NSError(
-                domain: CKErrorDomain,
-                code: code.rawValue,
-                userInfo: [CKPartialErrorsByItemIDKey: byItemID]
-            )
-        )
     }
 }

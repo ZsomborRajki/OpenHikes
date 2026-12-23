@@ -231,11 +231,3 @@ struct CommunityFailureMappingTests {
         #expect(thrown as? CommunityFailure == .unreachable)
     }
 }
-
-nonisolated private extension CKError {
-    /// The same shape ``CloudSyncOutcomeTests`` builds, for the same reason:
-    /// `CKError` has no public initializer, and a real one needs the service.
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-}

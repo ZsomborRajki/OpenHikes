@@ -202,11 +202,3 @@ struct CloudKitRepeatedPublicationTests {
         #expect(database.contains("hike-1"), "the listing still has its route")
     }
 }
-
-private extension CKError {
-    /// `CKError` has no public initializer, and a real one needs the service —
-    /// the same shape ``CommunityFailureMappingTests`` builds.
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-}

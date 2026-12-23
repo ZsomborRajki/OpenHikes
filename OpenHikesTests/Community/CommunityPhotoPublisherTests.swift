@@ -42,40 +42,12 @@ struct CommunityPhotoPublisherTests {
         authorName: "Anna"
     )
 
-    /// Attaches `count` photo rows whose pixels are on this device.
-    ///
-    /// The same helper ``CommunitySharePhotoCountTests`` uses, and for the same
-    /// reason it is a helper: a row with no file behind it and a row with one
-    /// are the two cases this whole feature has to tell apart.
-    private func addStoredPhotos(
-        _ count: Int,
-        to hike: Hike,
-        in sandbox: PhotoStoreSandbox
-    ) async {
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        for index in 0..<count {
-            let captured = Date(timeIntervalSince1970: 1_700_000_000 + Double(index) * 60)
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(
-                    data,
-                    capturedAt: captured,
-                    coordinate: CLLocationCoordinate2D(
-                        latitude: 47.6 + Double(index) / 10_000,
-                        longitude: 12.8
-                    )
-                )
-            }).value else { continue }
-            hike.photos.append(photo)
-        }
-    }
-
     @Test("the photographs and the target go up, and nothing else does")
     func draftCarriesThePhotographs() async throws {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "My walk up the gorge")
-        await addStoredPhotos(3, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(3), to: hike)
         let transport = StubCommunityTransport()
 
         let outcome = await CommunityPhotoPublisher.contribute(
@@ -110,7 +82,12 @@ struct CommunityPhotoPublisherTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        // Apart, so the first is not mistaken for the second.
+        await sandbox.add(
+            capturedAt: PhotoDiscoveryFixture.captureTimes(2),
+            to: hike,
+            at: { CLLocationCoordinate2D(latitude: 47.6 + Double($0) / 10_000, longitude: 12.8) }
+        )
         let transport = StubCommunityTransport()
 
         _ = await CommunityPhotoPublisher.contribute(
@@ -182,7 +159,7 @@ struct CommunityPhotoPublisherTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
         transport.submissionResult = .failure(.unreachable)
 
@@ -204,7 +181,7 @@ struct CommunityPhotoPublisherTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
         transport.submissionResult = .success("photo-submission-42")
 
@@ -232,7 +209,7 @@ struct CommunityPhotoPublisherTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
         transport.submissionResult = .success("photo-submission-42")
 
@@ -258,7 +235,7 @@ struct CommunityPhotoPublisherTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         hike.communityPhotoSubmissionID = "photo-submission-1"
         hike.communityPhotoContributionID = "contribution-1"
         let transport = StubCommunityTransport()
@@ -287,7 +264,7 @@ struct CommunityPhotoPublisherTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(3, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(3), to: hike)
         let excluded = try #require(hike.orderedPhotos.first)
         let transport = StubCommunityTransport()
 
@@ -315,7 +292,7 @@ struct CommunityPhotoPublisherTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
 
         _ = await CommunityPhotoPublisher.contribute(

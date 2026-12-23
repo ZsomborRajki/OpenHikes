@@ -179,11 +179,3 @@ struct CommunityHikeTakedownTests {
         #expect(both.deleted == ["listing-1", "submission-1"])
     }
 }
-
-nonisolated private extension CKError {
-    /// `CKError` has no public initializer — the shape
-    /// ``CommunityPhotoTakedownTests`` builds.
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-}

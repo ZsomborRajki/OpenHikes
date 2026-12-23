@@ -29,7 +29,6 @@
 //  only field a test can tie back to the picture it came from.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -46,31 +45,6 @@ struct CommunitySharePhotoChoiceTests {
     /// fixture cannot drift apart.
     private static func capturedAt(_ index: Int) -> Date {
         Date(timeIntervalSince1970: firstCapture + Double(index) * captureGap)
-    }
-
-    /// Attaches `count` photographs whose pixels really are on this device,
-    /// each a minute after the last so the draft can be read back by time.
-    private func addStoredPhotos(
-        _ count: Int,
-        to hike: Hike,
-        in sandbox: PhotoStoreSandbox
-    ) async -> [HikePhoto] {
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        var added: [HikePhoto] = []
-        for index in 0..<count {
-            let captured = Self.capturedAt(index)
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(
-                    data,
-                    capturedAt: captured,
-                    coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8)
-                )
-            }).value else { continue }
-            hike.photos.append(photo)
-            added.append(photo)
-        }
-        return added
     }
 
     /// Shares `hike` with `excluded` struck off, and hands back what the
@@ -97,7 +71,7 @@ struct CommunitySharePhotoChoiceTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        let photos = await addStoredPhotos(3, to: hike, in: sandbox)
+        let photos = await sandbox.add(capturedAt: (0..<3).map(Self.capturedAt), to: hike)
 
         let draft = try await share(hike, excluding: [photos[1].id], in: sandbox)
 
@@ -121,7 +95,7 @@ struct CommunitySharePhotoChoiceTests {
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
         let overCap = CommunityPublisher.maximumPhotos + 1
-        let photos = await addStoredPhotos(overCap, to: hike, in: sandbox)
+        let photos = await sandbox.add(capturedAt: (0..<overCap).map(Self.capturedAt), to: hike)
 
         let draft = try await share(hike, excluding: [photos[0].id], in: sandbox)
 
@@ -145,7 +119,7 @@ struct CommunitySharePhotoChoiceTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        let photos = await addStoredPhotos(4, to: hike, in: sandbox)
+        let photos = await sandbox.add(capturedAt: (0..<4).map(Self.capturedAt), to: hike)
         let excluded: Set<UUID> = [photos[0].id, photos[3].id]
 
         let offered = CommunityPublisher.shareablePhotos(of: hike)
@@ -169,7 +143,7 @@ struct CommunitySharePhotoChoiceTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        let photos = await addStoredPhotos(3, to: hike, in: sandbox)
+        let photos = await sandbox.add(capturedAt: (0..<3).map(Self.capturedAt), to: hike)
 
         let draft = try await share(hike, excluding: Set(photos.map(\.id)), in: sandbox)
 
@@ -187,7 +161,7 @@ struct CommunitySharePhotoChoiceTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        _ = await addStoredPhotos(3, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: (0..<3).map(Self.capturedAt), to: hike)
 
         let draft = try await share(hike, excluding: [], in: sandbox)
 
@@ -203,7 +177,7 @@ struct CommunitySharePhotoChoiceTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        let photos = await addStoredPhotos(3, to: hike, in: sandbox)
+        let photos = await sandbox.add(capturedAt: (0..<3).map(Self.capturedAt), to: hike)
 
         let offered = CommunityPublisher.shareablePhotos(of: hike)
 

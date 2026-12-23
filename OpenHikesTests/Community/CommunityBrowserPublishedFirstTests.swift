@@ -11,9 +11,7 @@
 //  which none of the other suites do.
 //
 
-import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import OpenHikesData
 import Testing
@@ -22,14 +20,6 @@ import Testing
 @MainActor
 @Suite("Community browser published hikes first")
 struct CommunityBrowserPublishedFirstTests {
-    private static func region() -> MKCoordinateRegion {
-        let degrees = 20_000 / 111_320.0
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     private static let outline = [
         RouteCoordinate(latitude: 47.63, longitude: 12.86),
         RouteCoordinate(latitude: 47.64, longitude: 12.87),
@@ -53,7 +43,7 @@ struct CommunityBrowserPublishedFirstTests {
         transport.curatedHalf = (rows: [Self.trail], gate: gate)
         transport.outlinesResult = .success(["published": Self.outline, "trail": Self.outline])
         let browser = CommunityBrowser(transport: transport, blockList: blockList)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleDelegateHop(until: "the published half to be drawn") {
             !browser.nearbyListings.isEmpty
@@ -148,7 +138,7 @@ struct CommunityBrowserPublishedFirstTests {
         transport.curatedHalf = (rows: [Self.trail], gate: gate)
         transport.outlinesResult = .failure(.unreachable)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         // The nearby request is held at the gate, so one in flight is it.
         await settleDelegateHop(until: "the published half's failed line request to finish") {

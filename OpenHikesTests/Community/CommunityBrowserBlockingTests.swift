@@ -5,7 +5,6 @@
 
 import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import Testing
 
@@ -18,18 +17,6 @@ import Testing
 @MainActor
 @Suite("Community browser blocking")
 struct CommunityBrowserBlockingTests {
-    private static func region(
-        latitude: Double = 47.63,
-        longitude: Double = 12.86,
-        spanMeters: Double = 20_000
-    ) -> MKCoordinateRegion {
-        let degrees = spanMeters / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     /// The two lists answer different questions and are kept apart on purpose,
     /// so the one thing they must not disagree about is who is hidden.
     @Test("a blocked author is gone from both result sets")
@@ -41,7 +28,7 @@ struct CommunityBrowserBlockingTests {
             .stub(id: "somebody-else", authorID: "author-2"),
         ])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
         await settleRequests(of: browser)
@@ -59,7 +46,7 @@ struct CommunityBrowserBlockingTests {
         let listing = CommunityListing.stub(id: "theirs", authorID: "author-1")
         transport.listingsResult = .success([listing])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
         await settleRequests(of: browser)
@@ -100,7 +87,7 @@ struct CommunityBrowserBlockingTests {
         let blocks = CommunityBlockList.scratch()
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         let requestsBefore = browser.issuedRequests
@@ -119,7 +106,7 @@ struct CommunityBrowserBlockingTests {
         let blocks = CommunityBlockList.scratch()
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         blocks.block(.stub(authorID: "author-1"))
@@ -141,7 +128,7 @@ struct CommunityBrowserBlockingTests {
         blocks.block(.stub(authorID: "author-1"))
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 
@@ -158,7 +145,7 @@ struct CommunityBrowserBlockingTests {
         let blocks = CommunityBlockList.scratch()
         blocks.block(.stub(authorID: "author-1"))
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
         await settleRequests(of: browser)
@@ -176,7 +163,7 @@ struct CommunityBrowserBlockingTests {
         let blocks = CommunityBlockList.scratch()
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 
@@ -204,7 +191,7 @@ struct CommunityBrowserBlockingTests {
             .stub(id: "somebody-else", authorID: "author-2"),
         ])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 
@@ -226,11 +213,11 @@ struct CommunityBrowserBlockingTests {
         let blocks = CommunityBlockList.scratch()
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
 
         transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
         blocks.block(.stub(authorID: "author-1"))
@@ -251,12 +238,12 @@ struct CommunityBrowserBlockingTests {
         let blocks = CommunityBlockList.scratch()
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         let askedBefore = browser.issuedRequests
 
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()

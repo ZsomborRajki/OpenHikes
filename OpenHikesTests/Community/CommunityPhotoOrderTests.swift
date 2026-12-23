@@ -74,23 +74,15 @@ struct CommunityPhotoOrderTests {
         return selected.map(\.id)
     }
 
-    /// Attaches a photograph whose pixels really are on this device for each
-    /// minute, anchored or not, so a draft can carry it.
-    private func addStoredPhotos(
-        _ minutes: [(minute: Int, anchored: Bool)],
-        to hike: Hike,
-        in sandbox: PhotoStoreSandbox
-    ) async {
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        for entry in minutes {
-            let captured = Self.capturedAt(entry.minute)
-            let coordinate = entry.anchored ? Self.trailSpot : nil
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(data, capturedAt: captured, coordinate: coordinate)
-            }).value else { continue }
-            hike.photos.append(photo)
-        }
+    /// Attaches two photographs on the trail and two off it, out of the order
+    /// they were taken in, so a draft can carry them.
+    private func addPhotosOutOfOrder(to hike: Hike, in sandbox: PhotoStoreSandbox) async {
+        let minutes: [(minute: Int, anchored: Bool)] = [(3, true), (0, false), (2, false), (1, true)]
+        await sandbox.add(
+            capturedAt: minutes.map { Self.capturedAt($0.minute) },
+            to: hike,
+            at: { minutes[$0].anchored ? Self.trailSpot : nil }
+        )
     }
 
     @Test("anchored photographs come first, each half in the order it was taken")
@@ -206,11 +198,7 @@ struct CommunityPhotoOrderTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(
-            [(3, true), (0, false), (2, false), (1, true)],
-            to: hike,
-            in: sandbox
-        )
+        await addPhotosOutOfOrder(to: hike, in: sandbox)
         let transport = StubCommunityTransport()
 
         let outcome = await CommunityPublisher.share(
@@ -230,11 +218,7 @@ struct CommunityPhotoOrderTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(
-            [(3, true), (0, false), (2, false), (1, true)],
-            to: hike,
-            in: sandbox
-        )
+        await addPhotosOutOfOrder(to: hike, in: sandbox)
         let transport = StubCommunityTransport()
 
         let outcome = await CommunityPhotoPublisher.contribute(

@@ -21,7 +21,6 @@
 
 import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import Testing
 
@@ -29,14 +28,6 @@ import Testing
 @Suite("Community browser photo pins")
 struct CommunityBrowserPhotoPinsTests {
     private static let hikeDate = Date(timeIntervalSince1970: 1_700_000_000)
-
-    private static func region() -> MKCoordinateRegion {
-        let degrees = 20_000.0 / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
 
     private static func photos(_ count: Int, from: Int = 0) -> [CommunityPreviewPhoto] {
         (from..<(from + count)).map { index in
@@ -68,7 +59,7 @@ struct CommunityBrowserPhotoPinsTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         return browser

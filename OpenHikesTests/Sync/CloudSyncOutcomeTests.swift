@@ -85,7 +85,7 @@ struct CloudSyncOutcomeTests {
     @Test("a partial failure is judged by what is inside it, not by its wrapper")
     func partialFailureFollowsItsContents() {
         let inner = CKError(.zoneNotFound)
-        #expect(CloudSyncOutcome.isTransient(CKError(.partialFailure, partial: [inner])))
+        #expect(CloudSyncOutcome.isTransient(CKError.partialFailure([0: inner])))
     }
 
     /// The other direction, so the unwrapping cannot be written as "a partial
@@ -93,22 +93,22 @@ struct CloudSyncOutcomeTests {
     @Test("a partial failure wrapping something actionable is still reported")
     func partialFailureWithAnActionableErrorIsReported() {
         let inner = CKError(.quotaExceeded)
-        #expect(!CloudSyncOutcome.isTransient(CKError(.partialFailure, partial: [inner])))
+        #expect(!CloudSyncOutcome.isTransient(CKError.partialFailure([0: inner])))
     }
 
     /// One item the user has to act on is enough. A pass that half-recovers
     /// has still left something standing.
     @Test("a partial failure is only self-healing if every item in it is")
     func partialFailureNeedsEveryItemToBeSelfHealing() {
-        let errors: [any Error] = [CKError(.zoneBusy), CKError(.notAuthenticated)]
-        #expect(!CloudSyncOutcome.isTransient(CKError(.partialFailure, partial: errors)))
+        let errors = [0: CKError(.zoneBusy), 1: CKError(.notAuthenticated)]
+        #expect(!CloudSyncOutcome.isTransient(CKError.partialFailure(errors)))
     }
 
     /// A partial failure carrying no items says nothing about being retried,
     /// so it is reported for the same reason an unknown error is.
     @Test("a partial failure with nothing inside it is reported")
     func emptyPartialFailureIsReported() {
-        #expect(!CloudSyncOutcome.isTransient(CKError(.partialFailure, partial: [])))
+        #expect(!CloudSyncOutcome.isTransient(CKError.partialFailure([:])))
     }
 
     /// A full account is said in the hiker's words, with the way out, rather
@@ -126,8 +126,8 @@ struct CloudSyncOutcomeTests {
     /// only `Partial Failure`, which is what the row used to show.
     @Test("a full account inside a partial failure is still named as one")
     func fullAccountInsidePartialFailureIsNamed() {
-        let errors: [any Error] = [CKError(.batchRequestFailed), CKError(.quotaExceeded)]
-        let error = CKError(.partialFailure, partial: errors)
+        let errors = [0: CKError(.batchRequestFailed), 1: CKError(.quotaExceeded)]
+        let error = CKError.partialFailure(errors)
         #expect(CloudSyncOutcome.isStorageFull(error))
         #expect(CloudSyncOutcome.reason(for: error) != error.localizedDescription)
     }
@@ -145,7 +145,7 @@ struct CloudSyncOutcomeTests {
     )
     func otherFailuresKeepTheirDescription(code: CKError.Code) {
         let error = code == .partialFailure
-            ? CKError(code, partial: [CKError(.notAuthenticated)])
+            ? CKError.partialFailure([0: CKError(.notAuthenticated)])
             : CKError(code)
         #expect(!CloudSyncOutcome.isStorageFull(error))
         #expect(CloudSyncOutcome.reason(for: error) == error.localizedDescription)
@@ -190,28 +190,6 @@ struct CloudSyncOutcomeTests {
         #expect(
             CloudSyncOutcome(type: .setup, hasEnded: true, error: CKError(.networkUnavailable))
                 == .transientFailure(CKError(.networkUnavailable).localizedDescription)
-        )
-    }
-}
-
-private extension CKError {
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-
-    /// A partial failure carrying `partial` under the key CloudKit files its
-    /// per-item errors on. Keyed by position, because nothing here reads the
-    /// item IDs — only the errors behind them.
-    init(_ code: Code, partial: [any Error]) {
-        let byItemID = Dictionary(
-            uniqueKeysWithValues: partial.enumerated().map { ($0.offset as AnyHashable, $0.element) }
-        )
-        self.init(
-            _nsError: NSError(
-                domain: CKErrorDomain,
-                code: code.rawValue,
-                userInfo: [CKPartialErrorsByItemIDKey: byItemID]
-            )
         )
     }
 }

@@ -60,11 +60,3 @@ struct CloudKitReviewQueueCancellationTests {
         #expect(database.requests == [.query(recordType: CommunitySchema.noticeType, resultsLimit: 50)])
     }
 }
-
-private extension CKError {
-    /// `CKError` has no public initializer, and a real one needs the service —
-    /// the same shape ``CommunityFailureMappingTests`` builds.
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-}

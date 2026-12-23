@@ -33,10 +33,10 @@ import UIKit
 
 extension MapCoordinatorTests {
     private enum Area {
+        /// The middle of ``communityRegion(latitude:longitude:spanMeters:)``,
+        /// which these tests search.
         static let latitude: Double = 47.63
         static let longitude: Double = 12.86
-        static let spanMeters: Double = 20_000
-        static let metersPerDegree: Double = 111_320
         /// How far south of the searched centre a drawn line starts, and how
         /// far each of its points steps north — so the whole of it crosses the
         /// middle of the region the browser settles on.
@@ -47,14 +47,6 @@ extension MapCoordinatorTests {
         /// whole of a drawn line to be inside it — see
         /// `aPreviewFramesARouteThatWasAlreadyVisible`.
         static let wideningFactor = 4.0
-    }
-
-    private static func communityRegion() -> MKCoordinateRegion {
-        let degrees = Area.spanMeters / Area.metersPerDegree
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: Area.latitude, longitude: Area.longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
     }
 
     /// A line across the middle of the searched area, so it is on screen at
@@ -78,7 +70,7 @@ extension MapCoordinatorTests {
         transport.listingsResult = .success(listings)
         transport.outlinesResult = .success(outlines)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.communityRegion())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         while browser.requestsInFlight > 0 {
             await Task.yield()
@@ -292,7 +284,7 @@ extension MapCoordinatorTests {
         await settle(until: "the line to reach the map") {
             !coordinator.communityRoutes.isEmpty
         }
-        var wide = Self.communityRegion()
+        var wide = communityRegion()
         wide.span.latitudeDelta *= Area.wideningFactor
         wide.span.longitudeDelta *= Area.wideningFactor
         map.setRegion(wide, animated: false)
@@ -459,7 +451,7 @@ extension MapCoordinatorTests {
         }
         // The map has to be looking at the line for a screen point to mean
         // anything, and nothing has moved the camera here.
-        map.setRegion(Self.communityRegion(), animated: false)
+        map.setRegion(communityRegion(), animated: false)
         let onTheLine = map.convert(
             CLLocationCoordinate2D(latitude: Area.latitude, longitude: Area.longitude),
             toPointTo: map
@@ -483,11 +475,11 @@ extension MapCoordinatorTests {
         await settle(until: "the line to reach the map") {
             !coordinator.communityRoutes.isEmpty
         }
-        map.setRegion(Self.communityRegion(), animated: false)
+        map.setRegion(communityRegion(), animated: false)
         let wellAway = map.convert(
             CLLocationCoordinate2D(
                 latitude: Area.latitude,
-                longitude: Area.longitude + Area.spanMeters / Area.metersPerDegree
+                longitude: Area.longitude + communityRegion().span.longitudeDelta
             ),
             toPointTo: map
         )

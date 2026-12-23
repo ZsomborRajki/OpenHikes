@@ -38,6 +38,10 @@ nonisolated enum PhotoDiscoveryFixture {
     static let epochSeconds: TimeInterval = 1_750_000_000
     static let epoch = Date(timeIntervalSince1970: epochSeconds)
 
+    /// Where a photograph stands when its test asks nothing of the place.
+    static let spot = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8) // swiftlint:disable:this no_magic_numbers
+    private static let firstCaptureSeconds: TimeInterval = 1_700_000_000
+
     private static let sampleSide = 8
     /// Degrees: a tenth of a millimetre, far under a fixture's step.
     private static let pinTolerance = 1e-9
@@ -133,6 +137,14 @@ nonisolated enum PhotoDiscoveryFixture {
             createdAt: date(atStep: step),
             coordinate: coordinate
         )
+    }
+
+    /// `count` moments a minute apart, the first of them `offset` seconds after
+    /// a fixed one.
+    static func captureTimes(_ count: Int, after offset: TimeInterval = 0) -> [Date] {
+        (0..<count).map { index in
+            Date(timeIntervalSince1970: firstCaptureSeconds + offset + Double(index) * stepSeconds)
+        }
     }
 
     /// The route point `step` along, as the camera would have recorded it.
@@ -342,6 +354,28 @@ nonisolated final class PhotoStoreSandbox: Sendable {
     }
 
     deinit { try? FileManager.default.removeItem(at: root) }
+
+    /// Attaches a photograph for each capture time, its picture in this store,
+    /// and returns those that were kept.
+    @MainActor
+    @discardableResult func add(
+        capturedAt times: [Date],
+        to hike: Hike,
+        at coordinate: (Int) -> CLLocationCoordinate2D? = { _ in PhotoDiscoveryFixture.spot },
+        origin: HikePhoto.Origin = .own
+    ) async -> [HikePhoto] {
+        let data = PhotoDiscoveryFixture.sampleImageData()
+        var added: [HikePhoto] = []
+        for (index, captured) in times.enumerated() {
+            let spot = coordinate(index)
+            guard let photo = await Task.detached(priority: .userInitiated, operation: { [store] in
+                store.store(data, capturedAt: captured, coordinate: spot, origin: origin)
+            }).value else { continue }
+            hike.photos.append(photo)
+            added.append(photo)
+        }
+        return added
+    }
 }
 
 /// How many photographs a sandbox held on disk each time a photo import read

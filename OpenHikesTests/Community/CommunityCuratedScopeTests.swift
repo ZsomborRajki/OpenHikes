@@ -23,9 +23,7 @@
 //  trails tab without the trails.
 //
 
-import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import Testing
 
@@ -34,25 +32,13 @@ import Testing
 @MainActor
 @Suite("Community curated scope")
 struct CommunityCuratedScopeTests {
-    private static func region(
-        latitude: Double = 47.63,
-        longitude: Double = 12.86,
-        spanMeters: Double = 20_000
-    ) -> MKCoordinateRegion {
-        let degrees = spanMeters / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     /// A browser that has opted in and answered once.
     private func browsing(
         _ transport: StubCommunityTransport,
         blocks: CommunityBlockList = .scratch()
     ) async -> CommunityBrowser {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         return browser
@@ -80,7 +66,7 @@ extension CommunityCuratedScopeTests {
         let transport = StubCommunityTransport()
         let browser = await browsing(transport)
 
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         browser.searchVisibleArea()
         await settleRequests(of: browser)
 
@@ -382,7 +368,7 @@ extension CommunityCuratedScopeTests {
         let transport = StubCommunityTransport()
         let (browser, askedBefore) = await searchedThenLeftAndReturned(transport)
 
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         browser.startBrowsing()
         await settleRequests(of: browser)
 

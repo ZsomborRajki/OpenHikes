@@ -24,23 +24,6 @@ import SwiftUI
 import Testing
 
 extension MapCoordinatorTests {
-    /// A region over the Thumsee, wide enough to be a real question and well
-    /// inside the policy's zoom ceiling.
-    private enum Area {
-        static let latitude: Double = 47.63
-        static let longitude: Double = 12.86
-        static let spanMeters: Double = 20_000
-        static let metersPerDegree: Double = 111_320
-    }
-
-    private static func region(latitude: Double = Area.latitude) -> MKCoordinateRegion {
-        let degrees = Area.spanMeters / Area.metersPerDegree
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: Area.longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     /// A browser holding two published hikes, without anything having to
     /// happen on a network.
     private func loadedBrowser(
@@ -49,7 +32,7 @@ extension MapCoordinatorTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success(listings)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         while browser.requestsInFlight > 0 {
             await Task.yield()

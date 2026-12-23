@@ -28,7 +28,6 @@
 //  the wire is the claim worth making, and it is made against a real draft.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -43,40 +42,8 @@ struct CommunityImportedPhotoGuardTests {
         title: "Almbachklamm",
         authorName: "Anna"
     )
-
-    /// Attaches `count` photo rows whose pixels are really on this device,
-    /// stamped with `listingID` when they are meant to be somebody else's.
-    @discardableResult private func addStoredPhotos(
-        _ count: Int,
-        to hike: Hike,
-        in sandbox: PhotoStoreSandbox,
-        importedFrom listingID: String? = nil,
-        firstCaptureOffset: Double = 0
-    ) async -> [HikePhoto] {
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        var added: [HikePhoto] = []
-        for index in 0..<count {
-            let captured = Date(
-                timeIntervalSince1970: 1_700_000_000 + firstCaptureOffset + Double(index) * 60
-            )
-            let origin = HikePhoto.Origin(importedFromListingID: listingID)
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(
-                    data,
-                    capturedAt: captured,
-                    coordinate: CLLocationCoordinate2D(
-                        latitude: 47.6 + Double(index) / 10_000,
-                        longitude: 12.8
-                    ),
-                    origin: origin
-                )
-            }).value else { continue }
-            hike.photos.append(photo)
-            added.append(photo)
-        }
-        return added
-    }
+    /// Whose photographs a hike saved from that listing carries.
+    private static let imported = HikePhoto.Origin(importedFromListingID: "listing-1")
 
     /// The case the whole file is about: a hike saved from the community,
     /// never walked with a camera, offering its author's own pictures back to
@@ -86,7 +53,7 @@ struct CommunityImportedPhotoGuardTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(3, to: hike, in: sandbox, importedFrom: "listing-1")
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(3), to: hike, origin: Self.imported)
         let transport = StubCommunityTransport()
 
         let outcome = await CommunityPhotoPublisher.contribute(
@@ -112,13 +79,8 @@ struct CommunityImportedPhotoGuardTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox, importedFrom: "listing-1")
-        let mine = await addStoredPhotos(
-            3,
-            to: hike,
-            in: sandbox,
-            firstCaptureOffset: 10_000
-        )
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike, origin: Self.imported)
+        let mine = await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(3, after: 10_000), to: hike)
         let transport = StubCommunityTransport()
 
         let outcome = await CommunityPhotoPublisher.contribute(
@@ -145,8 +107,8 @@ struct CommunityImportedPhotoGuardTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox, importedFrom: "listing-1")
-        await addStoredPhotos(1, to: hike, in: sandbox, firstCaptureOffset: 10_000)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike, origin: Self.imported)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(1, after: 10_000), to: hike)
 
         #expect(hike.photos.count == 3)
         #expect(CommunityPublisher.ownPhotos(of: hike).count == 1)
@@ -164,7 +126,7 @@ struct CommunityImportedPhotoGuardTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(1, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(1), to: hike)
         hike.photos.append(HikePhoto(isPlaceOnly: true))
 
         #expect(hike.photos.count == 2)

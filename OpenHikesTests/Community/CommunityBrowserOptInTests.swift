@@ -3,7 +3,6 @@
 //  OpenHikesTests
 //
 
-import CoreLocation
 import Foundation
 import MapKit
 @testable import OpenHikes
@@ -21,18 +20,6 @@ import Testing
 @MainActor
 @Suite("Community browser opt-in")
 struct CommunityBrowserOptInTests {
-    private static func region(
-        latitude: Double = 47.63,
-        longitude: Double = 12.86,
-        spanMeters: Double = 20_000
-    ) -> MKCoordinateRegion {
-        let degrees = spanMeters / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     /// The one request nobody confirms twice: the tap that opts in is itself
     /// the confirmation.
     @Test("opting in asks about where the map already is")
@@ -40,7 +27,7 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([.stub()])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 
@@ -60,7 +47,7 @@ struct CommunityBrowserOptInTests {
         browser.startBrowsing()
         #expect(browser.state == .loading)
 
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
@@ -74,10 +61,10 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.startBrowsing()
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
@@ -98,7 +85,7 @@ struct CommunityBrowserOptInTests {
         browser.startBrowsing()
         #expect(browser.state == .loading)
 
-        browser.regionDidSettle(Self.region(spanMeters: 2_000_000))
+        browser.regionDidSettle(communityRegion(spanMeters: 2_000_000))
         await settleRequests(of: browser)
 
         #expect(browser.isTooFarOut)
@@ -114,10 +101,10 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.startBrowsing()
-        browser.regionDidSettle(Self.region(spanMeters: 2_000_000))
+        browser.regionDidSettle(communityRegion(spanMeters: 2_000_000))
         await settleRequests(of: browser)
 
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
@@ -128,7 +115,7 @@ struct CommunityBrowserOptInTests {
     // MARK: - Opened over a map that is already too wide
 
     /// A region past the ceiling, where the tab says *Zoom in to look here*.
-    private static var tooWide: MKCoordinateRegion { region(spanMeters: 2_000_000) }
+    private static var tooWide: MKCoordinateRegion { communityRegion(spanMeters: 2_000_000) }
 
     /// A browser whose tab was opened over ``tooWide``, with nothing asked.
     private static func openedZoomedOut(over transport: StubCommunityTransport) -> CommunityBrowser {
@@ -147,7 +134,7 @@ struct CommunityBrowserOptInTests {
         #expect(browser.isTooFarOut)
         #expect(browser.state == .loaded)
 
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         #expect(!browser.isTooFarOut)
         #expect(browser.state == .loading)
         await settleRequests(of: browser)
@@ -163,12 +150,12 @@ struct CommunityBrowserOptInTests {
     func secondZoomAsksNothing() async {
         let transport = StubCommunityTransport()
         let browser = Self.openedZoomedOut(over: transport)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.searchVisibleArea()
         await settleRequests(of: browser)
 
         browser.regionDidSettle(Self.tooWide)
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
@@ -179,11 +166,11 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .failure(CommunityFailure.unreachable)
         let browser = Self.openedZoomedOut(over: transport)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
         browser.regionDidSettle(Self.tooWide)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
@@ -195,7 +182,7 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         let browser = Self.openedZoomedOut(over: transport)
         browser.stopBrowsing()
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.isEmpty)
@@ -210,7 +197,7 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success(rows == 0 ? [] : [.stub()])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 
@@ -219,7 +206,7 @@ struct CommunityBrowserOptInTests {
         browser.startBrowsing()
         #expect(browser.isTooFarOut)
         #expect(browser.nearbyListings.count == rows)
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
@@ -236,7 +223,7 @@ struct CommunityBrowserOptInTests {
         await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.isEmpty)
 
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)

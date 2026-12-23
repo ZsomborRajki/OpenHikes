@@ -325,38 +325,18 @@ struct PhotoDiscoveryControllerTests {
     /// never read, and nothing the sheet draws is written after the cancel.
     @Test("dismissing the sheet mid-import stops it and leaves its state alone")
     func dismissedSheetCancelsTheImport() async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let controller = PhotoDiscoveryController(reader: library)
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        await controller.search(in: hike)
-
-        let importing = Task { @MainActor in
-            await controller.runImport(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
-        }
+        let held = try await HeldPhotoImport()
         // What closing the sheet does.
-        controller.cancelImport()
-        gate.open()
-        _ = await importing.value
+        held.controller.cancelImport()
+        await held.finish()
 
         #expect(
-            library.calls.withLock(\.dataReads) == 1,
+            held.library.calls.withLock(\.dataReads) == 1,
             "the second asset is never read"
         )
-        #expect(!controller.importFailed, "an abandoned import is not a failed one")
+        #expect(!held.controller.importFailed, "an abandoned import is not a failed one")
         #expect(
-            controller.matches.map(\.id) == ["a", "b"],
+            held.controller.matches.map(\.id) == ["a", "b"],
             "and the grid is left as it was, for the search a reopen will run"
         )
     }
@@ -366,34 +346,14 @@ struct PhotoDiscoveryControllerTests {
     /// not a request to give it back.
     @Test("a cancelled import keeps what already landed")
     func cancelledImportKeepsWhatLanded() async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let controller = PhotoDiscoveryController(reader: library)
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        await controller.search(in: hike)
+        let held = try await HeldPhotoImport()
+        held.controller.cancelImport()
+        await held.finish()
 
-        let importing = Task { @MainActor in
-            await controller.runImport(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
-        }
-        controller.cancelImport()
-        gate.open()
-        _ = await importing.value
-
-        #expect(hike.photos.map(\.assetLocalIdentifier) == ["a"])
+        #expect(held.hike.photos.map(\.assetLocalIdentifier) == ["a"])
         // And a search run when the sheet is reopened offers only what was
         // left, because the one that landed is now claimed by the hike.
-        await controller.search(in: hike)
-        #expect(controller.matches.map(\.id) == ["b"])
+        await held.controller.search(in: held.hike)
+        #expect(held.controller.matches.map(\.id) == ["b"])
     }
 }
