@@ -205,9 +205,10 @@ nonisolated final class WalkUITests: XCTestCase {
         // ``awaitHikeRow`` matches on the title the label *begins* with, and
         // the walk badge is appended to it — so the badge is waited out
         // rather than read once, which a redraw could still be catching up on.
-        let badgeGone = NSPredicate(format: "NOT (label CONTAINS 'Active')")
-        let ended = expectation(for: badgeGone, evaluatedWith: walked)
-        wait(for: [ended], timeout: UITestTimeout.existence)
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.existence) { walked.exists && !walked.label.contains("Active") },
+            "a walk the recording ended should leave no badge on the hike's row"
+        )
     }
 
     /// The switch owns the chart and auto-start; the walk controls own phase.

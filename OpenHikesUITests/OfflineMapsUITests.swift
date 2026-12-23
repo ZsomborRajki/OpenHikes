@@ -48,7 +48,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         XCTAssertTrue(app.switches.matching(identifier: "offline-maps-elevation-data").firstMatch.exists)
         keepScreenshot("2 Offline Maps at the sheet's middle, over the map", of: app)
 
-        raiseSheet(in: app)
+        dragSheet(to: .full, in: app)
         XCTAssertTrue(sectionHeader("G", in: app).exists, "by name, each country is under its letter")
         keepScreenshot("3 the whole list by name, with its letters down the edge", of: app)
 
@@ -122,7 +122,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         let app = launchApp(arguments: OfflineMapsFixture.seededArguments)
         openOfflineMaps(in: app)
         XCTAssertTrue(element("offline-country-AT", in: app).waitForExistence(timeout: UITestTimeout.navigation))
-        raiseSheet(in: app)
+        dragSheet(to: .full, in: app)
 
         choose("Largest", in: app)
         XCTAssertTrue(sectionHeader("All Countries", in: app).waitForExistence(timeout: UITestTimeout.navigation))
@@ -143,7 +143,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         answerLaunchPrompt(in: app)
 
         openOfflineMapsWithAPosition(in: app)
-        raiseSheet(in: app)
+        dragSheet(to: .full, in: app)
         XCTAssertTrue(sectionHeader("Nearby", in: app).exists, "nearest first, the areas within reach have a heading")
         assertListed("DE", above: "AT", in: app, "the Thumsee trailhead is in Germany, a few kilometres from Austria")
         keepScreenshot("10 nearest the Thumsee trailhead: Germany, then Austria", of: app)
@@ -200,7 +200,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         openOfflineMaps(in: app)
         let slovenia = element("offline-country-SI", in: app)
         XCTAssertTrue(slovenia.waitForExistence(timeout: UITestTimeout.navigation), "the seeded list should load")
-        raiseSheet(in: app)
+        dragSheet(to: .full, in: app)
         let whole = slovenia.label
         expectLabel(slovenia, contains: "Downloaded", "the seeded country is on the device")
         let remove = element("offline-country-SI-remove", in: app)
@@ -304,21 +304,6 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
 // MARK: - Steps
 
 private extension OfflineMapsUITests {
-    /// Drags the sheet to its full height, where the list has room for its
-    /// letters, and waits for it to settle there.
-    @MainActor
-    func raiseSheet(in app: XCUIApplication) {
-        let grabber = app.buttons["Sheet Grabber"]
-        XCTAssertTrue(grabber.waitForExistence(timeout: UITestTimeout.navigation), "the sheet offers a grabber")
-        grabber.coordinate(withNormalizedOffset: Self.middle)
-            .press(forDuration: Self.dragPress, thenDragTo: app.coordinate(withNormalizedOffset: Self.screenTop))
-        let sheet = element("map-sheet", in: app)
-        XCTAssertTrue(
-            waitUntil { sheet.exists && sheet.frame.minY < app.frame.height * Self.raisedSheetFraction },
-            "the sheet should come to rest at its full height"
-        )
-    }
-
     /// Opens the list, and again until it has the hiker's position: the list
     /// reads it once as it comes up, and the first fix can land after that.
     @MainActor
@@ -380,13 +365,9 @@ private extension OfflineMapsUITests {
         if cancel.exists {
             cancel.tap()
         } else {
-            app.coordinate(withNormalizedOffset: Self.screenTop).tap()
+            app.coordinate(withNormalizedOffset: Self.aboveTheDialog).tap()
         }
     }
 
-    static let middle = CGVector(dx: 0.5, dy: 0.5)
-    static let screenTop = CGVector(dx: 0.5, dy: 0.08)
-    static let dragPress: TimeInterval = 0.1
-    /// Above this share of the screen's height, the sheet is at its full one.
-    static let raisedSheetFraction: CGFloat = 0.2
+    static let aboveTheDialog = CGVector(dx: 0.5, dy: 0.08)
 }

@@ -5,10 +5,9 @@
 //  The hiker's own gallery in landscape: where its pages come to rest, and
 //  that *Show on map* leaves the map in view beside the panel.
 //
-//  Split out of `OrientationUITests` for the reason `PhotoUITests+SheetHeight`
-//  was — an `extension` keeps these methods members of the class, so
-//  `--suite OrientationUITests` still selects them, rather than a second class
-//  `single_test_class` forbids.
+//  Split out of `OrientationUITests` as an `extension`, which keeps these
+//  methods members of the class, so `--suite OrientationUITests` still selects
+//  them, rather than a second class `single_test_class` forbids.
 //
 
 import XCTest

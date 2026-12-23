@@ -37,26 +37,14 @@ nonisolated final class PhotoUITests: XCTestCase {
         // A map control can exist in the accessibility tree while the
         // half-height sheet covers it. Move the sheet out of the way before
         // aiming at the pill; an existence-only tap can land on the chart.
-        let grabber = app.buttons["Sheet Grabber"]
-        XCTAssertTrue(grabber.waitForExistence(timeout: UITestTimeout.navigation))
-        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(
-                forDuration: 0.1,
-                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
-            )
-        XCTAssertTrue(waitForCollapsedSheet(in: app))
+        dragSheet(to: .compact, in: app)
 
         let library = element("map-photo-library-button", in: app)
-        let reachable = NSPredicate { _, _ in
-            self.isReachable(library, in: app)
-                && library.frame.maxY < self.element("map-sheet", in: app).frame.minY
-        }
-        XCTAssertEqual(
-            XCTWaiter.wait(
-                for: [expectation(for: reachable, evaluatedWith: library)],
-                timeout: UITestTimeout.navigation
-            ),
-            .completed,
+        XCTAssertTrue(
+            waitUntil {
+                isReachable(library, in: app)
+                    && library.frame.maxY < element("map-sheet", in: app).frame.minY
+            },
             "the library button must be reachable above the sheet before it is tapped"
         )
         library.tap()
@@ -108,9 +96,10 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
 
         popScreen(in: app)
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: camera)
-        waitForExpectations(timeout: UITestTimeout.existence)
+        XCTAssertTrue(
+            camera.waitForNonExistence(timeout: UITestTimeout.existence),
+            "leaving the hike should take the pill with it"
+        )
         XCTAssertFalse(
             element("map-photo-library-button", in: app).exists,
             "the library button goes with the camera one"
@@ -171,9 +160,10 @@ nonisolated final class PhotoUITests: XCTestCase {
 
         element("photo-delete-button", in: app).tap()
         confirmDestructive("Delete Photo", in: app, failureMessage: Self.shouldAsk)
-        let closed = NSPredicate(format: "exists == false")
-        expectation(for: closed, evaluatedWith: viewer)
-        waitForExpectations(timeout: UITestTimeout.existence)
+        XCTAssertTrue(
+            viewer.waitForNonExistence(timeout: UITestTimeout.existence),
+            "deleting the last photo should close the viewer"
+        )
         XCTAssertTrue(
             app.navigationBars[UITestFixture.importedHikeTitle]
                 .waitForExistence(timeout: UITestTimeout.navigation),
@@ -228,10 +218,7 @@ nonisolated final class PhotoUITests: XCTestCase {
         // where that move expected to find it: the middle detent, the height
         // every camera move frames against — see
         // `MapCoordinator+RouteFitting.swift`.
-        XCTAssertTrue(
-            waitForSheetAtMiddleDetent(in: app),
-            "showing a photo on the map should rest the sheet at its middle detent"
-        )
+        expectSheet(at: .middle, in: app, "showing a photo on the map should rest the sheet at its middle detent")
 
         // MapKit's own callout, with the photo in its detail accessory —
         // opened by *Show on map* rather than by a tap on the marker.
@@ -254,10 +241,7 @@ nonisolated final class PhotoUITests: XCTestCase {
 
         closePhotoGallery(in: app)
         XCTAssertTrue(preview.exists, "and Back should come back to that pin, still open")
-        XCTAssertTrue(
-            waitForSheetAtMiddleDetent(in: app),
-            "with the sheet where it was"
-        )
+        expectSheet(at: .middle, in: app, "with the sheet where it was")
     }
 
     /// The whole of the library-discovery flow, from the placeholder on a hike

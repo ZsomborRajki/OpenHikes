@@ -228,7 +228,7 @@ private func quoted(_ text: String?) -> String {
 /// What a caller said the assertion was *for*, ahead of what was observed.
 /// The observation says which state the screen was in; only this says which
 /// state it was supposed to be in and why that matters.
-private func prefixed(_ message: String) -> String {
+func prefixed(_ message: String) -> String {
     message.isEmpty ? "" : message + " — "
 }
 

@@ -177,10 +177,8 @@ nonisolated final class PlaceUITests: XCTestCase {
 
         panPlaceMap(in: app)
 
-        let moved = NSPredicate { _, _ in self.reading(of: coordinates) != opened }
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: moved, evaluatedWith: nil)], timeout: UITestTimeout.existence),
-            .completed,
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.existence) { reading(of: coordinates) != opened },
             "the form's coordinates follow the map"
         )
         XCTAssertTrue(element("hike-place-placeholder", in: app).exists, "the pin stays up while the map moves")

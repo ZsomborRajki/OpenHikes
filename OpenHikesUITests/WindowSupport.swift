@@ -73,13 +73,8 @@ extension XCTestCase {
     @MainActor
     private func wait(
         for app: XCUIApplication,
-        until isSettled: @escaping (CGRect) -> Bool
+        until isSettled: (CGRect) -> Bool
     ) -> Bool {
-        let turned = NSPredicate { _, _ in isSettled(app.frame) }
-        let settled = expectation(for: turned, evaluatedWith: app)
-        return XCTWaiter.wait(
-            for: [settled],
-            timeout: UITestTimeout.navigation
-        ) == .completed
+        waitUntil { isSettled(app.frame) }
     }
 }
