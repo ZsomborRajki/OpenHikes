@@ -44,6 +44,7 @@ struct HikeActivityPresentationTests {
     func runningRecordingTicksItsOwnClock() {
         let presentation = Self.recordingAttributes.presentation(
             for: Self.runningRecording,
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.secondary == .clock(since: Self.runningRecording.timerStart))
@@ -61,6 +62,7 @@ struct HikeActivityPresentationTests {
         paused.runState = .paused
         let presentation = Self.recordingAttributes.presentation(
             for: paused,
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.secondary == .figure(value: "1:00:00", caption: "Elapsed"))
@@ -76,6 +78,7 @@ struct HikeActivityPresentationTests {
         let finished = Self.runningRecording.finished()
         let presentation = Self.recordingAttributes.presentation(
             for: finished,
+            isStale: false,
             locale: Self.locale
         )
         #expect(!finished.isPaused)
@@ -101,6 +104,7 @@ struct HikeActivityPresentationTests {
     func recordingChipsMatchTheWidget() {
         let presentation = Self.recordingAttributes.presentation(
             for: Self.runningRecording,
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.metrics.map(\.kind) == [.ascent, .averageSpeed, .points])
@@ -112,6 +116,7 @@ struct HikeActivityPresentationTests {
     func narrowFamilyKeepsTheMostUsefulChips() {
         let presentation = Self.recordingAttributes.presentation(
             for: Self.runningRecording,
+            isStale: false,
             metricLimit: 1,
             locale: Self.locale
         )
@@ -124,6 +129,7 @@ struct HikeActivityPresentationTests {
     func emptyRecordingOmitsChips() {
         let presentation = Self.recordingAttributes.presentation(
             for: HikeActivityAttributes.ContentState(distanceMeters: 0),
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.metrics.isEmpty)
@@ -138,6 +144,7 @@ struct HikeActivityPresentationTests {
                 currentElevationMeters: 780,
                 offRouteMeters: 8
             ),
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.primaryValue == "62%")
@@ -158,6 +165,7 @@ struct HikeActivityPresentationTests {
         let german = Locale(identifier: "de_DE")
         let plain = Self.followingAttributes.presentation(
             for: HikeActivityAttributes.ContentState(distanceMeters: 6200, offRouteMeters: 8),
+            isStale: false,
             locale: german
         )
         #expect(plain.primaryValue == "62\u{00A0}%")
@@ -171,6 +179,7 @@ struct HikeActivityPresentationTests {
                 coveredFractionComplete: 0.5,
                 runState: .running
             ),
+            isStale: false,
             locale: german
         )
         #expect(walking.primaryValue == "50\u{00A0}%")
@@ -186,6 +195,7 @@ struct HikeActivityPresentationTests {
                 distanceMeters: 6200,
                 elevationGainMeters: 540
             ),
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.progress == nil)
@@ -205,6 +215,7 @@ struct HikeActivityPresentationTests {
                 distanceMeters: 100,
                 offRouteMeters: 2
             ),
+            isStale: false,
             locale: Self.locale
         )
         let remaining = WidgetFormat.length(meters: 9900, locale: Self.locale)
@@ -217,6 +228,7 @@ struct HikeActivityPresentationTests {
     func numbersAreTheWidgets() {
         let presentation = Self.recordingAttributes.presentation(
             for: Self.runningRecording,
+            isStale: false,
             locale: Self.locale
         )
         #expect(
@@ -233,6 +245,7 @@ struct HikeActivityPresentationTests {
     func spokenPhraseHasNoEmptyFragments() {
         let presentation = Self.recordingAttributes.presentation(
             for: HikeActivityAttributes.ContentState(distanceMeters: 0),
+            isStale: false,
             locale: Self.locale
         )
         #expect(!presentation.accessibilityValue.contains(", ,"))
@@ -247,6 +260,7 @@ struct HikeActivityPresentationTests {
         running.updatedAt = Date(timeIntervalSince1970: 1_010_000)
         let presentation = Self.recordingAttributes.presentation(
             for: running,
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.secondary == .clock(since: Date(timeIntervalSince1970: 1_006_400)))
@@ -258,6 +272,7 @@ struct HikeActivityPresentationTests {
         paused.runState = .paused
         let presentation = Self.recordingAttributes.presentation(
             for: paused,
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.secondary == .figure(value: "1:00:00", caption: "Elapsed"))
@@ -269,6 +284,7 @@ struct HikeActivityPresentationTests {
     func nothingToSayLeavesTheSecondSlotEmpty() {
         let presentation = Self.followingAttributes.presentation(
             for: HikeActivityAttributes.ContentState(distanceMeters: 6200),
+            isStale: false,
             locale: Self.locale
         )
         #expect(presentation.secondary == nil)

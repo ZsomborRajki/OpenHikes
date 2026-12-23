@@ -9,8 +9,8 @@
 //  Screen that no object in the app holds a handle to. `end(subject:)` and
 //  `endAll()` both open by consulting `panel`, which is `nil` in a fresh
 //  process, so every takedown path was a no-op against exactly the panel that
-//  most needed taking down — it then sat for its full ten-minute stale window
-//  reporting a walk that no longer exists.
+//  most needed taking down — it then stayed up reporting a walk that no longer
+//  exists, because going stale takes no panel away.
 //
 //  What is pinned here is `endUnowned(_:)` and its three guards. The sweep has
 //  to fire when there is an orphan of the right kind, and must not fire when

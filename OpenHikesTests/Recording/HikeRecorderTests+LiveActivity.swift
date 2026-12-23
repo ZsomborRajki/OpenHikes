@@ -202,8 +202,8 @@ extension HikeRecorderTests {
     /// recording turns the sensors off and the recorder publishes nothing
     /// further, so the last state the panel holds says
     /// `isCapturingFixes: false` — which it draws as *Paused*. Left there it
-    /// spends the whole ten-minute stale window telling a hiker whose hike is
-    /// over that it is waiting for them.
+    /// goes on telling a hiker whose hike is over that it is waiting for them:
+    /// a paused panel says the same once it is stale.
     ///
     /// Removed outright rather than finished off with the walk's totals: no
     /// `Hike` was written, and a lingering final panel claims one that was.

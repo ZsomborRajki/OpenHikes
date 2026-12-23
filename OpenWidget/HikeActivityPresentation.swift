@@ -18,9 +18,12 @@ nonisolated struct HikeActivityPresentation: Sendable, Equatable {
     var title: String
     /// Beside ``title``, and alone in the minimal Dynamic Island.
     var symbolName: String
-    /// A short word about what is unusual, or `nil` for a walk that is simply
+    /// A few words about what is unusual, or `nil` for a walk that is simply
     /// under way: a label that is always there is one nobody reads.
     var statusLabel: String?
+    /// Whether ``statusLabel`` is a sentence, which is shown whole, in the title's
+    /// place where there is no room for both.
+    var statusOutranksTitle = false
     var primaryValue: String
     var primaryCaption: String
     /// The second figure, or `nil` for an empty slot.
@@ -43,22 +46,30 @@ nonisolated struct HikeActivityPresentation: Sendable, Equatable {
 nonisolated extension HikeActivityAttributes {
     /// The presentation for `state`.
     ///
-    /// - Parameter metricLimit: how many stat chips the surface has room for.
+    /// - Parameters:
+    ///   - isStale: the system's word that no update has come in time, which every
+    ///     surface passes on. It changes only what is said of a walk under way: a
+    ///     long pause goes stale too, with everything on its panel still true.
+    ///   - metricLimit: how many stat chips the surface has room for.
     func presentation(
         for state: ContentState,
+        isStale: Bool,
         metricLimit: Int = 3,
         locale: Locale = .current
     ) -> HikeActivityPresentation {
-        switch subject {
+        let isOutdated = isStale && state.runState == .running
+        return switch subject {
         case .recording:
             recordingPresentation(
                 for: state,
+                isOutdated: isOutdated,
                 metricLimit: metricLimit,
                 locale: locale
             )
         case .following:
             followingPresentation(
                 for: state,
+                isOutdated: isOutdated,
                 metricLimit: metricLimit,
                 locale: locale
             )
@@ -69,6 +80,7 @@ nonisolated extension HikeActivityAttributes {
     /// progress bar, because nothing knows how far it will go.
     private func recordingPresentation(
         for state: ContentState,
+        isOutdated: Bool,
         metricLimit: Int,
         locale: Locale
     ) -> HikeActivityPresentation {
@@ -91,14 +103,17 @@ nonisolated extension HikeActivityAttributes {
             locale: locale
         )
         let elapsed = WidgetFormat.duration(seconds: state.elapsedSeconds)
-        let status = Self.recordingStatus(for: state.runState)
+        let status = isOutdated
+            ? Self.outdatedStatus(since: state.updatedAt, locale: locale)
+            : Self.recordingStatus(for: state.runState)
         return HikeActivityPresentation(
             title: title,
             symbolName: status.symbolName,
             statusLabel: status.label,
+            statusOutranksTitle: isOutdated,
             primaryValue: distance,
             primaryCaption: String(localized: "Distance"),
-            secondary: state.isTicking
+            secondary: state.isTicking && !isOutdated
                 ? .clock(since: state.timerStart)
                 : .figure(value: elapsed, caption: String(localized: "Elapsed")),
             metrics: metrics,
@@ -110,6 +125,19 @@ nonisolated extension HikeActivityAttributes {
                 metrics: metrics
             )
         )
+    }
+
+    /// The glyph and the words for a walk whose updates have stopped, since when.
+    /// Not "stopped": the recording may well go on without the app.
+    ///
+    /// The time alone, with no day: the system keeps an activity for twelve hours
+    /// at the most, so it can only mean the last time the clock read that.
+    private static func outdatedStatus(
+        since updatedAt: Date,
+        locale: Locale
+    ) -> (symbolName: String, label: String?) {
+        let time = WalkWords.clockTime(updatedAt, locale: locale)
+        return ("clock.badge.exclamationmark.fill", String(localized: "Not updated since \(time)"))
     }
 
     /// The glyph and the word for what a recording is doing. No word for a running
@@ -130,9 +158,11 @@ nonisolated extension HikeActivityAttributes {
     /// With a walk under way the percentage is coverage and not position, so it is
     /// captioned *Hiked*. The walk's clock takes the second slot, and the distance
     /// left moves into the chips. Paused and Finished come before *Off trail*,
-    /// because they are true wherever the hiker stands.
+    /// because they are true wherever the hiker stands, and so does a walk whose
+    /// updates have stopped, because nobody knows any longer where that is.
     private func followingPresentation(
         for state: ContentState,
+        isOutdated: Bool,
         metricLimit: Int,
         locale: Locale
     ) -> HikeActivityPresentation {
@@ -155,16 +185,18 @@ nonisolated extension HikeActivityAttributes {
         let progress = walk.coveredFraction ?? fractionComplete(for: state)
         let elapsed = WidgetFormat.duration(seconds: state.elapsedSeconds)
         let isOnRoute = state.offRouteMeters != nil
-        let status = Self.followingStatus(
-            runState: walk.isWalking ? state.runState : nil,
-            isOnRoute: isOnRoute
-        )
+        let status = isOutdated
+            ? Self.outdatedStatus(since: state.updatedAt, locale: locale)
+            : Self.followingStatus(
+                runState: walk.isWalking ? state.runState : nil,
+                isOnRoute: isOnRoute
+            )
         let total = WidgetFormat.length(
             meters: routeDistanceMeters ?? 0,
             locale: locale
         )
         let percentage = progress.map { WidgetFormat.percent($0, locale: locale) }
-        let secondary: HikeActivityPresentation.Secondary? = if walk.isWalking, state.isTicking {
+        let secondary: HikeActivityPresentation.Secondary? = if walk.isWalking, state.isTicking, !isOutdated {
             .clock(since: state.timerStart)
         } else if walk.isWalking {
             .figure(value: elapsed, caption: String(localized: "Elapsed"))
@@ -175,6 +207,7 @@ nonisolated extension HikeActivityAttributes {
             title: title,
             symbolName: status.symbolName,
             statusLabel: status.label,
+            statusOutranksTitle: isOutdated,
             primaryValue: percentage ?? total,
             primaryCaption: walk.isWalking
                 ? String(localized: "Hiked")

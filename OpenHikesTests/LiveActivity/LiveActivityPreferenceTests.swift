@@ -22,8 +22,8 @@ import UIKit
 /// call is enough while a walk is running, because a walk produces fixes. An
 /// orphaned panel produces nothing, so `update(_:)` was never called and the
 /// switch was unreachable: a hiker relaunching to a stale panel and going
-/// straight to Settings to turn Live Activities off was ignored until the
-/// panel's own ten-minute stale date expired.
+/// straight to Settings to turn Live Activities off was ignored, and the
+/// panel stayed up: its stale date does not take it down.
 @Suite("Hike Live Activity preference reconciliation")
 @MainActor
 struct LiveActivityPreferenceTests {

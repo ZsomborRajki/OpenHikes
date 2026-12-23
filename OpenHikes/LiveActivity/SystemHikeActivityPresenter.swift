@@ -150,8 +150,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
 
     /// Wraps a state with the moment its figures stop being trustworthy. The
     /// system then marks the activity `.stale` and sets `context.isStale`, and
-    /// dims nothing itself: showing it is for the views in `OpenWidget`, and none
-    /// of them does yet.
+    /// dims nothing itself: showing it is for the views in `OpenWidget`.
     private static func content(
         _ state: HikeActivityAttributes.ContentState,
         staleAfter: TimeInterval?

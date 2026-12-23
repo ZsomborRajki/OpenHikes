@@ -48,8 +48,9 @@ final class HikeLiveActivityController {
     static let minimumFlipInterval: TimeInterval = 10
 
     /// How long after its last update a panel is stale. ActivityKit then moves
-    /// it to `.stale` and sets `context.isStale`; what that looks like is for
-    /// the app's own views, and none of them reads it yet.
+    /// it to `.stale` and sets `context.isStale`, and takes nothing down: a walk
+    /// under way stops its clock and says since when it has not been updated
+    /// (`HikeActivityPresentation`).
     ///
     /// Ten minutes without a recording's fix means the fixes have stopped. In
     /// the background a follow may hear of significant location changes alone,
