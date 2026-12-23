@@ -7,10 +7,6 @@
 //  that validates, and two positions used to produce it: a fix exactly on
 //  +180, and one just short of it that seven places round up.
 //
-//  An extension of `GPXExportTests` for the reason its other files are: the
-//  `one_suite_per_file` rule, and the fixture, `track(…)`, that the round
-//  trip needs.
-//
 
 import Foundation
 @testable import OpenHikes

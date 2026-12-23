@@ -2,20 +2,14 @@
 //  CommunityPendingSubmissionTests.swift
 //  OpenHikesTests
 //
-//  "Pending submissions", split out of CommunityReviewQueueTests.swift so
-//  that a file declares one @Suite.
-//
 
 import Foundation
 @testable import OpenHikes
 import Testing
 
-/// What a queue entry says publishing it would write.
-///
-/// Separate from the suite above because it is about a value rather than a
-/// lifecycle, and because what it pins is the property the whole review path
-/// rests on: the listing a reviewer approves is assembled from what they were
-/// shown, not re-read from a record afterwards.
+/// What a queue entry says publishing it would write: the listing a reviewer
+/// approves is assembled from what they were shown, not re-read from a record
+/// afterwards.
 @Suite("Pending submissions")
 struct CommunityPendingSubmissionTests {
     @Test("the prospective listing carries what publishing writes")

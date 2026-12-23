@@ -2,10 +2,6 @@
 //  PhotosLibraryReaderAuthorizationTests.swift
 //  OpenHikesTests
 //
-//  "Photo library authorization", split out of PhotoLibraryReaderTests.swift
-//  so that a file declares one @Suite. That file's header still holds the
-//  context the two share.
-//
 
 import Foundation
 @testable import OpenHikes

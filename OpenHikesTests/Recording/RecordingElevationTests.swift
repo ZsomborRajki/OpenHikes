@@ -11,10 +11,6 @@
 //  anchored before either is worth anything, and the order in which those two
 //  anchors are committed is the whole subject of this suite.
 //
-//  Split out of `RecordingFixPolicyTests` when that file outgrew the 500-line
-//  limit: which fixes are accepted and what elevation is derived from the ones
-//  that are, are two questions.
-//
 
 import CoreLocation
 @testable import OpenHikes

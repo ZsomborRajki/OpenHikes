@@ -2,10 +2,6 @@
 //  LaunchPhotoReclaimFailureTests.swift
 //  OpenHikesTests
 //
-//  "Launch photo reclaim under a failed claim fetch", split out of
-//  LaunchSweepFailureTests.swift so that a file declares one @Suite. That
-//  file's header still holds the context the two share.
-//
 
 import Foundation
 @testable import OpenHikes

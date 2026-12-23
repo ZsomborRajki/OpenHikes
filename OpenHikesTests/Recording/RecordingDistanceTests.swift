@@ -2,9 +2,6 @@
 //  RecordingDistanceTests.swift
 //  OpenHikesTests
 //
-//  "Recording distance", split out of RecordingFixPolicyTests.swift so that a
-//  file declares one @Suite.
-//
 
 import CoreLocation
 import Foundation

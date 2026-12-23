@@ -2,19 +2,13 @@
 //  TileMutationVersionTests.swift
 //  OpenHikesTests
 //
-//  "Tile mutation versions", split out of TileInvalidationTests.swift so that
-//  a file declares one @Suite. That file's header still holds the context the
-//  two share.
-//
 
 import Foundation
 @testable import OpenHikes
 import Testing
 
 /// The version table on its own, with no cache and no disk around it.
-///
-/// The suite above says what the deleting paths do with it; these two say what
-/// it does, which is where the precision and the compaction hazard each live.
+/// What the deleting paths do with it is `TileInvalidationTests`'.
 @Suite("Tile mutation versions")
 struct TileMutationVersionTests {
     nonisolated private static let deleted = "osm_14_1_5000_2.0"

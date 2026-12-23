@@ -2,10 +2,6 @@
 //  OffRouteSearchPolicyTests.swift
 //  OpenHikesTests
 //
-//  "Off-route search policy", split out of AutoFollowTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
-//
 
 import CoreLocation
 import Foundation

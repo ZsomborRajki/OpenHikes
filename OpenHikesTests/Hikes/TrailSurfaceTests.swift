@@ -2,11 +2,6 @@
 //  TrailSurfaceTests.swift
 //  OpenHikesTests
 //
-//  Covers classifying OSM surface tagging. The other three parts of that
-//  sentence are their own files now — TrailSurfaceBreakdownTests,
-//  TrailSurfaceAnalyzerTests and TrailSurfacePersistenceTests — since a file
-//  declares one @Suite.
-//
 
 import CoreLocation
 import Foundation

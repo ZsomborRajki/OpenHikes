@@ -2,10 +2,6 @@
 //  WidgetFormatTests.swift
 //  OpenWidgetTests
 //
-//  "Widget number formatting", split out of TrailWidgetMetricTests.swift so
-//  that a file declares one @Suite. That file's header still holds the
-//  context the two share.
-//
 
 import Foundation
 @testable import OpenHikesShared

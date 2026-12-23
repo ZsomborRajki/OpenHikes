@@ -2,10 +2,6 @@
 //  StorageStartupAlertTests.swift
 //  OpenHikesTests
 //
-//  "Storage startup alert", split out of StorageStartupTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
-//
 
 import Foundation
 @testable import OpenHikes

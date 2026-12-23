@@ -2,10 +2,6 @@
 //  BackgroundDeliveryTests.swift
 //  OpenHikesTests
 //
-//  "Background delivery", split out of BackgroundTrackingTests.swift so that
-//  a file declares one @Suite. That file's header still holds the context the
-//  two share.
-//
 
 import CoreLocation
 import Foundation

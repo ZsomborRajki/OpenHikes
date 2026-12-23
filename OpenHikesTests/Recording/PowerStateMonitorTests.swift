@@ -2,10 +2,6 @@
 //  PowerStateMonitorTests.swift
 //  OpenHikesTests
 //
-//  "Power state monitor", split out of RecordingEnergyPolicyTests.swift so
-//  that a file declares one @Suite. That file's header still holds the
-//  context the two share.
-//
 
 import CoreLocation
 import Foundation

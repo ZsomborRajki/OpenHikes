@@ -5,17 +5,9 @@
 //  The `<wpt>` half of the document, and the two things it deliberately does
 //  not carry.
 //
-//  An extension rather than a suite of its own, for the reason
-//  `GPXExportTests+FileName.swift` is one: these are `GPXExportTests` tests,
-//  the `one_suite_per_file` rule forbids a second `@Suite` here, and the
-//  fixture above, `track(…)`, is exactly what they need.
-//
-//  The round trip is the assertion that matters most and it is the one that
-//  could not exist before this change: a file carrying **both** a track and
-//  photo waypoints has to come back as that track. `GPXImport` reads `<wpt>`
-//  only as a last-resort source of track points, for a file with no `<trk>`
-//  and no `<rte>` — which is correct, and which nothing pinned. Writing
-//  waypoints into every exported hike is what makes it load-bearing.
+//  The round trip matters most: a file carrying **both** a track and photo
+//  waypoints has to come back as that track. `GPXImport` reads `<wpt>` as
+//  track points only for a file with no `<trk>` and no `<rte>`.
 //
 
 import CoreLocation
