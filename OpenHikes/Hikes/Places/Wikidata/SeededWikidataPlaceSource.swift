@@ -37,11 +37,9 @@ nonisolated struct SeededWikidataPlaceSource: WikidataPlaceSourcing {
     private static let frameWidth = 960.0
     private static let frameHeight = 640.0
     private static let frameSize = CGSize(width: frameWidth, height: frameHeight)
-    // swiftlint:disable force_unwrapping
     private static let articleURL = URL(string: "https://en.wikipedia.org/wiki/Wikipedia:Sandbox")!
     private static let licenseURL = URL(string: "https://creativecommons.org/licenses/by/4.0/")!
     private static let filePage = URL(string: "https://commons.wikimedia.org/wiki/File:Seeded_place_photo.jpg")!
-    // swiftlint:enable force_unwrapping
 
     @concurrent
     func place(_ item: String) async -> WikidataPlace? {

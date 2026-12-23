@@ -15,8 +15,6 @@ import RealModule
 import SwiftData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Packaging a trail's junctions for the watch")
 struct WatchTrailPackagingJunctionTests {
@@ -118,5 +116,3 @@ struct WatchTrailPackagingJunctionTests {
         #expect(package.isDrawable)
     }
 }
-
-// swiftlint:enable no_magic_numbers

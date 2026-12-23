@@ -95,7 +95,6 @@ nonisolated struct SeededOfflineCountryServer: OfflineCountryServing {
         Self.nowhere.appending(path: "countries/\(file.fileName)")
     }
 
-    // swiftlint:disable:next force_unwrapping
     static let nowhere = URL(string: "https://offline-countries.invalid/")!
 }
 

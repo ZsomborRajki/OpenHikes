@@ -12,10 +12,8 @@ import Testing
 /// legal link whether or not the marks ever arrive over the network.
 @Suite("Weather attribution")
 struct WeatherAttributionTests {
-    // swiftlint:disable force_unwrapping
     private let legal = URL(string: "https://example.invalid/legal")!
     private let mark = URL(string: "https://example.invalid/mark.png")!
-    // swiftlint:enable force_unwrapping
 
     /// `legalAttributionText` is a non-optional `String` on the framework
     /// type, so "no wording" arrives as an empty one — which would render as a

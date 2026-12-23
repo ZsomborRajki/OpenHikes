@@ -12,8 +12,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch backdated pause")
 struct WatchBackdatedPauseTests {
     @Test("the fixes kept after the stop began are taken back, with what they added")
@@ -132,5 +130,3 @@ struct WatchBackdatedPauseTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -17,8 +17,6 @@ import CoreGraphics
 import SwiftUI
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail stroke marks")
 @MainActor
 struct TrailStrokeMarksTests {
@@ -201,5 +199,3 @@ struct TrailStrokeMarksTests {
         #expect(Self.shade(onDarkMap.pixel(x: 50, row: 11)) == .clear)
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -128,7 +128,6 @@ nonisolated enum PhotoMetadataStamp {
             return nil
         }
 
-        // swiftlint:disable:next legacy_objc_type
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
             output,

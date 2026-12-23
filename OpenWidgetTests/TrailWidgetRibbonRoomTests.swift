@@ -16,8 +16,6 @@ import SwiftUI
 import Testing
 import WidgetKit
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail widget ribbon room")
 @MainActor
 struct TrailWidgetRibbonRoomTests {
@@ -256,5 +254,3 @@ struct TrailWidgetRibbonRoomTests {
         #expect(lowered >= 3)
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -16,8 +16,6 @@ import SwiftData
 import Synchronization
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("The orders a library can be put in")
 struct HikeListSortTests {
     @Test("longest first is by distance, not by date")
@@ -194,5 +192,3 @@ nonisolated private final class FirstMeasurement: Sendable {
         return HikeListMetrics.ElevationMeasurements()
     }
 }
-
-// swiftlint:enable no_magic_numbers

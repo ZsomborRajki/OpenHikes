@@ -2032,7 +2032,7 @@ Reopening one needs new evidence, not a fresh reading of the same code.
   - `UIImagePickerController` for the camera.
   - `CLGeocoder`, `MKPlacemark` and `ForegroundContinuableIntent` below iOS
     26, reached only through their wrappers (*Deployment floor*).
-  - The lint-pragma'd force unwraps of literal URLs in `MapPurchaseLinks` and
+  - The force unwraps of literal URLs in `MapPurchaseLinks` and
     `TileAttribution`.
   - The `fatalError` when even the in-memory store fails.
 - **A store-open failure is reported without saying which store failed.** Both

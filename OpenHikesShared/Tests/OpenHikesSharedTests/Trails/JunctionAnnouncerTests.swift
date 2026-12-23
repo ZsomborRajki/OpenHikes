@@ -11,8 +11,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Junction announcer")
 struct JunctionAnnouncerTests {
     private static let fork = TrailJunction(distanceMeters: 1000, towardsEnd: .keepLeft, towardsStart: .turnRight)
@@ -272,5 +270,3 @@ struct JunctionAnnouncerTests {
         #expect(JunctionManeuver.straight.side == .ahead)
     }
 }
-
-// swiftlint:enable no_magic_numbers

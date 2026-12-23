@@ -17,8 +17,6 @@ import OpenHikesShared
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail junctions between a sparse line's points, through the real provider")
 struct TrailJunctionRealProviderTests {
     static func node(_ id: Int64, _ coordinate: CLLocationCoordinate2D) -> TrailGraphSquareFile.Node {
@@ -149,5 +147,3 @@ struct TrailJunctionRealProviderTests {
         #expect(database.requests == [[Self.name(-1)], [Self.name(0)], [Self.name(1)]])
     }
 }
-
-// swiftlint:enable no_magic_numbers

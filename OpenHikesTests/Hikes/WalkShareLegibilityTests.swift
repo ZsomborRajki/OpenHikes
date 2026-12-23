@@ -16,8 +16,6 @@ import SwiftUI
 import Testing
 import UIKit
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Walk share legibility")
 struct WalkShareLegibilityTests {
     private static let canvas = CGSize(width: 360, height: 640)
@@ -160,5 +158,3 @@ struct WalkShareLegibilityTests {
             == CGRect(x: 0.125, y: 0, width: 0.25, height: 0.25))
     }
 }
-
-// swiftlint:enable no_magic_numbers

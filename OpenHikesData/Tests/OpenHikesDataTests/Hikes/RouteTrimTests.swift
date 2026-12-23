@@ -12,8 +12,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Route trim")
 struct RouteTrimTests {
     private static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -227,5 +225,3 @@ struct RouteTrimTests {
         #expect(distances[2] == distances[3], "a paused leg has no length")
     }
 }
-
-// swiftlint:enable no_magic_numbers

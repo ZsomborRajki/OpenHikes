@@ -24,8 +24,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch payload shape")
 struct WatchPayloadShapeTests {
     @Test("the trail package's wire shape is unchanged")
@@ -359,5 +357,3 @@ struct WatchPayloadShapeTests {
         static let commandID = UUID(uuidString: "66666666-6666-6666-6666-666666666666") ?? UUID()
     }
 }
-
-// swiftlint:enable no_magic_numbers

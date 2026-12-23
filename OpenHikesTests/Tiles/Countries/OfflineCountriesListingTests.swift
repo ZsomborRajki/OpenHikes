@@ -15,8 +15,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Offline countries: listing")
 struct OfflineCountriesListingTests {
@@ -234,5 +232,3 @@ struct OfflineCountriesListingTests {
         #expect(OfflineCountries.name(of: slovenia, language: "pt-PT") == "Eslovénia")
     }
 }
-
-// swiftlint:enable no_magic_numbers

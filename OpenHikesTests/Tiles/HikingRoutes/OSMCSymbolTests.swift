@@ -57,12 +57,10 @@ struct OSMCSymbolTests {
         #expect(try #require(OSMCSymbol(tag: tag)).background.ground == ground)
     }
 
-    // swiftlint:disable american_spelling_in_copy
     @Test("OpenStreetMap's spelling of gray is read as gray")
     func osmSpellingOfGray() throws {
         #expect(try #require(OSMCSymbol(tag: "grey:grey")).background.paint == .gray)
     }
-    // swiftlint:enable american_spelling_in_copy
 
     @Test("a shape this layer cannot draw is left out, and the rest is kept")
     func unknownShape() throws {

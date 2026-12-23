@@ -14,8 +14,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 extension AutoPauseWatchTests {
     /// At a metre a second a fix 8 m loose stays in one stop's area for
     /// thirty seconds before the next area begins, which is as long as the
@@ -103,5 +101,3 @@ extension AutoPauseWatchTests {
         #expect(!watch.isStopped)
     }
 }
-
-// swiftlint:enable no_magic_numbers

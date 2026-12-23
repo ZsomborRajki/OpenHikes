@@ -52,7 +52,6 @@ nonisolated struct VectorTileManifestServer: VectorTileManifestServing {
 }
 
 nonisolated final class VectorTileArchives: Sendable {
-    // swiftlint:disable:next force_unwrapping
     static let server = URL(string: "https://tiles.openhikes.app/")!
     /// How long after a read the app's coming to the front reads nothing.
     static let readInterval: Duration = .seconds(3600)

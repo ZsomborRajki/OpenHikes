@@ -16,8 +16,6 @@ import SwiftUI
 import Testing
 import WidgetKit
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail widget recording trace")
 @MainActor
 struct TrailWidgetRecordingTraceTests {
@@ -154,5 +152,3 @@ struct TrailWidgetRecordingTraceTests {
         #expect(none >= 0)
     }
 }
-
-// swiftlint:enable no_magic_numbers

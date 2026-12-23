@@ -13,8 +13,6 @@ import Foundation
 @testable import OpenHikesData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Route shape")
 struct RouteShapeTests {
     private static let trailhead = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.98)
@@ -237,5 +235,3 @@ struct RouteShapeTests {
         #expect(RouteShape.of(walk) == .outAndBack)
     }
 }
-
-// swiftlint:enable no_magic_numbers

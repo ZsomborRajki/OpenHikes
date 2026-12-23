@@ -43,10 +43,8 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     private static let panoramaWidth = 2048.0
     private static let panoramaHeight = 256.0
     private static let panoramaSize = CGSize(width: panoramaWidth, height: panoramaHeight)
-    // swiftlint:disable force_unwrapping
     private static let licenseURL = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!
     private static let filePage = URL(string: "https://commons.wikimedia.org/wiki/File:Seeded_trail_photo.jpg")!
-    // swiftlint:enable force_unwrapping
 
     /// Reported as the live source reports them: the pick, then each in its
     /// slot.

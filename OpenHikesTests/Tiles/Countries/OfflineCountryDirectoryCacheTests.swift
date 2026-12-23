@@ -15,8 +15,6 @@ import Foundation
 import Synchronization
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Offline countries: the directory prepared and kept")
 struct OfflineCountryDirectoryCacheTests {
@@ -224,5 +222,3 @@ struct OfflineCountryDirectoryCacheTests {
         #expect(log.ranOnMainThread.count == 1)
     }
 }
-
-// swiftlint:enable no_magic_numbers

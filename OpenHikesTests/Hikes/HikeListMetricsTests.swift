@@ -17,8 +17,6 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("The elevation figures a library is sorted by")
 struct HikeListMetricsTests {
     @Test("a noisy flat track does not accumulate a mountain of phantom climb")
@@ -116,5 +114,3 @@ struct HikeListMetricsTests {
         RouteCoordinate(latitude: 47.5530 + Double(step) * 0.0001, longitude: 12.9880)
     }
 }
-
-// swiftlint:enable no_magic_numbers

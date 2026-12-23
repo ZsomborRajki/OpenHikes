@@ -17,8 +17,6 @@ import RealModule
 import SwiftUI
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail line room")
 @MainActor
 struct TrailLineRoomTests {
@@ -261,5 +259,3 @@ struct TrailLineRoomTests {
         #expect(onePoint.lineRoom(in: size, appearance: .light) == nil)
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -13,8 +13,6 @@
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch trail kept points, pinned")
 struct WatchTrailKeptPointsPinTests {
     /// The break across each leg, in metres: the leg before the pause at 20
@@ -80,5 +78,3 @@ struct WatchTrailKeptPointsPinTests {
         #expect(Self.kept(count: 40, pointBudget: pointBudget) == .init(routeIndices: [0, 39], pauseIndices: []))
     }
 }
-
-// swiftlint:enable no_magic_numbers

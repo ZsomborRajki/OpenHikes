@@ -14,8 +14,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail way behind")
 struct TrailWayBehindTests {
     private static func snapshot(
@@ -263,5 +261,3 @@ struct TrailWayBehindTests {
         #expect(Self.line([]).start == nil)
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -17,8 +17,6 @@ import OpenHikesShared
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail junctions in regions between a line's points")
 struct TrailJunctionRegionTests {
     static func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion {
@@ -124,5 +122,3 @@ struct TrailJunctionRegionTests {
         #expect(corridor.map(Self.region(containing:)) == ends.map(Self.region(containing:)))
     }
 }
-
-// swiftlint:enable no_magic_numbers

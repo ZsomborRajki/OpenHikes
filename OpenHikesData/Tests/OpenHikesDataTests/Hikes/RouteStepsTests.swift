@@ -17,8 +17,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Route steps")
 struct RouteStepsTests {
     static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -331,5 +329,3 @@ struct RouteStepsTests {
         #expect(RouteTrim.recordedSeconds(of: [Self.point(0), Self.point(1)]) == 0)
     }
 }
-
-// swiftlint:enable no_magic_numbers
