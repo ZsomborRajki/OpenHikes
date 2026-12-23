@@ -40,22 +40,6 @@ struct CommunityPublishedPhotosTests {
         #expect(review.rewrites == [[]])
     }
 
-    /// The first publish failed once its rewrite had landed, on the listing or
-    /// on the rewrite's own lost answer, and the record has two photographs.
-    @Test("a photograph put back after a failed publish goes back onto the record", arguments: [true, false])
-    func puttingBackAfterAFailedPublish(rewriteAnswers: Bool) async throws {
-        let review = Review(onRecord: 3)
-        review.toggleRemoval(of: 1)
-        review.rewriteAnswers = rewriteAnswers
-        let first = try? await review.publishedCount()
-        #expect(first == (rewriteAnswers ? 2 : nil))
-
-        review.toggleRemoval(of: 1)
-        review.rewriteAnswers = true
-        #expect(try await review.publishedCount() == 3)
-        #expect(review.rewrites == [[0, 2], [0, 1, 2]])
-    }
-
     @Test("an incomplete download claims what the record has, not what arrived")
     func incompleteDownloadCountsTheRecord() async throws {
         let review = Review(onRecord: 3, downloaded: 2)
@@ -104,30 +88,141 @@ struct CommunityPublishedPhotosTests {
         #expect(try await review.publishedCount() == 0)
         #expect(review.rewrites.isEmpty)
     }
+
+    // MARK: - Publishing again after a failure
+
+    /// The requests a publish makes, either of which can land without the
+    /// answer coming back.
+    enum Request: CaseIterable {
+        case rewrite, listing
+    }
+
+    @Test("a photograph put back after a failed publish goes back onto the hike", arguments: Request.allCases)
+    func hikePublishedAgain(unanswered: Request) async {
+        let transport = StubCommunityTransport()
+        let pending = CommunityPendingSubmission.stub()
+        let session = CommunityHikeReviewSession(pending: pending)
+        let screen = CommunityReviewView(
+            pending: pending,
+            transport: transport,
+            queue: CommunityReviewQueue(transport: transport),
+            browser: CommunityBrowser(transport: nil, blockList: .scratch()),
+            review: session,
+            onFinished: { /* no sheet behind this */ },
+            remainsPushed: { false }
+        )
+
+        await strikeOffAndPutBack(
+            in: session.decisions,
+            of: Review(onRecord: 3).subject,
+            through: transport,
+            leavingUnanswered: unanswered,
+            publish: screen.publish
+        )
+
+        #expect(transport.recording.photoEdits.map { Review.indexes(of: $0.kept) } == [[0, 2], [0, 1, 2]])
+        #expect(transport.recording.published.map(\.photoCount) == (unanswered == .listing ? [2, 3] : [3]))
+    }
+
+    @Test("a photograph put back after a failed publish goes back onto the contribution", arguments: Request.allCases)
+    func contributionPublishedAgain(unanswered: Request) async {
+        let transport = StubCommunityTransport()
+        let pending = CommunityPendingPhotos.stub()
+        let decisions = CommunityReviewDecisions<CommunityPhotoContribution>(listing: pending.prospectiveListing)
+        let hike = Review(onRecord: 3).subject
+        let screen = CommunityPhotoReviewView(
+            pending: pending,
+            transport: transport,
+            queue: CommunityReviewQueue(transport: transport),
+            browser: CommunityBrowser(transport: nil, blockList: .scratch()),
+            decisions: decisions,
+            onFinished: { /* no sheet behind this */ },
+            remainsPushed: { false }
+        )
+
+        await strikeOffAndPutBack(
+            in: decisions,
+            of: CommunityPhotoContribution(
+                id: pending.id,
+                photoSubmissionID: pending.photoSubmissionID,
+                authorName: pending.authorName,
+                authorID: pending.authorID,
+                publishedAt: pending.noticedAt,
+                photoPins: hike.photoPins,
+                photoFileURLs: hike.photoFileURLs,
+                photosOnRecord: hike.photosOnRecord
+            ),
+            through: transport,
+            leavingUnanswered: unanswered,
+            publish: screen.publish
+        )
+
+        #expect(transport.recording.contributionPhotoEdits.map { Review.indexes(of: $0.kept) } == [[0, 2], [0, 1, 2]])
+        #expect(transport.recording.publishedPhotos.map(\.photoCount) == (unanswered == .listing ? [2, 3] : [3]))
+    }
+
+    /// Strikes the second photograph off and publishes into a failure, then
+    /// puts it back and publishes again.
+    private func strikeOffAndPutBack<Subject: CommunityReviewSubject>(
+        in decisions: CommunityReviewDecisions<Subject>,
+        of subject: Subject,
+        through transport: StubCommunityTransport,
+        leavingUnanswered unanswered: Request,
+        publish: () -> Void
+    ) async {
+        decisions.begin(loading: { _ in subject }, thenShowing: { _ in /* no map behind this */ })
+        await settleDelegateHop(until: "the photographs to arrive") { decisions.hasLoaded }
+
+        switch unanswered {
+        case .rewrite:
+            transport.keepPhotosResult = .failure(.unreachable)
+        case .listing:
+            transport.publishResult = .failure(.unreachable)
+            transport.publishPhotosResult = .failure(.unreachable)
+        }
+        decisions.toggleRemoval(of: 1) { _ in /* no map behind this */ }
+        publish()
+        await settleDelegateHop(until: "the first publish to fail") { !decisions.isDeciding }
+        #expect(decisions.decisionFailure != nil)
+
+        decisions.decisionFailure = nil
+        transport.keepPhotosResult = .success(())
+        transport.publishResult = nil
+        transport.publishPhotosResult = nil
+        decisions.toggleRemoval(of: 1) { _ in /* no map behind this */ }
+        publish()
+        await settleDelegateHop(until: "the second publish to land") { !decisions.isDeciding }
+        #expect(decisions.decisionFailure == nil)
+        decisions.end()
+    }
 }
 
 /// One review, and what its publishes sent to the submission's record.
 @MainActor
 private final class Review {
-    private let files: [URL]
-    private let subject: CommunityHikeDetail
+    private static let files = (0..<4).map { URL(fileURLWithPath: "/tmp/community-review/photo-\($0).jpeg") }
+
+    let subject: CommunityHikeDetail
     private let decisions = CommunityReviewDecisions<CommunityHikeDetail>(listing: .stub())
     /// The photographs each rewrite kept, by their place in the download.
-    private(set) var rewrites: [[Int]] = []
-    /// Whether a rewrite that lands also says so.
-    var rewriteAnswers = true
+    private(set) var rewrites: [[Int?]] = []
 
     init(onRecord: Int, downloaded: Int? = nil, pinned: Int? = nil) {
-        files = (0..<(downloaded ?? onRecord)).map { URL(fileURLWithPath: "/tmp/community-review/photo-\($0).jpeg") }
+        let arrived = Array(Self.files.prefix(downloaded ?? onRecord))
         subject = CommunityHikeDetail(
             listing: .stub(),
             route: [],
-            photoPins: (0..<(pinned ?? files.count)).map { _ in
+            photoPins: (0..<(pinned ?? arrived.count)).map { _ in
                 CommunityPhotoPin(capturedAt: .distantPast, coordinate: nil)
             },
-            photoFileURLs: files,
+            photoFileURLs: arrived,
             photosOnRecord: onRecord
         )
+    }
+
+    /// Which of the downloaded photographs a rewrite kept.
+    static func indexes(of kept: [CommunityKeptPhoto]) -> [Int?] {
+        kept.map { files.firstIndex(of: $0.fileURL) }
     }
 
     func toggleRemoval(of index: Int) {
@@ -136,8 +231,7 @@ private final class Review {
 
     func publishedCount() async throws -> Int {
         try await decisions.publishedPhotoCount(of: subject) { kept, _ in
-            rewrites.append(kept.compactMap { files.firstIndex(of: $0.fileURL) })
-            if !rewriteAnswers { throw CommunityFailure.unreachable }
+            rewrites.append(Self.indexes(of: kept))
         }
     }
 }
