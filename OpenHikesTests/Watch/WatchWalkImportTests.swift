@@ -171,6 +171,30 @@ struct WatchWalkImportTests {
         #expect(try Fixture.hikeCount(in: container) == 1)
     }
 
+    /// A walk that arrives again while its hike is missing is saved again, and
+    /// leaves two sidecars for one session. The store may answer either first.
+    @Test("a walk is recognized by the hike that is here, not by the first sidecar", arguments: [false, true])
+    func theHikeThatIsHereRecognizesTheWalk(missingFirst: Bool) async throws {
+        let container = try Fixture.modelContainer()
+        let walk = Fixture.walk()
+        let first = await WatchWalkImport.store(walk, in: container)
+        let hikeID = try #require(first.importedHikeID)
+        let missing = UUID()
+        let context = ModelContext(container)
+        try HikeLocalState.forHike(missing, in: context).watchSessionID = walk.sessionID
+        try context.save()
+        var ledger = WatchWalkImport.Ledger.store
+        let recorded = ledger.recordedHikeIDs
+        ledger.recordedHikeIDs = { sessionID, context in
+            try recorded(sessionID, context).sorted { one, _ in (one == missing) == missingFirst }
+        }
+
+        let again = await WatchWalkImport.store(walk, in: container, ledger: ledger)
+
+        #expect(again == .alreadyImported(hikeID))
+        #expect(try Fixture.hikeCount(in: container) == 1)
+    }
+
     @Test("a walk whose session cannot be written down is refused rather than saved without it")
     func aFailedSessionWriteKeepsTheWalkOnTheWatch() async throws {
         let container = try Fixture.modelContainer()
@@ -271,7 +295,7 @@ struct WatchWalkImportTests {
             var ledger = WatchWalkImport.Ledger.store
             switch read {
             case .sessionLookup:
-                ledger.recordedHikeID = { _, _ in throw RefusedFetch() }
+                ledger.recordedHikeIDs = { _, _ in throw RefusedFetch() }
             case .hikeLookup:
                 ledger.hikeExists = { _, _ in throw RefusedFetch() }
             }

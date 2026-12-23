@@ -191,10 +191,9 @@
 		<dict>
 			<!--
 			  `C617.1` covers the app container: the tile cache's TTL and
-			  oldest-first eviction, the photo store's orphan sweep, the
-			  Overpass trail-graph cache's 30-day expiry, and the export
-			  staging directory's cleanup all read modification dates on files
-			  this app wrote.
+			  oldest-first eviction, the Overpass trail-graph cache's 30-day
+			  expiry, and the export staging directory's cleanup all read
+			  modification dates on files this app wrote.
 
 			  `3B52.1` covers the other half: an imported GPX arrives through a
 			  document picker, and its size is read before the file is loaded

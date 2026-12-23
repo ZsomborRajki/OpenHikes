@@ -373,9 +373,9 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         let unclaimed = [directory, thumbnailDirectory]
             .flatMap(Self.files(in:))
             .filter { !claimed.contains($0.lastPathComponent) }
-        let due = unclaimedWait.over(for: Set(unclaimed.map(\.lastPathComponent)), at: now)
+        let due = unclaimedWait.over(for: Set(unclaimed.map(Self.nameInFolder)), at: now)
         var removed = 0
-        for file in unclaimed where due.contains(file.lastPathComponent) {
+        for file in unclaimed where due.contains(Self.nameInFolder(file)) {
             if (try? FileManager.default.removeItem(at: file)) != nil { removed += 1 }
         }
         if removed > 0 {
@@ -394,6 +394,12 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         return (entries ?? []).filter { entry in
             (try? entry.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
         }
+    }
+
+    /// A JPEG and its thumbnail have one name, in two folders. Never the whole
+    /// path, which changes when the app is updated.
+    private static func nameInFolder(_ file: URL) -> String {
+        file.pathComponents.suffix(2).joined(separator: "/")
     }
 
     private func createDirectories() throws {

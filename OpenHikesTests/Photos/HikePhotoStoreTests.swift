@@ -293,6 +293,31 @@ struct HikePhotoStoreTests {
         #expect(await offMain { sandbox.store.byteCount(of: [.init(inFlight)]) } > 0)
     }
 
+    /// A JPEG and its thumbnail have the same name. The original is downloaded
+    /// again here once its thumbnail's wait is nearly over.
+    @Test("a file does not take over the wait of its namesake in the other folder")
+    func reclaimTellsAPhotoFromItsThumbnail() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let name = "\(UUID().uuidString).jpeg"
+        let original = sandbox.store.directory.appending(path: name)
+        let thumbnail = sandbox.store.directory.appending(path: "Thumbnails").appending(path: name)
+        try FileManager.default.createDirectory(
+            at: thumbnail.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("thumbnail".utf8).write(to: thumbnail)
+        let launches = UnclaimedWait.launchesUntilOver()
+        for launch in launches.dropLast() {
+            await offMain { _ = sandbox.store.reclaimOrphans(claimedBy: [], now: launch) }
+        }
+        try Data("original".utf8).write(to: original)
+        let last = try #require(launches.last)
+
+        #expect(await offMain { sandbox.store.reclaimOrphans(claimedBy: [], now: last) } == 1)
+        #expect(FileManager.default.fileExists(atPath: original.path))
+        #expect(!FileManager.default.fileExists(atPath: thumbnail.path))
+    }
+
     @Test("a sweep of a store that has never written anything is not an error")
     func reclaimToleratesAnAbsentDirectory() async {
         let sandbox = PhotoStoreSandbox()

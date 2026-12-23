@@ -18,7 +18,8 @@ nonisolated struct UnclaimedWait: Sendable {
     static let beforeDeleting: TimeInterval = 30 * 24 * 60 * 60
     /// The most one sweep adds, however long ago the last one was. The launch
     /// that ends a long absence can be the first after signing in again, and a
-    /// wrong clock can say anything.
+    /// clock can be wrong. One put back starts the wait over, or correcting it
+    /// would count the same days twice.
     static let longestStep: TimeInterval = 7 * 24 * 60 * 60
 
     private struct Sighting: Codable {
@@ -26,8 +27,8 @@ nonisolated struct UnclaimedWait: Sendable {
         var waited: TimeInterval = 0
 
         func again(at now: Date) -> Self {
-            let step = min(max(now.timeIntervalSince(last), 0), UnclaimedWait.longestStep)
-            return Self(last: now, waited: waited + step)
+            guard now >= last else { return Self(last: now) }
+            return Self(last: now, waited: waited + min(now.timeIntervalSince(last), UnclaimedWait.longestStep))
         }
     }
 
@@ -37,7 +38,9 @@ nonisolated struct UnclaimedWait: Sendable {
 
     /// Writes down that a sweep found `unclaimed` now, and forgets the rest.
     ///
-    /// - Returns: The ones whose wait is over.
+    /// - Returns: The ones whose wait is over: none when it could not be written
+    ///   down, which starts every wait over. What was there before may name
+    ///   something claimed since.
     func over(for unclaimed: Set<String>, at now: Date) -> Set<String> {
         guard !unclaimed.isEmpty else {
             try? FileManager.default.removeItem(at: file)
@@ -55,6 +58,8 @@ nonisolated struct UnclaimedWait: Sendable {
             OpenHikesModel.sweepLogger.error(
                 "Could not keep what a sweep found unclaimed: \(error.localizedDescription, privacy: .public)"
             )
+            try? FileManager.default.removeItem(at: file)
+            return []
         }
         return Set(sightings.filter { $0.value.waited >= Self.beforeDeleting }.keys)
     }

@@ -473,19 +473,18 @@ final class TrailWalkSession {
     func restoreAtLaunch(now launch: Date? = nil) {
         let now = launch ?? clock()
         owesLaunchRestore = false
-        switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: {
-            try context.fetch(FetchDescriptor<HikeLocalState>())
-        }) {
+        let found = openWalkAtLaunch(now: now)
+        switch found.walk {
         case .absent:
             return
         case .unreadable:
             owesLaunchRestore = true
-        case let .abandon(state, stale):
-            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state) else { return }
+        case let .abandon(_, stale):
+            guard let hike = found.hike else { return }
             restore(stale, hike: hike)
             finish(reason: .abandoned, at: now)
-        case let .resume(state, open):
-            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state) else { return }
+        case let .resume(_, open):
+            guard let hike = found.hike else { return }
             adopt(open, hike: hike)
             tracker?.walkDidStart(hikeID: hike.id)
             // The line may have been edited on another device meanwhile. After

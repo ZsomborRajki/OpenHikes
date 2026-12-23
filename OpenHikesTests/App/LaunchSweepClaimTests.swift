@@ -17,14 +17,13 @@ import Testing
 /// Both hand a claim set to code whose entire job is deleting what is not in
 /// it — `TileCache.trimCache(claimedBy:)` and
 /// `HikePhotoStore.reclaimOrphans(claimedBy:)` — and neither can tell an
-/// honestly empty set from one produced by a failure. An empty set therefore
-/// authorizes deleting every durably saved tile and every photo in the app,
-/// which is why the claim assembly throws instead.
+/// honestly empty set from one produced by a failure, which is why the claim
+/// assembly throws instead.
 @Suite("Launch sweep claims")
 struct LaunchSweepClaimTests {
     private enum FetchFailure: Error { case unavailable }
 
-    @Test("a failed hike fetch yields no tile claim set at all")
+    @Test("a failed sidecar fetch yields no tile claim set at all")
     func failedTileFetchIsNotAnEmptySet() {
         #expect(throws: FetchFailure.self) {
             // [] would authorize deleting every durably saved tile.
@@ -35,7 +34,7 @@ struct LaunchSweepClaimTests {
     @Test("a failed hike fetch yields no photo claim set at all")
     func failedPhotoFetchIsNotAnEmptySet() {
         #expect(throws: FetchFailure.self) {
-            // [] would authorize deleting every photo in the app.
+            // [] would claim no photo in the app.
             try OpenHikesModel.photoClaims { throw FetchFailure.unavailable }
         }
     }
@@ -47,7 +46,7 @@ struct LaunchSweepClaimTests {
         let context = try Fixture.modelContext()
 
         let claims = try OpenHikesModel.tileClaims {
-            try context.fetch(FetchDescriptor<Hike>())
+            try context.fetch(FetchDescriptor<HikeLocalState>())
         }
         let claimed = try OpenHikesModel.photoClaims {
             try context.fetch(FetchDescriptor<Hike>())
@@ -57,9 +56,7 @@ struct LaunchSweepClaimTests {
         #expect(claimed.isEmpty)
     }
 
-    /// Only hikes that actually hold tiles become claims — a hike with none
-    /// has nothing to protect.
-    @Test("only hikes holding tiles are claimed, and every photo file is")
+    @Test("every tile a hike holds is claimed, and every photo file")
     func claimsCoverStoredTilesAndBothPhotoFiles() throws {
         let context = try Fixture.modelContext()
         let withTiles = Fixture.hike(in: context, title: "Saved") { hike in
@@ -70,18 +67,32 @@ struct LaunchSweepClaimTests {
         withTiles.photos.append(photo)
 
         let claims = try OpenHikesModel.tileClaims {
-            try context.fetch(FetchDescriptor<Hike>())
+            try context.fetch(FetchDescriptor<HikeLocalState>())
         }
         let claimed = try OpenHikesModel.photoClaims {
             try context.fetch(FetchDescriptor<Hike>())
         }
 
-        #expect(claims.count == 1)
-        let claim = try #require(claims.first)
-        #expect(claim.tileKeys == ["osm/14/8723/5685@2.0"])
+        #expect(claims == ["osm/14/8723/5685@2.0"])
         // Both files, not just the picture: a thumbnail left unclaimed is
         // deleted by the sweep and silently re-rendered on next view.
         #expect(claimed.contains(photo.fileName))
         #expect(claimed.contains(photo.thumbnailFileName))
+    }
+
+    /// Signing out of iCloud takes the hikes off the device and leaves their
+    /// sidecars, which go on counting these keys against each hike's quota.
+    @Test("a hike that is missing keeps its claim on its tiles")
+    func missingHikeKeepsItsTiles() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context) { $0.autoSavedTileKeys = ["osm/14/8723/5685@2.0"] }
+        context.delete(hike)
+        try context.save()
+
+        let claims = try OpenHikesModel.tileClaims {
+            try context.fetch(FetchDescriptor<HikeLocalState>())
+        }
+
+        #expect(claims == ["osm/14/8723/5685@2.0"])
     }
 }

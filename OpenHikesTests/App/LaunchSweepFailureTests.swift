@@ -94,7 +94,8 @@ struct LaunchTileTrimFailureTests {
         #expect(exists(Self.claimedKey, in: sandbox))
         #expect(exists(Self.strayKey, in: sandbox))
 
-        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { [hike] }
+        let sidecar = try #require(hike.localState)
+        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { [sidecar] }
 
         await settleDelegateHop(until: "the trim to have evicted the tile no hike claims") {
             !exists(Self.strayKey, in: sandbox)
@@ -119,7 +120,8 @@ struct LaunchTileTrimFailureTests {
         let hike = Fixture.hike(in: context, title: "Claims one of the two")
         hike.autoSavedTileKeys = [Self.claimedKey]
 
-        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { [hike] }
+        let sidecar = try #require(hike.localState)
+        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { [sidecar] }
 
         await settleDelegateHop(until: "the trim to have evicted the unclaimed tile") {
             !exists(Self.strayKey, in: sandbox)

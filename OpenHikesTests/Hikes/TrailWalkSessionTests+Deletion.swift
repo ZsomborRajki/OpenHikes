@@ -12,9 +12,7 @@
 //  other device removes the row and calls nothing; the recorder's own
 //  deletions go through `HikeDeletion` and call nothing either. So the walk
 //  has to notice on its own, in the session while it is running and at the
-//  next launch in the sidecar column it left behind — and the column matters
-//  more than it looks, because `openWalkAtLaunch` returns exactly one open
-//  walk and an orphan is always the newest.
+//  next launch in the sidecar column it left behind.
 //
 
 import Foundation
@@ -62,43 +60,38 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == other.id, "and the trail that is still here can be walked")
     }
 
-    /// The `.resume` branch's own version of what the `.abandon` branch above
-    /// it already did — and the launch this is about is not the first one.
-    /// `openWalkAtLaunch` returns exactly one open walk, the newest, and an
-    /// orphan is never overtaken: left set, the column is chosen at every
-    /// launch, returns early, and the walk that is really under way on
-    /// another trail is never adopted again.
-    @Test("a walk left open on a hike that is gone is cleared, not adopted")
-    func orphanedOpenWalkIsClearedAtLaunch() throws {
-        // The genuine walk first, so the orphan is the newer of the two and
-        // wins every launch until something clears it.
+    /// Signing out of iCloud takes a hike off the device as a deletion
+    /// elsewhere does, and signing in again brings it back. Until then its open
+    /// walk, the newest there is, must not keep the one really under way from
+    /// being adopted.
+    @Test("a walk left open on a hike that is missing is passed over, and waits for it")
+    func openWalkOfAMissingHikeWaitsForIt() throws {
+        // The genuine walk first, so the other is the newer of the two.
         let stillWalked = hike(title: "Walked today")
         let liveProfile = RouteProfile(route: stillWalked.route)
         walk(session(), hike: stillWalked, profile: liveProfile, from: 0, through: 5)
 
         clock.advance(by: 3600)
-        let orphaned = hike()
-        let orphanedID = orphaned.id
-        walk(session(), hike: orphaned, profile: RouteProfile(route: orphaned.route), from: 0, through: 5)
+        let missing = hike()
+        let (missingID, route) = (missing.id, missing.route)
+        walk(session(), hike: missing, profile: RouteProfile(route: route), from: 0, through: 5)
+        let open = try #require(missing.walkInProgress)
         // The row and nothing else: `deleteLocalState()` is on the local
         // deletion path, which a mirrored deletion never reaches.
-        context.delete(orphaned)
+        context.delete(missing)
         try context.save()
 
         let relaunched = session()
         relaunched.restoreAtLaunch()
 
-        #expect(relaunched.walkedHikeID == nil, "there is no hike to adopt the newest walk on")
-        let sidecar = try #require(
-            try context.fetch(FetchDescriptor<HikeLocalState>())
-                .first { $0.hikeID == orphanedID }
-        )
-        #expect(sidecar.walkInProgress == nil, "and the column it left behind is cleared")
+        #expect(relaunched.walkedHikeID == stillWalked.id)
+        let sidecar = try #require(try HikeLocalState.fetchExisting(for: missingID, in: context))
+        #expect(sidecar.walkInProgress == open, "and the other walk is left as it was")
 
-        // The launch after: with the orphan out of the way, the walk that is
-        // really under way is adopted again.
+        context.insert(Hike(title: "Back again", distanceMeters: 1000, id: missingID, route: route))
+        try context.save()
         let after = session()
         after.restoreAtLaunch()
-        #expect(after.walkedHikeID == stillWalked.id)
+        #expect(after.walkedHikeID == missingID)
     }
 }

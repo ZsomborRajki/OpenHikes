@@ -68,14 +68,16 @@ struct UnclaimedWaitTests {
         #expect(launch(wait, finding: ["a"], onDay: 208) == ["a"])
     }
 
-    @Test("a clock put back takes nothing off the wait and adds nothing to it")
+    /// Twenty-eight days waited, a launch with the clock a week behind, and one
+    /// with it right again: the week between those two was counted already.
+    @Test("a clock put back starts the wait over")
     func clockPutBack() throws {
         let wait = try UnclaimedWait.scratch()
-        for day in [0.0, 7, 14, 21, 28] { _ = launch(wait, finding: ["a"], onDay: day) }
 
-        #expect(launch(wait, finding: ["a"], onDay: -400).isEmpty)
-        #expect(launch(wait, finding: ["a"], onDay: -399).isEmpty)
-        #expect(launch(wait, finding: ["a"], onDay: -398) == ["a"])
+        for day in [0.0, 7, 14, 21, 28, 21, 28, 35, 42, 49] {
+            #expect(launch(wait, finding: ["a"], onDay: day).isEmpty)
+        }
+        #expect(launch(wait, finding: ["a"], onDay: 56) == ["a"])
     }
 
     @Test("a record that cannot be read starts the wait over")
@@ -90,12 +92,18 @@ struct UnclaimedWaitTests {
         #expect(launch(wait, finding: ["a"], onDay: 60) == ["a"])
     }
 
-    @Test("a record that cannot be written ends no wait")
-    func unwritableRecordEndsNothing() {
-        let wait = UnclaimedWait(file: Scratch.path().appending(path: "Unclaimed.json"))
+    /// No JSON holds an infinite date, so that launch's record is not written.
+    /// The one before it is no use any more: it still names what was claimed.
+    @Test("a record that cannot be written ends no wait, and starts every one over")
+    func unwritableRecordStartsOver() throws {
+        let wait = try UnclaimedWait.scratch()
+        for day in [0.0, 7, 14, 21, 28] { _ = launch(wait, finding: ["claimed", "other"], onDay: day) }
 
-        for launch in UnclaimedWait.launchesUntilOver() {
-            #expect(wait.over(for: ["a"], at: launch).isEmpty)
+        #expect(launch(wait, finding: ["other"], onDay: .infinity).isEmpty)
+
+        for day in [30.0, 37, 44, 51, 58] {
+            #expect(launch(wait, finding: ["claimed", "other"], onDay: day).isEmpty)
         }
+        #expect(launch(wait, finding: ["claimed", "other"], onDay: 65) == ["claimed", "other"])
     }
 }

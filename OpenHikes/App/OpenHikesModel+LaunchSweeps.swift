@@ -12,9 +12,8 @@
 //  from an honest one.
 //
 //  **A fetch that succeeds and finds no hike proves no deletion either.**
-//  Photo files and `HikeLocalState` rows go only after an ``UnclaimedWait``.
-//  Tiles do not wait: a trim takes what is over the cache's limit, and a tile
-//  can be downloaded again.
+//  Photo files and `HikeLocalState` rows go only after an ``UnclaimedWait``,
+//  and a tile is claimed by a row, whether or not its hike is here.
 //
 //  Each rule is `static` and is handed its fetch, because nothing makes a
 //  `ModelContext` throw on demand. Without that seam a `guard` here could
@@ -37,14 +36,13 @@ extension OpenHikesModel {
 /// What authorizes the two claim-based sweeps to delete anything. These throw
 /// rather than return an empty set, so a caller can only spend claims it has.
 extension OpenHikesModel {
-    /// Every hike that is holding tiles, as the ownership records a trim is
-    /// measured against. Two reads can fail here, the fetch and the
-    /// device-local sidecar each claim is stored in, and
-    /// ``TileOwnership/claims(of:)`` propagates both.
+    /// Every key any hike's row holds, one whose hike is missing included: a
+    /// tile evicted under it would still fill the hike's auto-save quota when
+    /// it comes back.
     static func tileClaims(
-        fetchingHikes fetch: () throws -> [Hike]
-    ) throws -> [TileOwnership] {
-        try TileOwnership.claims(of: fetch())
+        fetchingLocalStates fetch: () throws -> [HikeLocalState]
+    ) rethrows -> Set<String> {
+        Set(try fetch().flatMap(\.autoSavedTileKeys))
     }
 
     /// Every file name any hike's photos occupy, thumbnails included: one left
@@ -107,7 +105,7 @@ extension OpenHikesModel {
         // Auto-save can have tiles on disk that no manifest claims yet.
         autoSaveController.flushPendingKeys()
         Self.trimTileCache(TileCache.shared) {
-            try modelContext.fetch(FetchDescriptor<Hike>())
+            try modelContext.fetch(FetchDescriptor<HikeLocalState>())
         }
     }
 
@@ -116,12 +114,12 @@ extension OpenHikesModel {
     static func trimTileCache(
         _ cache: TileCache,
         limit: Int64 = TileCache.cacheByteLimit,
-        fetchingHikes fetch: () throws -> [Hike]
+        fetchingLocalStates fetch: () throws -> [HikeLocalState]
     ) {
-        guard let claims = try? tileClaims(fetchingHikes: fetch) else { return }
+        guard let claims = try? tileClaims(fetchingLocalStates: fetch) else { return }
 
         TileCache.scheduleMaintenance {
-            cache.trimCache(claimedBy: claims.claimedKeys, limit: limit)
+            cache.trimCache(claimedBy: claims, limit: limit)
         }
     }
 
