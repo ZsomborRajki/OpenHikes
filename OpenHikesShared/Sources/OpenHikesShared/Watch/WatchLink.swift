@@ -6,11 +6,12 @@
 //  the one place either side encodes or decodes one: a ``WatchMessageKind``
 //  naming what it is, and the payload's JSON bytes.
 //
-//  A recorded walk's bytes cross as a file, and the rest of its envelope as the
-//  file's metadata. Its session ID is there for the watch, to find a walk among
-//  its own queued transfers. A sent trail carries its hike and the time it was
-//  read the same way, for the phone to find the copies it should cancel.
-//  Neither key is read by the receiver.
+//  A recorded walk's bytes cross as the file ``WatchWalkQueue`` wrote, the one
+//  payload encoded elsewhere, and the rest of its envelope as the file's
+//  metadata. Its session ID is there for the watch, to find a walk among its own
+//  queued transfers. A sent trail carries its hike and the time it was read the
+//  same way, for the phone to find the copies it should cancel. Neither key is
+//  read by the receiver.
 //
 //  The two sides are different binaries that update independently: a watch can
 //  sit on last month's build for weeks. So every decode checks
@@ -185,8 +186,7 @@ public extension WatchLink {
         try payload(WatchSentTrailRequest.self, of: .sentTrailRequest, from: message)
     }
 
-    /// What crosses beside a recorded walk's file, which is the one
-    /// ``WatchWalkQueue`` holds.
+    /// What crosses beside a recorded walk's file.
     static func fileMetadata(ofWalk sessionID: UUID) -> [String: Any] {
         [kindKey: WatchMessageKind.recordedWalk.rawValue, sessionKey: sessionID.uuidString]
     }
