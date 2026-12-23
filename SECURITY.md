@@ -56,7 +56,7 @@ These are the findings that matter most:
 - **A write to `CuratedTrailCell` or `CuratedTrailManifest`** by an account
   outside the role, or to the bucket behind `tiles.openhikes.app`, which only
   the maintainer writes. What they hold is drawn on hikers' maps as a trail to
-  walk or a place to stop. A read is not a finding: it is all OpenStreetMap's.
+  walk or a place to stop. A read is not a finding: it is all open data.
 - **A way to list or guess `HikeLink` names, an index on that type, or a write
   to one by anybody but its creator and the role.** Nobody reviews a shared
   link, and its record name, 22 random characters, is all that keeps it to the
