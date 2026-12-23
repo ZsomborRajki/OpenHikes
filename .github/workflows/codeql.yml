@@ -40,9 +40,6 @@ jobs:
     # 120: green runs take 40 to 110 minutes (December 2026), nearly all of it
     # the build, so what shortens one is a flag on that `xcodebuild` call.
     timeout-minutes: 120
-    # Reporting, not gating: a bump of the image's Xcode can outrun the Swift
-    # the extractor reads, and a red run then says nothing about this code.
-    continue-on-error: true
     permissions:
       contents: read
       security-events: write
