@@ -17,7 +17,7 @@ import Observation
 import OpenHikesData
 
 @Observable
-final class HikePlacesNearbySession {
+final class HikePlacesNearbySession: SheetSession {
     /// See ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }
 
@@ -34,6 +34,10 @@ final class HikePlacesNearbySession {
     init(ranking: PlacesNearbyRanking = PlacesNearbyRanking()) {
         self.ranking = ranking
     }
+
+    /// Nothing: ``search`` never asks here. The map's finder does, and the
+    /// screen withdraws that as it lets the map go.
+    func end() { /* intentionally empty */ }
 
     /// ``HikePlacesAroundSearch/candidates(showing:held:)``, worked out again
     /// only when the found places on offer or `held` have changed. Reads what

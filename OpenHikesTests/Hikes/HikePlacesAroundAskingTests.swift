@@ -89,7 +89,7 @@ struct HikePlacesAroundAskingTests {
         let search = HikePlacesAroundSearch()
         let out = search.search(along: Self.route, from: SpringSource(), showing: [.water])
 
-        search.cancel()
+        search.end()
         #expect(search.phase == .idle)
         #expect(search.needsSearch(showing: [.water]))
         await out.value

@@ -22,7 +22,7 @@ extension MapSheet {
             walkHighlight: walkHighlight,
             highlight: highlight,
             mapController: mapController,
-            share: presentation.walkShare(for: route),
+            share: presentation.session(for: route) { WalkShareSession() },
             photos: walkPhotos(of: hike, interaction: interaction, route: route),
             onShowOnMap: presentation.makeRoomForTheMap
         )
@@ -38,7 +38,9 @@ extension MapSheet {
     }
 
     /// What the summary shows the hike's photographs with. The search of the
-    /// library is kept for the summary.
+    /// library is the summary's own and not the hike's: the hike's screen can be
+    /// under this one with a sheet of its own on the hike's flag, and one flag
+    /// would have two screens present for it.
     private func walkPhotos(
         of hike: Hike?,
         interaction: HikeDetailInteraction?,
@@ -46,7 +48,7 @@ extension MapSheet {
     ) -> WalkSummaryPhotos? {
         guard let hike, let interaction else { return nil }
         return WalkSummaryPhotos(
-            discovery: presentation.walkPhotoDiscovery(for: route),
+            discovery: presentation.session(for: route) { PhotoDiscoverySession() },
             commons: interaction.commonsPhotos,
             settings: appModel.storedSettings,
             pins: photoPins,

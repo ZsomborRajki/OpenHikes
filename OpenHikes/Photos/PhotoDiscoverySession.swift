@@ -20,7 +20,7 @@ import Observation
 import OpenHikesData
 
 @Observable
-final class PhotoDiscoverySession {
+final class PhotoDiscoverySession: SheetSession {
     /// Nonisolated, because a release off the main actor would trap — see
     /// ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }

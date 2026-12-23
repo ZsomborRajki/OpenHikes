@@ -282,15 +282,19 @@ struct MapSheet: View {
         case let .communityHike(listing): communityHikeDestination(listing)
         case let .hike(hike): hikeDestination(hike)
         case let .newPlace(hike, spot):
-            placeAdderDestination(at: spot, on: hike, session: presentation.placeAdder(for: route))
+            placeAdderDestination(
+                at: spot,
+                on: hike,
+                session: presentation.session(for: route) { HikePlaceAdderSession() }
+            )
         case .offlineCountries: offlineCountriesDestination(for: route)
         case let .pendingPhotos(pending): pendingPhotosDestination(pending)
         case let .pendingSubmission(pending): pendingSubmissionDestination(pending)
         case let .place(hike, placeID): placeDestination(placeID, of: hike)
         case let .placesAround(hike):
-            placesAroundDestination(of: hike, search: presentation.placesAroundSearch(for: route))
+            placesAroundDestination(of: hike, search: presentation.session(for: route) { HikePlacesAroundSearch() })
         case let .placesNearby(hike):
-            placesNearbyDestination(of: hike, session: presentation.placesNearby(for: route))
+            placesNearbyDestination(of: hike, session: presentation.session(for: route) { HikePlacesNearbySession() })
         case .recording: recordingDestination
         case let .routeEdit(hike): routeEditDestination(of: hike, route: route)
         case let .routeStyle(hike): RouteStyleView(hike: hike)

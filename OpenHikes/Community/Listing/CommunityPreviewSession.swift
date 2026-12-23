@@ -24,7 +24,7 @@ import Observation
 import OpenHikesData
 
 @Observable
-final class CommunityPreviewSession {
+final class CommunityPreviewSession: SheetSession {
     /// Non-isolated so releasing the last reference never requires proving
     /// we're on the main actor — see ``LocationManager``'s deinit for why.
     nonisolated deinit { /* intentionally empty */ }

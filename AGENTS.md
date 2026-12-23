@@ -928,7 +928,9 @@ is promoted, and stamps the version at build time: the tags, not
     UIKit (`MapLayoutObserver`).
   - `SheetPresentation` keeps each pushed screen's state objects until the
     route pops, so rotation keeps them. A pop builds the screen it is taking
-    away once more, so a new destination's object goes in a `SheetRetained`.
+    away once more, so a new destination's object is a `SheetSession`, asked for
+    through `SheetPresentation.session(for:making:)`, and says in `end()` what
+    a pop stops.
   - `OrientationUITests` guards all of this.
 - **Make a push reach `NavigationStack` in one pass per frame.**
   - Outside a tap, write the selection and the detent first and the path last,

@@ -273,46 +273,21 @@ final class SheetPresentation {
     /// The hosts are replaced on rotation, but their destinations keep these
     /// objects until the corresponding route is popped — and the pop's own
     /// last build of the screen is handed the one it was drawing; see
-    /// ``SheetRetained``. Cache lookup must not subscribe MapSheet to a
-    /// destination's interaction state.
+    /// ``SheetRetained``. Untracked, because a lookup must not subscribe
+    /// `MapSheet` to a destination's interaction state.
+    @ObservationIgnored private var sessions = SheetRetained<SheetSessionKey, any SheetSession>()
+    /// Apart from ``sessions``, because it is kept by hike and not by route:
+    /// for as long as any screen about the hike is up.
     @ObservationIgnored private var hikeInteractions = SheetRetained<UUID, HikeDetailInteraction>()
-    /// The same, for a walk summary's share card — see ``WalkShareSession``.
-    @ObservationIgnored private var walkShares = SheetRetained<SheetRoute, WalkShareSession>()
-    /// The same, for *Find Photos of This Hike* asked from a walk's summary.
-    /// Its own, and not the hike's: a summary opened from the hike's screen
-    /// has that screen under it, with a sheet of its own on the hike's flag,
-    /// and one flag would have two screens present for it — see
-    /// ``PhotoDiscoverySession``.
-    @ObservationIgnored private var walkPhotoDiscoveries = SheetRetained<SheetRoute, PhotoDiscoverySession>()
-    /// The same, for *Add Place*'s form and the camera it has open — see
-    /// ``HikePlaceAdderSession``.
-    @ObservationIgnored private var placeAdders = SheetRetained<SheetRoute, HikePlaceAdderSession>()
-    /// The same, for what *Places Around Trail* has found and the card open
-    /// on it — see ``HikePlacesAroundSearch``.
-    @ObservationIgnored private var placesAroundSearches = SheetRetained<SheetRoute, HikePlacesAroundSearch>()
-    /// The same, for *Places Nearby* — see ``HikePlacesNearbySession``.
-    @ObservationIgnored private var placesNearbySessions = SheetRetained<SheetRoute, HikePlacesNearbySession>()
-    /// The same, for *Edit Route*'s cuts — see ``RouteTrimSession``.
-    @ObservationIgnored private var routeTrims = SheetRetained<SheetRoute, RouteTrimSession>()
-    /// The same, for *Offline Maps*' search, order and open countries — see
-    /// ``OfflineCountriesListState``.
-    @ObservationIgnored private var offlineCountriesLists = SheetRetained<SheetRoute, OfflineCountriesListState>()
-    /// The same, for a shared hike's preview: what it has loaded, the
-    /// downloads still loading it and the import — see
-    /// ``CommunityPreviewSession``.
-    @ObservationIgnored private var communityPreviews = SheetRetained<SheetRoute, CommunityPreviewSession>()
-    /// The same, for a queued hike's review and a queued set of photographs':
-    /// what has arrived, what is struck off, a corrected title and a decision
-    /// under way — see ``CommunityHikeReviewSession``.
-    @ObservationIgnored private var hikeReviews = SheetRetained<SheetRoute, CommunityHikeReviewSession>()
-    @ObservationIgnored private var photoReviews =
-        SheetRetained<SheetRoute, CommunityReviewDecisions<CommunityPhotoContribution>>()
     /// The screens that have brought what they are about into view — see
     /// ``claimsFirstFraming(of:)``.
     @ObservationIgnored private var framedRoutes: Set<SheetRoute> = []
 
     func hikeInteraction(for hike: Hike) -> HikeDetailInteraction {
-        hikeInteractions.value(for: hike.id) { HikeDetailInteraction() }
+        if let interaction = hikeInteractions[hike.id] { return interaction }
+        let interaction = HikeDetailInteraction()
+        hikeInteractions[hike.id] = interaction
+        return interaction
     }
 
     /// Opens a published hike's preview, from anywhere.
@@ -360,11 +335,20 @@ final class SheetPresentation {
     /// from a group's grid — is the grid's own append, and does not come
     /// through here: see `MapSheet+CommonsPhotos.swift`.
     func showCommunityPreview(_ route: SheetRoute) {
+        // Anything else on the stack — an owned hike, the recorder — stays,
+        // and Back from the new preview lands there rather than on the trail
+        // just left.
+        show(route, replacing: \.isCommunityPreview)
+    }
+
+    /// Comes back to `route` where it is on the stack already, and otherwise
+    /// pushes it, in place of every screen `isReplaced` names.
+    func show(_ route: SheetRoute, replacing isReplaced: (SheetRoute) -> Bool = { _ in false }) {
         guard path.last != route else { return }
         // The compact detent is only tall enough for the search field, so a
         // screen pushed into it would arrive with nowhere to draw — the same
         // reason opening a recording moves the sheet. Before either branch,
-        // since a preview popped back to is as unreadable down there as one
+        // since a screen popped back to is as unreadable down there as one
         // pushed: the hiker can have dragged the sheet down over it.
         //
         // Unconditional rather than only from compact. Opening a preview puts
@@ -379,10 +363,7 @@ final class SheetPresentation {
         if let open = next.firstIndex(of: route) {
             next.removeSubrange((open + 1)...)
         } else {
-            // Anything else on the stack — an owned hike, the recorder —
-            // stays, and Back from the new preview lands there rather than on
-            // the trail just left.
-            next.removeAll { $0.isCommunityPreview }
+            next.removeAll(where: isReplaced)
             next.append(route)
         }
         path = next
@@ -418,18 +399,8 @@ final class SheetPresentation {
             showCommunityHike(listing)
             return
         }
-        // Before the push, for the reason ``showCommunityHike(_:)`` gives: the
-        // compact detent is only tall enough for the search field, a map pin
-        // can be tapped with the sheet dragged down over it, and selecting the
-        // imported hike draws its route and frames it above the sheet.
-        makeRoomForTheMap()
         selectedHike = imported
-        // Assigned rather than appended, exactly as `MapSheet.open` assigns:
-        // this is a jump to one trail rather than a step deeper into the
-        // screen the hiker was on.
-        let route = SheetRoute.hike(imported)
-        guard path != [route] else { return }
-        path = [route]
+        showDrawnRoute(imported)
     }
 
     /// Opens the hike whose line was tapped on the map.
@@ -500,32 +471,20 @@ final class SheetPresentation {
         path.contains(.communityHike(listing))
     }
 
-    func walkShare(for route: SheetRoute) -> WalkShareSession {
-        walkShares.value(for: route) { WalkShareSession() }
-    }
-
-    func walkPhotoDiscovery(for route: SheetRoute) -> PhotoDiscoverySession {
-        walkPhotoDiscoveries.value(for: route) { PhotoDiscoverySession() }
-    }
-
-    func placeAdder(for route: SheetRoute) -> HikePlaceAdderSession {
-        placeAdders.value(for: route) { HikePlaceAdderSession() }
-    }
-
-    func placesAroundSearch(for route: SheetRoute) -> HikePlacesAroundSearch {
-        placesAroundSearches.value(for: route) { HikePlacesAroundSearch() }
-    }
-
-    func placesNearby(for route: SheetRoute) -> HikePlacesNearbySession {
-        placesNearbySessions.value(for: route) { HikePlacesNearbySession() }
-    }
-
-    func routeTrim(for route: SheetRoute) -> RouteTrimSession {
-        routeTrims.value(for: route) { RouteTrimSession() }
-    }
-
-    func offlineCountriesList(for route: SheetRoute) -> OfflineCountriesListState {
-        offlineCountriesLists.value(for: route) { OfflineCountriesListState() }
+    /// The object `route`'s screen keeps, made the first time it is asked for
+    /// and ended when the route leaves the path. Kept by route and type, so one
+    /// screen can keep two kinds of object.
+    ///
+    /// Asked in a body, so it neither publishes anything nor reads anything
+    /// observed.
+    func session<Session: SheetSession>(for route: SheetRoute, making make: () -> Session) -> Session {
+        let key = SheetSessionKey(route: route, kind: ObjectIdentifier(Session.self))
+        let held = sessions[key]
+        if let session = held as? Session { return session }
+        assert(held == nil, "\(Session.self) was asked for, and \(String(describing: held)) is filed for it")
+        let session = make()
+        sessions[key] = session
+        return session
     }
 
     /// The visit to `listing`'s preview. Keyed on the route
@@ -539,7 +498,7 @@ final class SheetPresentation {
     /// visit it was drawing, ended, and the next open of the listing a new
     /// one — see ``SheetRetained``.
     func communityPreview(of listing: CommunityListing) -> CommunityPreviewSession {
-        communityPreviews.value(for: .communityHike(listing)) { CommunityPreviewSession(listing: listing) }
+        session(for: .communityHike(listing)) { CommunityPreviewSession(listing: listing) }
     }
 
     /// The review of a queued hike, kept for as long as its route is on the
@@ -547,13 +506,13 @@ final class SheetPresentation {
     /// on with the review rather than starting it over — see
     /// ``CommunityHikeReviewSession``.
     func review(of pending: CommunityPendingSubmission) -> CommunityHikeReviewSession {
-        hikeReviews.value(for: .pendingSubmission(pending)) { CommunityHikeReviewSession(pending: pending) }
+        session(for: .pendingSubmission(pending)) { CommunityHikeReviewSession(pending: pending) }
     }
 
     /// The same, for a queued set of contributed photographs, which have no
     /// title to correct.
     func review(of pending: CommunityPendingPhotos) -> CommunityReviewDecisions<CommunityPhotoContribution> {
-        photoReviews.value(for: .pendingPhotos(pending)) {
+        session(for: .pendingPhotos(pending)) {
             CommunityReviewDecisions(listing: pending.prospectiveListing)
         }
     }
@@ -686,39 +645,9 @@ final class SheetPresentation {
     ///   were there before the change.
     private func pathDidChange(keeping kept: Int) {
         let stack = storedPath
-        let isOnPath = { (route: SheetRoute) in stack.contains(route) }
-        // A hike's screens going take *Find Photos of This Hike* with them,
-        // sheet and import, which their going does not, since it writes no
-        // flag back — see ``PhotoDiscoverySession/end()``. And the question
-        // to Wikimedia Commons along its line, which would otherwise run on
-        // for as long as the interaction is kept aside for the pop — see
-        // ``HikeCommonsPhotos/end()``.
         let leftHikes = hikeInteractions.release { id in stack.contains { $0.shows(hikeID: id) } }
-        for interaction in leftHikes {
-            interaction.photoDiscovery.end()
-            interaction.commonsPhotos.end()
-        }
-        walkShares.release(keeping: isOnPath)
-        // A summary's own search goes as the hike's does, above.
-        for discovery in walkPhotoDiscoveries.release(keeping: isOnPath) { discovery.end() }
-        placeAdders.release(keeping: isOnPath)
-        // Back withdraws what *Places Around Trail* still has out, which its
-        // screen going does not — see ``PlacesAroundScreen``. *Places Nearby*
-        // asks through the map's finder, which its screen withdraws as it
-        // lets the map go.
-        for search in placesAroundSearches.release(keeping: isOnPath) { search.cancel() }
-        placesNearbySessions.release(keeping: isOnPath)
-        offlineCountriesLists.release(keeping: isOnPath)
-        // Back takes a trim's handles off the map, which its screen going
-        // does not: a turn of the phone takes the screen and leaves the route.
-        for trim in routeTrims.release(keeping: isOnPath) { trim.end() }
-        // And a preview's downloads, which go with its route rather than with
-        // its screen: a turn of the phone takes the screen away and leaves the
-        // route. See ``CommunityPreviewSession``. A review's go the same way —
-        // see ``CommunityReviewDecisions/end()``.
-        for preview in communityPreviews.release(keeping: isOnPath) { preview.end() }
-        for review in hikeReviews.release(keeping: isOnPath) { review.decisions.end() }
-        for review in photoReviews.release(keeping: isOnPath) { review.end() }
+        for interaction in leftHikes { interaction.end() }
+        for session in sessions.release(keeping: { stack.contains($0.route) }) { session.end() }
         framedRoutes = framedRoutes.filter { stack.contains($0) }
         isRecordingPresented = storedPath.last == .recording
         presentedHikeID = if case let .hike(hike)? = storedPath.last { hike.id } else { nil }

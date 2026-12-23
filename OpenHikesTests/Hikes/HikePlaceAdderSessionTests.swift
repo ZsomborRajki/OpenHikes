@@ -114,12 +114,12 @@ struct HikePlaceAdderSessionTests {
         let route = SheetRoute.newPlace(hike, HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)))
         let presentation = SheetPresentation()
         presentation.path = [.recording, route]
-        let opener = presentation.placeAdder(for: route)
+        let opener = presentation.session(for: route) { HikePlaceAdderSession() }
         opener.draft.name = "Lookout"
         opener.capture.showCamera = true
 
         presentation.layout = .sidePanel
-        let shown = presentation.placeAdder(for: route)
+        let shown = presentation.session(for: route) { HikePlaceAdderSession() }
         #expect(shown.capture.showCamera, "the new form presents the camera again")
         await opener.stage(frame).value
 

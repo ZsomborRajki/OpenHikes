@@ -107,7 +107,7 @@ struct HikePlacesAroundSearchTests {
         #expect(!search.needsSearch(showing: [.water]), "and so does a narrower reach")
         #expect(search.needsSearch(showing: [.water, .summit]), "a kind the request leaves out is asked for")
 
-        search.cancel()
+        search.end()
         #expect(search.needsSearch(showing: [.water]), "a cancelled request is asked again")
         await out.value
         #expect(search.found.isEmpty, "and its answer lands nowhere")
@@ -221,7 +221,7 @@ struct HikePlacesAroundSearchTests {
         let sameHut = Self.place(2, latitude: 47.61, offEast: 400, symbol: .shelter)
 
         let out = search.search(along: Line.route, from: AnsweringSource(answer: []), showing: Self.everything)
-        search.cancel()
+        search.end()
         await out.value
         await search.search(
             along: Line.route,

@@ -16,7 +16,7 @@ extension MapSheet {
         return RouteTrimView(
             hike: hike,
             line: line,
-            session: presentation.routeTrim(for: route),
+            session: presentation.session(for: route) { RouteTrimSession() },
             preview: appModel.routeTrim,
             health: routeEditHealth,
             routing: RouteReroute.Services(

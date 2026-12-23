@@ -70,23 +70,26 @@ struct SheetOfflineCountriesTests {
     func listOutlivesATurn() {
         let presentation = SheetPresentation(detent: .medium)
         presentation.path = [.offlineCountries]
-        let list = presentation.offlineCountriesList(for: .offlineCountries)
+        func kept() -> OfflineCountriesListState {
+            presentation.session(for: .offlineCountries) { OfflineCountriesListState() }
+        }
+        let list = kept()
         list.query = "Bav"
         list.choose(.largest, over: .nearest)
         list.expanded = ["US"]
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
-            #expect(presentation.offlineCountriesList(for: .offlineCountries) === list)
+            #expect(kept() === list)
             #expect(list.query == "Bav" && list.chosenSort == .largest && list.expanded == ["US"])
         }
 
         presentation.path.append(.totals)
-        #expect(presentation.offlineCountriesList(for: .offlineCountries) === list, "a screen pushed over it keeps it")
+        #expect(kept() === list, "a screen pushed over it keeps it")
 
         presentation.path = []
         presentation.path = [.offlineCountries]
-        let next = presentation.offlineCountriesList(for: .offlineCountries)
+        let next = kept()
         #expect(next !== list, "the next visit opens afresh")
         #expect(next.query.isEmpty && next.chosenSort == nil && next.expanded.isEmpty)
     }
