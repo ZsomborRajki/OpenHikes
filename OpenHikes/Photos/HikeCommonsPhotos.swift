@@ -277,7 +277,7 @@ private extension HikeCommonsPhotos {
             } catch {
                 if !RequestCancellation.covers(error) {
                     HikeCommonsPhotos.logger.info(
-                        "Commons gave no answer for a hike: \(error.localizedDescription, privacy: .public)"
+                        "Commons gave no answer for a hike: \(error.publicLogText, privacy: .public)"
                     )
                 }
                 return

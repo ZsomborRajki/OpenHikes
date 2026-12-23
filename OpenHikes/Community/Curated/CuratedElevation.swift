@@ -181,7 +181,7 @@ nonisolated enum CuratedElevationRequest {
 /// Never shown to a hiker. A curated hike with no profile draws no chart at
 /// all — see ``CommunityHikeView/elevationSection`` — so these exist to be
 /// logged and to keep the failing branches apart in a test.
-nonisolated enum CuratedElevationFailure: LocalizedError, Equatable {
+nonisolated enum CuratedElevationFailure: LogOnlyError, Equatable {
     /// The line crosses more squares than one request reads — see
     /// ``ElevationSquareLibrary/maximumSquaresPerRequest``.
     case tooLong
@@ -190,14 +190,6 @@ nonisolated enum CuratedElevationFailure: LocalizedError, Equatable {
     case uncovered
     /// A square the line needs could not be read, or was not a square.
     case unreachable
-
-    var errorDescription: String? {
-        switch self {
-        case .tooLong: String(localized: "This route is too long to read its elevation at once.")
-        case .uncovered: String(localized: "No elevation data is available for this version of the app.")
-        case .unreachable: String(localized: "The elevation for this route could not be downloaded.")
-        }
-    }
 }
 
 /// A route's heights, at the points that were actually asked about.
@@ -396,7 +388,7 @@ nonisolated extension CuratedElevationSourcing {
         } catch {
             elevationLogger.error(
                 """
-                No heights for a route: \(error.localizedDescription, privacy: .public). \
+                No heights for a route: \(error.publicLogText, privacy: .public). \
                 It is drawn without a profile.
                 """
             )

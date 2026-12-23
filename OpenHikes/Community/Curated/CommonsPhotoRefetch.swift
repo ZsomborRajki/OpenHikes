@@ -285,7 +285,7 @@ private extension CommonsPhotoRefetch {
             return try CommonsPhotoQuery.files(named: titles, from: data)
         } catch {
             Self.logger.info(
-                "Asking Commons for saved photographs failed: \(error.localizedDescription, privacy: .public)"
+                "Asking Commons for saved photographs failed: \(error.publicLogText, privacy: .public)"
             )
             return [:]
         }
@@ -299,7 +299,7 @@ private extension CommonsPhotoRefetch {
             return try CommonsPhotoQuery.thumbnail(ofRevision: sha1, from: data)
         } catch {
             Self.logger.info(
-                "Asking Commons for an earlier revision failed: \(error.localizedDescription, privacy: .public)"
+                "Asking Commons for an earlier revision failed: \(error.publicLogText, privacy: .public)"
             )
             return .unanswered
         }

@@ -167,7 +167,7 @@ final class CommunityCommonsPhotos {
             } catch {
                 if !RequestCancellation.covers(error) {
                     Self.logger.info(
-                        "An area's photo search found nothing: \(error.localizedDescription, privacy: .public)"
+                        "An area's photo search found nothing: \(error.publicLogText, privacy: .public)"
                     )
                 }
                 found = []

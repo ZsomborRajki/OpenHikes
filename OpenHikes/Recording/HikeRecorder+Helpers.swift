@@ -153,7 +153,7 @@ extension HikeRecorder {
             ) ?? .empty
         } catch {
             Self.logger.error(
-                "Live trail graph could not be loaded: \(error.localizedDescription, privacy: .public)"
+                "Live trail graph could not be loaded: \(error.publicLogText, privacy: .public)"
             )
             return .empty
         }

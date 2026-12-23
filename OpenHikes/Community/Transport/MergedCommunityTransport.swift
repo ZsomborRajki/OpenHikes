@@ -272,7 +272,7 @@ nonisolated extension MergedCommunityTransport {
             Self.logger.error(
                 """
                 Curated outlines unavailable, drawing \(outlines.count, privacy: .public) \
-                published lines: \(curatedFailure.localizedDescription, privacy: .public)
+                published lines: \(curatedFailure.publicLogText, privacy: .public)
                 """
             )
         }
@@ -630,7 +630,7 @@ nonisolated private extension MergedCommunityTransport {
             let outage = CuratedTrailOutage(error)
             if outage != nil {
                 Self.logger.error(
-                    "Curated geometry unavailable: \(error.localizedDescription, privacy: .public)"
+                    "Curated geometry unavailable: \(error.publicLogText, privacy: .public)"
                 )
             }
             return CuratedAttempt(trails: [], outage: outage)
@@ -672,7 +672,7 @@ nonisolated private extension MergedCommunityTransport {
             let outage = CuratedTrailOutage(error)
             if outage != nil {
                 Self.logger.error(
-                    "Curated trails unavailable: \(error.localizedDescription, privacy: .public)"
+                    "Curated trails unavailable: \(error.publicLogText, privacy: .public)"
                 )
             }
             return CuratedAttempt(trails: [], outage: outage)

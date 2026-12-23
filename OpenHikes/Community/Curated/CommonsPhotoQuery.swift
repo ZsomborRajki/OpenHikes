@@ -496,20 +496,12 @@ nonisolated struct CommonsFile: Codable, Equatable, Sendable {
 /// draws the strip it would have drawn without them — see
 /// ``CommunityHikeView/loadCommonsPhotos(along:)`` — so these exist to be
 /// logged and to keep the branches apart in a test.
-nonisolated enum CommonsPhotoFailure: LocalizedError, Equatable {
+nonisolated enum CommonsPhotoFailure: LogOnlyError, Equatable {
     /// Too busy, rate-limited or lagging: worth one more try, a moment later.
     case busy
     /// The API answered with an error of its own that is not about load.
     case refused(code: String)
     case server(statusCode: Int)
-
-    var errorDescription: String? {
-        switch self {
-        case .busy: String(localized: "Wikimedia Commons is busy.")
-        case .refused(let code): String(localized: "Wikimedia Commons refused the request: \(code).")
-        case .server(let statusCode): String(localized: "Wikimedia Commons answered \(statusCode).")
-        }
-    }
 }
 
 // MARK: - The wire format

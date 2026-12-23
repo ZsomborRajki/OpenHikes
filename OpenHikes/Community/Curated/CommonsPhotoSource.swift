@@ -358,7 +358,7 @@ nonisolated private extension WikimediaCommonsSource {
             Self.logger.info(
                 """
                 A Commons geosearch failed, \(known.count) files known from before: \
-                \(error.localizedDescription, privacy: .public)
+                \(error.publicLogText, privacy: .public)
                 """
             )
             return (known.map(\.candidate), !(error is URLError), false)
@@ -399,7 +399,7 @@ nonisolated private extension WikimediaCommonsSource {
             }
         } catch let error where !RequestCancellation.covers(error) && !known.isEmpty {
             Self.logger.info(
-                "Commons file details failed, showing known files: \(error.localizedDescription, privacy: .public)"
+                "Commons file details failed, showing known files: \(error.publicLogText, privacy: .public)"
             )
             return (known, false)
         }

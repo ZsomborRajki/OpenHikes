@@ -170,6 +170,25 @@ struct CommunityFailureMappingTests {
         )
     }
 
+    /// The errors with no sentence of their own reach a screen only as a
+    /// community failure, and must read there as any unknown one does.
+    @Test(
+        "an error only the log names is told to the hiker in the app's own words",
+        arguments: [
+            TrailGraphProviderError.aborted("runtime error: Query timed out"),
+            TrailGraphProviderError.malformedGraph("not JSON"),
+            TrailGraphProviderError.server(statusCode: 504),
+            CommonsPhotoFailure.refused(code: "badvalue"),
+            CuratedElevationFailure.unreachable,
+        ] as [any LogOnlyError]
+    )
+    func logOnlyErrorsReadAsUnknown(error: any LogOnlyError) {
+        let failure = CommunityFailure(error)
+
+        #expect(failure.localizedDescription == "Something went wrong.")
+        #expect(failure.recoverySuggestion == "Try again in a moment.")
+    }
+
     /// A CloudKit code whose number matches nothing CloudKit defines.
     ///
     /// `CKError.Code` is an enum over a fixed list, and a payload carrying a

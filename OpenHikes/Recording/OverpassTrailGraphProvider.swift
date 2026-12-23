@@ -244,7 +244,7 @@ nonisolated struct AssembledTrailGraph: Sendable {
     }
 }
 
-nonisolated enum TrailGraphProviderError: LocalizedError, Equatable, Sendable {
+nonisolated enum TrailGraphProviderError: LogOnlyError, Equatable, Sendable {
     /// Overpass began the query and gave up on it: a timeout, a memory limit,
     /// or a dispatcher too busy to start. Carries the server's own `remark`,
     /// which names which of those it was.
@@ -257,16 +257,6 @@ nonisolated enum TrailGraphProviderError: LocalizedError, Equatable, Sendable {
     case malformedGraph(String)
     case rateLimited(retryAfter: TimeInterval)
     case server(statusCode: Int)
-
-    var errorDescription: String? {
-        switch self {
-        case .aborted(let remark): String(localized: "Overpass could not finish the query: \(remark)")
-        case .invalidResponse: String(localized: "Overpass returned an invalid response.")
-        case .server(let statusCode): String(localized: "Overpass returned HTTP \(statusCode).")
-        case .rateLimited: String(localized: "Overpass temporarily rate-limited trail downloads.")
-        case .malformedGraph: String(localized: "The downloaded trail graph could not be decoded.")
-        }
-    }
 }
 
 nonisolated struct OverpassHTTPResponse: Sendable {
