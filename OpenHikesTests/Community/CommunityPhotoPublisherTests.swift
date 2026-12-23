@@ -2,28 +2,10 @@
 //  CommunityPhotoPublisherTests.swift
 //  OpenHikesTests
 //
-//  What actually leaves the device when a hiker adds their photographs to
-//  somebody else's trail, and what is written down afterwards.
-//
-//  ``CommunityPublisherTests`` next door asks the same questions of a hike
-//  share, and the two suites are deliberately shaped alike: the contract being
-//  pinned is the same one — **nothing is recorded until CloudKit has accepted
-//  it** — and the failure it exists to prevent is the same one, which is a
-//  hiker being told their pictures are waiting for review when nothing left.
-//
-//  Two things are only true here, and they are what the suite is really for.
-//
-//  **The target is the whole of the aim.** A contribution names a listing by
-//  ``CommunityIdentity``, so the one thing no downstream check could ever
-//  catch is the photographs being published onto the wrong trail. Every test
-//  that sends anything asserts the id that went with it.
-//
-//  **An empty contribution is refused rather than sent.** A hike share refuses
-//  a hike with no route; this refuses a set with no photographs, and the empty
-//  case is *ordinary* here — a trail somebody saved and has not yet walked
-//  with a camera reaches the same button. It is refused twice over: once
-//  against the rows, and once against the files, which is the only place the
-//  device-local-pixels rule shows up.
+//  What leaves the device when a hiker adds photographs to a trail that is
+//  already listed, and what is written down afterwards. **Nothing is recorded
+//  until CloudKit has accepted it**, or a hiker would be told that pictures
+//  which never left are waiting for review.
 //
 
 import CoreLocation
@@ -63,26 +45,19 @@ struct CommunityPhotoPublisherTests {
         #expect(draft.target.listingID == "listing-1")
         #expect(draft.authorName == "Bern")
         #expect(draft.photoFileURLs.count == 3)
-        // A pin per photograph, which is the invariant the two record fields
-        // describe each other by.
+        // The two record fields describe each other by index.
         #expect(draft.photoPins.count == draft.photoFileURLs.count)
-        // And the hike's own walk is not in it: no route, no title, no notes,
-        // because the trail already has all three from whoever published it.
-        // A draft field carrying one would be a promise
-        // ``CommunityPhotoDisclosure`` does not make.
         #expect(draft.takenOn == hike.date)
-        // No hike share happened alongside it.
         #expect(transport.recording.submissions.isEmpty)
     }
 
-    /// Where the reviewer's map stands, which is the whole of what a
-    /// contribution can be judged against — see ``CommunityPhotoReviewView``.
+    /// Where the reviewer's map stands (``CommunityPhotoReviewView``).
     @Test("the contribution is located at the first photograph that knows where it was")
     func draftStartsAtTheFirstAnchoredPhoto() async throws {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        // Apart, so the first is not mistaken for the second.
+        // Apart, so that the first is not mistaken for the second.
         await sandbox.add(
             capturedAt: PhotoDiscoveryFixture.captureTimes(2),
             to: hike,
@@ -103,9 +78,8 @@ struct CommunityPhotoPublisherTests {
         #expect(start.latitude == draft.photoPins.first?.latitude)
     }
 
-    /// The ordinary empty case, and it must never reach the network: a
-    /// submission with no assets is a record in a public database, a row in a
-    /// reviewer's queue, and a hiker told their pictures are waiting.
+    /// An empty submission would still be a record in a public database and a
+    /// row in a reviewer's queue.
     @Test("a hike with no photographs sends nothing")
     func nothingToSend() async throws {
         let context = try Fixture.modelContext()
@@ -124,10 +98,8 @@ struct CommunityPhotoPublisherTests {
         #expect(hike.communityPhotoSubmissionID == nil)
     }
 
-    /// The case only this app has: rows that mirrored between a hiker's
-    /// devices and files that never do. A full strip on the iPad and nothing
-    /// behind any of it is refused at the *files* rather than at the rows,
-    /// which is the only place that distinction can be made.
+    /// Rows mirror between a hiker's devices and their files never do, so the
+    /// files are asked and not the rows.
     @Test("a strip whose pixels are on another device sends nothing")
     func photosOnAnotherDeviceSendNothing() async throws {
         let context = try Fixture.modelContext()
@@ -150,10 +122,6 @@ struct CommunityPhotoPublisherTests {
         #expect(transport.recording.photoDrafts.isEmpty)
     }
 
-    /// The contract this file's header calls the point: a contribution that
-    /// failed must not leave the device believing the pictures were sent,
-    /// because nothing can ever correct that belief — a photo submission has
-    /// no listing that could lead back to it.
     @Test("a refused upload writes nothing down")
     func failedContributionRecordsNothing() async throws {
         let context = try Fixture.modelContext()
@@ -194,16 +162,14 @@ struct CommunityPhotoPublisherTests {
         )
 
         #expect(hike.communityPhotoSubmissionID == "photo-submission-42")
-        // The hike's own publication columns are untouched: contributing
-        // photographs to somebody else's trail says nothing about whether this
+        // Photographs on somebody else's trail say nothing about whether this
         // walk was ever shared.
         #expect(hike.communitySubmissionID == nil)
         #expect(hike.communityListingID == nil)
     }
 
-    /// The store refusing the commit is not a failed contribution: the
-    /// photographs are in the public database, and a refusal here would have
-    /// the hiker send them again.
+    /// The photographs are in the public database, and a refusal here would
+    /// have the hiker send them again.
     @Test("a refused local commit is still a successful contribution")
     func refusedCommitStillContributed() async throws {
         let context = try Fixture.modelContext()
@@ -226,10 +192,8 @@ struct CommunityPhotoPublisherTests {
         #expect(hike.communityPhotoSubmissionID == "photo-submission-42")
     }
 
-    /// The two columns are one answer about one upload. A second send that
-    /// left the first one's *published* answer standing would report a
-    /// contribution nobody has reviewed as live — and, worse, silently: the
-    /// check skips a hike that already has one.
+    /// Left standing, the first answer would report a contribution nobody has
+    /// reviewed as live, and the check skips a hike that has one.
     @Test("a second send clears the answer about the first")
     func secondSendClearsTheStaleAnswer() async throws {
         let context = try Fixture.modelContext()
@@ -253,12 +217,6 @@ struct CommunityPhotoPublisherTests {
         #expect(hike.communityPhotoContributionID == nil)
     }
 
-    /// The exclusion the form's strip produces, applied before the cap the way
-    /// a hike share applies it — the rule
-    /// ``CommunitySharePhotoChoiceTests`` pins for the other publisher, asked
-    /// here because the two share ``CommunityPublisher/sendablePhotos(of:excluding:store:)``
-    /// and a contribution that filtered afterwards would be a second answer to
-    /// one question.
     @Test("a struck-off photograph does not go")
     func exclusionIsHonored() async throws {
         let context = try Fixture.modelContext()
@@ -283,10 +241,8 @@ struct CommunityPhotoPublisherTests {
         #expect(!draft.photoPins.contains { $0.capturedAt == excluded.capturedAt })
     }
 
-    /// Staged where the sweep can reach it, and under a name that says which
-    /// kind of upload left it behind — the rule ``CommunityStaging`` states,
-    /// asked of the contribution path because a kill mid-upload is how a long
-    /// send in the background usually ends.
+    /// A kill in mid-upload is how a long send in the background usually ends,
+    /// and only the sweep removes what it left (``CommunityStaging``).
     @Test("everything staged lands inside the directory the sweep owns")
     func stagingStaysInsideTheSweptDirectory() async throws {
         let context = try Fixture.modelContext()

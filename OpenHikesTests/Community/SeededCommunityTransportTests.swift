@@ -2,27 +2,14 @@
 //  SeededCommunityTransportTests.swift
 //  OpenHikesTests
 //
-//  The stand-in database the community UI suite is built on, checked here so
-//  a broken seed reports in twenty seconds rather than as seventeen red
-//  accessibility audits twenty minutes later.
+//  The stand-in database the community UI suite is built on. It lives in the
+//  app, behind `#if DEBUG`, because that suite drives the app from outside the
+//  process. A broken seed would otherwise be read as a broken screen: a queue
+//  that answers `notPermitted` for the wrong scenario looks like a missing
+//  review section.
 //
-//  ``SeededCommunityTransport`` is the one test double that does not live in a
-//  test bundle: the UI suite drives the app from outside the process, so its
-//  fixtures have to be inside the app — `#if DEBUG`, reached only by a launch
-//  that names a scenario. That placement is what puts it out of reach of every
-//  suite that could otherwise assert on it, and a fixture nothing asserts on
-//  is a fixture whose failures are only ever read as failures of the screens
-//  in front of it. A queue that answered `notPermitted` for the wrong scenario
-//  would show up as *the review section is missing*, which is also what a
-//  genuinely broken section looks like.
-//
-//  What is worth pinning down is the part the scenarios *mean*, not the
-//  prose in them: which scenarios serve rows, that blocking is observable
-//  because two of three listings share an author, that a preview's pins and
-//  files still describe each other, and that the queue refuses rather than
-//  empties. Titles and distances are asserted only where a scenario's
-//  argument depends on them — that no two published titles share a word, so
-//  a typed search proves something.
+//  What is held is what each scenario *means*. Titles and distances only where
+//  its argument depends on them.
 //
 
 import CoreLocation
@@ -32,17 +19,15 @@ import OpenHikesData
 import RealModule
 import Testing
 
-/// Short for ``SeededCommunityFixture``. Not `Fixture`, which this bundle
-/// already uses for the shared route and container fixtures.
+/// Not `Fixture`, which this bundle already has.
 private typealias Seed = SeededCommunityFixture
 
 @Suite("Seeded community transport")
 struct SeededCommunityTransportTests {
     // MARK: Which launches get one
 
-    /// The rule the whole file rests on: a transport is reached by naming a
-    /// scenario and in no other way, so every launch that does not name one
-    /// still gets `nil` and the real database stays untouched.
+    /// A launch that names no scenario gets `nil`, so the real database stays
+    /// untouched.
     @Test("only a named scenario produces a transport")
     func scenariosAreOptIn() {
         #expect(SeededCommunityTransport.Scenario(argument: nil) == nil)
@@ -55,10 +40,8 @@ struct SeededCommunityTransportTests {
         }
     }
 
-    /// Asserted as exact sets rather than counts, because what each of these
-    /// answers is which *screens* a scenario can reach — and a scenario that
-    /// silently stopped serving rows would leave the suites that name it green
-    /// against an empty list.
+    /// Exact sets, because a scenario that stopped serving rows would leave the
+    /// suites that name it green against an empty list.
     @Test("seven scenarios serve rows, one serves a queue and five serve curated trails")
     func scenarioCapabilities() {
         let serving = SeededCommunityTransport.Scenario.allCases.filter(\.servesListings)
@@ -67,16 +50,12 @@ struct SeededCommunityTransportTests {
         let queueing = SeededCommunityTransport.Scenario.allCases.filter(\.servesQueue)
         #expect(queueing == [.reviewing])
 
-        // Behind the same door as the rest: a launch that names
-        // none of them gets no curated source, so no suite reaches Overpass
-        // by default any more than it reaches CloudKit. See
-        // ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
+        // A launch that names none of these gets no curated source, so no suite
+        // reaches Overpass by default.
         let curating = SeededCommunityTransport.Scenario.allCases.filter(\.servesCuratedTrails)
         #expect(Set(curating) == [.curated, .curatedAlone, .curatedThenUnreachable, .showcase, .commons])
     }
 
-    /// The list most of the map answers with: the routes, and no hike anybody
-    /// published.
     @Test("the curated routes can be served with nothing published beside them")
     func curatedAloneServesOnlyRoutes() async throws {
         let published = try await Seed.nearby(.curatedAlone)
@@ -84,7 +63,7 @@ struct SeededCommunityTransportTests {
         #expect(!SeededCuratedTrailSource().served.isEmpty)
     }
 
-    /// One answer and then none, so the failure lands over rows.
+    /// One answer and then none, so that the failure lands over rows.
     @Test("the routes answer one search, and the next finds no signal")
     func curatedThenUnreachableFailsTheSecondSearch() async throws {
         let transport = MergedCommunityTransport(
@@ -102,8 +81,7 @@ struct SeededCommunityTransportTests {
         }
     }
 
-    /// The App Store frame's list: two walks along mapped paths, neither of
-    /// them the straight steps the other scenarios draw.
+    /// The App Store frame's list.
     @Test("the showcase serves its own two walks, along lines mapped on the ground")
     func showcaseServesMappedWalks() async throws {
         let listings = try await Seed.nearby(.showcase)
@@ -115,8 +93,7 @@ struct SeededCommunityTransportTests {
         )
         for listing in listings {
             let route = SeededCommunityTransport.showcaseRoute(of: listing)
-            // A bundled file rather than generated steps: far more points
-            // than the generator's two dozen.
+            // A bundled file, where the generator makes two dozen points.
             #expect(route.count > 50, "\(listing.title) follows a mapped path")
             let start = try #require(route.first)
             #expect(start.latitude.isApproximatelyEqual(to: listing.latitude, absoluteTolerance: 1e-6))
@@ -124,7 +101,6 @@ struct SeededCommunityTransportTests {
         }
     }
 
-    /// Out to the alm and back the same way, so it ends where it began.
     @Test("the walk to the alm comes back to the landing")
     func kuehrointWalkIsAnOutAndBack() async throws {
         let listings = try await Seed.nearby(.showcase)
@@ -150,7 +126,7 @@ struct SeededCommunityTransportTests {
             #expect(trail.route.count > 50)
             #expect(trail.tags["osmc:symbol"]?.hasPrefix("red:red:white_bar") == true)
         }
-        // And the shaped pair stays the default every other scenario gets.
+        // Every other scenario keeps the pair whose ids no real relation has.
         #expect(SeededCuratedTrailSource().served.map(\.relationID).allSatisfy { $0 > 4_000_000 })
     }
 
@@ -169,8 +145,8 @@ struct SeededCommunityTransportTests {
         )
     }
 
-    /// The shape blocking is readable through: two rows go and one stays, so
-    /// an emptied list and an applied block cannot be confused.
+    /// Two rows go and one stays, so an emptied list cannot pass for an applied
+    /// block.
     @Test("two of the three hikes share an author, and one does not")
     func blockingLeavesExactlyOneRow() async throws {
         let remaining = try await Seed.nearby(
@@ -182,8 +158,8 @@ struct SeededCommunityTransportTests {
         #expect(remaining.first?.blockableAuthorID == SeededCommunityTransport.otherAuthorID)
     }
 
-    /// A typed search proves something only if the query cannot match the
-    /// rows it is supposed to exclude.
+    /// A typed search proves something only if the query cannot match the rows
+    /// it is supposed to leave out.
     @Test("no two published titles share a word a search could match")
     func titlesAreSearchablyDistinct() async throws {
         let listings = try await Seed.nearby(.seeded)
@@ -231,8 +207,8 @@ struct SeededCommunityTransportTests {
         #expect(searched.isEmpty)
     }
 
-    /// `unreachable` rather than `unavailable`, because *Try Again* is the
-    /// control the failing scenario exists to put under a test.
+    /// `unreachable` and not `unavailable`, because the scenario is there to
+    /// put *Try Again* under a test.
     @Test("the failing scenario refuses every read the same way")
     func failingScenarioIsUnreachable() async {
         let transport = Seed.transport(.failing)
@@ -252,9 +228,7 @@ struct SeededCommunityTransportTests {
 
     // MARK: Outlines
 
-    /// The round trip is the point: the map draws whatever survives the real
-    /// encoder and decoder, so a seeded outline that would not survive it is
-    /// the bug this would otherwise hide.
+    /// The map draws only what survives the real encoder and decoder.
     @Test("an outline survives the encoder it is drawn through")
     func outlinesSurviveTheRoundTrip() async throws {
         let listings = try await Seed.nearby(.seeded)
@@ -276,9 +250,8 @@ struct SeededCommunityTransportTests {
 
     // MARK: Opening a hike
 
-    /// What the preview screen depends on. The pins and the files describe
-    /// each other by index, and `photosOnRecord` is what decides whether a
-    /// reviewer may rewrite the set at all.
+    /// The pins and the files describe each other by index, and
+    /// `photosOnRecord` decides whether a reviewer may rewrite the set at all.
     @Test("a downloaded hike's photographs are real files its pins agree with")
     func detailIsConsistent() async throws {
         let directory = try Seed.scratch()
@@ -304,8 +277,7 @@ struct SeededCommunityTransportTests {
         }
     }
 
-    /// The other half of the browse list: one hike without pictures, so an
-    /// import that carries none is still covered.
+    /// So that an import that carries no pictures is covered too.
     @Test("a hike published without photographs downloads without any")
     func detailWithoutPhotographs() async throws {
         let directory = try Seed.scratch()
@@ -323,9 +295,8 @@ struct SeededCommunityTransportTests {
         #expect(detail.isConsistent)
     }
 
-    /// A scenario with no database behind it has nothing to open, and says so
-    /// with the failure a taken-down hike produces rather than a transport
-    /// one — which is the sentence the preview's error state is written for.
+    /// The failure a taken-down hike gives, which the preview's error state is
+    /// written for.
     @Test("opening a hike from an empty database is a hike that is gone")
     func detailFromEmptyScenarioIsGone() async throws {
         let directory = try Seed.scratch()
@@ -347,15 +318,13 @@ struct SeededCommunityTransportTests {
         #expect(id.contains(hikeID.uuidString))
     }
 
-    /// The same refusal the real transport makes, in the same place: a hike
-    /// with no route is nothing to publish.
     @Test("a hike with no route is refused before the database is reached")
     func submittingNothingIsRefused() async {
         await #expect(throws: CommunityFailure.nothingToShare) {
             _ = try await Seed.transport(.seeded).submit(Seed.draft(route: []))
         }
-        // Refused for the same reason under the failing scenario too: the
-        // route is checked before the database is asked anything.
+        // The same under the failing scenario: the route is checked before the
+        // database is asked.
         await #expect(throws: CommunityFailure.nothingToShare) {
             _ = try await Seed.transport(.failing).submit(Seed.draft(route: []))
         }
