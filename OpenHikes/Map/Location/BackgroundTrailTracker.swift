@@ -93,17 +93,17 @@ final class BackgroundTrailTracker: NSObject {
     /// question the system can be re-asked, not as a coordinate this app
     /// wrote down. Starts ``TrailRegionState/unknown``, which arms.
     private var regionState: TrailRegionState = .unknown
-    /// The trail-region work, as one chain rather than a slot.
+    /// The trail-region work: a launch asks for it twice, from `init` and again
+    /// from CoreLocation's first authorization callback. Each piece re-checks
+    /// its own precondition, so the second is a no-op instead of a second
+    /// round trip.
     ///
-    /// Held so a test can wait for it — see ``waitForTrailRegionWatch()`` —
-    /// and so the next piece of work can wait for it, which is the part that
-    /// matters in the app: a launch asks for this twice, from `init` and
-    /// again from CoreLocation's first authorization callback, and the two
-    /// used to overwrite each other here and run side by side. Each piece now
-    /// awaits the one before it and re-checks its own precondition, so the
-    /// second is a no-op instead of a second round trip. See
-    /// ``queueRegionWork(_:)``.
-    private var regionWatchTask: Task<Void, Never>?
+    /// Queued rather than cancelled. The piece being replaced is a
+    /// registration or a removal, and a half-applied one is the state this
+    /// gate has no name for: `clearTrailRegion()` would leave the condition
+    /// registered and the "cleared" flag unwritten, which reads on the next
+    /// launch as a region to ask about that nothing will answer.
+    private let regionWork = TaskChain()
     /// Whether the system is already being watched.
     ///
     /// Never reset. The real monitor keeps one event loop for the life of the
@@ -157,27 +157,21 @@ final class BackgroundTrailTracker: NSObject {
     /// feed's ordering boundary, rather than an independent writer.
     let snapshotWriter: SnapshotWriter
 
-    /// The background fix currently being matched against the route, and the
-    /// counter that bounds a wait on it.
-    ///
-    /// One handle rather than one per fix, because each publication awaits the
-    /// one it replaced: matching reads ``lastMatchedDistance`` and writes it
-    /// back, so two fixes matched concurrently would each continue from where
-    /// the hiker was *before* the other one — which on a loop or an
-    /// out-and-back is the exact ambiguity that reference exists to resolve.
-    private var backgroundMatchTask: Task<Void, Never>?
-    private var backgroundMatchSequence: UInt64 = 0
+    /// Background fixes being matched against the route, one at a time.
+    /// Matching reads ``lastMatchedDistance`` and writes it back, so two fixes
+    /// matched concurrently would each continue from where the hiker was
+    /// *before* the other one — which on a loop or an out-and-back is the
+    /// exact ambiguity that reference exists to resolve.
+    private let backgroundMatches = TaskChain()
 
     /// The last fix matched, and the screens matching fixes themselves: see
     /// `BackgroundTrailTracker+Moves.swift`, which is why neither is private.
     @ObservationIgnored var lastMatchedFix: MatchedFix?
     @ObservationIgnored var screenFeeds: [UUID: ScreenFeed] = [:]
 
-    /// The App Group write currently in flight for the live fix, and the
-    /// counter that bounds a wait on it. Chained for ordering — see
-    /// ``updateStoredLiveFix(_:input:elevation:walk:)``.
-    private var fixPublishTask: Task<Void, Never>?
-    private var fixPublishSequence: UInt64 = 0
+    /// The live-fix and walk writes to the App Group, in the order they were
+    /// asked for — see ``queueFixWrite(_:)``.
+    private let fixWrites = TaskChain()
 
     /// Last distance-along-route a fix was actually matched at — the
     /// continuity reference `RouteProfile.nearestPointHeadingFirst` matches
@@ -493,14 +487,7 @@ final class BackgroundTrailTracker: NSObject {
         let heading = LocationFixPolicy.course(of: location)
         let timestamp = location.timestamp
         let revision = selectionRevision
-        let previous = backgroundMatchTask
-        backgroundMatchSequence &+= 1
-        let sequence = backgroundMatchSequence
-        backgroundMatchTask = Task { [weak self] in
-            defer { self?.finishBackgroundMatch(sequence: sequence) }
-            // Strictly after the fix before it, so the continuity reference
-            // read below is the one that fix actually matched at.
-            await previous?.value
+        backgroundMatches.append { [weak self] in
             guard let self, selectionRevision == revision, trackedHikeID == hikeID else { return }
             // Continuity from the last match, which the course outranks on
             // every fix here rather than after `FollowAnchor`'s three: these
@@ -568,14 +555,6 @@ final class BackgroundTrailTracker: NSObject {
                 walk: walkSession?.payload(for: hikeID)
             )
         }
-    }
-
-    /// Releases the in-flight matching handle, whichever way it ended.
-    /// Sequence-guarded because a newer fix has already stored its own task
-    /// there, and clearing that would let a wait resolve on work still running.
-    private func finishBackgroundMatch(sequence: UInt64) {
-        guard backgroundMatchSequence == sequence else { return }
-        backgroundMatchTask = nil
     }
 
     // MARK: Walks
@@ -853,7 +832,7 @@ extension BackgroundTrailTracker {
     /// ``TrailRegionState/unknown`` and monitoring is armed — the same
     /// fail-open direction as everything else here.
     private func startWatchingTrailRegion() {
-        queueRegionWork { [weak self] in
+        regionWork.append { [weak self] in
             // `startObserving` is idempotent on its own — the monitor keeps
             // one event loop however often it is asked — but `currentState()`
             // is a round trip, and a launch asks for this twice. Checked
@@ -868,36 +847,14 @@ extension BackgroundTrailTracker {
         }
     }
 
-    /// Runs region work after whatever region work is already in flight.
-    ///
-    /// One at a time and in the order asked for. Not cancellation: the piece
-    /// being replaced is a registration or a removal, and a half-applied one
-    /// is the state this gate has no name for — `clearTrailRegion()` would
-    /// leave the condition registered and the "cleared" flag unwritten, which
-    /// reads on the next launch as a region to ask about that nothing will
-    /// answer. Letting it finish costs one round trip; cancelling it costs
-    /// the invariant.
-    private func queueRegionWork(_ work: @escaping @MainActor @Sendable () async -> Void) {
-        let previous = regionWatchTask
-        regionWatchTask = Task {
-            await previous?.value
-            await work()
-        }
-    }
-
     /// Waits for the launch to have asked the system where the phone is.
     ///
     /// A test seam, in the same spirit as ``waitForSelectionPublish()``.
     /// Nothing in the app waits for this — arming is idempotent and the gate
     /// is armed until it lands — but a test asserting on the decision has to
     /// know the answer it turns on has arrived.
-    ///
-    /// The whole chain, not the last link: each piece awaits the one before
-    /// it, so awaiting the newest waits for all of them. Before that it waited
-    /// on whichever task had been assigned last, which on a launch that asks
-    /// twice is not the one still doing the work.
     func waitForTrailRegionWatch() async {
-        await regionWatchTask?.value
+        await regionWork.settle()
     }
 
     /// Applies an answer the system reported, and re-takes the decision that
@@ -931,20 +888,20 @@ extension BackgroundTrailTracker {
     /// the frame.
     ///
     /// Ordering is by construction rather than by luck, and the construction is
-    /// ``onFixPublishChain(_:)`` — the handle is assigned synchronously on the
-    /// main actor, which serializes these calls, and every publication awaits
-    /// the one it replaced before touching the store. ``SnapshotWriter`` alone
-    /// would not be enough: an actor grants mutual exclusion but says nothing
-    /// about the order suspended callers resume in, so two fixes could commit
-    /// backwards and leave the widget showing the older one for as long as the
-    /// hiker kept to the same on/off-route status.
+    /// ``queueFixWrite(_:)`` — writes are queued synchronously on the main
+    /// actor, which serializes these calls, and every one waits for the one
+    /// before it to finish with the store. ``SnapshotWriter`` alone would not
+    /// be enough: an actor grants mutual exclusion but says nothing about the
+    /// order suspended callers resume in, so two fixes could commit backwards
+    /// and leave the widget showing the older one for as long as the hiker
+    /// kept to the same on/off-route status.
     private func updateStoredLiveFix(
         _ fix: SharedTrailSnapshot.LiveFix?,
         input: HikeRouteInput,
         elevation: SnapshotElevation,
         walk: SharedTrailSnapshot.Walk?
     ) {
-        onFixPublishChain { tracker, revision in
+        queueFixWrite { tracker, revision in
             guard let write = await tracker.snapshotWriter.applyLiveFix(
                 fix,
                 input: input,
@@ -981,7 +938,7 @@ extension BackgroundTrailTracker {
         hikeID: UUID,
         then completion: @escaping @MainActor (SharedTrailSnapshot?) -> Void = { _ in /* no-op default */ }
     ) {
-        onFixPublishChain { tracker, revision in
+        queueFixWrite { tracker, revision in
             var written: SharedTrailSnapshot?
             if let snapshot = await tracker.snapshotWriter.applyWalk(
                 walk,
@@ -1000,17 +957,14 @@ extension BackgroundTrailTracker {
     /// queued against.
     ///
     /// This is the ordering both writers depend on, in one place rather than
-    /// two. Three things happen before the hop and all three are load-bearing:
-    /// the revision is read **now**, so a selection that changes while this
-    /// waits is detectable rather than invisible; the two handles are captured
-    /// **now**, so the queue is the one that existed at the call rather than
-    /// whatever it has become by the time this resumes; and the sequence is
-    /// bumped **now**, so the handle this call installs is the only one
-    /// ``finishFixPublish(sequence:)`` will release.
+    /// two. The revision and the selection's handle are both read **now**, not
+    /// when the write's turn comes: a selection that changes while this waits
+    /// is then detectable rather than invisible, and the publication waited
+    /// for is the one that was in flight at the call.
     ///
-    /// The second handle is the one that is easy to leave out. A selection
-    /// publication writes the whole trail, so a fix landing before it would
-    /// simply be overwritten by that trail's own snapshot, which carries none.
+    /// The selection's handle is easy to leave out. A selection publication
+    /// writes the whole trail, so a fix landing before it would simply be
+    /// overwritten by that trail's own snapshot, which carries none.
     /// ``publishLiveFix(hike:profile:match:line:walk:)`` refuses outright while one
     /// is in flight; the background feed cannot refuse, so it queues behind it
     /// instead.
@@ -1018,54 +972,29 @@ extension BackgroundTrailTracker {
     /// The tracker is handed back rather than captured, and the publication
     /// runs only if it is still here: a write chained behind a tracker that
     /// has gone is a write nothing is waiting for.
-    private func onFixPublishChain(
+    private func queueFixWrite(
         _ publish: @escaping @MainActor @Sendable (BackgroundTrailTracker, UInt64) async -> Void
     ) {
         let revision = selectionRevision
-        let previous = fixPublishTask
         let pendingSelection = selectionPublishTask
-        fixPublishSequence &+= 1
-        let sequence = fixPublishSequence
-        fixPublishTask = Task { [weak self] in
-            defer { self?.finishFixPublish(sequence: sequence) }
-            await previous?.value
+        fixWrites.append { [weak self] in
             await pendingSelection?.value
             guard let self else { return }
             await publish(self, revision)
         }
     }
 
-    /// Releases the in-flight write handle, whichever way it ended. Guarded
-    /// for the same reason ``finishBackgroundMatch(sequence:)`` is.
-    private func finishFixPublish(sequence: UInt64) {
-        guard fixPublishSequence == sequence else { return }
-        fixPublishTask = nil
-    }
-
     /// Waits for everything the live-fix feed currently has in flight: a
     /// background fix still being matched, and the App Group write behind it.
     ///
-    /// Two stages rather than one because matching *enqueues* the write, so a
-    /// single wait would resolve before the store had been touched. Each stage
-    /// is bounded by its own sequence for the reason
-    /// ``waitForSelectionPublish()`` documents: a handle left behind by some
-    /// future path that forgets to release it is a stale flag rather than a
-    /// spin.
+    /// The matches first, because matching *queues* the write.
     ///
     /// A test seam. Nothing in the app waits for a fix to land — the widget
     /// reads whatever is there whenever WidgetKit asks — but a test asserting
     /// on the store has to know the write it provoked has happened.
     func waitForLiveFixPublish() async {
-        var awaitedMatch: UInt64?
-        while let task = backgroundMatchTask, awaitedMatch != backgroundMatchSequence {
-            awaitedMatch = backgroundMatchSequence
-            await task.value
-        }
-        var awaitedWrite: UInt64?
-        while let task = fixPublishTask, awaitedWrite != fixPublishSequence {
-            awaitedWrite = fixPublishSequence
-            await task.value
-        }
+        await backgroundMatches.settle()
+        await fixWrites.settle()
     }
 }
 
@@ -1238,7 +1167,7 @@ extension BackgroundTrailTracker {
     /// against a hiker who turns it back on.
     func clearTrailRegion() {
         regionState = .unknown
-        queueRegionWork { [weak self] in
+        regionWork.append { [weak self] in
             guard let self else { return }
             // Asked here rather than at the call site: a launch queues this
             // twice and the flag is only written at the end of the first, so

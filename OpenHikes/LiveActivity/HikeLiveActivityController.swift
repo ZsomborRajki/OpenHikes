@@ -179,14 +179,12 @@ final class HikeLiveActivityController {
     /// that was already gone.
     @ObservationIgnored private var pendingRefusal: HikeActivityControlRefusal?
 
-    /// Chains the framework calls so they land in the order they were asked
-    /// for. ActivityKit's `update` and `end` are `async`, and two of them
-    /// started independently would resume in either order — which is how an
-    /// activity ends up showing the older of two states, or outliving the
-    /// `end` that was supposed to remove it. The same reasoning, and the same
-    /// shape, as `BackgroundTrailTracker`'s `fixPublishTask` chain.
-    @ObservationIgnored private var pendingWork: Task<Void, Never>?
-    @ObservationIgnored private var workSequence: UInt64 = 0
+    /// The framework calls, landing in the order they were asked for.
+    /// ActivityKit's `update` and `end` are `async`, and two of them started
+    /// independently would resume in either order — which is how an activity
+    /// ends up showing the older of two states, or outliving the `end` that
+    /// was supposed to remove it.
+    private let presenterCalls = TaskChain()
 
     /// A resume the flip floor held back, waiting for the floor to lift —
     /// see ``holdIfResume(_:over:now:)``. Cancelled by anything that lands
@@ -289,7 +287,7 @@ final class HikeLiveActivityController {
         // attributes — but this process should stop believing the old name.
         let outgoing = request.carrying(pendingRefusal)
         self.current = outgoing
-        enqueue { [presenter] in
+        presenterCalls.append { [presenter] in
             await presenter.update(
                 outgoing.state,
                 staleAfter: Self.staleAfter(for: outgoing.attributes.subject)
@@ -334,7 +332,7 @@ final class HikeLiveActivityController {
         lastUpdateAt = now
         let request = showing.carrying(refusal)
         current = request
-        enqueue { [presenter] in
+        presenterCalls.append { [presenter] in
             await presenter.update(
                 request.state,
                 staleAfter: Self.staleAfter(for: request.attributes.subject)
@@ -439,7 +437,7 @@ final class HikeLiveActivityController {
     func endUnowned(_ kind: HikeActivityKind) {
         if kind.matches(refusedStart?.request.attributes.subject) { refusedStart = nil }
         guard !kind.matches(current?.attributes.subject) else { return }
-        enqueue { [presenter] in
+        presenterCalls.append { [presenter] in
             guard kind.matches(presenter.activeSubject) else { return }
             await presenter.endUnowned(kind)
         }
@@ -604,7 +602,7 @@ final class HikeLiveActivityController {
         // Whatever the replaced panel was saying about its buttons, this one's
         // have not been pressed.
         pendingRefusal = nil
-        enqueue { [weak self, presenter] in
+        presenterCalls.append { [weak self, presenter] in
             // Ended first and awaited, not fired alongside: two activities of
             // the same attributes type can be on screen at once, and a
             // recording that arrives while a follow is up must replace it
@@ -697,7 +695,7 @@ final class HikeLiveActivityController {
         lastRouteFlipAt = nil
         lastRefusalAt = nil
         pendingRefusal = nil
-        enqueue { [presenter] in
+        presenterCalls.append { [presenter] in
             await presenter.end(
                 finalState: finalState,
                 dismissAfter: dismissAfter
@@ -739,27 +737,11 @@ final class HikeLiveActivityController {
 
     // MARK: Ordering
 
-    /// A bare `Task {}` on a `@MainActor` type, and deliberately: the work
-    /// inside really is main-actor work — ``HikeActivityPresenting`` is
-    /// main-actor isolated — so hopping off would only mean hopping straight
-    /// back. See the concurrency notes in the repository instructions.
-    private func enqueue(_ work: @escaping @MainActor () async -> Void) {
-        let previous = pendingWork
-        workSequence &+= 1
-        let sequence = workSequence
-        pendingWork = Task { [weak self] in
-            await previous?.value
-            await work()
-            guard let self, workSequence == sequence else { return }
-            pendingWork = nil
-        }
-    }
-
     /// Waits for everything queued so far. A test seam, and the reason the
     /// suites can assert on a stub without sleeping: ActivityKit's calls are
     /// `async`, so "the update landed" is only answerable by draining.
     func settle() async {
-        await pendingWork?.value
+        await presenterCalls.settle()
     }
 }
 

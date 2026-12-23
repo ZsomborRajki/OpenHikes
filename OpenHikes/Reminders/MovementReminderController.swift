@@ -165,10 +165,9 @@ final class MovementReminderController {
     /// session is using.
     var offTrailQuestionDidChange: @MainActor (_ isAsked: Bool) -> Void = { _ in /* no walk to ask about */ }
 
-    /// Chains the notification-centre calls so a post and the withdrawal that
-    /// follows it cannot land in the other order — the same reasoning, and the
-    /// same shape, as `HikeLiveActivityController.pendingWork`.
-    private var pendingWork: Task<Void, Never>?
+    /// The notification-centre calls, in order, so a post and the withdrawal
+    /// that follows it cannot land the other way round.
+    private let notifierCalls = TaskChain()
 
     /// Both things that can silence a reminder, watched and held — see
     /// ``PreferenceObservation``, which owns the deregistration this used to
@@ -315,7 +314,7 @@ extension MovementReminderController {
         guard isEnabled else { return }
         let pause = UUID()
         autoPausedRecording = pause
-        enqueue { [weak self] in
+        notifierCalls.append { [weak self] in
             guard let self, mayPostLongAutoPause(pause), await notifier.authorize(),
                   mayPostLongAutoPause(pause) else { return }
             var reminder = MovementReminderWording.longAutoPause(pausedFor: MovementReminderPolicy.autoPausedFor)
@@ -596,7 +595,7 @@ extension MovementReminderController {
     /// time, answer included, which is what keeps two from both finding the
     /// reminder owed.
     private func postResume(_ attempt: ResumeAttempt) {
-        enqueue { [weak self] in
+        notifierCalls.append { [weak self] in
             guard let self, mayPostResume(attempt), await notifier.authorize() else { return }
             await postAuthorizedResume(attempt)
         }
@@ -654,7 +653,7 @@ extension MovementReminderController {
     /// ``reconcileWithAuthorization(prompting:)``.
     private func postWarning(_ kind: MovementReminderKind) {
         guard let id = warnings.pendingID(for: kind), id != warningBeingPosted else { return }
-        enqueue { [weak self] in
+        notifierCalls.append { [weak self] in
             guard let self, mayPostWarning(kind), warnings.pendingID(for: kind) == id,
                   await notifier.authorize() else { return }
             await postAuthorizedWarning(kind, id: id)
@@ -679,7 +678,7 @@ extension MovementReminderController {
     }
 
     private func withdraw(_ kind: MovementReminderKind) {
-        enqueue { [weak self] in self?.notifier.withdraw(kind) }
+        notifierCalls.append { [weak self] in self?.notifier.withdraw(kind) }
     }
 
     /// Asks iOS whether a reminder can be delivered at all, and gives the
@@ -740,7 +739,7 @@ extension MovementReminderController {
         let pendingWarnings = warnings.pending
         let heldBack = owedResumes
         guard prompting || watched != nil || !pendingWarnings.isEmpty || !heldBack.isEmpty else { return }
-        enqueue { [weak self] in
+        notifierCalls.append { [weak self] in
             guard let self else { return }
             let mayPost = prompting
                 ? await notifier.authorize()
@@ -762,23 +761,9 @@ extension MovementReminderController {
         }
     }
 
-    /// Runs `work` after whatever was asked for before it.
-    ///
-    /// A `Task {}` on a `@MainActor` type is main-actor work, which is what
-    /// this is: the notifier is main-actor isolated and every call it makes
-    /// either suspends or is a cheap cross-process message. See the
-    /// repository instructions on why that is not the bare-`Task` hazard.
-    private func enqueue(_ work: @escaping @MainActor () async -> Void) {
-        let previous = pendingWork
-        pendingWork = Task { @MainActor in
-            await previous?.value
-            await work()
-        }
-    }
-
     /// Waits for everything asked for so far, for a suite that has to read
     /// what the notifier was told.
     func settle() async {
-        await pendingWork?.value
+        await notifierCalls.settle()
     }
 }
