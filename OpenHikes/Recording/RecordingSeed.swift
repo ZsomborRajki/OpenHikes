@@ -59,25 +59,6 @@ nonisolated struct RecordingSeed: Equatable, Sendable {
 }
 
 extension HikeRecorder {
-    /// Starts a recording that begins with `seed`, or an ordinary one when
-    /// there is nothing to carry.
-    ///
-    /// The seed waits on the recorder for as long as the start does — the
-    /// permission prompt and the precision sheet are the hiker's to answer —
-    /// and is taken by the activation that makes the session.
-    func start(carrying seed: RecordingSeed?) async {
-        // As `start()` clears a refusal with no session behind it, and here
-        // before the seed is kept, because that clearing lets go of one.
-        if case .failed = phase, sessionID == nil {
-            resetSession()
-        }
-        guard phase == .idle else { return }
-        // A retry hands the unclaimed walk back in here, before `start()`
-        // lets go of it as every start does.
-        carriedSeed = seed.flatMap { carried in carried.points.isEmpty ? nil : carried }
-        await start()
-    }
-
     /// Lets go of the walk a failed handoff left for the recording screen's
     /// Start — see ``unclaimedSeed``: a walk has started, or the screen is
     /// up for something else, and a recording begun there is its own.

@@ -184,7 +184,7 @@ struct RecordingPlaceSheet: View {
 
     private var ownSection: some View {
         Section {
-            Button("Add Your Own Place", systemImage: "mappin.and.ellipse") {
+            Button("Add Your Own Place", systemImage: RecordingPlaceSymbols.addPlace) {
                 exit = .addOwn
             }
             .accessibilityIdentifier("recording-place-add-own")
