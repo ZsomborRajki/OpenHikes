@@ -22,26 +22,10 @@ struct OfflineCountryRedrawTests {
     /// over Madrid, outside it.
     private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5825)
     private static let outside = VectorTileAddress(z: 14, x: 8023, y: 6178)
-    // swiftlint:disable force_unwrapping
-    private let rasterURL = URL(string: "https://raster.example.invalid/tile.png")!
-    private var source: VectorTileSource {
-        VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)
-    }
-    // swiftlint:enable force_unwrapping
+    private let rasterURL = VectorTileServerFixture.rasterURL("tile.png")
+    private let source = VectorTileServerFixture.source
 
     private static func key(_ tile: VectorTileAddress) -> String { "osm/\(tile.z)/\(tile.x)/\(tile.y)" }
-
-    private var landTile: Data {
-        VectorTileFixture.data([
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
-        ])
-    }
 
     private static func hoursAgo(_ hours: Double) -> Date { Date(timeIntervalSinceNow: -hours * 3600) }
 
@@ -49,7 +33,7 @@ struct OfflineCountryRedrawTests {
     /// `build` installed at `installedAt`.
     private func slovenia(in directory: URL, installedAt: Date, build: String = "20261117") throws
         -> OfflineCountryArchives.Country {
-        let bytes = OfflineCountryFixture.archive([Self.inside: landTile], maximumZoom: 14)
+        let bytes = OfflineCountryFixture.archive([Self.inside: VectorTileFixture.landTile], maximumZoom: 14)
         return try OfflineCountryFixture.opened(
             OfflineCountryFixture.country(bytes: bytes, build: build),
             holding: [.basemap: bytes],

@@ -196,6 +196,13 @@ nonisolated enum OfflineCountryFixture {
         )
     }
 
+    /// ``country(bytes:)`` opened from an archive in `directory` that holds
+    /// `tile`, all land, and nothing else.
+    static func slovenia(in directory: URL, tile: VectorTileAddress) throws -> OfflineCountryArchives.Country {
+        let bytes = archive([tile: VectorTileFixture.landTile], maximumZoom: tile.z)
+        return try opened(country(bytes: bytes), holding: [.basemap: bytes], in: directory)
+    }
+
     /// A directory of the calling suite's own, gone when `body` returns.
     static func withDirectory<Result>(_ body: (URL) async throws -> Result) async throws -> Result {
         let directory = FileManager.default.temporaryDirectory

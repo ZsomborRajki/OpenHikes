@@ -27,13 +27,7 @@ struct VectorTileContourDrawingTests {
     private static let markedAt13 = VectorTileAddress(z: 13, x: 4400, y: 2800)
     private static let unmarkedAt13 = VectorTileAddress(z: 13, x: 4401, y: 2800)
 
-    private static let land = VectorTileFixture.Layer(name: "earth", features: [
-        .init(
-            type: .polygon,
-            properties: ["kind": .string("earth")],
-            geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-        ),
-    ])
+    private static let land = VectorTileFixture.land
 
     /// A hillside falling three metres a sample southward, on the grid a
     /// tile of `tile`'s zoom samples its ground on.
@@ -57,21 +51,7 @@ struct VectorTileContourDrawingTests {
             palette: .terrain,
             relief: VectorTileRelief(heights: hillside(under: tile), style: .light)
         ))
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        try pixels.withUnsafeMutableBytes { buffer in
-            let context = try #require(CGContext(
-                data: buffer.baseAddress,
-                width: side,
-                height: side,
-                bitsPerComponent: 8,
-                bytesPerRow: side * 4,
-                space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-        }
-        return pixels
+        return try VectorTileFixture.rgba(of: image)
     }
 
     /// The box around every pixel that differs between two pictures, rows
@@ -88,35 +68,6 @@ struct VectorTileContourDrawingTests {
             }
         }
         return (box, count)
-    }
-
-    private static func painter(
-        _ layers: [VectorTileFixture.Layer],
-        at tile: VectorTileAddress,
-        relief: VectorTileRelief? = nil
-    ) throws -> VectorTilePainter {
-        let decoded = try VectorTileFixture.decoded(layers)
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        // Only the relief is drawn into it, and nothing read back.
-        let context = try #require(CGContext(
-            data: nil,
-            width: 8,
-            height: 8,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: space,
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
-        return VectorTilePainter(
-            context: context,
-            reading: decoded.read(at: tile),
-            details: VectorTileAreaDetails(decoded),
-            language: "en",
-            height: VectorTileFixture.height,
-            points: .standard,
-            palette: .carto,
-            relief: relief
-        )
     }
 
     // MARK: The figure
@@ -225,7 +176,7 @@ struct VectorTileContourDrawingTests {
             VectorTileRasterizer.relief(of: heights, providerID: terrain, locale: Locale(identifier: "de_DE"))
         )
 
-        let lines = try Self.painter([Self.land], at: Self.marked, relief: american).paintRelief()
+        let lines = try VectorTileFixture.painter([Self.land], at: Self.marked, relief: american).paintRelief()
 
         #expect(american.unit == .feet && german.unit == .meters)
         // Zoom 15: the heavier lines alone, every two hundred feet.

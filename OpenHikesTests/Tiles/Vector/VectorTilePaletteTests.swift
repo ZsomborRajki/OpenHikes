@@ -115,7 +115,7 @@ struct VectorTilePaletteTests {
             (0x00FF00, 255), (0x00FF00, 255), (0x112233, 128), (0x000000, 0),
         ]))
         let drawn = try #require(palette.pattern("carto-pattern-test", unit: 2, from: icons))
-        let pixels = PatternStub.pixels(of: drawn)
+        let pixels = try PatternStub.pixels(of: drawn)
 
         #expect(pixels[0] == PatternStub.Pixel(rgb: 0x008800, alpha: 255), "the pattern's own table first")
         #expect(pixels[2].alpha == 128)
@@ -191,22 +191,8 @@ nonisolated private final class PatternStub: VectorTileIconDrawing, Sendable {
 
     /// The middle pixel of each band of `image`, top first, its color with
     /// the opacity divided back out.
-    static func pixels(of image: CGImage) -> [Pixel] {
-        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        bytes.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: image.width,
-                      height: image.height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: image.width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
+    static func pixels(of image: CGImage) throws -> [Pixel] {
+        let bytes = try VectorTileFixture.rgba(of: image)
         return stride(from: side / 2, to: image.height, by: side).map { row in
             let offset = (row * image.width + image.width / 2) * 4
             let alpha = Int(bytes[offset + 3])

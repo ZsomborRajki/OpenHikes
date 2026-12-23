@@ -22,11 +22,7 @@ struct VectorTileRasterizerTests {
     private let left = VectorTileRasterizer.pixelSize / 5
     private let right = VectorTileRasterizer.pixelSize * 4 / 5
 
-    private var land: VectorTileFixture.Layer {
-        .init(name: "earth", features: [
-            .init(type: .polygon, properties: ["kind": .string("earth")], geometry: whole),
-        ])
-    }
+    private let land = VectorTileFixture.land
 
     private var whole: [UInt32] { VectorTileFixture.rectangle(x: 0...grid, y: 0...grid) }
     private var leftHalf: [UInt32] { VectorTileFixture.rectangle(x: 0...(grid / 2), y: 0...grid) }
@@ -39,7 +35,7 @@ struct VectorTileRasterizerTests {
 
         #expect(image.width == VectorTileRasterizer.pixelSize)
         #expect(image.height == VectorTileRasterizer.pixelSize)
-        #expect(pixel(image, x: middle, y: middle, is: "#AAD3DF"))
+        #expect(try pixel(image, x: middle, y: middle, is: "#AAD3DF"))
     }
 
     @Test("land is drawn over the sea, and a lake over the land")
@@ -53,8 +49,8 @@ struct VectorTileRasterizerTests {
 
         let image = try draw(layers, at: tile)
 
-        #expect(pixel(image, x: left, y: middle, is: "#AAD3DF"))
-        #expect(pixel(image, x: right, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(image, x: left, y: middle, is: "#AAD3DF"))
+        #expect(try pixel(image, x: right, y: middle, is: "#F2EFE9"))
     }
 
     @Test("landuse is filled by its kind, and a kind with no fill is left as land")
@@ -69,8 +65,8 @@ struct VectorTileRasterizerTests {
 
         let image = try draw(layers, at: tile)
 
-        #expect(pixel(image, x: right, y: middle, is: "#ADD19E"))
-        #expect(pixel(image, x: left, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(image, x: right, y: middle, is: "#ADD19E"))
+        #expect(try pixel(image, x: left, y: middle, is: "#F2EFE9"))
     }
 
     /// Every area in the archive has the same `sort_rank`, and a city's
@@ -92,8 +88,8 @@ struct VectorTileRasterizerTests {
 
         let image = try draw([land, .init(name: "landuse", features: listed)], at: tile)
 
-        #expect(pixel(image, x: left, y: middle, is: "#CDEBB0"), "the garden")
-        #expect(pixel(image, x: right, y: middle, is: "#E0DFDF"), "the residential area around it")
+        #expect(try pixel(image, x: left, y: middle, is: "#CDEBB0"), "the garden")
+        #expect(try pixel(image, x: right, y: middle, is: "#E0DFDF"), "the residential area around it")
     }
 
     /// The archive stops at zoom 15, and the map goes deeper. A deeper tile is
@@ -116,10 +112,10 @@ struct VectorTileRasterizerTests {
         let rightImage = try draw(layers, from: tile, at: rightChild)
         let rightmostImage = try draw(layers, from: tile, at: rightmost)
 
-        #expect(pixel(leftImage, x: left, y: middle, is: "#AAD3DF"))
-        #expect(pixel(leftImage, x: right, y: middle, is: "#AAD3DF"), "the whole left child is lake")
-        #expect(pixel(rightImage, x: left, y: middle, is: "#F2EFE9"), "and the whole right child is land")
-        #expect(pixel(rightmostImage, x: middle, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(leftImage, x: left, y: middle, is: "#AAD3DF"))
+        #expect(try pixel(leftImage, x: right, y: middle, is: "#AAD3DF"), "the whole left child is lake")
+        #expect(try pixel(rightImage, x: left, y: middle, is: "#F2EFE9"), "and the whole right child is land")
+        #expect(try pixel(rightmostImage, x: middle, y: middle, is: "#F2EFE9"))
     }
 
     /// The same cut down the tile: a lake over the top half of the archive
@@ -135,8 +131,8 @@ struct VectorTileRasterizerTests {
         let topChild = VectorTileAddress(z: tile.z + 1, x: tile.x * 2 + 1, y: tile.y * 2)
         let bottomChild = VectorTileAddress(z: tile.z + 1, x: tile.x * 2, y: tile.y * 2 + 1)
 
-        #expect(pixel(try draw(layers, from: tile, at: topChild), x: middle, y: right, is: "#AAD3DF"))
-        #expect(pixel(try draw(layers, from: tile, at: bottomChild), x: middle, y: left, is: "#F2EFE9"))
+        #expect(try pixel(try draw(layers, from: tile, at: topChild), x: middle, y: right, is: "#AAD3DF"))
+        #expect(try pixel(try draw(layers, from: tile, at: bottomChild), x: middle, y: left, is: "#F2EFE9"))
     }
 
     /// The spec has every line begin with a move, and a tile off the network
@@ -172,8 +168,8 @@ struct VectorTileRasterizerTests {
 
         let image = try draw(layers, at: streetZoom)
 
-        #expect(pixel(image, x: middle, y: middle, is: "#FFFFFF"))
-        #expect(pixel(image, x: middle, y: left, is: "#F2EFE9"))
+        #expect(try pixel(image, x: middle, y: middle, is: "#FFFFFF"))
+        #expect(try pixel(image, x: middle, y: left, is: "#F2EFE9"))
     }
 
     /// The archive has no kind for a living street: it files one as `other`,
@@ -184,7 +180,7 @@ struct VectorTileRasterizerTests {
 
         let image = try draw([land, roads([livingStreet])], at: streetZoom)
 
-        #expect(pixel(image, x: middle, y: middle, is: "#EDEDED"))
+        #expect(try pixel(image, x: middle, y: middle, is: "#EDEDED"))
     }
 
     /// Every road in the archive has the same `sort_rank`, so the order is
@@ -198,7 +194,7 @@ struct VectorTileRasterizerTests {
 
         let image = try draw([land, roads(listed)], at: streetZoom)
 
-        #expect(pixel(image, x: middle, y: middle, is: "#FCD6A4"))
+        #expect(try pixel(image, x: middle, y: middle, is: "#FCD6A4"))
     }
 
     /// The casing is drawn from zoom 12, a pedestrian street from 13 and a
@@ -216,9 +212,9 @@ struct VectorTileRasterizerTests {
         let wide = try draw(layers, at: address(firstZ - 1))
         let near = try draw(layers, at: address(firstZ))
 
-        #expect(pixel(wide, x: middle, y: middle, is: "#F2EFE9"))
-        #expect(!row(wide, y: middle, has: casing))
-        #expect(!pixel(near, x: middle, y: middle, is: "#F2EFE9"), "where the road is drawn")
+        #expect(try pixel(wide, x: middle, y: middle, is: "#F2EFE9"))
+        #expect(try !row(wide, y: middle, has: casing))
+        #expect(try !pixel(near, x: middle, y: middle, is: "#F2EFE9"), "where the road is drawn")
     }
 
     /// Hallstatt's Kirchenstiege is tagged `access=no`, its wall collapsing.
@@ -235,16 +231,16 @@ struct VectorTileRasterizerTests {
         let closedWide = try draw(closed, at: tile)
         let openWide = try draw(open, at: tile)
 
-        #expect(row(closedNear, y: middle, has: "#BBBBBB"))
-        #expect(!row(closedNear, y: middle, has: "#FA8072"))
-        #expect(row(openNear, y: middle, has: "#FA8072"))
-        #expect(!row(openNear, y: middle, has: "#BBBBBB"))
-        #expect(!row(closedWide, y: middle, has: "#BBBBBB"), "a closed path waits for zoom 15")
-        #expect(!row(closedWide, y: middle, has: "#FA8072"), "and is never drawn as an open one")
+        #expect(try row(closedNear, y: middle, has: "#BBBBBB"))
+        #expect(try !row(closedNear, y: middle, has: "#FA8072"))
+        #expect(try row(openNear, y: middle, has: "#FA8072"))
+        #expect(try !row(openNear, y: middle, has: "#BBBBBB"))
+        #expect(try !row(closedWide, y: middle, has: "#BBBBBB"), "a closed path waits for zoom 15")
+        #expect(try !row(closedWide, y: middle, has: "#FA8072"), "and is never drawn as an open one")
         // Carto's steps are 0.7 pixels wide at zoom 14: a mark on the land,
         // and no pixel of their own color.
         #expect(
-            (0..<openWide.width).contains { !pixel(openWide, x: $0, y: middle, is: "#F2EFE9") },
+            try (0..<openWide.width).contains { try !pixel(openWide, x: $0, y: middle, is: "#F2EFE9") },
             "where an open one is drawn"
         )
     }
@@ -263,8 +259,8 @@ struct VectorTileRasterizerTests {
         let close = try draw(layers, at: streetZoom)
         let wide = try draw(layers, at: VectorTileAddress(z: 15, x: 17_600, y: 11_400))
 
-        #expect(pixel(close, x: middle, y: middle, is: "#ADD19E"))
-        #expect(pixel(wide, x: middle, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(close, x: middle, y: middle, is: "#ADD19E"))
+        #expect(try pixel(wide, x: middle, y: middle, is: "#F2EFE9"))
     }
 
     @Test("the PNG handed to the cache is the size it was drawn at")
@@ -281,7 +277,7 @@ struct VectorTileRasterizerTests {
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
 
         #expect(image.width == VectorTileRasterizer.pixelSize)
-        #expect(pixel(image, x: middle, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(image, x: middle, y: middle, is: "#F2EFE9"))
     }
 
     // MARK: Helpers
@@ -330,13 +326,13 @@ struct VectorTileRasterizerTests {
 
     /// Whether the pixel at `x`, `y` (from the top left) is `hex`, give or take
     /// the rounding a color picks up between color spaces.
-    private func pixel(_ image: CGImage, x: Int, y: Int, is hex: String) -> Bool {
-        matches(components(of: image, x: x, y: y), hex)
+    private func pixel(_ image: CGImage, x: Int, y: Int, is hex: String) throws -> Bool {
+        matches(try components(of: image, x: x, y: y), hex)
     }
 
     /// Whether any pixel along row `y` is `hex`, as ``pixel(_:x:y:is:)`` judges one.
-    private func row(_ image: CGImage, y: Int, has hex: String) -> Bool {
-        let pixels = rgba(of: image)
+    private func row(_ image: CGImage, y: Int, has hex: String) throws -> Bool {
+        let pixels = try VectorTileFixture.rgba(of: image)
         return (0..<image.width).contains { x in
             let index = (y * image.width + x) * 4
             return matches([Int(pixels[index]), Int(pixels[index + 1]), Int(pixels[index + 2])], hex)
@@ -353,32 +349,10 @@ struct VectorTileRasterizerTests {
         return [(value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF]
     }
 
-    private func components(of image: CGImage, x: Int, y: Int) -> [Int] {
-        let pixels = rgba(of: image)
+    private func components(of image: CGImage, x: Int, y: Int) throws -> [Int] {
+        let pixels = try VectorTileFixture.rgba(of: image)
         let index = (y * image.width + x) * 4
         return [Int(pixels[index]), Int(pixels[index + 1]), Int(pixels[index + 2])]
-    }
-
-    /// `image`'s pixels in sRGB, four bytes each, row by row from the top.
-    private func rgba(of image: CGImage) -> [UInt8] {
-        let width = image.width
-        let height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        pixels.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: width,
-                      height: height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
-        return pixels
     }
 }
 
@@ -403,11 +377,11 @@ extension VectorTileRasterizerTests {
         let close = try draw(layers, at: streetZoom)
         let wide = try draw(layers, at: VectorTileAddress(z: 11, x: 1100, y: 712))
 
-        #expect(pixel(close, x: left, y: left, is: "#F2EFE9"), "the deck")
-        #expect(pixel(close, x: right, y: left, is: "#AAD3DF"), "the lake beside it")
-        #expect(pixel(close, x: right, y: middle, is: "#F2EFE9"), "the walkway out over the lake")
-        #expect(!row(close, y: middle, has: "#FA8072"), "which is no footpath")
-        #expect(pixel(wide, x: left, y: left, is: "#AAD3DF"), "and neither is drawn before zoom 12")
+        #expect(try pixel(close, x: left, y: left, is: "#F2EFE9"), "the deck")
+        #expect(try pixel(close, x: right, y: left, is: "#AAD3DF"), "the lake beside it")
+        #expect(try pixel(close, x: right, y: middle, is: "#F2EFE9"), "the walkway out over the lake")
+        #expect(try !row(close, y: middle, has: "#FA8072"), "which is no footpath")
+        #expect(try pixel(wide, x: left, y: left, is: "#AAD3DF"), "and neither is drawn before zoom 12")
     }
 }
 
@@ -427,9 +401,9 @@ extension VectorTileRasterizerTests {
         let image = try draw(layers, at: tile)
         let wide = try draw(layers, at: VectorTileAddress(z: 9, x: 275, y: 178))
 
-        #expect(pixel(image, x: left, y: middle, is: "#C8FACC"), "the extras' park")
-        #expect(pixel(image, x: right, y: middle, is: "#F2EFE9"), "the basemap's is left as the ground it lies on")
-        #expect(pixel(wide, x: left, y: middle, is: "#F2EFE9"), "and no park is filled before zoom 10")
+        #expect(try pixel(image, x: left, y: middle, is: "#C8FACC"), "the extras' park")
+        #expect(try pixel(image, x: right, y: middle, is: "#F2EFE9"), "the basemap's is left as the ground it lies on")
+        #expect(try pixel(wide, x: left, y: middle, is: "#F2EFE9"), "and no park is filled before zoom 10")
     }
 
     @Test("the extras' area is drawn over the basemap's of the same ground")
@@ -441,7 +415,7 @@ extension VectorTileRasterizerTests {
 
         let image = try draw([land, ground], at: tile)
 
-        #expect(pixel(image, x: middle, y: middle, is: "#AEDFA3"), "the orchard the basemap files as farmland")
+        #expect(try pixel(image, x: middle, y: middle, is: "#AEDFA3"), "the orchard the basemap files as farmland")
     }
 
     @Test("scree and heath are filled in Carto's colors")
@@ -453,8 +427,8 @@ extension VectorTileRasterizerTests {
 
         let image = try draw([land, ground], at: tile)
 
-        #expect(pixel(image, x: left, y: middle, is: "#EEE5DC"))
-        #expect(pixel(image, x: right, y: middle, is: "#D6D99F"))
+        #expect(try pixel(image, x: left, y: middle, is: "#EEE5DC"))
+        #expect(try pixel(image, x: right, y: middle, is: "#D6D99F"))
     }
 
     /// At zoom 14 Carto's band is six pixels wide, inside the border.
@@ -466,10 +440,10 @@ extension VectorTileRasterizerTests {
         let image = try draw(layers, at: tile)
         let wide = try draw(layers, at: VectorTileAddress(z: 7, x: 68, y: 44))
 
-        #expect(!pixel(image, x: middle - band, y: middle, is: "#F2EFE9"), "the band, just inside the border")
-        #expect(pixel(image, x: left, y: middle, is: "#F2EFE9"), "the ground further in")
-        #expect(pixel(image, x: middle + band, y: middle, is: "#F2EFE9"), "and nothing outside it")
-        #expect(pixel(wide, x: middle - 1, y: middle, is: "#F2EFE9"), "no border before zoom 8")
+        #expect(try !pixel(image, x: middle - band, y: middle, is: "#F2EFE9"), "the band, just inside the border")
+        #expect(try pixel(image, x: left, y: middle, is: "#F2EFE9"), "the ground further in")
+        #expect(try pixel(image, x: middle + band, y: middle, is: "#F2EFE9"), "and nothing outside it")
+        #expect(try pixel(wide, x: middle - 1, y: middle, is: "#F2EFE9"), "no border before zoom 8")
     }
 
     @Test("a building is drawn, and a part of one is not")
@@ -481,8 +455,8 @@ extension VectorTileRasterizerTests {
 
         let image = try draw([land, buildings], at: tile)
 
-        #expect(pixel(image, x: left, y: middle, is: "#D9D0C9"))
-        #expect(pixel(image, x: right, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(image, x: left, y: middle, is: "#D9D0C9"))
+        #expect(try pixel(image, x: right, y: middle, is: "#F2EFE9"))
     }
 
     @Test("a dam mapped as an area is filled from zoom 13")
@@ -492,8 +466,8 @@ extension VectorTileRasterizerTests {
         let image = try draw(layers, at: tile)
         let wide = try draw(layers, at: VectorTileAddress(z: 12, x: 2200, y: 1425))
 
-        #expect(pixel(image, x: left, y: middle, is: "#ADADAD"))
-        #expect(pixel(wide, x: left, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(image, x: left, y: middle, is: "#ADADAD"))
+        #expect(try pixel(wide, x: left, y: middle, is: "#F2EFE9"))
     }
 
     /// The archive files a station's outline as a railway of the detail
@@ -505,10 +479,10 @@ extension VectorTileRasterizerTests {
         let station = try draw([land, roads([street(kind: "rail", detail: "station", across: true)])], at: tile)
         let track = try draw([land, roads([street(kind: "rail", detail: "rail", across: true)])], at: tile)
 
-        #expect(row(lift, y: middle, has: "#808080"))
-        #expect(pixel(runway, x: left, y: middle, is: "#BBBBCC"))
-        #expect(pixel(station, x: left, y: middle, is: "#F2EFE9"))
-        #expect(!pixel(track, x: left, y: middle, is: "#F2EFE9"))
+        #expect(try row(lift, y: middle, has: "#808080"))
+        #expect(try pixel(runway, x: left, y: middle, is: "#BBBBCC"))
+        #expect(try pixel(station, x: left, y: middle, is: "#F2EFE9"))
+        #expect(try !pixel(track, x: left, y: middle, is: "#F2EFE9"))
     }
 
     @Test("a power line, a weir and a ridge from the extras are drawn, each from its zoom")
@@ -530,9 +504,9 @@ extension VectorTileRasterizerTests {
         let power = try draw(layers, at: streetZoom)
         let early = try draw(layers, at: VectorTileAddress(z: 13, x: 4400, y: 2850))
 
-        #expect(!pixel(power, x: left, y: middle, is: "#F2EFE9"))
-        #expect(pixel(early, x: left, y: middle, is: "#F2EFE9"), "no power line before zoom 14")
-        #expect(row(try draw([land, weir], at: tile), y: middle, has: "#AAAAAA"))
-        #expect(!pixel(try draw([land, arete], at: streetZoom), x: left, y: middle, is: "#F2EFE9"))
+        #expect(try !pixel(power, x: left, y: middle, is: "#F2EFE9"))
+        #expect(try pixel(early, x: left, y: middle, is: "#F2EFE9"), "no power line before zoom 14")
+        #expect(try row(try draw([land, weir], at: tile), y: middle, has: "#AAAAAA"))
+        #expect(try !pixel(try draw([land, arete], at: streetZoom), x: left, y: middle, is: "#F2EFE9"))
     }
 }

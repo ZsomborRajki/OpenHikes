@@ -20,20 +20,8 @@ import Testing
 struct VectorTileDarkReadabilityTests {
     private let dark = VectorTilePalette.dark
 
-    /// A color's relative luminance, as WCAG works it out.
-    private func luminance(_ color: CGColor) -> Double {
-        guard let rgb = VectorTilePalette.components(of: color)?.rgb else { return .nan }
-        let channel = { (shift: UInt32) -> Double in
-            let encoded = Double((rgb >> shift) & 0xFF) / 255
-            return encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-    }
-
-    private func contrast(_ lhs: CGColor, _ rhs: CGColor) -> Double {
-        let (light, dim) = (max(luminance(lhs), luminance(rhs)), min(luminance(lhs), luminance(rhs)))
-        return (light + 0.05) / (dim + 0.05)
-    }
+    private let luminance = VectorTileFixture.luminance
+    private let contrast = VectorTileFixture.contrast
 
     private func ground(_ kind: String) throws -> CGColor {
         let fills = VectorTileStyle.landuseFills

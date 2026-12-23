@@ -22,13 +22,7 @@ struct VectorTileGroundCoverTests {
     /// A tile at zoom 13, where a bridleway is drawn faintest.
     private static let zoom13 = VectorTileAddress(z: 13, x: 4400, y: 2800)
 
-    private static let land = VectorTileFixture.Layer(name: "earth", features: [
-        .init(
-            type: .polygon,
-            properties: ["kind": .string("earth")],
-            geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-        ),
-    ])
+    private static let land = VectorTileFixture.land
 
     /// What covers the ground of `tile`, a street-level one unless said,
     /// drawn from `layers`.
@@ -36,28 +30,7 @@ struct VectorTileGroundCoverTests {
         of layers: [VectorTileFixture.Layer],
         at tile: VectorTileAddress = street
     ) throws -> VectorTileGroundCover {
-        let decoded = try VectorTileFixture.decoded(layers)
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        // Never drawn into: the cover is a picture of its own.
-        let context = try #require(CGContext(
-            data: nil,
-            width: 8,
-            height: 8,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: space,
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
-        let painter = VectorTilePainter(
-            context: context,
-            reading: decoded.read(at: tile),
-            details: VectorTileAreaDetails(decoded),
-            language: "en",
-            height: VectorTileFixture.height,
-            points: .standard,
-            palette: .carto
-        )
-        return try #require(painter.groundCover())
+        try #require(try VectorTileFixture.painter(layers, at: tile).groundCover())
     }
 
     /// A way through the middle of the tile, from beyond its left edge to

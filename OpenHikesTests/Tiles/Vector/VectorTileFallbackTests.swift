@@ -19,40 +19,17 @@ import UIKit
 @Suite("Vector tile fallback", .serialized)
 struct VectorTileFallbackTests {
     private let key = "osm/14/8800/5700"
-    private let vectorHost = "vector.example.invalid"
-    // swiftlint:disable force_unwrapping
-    private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5700.png")!
-    private var source: VectorTileSource {
-        VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
-    }
+    private let vectorHost = VectorTileServerFixture.vectorHost
+    private let rasterURL = VectorTileServerFixture.rasterURL("14/8800/5700.png")
+    private let source = VectorTileServerFixture.source
     /// The basemap with extras beside it, from the zoom of ``key``.
     private var sourceWithExtras: VectorTileSource {
         var withExtras = source
-        withExtras.extras = .init(archiveURL: URL(string: "https://\(vectorHost)/extras")!, minimumZ: 14)
+        withExtras.extras = .init(archiveURL: VectorTileServerFixture.server.appending(path: "extras"), minimumZ: 14)
         return withExtras
     }
-    // swiftlint:enable force_unwrapping
 
-    private var landTile: Data {
-        VectorTileFixture.data([
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
-        ])
-    }
-
-    /// The vector server answers with `vector`, and the raster template with
-    /// a raster tile.
-    private func script(vector: StubTileProtocol.Response) {
-        let host = vectorHost
-        StubTileProtocol.respond { url in
-            url.host() == host ? vector : .tile()
-        }
-    }
+    private let landTile = VectorTileFixture.landTile
 
     /// The vector server answers its basemap with `vector()` and its extras
     /// with `extras()`, and the raster template with `raster`.
@@ -74,7 +51,7 @@ struct VectorTileFallbackTests {
     func servedTileIsDrawn() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .init(data: landTile))
+        VectorTileServerFixture.script(vector: .init(data: landTile))
 
         let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
 
@@ -87,7 +64,7 @@ struct VectorTileFallbackTests {
     func failingServerFallsBack() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .status(503))
+        VectorTileServerFixture.script(vector: .status(503))
 
         let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
         _ = await stub.cache.loadTile(forKey: "osm/14/8801/5700", url: rasterURL)
@@ -107,7 +84,7 @@ struct VectorTileFallbackTests {
     func savedTileOutlastsAFailingServer() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .status(503))
+        VectorTileServerFixture.script(vector: .status(503))
         let file = stub.savedFile(for: key)
         try stub.place(in: file, agedByDays: 8)
         let storedAt = { try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date }
@@ -127,7 +104,7 @@ struct VectorTileFallbackTests {
     func unreadableSavedTileFallsBack(agedByDays days: Double) async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .status(503))
+        VectorTileServerFixture.script(vector: .status(503))
         let file = stub.savedFile(for: key)
         try stub.place(in: file)
         try Data("not a picture".utf8).write(to: file)
@@ -147,7 +124,7 @@ struct VectorTileFallbackTests {
     func offlineDeviceDoesNotFallBack() async {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .init(failure: URLError(.notConnectedToInternet)))
+        VectorTileServerFixture.script(vector: .init(failure: URLError(.notConnectedToInternet)))
 
         #expect(await stub.cache.loadTile(forKey: key, url: rasterURL) == nil)
         #expect(hosts == [vectorHost])
@@ -160,7 +137,7 @@ struct VectorTileFallbackTests {
     func lostConnectionFallsBack() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .init(failure: URLError(.networkConnectionLost)))
+        VectorTileServerFixture.script(vector: .init(failure: URLError(.networkConnectionLost)))
 
         let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
 
@@ -173,7 +150,7 @@ struct VectorTileFallbackTests {
     func missingTileFallsBack() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .status(404))
+        VectorTileServerFixture.script(vector: .status(404))
 
         _ = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
 
@@ -184,7 +161,7 @@ struct VectorTileFallbackTests {
     func rasterProviderIsUnchanged() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .init(data: landTile))
+        VectorTileServerFixture.script(vector: .init(data: landTile))
 
         _ = try #require(await stub.cache.loadTile(forKey: "stadia_outdoors/14/8800/5700", url: rasterURL))
 

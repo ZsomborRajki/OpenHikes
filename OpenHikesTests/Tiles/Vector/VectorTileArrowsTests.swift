@@ -234,24 +234,17 @@ struct VectorTileArrowsTests {
 
     @Test("a one-way street is drawn with its arrows in Carto's ink, and a two-way one without")
     func arrowsAreDrawn() throws {
-        let land = VectorTileFixture.Layer(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-        let oneWay = [land, oneways([way(oneway: "yes", y: grid / 2)])]
-        let twoWay = [land, oneways([way(oneway: "no", y: grid / 2)])]
+        let oneWay = [VectorTileFixture.land, oneways([way(oneway: "yes", y: grid / 2)])]
+        let twoWay = [VectorTileFixture.land, oneways([way(oneway: "no", y: grid / 2)])]
         let wide = VectorTileAddress(z: 15, x: 17_600, y: 11_400)
 
         let drawn = try #require(try VectorTileFixture.image(oneWay, from: tile, drawing: tile))
         let plain = try #require(try VectorTileFixture.image(twoWay, from: tile, drawing: tile))
         let wider = try #require(try VectorTileFixture.image(oneWay, from: wide, drawing: wide))
 
-        #expect(VectorTileFixture.image(drawn, has: "#555555"))
-        #expect(!VectorTileFixture.image(plain, has: "#555555"))
-        #expect(!VectorTileFixture.image(wider, has: "#555555"), "and none before zoom 16")
+        #expect(try VectorTileFixture.image(drawn, has: "#555555"))
+        #expect(try !VectorTileFixture.image(plain, has: "#555555"))
+        #expect(try !VectorTileFixture.image(wider, has: "#555555"), "and none before zoom 16")
     }
 
     // MARK: Helpers

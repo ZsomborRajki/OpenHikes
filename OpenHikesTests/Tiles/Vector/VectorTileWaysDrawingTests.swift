@@ -20,15 +20,7 @@ struct VectorTileWaysDrawingTests {
     private let grid = VectorTileFixture.grid
     private let land = VectorTileFixture.color("#F2EFE9")
 
-    private var earth: VectorTileFixture.Layer {
-        .init(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-    }
+    private let earth = VectorTileFixture.land
 
     /// Round the left of a line across the middle, and round the top of one
     /// down it: each clear of the other line.
@@ -55,8 +47,8 @@ struct VectorTileWaysDrawingTests {
         return try #require(try VectorTileFixture.image([earth] + layers, from: tile, drawing: tile))
     }
 
-    private func isLand(_ image: CGImage, _ rect: CGRect) -> Bool {
-        VectorTileFixture.colors(of: image, in: rect) == [land]
+    private func isLand(_ image: CGImage, _ rect: CGRect) throws -> Bool {
+        try VectorTileFixture.colors(of: image, in: rect) == [land]
     }
 
     // MARK: Paths
@@ -76,17 +68,17 @@ struct VectorTileWaysDrawingTests {
         let alone = try draw([basemapFootpath], z: 16)
         let both = try draw([basemapFootpath, track], z: 16)
 
-        #expect(!isLand(alone, onTheLineAcross), "with no extras the basemap's path is drawn")
-        #expect(isLand(both, onTheLineAcross))
-        #expect(!isLand(both, onTheLineDown))
+        #expect(try !isLand(alone, onTheLineAcross), "with no extras the basemap's path is drawn")
+        #expect(try isLand(both, onTheLineAcross))
+        #expect(try !isLand(both, onTheLineDown))
     }
 
     /// White at four tenths over the land, which only the band is.
     @Test("a path lies on Carto's pale band from zoom 15")
     func band() throws {
         let band = "#F7F5F2"
-        #expect(VectorTileFixture.image(try draw([basemapFootpath], z: 16), has: band))
-        #expect(!VectorTileFixture.image(try draw([basemapFootpath], z: 14), has: band))
+        #expect(try VectorTileFixture.image(try draw([basemapFootpath], z: 16), has: band))
+        #expect(try !VectorTileFixture.image(try draw([basemapFootpath], z: 14), has: band))
     }
 
     @Test("a path's bridge is cased in black, and a path on the ground is not")
@@ -98,9 +90,9 @@ struct VectorTileWaysDrawingTests {
         let onTheGround = try draw([.init(name: "roads", features: [way(across: true, steps)])], z: 16)
         let onABridge = try draw([.init(name: "roads", features: [way(across: true, bridged)])], z: 16)
 
-        #expect(!VectorTileFixture.image(onTheGround, has: "#000000"))
-        #expect(VectorTileFixture.image(onABridge, has: "#000000"))
-        #expect(VectorTileFixture.image(onABridge, has: "#FFFFFF"), "its band is solid")
+        #expect(try !VectorTileFixture.image(onTheGround, has: "#000000"))
+        #expect(try VectorTileFixture.image(onABridge, has: "#000000"))
+        #expect(try VectorTileFixture.image(onABridge, has: "#FFFFFF"), "its band is solid")
     }
 
     // MARK: Service roads
@@ -117,13 +109,13 @@ struct VectorTileWaysDrawingTests {
             way(across: false, [:]),
         ])
 
-        #expect(!isLand(try draw([basemap], z: 15), onTheLineAcross))
+        #expect(try !isLand(try draw([basemap], z: 15), onTheLineAcross))
         let withDriveway = try draw([basemap, driveway], z: 15)
-        #expect(isLand(withDriveway, onTheLineAcross), "the basemap's is left out")
-        #expect(isLand(withDriveway, onTheLineDown), "and a driveway is not drawn yet")
-        #expect(!isLand(try draw([basemap, driveway], z: 16), onTheLineDown))
-        #expect(!isLand(try draw([basemap, lane], z: 15), onTheLineDown))
-        #expect(isLand(try draw([basemap], z: 13), onTheLineAcross), "Carto draws no service road before zoom 14")
+        #expect(try isLand(withDriveway, onTheLineAcross), "the basemap's is left out")
+        #expect(try isLand(withDriveway, onTheLineDown), "and a driveway is not drawn yet")
+        #expect(try !isLand(try draw([basemap, driveway], z: 16), onTheLineDown))
+        #expect(try !isLand(try draw([basemap, lane], z: 15), onTheLineDown))
+        #expect(try isLand(try draw([basemap], z: 13), onTheLineAcross), "Carto draws no service road before zoom 14")
     }
 
     /// The basemap files every service road under `service`, and a street
@@ -137,8 +129,8 @@ struct VectorTileWaysDrawingTests {
             way(across: false, [:]),
         ])
 
-        #expect(!isLand(try draw([street, lane], z: 15), onTheLineAcross))
-        #expect(!isLand(try draw([street, lane], z: 13), onTheLineAcross), "drawn as a street, from zoom 12")
+        #expect(try !isLand(try draw([street, lane], z: 15), onTheLineAcross))
+        #expect(try !isLand(try draw([street, lane], z: 13), onTheLineAcross), "drawn as a street, from zoom 12")
     }
 
     // MARK: Roads being built, and power lines
@@ -150,8 +142,8 @@ struct VectorTileWaysDrawingTests {
         ])
         let image = try draw([layer], z: 14)
 
-        #expect(VectorTileFixture.image(image, has: "#FCD6A4"))
-        #expect(VectorTileFixture.image(image, has: "#FFFFFF"))
+        #expect(try VectorTileFixture.image(image, has: "#FCD6A4"))
+        #expect(try VectorTileFixture.image(image, has: "#FFFFFF"))
         #expect(VectorTileStyle.construction(kind: "primary", z: 11) == nil)
         #expect(VectorTileStyle.construction(kind: "residential", z: 13) == nil)
         #expect(VectorTileStyle.construction(kind: "residential", z: 14) != nil)
@@ -169,13 +161,13 @@ struct VectorTileWaysDrawingTests {
         let service = built(["kind": .string("service")])
         let driveway = built(["kind": .string("service"), "service": .string("driveway")])
 
-        #expect(VectorTileFixture.image(try draw([built(["kind": .string("pedestrian")])], z: 14), has: "#DDDDE8"))
-        #expect(VectorTileFixture.image(try draw([built(["kind": .string("living_street")])], z: 14), has: "#EDEDED"))
-        #expect(!VectorTileFixture.image(try draw([service], z: 14), has: gray))
-        #expect(VectorTileFixture.image(try draw([service], z: 15), has: gray))
-        #expect(!VectorTileFixture.image(try draw([driveway], z: 16), has: gray), "a driveway waits for zoom 17")
-        #expect(VectorTileFixture.image(try draw([driveway], z: 17), has: gray))
-        #expect(VectorTileFixture.image(try draw([built(["kind": .string("road")])], z: 15), has: "#DDDDDD"))
+        #expect(try VectorTileFixture.image(try draw([built(["kind": .string("pedestrian")])], z: 14), has: "#DDDDE8"))
+        #expect(try VectorTileFixture.image(draw([built(["kind": .string("living_street")])], z: 14), has: "#EDEDED"))
+        #expect(try !VectorTileFixture.image(try draw([service], z: 14), has: gray))
+        #expect(try VectorTileFixture.image(try draw([service], z: 15), has: gray))
+        #expect(try !VectorTileFixture.image(try draw([driveway], z: 16), has: gray), "a driveway waits for zoom 17")
+        #expect(try VectorTileFixture.image(try draw([driveway], z: 17), has: gray))
+        #expect(try VectorTileFixture.image(try draw([built(["kind": .string("road")])], z: 15), has: "#DDDDDD"))
     }
 
     @Test("a power line's tower is a gray square from zoom 14, and a pole one from 16")
@@ -190,10 +182,10 @@ struct VectorTileWaysDrawingTests {
             ])
         }
 
-        #expect(VectorTileFixture.image(try draw([point("tower")], z: 15), has: "#868686"))
-        #expect(!VectorTileFixture.image(try draw([point("tower")], z: 13), has: "#868686"))
-        #expect(VectorTileFixture.image(try draw([point("pole")], z: 16), has: "#928F8F"))
-        #expect(!VectorTileFixture.image(try draw([point("pole")], z: 15), has: "#928F8F"))
+        #expect(try VectorTileFixture.image(try draw([point("tower")], z: 15), has: "#868686"))
+        #expect(try !VectorTileFixture.image(try draw([point("tower")], z: 13), has: "#868686"))
+        #expect(try VectorTileFixture.image(try draw([point("pole")], z: 16), has: "#928F8F"))
+        #expect(try !VectorTileFixture.image(try draw([point("pole")], z: 15), has: "#928F8F"))
     }
 
     // MARK: Water
@@ -220,11 +212,11 @@ struct VectorTileWaysDrawingTests {
         let open = try draw([river], z: 14)
         let culverted = try draw([river, culvert], z: 14)
 
-        #expect(!VectorTileFixture.colors(of: open, in: middle).contains(pale))
-        #expect(VectorTileFixture.colors(of: culverted, in: middle).contains(pale))
-        #expect(!VectorTileFixture.colors(of: culverted, in: onTheLineAcross).contains(pale))
-        #expect(VectorTileFixture.colors(of: culverted, in: onTheLineAcross).contains(water))
-        #expect(!VectorTileFixture.image(try draw([river, culvert], z: 11), has: "#F3F7F7"))
+        #expect(try !VectorTileFixture.colors(of: open, in: middle).contains(pale))
+        #expect(try VectorTileFixture.colors(of: culverted, in: middle).contains(pale))
+        #expect(try !VectorTileFixture.colors(of: culverted, in: onTheLineAcross).contains(pale))
+        #expect(try VectorTileFixture.colors(of: culverted, in: onTheLineAcross).contains(water))
+        #expect(try !VectorTileFixture.image(try draw([river, culvert], z: 11), has: "#F3F7F7"))
         #expect(VectorTileStyle.waterTunnel(kind: "river", z: 11) == nil)
         #expect(VectorTileStyle.waterTunnel(kind: "stream", z: 13) == nil)
         #expect(VectorTileStyle.waterTunnel(kind: "stream", z: 14) != nil)
@@ -236,7 +228,7 @@ struct VectorTileWaysDrawingTests {
             way(across: false, ["kind": .string("stream")]),
         ])
 
-        #expect(!VectorTileFixture.image(try draw([river, culvert], z: 15), has: "#F3F7F7"))
+        #expect(try !VectorTileFixture.image(try draw([river, culvert], z: 15), has: "#F3F7F7"))
     }
 
     @Test("a bridge mapped as an area is Carto's gray over the river it crosses, from zoom 12")
@@ -259,10 +251,10 @@ struct VectorTileWaysDrawingTests {
             ),
         ])
 
-        #expect(VectorTileFixture.colors(of: try draw([water, bridge], z: 14), in: middle) == [
+        #expect(try VectorTileFixture.colors(of: try draw([water, bridge], z: 14), in: middle) == [
             VectorTileFixture.color("#B8B8B8"),
         ])
-        #expect(!VectorTileFixture.image(try draw([water, bridge], z: 11), has: "#B8B8B8"))
+        #expect(try !VectorTileFixture.image(try draw([water, bridge], z: 11), has: "#B8B8B8"))
     }
 
     // MARK: The basemap's own
@@ -277,8 +269,8 @@ struct VectorTileWaysDrawingTests {
             ),
         ])
 
-        #expect(VectorTileFixture.image(try draw([glacier], z: 9), has: "#99CCFF"))
-        #expect(VectorTileFixture.image(try draw([glacier], z: 9), has: "#DDECEC"))
+        #expect(try VectorTileFixture.image(try draw([glacier], z: 9), has: "#99CCFF"))
+        #expect(try VectorTileFixture.image(try draw([glacier], z: 9), has: "#DDECEC"))
     }
 
     @Test("a secondary road before zoom 12 is a gray line, and its own pale yellow from there")
@@ -288,9 +280,9 @@ struct VectorTileWaysDrawingTests {
         ])
 
         let far = try draw([road], z: 10)
-        #expect(VectorTileFixture.image(far, has: "#BBBBBB"))
-        #expect(!VectorTileFixture.image(far, has: "#F7FABF"))
-        #expect(VectorTileFixture.image(try draw([road], z: 13), has: "#F7FABF"))
+        #expect(try VectorTileFixture.image(far, has: "#BBBBBB"))
+        #expect(try !VectorTileFixture.image(far, has: "#F7FABF"))
+        #expect(try VectorTileFixture.image(try draw([road], z: 13), has: "#F7FABF"))
     }
 
     @Test("the greens are each Carto's")

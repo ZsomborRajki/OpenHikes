@@ -122,22 +122,15 @@ struct VectorTileHouseNumbersTests {
 
     @Test("a number is drawn on the map at zoom 17, and not at zoom 16")
     func numbersAreDrawn() throws {
-        let land = VectorTileFixture.Layer(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-        let layers = [land, .init(name: "buildings", features: [address("111")])]
+        let layers = [VectorTileFixture.land, .init(name: "buildings", features: [address("111")])]
         let wide = VectorTileAddress(z: 16, x: tile.x / 2, y: tile.y / 2)
 
         let near = try #require(try VectorTileFixture.image(layers, from: tile, drawing: tile))
         let wider = try #require(try VectorTileFixture.image(layers, from: wide, drawing: wide))
 
         // Nothing else on the tile is near the number's gray.
-        #expect(VectorTileFixture.image(near, has: "#666666", tolerance: letterTolerance))
-        #expect(!VectorTileFixture.image(wider, has: "#666666", tolerance: letterTolerance))
+        #expect(try VectorTileFixture.image(near, has: "#666666", tolerance: letterTolerance))
+        #expect(try !VectorTileFixture.image(wider, has: "#666666", tolerance: letterTolerance))
     }
 
     // MARK: Helpers

@@ -29,15 +29,7 @@ struct VectorTileGroundTests {
     /// A strip of land above the middle, which nothing below is drawn on.
     private var beside: CGRect { VectorTileFixture.pixels(x: middle, y: 0...(grid / 8)) }
 
-    private var earth: VectorTileFixture.Layer {
-        .init(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-    }
+    private let earth = VectorTileFixture.land
 
     private func area(
         _ kind: String,
@@ -75,7 +67,7 @@ struct VectorTileGroundTests {
     }
 
     private func colors(_ layers: [VectorTileFixture.Layer], z: Int, in rect: CGRect) throws -> Set<Int> {
-        VectorTileFixture.colors(of: try draw(layers, z: z), in: rect)
+        try VectorTileFixture.colors(of: try draw(layers, z: z), in: rect)
     }
 
     private func bytes(_ image: CGImage) -> Data? {
@@ -116,7 +108,10 @@ struct VectorTileGroundTests {
 
         #expect(bytes(conifers) != bytes(plain))
         #expect(bytes(others) == bytes(plain))
-        #expect(VectorTileFixture.colors(of: conifers, in: beside) == [land], "the detail's own shape is never drawn")
+        #expect(
+            try VectorTileFixture.colors(of: conifers, in: beside) == [land],
+            "the detail's own shape is never drawn"
+        )
     }
 
     /// Carto fills a wetland by its kind and otherwise only marks it.
@@ -314,8 +309,8 @@ extension VectorTileGroundTests {
 
         let image = try draw([cliff], z: 13)
 
-        #expect(VectorTileFixture.colors(of: image, in: reversed ? below : above) == [land])
-        #expect(VectorTileFixture.colors(of: image, in: reversed ? above : below).count > 1, "the teeth")
+        #expect(try VectorTileFixture.colors(of: image, in: reversed ? below : above) == [land])
+        #expect(try VectorTileFixture.colors(of: image, in: reversed ? above : below).count > 1, "the teeth")
         #expect(try colors([cliff], z: 12, in: band(reach: 8)) == [land])
     }
 
@@ -330,8 +325,8 @@ extension VectorTileGroundTests {
         }
 
         let alone = try image([plain])
-        #expect(VectorTileFixture.colors(of: alone, in: band(reach: 1)) != [land], "the line")
-        #expect(VectorTileFixture.colors(of: alone, in: band(reach: 8, from: 3)) == [land], "no teeth")
+        #expect(try VectorTileFixture.colors(of: alone, in: band(reach: 1)) != [land], "the line")
+        #expect(try VectorTileFixture.colors(of: alone, in: band(reach: 8, from: 3)) == [land], "no teeth")
         #expect(bytes(try image([plain, toothed])) == bytes(try image([earth, toothed])))
     }
 

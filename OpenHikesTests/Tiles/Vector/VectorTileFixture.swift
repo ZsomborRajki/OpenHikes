@@ -11,6 +11,8 @@
 import CoreGraphics
 import Foundation
 @testable import OpenHikes
+import Testing
+import UIKit
 
 nonisolated enum VectorTileFixture {
     /// A property value as it goes on the wire, including the kinds the reader
@@ -40,6 +42,18 @@ nonisolated enum VectorTileFixture {
     }
 
     static let grid = MapboxVectorTile.defaultExtent
+
+    /// Land over the whole grid, the ground most suites draw on.
+    static let land = Layer(name: "earth", features: [
+        .init(
+            type: .polygon,
+            properties: ["kind": .string("earth")],
+            geometry: rectangle(x: 0...grid, y: 0...grid)
+        ),
+    ])
+
+    /// A tile of nothing but ``land``, as the tile server sends one.
+    static let landTile = data([land])
 
     static func data(_ layers: [Layer]) -> Data {
         var tile = ProtobufWriter()
@@ -96,28 +110,76 @@ nonisolated enum VectorTileFixture {
         )
     }
 
+    /// A painter of `layers` on the tile `tile`, over a canvas too small to
+    /// read a picture back from: for what a painter works out, not what it
+    /// draws.
+    static func painter(
+        _ layers: [Layer],
+        at tile: VectorTileAddress,
+        relief: VectorTileRelief? = nil
+    ) throws -> VectorTilePainter {
+        let decoded = try decoded(layers)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 8,
+            height: 8,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        return VectorTilePainter(
+            context: context,
+            reading: decoded.read(at: tile),
+            details: VectorTileAreaDetails(decoded),
+            language: "en",
+            height: height,
+            points: .standard,
+            palette: .carto,
+            relief: relief
+        )
+    }
+
+    // MARK: Reading a picture
+
+    /// `image`'s pixels, four bytes each, red first and premultiplied, row
+    /// by row from the top. A picture that cannot be read fails the test
+    /// rather than coming back black. `colorSpace` is sRGB for every picture;
+    /// one that is not RGB cannot be read into.
+    static func rgba(of image: CGImage, in colorSpace: CFString = CGColorSpace.sRGB) throws -> [UInt8] {
+        let space = try #require(CGColorSpace(name: colorSpace))
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try #require(CGContext(
+                data: buffer.baseAddress,
+                width: image.width,
+                height: image.height,
+                bitsPerComponent: 8,
+                bytesPerRow: image.width * 4,
+                space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return pixels
+    }
+
+    /// Whether any pixel of a tile the cache gave is `hex`; no pixel is
+    /// where it gave none.
+    static func image(_ image: TileImage?, has hex: String) throws -> Bool {
+        guard let image else { return false }
+        return try self.image(try #require(image.cgImage), has: hex)
+    }
+
     /// Whether any pixel of `image` is `hex`, give or take `tolerance` in
     /// each channel: by default the rounding a color picks up between color
     /// spaces, and more for the ink of a letter, which may cover no pixel
     /// whole.
-    static func image(_ image: CGImage, has hex: String, tolerance: Int = 3) -> Bool {
+    static func image(_ image: CGImage, has hex: String, tolerance: Int = 3) throws -> Bool {
         let value = Int(hex.dropFirst(), radix: 16) ?? 0
         let wanted = [(value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF]
-        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        pixels.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: image.width,
-                      height: image.height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: image.width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
+        let pixels = try rgba(of: image)
         return stride(from: 0, to: pixels.count, by: 4).contains { index in
             (0..<3).allSatisfy { abs(Int(pixels[index + $0]) - wanted[$0]) <= tolerance }
         }
@@ -125,22 +187,8 @@ nonisolated enum VectorTileFixture {
 
     /// Every color in `image` inside `rect`, as `0xRRGGBB`: `rect` is in the
     /// picture's pixels, its y running down as a tile's does.
-    static func colors(of image: CGImage, in rect: CGRect) -> Set<Int> {
-        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        pixels.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: image.width,
-                      height: image.height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: image.width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
+    static func colors(of image: CGImage, in rect: CGRect) throws -> Set<Int> {
+        let pixels = try rgba(of: image)
         var found: Set<Int> = []
         for y in max(Int(rect.minY), 0)..<min(Int(rect.maxY), image.height) {
             for x in max(Int(rect.minX), 0)..<min(Int(rect.maxX), image.width) {
@@ -169,6 +217,24 @@ nonisolated enum VectorTileFixture {
         )
         .insetBy(dx: inset, dy: inset)
     }
+
+    // swiftlint:disable no_magic_numbers
+    /// A color's relative luminance, as WCAG works it out.
+    static func luminance(_ color: CGColor) -> Double {
+        guard let rgb = VectorTilePalette.components(of: color)?.rgb else { return .nan }
+        let channel = { (shift: UInt32) -> Double in
+            let encoded = Double((rgb >> shift) & 0xFF) / 255
+            return encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+
+    /// WCAG's contrast ratio between two colors, 1 for none to 21.
+    static func contrast(_ lhs: CGColor, _ rhs: CGColor) -> Double {
+        let (light, dim) = (max(luminance(lhs), luminance(rhs)), min(luminance(lhs), luminance(rhs)))
+        return (light + 0.05) / (dim + 0.05)
+    }
+    // swiftlint:enable no_magic_numbers
 
     // MARK: Geometry
 
