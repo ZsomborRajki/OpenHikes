@@ -2,13 +2,15 @@
 //  RouteEditChecksTests+OtherDevice.swift
 //  OpenHikesTests
 //
-//  *Looks Good* while an edit from the hiker's other device lands. The
-//  screen is keyed on the line and the edit record and reloads when either
-//  moves, but the look can be tapped before it has, or the reload can land
-//  between the tap and the look: a look taken from the hike as it stands by
-//  then would mark checks nobody on this screen has seen. So it is refused,
-//  as Save is, and the checks stay owed. Held while the store is still
-//  bringing the other device's line in: `RouteTrimDestinationTests`.
+//  *Edit Route* while an edit from the hiker's other device lands. The screen
+//  is keyed on the line and the edit record and reloads when either moves, but
+//  that reload can land after a tap and before what it asked for is worked out.
+//
+//  A look taken from the hike as it stands by then would mark checks nobody on
+//  this screen has seen, so *Looks Good* is refused, and the checks stay owed.
+//  An answer or a step worked out on the line before is dropped, and Save is
+//  refused, or the line before would be written over the other device's. Held
+//  while the store is still bringing that line in: `RouteTrimDestinationTests`.
 //
 
 import Foundation
@@ -18,6 +20,138 @@ import SwiftData
 import Testing
 
 extension RouteEditChecksTests {
+    /// What waits for an answer to be drawn before it is made.
+    enum WaitingStep: String, CaseIterable, Sendable {
+        /// Which keeps the cut as a step first.
+        case pickingOutAStretch = "picking out a stretch"
+        case straightening = "straightening the stretch"
+    }
+
+    /// The other device cuts the end off the hike and saves it, while the
+    /// screen here still shows the line before.
+    ///
+    /// - Returns: What the screen's reload then reads.
+    private func cutElsewhere(_ hike: Hike, in context: ModelContext) async -> RouteEditSources {
+        let other = await visit(hike, in: context)
+        other.move(.end, to: Self.savedDistances[8])
+        #expect(await other.save(to: destination(for: hike, in: context)), "precondition")
+        #expect(hike.route == Self.cutLine, "precondition")
+        return await RouteEditSources.reading(hike, drawn: hike.route, in: context.container)
+    }
+
+    private static let cutLine = Array(saved[0...8])
+
+    // MARK: A reload that lands first
+
+    @Test("an answer drawn while the other device's edit is loading is dropped, and the screen can still save")
+    func answerOvertakenByAReloadIsDropped() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try recording(in: context)
+        let session = await visit(hike, in: context)
+        let arrived = await cutElsewhere(hike, in: context)
+        let held = HeldRouteTrimWork()
+        session.measure = held.measure
+
+        let loading = Task { await session.load(arrived) }
+        await settleDelegateHop(until: "the new line is measured") { held.heldCount == 1 }
+        let answering = Task { await session.choose(.gps, forCheck: Line.checkID) }
+        await settleDelegateHop(until: "the answer's line is measured too") { held.heldCount == 2 }
+        held.letOneGo()
+        await loading.value
+        held.letOneGo()
+        await answering.value
+
+        #expect(session.line?.route == Self.saved)
+        #expect(session.checks.first?.choice == .matched)
+        #expect(session.endMeters == Self.savedDistances[8])
+        #expect(!session.hasChanges)
+        session.move(.end, to: Self.savedDistances[6])
+        #expect(await session.save(to: destination(for: hike, in: context)))
+        #expect(hike.route == Array(Self.saved[0...6]))
+    }
+
+    @Test("a step that waits for an answer is not made on a line that came meanwhile", arguments: WaitingStep.allCases)
+    func waitingStepOvertakenByAReloadIsDropped(_ step: WaitingStep) async throws {
+        let context = try Fixture.modelContext()
+        let hike = try recording(in: context)
+        let session = await visit(hike, in: context)
+        let arrived = await cutElsewhere(hike, in: context)
+        switch step {
+        case .pickingOutAStretch: session.move(.end, to: Self.savedDistances[6])
+        case .straightening: await session.beginStretch()
+        }
+        let held = HeldRouteTrimWork()
+        session.measure = held.measure
+        let answering = Task { await session.choose(.gps, forCheck: Line.checkID) }
+        await settleDelegateHop(until: "the answer's line is held") { held.heldCount == 1 }
+        session.measure = RouteTrimLine.measuring(_:under:steps:)
+
+        let making = Task {
+            switch step {
+            case .pickingOutAStretch: await session.beginStretch()
+            case .straightening: await session.straightenStretch()
+            }
+        }
+        await settleDelegateHop(until: "the step waits for the answer") { session.isMakingStep }
+        await session.load(arrived)
+        held.letOneGo()
+        await answering.value
+        await making.value
+
+        #expect(session.steps.isEmpty)
+        #expect(!session.isSelectingStretch)
+        #expect(session.line?.route == Self.saved)
+        #expect(!session.hasChanges)
+    }
+
+    @Test("Save is refused when the other device's edit lands while the line is cut, and that edit stays")
+    func saveOvertakenByAReloadIsRefused() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try recording(in: context)
+        let session = await visit(hike, in: context)
+        session.move(.start, to: Self.savedDistances[2])
+        let arrived = await cutElsewhere(hike, in: context)
+        let held = HeldRouteTrimWork()
+        session.edit = held.edit
+
+        let target = destination(for: hike, in: context)
+        let saving = Task { await session.save(to: target) }
+        await settleDelegateHop(until: "the line is cut") { held.heldCount == 1 }
+        await session.load(arrived)
+        held.letOneGo()
+
+        #expect(await !saving.value)
+        #expect(session.refusal == .lineChanged)
+        #expect(hike.route == Self.cutLine, "the other device's edit is not written over")
+        #expect(hike.routeEdit == arrived.edit)
+    }
+
+    @Test("Save says so when the other device's edit lands while it waits for an answer")
+    func saveWaitingForAnAnswerIsRefused() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try recording(in: context)
+        let session = await visit(hike, in: context)
+        let arrived = await cutElsewhere(hike, in: context)
+        let held = HeldRouteTrimWork()
+        session.measure = held.measure
+        let answering = Task { await session.choose(.gps, forCheck: Line.checkID) }
+        await settleDelegateHop(until: "the answer's line is held") { held.heldCount == 1 }
+        session.measure = RouteTrimLine.measuring(_:under:steps:)
+
+        let target = destination(for: hike, in: context)
+        let saving = Task { await session.save(to: target) }
+        await settleDelegateHop(until: "the save waits for the answer") { session.isSaving }
+        await session.load(arrived)
+        held.letOneGo()
+        await answering.value
+
+        #expect(await !saving.value)
+        #expect(session.refusal == .lineChanged)
+        #expect(hike.route == Self.cutLine)
+    }
+
+    // MARK: Looks Good
+
     @Test("Looks Good on a line replaced from the other device is refused, and the hike still asks")
     func lookAtAReplacedLineIsRefused() async throws {
         let context = try Fixture.modelContext()

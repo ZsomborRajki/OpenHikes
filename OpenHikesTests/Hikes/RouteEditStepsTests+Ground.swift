@@ -3,12 +3,13 @@
 //  OpenHikesTests
 //
 //  A step is made on the ground it was worked out on, or not at all: a path
-//  that comes back after a handle moved is dropped, nothing else changes the
-//  line while a step is under way, a pause at the edge of a stretch stays a
-//  pause, a step that would change nothing is not made, and the gray cover
-//  hides every stretch of the hike's own line the new one no longer draws
-//  the same way. And the whole-route menu is offered what fits the line, and
-//  wakes only when that changes.
+//  that comes back after a handle moved is dropped, and so is a step that the
+//  other device's line overtakes. Nothing else changes the line while a step is
+//  under way, a pause at the edge of a stretch stays a pause, a step that would
+//  change nothing is not made, and the gray cover hides every stretch of the
+//  hike's own line the new one no longer draws the same way. And the
+//  whole-route menu is offered what fits the line, and wakes only when that
+//  changes.
 //
 
 import CoreLocation
@@ -102,6 +103,42 @@ extension RouteEditStepsTests {
         #expect(await pulling.value == false)
         #expect(routed.steps.isEmpty)
         #expect(routed.startMeters == Self.distances[1])
+    }
+
+    // MARK: Another line under way
+
+    @Test("a step worked out while the other device's line is loading is dropped, and never saved over that line")
+    func aStepOvertakenByALoad() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let session = await visit(hike, in: context)
+        let replacement = Self.route.map { fix in
+            RouteCoordinate(
+                latitude: fix.latitude,
+                longitude: fix.longitude + Line.detourOffset,
+                timestamp: fix.timestamp
+            )
+        }
+        hike.replaceRoute(with: replacement)
+        try context.save()
+        let arrived = await RouteEditSources.reading(hike, drawn: hike.route, in: context.container)
+        let held = HeldRouteTrimWork()
+        session.measure = held.measure
+
+        let loading = Task { await session.load(arrived) }
+        await settleDelegateHop(until: "the new line is measured") { held.heldCount == 1 }
+        let turning = Task { await session.reverse() }
+        await settleDelegateHop(until: "the step's line is measured too") { held.heldCount == 2 }
+        held.letOneGo()
+        await loading.value
+        held.letOneGo()
+        await turning.value
+
+        #expect(session.line?.route == replacement)
+        #expect(session.steps.isEmpty)
+        #expect(!session.hasChanges)
+        #expect(await !session.save(to: destination(for: hike, in: context)))
+        #expect(hike.route == replacement, "the other device's line is not written over")
     }
 
     // MARK: Nothing to make

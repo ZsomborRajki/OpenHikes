@@ -39,7 +39,15 @@ extension RouteTrimSession {
         guard !isSaving else { return false }
         isSaving = true
         defer { isSaving = false }
-        guard let edited = await editedLine(), let sources else { return false }
+        let shown = sourcesRevision
+        let edited = await editedLine()
+        // A load that landed meanwhile has already put the newer line in
+        // ``sources``.
+        guard sourcesRevision == shown else {
+            refusal = .lineChanged
+            return false
+        }
+        guard let edited, let sources else { return false }
         await destination.settle()
         guard destination.settledLine() == sources.current else {
             refusal = .lineChanged
