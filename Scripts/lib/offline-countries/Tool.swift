@@ -106,30 +106,33 @@ extension Tool {
     static let baseZoom = 14
     static let detailZoom = 15
 
-    /// `areas`: every area `build` would cut, its code and, for a region,
-    /// its country's, a line each.
+    /// `areas`: every area `build` would cut, given the same `--only`: its
+    /// code and, for a region, its country's, a line each.
     static func areas(_ options: Options) throws {
         for area in try areas(from: options) { print([area.id, area.group].compactMap(\.self).joined(separator: "\t")) }
     }
 
-    /// Every area of the plan `--countries` names, along the Natural Earth
-    /// outlines `--outlines` and `--regions` name.
+    /// Every area of the plan `--countries` names, or those `--only` does,
+    /// along the Natural Earth outlines `--outlines` and `--regions` name.
     static func areas(from options: Options) throws -> [AreaChoice] {
         let plan = try JSONDecoder().decode(
             AreaPlan.self,
             from: Data(contentsOf: URL(fileURLWithPath: options.required("countries")))
         )
-        return try Areas.all(
+        let all = try Areas.all(
             plan: plan,
             countries: Outlines.features(at: URL(fileURLWithPath: options.required("outlines"))),
             regions: Outlines.features(at: URL(fileURLWithPath: options.required("regions")))
         )
+        return try Areas.named(options.optional("only"), in: all, orThrow: Areas.Failure.unknown)
     }
 
     static func build(_ options: Options) async throws {
         let margin = options.kilometers("margin-km")
-        // Before any archive is opened, whose error would come ahead of a margin's.
+        // Before any archive is opened, whose error would come ahead of these.
         for set in SquareSet.all where options.optional(set.name) != nil { _ = options.kilometers(set.marginOption) }
+        let choices = try areas(from: options)
+        guard !choices.isEmpty else { fail("no areas to build") }
         let planet = try await Extractor(source: openSource(options.required("planet")))
         let extras = try await Extractor(source: openSource(options.required("extras")))
         var squares: [SquareSource] = []
@@ -150,13 +153,6 @@ extension Tool {
             }
             return generation
         }
-        var choices = try areas(from: options)
-        if let only = options.optional("only") {
-            // An area by its code, or every region of a split country by its.
-            let wanted = Set(only.split(separator: ",").map(String.init))
-            choices = choices.filter { wanted.contains($0.id) || $0.group.map(wanted.contains) == true }
-        }
-        guard !choices.isEmpty else { fail("no areas to build") }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let manifestURL = output.appending(path: "manifest.json")
         var manifest = (try? JSONDecoder().decode(OfflineCountryManifest.self, from: Data(contentsOf: manifestURL)))
@@ -354,11 +350,24 @@ extension Tool {
 // MARK: - A file added to builds already up
 
 extension Tool {
-    /// Cuts a file of `role` for every area `--manifest` lists, or those
-    /// `--only` names, for the build it lists each at, into `--out` with a
-    /// manifest of those areas, each with the new file in place of any of
-    /// its role it had: what `trails`, `elevation`, `routing` and `places`
-    /// bring to builds already up, which `upload` then puts beside them.
+    /// What `--manifest` lists, or only the areas of it `--only` names, and
+    /// the areas of the plan, which have the outlines.
+    static func listedAreas(_ options: Options) throws -> (OfflineCountryManifest, [AreaChoice]) {
+        let areas = try areas(from: options)
+        var listed = try JSONDecoder().decode(
+            OfflineCountryManifest.self,
+            from: Data(contentsOf: URL(fileURLWithPath: options.required("manifest")))
+        )
+        listed.countries = try Areas.named(options.optional("only"), in: listed.countries, orThrow: Areas.Failure.unlisted)
+        guard !listed.countries.isEmpty else { fail("no areas to cut") }
+        return (listed, areas)
+    }
+
+    /// Cuts a file of `role` for every area of `listed`, for the build it
+    /// lists each at, into `--out` with a manifest of those areas, each with
+    /// the new file in place of any of its role it had: what `trails`,
+    /// `elevation`, `routing` and `places` bring to builds already up, which
+    /// `upload` then puts beside them.
     ///
     /// **Along the outline the area's map was cut along**, read again out of
     /// the pinned Natural Earth files (`--countries`, `--outlines`,
@@ -366,28 +375,19 @@ extension Tool {
     /// map to draw, and leaves out a ring too small to draw, such as Hawaii's
     /// Nihoa.
     static func addToListed(
+        _ listed: OfflineCountryManifest,
+        outlines areas: [AreaChoice],
         _ options: Options,
         role: OfflineCountryManifest.Role,
         cut: (OfflineCountryManifest.Country, [Ring], URL) async throws -> OfflineCountryManifest.File
     ) async throws {
-        let listed = try JSONDecoder().decode(
-            OfflineCountryManifest.self,
-            from: Data(contentsOf: URL(fileURLWithPath: options.required("manifest")))
-        )
-        let areas = try areas(from: options)
         let outlines = Dictionary(areas.map { ($0.id, $0.rings) }, uniquingKeysWith: { first, _ in first })
         let output = URL(fileURLWithPath: options.required("out"), isDirectory: true)
-        var countries = listed.countries
-        if let only = options.optional("only") {
-            let wanted = Set(only.split(separator: ",").map(String.init))
-            countries = countries.filter { wanted.contains($0.id) || $0.group.map(wanted.contains) == true }
-        }
-        guard !countries.isEmpty else { fail("no areas to cut") }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let manifestURL = output.appending(path: "manifest.json")
         var manifest = OfflineCountryManifest(version: listed.version, countries: [])
-        for (index, listedCountry) in countries.enumerated() {
-            print("[\(index + 1)/\(countries.count)] \(listedCountry.id), build \(listedCountry.build)")
+        for (index, listedCountry) in listed.countries.enumerated() {
+            print("[\(index + 1)/\(listed.countries.count)] \(listedCountry.id), build \(listedCountry.build)")
             var country = listedCountry
             guard let rings = outlines[country.id] else {
                 fail("\(country.id) is no area of the pinned outlines, so nothing says what its map was cut along")

@@ -29,6 +29,15 @@ struct AreaChoice {
     let rings: [Ring]
 }
 
+/// What `--only` can name: an area to cut, or one a manifest lists.
+protocol CodedArea {
+    var id: String { get }
+    var group: String? { get }
+}
+
+extension AreaChoice: CodedArea {}
+extension OfflineCountryManifest.Country: CodedArea {}
+
 /// `Scripts/lib/offline-countries.json`.
 struct AreaPlan: Decodable {
     /// The countries cut by region rather than whole, by ISO 3166-1 code.
@@ -47,12 +56,36 @@ enum Areas {
 
     enum Failure: Error, CustomStringConvertible {
         case noRegions(String)
+        /// Codes that are no area's.
+        case unknown([String])
+        /// Codes of areas the server has no build of.
+        case unlisted([String])
 
         var description: String {
             switch self {
             case let .noRegions(code): "Natural Earth has no states or provinces for \(code)"
+            case let .unknown(codes):
+                "no area goes by \(codes.joined(separator: ", ")); Scripts/offline-countries.sh areas prints every code"
+            case let .unlisted(codes):
+                "the server lists no build of \(codes.joined(separator: ", ")) to add to; Scripts/offline-countries.sh publish puts one up"
             }
         }
+    }
+
+    /// The areas of `all` that `only`, codes with commas between them, names:
+    /// one by its code, or every region of a split country by the country's.
+    /// All of them where it is `nil`. Codes that name none are thrown in
+    /// `failure`, because a run that left them out would read as done.
+    static func named<Area: CodedArea>(
+        _ only: String?,
+        in all: [Area],
+        orThrow failure: ([String]) -> Failure
+    ) throws -> [Area] {
+        guard let only else { return all }
+        let codes = only.split(separator: ",").map(String.init)
+        let unmatched = codes.filter { code in !all.contains { $0.id == code || $0.group == code } }
+        guard unmatched.isEmpty else { throw failure(unmatched) }
+        return all.filter { area in codes.contains { area.id == $0 || area.group == $0 } }
     }
 
     /// Every area to cut, by id: the countries of `countries` (Natural

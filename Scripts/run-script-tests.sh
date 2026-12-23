@@ -6806,6 +6806,27 @@ if expect_status 0 \
     pass
 fi
 
+# Natural Earth's files for the cases below: two whole countries, and a region
+# or two of each country Scripts/lib/offline-countries.json splits, all the same
+# triangle.
+area_files="$work/offline-countries-areas"
+mkdir -p "$area_files"
+write_features() {
+    local file="$1" properties features=""
+    shift
+    for properties in "$@"; do
+        features+="${features:+,}{\"properties\": {$properties}, \"geometry\": {\"type\": \"Polygon\","
+        features+="\"coordinates\": [[[14, 46], [15, 46], [15, 47], [14, 46]]]}}"
+    done
+    printf '{"features": [%s]}\n' "$features" > "$file"
+}
+write_features "$area_files/countries.geojson" '"ISO_A2_EH": "AT"' '"ISO_A2_EH": "SI"'
+write_features "$area_files/regions.geojson" '"iso_a2": "CA", "iso_3166_2": "CA-BC"' \
+    '"iso_a2": "RU", "iso_3166_2": "RU-MOW"' '"iso_a2": "US", "iso_3166_2": "US-CA"' \
+    '"iso_a2": "US", "iso_3166_2": "US-CO"'
+area_options=(--countries "$repository_root/Scripts/lib/offline-countries.json"
+    --outlines "$area_files/countries.geojson" --regions "$area_files/regions.geojson")
+
 # A margin that is no number, or is left out, stops the run before any archive
 # is opened: cut along another, an area would be written down with a margin it
 # does not have. One that is a number goes on, here to the archive that is not
@@ -6821,7 +6842,7 @@ for margin in 5,5 "5 km" ""; do
 done
 for margin in 3 5.5; do
     run_script "offline-countries takes a margin of $margin for the map" \
-        "$offline_tool" build --planet "$work/no-archive.pmtiles" --margin-km "$margin"
+        "$offline_tool" build --planet "$work/no-archive.pmtiles" --margin-km "$margin" "${area_options[@]}"
     if expect_status 1 \
         && expect_absent "$output" "not a number of kilometres" "the error" \
         && expect_contains "$output" "no-archive.pmtiles" "the error"; then
@@ -6849,6 +6870,32 @@ for cut_command in "build --margin-km 3" trails; do
     if expect_status 1 && expect_contains "$output" "--trails-margin-km is required" "the error"; then
         pass
     fi
+done
+
+# A code that is no area's stops every cut before its archive is opened, named,
+# even beside a good one: left out in silence, its area would read as cut. So
+# does one of an area the server has no build of, for a set of squares, which
+# only goes beside a build. A split country's code stands for its regions, here
+# the one the server lists.
+cat > "$area_files/listed.json" <<'EOF'
+{"version": 1, "countries": [{"id": "US-CA", "group": "US", "build": "20261117", "schema": 4, "names": {},
+  "bounds": {"west": 14, "south": 46, "east": 15, "north": 47}, "outline": [], "files": []}]}
+EOF
+for cut_command in build trails elevation routing places; do
+    cut_arguments=("$cut_command" "${area_options[@]}" --manifest "$area_files/listed.json" --out "$area_files/out"
+        --margin-km 3 --planet "$work/no-archive.pmtiles")
+    [[ "$cut_command" == build ]] \
+        || cut_arguments+=("--$cut_command" "$work/no-archive.pmtiles" "--$cut_command-margin-km" 5)
+    run_script "offline-countries $cut_command names every code that is no area's" \
+        "$offline_tool" "${cut_arguments[@]}" --only US,ZZ,QQ
+    if expect_status 1 && expect_contains "$output" "no area goes by ZZ, QQ;" "the error"; then pass; fi
+    run_script "offline-countries $cut_command takes a split country's code" \
+        "$offline_tool" "${cut_arguments[@]}" --only US
+    if expect_status 1 && expect_contains "$output" "no-archive.pmtiles" "the error"; then pass; fi
+    [[ "$cut_command" != build ]] || continue
+    run_script "offline-countries $cut_command refuses an area the server lists no build of" \
+        "$offline_tool" "${cut_arguments[@]}" --only US,SI
+    if expect_status 1 && expect_contains "$output" "the server lists no build of SI" "the error"; then pass; fi
 done
 
 run_script "offline-countries prints its usage for a command it does not know" \
@@ -7251,9 +7298,9 @@ fi
 # Which file and which margin of each set reach the tool, from `publish`
 # through `build`, and from the command that adds a set to the areas already
 # listed. `swiftc` writes a recording tool, whose `--name value` pairs are
-# logged sorted; `curl` answers a HEAD with a 404 and everything else with a
-# 200; and `shasum` vouches for two empty files in place of Natural Earth's,
-# in a home folder of the cases' own.
+# logged sorted, and which leaves `areas` to the real one; `curl` answers a
+# HEAD with a 404 and everything else with a 200; and `shasum` vouches for the
+# cases' own files in place of Natural Earth's, in a home folder of their own.
 cat > "$stub_bin/swiftc" <<'STUB'
 #!/usr/bin/env bash
 while [[ "$1" != "-o" ]]; do shift; done
@@ -7263,7 +7310,7 @@ command="$1"
 shift
 printf 'tool %s %s\n' "$command" "$(printf '%s\n' "$@" | paste -d ' ' - - | sort | tr '\n' ' ')" >> "$STUB_CALL_LOG"
 case "$command" in
-    areas) printf 'AT\nSI\nUS-CA\tUS\n' ;;
+    areas) exec "$STUB_REAL_OFFLINE_TOOL" areas "$@" ;;
     build)
         while [[ "$1" != "--out" ]]; do shift; done
         mkdir -p "$2"
@@ -7292,25 +7339,39 @@ chmod +x "$stub_bin/swiftc" "$stub_bin/curl" "$stub_bin/shasum"
 cut_work="$work/offline-countries-cut"
 cut_cache="$cut_work/home/Library/Caches/OpenHikes/offline-countries"
 mkdir -p "$cut_cache"
-: > "$cut_cache/ne_50m_admin_0_countries-5.1.2.geojson"
-: > "$cut_cache/ne_10m_admin_1_states_provinces-5.1.2.geojson"
+cp "$area_files/countries.geojson" "$cut_cache/ne_50m_admin_0_countries-5.1.2.geojson"
+cp "$area_files/regions.geojson" "$cut_cache/ne_10m_admin_1_states_provinces-5.1.2.geojson"
 run_cut() {
     STUB_OUTLINES_SHA256="$(sed -n 's/^outlines_sha256="\(.*\)"$/\1/p' "$offline_countries")" \
         STUB_REGIONS_SHA256="$(sed -n 's/^regions_sha256="\(.*\)"$/\1/p' "$offline_countries")" \
-        HOME="$cut_work/home" OPENHIKES_R2_ENV="$countries_work/r2.env" \
+        STUB_REAL_OFFLINE_TOOL="$offline_tool" HOME="$cut_work/home" OPENHIKES_R2_ENV="$countries_work/r2.env" \
         OPENHIKES_OFFLINE_COUNTRIES_BUILD="$cut_work/build" run_script "$@"
 }
+publish_command=("$offline_countries" publish --batch 2 --margin-km 4
+    --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles"
+    --trails "$publish_build/trails.pmtiles" --trails-margin-km 41.5
+    --elevation "$publish_build/elevation.pmtiles"
+    --routing "$publish_build/routing.pmtiles" --routing-margin-km 7
+    --places "$publish_build/places.pmtiles" --places-margin-km 16)
+
+# Refused before the list is begun, a code that is no area's cannot end in
+# "every area is up".
+for only in ZZ SI,ZZ si; do
+    run_cut "offline-countries publish refuses '$only', which no area goes by" "${publish_command[@]}" --only "$only"
+    if expect_status 1 \
+        && expect_contains "$output" "no area goes by ${only#SI,}" "the error" \
+        && expect_absent "$output" "every area is up" "the output" \
+        && expect_absent "$calls" "tool build" "the calls" \
+        && expect_absent "$calls" " -T " "the calls"; then
+        if compgen -G "$cut_work/build/publish-*" > /dev/null; then fail "began the list"; else pass; fi
+    fi
+done
 
 run_cut "offline-countries publish cuts every batch from the files and margins it was given" \
-    "$offline_countries" publish --batch 2 --only US,SI,AT --margin-km 4 \
-    --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles" \
-    --trails "$publish_build/trails.pmtiles" --trails-margin-km 41.5 \
-    --elevation "$publish_build/elevation.pmtiles" \
-    --routing "$publish_build/routing.pmtiles" --routing-margin-km 7 \
-    --places "$publish_build/places.pmtiles" --places-margin-km 16
+    "${publish_command[@]}" --only US,SI,AT
 if expect_status 0 \
-    && expect_contains "$output" "3 areas to publish, 0 already up" "the output" \
-    && expect_contains "$output" "3 of 3 published" "the output"; then
+    && expect_contains "$output" "4 areas to publish, 0 already up" "the output" \
+    && expect_contains "$output" "4 of 4 published" "the output"; then
     cut_calls="$(grep '^tool build ' <<< "$calls")"
     cut_missing=""
     for expected in "--planet $publish_build/planet.pmtiles" "--extras $publish_build/extras.pmtiles" "--margin-km 4" \
@@ -7327,13 +7388,27 @@ if expect_status 0 \
     if [[ -n "$cut_missing" ]]; then
         fail "the two batches were not both cut with these" "$cut_missing$cut_calls"
     elif expect_contains "$cut_calls" " --only AT,SI " "the first batch" \
-        && expect_contains "$cut_calls" " --only US-CA " "the second batch"; then
+        && expect_contains "$cut_calls" " --only US-CA,US-CO " "the second batch"; then
         pass
     fi
 fi
 
-# The next option is not a value: taken as one, `--only --batch` names no area,
-# and `publish` ends by saying that every area is up.
+run_cut "offline-countries publish takes the code of an area it has put up already" "${publish_command[@]}" --only US,SI
+if expect_status 0 \
+    && expect_contains "$output" "0 areas to publish, 4 already up" "the output" \
+    && expect_absent "$calls" "tool build" "the calls"; then
+    pass
+fi
+run_cut "offline-countries publish refuses a code no area goes by beside one it has put up already" \
+    "${publish_command[@]}" --only SI,ZZ
+if expect_status 1 \
+    && expect_contains "$output" "no area goes by ZZ" "the error" \
+    && expect_absent "$output" "every area is up" "the output"; then
+    pass
+fi
+
+# The next option is not a value: taken as one, `--out --batch` would cut into
+# a directory of that name.
 for command_option in publish:--batch publish:--only publish:--planet publish:--extras publish:--margin-km \
     publish:--trails publish:--trails-margin-km trails:--out trails:--only trails:--trails trails:--trails-margin-km; do
     option="${command_option#*:}"
