@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # The R2 bucket `openhikes-tiles`, through its S3 endpoint. Sourced, not
-# executable on its own.
+# executable on its own. Needs Scripts/lib/args.sh for `die`.
 #
 # Every request is signed with the bucket's S3 keys, read from
 # OPENHIKES_R2_ENV (default ~/.config/openhikes/r2-openhikes-tiles.env:
@@ -18,18 +18,9 @@
 # from, in MiB a second, so a world of uploads leaves the connection usable.
 # Parts sent side by side share the cap.
 
-# The caller's own `die` reports, so a failure here reads as the caller's.
-r2_fail() {
-    if declare -F die >/dev/null; then
-        die "$1"
-    fi
-    echo "r2: $1" >&2
-    exit 1
-}
-
 r2_load_keys() {
     local env_file="${OPENHIKES_R2_ENV:-$HOME/.config/openhikes/r2-openhikes-tiles.env}"
-    [[ -f "$env_file" ]] || r2_fail "no R2 keys at $env_file"
+    [[ -f "$env_file" ]] || die "no R2 keys at $env_file"
     set -a
     # shellcheck disable=SC1090
     . "$env_file"
@@ -37,7 +28,7 @@ r2_load_keys() {
     R2_RATE_BYTES=""
     if [[ -n "${OPENHIKES_R2_MIB_PER_SECOND:-}" ]]; then
         [[ "$OPENHIKES_R2_MIB_PER_SECOND" =~ ^[1-9][0-9]*$ ]] \
-            || r2_fail "OPENHIKES_R2_MIB_PER_SECOND is $OPENHIKES_R2_MIB_PER_SECOND, not a whole number of MiB"
+            || die "OPENHIKES_R2_MIB_PER_SECOND is $OPENHIKES_R2_MIB_PER_SECOND, not a whole number of MiB"
         R2_RATE_BYTES=$(( OPENHIKES_R2_MIB_PER_SECOND * 1024 * 1024 ))
     fi
 }
@@ -99,7 +90,7 @@ r2_etag() {
     case "$status" in
         200) head_field etag <<< "$head" ;;
         404) ;;
-        *) r2_fail "R2 answered ${status:-nothing} when asked for $1" ;;
+        *) die "R2 answered ${status:-nothing} when asked for $1" ;;
     esac
 }
 
@@ -112,7 +103,7 @@ r2_list() {
         query="list-type=2&prefix=$(r2_encode "$prefix")"
         [[ -z "$delimiter" ]] || query="$query&delimiter=$(r2_encode "$delimiter")"
         [[ -z "$token" ]] || query="$query&continuation-token=$(r2_encode "$token")"
-        page="$(r2_curl -f "$(r2_url)?$query")" || r2_fail "R2 would not list $prefix"
+        page="$(r2_curl -f "$(r2_url)?$query")" || die "R2 would not list $prefix"
         # One element a line: a key is followed by its size, and an S3 key
         # holds no `<`, which XML escapes.
         printf '%s\n' "$page" | tr '<' '\n' | awk -F '>' '$1 == "Key" { key = $2 } $1 == "Size" { print key "\t" $2 }'
@@ -124,7 +115,7 @@ r2_list() {
 r2_delete() {
     local status
     status="$(r2_curl -o /dev/null -w "%{http_code}" -X DELETE "$(r2_url "$1")")"
-    [[ "$status" == 204 || "$status" == 200 ]] || r2_fail "R2 answered $status to deleting $1"
+    [[ "$status" == 204 || "$status" == 200 ]] || die "R2 answered $status to deleting $1"
 }
 
 # A query value, percent-encoded as S3 signs it.
@@ -154,23 +145,23 @@ r2_put_parts() {
     local size part_bytes parts existing url created upload_id work etag combined body number status
     local metadata=()
     [[ -z "$sha256" ]] || metadata=(-H "x-amz-meta-sha256: $sha256")
-    [[ -f "$file" ]] || r2_fail "no file at $file"
+    [[ -f "$file" ]] || die "no file at $file"
     size="$(stat -f %z "$file")"
     part_bytes=$(( part_mib * 1024 * 1024 ))
     parts=$(( (size + part_bytes - 1) / part_bytes ))
-    (( parts <= 10000 )) || r2_fail "$file needs $parts parts of $part_mib MiB, and S3 takes 10,000"
+    (( parts <= 10000 )) || die "$file needs $parts parts of $part_mib MiB, and S3 takes 10,000"
     existing="$(r2_etag "$key")"
     if [[ -n "$existing" ]]; then
         [[ -n "$expected" && "$existing" == "$expected" ]] \
-            || r2_fail "$key is already in $R2_BUCKET as $existing; upload under a new name"
+            || die "$key is already in $R2_BUCKET as $existing; upload under a new name"
         echo "r2: $key is already in $R2_BUCKET as $existing"
         return
     fi
     url="$(r2_url "$key")"
     created="$(r2_curl -f -X POST ${metadata[@]+"${metadata[@]}"} "$url?uploads")" \
-        || r2_fail "R2 would not start an upload of $key"
+        || die "R2 would not start an upload of $key"
     upload_id="$(printf '%s\n' "$created" | sed -nE 's:.*<UploadId>([^<]+)</UploadId>.*:\1:p')"
-    [[ -n "$upload_id" ]] || r2_fail "R2 started an upload of $key without naming it"
+    [[ -n "$upload_id" ]] || die "R2 started an upload of $key without naming it"
     url="$url?uploadId=$(r2_encode "$upload_id")"
     work="$(mktemp -d "${TMPDIR:-/tmp}/r2-parts.XXXXXX")"
     echo "r2: sending $key in $parts parts of $part_mib MiB"
@@ -181,13 +172,13 @@ r2_put_parts() {
     if ! seq 1 "$parts" | R2_RATE_BYTES="$part_rate" xargs -P "$parallel" -I {} \
         bash -c '_r2_put_part "$@" || exit 255' _ "$file" "$url" "$part_mib" {} "$work" "$parts"; then
         _r2_abandon "$url" "$work"
-        r2_fail "the upload of $key stopped; nothing was written"
+        die "the upload of $key stopped; nothing was written"
     fi
     combined="$(for (( number = 1; number <= parts; number++ )); do cat "$work/$number.md5"; done \
         | tr -d '\n' | xxd -r -p | md5 -q)-$parts"
     if [[ -n "$expected" && "$combined" != "$expected" ]]; then
         _r2_abandon "$url" "$work"
-        r2_fail "$file comes to $combined in parts of $part_mib MiB, not $expected; nothing was written"
+        die "$file comes to $combined in parts of $part_mib MiB, not $expected; nothing was written"
     fi
     body="<CompleteMultipartUpload>"
     for (( number = 1; number <= parts; number++ )); do
@@ -198,12 +189,12 @@ r2_put_parts() {
         -H "Content-Type: application/xml" --data-binary "$body" "$url")"
     if [[ "$status" != 200 ]]; then
         _r2_abandon "$url" "$work"
-        [[ "$status" != 412 ]] || r2_fail "$key reached $R2_BUCKET from another upload first; upload under a new name"
-        r2_fail "R2 answered $status to completing the upload of $key"
+        [[ "$status" != 412 ]] || die "$key reached $R2_BUCKET from another upload first; upload under a new name"
+        die "R2 answered $status to completing the upload of $key"
     fi
     rm -rf "$work"
     etag="$(r2_etag "$key")"
-    [[ "$etag" == "$combined" ]] || r2_fail "$key is in $R2_BUCKET as ${etag:-nothing}, not $combined"
+    [[ "$etag" == "$combined" ]] || die "$key is in $R2_BUCKET as ${etag:-nothing}, not $combined"
     echo "r2: uploaded $key ($size bytes) as $etag"
 }
 
