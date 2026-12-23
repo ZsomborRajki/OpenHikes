@@ -1,6 +1,6 @@
 //
 //  HikePhotoLicense.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The licence a photograph copied out of Wikimedia Commons was shared under,
 //  kept with the copy.

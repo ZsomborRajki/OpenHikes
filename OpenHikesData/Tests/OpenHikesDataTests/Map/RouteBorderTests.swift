@@ -1,6 +1,6 @@
 //
 //  RouteBorderTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  The pieces of the border that are arithmetic rather than drawing: how
 //  thick it is at each end of the width slider, what a pick from the colour

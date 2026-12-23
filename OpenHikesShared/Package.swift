@@ -68,11 +68,10 @@ extension [SwiftSetting] {
     /// `DisableOutwardActorInference`) are on as of Swift 6 and warn if named
     /// again. Without it a `nonisolated` `async` function hops to the global
     /// executor; with it the function runs on the caller's actor unless it
-    /// opts back out with `@concurrent`. The package's `async` code is its App
-    /// Intents' `perform()` methods and the handler protocols behind them,
-    /// which is exactly what this setting is for: an intent is performed in
-    /// the app's process, and it runs there the way the same code written in
-    /// the app would rather than the opposite way.
+    /// opts back out with `@concurrent`. The package's `async` code relies on
+    /// it: an intent's `perform()` runs in the app's process the way the same
+    /// code written in the app would, and a step of the watch's recorder, such
+    /// as `WatchStoppedWalk.settle`, runs on the recorder's actor.
     ///
     /// Deliberately *not* `defaultIsolation(MainActor.self)`, which the app
     /// does set. This package is read by the widget extension off the main

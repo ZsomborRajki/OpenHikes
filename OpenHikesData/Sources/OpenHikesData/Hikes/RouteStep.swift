@@ -1,6 +1,6 @@
 //
 //  RouteStep.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  What *Edit Route* does to a line beyond cutting its ends and answering for
 //  its sections.

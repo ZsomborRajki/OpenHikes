@@ -1,6 +1,6 @@
 //
 //  HikeTitleEditTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  What a name typed into a field means for the hike behind it.
 //

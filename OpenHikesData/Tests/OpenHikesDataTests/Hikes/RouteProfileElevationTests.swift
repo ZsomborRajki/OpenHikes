@@ -1,6 +1,6 @@
 //
 //  RouteProfileElevationTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  The elevation chart asks its profile for a y-domain, and a `ClosedRange`
 //  built from bounds that aren't ordered is a trap rather than a bad-looking

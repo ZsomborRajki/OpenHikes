@@ -1,6 +1,6 @@
 //
 //  RouteProfile.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Precomputed distance/elevation index for a route, built once in O(n) so that
 //  scrubbing the elevation chart finds a map location in O(log n).

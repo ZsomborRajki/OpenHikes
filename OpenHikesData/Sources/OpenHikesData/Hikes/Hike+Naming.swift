@@ -35,13 +35,9 @@ public extension Hike {
         set { routeLinePatternID = newValue.rawValue }
     }
 
-    /// The tint a hike has when nothing chose one for it.
-    ///
-    /// A mirror of the literal on ``Hike/tintHex`` rather than the source of
-    /// it: a mirrored CloudKit column's default has to be an inline literal
-    /// on the declaration, so the model keeps its own copy and this exists for
-    /// the callers — the Live Activity among them — that need the same answer
-    /// without a `Hike` in hand.
+    /// The tint a hike has when nothing chose one for it: the default of
+    /// ``Hike/tintHex``, for the callers without a `Hike` in hand, the Live
+    /// Activity among them. The two are changed together.
     static let defaultTintHex = "#1B7F3B"
 
     /// "5.2 km · Jun 12, 2026" — length and record/import date.

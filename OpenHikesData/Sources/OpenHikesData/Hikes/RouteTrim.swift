@@ -1,6 +1,6 @@
 //
 //  RouteTrim.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  A line with its ends cut off: what *Edit Route* keeps when the hiker drags
 //  its start or its end inward. Every point between the cuts stays exactly as

@@ -1,6 +1,6 @@
 //
 //  ElevationFormatTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  Height is a regional unit, and this is what says so.
 //

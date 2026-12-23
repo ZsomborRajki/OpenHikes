@@ -1,6 +1,6 @@
 //
 //  BoundedText.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  How long a piece of free text may be, and the one place that decides it.
 //

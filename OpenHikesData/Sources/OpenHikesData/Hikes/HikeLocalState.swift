@@ -1,6 +1,6 @@
 //
 //  HikeLocalState.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The half of a hike that describes *this device*, kept in its own unmirrored
 //  store so CloudKit never sees it.

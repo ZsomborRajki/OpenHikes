@@ -1,6 +1,6 @@
 //
 //  PlausibleElevation.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Whether a height read out of somebody else's file can be ground a person
 //  stood on.

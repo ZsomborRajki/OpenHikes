@@ -1,6 +1,6 @@
 //
 //  DeletedWatchWalk.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  A walk from the watch whose hike the hiker has deleted on this phone.
 //

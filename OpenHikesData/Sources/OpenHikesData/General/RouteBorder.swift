@@ -1,6 +1,6 @@
 //
 //  RouteBorder.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The outline a hike's line can carry in a colour of its own, around every
 //  mark the line pattern makes. The geometry lives here because the map and the

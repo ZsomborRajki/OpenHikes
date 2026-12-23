@@ -1,6 +1,6 @@
 //
 //  TrailWalk.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The value types behind a walk along a followed trail: the ground it
 //  covered, the numbers that decide when it is over, and the record of one

@@ -1,6 +1,6 @@
 //
 //  TrailPlaceTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  The value a marked place is, and where along a line it sits.
 //
