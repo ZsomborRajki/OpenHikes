@@ -70,8 +70,11 @@ extension MapModesUITests {
     @MainActor
     private func reopen(_ app: XCUIApplication, afterTurning appearance: XCUIDevice.Appearance) {
         XCUIDevice.shared.press(.home)
+        // Never through `waitUntil`: it sleeps the main thread, which is where
+        // XCTest hears that the app's state changed.
         XCTAssertTrue(
-            waitUntil(timeout: UITestTimeout.launch) { app.state != .runningForeground },
+            app.wait(for: .runningBackground, timeout: UITestTimeout.launch)
+                || app.wait(for: .runningBackgroundSuspended, timeout: UITestTimeout.navigation),
             "the Home button should take the app off the screen"
         )
         XCUIDevice.shared.appearance = appearance
