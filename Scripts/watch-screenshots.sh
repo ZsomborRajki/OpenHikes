@@ -336,6 +336,7 @@ if [[ "$skip_build" == false ]]; then
         -scheme "$build_scheme" \
         -destination "$build_destination" \
         -derivedDataPath "$derived_data" \
+        -skipPackagePluginValidation \
         > "$derived_data.log" 2>&1 \
         || { echo "Build failed; see $derived_data.log" >&2; exit 1; }
 fi
