@@ -14,28 +14,45 @@ import SwiftUI
 
 /// The tile of ``HikeActionRow``. Glass, because it is a control; the
 /// read-only figures are not.
-struct ActionTile<Content: View>: View {
-    private let tint: Color
-    private let isProminent: Bool
-    private let content: Content
-
-    /// - Parameter isProminent: Fills the glass with `tint`, the look of a
-    ///   switch that is on.
-    init(tint: Color = .accentColor, isProminent: Bool = false, @ViewBuilder _ content: () -> Content) {
-        self.tint = tint
-        self.isProminent = isProminent
-        self.content = content()
+struct ActionTile: View {
+    enum Mark {
+        /// An SF Symbol, by name.
+        case icon(String)
+        /// A turning circle.
+        case progress
     }
 
+    let title: Text
+    /// Hidden from VoiceOver, so what it shows belongs in the control's label
+    /// or value.
+    let mark: Mark
+    var tint = Color.accentColor
+    /// Fills the glass with `tint`, the look of a switch that is on.
+    var isProminent = false
+
     var body: some View {
-        VStack(spacing: ActionTileMetrics.contentSpacing) { content }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, ActionTileMetrics.verticalPadding)
-            .glassSurface(
-                .regular.tint(isProminent ? tint : nil).interactive(),
-                in: .rect(cornerRadius: ActionTileMetrics.cornerRadius)
-            )
-            .foregroundStyle(isProminent ? Color.white : tint)
+        VStack(spacing: ActionTileMetrics.contentSpacing) {
+            switch mark {
+            case .icon(let name):
+                Image(systemName: name)
+                    .font(.title3)
+                    .accessibilityHidden(true)
+            case .progress:
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+            }
+            // In the tile's tint whatever the mark: a disabled tile is dimmed
+            // already, and a second step back leaves its title unreadable.
+            title.font(.caption2.weight(.medium))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, ActionTileMetrics.verticalPadding)
+        .glassSurface(
+            .regular.tint(isProminent ? tint : nil).interactive(),
+            in: .rect(cornerRadius: ActionTileMetrics.cornerRadius)
+        )
+        .foregroundStyle(isProminent ? Color.white : tint)
     }
 }
 
@@ -384,27 +401,15 @@ struct OfflineDownloadButton: View {
     @ViewBuilder private var tile: some View {
         switch downloader.phase {
         case .downloading:
-            ActionTile {
-                ProgressView().controlSize(.small)
-                    .accessibilityHidden(true)
-                Text(downloader.percentSaved)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
+            ActionTile(title: Text(downloader.percentSaved), mark: .progress)
         case .finished:
-            ActionTile(tint: .green) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text("Saved").font(.caption2.weight(.medium))
-            }
+            ActionTile(title: Text("Saved"), mark: .icon("checkmark.circle.fill"), tint: .green)
         default:
-            ActionTile(tint: canDownload ? .accentColor : .secondary) {
-                Image(systemName: "arrow.down.circle")
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text("Offline").font(.caption2.weight(.medium))
-            }
+            ActionTile(
+                title: Text("Offline"),
+                mark: .icon("arrow.down.circle"),
+                tint: canDownload ? .accentColor : .secondary
+            )
         }
     }
 }

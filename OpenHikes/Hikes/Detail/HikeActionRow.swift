@@ -122,7 +122,7 @@ struct HikeActionRow<OfflineTile: View>: View {
 
     private var zoomTile: some View {
         Button(action: onZoom) {
-            tile(icon: "scope", title: "Zoom")
+            ActionTile(title: Text("Zoom"), mark: .icon("scope"))
         }
         .buttonStyle(.plain)
         .disabled(!hasRoute)
@@ -163,19 +163,15 @@ struct HikeActionRow<OfflineTile: View>: View {
                     watchButtons(through: sending)
                 }
             } label: {
-                if isLinking {
-                    // Making a link takes a moment and the network.
-                    ActionTile {
-                        ProgressView()
-                        Text("Share").font(.caption2.weight(.medium))
-                    }
-                } else {
-                    tile(icon: "square.and.arrow.up", title: "Share")
-                }
+                // Making a link takes a moment and the network.
+                ActionTile(title: Text("Share"), mark: isLinking ? .progress : .icon("square.and.arrow.up"))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Share hike")
             .accessibilityValue(linkActivityValue)
+            // The value changes while the tile turns, and its circle, which
+            // would say so, is hidden.
+            .accessibilityAddTraits(isLinking ? .updatesFrequently : [])
             .accessibilityIdentifier("hike-share-menu")
             .disabled(!hasRoute || isLinking)
             // Where the share sheet points as a popover, on an iPad or a Mac.
@@ -184,7 +180,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             }
         } else {
             gpxLink(route) {
-                tile(icon: "square.and.arrow.up", title: "Share")
+                ActionTile(title: Text("Share"), mark: .icon("square.and.arrow.up"))
             }
             .buttonStyle(.plain)
             .disabled(!hasRoute)
@@ -295,15 +291,6 @@ struct HikeActionRow<OfflineTile: View>: View {
             .accessibilityIdentifier("hike-remove-from-watch")
         }
     }
-
-    private func tile(icon: String, title: LocalizedStringKey) -> some View {
-        ActionTile {
-            Image(systemName: icon)
-                .font(.title3)
-                .accessibilityHidden(true)
-            Text(title).font(.caption2.weight(.medium))
-        }
-    }
 }
 
 /// *Follow* as an action tile, filled while on. A `ToggleStyle`, so the
@@ -316,16 +303,11 @@ private struct FollowTileToggleStyle: ToggleStyle {
             configuration.isOn.toggle()
         } label: {
             ActionTile(
+                title: configuration.isOn ? Text("Following") : Text("Follow"),
+                mark: .icon("location.fill.viewfinder"),
                 tint: isEnabled ? .accentColor : .secondary,
                 isProminent: configuration.isOn && isEnabled
-            ) {
-                Image(systemName: "location.fill.viewfinder")
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text(configuration.isOn ? String(localized: "Following") : String(localized: "Follow"))
-                    .font(.caption2.weight(.medium))
-                    .accessibilityHidden(true)
-            }
+            )
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation {
