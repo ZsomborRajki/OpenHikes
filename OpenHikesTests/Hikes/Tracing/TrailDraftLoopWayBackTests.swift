@@ -245,18 +245,21 @@ struct TrailDraftLoopWayBackTests {
         }
     }
 
-    @Test("a way back whose start has moved away ends where it was drawn, and the loop stays closed")
+    @Test("a way back whose start has moved away is let go, and the loop stays closed over the same stops")
     func movedStartKeepsTheLoop() throws {
         let draft = try Self.loop()
         let drawn = Self.wayBack
         draft.hold(drawn)
         draft.move(waypointAt: 0, to: Ground.onRidge(47.6900))
+        let stops = draft.waypoints
 
         draft.settle(drawn, as: .asDrawn(drawn))
 
-        #expect(draft.waypoints.count == 4)
-        #expect(draft.waypoints.last?.routeCoordinate == drawn.coordinates.last)
+        #expect(stops.count == 3)
+        #expect(draft.waypoints == stops)
         #expect(draft.returnsToStart, "the hiker closed it")
+        let home = try #require(draft.returnLeg?.ends)
+        #expect(draft.legsAwaitingRoutes(retryingRefusals: false).contains(home))
     }
 
     @Test("a way back given up is kept as the stops it passes, before the way back")

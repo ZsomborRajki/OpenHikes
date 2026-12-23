@@ -197,8 +197,8 @@ struct TrailDraftTraceTests {
         #expect(draft.legs.map(\.snap) == [.freehand, .freehand, .snapped, .snapped])
     }
 
-    @Test("a way drawn from a point that has since moved is not run on from there, and the gap is asked about")
-    func wayIsNotRunFromAMovedPoint() {
+    @Test("a line begun at a point that has since moved does not bring the old spot back, and is asked about")
+    func movedPointIsNotBroughtBack() {
         let draft = TrailDraft()
         let moved = Ground.onRidge(47.6950)
         let way = Self.way(from: 0, to: 10)
@@ -210,10 +210,10 @@ struct TrailDraftTraceTests {
         draft.move(waypointAt: 0, to: moved)
         draft.settle(stroke, as: Self.matched(way))
 
-        #expect(draft.waypoints.map(\.routeCoordinate) == [moved, Self.south, Self.north].map(RouteCoordinate.init))
-        #expect(draft.legs.map(\.snap) == [.freehand, .snapped])
+        #expect(draft.waypoints.map(\.routeCoordinate) == [moved, Self.north].map(RouteCoordinate.init))
+        #expect(draft.legs.map(\.snap) == [.freehand])
         #expect(draft.legsAwaitingRoutes(retryingRefusals: false).count == 1)
-        #expect(draft.chosenLegs.map(\.coordinates) == [way])
+        #expect(draft.chosenLegs.isEmpty)
     }
 
     // MARK: The one point

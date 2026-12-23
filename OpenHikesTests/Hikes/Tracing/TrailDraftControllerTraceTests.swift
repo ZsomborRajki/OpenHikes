@@ -241,7 +241,7 @@ struct TrailDraftControllerTraceTests {
         #expect(maker.draft.waypoints.count == 3)
     }
 
-    @Test("a line is joined to the route as the route is when its paths are found")
+    @Test("a line whose loop begins at another stop by the time its paths are found adds none")
     func routeChangedWhileReading() async {
         let tracer = StubTrailStrokeTracer(holding: true)
         defer { tracer.release() }
@@ -260,10 +260,9 @@ struct TrailDraftControllerTraceTests {
         tracer.release()
         await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
 
-        #expect(maker.draft.waypoints.first?.routeCoordinate == RouteCoordinate(Self.middle))
-        #expect(!maker.draft.returnsToStart, "it was never drawn to the saddle")
-        #expect(maker.draft.waypoints.last?.routeCoordinate == RouteCoordinate(Self.south))
-        #expect(maker.draft.waypoints.count == 4)
+        let stops = [Self.middle, Self.south, Self.north].map(RouteCoordinate.init)
+        #expect(maker.draft.waypoints.map(\.routeCoordinate) == stops)
+        #expect(maker.draft.returnsToStart, "back to the saddle, as the hiker arranged it")
     }
 
     @Test("a line's answer that lands while a stop is under a finger waits for the finger")
