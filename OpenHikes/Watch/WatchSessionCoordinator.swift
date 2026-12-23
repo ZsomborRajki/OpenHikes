@@ -90,7 +90,8 @@ final class WatchSessionCoordinator: NSObject {
     /// waiting for the library to change.
     @ObservationIgnored private let preferenceObservation = PreferenceObservation()
     /// False for a launch on the in-memory fallback, which takes no walk from the
-    /// watch and sends it no trail: see ``keep(_:)`` and ``answer(_:)``.
+    /// watch and sends again none of the trails it keeps: see ``keep(_:)`` and
+    /// ``answer(_:)``.
     @ObservationIgnored private let storageIsDurable: Bool
     /// How many reads of each sent trail are under way, which the watch asking
     /// for one leaves alone. Counted, because a hiker can send one again while
