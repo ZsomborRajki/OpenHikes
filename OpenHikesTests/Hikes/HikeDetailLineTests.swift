@@ -2,32 +2,21 @@
 //  HikeDetailLineTests.swift
 //  OpenHikesTests
 //
-//  The hike detail screen, hosted in a window, takes its line from the read
-//  the map's readers share and decodes none of it on the main actor (#1252).
-//  ``ShownLineTests`` holds the type it reads through; this holds the screen
-//  to it.
+//  The hike's screen, hosted in a window, takes its line from the read the
+//  map's readers share (``ShownLine``) and decodes none of it on the main
+//  actor. Seen in two ways:
 //
-//  Before, the screen keyed its work on the line itself, read in its body, and
-//  half its sections read `hike.route` or counted its points there. The
-//  hikes list's `@Query` refreshes every hike after every save to the store,
-//  and a refreshed line decodes again on its next read, so each save decoded
-//  the whole line on the main actor, about 24 ms for 20,000 points.
+//  - It draws the line the store holds while the main context's copy is still
+//    an older one, so it did not read that copy.
+//  - A long line is still cold in the main context once the screen is up, and
+//    after saves under the hikes list's `@Query`, which refreshes every hike
+//    after every save. Reading it there then takes the whole decode, over a
+//    hundred milliseconds for 100,000 points. A line some body had read comes
+//    back in a few microseconds. The tests' bound is 5 ms.
 //
-//  Two ways of seeing it. The screen draws the line the store holds while the
-//  main context's copy is another save's (the divergence `SelectedLineTests`
-//  uses), so it read none of it there. And a long line the screen has opened
-//  on, and under the hikes list's query some saves have been through, is
-//  still cold in the main context: decoding it then takes the whole decode,
-//  over a hundred milliseconds for 100,000 points, where a read the screen had
-//  made already would have left it a few microseconds. The bound is two
-//  orders of magnitude under the one and two above the other.
-//
-//  The second holds from iOS 27. On iOS 18.6 a fetch into the main context
-//  decodes the line whole as it brings the hike in, and so does every refresh
-//  after a save: the hikes list's query does both for every hike, measured
-//  with the screen out of the window, and the probe's stacks put the decode
-//  in the query's own fetch. A line is never cold there, so the two tests that
-//  time it run from iOS 27.
+//  The second way needs iOS 27. On iOS 18.6 a line is never cold: a fetch into
+//  the main context decodes it whole, and so does the hikes list's query after
+//  every save, measured with no screen in the window.
 //
 
 import CoreLocation
@@ -43,8 +32,7 @@ import Testing
 @MainActor
 @Suite("Hike detail line", .serialized, .timeLimit(.minutes(2)))
 final class HikeDetailLineTests {
-    /// The hikes list's query, and nothing else: what keeps every hike in the
-    /// main context refreshed in the app.
+    /// What keeps every hike in the main context refreshed in the app.
     struct HikesListStandIn: View {
         @Query(sort: \Hike.date, order: .reverse) private var hikes: [Hike]
 
@@ -53,19 +41,16 @@ final class HikeDetailLineTests {
         }
     }
 
-    /// The selection's fetch, which once armed holds the next call after it
-    /// has read its row, until opened: the read of a new line kept out, as a
-    /// long line or a busy store keeps it.
+    /// The selection's fetch. Once armed it holds the next call, after that has
+    /// read its row, until opened, as a long line or a busy store would.
     nonisolated final class HeldFetch: Sendable {
         private let state = Mutex((isArmed: false, isHolding: false, isFailing: false))
         private let release = DispatchSemaphore(value: 0)
 
-        /// Whether the held call has read its row and is waiting.
         var isHolding: Bool { state.withLock { $0.isHolding } }
 
         func arm() { state.withLock { $0.isArmed = true } }
 
-        /// Has every fetch from here on fail, or read its row again.
         func fail(_ isFailing: Bool) { state.withLock { $0.isFailing = isFailing } }
 
         func fetch(_ context: ModelContext, _ id: PersistentIdentifier) throws -> Hike? {
@@ -92,7 +77,6 @@ final class HikeDetailLineTests {
     let model: OpenHikesModel
     let highlight = RouteHighlight()
     private let sandbox = TileSandbox()
-    /// What the selection's reads fetch through, so one can be held.
     let lineFetches = HeldFetch()
 
     init() throws {
@@ -116,12 +100,11 @@ final class HikeDetailLineTests {
         )
     }
 
-    /// Follow off, which leaves the pin at the line's start once the screen
-    /// has built its profile: what most tests here wait on. With Follow on
-    /// the pin is the live location's, and these screens have no fix.
+    /// Puts the pin at the line's start once the screen has built its profile,
+    /// which is what most tests here wait on. With Follow on the pin is the
+    /// live location's, and these screens have no fix.
     static let followOff: (Hike) -> Void = { $0.autoFollowEnabled = false }
 
-    /// The ridge moved half a degree north.
     static let movedRoute = Fixture.ridgeRoute.map { point in
         var moved = point
         moved.latitude += 0.5
@@ -132,7 +115,6 @@ final class HikeDetailLineTests {
         (coordinate?.latitude ?? 0) > (Fixture.ridgeRoute.last?.latitude ?? 0) + 0.4
     }
 
-    /// A long trail, a metre or so a point, with heights and a clock.
     static func longRoute(points: Int) -> [RouteCoordinate] {
         (0..<points).map { index in
             let step = Double(index)
@@ -145,8 +127,7 @@ final class HikeDetailLineTests {
         }
     }
 
-    /// A hike saved by another context and fetched into the main one, whose
-    /// line the main context has never read.
+    /// A hike whose line the main context has never read.
     func hikeSavedElsewhere(route: [RouteCoordinate]) throws -> Hike {
         let id = UUID()
         let elsewhere = ModelContext(container)
@@ -165,8 +146,6 @@ final class HikeDetailLineTests {
         await settleDelegateHop(until: "the store watch has caught up") { self.model.selectedLineStoreWatch.isSettled }
     }
 
-    /// Hosts the hike's screen in a window, as the sheet pushes it, with the
-    /// hikes list's query beside it when asked for.
     func host(
         _ hike: Hike,
         withHikesList: Bool,
@@ -197,15 +176,12 @@ final class HikeDetailLineTests {
         })
     }
 
-    /// A window drawing `root` inside the model and the container, as the app
-    /// has it.
     func window(hosting root: some View) throws -> HostedWindow {
         try HostedWindow(root.modelContainer(container).environment(model))
     }
 
-    /// Makes `save` and waits for the refresh it gives `hike` in the main
-    /// context, then lays the window out, so every body that refresh
-    /// invalidated has been evaluated again.
+    /// Waits for the refresh `saving` gives `hike` in the main context, then
+    /// lays the window out, so every body it invalidated has run again.
     func save(refreshing hike: Hike, in window: HostedWindow, _ saving: () async throws -> Void) async throws {
         let refreshed = SelectedLine.Write()
         withObservationTracking {
@@ -248,9 +224,6 @@ final class HikeDetailLineTests {
         #expect(Self.isOnMovedRoute(highlight.coordinate), "the store's line, which the map's readers read")
     }
 
-    /// #724, which the screen keys its work on its line for: an edit from
-    /// another device arrives while the screen is up, and the screen builds
-    /// its profile, its matcher and its statistics again on the new line.
     @Test("a line another device saved while the screen is up is the line it builds on")
     func aLineSavedElsewhereRestartsTheScreen() async throws {
         let hike = Fixture.hike(in: container.mainContext, configure: Self.followOff)
@@ -268,10 +241,9 @@ final class HikeDetailLineTests {
         }
     }
 
-    /// An import or a recording can take the selection while the screen
-    /// stays up. Auto-save follows the hike the map draws, and the map's
-    /// readers share the selection's read, so when the screen builds its own
-    /// line again it must point neither back at its hike.
+    /// An import or a recording can take the selection while the screen stays
+    /// up. Auto-save and the map's readers follow the selection, so when the
+    /// screen builds its own line again it must point neither back at its hike.
     @Test("a screen whose hike the selection left leaves auto-save and the map's read to the selection")
     func aScreenTheSelectionLeftLeavesTheSelectionAlone() async throws {
         let shown = Fixture.hike(in: container.mainContext, title: "Shown", configure: Self.followOff)
@@ -284,7 +256,6 @@ final class HikeDetailLineTests {
 
         await select(imported)
         let importedRead = model.selectedLine.read(of: imported)
-        // A new line for the shown hike, which has its screen build again.
         shown.replaceRoute(with: Self.movedRoute)
         try await RemoteChangeLog.save(container.mainContext, settling: shown)
         await window.settle(until: "the screen has built its profile on the new line") {
@@ -296,10 +267,8 @@ final class HikeDetailLineTests {
         #expect(model.selectedLine.read(of: imported) === importedRead, "and the map keeps its read")
     }
 
-    /// #1773: with Follow on, the pin is the live location's. Building the
-    /// line used to put it at the trailhead, where it read as the hiker's
-    /// position until an on-route fix took it away, and with no fix nothing
-    /// ever did.
+    /// With Follow on the pin is the live location's. One put at the trailhead
+    /// would read as the hiker's position, and with no fix it would stay.
     @Test("a line that lands with Follow on and no fix leaves the map without a pin")
     func aLineLandingWithFollowOnLeavesNoPin() async throws {
         let hike = Fixture.hike(in: container.mainContext)
@@ -317,7 +286,6 @@ final class HikeDetailLineTests {
         }
         #expect(highlight.coordinate == nil, "no pin at the trailhead with Follow on")
 
-        // The switch hands the pin back to the line, at its start.
         hike.autoFollowEnabled = false
         await window.settle(until: "Follow off has put the pin on the line") { self.highlight.coordinate != nil }
         let start = try #require(Fixture.ridgeRoute.first)
@@ -327,9 +295,8 @@ final class HikeDetailLineTests {
         )
     }
 
-    /// A line with no points (as a failed first read lands while it is tried
-    /// again) gives Follow off nowhere to put the pin, and the last hike's
-    /// must not stay on a map that no longer draws its line.
+    /// A failed first read lands as a line with no points while it is tried
+    /// again.
     @Test("a line with no points that lands with Follow off takes the last hike's pin away")
     func anEmptyLineLandingWithFollowOffClearsThePin() async throws {
         let hike = Fixture.hike(in: container.mainContext, route: [], configure: Self.followOff)
@@ -345,8 +312,6 @@ final class HikeDetailLineTests {
         #expect(highlight.coordinate == nil, "no pin left over from the last hike")
     }
 
-    /// The screen open on a long line the main context has never read, with
-    /// the hikes list's query beside it, as the sheet has it.
     private func openOnALongLine() async throws -> (hike: Hike, window: HostedWindow) {
         let hike = try hikeSavedElsewhere(route: Self.longRoute(points: Self.longPoints))
         await select(hike)
@@ -356,9 +321,8 @@ final class HikeDetailLineTests {
         return (hike, window)
     }
 
-    /// How long the main context takes to read `hike`'s line now: the whole
-    /// decode if nothing read it there before, next to nothing if something
-    /// did.
+    /// Takes the whole decode if nothing read the line there before, and next
+    /// to nothing if something did.
     static func mainActorRead(of hike: Hike) -> (points: Int, duration: Duration) {
         let clock = ContinuousClock()
         let start = clock.now

@@ -3,29 +3,17 @@
 //  OpenHikesTests
 //
 //  A refused *Edit Route* save, or a refused deletion, takes back its own
-//  change and nothing else.
+//  change and nothing else. Both are made in the shared main context, where a
+//  rename, a new hike or the tile claims auto-save folds in may be waiting for
+//  the next save. So each commits what is pending first, and its rollback has
+//  only its own change to take.
 //
-//  Both are made in the shared main context, which autosaves: a rename, the
-//  tile claims auto-save folds in, a drawing the maker could not commit — all
-//  of it waits there for the next save. Each operation used to roll the whole
-//  context back when its commit was refused, which took that work with it:
-//  a rename gone, a hike inserted a moment earlier detached, a browsed hike's
-//  newest tiles claimed by nothing. Now each commits what is already pending
-//  first, so its rollback has only its own change to take.
+//  Every test runs twice. With every save refused, as on a full disk, the rest
+//  has to stay pending for the save that lands once space is freed. With only
+//  the operation's own commit refused, the rollback has to stop at it. A later
+//  save that succeeds, read back through a fresh context, is the evidence.
 //
-//  And a refused edit writes back nothing its rollback has already taken
-//  back: a column written again leaves the hike changed in the shared context,
-//  for the next save to put over whatever another context saved since.
-//
-//  Every test runs twice. Once with every save refused — a full disk, which
-//  refuses the operation and the rest alike, so the rest has to stay pending
-//  for the save that lands once space is freed — and once with only the
-//  operation's own commit refused, so the rollback has to stop at it. A later
-//  save that succeeds, read back through a fresh context, is the evidence:
-//  the hiker's work is on disk and the refused operation is not.
-//
-//  The context is the container's main one with autosave off, so nothing
-//  commits behind the test's back.
+//  Autosave is off, so that nothing commits behind the test's back.
 //
 
 import CoreLocation
@@ -47,13 +35,11 @@ struct RefusedSaveScopeTests {
         static let north: Double = 47.6340
     }
 
-    /// A tile inside the ridge fixture's own corridor, so the auto-save store
-    /// claims it the way it does in the app.
+    /// Inside the ridge fixture's own corridor, or auto-save would not claim
+    /// it.
     nonisolated private static let corridorTileKey = "osm/14/2638/6357@2.0-pending"
     nonisolated private static let corridorTile = (z: 14, x: 2638, y: 6357)
 
-    /// A save seam refusing every commit, or only the ones `carriesOperation`
-    /// recognises.
     private static func save(
         refusingEverySave refusesEverySave: Bool,
         orEach carriesOperation: @escaping (ModelContext) -> Bool
@@ -70,8 +56,7 @@ struct RefusedSaveScopeTests {
         return context
     }
 
-    /// The hiker's own work, left pending beside the operation: a rename of a
-    /// saved hike, and a hike inserted and not yet committed.
+    /// The hiker's own work, left pending beside the operation.
     private struct PendingWork {
         let renamedID: UUID
         let inserted: Hike
@@ -84,7 +69,6 @@ struct RefusedSaveScopeTests {
             insertedID = inserted.id
         }
 
-        /// Still in the context, and then on disk once a save lands.
         func expectKept(in context: ModelContext, hikesOnDisk: Int) throws {
             #expect(inserted.modelContext === context, "the inserted hike is still in the context")
             try context.save()
@@ -161,10 +145,8 @@ struct RefusedSaveScopeTests {
         #expect(stored.first { $0.id == doomedID }?.listOrder == 1)
     }
 
-    /// The cascade is what used to take a deleted hike's rows, and on the iOS
-    /// 18 floor a rollback of a cascaded deletion crashed in SwiftData — a
-    /// hike with a recorded walk was enough. Its walks and places now go by
-    /// hand, and a refusal puts the hike's lists of them back.
+    /// They are deleted by hand and not by the cascade, whose rollback crashes
+    /// on iOS 18: see `HikeDeletion`'s `ChildRows`.
     @Test("a refused deletion keeps the hike's walks and places", arguments: [true, false])
     func aRefusedDeletionKeepsTheHikesRows(refusesEverySave: Bool) throws {
         let container = try Fixture.modelContainer()
@@ -202,8 +184,8 @@ struct RefusedSaveScopeTests {
         #expect(doomed.isAttached)
         #expect(doomed.walks?.count == 1)
         #expect(doomed.places.map(\.name) == ["Spring"])
-        // A later save writes the hike again — the floor wrote its lists
-        // empty — and the rows have to still be its own on disk.
+        // A later save writes the hike again, and on iOS 18 its lists were
+        // written empty.
         doomed.customName = "Kept"
         try pending.expectKept(in: context, hikesOnDisk: 3)
         let stored = try #require(
@@ -213,10 +195,10 @@ struct RefusedSaveScopeTests {
         #expect(stored.places.map(\.name) == ["Spring"])
     }
 
-    /// The swipe folds the browsed hike's last drain window into its manifest
-    /// before it plans — see `HikeDeletionTests+Tiles` — and those keys are
-    /// then nowhere else: a rollback that took the fold back left durable
-    /// tiles claimed by nothing, for the next launch trim to delete.
+    /// The deletion first folds the browsed hike's pending tiles into its
+    /// manifest, and those keys are then nowhere else. A rollback that took the
+    /// fold back would leave tiles no hike claims, for the next launch's trim
+    /// to delete.
     @Test("a refused deletion keeps the tile the browsed hike has only just saved", arguments: [true, false])
     func aRefusedDeletionKeepsTheSurvivorsNewestTile(refusesEverySave: Bool) async throws {
         let container = try Fixture.modelContainer()
@@ -266,9 +248,9 @@ struct RefusedSaveScopeTests {
         #expect(stored.autoSavedTileKeys == [Self.corridorTileKey])
     }
 
-    /// The other side of committing first: the doomed hike's own fold is now
-    /// on disk before the deletion is tried, so the rollback brings it back
-    /// with the sidecar, and putting auto-save back must not add it twice.
+    /// The doomed hike's own fold is on disk before the deletion is tried, so
+    /// the rollback brings it back with the sidecar, and restoring auto-save
+    /// must not add it twice.
     @Test("a refused deletion gives the auto-saving hike its claim back once", arguments: [true, false])
     func aRefusedDeletionRestoresTheClaimOnce(refusesEverySave: Bool) async throws {
         let container = try Fixture.modelContainer()
@@ -309,7 +291,6 @@ struct RefusedSaveScopeTests {
         }
         #expect(hike.autoSavedTileKeys == [Self.corridorTileKey])
         #expect(controller.isSaving(for: hike))
-        // And once on disk, after the save that lands next.
         try context.save()
         let stored = try #require(
             try ModelContext(container).fetch(FetchDescriptor<Hike>()).first { $0.id == hikeID }
@@ -321,20 +302,15 @@ struct RefusedSaveScopeTests {
 // MARK: - What a refused edit leaves pending
 
 extension RefusedSaveScopeTests {
-    /// What the trail is measured with before the edit: the length both
-    /// breakdowns give their one category, and the cached climb and descent.
     nonisolated private static let measuredMeters: Double = 400
     nonisolated private static let measuredClimb: Double = 120
     nonisolated private static let measuredDescent: Double = 80
 
-    /// The rollback takes back what it can, and the refused edit writes back
-    /// only what it left. iOS 27.0 takes every column back, which leaves the
-    /// edit nothing to write. Written back anyway, a column left the hike
-    /// changed in the shared context — `@Model` filters no same-value write —
-    /// and that context's next save put the pre-edit figures over ones
-    /// another context had saved since, as the hiker's other device would.
-    /// The iOS 18 floor takes no column back, and there every one is written
-    /// back by hand.
+    /// iOS 27.0 takes every column back, which leaves the edit nothing to
+    /// write. iOS 18 takes none, and there each is written back by hand. One
+    /// written back for nothing leaves the hike changed in the shared context,
+    /// because `@Model` filters no same-value write, and that context's next
+    /// save puts it over what another context has saved since.
     @Test("a refused route edit writes back only what its rollback left", arguments: [true, false])
     func aRefusedEditWritesBackOnlyWhatTheRollbackLeft(refusesEverySave: Bool) throws {
         let container = try Fixture.modelContainer()
@@ -355,7 +331,7 @@ extension RefusedSaveScopeTests {
 
         #expect(outcome == .refused(.notSaved))
         #expect(EditedColumns(hike) == before, "every column is back")
-        // On the floor nothing was taken back, so everything had to be written.
+        // On iOS 18 nothing was taken back, so everything had to be written.
         guard try Self.rollbackTakesBackWrites() else { return }
         #expect(!hike.hasChanges, "nothing the rollback took back is written again")
         #expect(hike.localState?.hasChanges == false, "nor in the hike's sidecar")
@@ -375,11 +351,8 @@ extension RefusedSaveScopeTests {
         )
     }
 
-    /// A trail drawn in the maker — edited in *Edit Route* like any other
-    /// line — with every column an edit writes filled in: both breakdowns and
-    /// a cached climb, beside a place with a photograph filed under it that
-    /// the edit must not touch. Saved, so a refused edit has all of it to put
-    /// back.
+    /// Every column an edit writes is filled in, beside a place with a
+    /// photograph filed under it, which the edit must not touch.
     private static func measuredTrail(in context: ModelContext) throws -> Hike {
         let draft = TrailDraft()
         draft.append(CLLocationCoordinate2D(latitude: Line.south, longitude: Line.longitude))
@@ -399,17 +372,15 @@ extension RefusedSaveScopeTests {
         return hike
     }
 
-    /// `route` cut to its middle third: an edit that writes the line, its
-    /// length, the original and the edit record, and empties what was
-    /// measured along the old line.
+    /// Writes the line, its length, the original and the edit record, and
+    /// empties what was measured along the old line.
     private static func middleThird(of route: [RouteCoordinate]) throws -> EditedLine {
         let length = try #require(RouteTrim.distances(along: route).last)
         return try #require(Fixture.edited(route, keeping: length / 3...length * 2 / 3, replacing: route))
     }
 
-    /// Whether a rollback on this OS takes back what was written over saved
-    /// rows: a column, and a list of rows. Measured on iOS 27.0 it takes back
-    /// both, and on 18.6, the iOS 18 floor, neither.
+    /// Whether a rollback takes back a column and a list of rows written over
+    /// saved ones. Measured: both on iOS 27.0, neither on 18.6.
     private static func rollbackTakesBackWrites() throws -> Bool {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
@@ -423,8 +394,7 @@ extension RefusedSaveScopeTests {
 }
 
 /// Every column a route edit writes, and the hike's places and photographs,
-/// which it must leave alone, as one value to hold before and after a
-/// refusal.
+/// which it must leave alone.
 private struct EditedColumns: Equatable {
     let route: [RouteCoordinate]
     let original: [RouteCoordinate]

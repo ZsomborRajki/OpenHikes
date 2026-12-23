@@ -2,29 +2,12 @@
 //  ElevationChartWorkloadTests.swift
 //  OpenHikesTests
 //
-//  The elevation chart is the app's most expensive view, and the cost only
-//  shows up on long tracks. `ElevationChartView` plots two marks (an
-//  `AreaMark` and a `LineMark`, both `catmullRom`-interpolated) per elevation
-//  sample, and left unthinned every point of an imported GPX would be one: a
-//  1 Hz five-hour recording is 18,000 points, so 36,000 marks, all laid out
-//  again on every pass of its plot (`ElevationChartPlot`). The view and its
-//  plot re-run when the profile, the tint or the measured width changes. A
-//  scrub event or an auto-follow fix re-runs only what follows the tracker:
-//  the moving marks laid over the plot, and the value VoiceOver speaks.
+//  The two bounds on what the elevation chart costs: how many samples its plot
+//  is given, and the equality that lets a pass be skipped. A pass lays out two
+//  marks a sample, and a third in the map's colours. Two took about 70 ms for
+//  every 1,000 samples, through `ImageRenderer` on a simulator. A frame is 16.
 //
-//  Rendering it through `ImageRenderer` at 390×200 pt, on this machine's
-//  Simulator (subtract ~0.2 ms of renderer overhead):
-//
-//      200 samples ...... 19 ms
-//      1,000 samples .... 74 ms
-//      5,000 samples .... 349 ms
-//      20,000 samples .. 1,369 ms
-//
-//  A frame is 16 ms. So the tests here fix a budget on how much the chart is
-//  asked to draw, and — just as importantly — pin the properties any
-//  downsampling has to keep, because the chart's axes are derived from the
-//  plotted samples: drop the wrong point and the trail's peak ends up
-//  outside the y-scale, or the live tracker sits past the end of the x-scale.
+//  Between them, what thinning must not lose. `RouteProfile` has the reasons.
 //
 
 import Foundation
@@ -36,8 +19,7 @@ import Testing
 
 @Suite("Elevation chart workload")
 struct ElevationChartWorkloadTests {
-    /// A plausible recorded hike: one point a second for five hours, with
-    /// real relief.
+    /// Five hours at 1 Hz.
     static let longRoute: [RouteCoordinate] = (0..<18_000).map { step -> RouteCoordinate in
         let t = Double(step)
         return RouteCoordinate(
@@ -48,13 +30,10 @@ struct ElevationChartWorkloadTests {
         )
     }
 
-    /// One plotted point per two device pixels is already past what a 390 pt
-    /// chart can show at 3×; beyond that, every extra sample is cost with no
-    /// picture to go with it.
+    /// `RouteProfile.plottedSampleBudget`, written out so that raising it fails
+    /// here.
     static let plottedSampleBudget = 500
 
-    /// The headline: a long track hands Swift Charts tens of thousands of
-    /// marks, on the main thread, on every pass of the plot.
     @Test("a long track's chart stays inside a drawable budget")
     func longTrackIsDownsampledForDrawing() {
         let profile = RouteProfile(route: Self.longRoute)
@@ -64,8 +43,6 @@ struct ElevationChartWorkloadTests {
         )
     }
 
-    /// Short tracks must be left alone — a 6-point walk should draw its 6
-    /// real points, not a resampled approximation of them.
     @Test("a short track is plotted in full")
     func shortTrackIsUntouched() {
         let profile = RouteProfile(route: Fixture.ridgeRoute)
@@ -74,10 +51,6 @@ struct ElevationChartWorkloadTests {
 
     // MARK: What any downsampling has to preserve
 
-    /// `ElevationChartView.elevationDomain` derives the y-scale from
-    /// `profile.elevationRange`, which is computed from the plotted samples.
-    /// A stride-based decimation can easily step over the summit, and then
-    /// the drawn line runs off the top of its own chart.
     @Test("the plotted samples still carry the route's high and low points")
     func extremesSurviveInThePlottedSamples() throws {
         let profile = RouteProfile(route: Self.longRoute)
@@ -90,15 +63,10 @@ struct ElevationChartWorkloadTests {
         #expect(range.upperBound.isApproximatelyEqual(to: trueHigh, absoluteTolerance: 1))
     }
 
-    /// The same guarantee for the population it was not holding for: a hike
-    /// stored before `GPXImport` refused a non-finite `<ele>`, or synced from
-    /// a device on an older build.
-    ///
-    /// The buckets seed both bounds with their first sample and displace them
-    /// by comparison, and every comparison against a NaN is false — so a
-    /// bucket whose first sample was poisoned kept it and dropped the summit
-    /// that was actually walked, on a chart whose y-scale is derived from what
-    /// survives.
+    /// Every comparison against a NaN is false, so a bucket that began with one
+    /// would keep it and lose the summit. A hike stored before `GPXImport`
+    /// refused a non-finite `<ele>`, or synced from an older build, can hold
+    /// one.
     @Test("a non-finite height does not cost its bucket the summit")
     func nonFiniteHeightsDoNotDisplaceExtremes() throws {
         // Every 500th point, which puts one at or near the head of a bucket
@@ -124,11 +92,8 @@ struct ElevationChartWorkloadTests {
         )
     }
 
-    /// `ElevationChartView.==` exists so the body stops re-evaluating when
-    /// nothing it draws has changed. `ElevationSample` is a synthesized
-    /// `Equatable` over two `Double`s and `nan != nan`, so for a hike carrying
-    /// one the comparison could never hold — the guard returned `false` on
-    /// every pass, on the one screen it was written to protect.
+    /// `nan != nan`, so one such sample would make a chart unequal to itself,
+    /// and its body would run on every pass.
     @Test("the chart's equality holds for a hike that carried a non-finite height")
     func equalityHoldsForARouteWithNonFiniteHeights() {
         let tracker = TrackerState()
@@ -148,10 +113,8 @@ struct ElevationChartWorkloadTests {
         #expect(first == second, "an identical chart must compare equal, or the body is rebuilt for nothing")
     }
 
-    /// The x-scale runs `0...samples.last.distanceMeters`, while the tracker
-    /// and the live position are placed using `profile.distances`, which
-    /// always covers the whole route. If the last plotted sample stops short,
-    /// the hiker's own position falls outside the chart near the finish.
+    /// The x-scale ends at the last plotted sample, and the hiker's position is
+    /// placed by `profile.distances`, which covers the whole route.
     @Test("the last plotted sample reaches the end of the route")
     func lastSampleReachesTheEnd() throws {
         let profile = RouteProfile(route: Self.longRoute)
@@ -176,8 +139,6 @@ struct ElevationChartWorkloadTests {
         }
     }
 
-    /// Scrubbing resolves the callout through `sample(atDistance:)`, so
-    /// whatever is plotted has to stay answerable across the whole route.
     @Test("every distance along the route still resolves to a plotted sample")
     func scrubbingResolvesEverywhere() throws {
         let profile = RouteProfile(route: Self.longRoute)
@@ -191,14 +152,7 @@ struct ElevationChartWorkloadTests {
 
     // MARK: Identity
 
-    /// `ForEach` diffs the plotted samples by `id`, and `ElevationSample.id`
-    /// is the sample's own `distanceMeters`, told apart from any other sample
-    /// at that distance by how many of the route's samples came before it
-    /// there — unique within a profile, kept through thinning
-    /// (`ElevationSampleIdentityTests` in `OpenHikesData`) and identical
-    /// across rebuilds, so redrawing the same route diffs as a match rather
-    /// than a wholesale replacement. A per-instance `UUID` would give
-    /// neither, and would be allocated per sample besides.
+    /// `ForEach` diffs the samples by it: see `ElevationSample`.
     @Test("a sample's identity is stable across rebuilds of the same route")
     func sampleIdentityIsStable() {
         let first = RouteProfile(route: Fixture.ridgeRoute)
@@ -208,12 +162,6 @@ struct ElevationChartWorkloadTests {
 
     // MARK: The view's own equality
 
-    /// `ElevationChartView.==` catches the parent reconstructing the view with
-    /// a genuinely different `tint` or `profile`. It compares the plotted
-    /// samples by value rather than by count, so two trails of the same length
-    /// are told apart — an equality that only counted them would leave the
-    /// chart drawing the old one while a profile changed in place underneath
-    /// it, which is what a live recording would do between two ticks.
     @Test("equality distinguishes two different trails of the same length")
     func equalityCatchesADifferentProfile() {
         let tracker = TrackerState()
@@ -237,9 +185,7 @@ struct ElevationChartWorkloadTests {
         #expect(a != b, "same number of points, entirely different trail")
     }
 
-    /// The deliberate half of that equality: tracker movement reaches the
-    /// chart through Observation, never through this comparison, so it must
-    /// not be part of it.
+    /// The tracker reaches the chart through Observation, never through this.
     @Test("equality ignores the tracker, and catches tint and length")
     func equalityIgnoresTheTracker() {
         let tracker = TrackerState()
