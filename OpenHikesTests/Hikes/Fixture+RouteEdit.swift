@@ -42,6 +42,11 @@ extension RouteTrimSession {
     func load(_ route: [RouteCoordinate]) async {
         await load(RouteEditSources(current: route))
     }
+
+    /// *Save*, tapped on what the visit shows now.
+    @discardableResult func save(to destination: Destination) async -> Bool {
+        await save(to: destination, tappedOn: sourcesRevision)
+    }
 }
 
 extension RouteEditSources {

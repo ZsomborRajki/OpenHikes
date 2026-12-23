@@ -49,8 +49,8 @@ final class RouteTrimSession: SheetSession {
     /// Moves each time the visit starts over on new ``sources``, once they are
     /// in place. Whatever waits for something worked out from them compares
     /// this, and not ``loads``, which moves while the old ones still stand.
-    /// *Looks Good* names the one it was drawn over: see
-    /// ``confirmChecks(in:tappedOn:)``.
+    /// *Save* and *Looks Good* name the one they were drawn over: see
+    /// ``isUnchanged(since:in:)``.
     private(set) var sourcesRevision = 0
 
     /// In metres along ``line``.

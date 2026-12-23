@@ -150,6 +150,50 @@ extension RouteEditChecksTests {
         #expect(hike.route == Self.cutLine)
     }
 
+    /// The reload clears what was to be saved, so without the tap's own
+    /// revision there would be nothing to save and nothing said.
+    @Test("Save tapped before the other device's edit reloads is refused once it has")
+    func saveTappedBeforeAReloadIsRefused() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try recording(in: context)
+        let session = await visit(hike, in: context)
+        session.move(.start, to: Self.savedDistances[2])
+        let tapped = session.sourcesRevision
+        await session.load(cutElsewhere(hike, in: context))
+
+        #expect(await !session.save(to: destination(for: hike, in: context), tappedOn: tapped))
+
+        #expect(session.refusal == .lineChanged)
+        #expect(hike.route == Self.cutLine)
+    }
+
+    /// The hike's line stops short of the stretch, so the answer the other
+    /// device gives for it changes the record and not the line.
+    @Test("Save keeps an answer the other device gave for a stretch the trim cuts off", arguments: [false, true])
+    func saveOverAnAnswerOutsideTheTrimIsRefused(reloadsWhileSettling: Bool) async throws {
+        let context = try Fixture.modelContext()
+        let hike = try recording(in: context)
+        let first = await visit(hike, in: context)
+        first.move(.end, to: Self.savedDistances[2])
+        #expect(await first.save(to: destination(for: hike, in: context)), "precondition")
+        let short = hike.route
+        let session = await visit(hike, in: context)
+        session.move(.end, to: Self.savedDistances[8])
+        let other = await visit(hike, in: context)
+        await other.choose(.gps, forCheck: Line.checkID)
+        #expect(await other.save(to: destination(for: hike, in: context)), "precondition")
+        #expect(hike.route == short, "precondition: the line is as it was")
+        let arrived = await RouteEditSources.reading(hike, drawn: hike.route, in: context.container)
+
+        var target = destination(for: hike, in: context)
+        if reloadsWhileSettling { target.settle = { await session.load(arrived) } }
+
+        #expect(await !session.save(to: target))
+        #expect(session.refusal == .lineChanged)
+        #expect(hike.route == short)
+        #expect(hike.routeEdit?.assembly?.checks.first?.choice == .gps)
+    }
+
     // MARK: Looks Good
 
     @Test("Looks Good on a line replaced from the other device is refused, and the hike still asks")

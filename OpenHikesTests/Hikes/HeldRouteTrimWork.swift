@@ -13,10 +13,17 @@ import OpenHikesData
 import Synchronization
 
 nonisolated final class HeldRouteTrimWork: Sendable {
-    private let waiting = Mutex<[CheckedContinuation<Void, Never>]>([])
+    private struct State {
+        var waiting: [CheckedContinuation<Void, Never>] = []
+        /// Let go before they came, so that an answer later than a test waits
+        /// for fails that test and does not hang it.
+        var passes = 0
+    }
+
+    private let state = Mutex(State())
 
     /// How many answers are worked out and held.
-    var heldCount: Int { waiting.withLock { $0.count } }
+    var heldCount: Int { state.withLock { $0.waiting.count } }
 
     /// For ``RouteTrimSession/measure``.
     @concurrent
@@ -38,14 +45,27 @@ nonisolated final class HeldRouteTrimWork: Sendable {
         return edited
     }
 
-    /// Lets the answer held longest go.
+    /// Lets the answer held longest go, or the next to come.
     func letOneGo() {
-        waiting.withLock { $0.isEmpty ? nil : $0.removeFirst() }?.resume()
+        let first: CheckedContinuation<Void, Never>? = state.withLock { held in
+            guard held.waiting.isEmpty else { return held.waiting.removeFirst() }
+            held.passes += 1
+            return nil
+        }
+        first?.resume()
     }
 
     private func hold() async {
         await withCheckedContinuation { continuation in
-            waiting.withLock { $0.append(continuation) }
+            let passes = state.withLock { held in
+                guard held.passes > 0 else {
+                    held.waiting.append(continuation)
+                    return false
+                }
+                held.passes -= 1
+                return true
+            }
+            if passes { continuation.resume() }
         }
     }
 }

@@ -105,10 +105,10 @@ struct RouteTrimView: View {
         RouteTrimSession.Destination(hike: hike, context: modelContext, health: health, line: line)
     }
 
-    private func save() {
+    private func save(tappedOn shown: Int) {
         let target = destination
         Task {
-            if await session.save(to: target) { onDone() }
+            if await session.save(to: target, tappedOn: shown) { onDone() }
         }
     }
 
@@ -144,10 +144,14 @@ nonisolated struct RouteTrimLineKey: Equatable, Sendable {
 /// *Save*, which is there to press once a cut or an answer has moved.
 struct RouteTrimSaveButton: View {
     let session: RouteTrimSession
-    let save: () -> Void
+    /// Saves, over the sources the button was drawn over: see
+    /// ``RouteTrimSession/save(to:tappedOn:)``.
+    let save: (Int) -> Void
 
     var body: some View {
-        RoleButton(.confirm, title: "Save", action: save)
+        // Read as the button is drawn, as ``RouteLooksGoodButton`` reads it.
+        let shown = session.sourcesRevision
+        RoleButton(.confirm, title: "Save") { save(shown) }
             .disabled(!session.hasChanges || session.isSaving || session.isMakingStep)
             .accessibilityIdentifier("route-trim-save")
     }

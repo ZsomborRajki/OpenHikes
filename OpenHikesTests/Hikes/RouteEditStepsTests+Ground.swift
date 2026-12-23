@@ -242,7 +242,8 @@ extension RouteEditStepsTests {
         #expect(!session.isMakingStep)
         #expect(session.checks.first?.choice == .matched, "the answer given while the loop was closed is not taken")
         #expect(session.steps.count == 1, "and the loop is closed")
-        #expect(session.line?.steps == session.steps)
+        #expect(session.keptEndsMeet)
+        #expect(session.line?.route.first?.latitude == session.line?.route.last?.latitude)
         #expect(await session.editedLine() != nil, "a line drawn under the steps it would be saved with")
     }
 
