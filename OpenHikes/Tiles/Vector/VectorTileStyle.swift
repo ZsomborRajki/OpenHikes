@@ -100,6 +100,13 @@ nonisolated enum VectorTileStyle {
         (["construction", "brownfield"], "#C7C7B4"),
     ])
 
+    /// The kinds that say what grows or lies on the ground, where the others
+    /// say what it is used for.
+    static let naturalGround: Set<String> = [
+        "forest", "wood", "grass", "meadow", "grassland", "scrub", "heath", wetlandKind,
+        "beach", "shoal", "sand", "bare_rock", "scree", "shingle", glacierKind,
+    ]
+
     /// How wide each kind of waterway is drawn, by zoom (`water.mss`): a ditch
     /// or a drain as a stream to zoom 14, and narrower than one past it. Before
     /// zoom 12 Carto draws the rivers and nothing else.
