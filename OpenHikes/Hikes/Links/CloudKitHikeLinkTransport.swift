@@ -31,24 +31,11 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
 
     @concurrent
     func checkAccount() async throws(HikeLinkFailure) {
-        let status: CKAccountStatus
         do {
-            status = try await CKContainer(identifier: containerIdentifier).accountStatus()
+            let status = try await CKContainer(identifier: containerIdentifier).accountStatus()
+            if let refusal = status.refusal { throw refusal }
         } catch {
             throw Self.failure(from: error, while: "asking for the account")
-        }
-        if let failure = Self.failure(for: status) { throw failure }
-    }
-
-    /// `nil` for an account that may save a link. Only no account, or a
-    /// restricted one, is the hiker's to sign in to: one iCloud cannot answer
-    /// for this moment is not a signed-out one.
-    static func failure(for status: CKAccountStatus) -> HikeLinkFailure? {
-        switch status {
-        case .available: nil
-        case .noAccount, .restricted: .notSignedIn
-        case .couldNotDetermine, .temporarilyUnavailable: .unavailable
-        @unknown default: .unavailable
         }
     }
 

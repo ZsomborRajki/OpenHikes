@@ -45,11 +45,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
     @concurrent
     func submit(_ draft: CommunitySubmissionDraft) async throws -> String {
         guard !draft.route.isEmpty else { throw CommunityFailure.nothingToShare }
-        // Asked before anything is encoded or uploaded, because a write needs
-        // an account and browsing does not.
-        guard try await writer.accountStatus() == .available else {
-            throw CommunityFailure.notSignedIn
-        }
+        try await requireAccount()
 
         let record = CKRecord(recordType: CommunitySchema.submissionType)
         record[CommunitySchema.Submission.title] = draft.title
@@ -66,7 +62,12 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
 
         // A `CKAsset` is a file, so the JSON goes beside the photographs in the
         // directory the caller deletes however the attempt ends.
-        let assets = try Self.stage(draft)
+        let assets: StagedAssets
+        do {
+            assets = try Self.stage(draft)
+        } catch {
+            throw Self.thrown(from: error, while: "staging a hike")
+        }
         record[CommunitySchema.Submission.route] = CKAsset(fileURL: assets.route)
         // Derived here and not a field on the draft, whose fields the share
         // form's disclosure is held to: it is the route the hiker was told
@@ -463,6 +464,17 @@ nonisolated extension CloudKitCommunityTransport {
 // MARK: - Plumbing
 
 nonisolated extension CloudKitCommunityTransport {
+    /// Throws unless the iCloud account may save. Asked before anything is
+    /// encoded or uploaded, because a write needs an account and browsing does
+    /// not.
+    func requireAccount() async throws {
+        do {
+            if let refusal = try await writer.accountStatus().refusal { throw refusal }
+        } catch {
+            throw Self.thrown(from: error, while: "asking for the account")
+        }
+    }
+
     static func writeJSON(
         _ value: some Encodable,
         named name: String,

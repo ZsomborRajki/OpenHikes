@@ -66,3 +66,16 @@ nonisolated struct CloudKitRecordWriter: CommunityRecordWriting {
         try await CKContainer(identifier: containerIdentifier).publicCloudDatabase.save(record)
     }
 }
+
+nonisolated extension CKAccountStatus {
+    /// Why nothing can be saved under this account, as the error CloudKit has
+    /// for it, or `nil` when it can. An account iCloud cannot answer for at the
+    /// moment is not a signed-out one.
+    var refusal: CKError? {
+        switch self {
+        case .available: nil
+        case .noAccount, .restricted: CKError(.notAuthenticated)
+        default: CKError(.accountTemporarilyUnavailable)
+        }
+    }
+}

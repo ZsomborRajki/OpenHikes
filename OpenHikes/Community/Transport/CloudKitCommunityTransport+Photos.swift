@@ -32,10 +32,7 @@ nonisolated extension CloudKitCommunityTransport {
     @concurrent
     func submitPhotos(_ draft: CommunityPhotoDraft) async throws -> String {
         guard !draft.photoFileURLs.isEmpty else { throw CommunityFailure.noPhotosToShare }
-        // Asked before anything is uploaded, because a write needs an account.
-        guard try await writer.accountStatus() == .available else {
-            throw CommunityFailure.notSignedIn
-        }
+        try await requireAccount()
 
         let record = CKRecord(recordType: CommunitySchema.photoSubmissionType)
         record[CommunitySchema.PhotoSubmission.listing] = draft.target.listingID
