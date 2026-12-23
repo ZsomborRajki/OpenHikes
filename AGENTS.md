@@ -1661,6 +1661,8 @@ Reopening one needs new evidence, not a fresh reading of the same code.
   - A finished recording still lingers on the Lock Screen while the widget
     returns to the trail at once: the panel shows a result the hiker may not
     have read yet, and the widget what is happening now.
+  - Who owns the widget, whether it is worth spending on (`isCapturingFixes`) and
+    what the Control Center button does are three different predicates on purpose.
   - Trail redraws go through `TrailWidgetReload.requestUnlessRecording()`.
   - The takeover has **no staleness window**, because a killed launch's
     recording keeps sampling fixes: that is the recovery path working.
