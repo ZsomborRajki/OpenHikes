@@ -2,18 +2,16 @@
 //  PhotoUITests+Zoom.swift
 //  OpenHikesUITests
 //
-//  What a finger does to a full-screen photograph: a double tap goes into it
-//  and out again, a drag moves about one that is zoomed and puts away one that
-//  is not, and a tap clears the bars off it.
+//  What a finger does to a full-screen photograph: a double tap, a drag and a
+//  tap.
 //
 
 import XCTest
 
 extension PhotoUITests {
-    /// Zoom is not something XCUITest can read off a picture, so it is read
-    /// off what a drag down does. The same drag, twice: over a zoomed
-    /// photograph it moves the picture, and over a whole one it closes the
-    /// gallery.
+    /// XCUITest cannot read a zoom off a picture, so it is read off what a drag
+    /// down does: over a zoomed photograph it moves the picture, and over a
+    /// whole one it closes the gallery.
     @MainActor
     func testADragMovesAZoomedPhotoAndPutsAWholeOneAway() {
         let app = openSeededGallery(of: 2)

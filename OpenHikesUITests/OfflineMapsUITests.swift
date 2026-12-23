@@ -2,31 +2,22 @@
 //  OfflineMapsUITests.swift
 //  OpenHikesUITests
 //
-//  *Offline Maps* as a hiker reaches it — from *Map Modes*, from Settings and
-//  from a hike's *Offline* tile — up to the moment a download would start,
-//  and no further.
+//  *Offline Maps* as a hiker reaches it, from *Map Modes*, from Settings and
+//  from a hike's *Offline* tile, up to the moment a download would start.
 //
-//  Against ``SeededOfflineCountryServer``'s ten areas, which a launch asks
-//  for by name. Only the list is stood in for: the launch keeps no download
-//  session, so nothing here downloads, and nothing pretends to. Each test
-//  stops at the last screen that is true of a real launch — a row that
-//  offers *Download*, or the tile's dialog naming the country and its size —
-//  and never taps the download itself. One launch holds a country as
-//  downloaded, for what its row offers once a switch no longer describes
-//  it; deleting needs no server, so that tap is made. What each order and a
-//  search do to the list is `OfflineCountryDirectoryTests`'s; this is about
-//  the screen.
+//  Against ``SeededOfflineCountryServer``'s ten areas. The launch keeps no
+//  download session, so no test taps the download itself. Deleting needs no
+//  server, so that tap is made.
 //
-//  Every step keeps a screenshot in the result bundle, so a run can be looked
-//  at as well as read.
+//  Every step keeps a screenshot in the result bundle.
 //
 
 import XCTest
 
 nonisolated final class OfflineMapsUITests: XCTestCase {
-    /// The list by name, from *Map Modes*: the head that says which map the
-    /// downloads are for, a section a letter, and the United States, which is
-    /// split, opening to its states.
+    /// The list by name: the head that says which map the downloads are for, a
+    /// section a letter, and the United States, which is split, opening to its
+    /// states.
     @MainActor
     func testOfflineMapsListsTheCountriesByName() {
         let app = launchApp(arguments: OfflineMapsFixture.seededArguments)
@@ -157,9 +148,8 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         app.buttons["Nearest"].tap()
     }
 
-    /// *Extra Detail* changes what every download costs, and a row shows
-    /// its country on the map and offers its download. The download itself
-    /// is where this stops.
+    /// *Extra Detail* changes what every download costs, and a row shows its
+    /// country on the map and offers its download.
     @MainActor
     func testChoosingACountryShowsItAndOffersItsDownload() {
         let app = launchApp(arguments: OfflineMapsFixture.seededArguments)
@@ -192,8 +182,8 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
     }
 
     /// A switch changes nothing a country already holds. Its row offers the
-    /// difference, and the tap on the offer is what deletes, with nothing
-    /// asked in between. Adding is a download, which is where this stops.
+    /// difference, and the tap on the offer is what deletes, with nothing asked
+    /// in between.
     @MainActor
     func testADownloadedCountryChangesOnlyAtATapOnItsOffer() {
         let app = launchApp(arguments: OfflineMapsFixture.downloadedArguments)
@@ -238,8 +228,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         keepScreenshot("17 Extra Detail on again: \(add.label)", of: app)
     }
 
-    /// The same list in Settings, on the menu beside the storage it costs,
-    /// where it has no map to show a country on.
+    /// The same list in Settings, where it has no map to show a country on.
     @MainActor
     func testSettingsListsTheSameCountries() {
         let app = launchApp(arguments: OfflineMapsFixture.seededArguments)
@@ -256,8 +245,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
     }
 
     /// A hike's *Offline* tile on the OpenHikes map offers the countries its
-    /// trail crosses — Germany alone for the Thumsee loop — with what each
-    /// costs, in a dialog that is the last step before a download.
+    /// trail crosses, Germany alone for the Thumsee loop, with what each costs.
     @MainActor
     func testTheHikeScreenOffersTheCountryItsTrailCrosses() {
         let app = launchApp(

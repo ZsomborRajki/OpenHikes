@@ -2,14 +2,11 @@
 //  ScreenshotDisplayGesture.swift
 //  OpenHikesUITests
 //
-//  XCTest's element gestures can resolve the Duo's inactive cover display.
-//  Its event records also accept an explicit display ID. Keep that private
-//  API in screenshot automation, guarded by selector checks, like hinge's
-//  guarded simulator interfaces. No app target compiles this file.
-//
-//  The one functional test that reaches for it needs what no element
-//  gesture has either: two fingers that do not land together
-//  (``spread(around:by:secondFingerAfter:on:)``).
+//  XCTest's element gestures can resolve the Duo's inactive cover display, and
+//  none of them makes two fingers land apart
+//  (``spread(around:by:secondFingerAfter:on:)``). Its event records accept an
+//  explicit display ID. They are private API, so they are guarded by selector
+//  checks and stay in this bundle.
 //
 
 import ObjectiveC
@@ -27,8 +24,8 @@ enum ScreenshotDisplayGesture {
     ) -> Bool
 
     private static let dragDuration = 0.5
-    /// How long a finger rests where its path ends before it lifts, so the
-    /// gesture ends as a drag and leaves no fling behind.
+    /// How long a finger rests before it lifts, so that the gesture leaves no
+    /// fling behind.
     private static let holdBeforeLift = 0.2
     private static let tapDuration = 0.1
     private static let fingerSpacing: CGFloat = 30
@@ -72,11 +69,9 @@ enum ScreenshotDisplayGesture {
         })
     }
 
-    /// A pinch as a hand makes one: two fingers drawn apart from either side
-    /// of `point`, the second landing `delay` seconds after the first, which
-    /// has moved by then. XCTest's own pinch puts both down in one instant,
-    /// which is the one case a recognizer that counts fingers as it begins
-    /// gets right.
+    /// A pinch as a hand makes one: two fingers drawn apart from either side of
+    /// `point`, the second landing `delay` seconds after the first, which has
+    /// moved by then. XCTest's own pinch puts both down in one instant.
     static func spread(
         around point: CGPoint,
         by distance: CGFloat,

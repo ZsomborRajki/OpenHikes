@@ -2,19 +2,15 @@
 //  AccessibilityLabelUITests+Totals.swift
 //  OpenHikesUITests
 //
-//  What *Totals* reads as. Its figures are drawn in two sizes and its names
-//  in small capitals, and none of that is what should be spoken: a figure is
-//  one element, named for what it measures, with the whole figure as its
-//  value. The audit in `AccessibilityUITests+Totals.swift` can tell that
-//  each is reachable, and not that it says the right thing.
+//  What *Totals* reads as: each figure is one element, named for what it
+//  measures, with the whole figure as its value, however it is drawn.
 //
 
 import XCTest
 
 extension AccessibilityLabelUITests {
-    /// The bundled track carries a clock, so it counts as walked. Nothing
-    /// here depends on which year its clock is in: the year's distance is
-    /// asked only what it is named for, and the rest is everything walked.
+    /// The bundled track carries a clock, so it counts as walked. Nothing here
+    /// depends on which year its clock is in.
     @MainActor
     func testTotalsReadEachFigureAsOneElementNamedForWhatItMeasures() {
         let app = launchApp(
@@ -30,8 +26,8 @@ extension AccessibilityLabelUITests {
         XCTAssertTrue(totals.waitForExistence(timeout: UITestTimeout.existence))
         totals.tap()
 
-        // The year's distance is named for its year, which is what tells it
-        // from last year's beside it: the color of its dot is color alone.
+        // The year's distance is named for its year, which is all that tells it
+        // from last year's: the color of its dot is color alone.
         let thisYear = element("library-totals-this-year", in: app)
         XCTAssertTrue(thisYear.waitForExistence(timeout: UITestTimeout.navigation))
         XCTAssertEqual(thisYear.label, String(Calendar.current.component(.year, from: .now)))

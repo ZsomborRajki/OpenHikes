@@ -2,20 +2,17 @@
 //  PhotoUITests+Commons.swift
 //  OpenHikesUITests
 //
-//  A hike with no photographs, given Wikimedia Commons' along its line the
-//  first time it is opened — see `HikeCommonsPhotos`.
+//  A hike with no photographs is given Wikimedia Commons' along its line the
+//  first time it is opened: see `HikeCommonsPhotos`.
 //
 //  `--ui-test-hike-commons` stands the seeded source in for Commons, which
-//  finds three photographs along any line, so what is driven is the real
-//  trigger on the hike's screen, the real copy into the hike and the real
-//  strip. No other launch asks Commons about a hike at all.
+//  finds three photographs along any line. No other launch asks about a hike at
+//  all.
 //
 
 import XCTest
 
 extension PhotoUITests {
-    /// A GPX file as Komoot exports one, imported, and its screen opened:
-    /// what Commons has along the line lands in the strip, credited.
     @MainActor
     func testAHikeWithNoPhotosFindsCommonsPhotosOnFirstOpen() {
         let app = launchApp(arguments: [

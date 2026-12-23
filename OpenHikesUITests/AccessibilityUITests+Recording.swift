@@ -2,21 +2,14 @@
 //  AccessibilityUITests+Recording.swift
 //  OpenHikesUITests
 //
-//  The recording screen, swept with the live figures it is read by. Moved out
-//  of `AccessibilityUITests.swift` when checking the spoken average took the
-//  class past SwiftLint's `type_body_length`.
-//
-//  Not a second test class, for the reason `AccessibilityUITests+Presented`
-//  gives: these are `AccessibilityUITests` methods, they run in the
-//  `accessibility-ui-tests` job with the rest, and `--suite
-//  AccessibilityUITests` still selects them.
+//  The recording screen, swept with its live figures.
 //
 
 import XCTest
 
 extension AccessibilityUITests {
-    /// The recording screen is the one a hiker uses without looking at it, so
-    /// its live numbers have to be readable and its phase has to be announced.
+    /// A hiker uses this screen without looking at it, so its live numbers have
+    /// to be readable and its phase announced.
     @MainActor
     func testRecordingScreenIsReadable() throws {
         let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
@@ -42,9 +35,9 @@ extension AccessibilityUITests {
         )
 
         // Captioned "Avg Speed", which a voice would have to guess at, and
-        // spoken in full, as the watch and the widget's chip speak it. The
-        // drawn caption is still in the tree, as a child XCUI lists and
-        // VoiceOver does not stop on, so only the row itself is asked about.
+        // spoken in full. The drawn caption is still in the tree, as a child
+        // XCUITest lists and VoiceOver does not stop on, so only the row itself
+        // is asked about.
         let averageSpeed = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Average Speed"))
             .firstMatch

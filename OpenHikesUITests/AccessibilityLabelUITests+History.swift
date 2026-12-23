@@ -2,10 +2,10 @@
 //  AccessibilityLabelUITests+History.swift
 //  OpenHikesUITests
 //
-//  What the library's *History* reads as. A row is one element that leads
-//  with its trail's name, and the ring at its end is hidden as every row's
-//  mark is, so how much of the trail a walk covered has to be in the words.
-//  The button's tint is colour alone, so it has to say it is selected.
+//  What the library's *History* reads as. The ring at a row's end is hidden as
+//  every row's mark is, so how much of the trail a walk covered has to be in
+//  the words, and the button's tint is color alone, so it has to say it is
+//  selected.
 //
 
 import XCTest
@@ -35,8 +35,7 @@ extension AccessibilityLabelUITests {
             "a row should lead with its trail's name, got \"\(walk.label)\""
         )
         // The seeded walk set off three days ago, so its year is this one or
-        // the last, and the row says the date in full where the drawn line
-        // says the day alone.
+        // the last.
         let year = Calendar.current.component(.year, from: .now)
         XCTAssertTrue(
             walk.label.contains("\(year)") || walk.label.contains("\(year - 1)"),

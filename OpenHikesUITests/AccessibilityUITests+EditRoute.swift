@@ -2,9 +2,8 @@
 //  AccessibilityUITests+EditRoute.swift
 //  OpenHikesUITests
 //
-//  *Edit Route* on a hike that was recorded or imported: the trimmer's two
-//  handles, the figures under it, the offer to take off a stretch that was
-//  not walked, and the sections of a recording the hiker can answer for.
+//  *Edit Route*: the trimmer, the offer to take off a stretch that was not
+//  walked, and the sections of a recording to check.
 //
 
 import XCTest
@@ -34,8 +33,8 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// The same screen with a stretch picked out: the card of what can be
-    /// done with it, and the handles saying what they now mark.
+    /// The same screen with a stretch picked out: the card of what can be done
+    /// with it, and the handles saying what they now mark.
     @MainActor
     func testEditRouteStretchPassesAccessibilityAudit() throws {
         let app = launchApp(
@@ -58,13 +57,10 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// The sections to check, which is the one place in the app where a
-    /// decision is drawn as a checkmark.
-    ///
-    /// A choice that reads as two identical unnamed rows is unusable without
-    /// sight, and this card has no second way to tell them apart: the
-    /// difference between them is the shape of a line on a map. The notice
-    /// that leads here is swept on the way, on the hike's own screen.
+    /// The sections to check, where a decision is drawn as a checkmark. Two
+    /// choices that read alike would be unusable without sight: the difference
+    /// between them is the shape of a line on a map. The notice that leads here
+    /// is swept on the way.
     @MainActor
     func testRouteChecksAreReadable() throws {
         let app = launchWithLocation(
@@ -105,8 +101,7 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// Reading a saved line and its trace back is real work on a cold
-    /// simulator.
+    /// Reading a saved line and its trace back is slow on a cold simulator.
     private static let checkTimeout: TimeInterval = 30
     private static let checkedHikeName = "Checked Route"
 }

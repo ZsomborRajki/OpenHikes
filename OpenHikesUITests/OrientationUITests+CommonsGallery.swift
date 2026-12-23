@@ -2,23 +2,16 @@
 //  OrientationUITests+CommonsGallery.swift
 //  OpenHikesUITests
 //
-//  The gallery a Wikimedia Commons photograph's screen opens, turned over
-//  while it is up, and where its credit stands once it has been.
-//
-//  A rotation moves the sheet's screens to the side panel, a different host,
-//  and a gallery either of them presented went down with it: the hiker turned
-//  the phone to see a picture bigger and was dropped back on the screen they
-//  had opened it from. It is in a window of its own now, which a rotation
-//  turns and nothing else.
-//
-//  Split out of `OrientationUITests` for the reason `+Gallery` is.
+//  The gallery a Wikimedia Commons photograph's screen opens, turned over while
+//  it is up. It is in a window of its own, so a turn, which moves the sheet's
+//  screens to another host, does not close it.
 //
 
 import XCTest
 
 extension OrientationUITests {
-    /// Opened in portrait, paged once, turned both ways: still up, still on
-    /// the page it was left at, and still answering its buttons.
+    /// Opened in portrait, paged once, turned both ways: still up, on the page
+    /// it was left at, and still answering its buttons.
     @MainActor
     func testACommonsGalleryStaysOpenThroughARotation() {
         let app = startUpright { launchCommunity(scenario: .commons) }
@@ -62,15 +55,14 @@ extension OrientationUITests {
         )
     }
 
-    /// Opened in landscape, the credit is along the foot of the window as it
-    /// is upright, and a tap takes it off the photograph the hiker turned the
-    /// phone to see.
+    /// The credit is along the foot of the window as it is upright, and a tap
+    /// takes it off the photograph.
     @MainActor
     func testALandscapeGalleryCreditsAtTheFootUntilATapClearsIt() {
         let app = startUpright { launchCommunity(scenario: .commons) }
         selectCommunityTab(in: app)
-        // Tapped upright: the pins stand across the middle of the map above
-        // the sheet, and in landscape the panel is over the leading third of it.
+        // Tapped upright: in landscape the panel is over the leading third of
+        // the map the pins stand across.
         let pin = communityCommonsPhotoPin(in: app)
         XCTAssertTrue(pin.waitForExistence(timeout: UITestTimeout.trace))
         pin.tap()

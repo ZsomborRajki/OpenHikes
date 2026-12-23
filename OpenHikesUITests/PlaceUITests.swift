@@ -2,20 +2,12 @@
 //  PlaceUITests.swift
 //  OpenHikesUITests
 //
-//  A saved hike's places, opened from its screen.
+//  A saved hike's places, opened from its screen, the pins they stand on the
+//  map as, and *Add Place* from the map's pill.
 //
-//  The fixture is the Thumsee loop with two `<wpt>`s on it: a boathouse the
-//  file describes itself, which is the hiker's own place to rename, and a
-//  spring carrying an openstreetmap.org link, which comes back
-//  OpenStreetMap's — photographs only. The rule these defend is the user's:
-//  a place from OpenStreetMap is edited only by adding pictures to it.
-//
-//  And the pins those places stand on the map as: kept there while the hike's
-//  History is read, and taken away — not deleted — by the switch beside the
-//  *Places* heading.
-//
-//  And *Add Place* from the map's pill: a form with a pin standing where the
-//  place will go, which puts nothing on the hike until *Add*.
+//  The fixture has two: a boathouse the file describes itself, which is the
+//  hiker's own, and a spring from OpenStreetMap, which takes photographs and
+//  nothing else.
 //
 
 import XCTest
@@ -110,7 +102,7 @@ nonisolated final class PlaceUITests: XCTestCase {
         XCTAssertTrue(element("hike-place-placeholder", in: app).exists, "a pin stands where the place will go")
         XCTAssertTrue(element("hike-place-adder-camera", in: app).exists)
         XCTAssertTrue(element("hike-place-adder-library", in: app).exists)
-        // Nothing to share, remove or find on the map: it is not a place yet.
+        // It is not a place yet, so there is nothing to share, remove or find.
         XCTAssertFalse(element("hike-place-share", in: app).exists)
         XCTAssertFalse(element("hike-place-remove", in: app).exists)
         XCTAssertFalse(element("hike-place-show-on-map", in: app).exists)
@@ -130,10 +122,9 @@ nonisolated final class PlaceUITests: XCTestCase {
     }
 
     /// What the form is told reaches the place it adds. The name, the kind and
-    /// the note are each a view of their own making its own binding — see
-    /// `HikePlaceAdder` — so each is followed here from its field to the new
-    /// place: a name the title follows as it is typed, and which a kind picked
-    /// after it leaves alone, the kind, and a note.
+    /// the note are each a view of their own making its own binding
+    /// (`HikePlaceAdder`), so each is followed from its field to the new place.
+    /// A kind picked after a name leaves the name alone.
     @MainActor
     func testTheFormsAnswersReachTheNewPlace() {
         let app = launchApp(arguments: ["--ui-test-import-gpx=\(Self.fixture)"])
@@ -164,8 +155,7 @@ nonisolated final class PlaceUITests: XCTestCase {
         )
     }
 
-    /// The pin stays in the middle of the map and the map moves under it:
-    /// wherever the map is left is where the place goes. See
+    /// The pin stays in the middle of the map and the map moves under it: see
     /// `MapPlacePlacement.swift`.
     @MainActor
     func testMovingTheMapMovesTheNewPlace() {

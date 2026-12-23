@@ -2,15 +2,13 @@
 //  CommunityUITests+ActiveHike.swift
 //  OpenHikesUITests
 //
-//  The walk under way, pinned above the published hikes as it is above the
-//  hiker's own — see ``MapSheetHikes/activeHikeSection``.
+//  The walk under way, pinned above the published hikes: see
+//  ``MapSheetHikes/activeHikeSection``.
 //
 
 import XCTest
 
 extension CommunityUITests {
-    /// A walk started by hand, then the Community tab: the trail being walked
-    /// is the first thing on it, badge and all, and one tap from its screen.
     @MainActor
     func testAWalkUnderWayIsPinnedAboveTheCommunityList() {
         let app = launchCommunity(

@@ -2,22 +2,20 @@
 //  OpenHikesUITests+EditRouteSteps.swift
 //  OpenHikesUITests
 //
-//  *Edit Route* beyond the two cuts: a stretch picked out and straightened,
-//  the whole route turned round, and the line held on the map and pulled
-//  through another spot — each taken back with *Undo*, and kept by a save.
+//  *Edit Route* beyond the two cuts: a stretch straightened, the whole route
+//  turned round, and the line pulled through another spot on the map, each
+//  taken back with *Undo* and kept by a save.
 //
-//  The fixture is the walk-then-drive import: a kilometre north on foot and
-//  then a drive east, level across the map, which gives a pull a stretch of
-//  line whose place on screen can be read off the end handle.
-//
+//  The fixture ends with a drive east, level across the map, so where that
+//  stretch of line is on screen can be read off the end handle.
 
 import XCTest
 
 extension OpenHikesUITests {
     private static let stepsFixture = UITestFixture.walkThenDriveName
     private static let stepsTitle = UITestFixture.walkThenDriveTitle
-    /// How long a finger rests on the line before it takes hold of it, and
-    /// a little more.
+    /// A little longer than a finger has to rest on the line to take hold of
+    /// it.
     private static let pullPress: TimeInterval = 0.8
     /// How far the line is pulled off itself, in points.
     private static let pullDistance: CGFloat = 70
@@ -124,8 +122,7 @@ extension OpenHikesUITests {
         XCTAssertTrue(waitUntil { !save.isEnabled })
     }
 
-    /// The line held on the map and pulled off itself: the stretch under the
-    /// finger is redrawn through where it is lifted.
+    /// The stretch under the finger is redrawn through where it is lifted.
     @MainActor
     func testPullingTheLineRedrawsAStretch() {
         let app = openStepsFixture()
@@ -135,8 +132,8 @@ extension OpenHikesUITests {
         let save = element("route-trim-save", in: app)
         XCTAssertFalse(save.isEnabled)
 
-        // On the drive, which runs level across the map from the end handle
-        // back towards the walk: halfway along it.
+        // Halfway along the drive, which runs level across the map from the end
+        // handle back towards the walk.
         let grip = end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .withOffset(CGVector(dx: (start.frame.midX - end.frame.midX) / 2, dy: 0))
         let pulled = grip.withOffset(CGVector(dx: 0, dy: Self.pullDistance))

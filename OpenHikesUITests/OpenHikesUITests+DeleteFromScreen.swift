@@ -2,23 +2,18 @@
 //  OpenHikesUITests+DeleteFromScreen.swift
 //  OpenHikesUITests
 //
-//  *Delete Hike* at the foot of a hike's own screen, which deletes the hike
-//  while that screen is still up: the pop that takes it away draws it once
-//  more, over a row the store no longer holds. 1.7.1 (3) crashed there when
-//  the hike had a change not yet saved, in the action row's Share payload,
-//  reading the deleted hike's photographs — see
-//  ``Hike/resolveDecodedColumns()``. The list's swipe never met this, because
-//  no screen about the hike is up when the list is — see
-//  `testDeletingAHikeClearsItsScreenAndItsRow`.
+//  *Delete Hike* at the foot of a hike's own screen. The pop that takes the
+//  screen away draws it once more over a row the store no longer holds, where
+//  reading a column not yet decoded crashes: see
+//  ``Hike/resolveDecodedColumns()``. The list's swipe has no such screen up.
 //
 
 import XCTest
 
 extension OpenHikesUITests {
-    /// A change of the hike's own that the deletion commits first. On a
-    /// device that is what opening a new hike writes, its surface and
-    /// difficulty, which no UI launch fetches; *Follow* is the one-tap write
-    /// of the same kind.
+    /// The hike needs a change that the deletion commits first. On a device
+    /// opening a new hike writes one, its surface and difficulty, which no UI
+    /// launch fetches; *Follow* is a write of the same kind.
     @MainActor
     func testDeletingAHikeFromItsOwnScreen() {
         let app = launchApp(arguments: [

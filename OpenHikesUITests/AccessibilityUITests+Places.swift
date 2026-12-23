@@ -2,35 +2,19 @@
 //  AccessibilityUITests+Places.swift
 //  OpenHikesUITests
 //
-//  The screens a saved hike's places open, which #651 and #652 added and no
-//  sweep had seen (#662).
+//  The screens a saved hike's places open: forms with a kind picker, a note and
+//  a photo strip, and lists whose every row carries its own add button.
 //
-//  They are the densest forms the app has added since the community share
-//  form: a kind picker, a multi-line note, a photo strip with its own buttons,
-//  and a results list whose every row carries its own add button. That
-//  is where hit-area (#535) and unlabelled-glyph failures have turned up
-//  before, and every one of these screens was already driven by `PlaceUITests`
-//  — which does not run in CI — so each had working automation and nothing
-//  that gates a merge.
-//
-//  Not a second test class, for the reason `AccessibilityUITests+Presented`
-//  gives: these are `AccessibilityUITests` methods, they run in the
-//  `accessibility-ui-tests` job with the rest, and `--suite
-//  AccessibilityUITests` still selects them.
-//
-//  Two of them need OpenStreetMap to answer, and a launch running tests has no
-//  source to ask — see ``SeededTrailPointSource``, which is what
-//  `--ui-test-trail-points=` names.
+//  Two of them need OpenStreetMap to answer, which `--ui-test-trail-points=`
+//  stands in for: see ``SeededTrailPointSource``.
 //
 
 import XCTest
 
 extension AccessibilityUITests {
-    /// A place's own screen, once for each kind of place a hike holds.
-    ///
-    /// Both in one test because the two are different screens drawn by one
-    /// view: the hiker's own place has a note and an *Edit* button, and
-    /// OpenStreetMap's has neither but links to where it is corrected.
+    /// A place's own screen, once for each kind of place a hike holds: the
+    /// hiker's own has a note and an *Edit* button, and OpenStreetMap's has
+    /// neither but links to where it is corrected.
     @MainActor
     func testHikePlaceScreenPassesAccessibilityAudit() throws {
         let app = launchApp(arguments: ["--ui-test-import-gpx=\(PlaceFixture.gpxName)"])
@@ -65,15 +49,12 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// *Add Place* from the map's pill, with the pin fixed in the middle of
-    /// the map behind it (#782) — swept once as it opens and once after the
-    /// map has been moved under the pin, which is the state the form's
-    /// coordinates are read back in.
+    /// *Add Place* from the map's pill, with the pin fixed in the middle of the
+    /// map behind it. Swept as it opens and again after the map has moved under
+    /// the pin.
     ///
-    /// Swept without staged photographs: the camera is unavailable on the
-    /// Simulator and the library picker is a system process, so the strip's
-    /// tiles and their remove buttons are the one part of this form automation
-    /// cannot reach.
+    /// Without staged photographs, which automation cannot add here: the
+    /// Simulator has no camera and the library picker is a system process.
     @MainActor
     func testHikePlaceAdderPassesAccessibilityAudit() throws {
         let app = launchApp(arguments: ["--ui-test-import-gpx=\(PlaceFixture.gpxName)"])
@@ -98,8 +79,8 @@ extension AccessibilityUITests {
     }
 
     /// *Places Around Trail*, answered: the kind chips, *Within*, a list whose
-    /// rows each carry an add button, and the pale pins on the map — then the
-    /// card a found place opens, before and after it is added.
+    /// rows each carry an add button, and the pins on the map. Then the card a
+    /// found place opens, before and after it is added.
     @MainActor
     func testPlacesAroundPassesAccessibilityAudit() throws {
         let app = launchPlacesAround()
@@ -122,16 +103,15 @@ extension AccessibilityUITests {
         XCTAssertTrue(cardAdd.waitForExistence(timeout: UITestTimeout.navigation), "a found place's row opens its card")
         try audit(app)
 
-        // Added, the same card becomes the place's: its camera, its library
-        // and its photo strip.
+        // Added, the same card has the place's camera, its library and its
+        // photo strip.
         cardAdd.tap()
         XCTAssertTrue(element("places-around-card-camera", in: app).waitForExistence(timeout: UITestTimeout.existence))
         try audit(app)
     }
 
     /// *Places Around Trail*, refused: the copy a hiker reads when
-    /// OpenStreetMap cannot be reached, which nothing could put on screen
-    /// before ``SeededTrailPointSource``.
+    /// OpenStreetMap cannot be reached.
     @MainActor
     func testRefusedPlacesAroundPassesAccessibilityAudit() throws {
         let app = launchPlacesAround(arguments: PlaceFixture.refusedAroundArguments)
@@ -149,10 +129,9 @@ extension AccessibilityUITests {
     func testRecordingPlaceSheetPassesAccessibilityAudit() throws {
         let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet", "--ui-test-trail-points=seeded"])
         startRecording(in: app)
-        // A place is marked at the last accepted fix, and *Add Place* before
-        // the first one is an alert rather than the sheet. Handed over again
-        // until it is taken: the location set before launch is older than the
-        // recording, and is refused as such.
+        // *Add Place* before the first accepted fix is an alert and not the
+        // sheet. The fix is handed over again until it is taken, because the
+        // location set before launch is refused as older than the recording.
         walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         openRecordingPlaces(in: app)

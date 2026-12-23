@@ -2,9 +2,8 @@
 //  EditRouteSupport.swift
 //  OpenHikesUITests
 //
-//  What the suites about *Edit Route* share: the fixture that has something
-//  to cut, and the way to the screen. Its own file because
-//  `UITestSupport.swift` is at the length the linter allows.
+//  What the suites about *Edit Route* share: the fixture that has something to
+//  cut, and the way to the screen.
 //
 
 import XCTest
@@ -18,9 +17,8 @@ nonisolated extension UITestFixture {
 }
 
 extension XCTestCase {
-    /// From the open detail of any hike — recorded, imported or drawn —
-    /// pushes *Edit Route*, which is in the list that closes the card, below
-    /// the fold.
+    /// From the open detail of any hike, pushes *Edit Route*, which is in the
+    /// list that closes the card, below the fold.
     @MainActor
     func openEditRoute(in app: XCUIApplication) {
         let editRoute = element("hike-edit-route", in: app)

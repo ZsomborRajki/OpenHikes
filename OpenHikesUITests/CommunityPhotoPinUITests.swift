@@ -2,27 +2,14 @@
 //  CommunityPhotoPinUITests.swift
 //  OpenHikesUITests
 //
-//  The loop between a stranger's gallery and the map under it.
-//
-//  Two things used to be missing from it, and they are the two halves of one
-//  complaint: *Show on map* moved the camera to a photograph's coordinate and
-//  left the reviewer looking at a closed marker among markers, and the picture
-//  inside a photo pin's callout opened nothing at all — the strip on the sheet
-//  was the only way into ``CommunityPhotoViewer``.
-//
-//  Both are asserted here in one pass, because they are one journey: out of the
-//  gallery onto the map, and back into the gallery from it. Driven through the
-//  real seeded transport, the real pins and MapKit's own callout, so what is
-//  being watched is the app rather than a stand-in for it.
+//  From a stranger's gallery to its pin on the map, and back into the gallery
+//  from the pin.
 //
 
 import XCTest
 
 nonisolated final class CommunityPhotoPinUITests: XCTestCase {
-    /// Out of the gallery and back in again.
-    ///
-    /// The middle assertion is the one that had no way of failing before: the
-    /// preview inside the callout only exists while the callout is open, so
+    /// The preview inside the callout exists only while the callout is open, so
     /// finding it is finding a pin that opened itself.
     @MainActor
     func testShowOnMapOpensThePinAndItsPictureReopensTheGallery() {
@@ -45,15 +32,10 @@ nonisolated final class CommunityPhotoPinUITests: XCTestCase {
         showOnMap.tap()
         awaitClosedPhotoGallery(in: app)
 
-        // The callout, not the marker. A closed pin has no preview in it, so
-        // this existing at all is the map having opened the one it was sent to.
-        //
-        // Waited for together with its position rather than in two steps: the
-        // sheet is still settling to its middle detent while the camera moves,
-        // so a frame read the moment the preview appears is a frame read
-        // mid-animation. Above the sheet is also what makes the tap below a
-        // test of the callout rather than of whatever the sheet is showing —
-        // the same framing ``PhotoUITests`` asserts for the hiker's own pins.
+        // Waited for together with its position: the sheet is still settling to
+        // its middle detent while the camera moves, so a frame read as the
+        // preview appears is one read in the middle of an animation. Above the
+        // sheet, or the tap below would land on the sheet.
         let sheet = element("map-sheet", in: app)
         let preview = element("community-photo-pin-preview", in: app)
         XCTAssertTrue(
@@ -78,10 +60,9 @@ nonisolated final class CommunityPhotoPinUITests: XCTestCase {
         XCTAssertTrue(preview.exists, "and Back should come back to that pin, still open")
     }
 
-    /// The map and the strip are one answer to *which photographs may this
-    /// hiker see*. A block decided in the gallery changes it with the hike's
-    /// screen still up underneath, so nothing but the block itself tells the
-    /// map.
+    /// A block decided in the gallery changes which photographs the hiker may
+    /// see while the hike's screen is still up, so nothing but the block itself
+    /// tells the map.
     @MainActor
     func testBlockingAContributorTakesTheirPhotoOffTheMap() {
         let app = launchCommunity(scenario: .seeded)

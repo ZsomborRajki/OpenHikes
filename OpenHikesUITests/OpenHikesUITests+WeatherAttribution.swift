@@ -2,18 +2,13 @@
 //  OpenHikesUITests+WeatherAttribution.swift
 //  OpenHikesUITests
 //
-//  Apple Weather's credits are where someone opening the weather sheet sees
-//  them. App Review rejected 1.1 (7) under guideline 5.2.5 because the mark was
-//  at the bottom of a long list, below the fold. The assertion is that both
-//  the mark and the legal link can be tapped straight away: an element below
-//  the fold, or one that is covered, is not hittable.
+//  Apple Weather's credits are in view as the weather sheet opens, which App
+//  Review requires (guideline 5.2.5). Both the mark and the legal link have to
+//  be hittable straight away, which neither is below the fold or covered.
 //
 //  At the largest accessibility text size, and opened twice: once whole, and
-//  once more after the hiker dragged it down to half height and closed it,
-//  which is the height it then reopens at. The head of the sheet sets the
-//  temperature large, and while the credits stood under it a half sheet at
-//  that size reopened with the mark below the screen and only the top edge
-//  of *Legal* in view.
+//  once at the half height the sheet reopens at after the hiker has dragged it
+//  there.
 //
 
 import XCTest
@@ -57,14 +52,12 @@ extension OpenHikesUITests {
         XCTAssertTrue(legal.isHittable, "the legal link should be on screen without scrolling \(moment)")
     }
 
-    /// Drags the weather sheet down to its half-height detent and waits for
-    /// it to land there.
+    /// Drags the weather sheet down to its half height and waits for it to land
+    /// there.
     ///
-    /// The map's own sheet is still presented under it, with a grabber of
-    /// its own, so the weather sheet's is the one nearer the top of the
-    /// screen. A detent is waited on as a frame, as `expectSheet(at:in:)` does: the
-    /// sheet's Done button is in its bar, so it is down by the middle of the
-    /// screen once the sheet is.
+    /// The map's own sheet is still presented under it with a grabber of its
+    /// own, so the weather sheet's is the one nearer the top. Where it rests is
+    /// read off its Done button, which is in its bar.
     @MainActor
     private func collapseWeatherSheet(in app: XCUIApplication) {
         let grabbers = app.buttons.matching(NSPredicate(format: "label == %@", "Sheet Grabber"))
@@ -87,14 +80,13 @@ extension OpenHikesUITests {
         )
     }
 
-    /// UIKit's own launch default for the reader's text size, at the largest
-    /// accessibility size it has.
+    /// UIKit's own launch default for the reader's text size.
     private static let largestTextSize = [
         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
     ]
     private static let weatherSheetDragPress: TimeInterval = 0.1
     /// Where the grabber is let go, as a share of the screen's height: just
-    /// under the half-height detent, which the sheet then settles on.
+    /// under the half-height detent.
     private static let weatherSheetHalfway = 0.55
     /// Below this share of the screen's height, the sheet's bar is no longer
     /// where a whole sheet puts it.

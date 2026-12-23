@@ -2,21 +2,16 @@
 //  WalkUITests+Summary.swift
 //  OpenHikesUITests
 //
-//  A walk's summary as a screen of its own: the trail's graph it leads with,
-//  and the hike's photographs at its foot.
-//
-//  Not a second test class, for the reason `WalkUITests+Share` gives: these
-//  are `WalkUITests` methods, and `--suite WalkUITests` still selects them.
-//  A seeded walk, so nothing here paces a simulated location.
+//  A walk's summary as a screen of its own. The walk is seeded, so nothing here
+//  paces a simulated location.
 //
 
 import XCTest
 
 extension WalkUITests {
-    /// A walk's summary leads with the trail's graph, as the hike's own
-    /// screen does, and shows the hike's photographs in that screen's own
-    /// section: a hike with none offers to find some there too, and what is
-    /// found lands in the summary's strip.
+    /// The summary leads with the trail's graph and has the hike's photographs,
+    /// in the hike's screen's own section: a hike with none offers to find some
+    /// there too, and what is found lands in the summary's strip.
     @MainActor
     func testSummaryLeadsWithTheGraphAndFindsPhotos() {
         let app = launchApp(arguments: [
@@ -60,10 +55,9 @@ extension WalkUITests {
         )
     }
 
-    /// A touch on the graph says, to VoiceOver as well, whether the point
-    /// under it was hiked, and the point stays under the tracker while a
-    /// screen is pushed over the summary: *Map Modes* leads to one, and
-    /// coming back from it starts the summary's work again.
+    /// A touch on the graph says whether the point under it was hiked, and the
+    /// point stays under the tracker while a screen is pushed over the summary,
+    /// which starts the summary's work again on the way back.
     @MainActor
     func testSummaryKeepsItsScrubbedPointUnderAPushedScreen() {
         // With photographs, which the share card further down opens on.
@@ -95,9 +89,9 @@ extension WalkUITests {
             app.navigationBars["Hike Summary"].waitForExistence(timeout: UITestTimeout.navigation),
             "Back from Offline Maps is the summary"
         )
-        // Through the share card and back before looking: the summary's
-        // work starts again as it reappears, and a tracker it stood at the
-        // walk's furthest point again would be there long before this.
+        // Through the share card and back before looking: the summary's work
+        // starts again as it reappears, and a tracker it moved would have moved
+        // by then.
         app.buttons["walk-share"].tap()
         waitForWalkShareCard(in: app)
         tapWhenReady(app.buttons["Close"])

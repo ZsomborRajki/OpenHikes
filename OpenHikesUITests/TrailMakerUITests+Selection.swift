@@ -9,9 +9,8 @@
 import XCTest
 
 extension TrailMakerUITests {
-    /// The row's selection trait stands in for the line on the map: the map
-    /// draws exactly the selected hike and nothing else, and a polyline has no
-    /// accessibility element to ask about.
+    /// The row's selection trait stands in for the line on the map, which has
+    /// no accessibility element to ask about.
     @MainActor
     func testOpeningTheMakerDeselectsTheHike() {
         let app = launchApp(

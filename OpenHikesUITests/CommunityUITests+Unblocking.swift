@@ -2,21 +2,16 @@
 //  CommunityUITests+Unblocking.swift
 //  OpenHikesUITests
 //
-//  The way back from a block, which is in Settings and nowhere else — see
-//  ``BlockedHikersSettings``.
+//  The way back from a block: see ``BlockedHikersSettings``.
 //
 
 import XCTest
 
 extension CommunityUITests {
-    /// A block is undone from a page Settings' menu lists only while somebody
-    /// is blocked, so emptying the page takes away the row that opened it.
-    ///
-    /// What must be left is Settings itself, on its menu, with no row for a
-    /// list that has nobody on it: not an empty page with nothing to press,
-    /// and not the map with the whole sheet gone because the page closing
-    /// took Settings down with it. And the hikes come back, which is what the
-    /// hiker did it for.
+    /// The page is in Settings' menu only while somebody is blocked, so
+    /// emptying it takes away the row that opened it. What must be left is
+    /// Settings on its menu, not an empty page and not the map with the whole
+    /// sheet gone. And the hikes come back.
     @MainActor
     func testUnblockingEveryoneReturnsToTheMenuAndBringsTheHikesBack() {
         let app = launchCommunity(scenario: .seeded)

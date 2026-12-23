@@ -2,21 +2,11 @@
 //  OrientationUITests.swift
 //  OpenHikesUITests
 //
-//  The one orientation nothing here used to run in.
+//  The app with the phone on its side, where it draws a side panel beside the
+//  map. A sheet left to adapt goes full screen at a compact height, its detents
+//  ignored, and there is then no map.
 //
-//  The app declares landscape and could not draw it: a sheet left to adapt
-//  honours `.presentationDetents` only in a compact-width, regular-height
-//  presentation, so in compact height the system presented `MapSheet`
-//  full-screen — and because `OpenHikesView` keeps that sheet up permanently
-//  and puts it back whenever it is dismissed, that was the entire UI. A white
-//  sheet with a search field on it, no map anywhere, and no gesture, button or
-//  state that brought one back short of rotating the phone again. Landscape
-//  draws a side panel now.
-//
-//  Measured rather than named, the way the collapsed sheet is in
-//  `PhotoUITests`: what went wrong was a frame, so what is asserted is a frame.
-//  The sheet covering the window is exactly the shape of the bug, and it is
-//  what a passing run has to rule out.
+//  So what is asserted is mostly frames.
 //
 
 import XCTest
@@ -26,19 +16,18 @@ nonisolated final class OrientationUITests: XCTestCase {
     /// reach. A landscape window shows two rows of it at a time.
     private static let formSwipes = 6
 
-    /// How far under *Search this area* the weather badge may sit before it
-    /// has stopped being directly under it. Generous — the badge asks for a
-    /// few points — and its job is to catch a drop down the map, such as a
-    /// Dynamic Island's height in landscape, not to pin a padding.
+    /// How far under *Search this area* the weather badge may sit before it is
+    /// no longer directly under it. Generous: the badge asks for a few points,
+    /// and this catches a drop the height of a Dynamic Island.
     private static let maximumBadgeGapUnderThePill: CGFloat = 24
 
     /// How far above the bottom of the window the credit line may sit in
-    /// landscape. Room for the line's own height and its spacing, and nothing
-    /// like the height of the sheet it used to leave space for.
+    /// landscape: room for the line and its spacing, and nothing like a sheet's
+    /// height.
     private static let maximumCreditLineLift: CGFloat = 80
 
-    /// Landscape puts the map beside the sheet's contents rather than behind
-    /// them, and portrait puts the sheet back over it.
+    /// Landscape puts the map beside the sheet's contents, and portrait puts
+    /// the sheet back over it.
     @MainActor
     func testLandscapeKeepsTheMapVisibleBesideTheSheet() {
         let app = launchUpright()
@@ -62,10 +51,8 @@ nonisolated final class OrientationUITests: XCTestCase {
             "and should have the whole window, as it does in portrait (map \(map.frame), app \(app.frame))"
         )
 
-        // The sheet is not presented in landscape, so `map-sheet` is not the
-        // thing to measure: the contents are in a panel, and the panel's width
-        // is the assertion. A build without the fix fails on its absence
-        // before it gets here.
+        // There is no `map-sheet` in landscape: the contents are in a panel,
+        // and its width is the assertion.
         let panel = element("map-side-panel", in: app)
         XCTAssertTrue(
             panel.waitForExistence(timeout: UITestTimeout.navigation),
@@ -96,8 +83,8 @@ nonisolated final class OrientationUITests: XCTestCase {
         )
     }
 
-    /// Rotating a hike's own screen keeps it: the panel hosts the same
-    /// navigation stack the sheet does, so what was pushed is still pushed.
+    /// The panel hosts the same navigation stack the sheet does, so what was
+    /// pushed is still pushed.
     @MainActor
     func testLandscapeKeepsThePushedHikeScreen() {
         let app = launchUpright(
@@ -187,14 +174,11 @@ nonisolated final class OrientationUITests: XCTestCase {
         )
     }
 
-    /// The share form's gallery is full-screen in landscape too: the form is
-    /// a sheet, which the system draws across the whole window in compact
-    /// height, and the gallery is pushed inside it.
+    /// The share form's gallery is full screen in landscape too.
     ///
-    /// Opened in landscape rather than rotated into it. The form is presented
-    /// from the hike's screen, and a rotation moves that screen from the
-    /// portrait sheet to the side panel — a different host — which takes the
-    /// form down with the old one.
+    /// Opened in landscape and not turned into it: the form is presented from
+    /// the hike's screen, and a turn moves that screen to another host, which
+    /// takes the form down.
     @MainActor
     func testLandscapeShareGalleryFillsTheWindow() {
         let app = startUpright {
@@ -209,11 +193,10 @@ nonisolated final class OrientationUITests: XCTestCase {
         turn(app, to: .landscapeLeft)
         openHikeDetail(in: app)
         scrollToTap(element("community-share-button", in: app), in: app)
-        // Dragged by coordinate rather than through ``scrollIntoView``, which
-        // picks its container by height and not by what is in front, while in
-        // landscape the side panel stands under the form — and rather than
-        // through a query for the form's list, which matches on rows that
-        // scroll out of it.
+        // Dragged by coordinate, because ``scrollIntoView(_:in:attempts:)``
+        // picks its container by height, and in landscape the side panel stands
+        // under the form. Nor through a query for the form's list, which
+        // matches on rows that scroll out of it.
         XCTAssertTrue(app.navigationBars["Share Hike"].waitForExistence(timeout: UITestTimeout.navigation))
         let viewPhotos = element("community-share-view-photos", in: app)
         for _ in 0..<Self.formSwipes where !isReachable(viewPhotos, in: app) {
@@ -247,19 +230,12 @@ nonisolated final class OrientationUITests: XCTestCase {
                 "the badge should clear the panel and the edge (badge \(badge.frame), panel \(panel.frame))"
             )
             XCTAssertTrue(waitUntil { badge.isHittable })
-            // How far down the map it sits is held against *Search this area*
-            // — see ``testWeatherSitsUnderSearchThisArea()``.
         }
     }
 
-    /// The weather badge sits under *Search this area*, upright and turned.
-    ///
-    /// Side by side they overlapped by a few points on a 6.3-inch phone in
-    /// both shapes: upright the badge was a Dynamic Island's height down the
-    /// screen, level with the bottom half of the pill, and turned it was level
-    /// with all of it. Held against the pill rather than against a figure,
-    /// because the numbers that place both belong to the app and this bundle
-    /// runs out of process: what is asserted is the order they stack in.
+    /// The weather badge sits under *Search this area*, upright and turned:
+    /// side by side the two overlap. Held against the pill and not against a
+    /// figure, because the numbers that place both are the app's.
     @MainActor
     func testWeatherSitsUnderSearchThisArea() {
         let app = startUpright { launchCommunity(scenario: .published, extraArguments: ["--ui-test-weather"]) }
@@ -271,8 +247,8 @@ nonisolated final class OrientationUITests: XCTestCase {
 
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             turn(app, to: orientation)
-            // Waited on rather than read once: the tree can answer with the
-            // last orientation's frames for a moment after the window turns.
+            // Waited on: the tree can answer with the last orientation's frames
+            // for a moment after the window turns.
             XCTAssertTrue(
                 waitUntil(timeout: UITestTimeout.navigation) {
                     let gap = badge.frame.minY - pill.frame.maxY
@@ -286,17 +262,8 @@ nonisolated final class OrientationUITests: XCTestCase {
         }
     }
 
-    /// The other three things a rotation used to get wrong, and the one
-    /// argument they share: landscape has no sheet.
-    ///
-    /// ``MapSidePanel`` takes a leading edge and leaves the bottom of the map
-    /// clear, but ``SheetMetrics`` reports nothing there — so the map's own
-    /// leading-edge stack fell back on the guess it makes before a sheet has
-    /// reported, and parked the credit line and the camera pill a sheet's
-    /// height above a sheet that was not there.
-    ///
-    /// Measured against the map rather than named, the way the panel's width
-    /// is above: what went wrong was a frame.
+    /// In landscape the credit line is at the foot of the map: there is no
+    /// sheet for it to stand above, and ``SheetMetrics`` reports nothing there.
     @MainActor
     func testLandscapePutsTheCreditLineAtTheBottom() {
         let app = launchUpright()
@@ -323,19 +290,16 @@ nonisolated final class OrientationUITests: XCTestCase {
 
 // MARK: - Shared with the gallery tests
 
-// Out of the class body, where `test_case_accessibility` would have them
-// private, because `OrientationUITests+Gallery.swift` stands on them too.
+// Shared with the class's other files, and out of its body because
+// `test_case_accessibility` would have these private there.
 extension OrientationUITests {
-    /// The most of the screen's width the sheet's contents may take before the
-    /// map has stopped being the thing on screen. Half is generous — the panel
-    /// asks for well under it on every iPhone — and it is the assertion's job
-    /// to catch a sheet that has taken the window, not to pin a width.
+    /// The most of the window's width the panel may take. Half is generous:
+    /// this catches a sheet that has taken the window.
     static let maximumSheetWidthShare: CGFloat = 0.5
 
     /// The least of the window a full-screen photograph's container may
-    /// measure. Less than all of it, because the container is laid out inside
-    /// the safe area — the Dynamic Island's edge and the home indicator's —
-    /// while the black behind the picture runs on past it.
+    /// measure. Not all of it, because the container is laid out inside the
+    /// safe area while the black behind the picture runs past it.
     static let minimumFilledWindowShare: CGFloat = 0.8
 
     // MARK: - Turning the device

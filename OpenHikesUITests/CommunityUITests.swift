@@ -2,30 +2,16 @@
 //  CommunityUITests.swift
 //  OpenHikesUITests
 //
-//  The feature that shipped without a single test walking through it.
+//  The Community tab as a hiker uses it: finding a hike, opening it, keeping
+//  it, blocking its author and sharing one.
 //
-//  ``OpenHikesModel/makeCommunityTransport(retryDeadline:)`` hands back `nil`
-//  for any launch that is running tests, which takes the picker, the list,
-//  the preview and the share button with it — so every class in this bundle
-//  could pass while Community sat behind a door none of them could open, and
-//  that is exactly what was happening.
+//  A launch running tests has no community transport, so no picker, list,
+//  preview or share button. `--ui-test-community=<scenario>` is the way past,
+//  and selects ``SeededCommunityTransport``.
 //
-//  What made that hard to fix is that there is no sandbox for the public
-//  database: a submission made from a test is a submission, in the developer's
-//  own container, in a reviewer's queue. `--ui-test-community=<scenario>` is
-//  the way through — it selects ``SeededCommunityTransport``, a debug-only
-//  stand-in, and *only* when a scenario names it. Everything below the
-//  transport is the shipping app: the browser spends its real page budget,
-//  the preview validates the route the way it validates a stranger's, the
-//  photographs are real JPEGs through the real decode, and an import writes to
-//  the real store.
-//
-//  Every scenario starts the map over the fixture trailhead with
-//  `--ui-test-map-start` — see `launchCommunity`. The seeded hikes start
-//  there, so a nearby search from there answers with all three, and the map
-//  has a region to be asked about whatever the location permission says — a
-//  browse with no region sits on a spinner, which is a state worth nothing to
-//  assert against.
+//  Every scenario starts the map over the fixture trailhead, where the seeded
+//  hikes are: a browse with no region sits on a spinner. See
+//  `launchCommunity(scenario:extraArguments:)`.
 //
 
 import CoreLocation
@@ -34,12 +20,8 @@ import XCTest
 nonisolated final class CommunityUITests: XCTestCase {
     // MARK: - Finding the list
 
-    /// The tab exists, it is reachable, and selecting it asks the database
-    /// something.
-    ///
-    /// The first thing worth proving, and it was untestable until now: the
-    /// picker is drawn only when the launch has a transport, so its presence
-    /// is the whole of what `--ui-test-community=` buys.
+    /// The picker is drawn only when the launch has a transport, and selecting
+    /// its Community half asks the database something.
     @MainActor
     func testCommunityTabListsPublishedHikes() {
         let app = launchCommunity(scenario: .seeded)
@@ -54,10 +36,8 @@ nonisolated final class CommunityUITests: XCTestCase {
         }
     }
 
-    /// The tab is absent entirely without the argument, which is the guarantee
-    /// the stub had to be added without breaking: a launch that does not ask
-    /// for a stand-in database gets no transport, and a launch with no
-    /// transport cannot reach a shared database by any gesture.
+    /// A launch that does not ask for a stand-in database cannot reach a shared
+    /// one by any gesture.
     @MainActor
     func testCommunityIsAbsentWithoutASeededDatabase() {
         let app = launchApp(arguments: ["--ui-test-expanded-sheet"])
@@ -68,19 +48,14 @@ nonisolated final class CommunityUITests: XCTestCase {
             app.staticTexts["Hikes"].waitForExistence(timeout: UITestTimeout.existence),
             "a launch with no transport shows the old heading in the picker's place"
         )
-        // The segment rather than the picker's identifier, because the
-        // segment is the thing a hiker could tap. A control that is absent
-        // from the screen and a control whose container is merely not exposed
-        // to the accessibility tree are the same assertion otherwise, and only
-        // one of them is the guarantee being made.
+        // The segment and not the picker's identifier: the picker's container
+        // is not reliably in the tree even when it is drawn.
         XCTAssertFalse(
             app.buttons["Community"].exists,
             "an ordinary UI-test launch must not be able to select Community at all"
         )
     }
 
-    /// What the list says when the answer is nothing, which is the ordinary
-    /// answer for most of the world.
     @MainActor
     func testAnEmptyAreaSaysSoRatherThanShowingNothing() {
         let app = launchCommunity(scenario: .empty)
@@ -93,8 +68,6 @@ nonisolated final class CommunityUITests: XCTestCase {
         )
     }
 
-    /// A read that fails says which failure it was and offers the retry, and
-    /// the retry is a real control rather than a sentence about one.
     @MainActor
     func testAFailedSearchOffersTheRetry() {
         let app = launchCommunity(scenario: .failing)
@@ -105,12 +78,9 @@ nonisolated final class CommunityUITests: XCTestCase {
             empty.waitForExistence(timeout: UITestTimeout.existence),
             "a failed search should report itself where the rows would be"
         )
-        // Waited for through `awaitCommunityAnswer`, because the *retry* is
-        // the half of this screen that only exists once a search has actually
-        // been asked for. The row above is drawn before then too — an idle
-        // browser and a browser that has just failed both put something where
-        // the rows would be — so a machine slow enough that the map settles
-        // twice leaves this test asserting against a state nobody reached.
+        // Through `awaitCommunityAnswer`, because the retry exists only once a
+        // search has been asked for: an idle browser draws a row where the
+        // failure's would be, too.
         XCTAssertTrue(
             awaitCommunityAnswer(app.buttons["Try Again"], in: app),
             "a failure the hiker can do nothing about is a failure with a retry"
@@ -119,15 +89,9 @@ nonisolated final class CommunityUITests: XCTestCase {
 
     // MARK: - Opening one
 
-    /// Adding somebody else's hike to the library, with its photographs.
-    ///
-    /// The import is the one gesture here that writes something the hiker
-    /// keeps, so the assertions are made on what they kept rather than on the
-    /// preview: a button that changed its title proves nothing about what was
-    /// saved. Importing pops straight to the new hike's own detail screen —
-    /// ``MapSheet/openImported(_:from:)`` replaces the path rather than
-    /// pushing — so the first thing to see is that screen, and the second is
-    /// that a stranger's photographs are now in this hiker's gallery.
+    /// Asserted on what the hiker keeps, because a button that changed its
+    /// title proves nothing about what was saved. Importing replaces the path
+    /// with the new hike's own screen: see ``MapSheet/openImported(_:from:)``.
     @MainActor
     func testImportingAPublishedHikeAddsItToTheLibrary() {
         let app = launchCommunity(scenario: .seeded)
@@ -147,28 +111,19 @@ nonisolated final class CommunityUITests: XCTestCase {
             "the imported hike should carry the photographs that came with it"
         )
 
-        // And it is in the library rather than merely on screen. Backing out
-        // lands on the sheet with the Community tab still selected — importing
-        // a hike is not a decision to stop browsing — so the hiker's own list
-        // has to be asked for before their own hike can be in it.
+        // Backing out lands on the sheet with the Community tab still selected,
+        // so the hiker's own list has to be asked for.
         popScreen(in: app)
         selectMyHikesTab(in: app)
         awaitHikeRow(titled: SeededHike.ridgeTitle, in: app)
     }
 
-    /// Meeting a hike again after importing it.
+    /// The row of a hike already imported is still in the community list, and
+    /// opens the hiker's own copy.
     ///
-    /// The row is still in the community list — an import does not take it out
-    /// of the database — and what it opens is the hiker's *own* copy. What it
-    /// used to open was the preview of a stranger's, with one button on it
-    /// reading *Open in My Hikes*: a second tap for the thing the first tap
-    /// asked for, in front of a page about a decision already made.
-    ///
-    /// Asserted on the share control rather than on the navigation bar,
-    /// because the two screens carry the same title — the listing's, and the
-    /// hike's, which is a copy of it. The share button belongs to the hiker's
-    /// own detail screen and the import button to the preview, so the pair
-    /// says which one is up.
+    /// Asserted on the share control, because the two screens carry the same
+    /// title: the share button belongs to the hiker's own screen and the import
+    /// button to the preview.
     @MainActor
     func testTappingAnImportedHikeOpensTheHikeRatherThanThePreview() {
         let app = launchCommunity(scenario: .seeded)
@@ -181,8 +136,7 @@ nonisolated final class CommunityUITests: XCTestCase {
             "importing should open the hike it just saved"
         )
 
-        // Back to the list, which is still the community one: importing a hike
-        // is not a decision to stop browsing.
+        // Back to the list, which is still the community one.
         popScreen(in: app)
         let row = communityRow(titled: SeededHike.ridgeTitle, in: app)
         XCTAssertTrue(
@@ -202,16 +156,10 @@ nonisolated final class CommunityUITests: XCTestCase {
         )
     }
 
-    /// The import where the report is.
+    /// The menu in the navigation bar is the second way to the import, for a
+    /// hiker who decided from the row and not from the page.
     ///
-    /// The button is under the page, which is right for a hiker reading it and
-    /// wrong for one who decided from the row: the chart, the stats, a strip of
-    /// photographs and two trail sections stand between the top of the screen
-    /// and the only thing they came to do. The menu in the navigation bar is
-    /// the second way to the same tap.
-    ///
-    /// The lake rather than the ridge, so this covers an import with no
-    /// photographs behind it and the button's own scenario keeps the one with.
+    /// The lake, so this is an import with no photographs behind it.
     @MainActor
     func testImportingFromTheToolbarMenuAddsItToTheLibrary() {
         let app = launchCommunity(scenario: .seeded)
@@ -227,21 +175,14 @@ nonisolated final class CommunityUITests: XCTestCase {
             "importing from the menu should open the hike it just saved"
         )
 
-        // And it is in the library rather than merely on screen.
         popScreen(in: app)
         selectMyHikesTab(in: app)
         awaitHikeRow(titled: SeededHike.lakeTitle, in: app)
     }
 
-    /// A stranger's photograph, large.
-    ///
-    /// The strip is 96-point squares, which is enough to count photographs and
-    /// not enough to look at one — so the tiles open
-    /// ``CommunityPhotoViewer``, full screen as the hiker's own gallery is.
-    /// Driven all the way through paging and back out, because the part that
-    /// could break silently is the return: the pictures belong to the preview
-    /// underneath, and a gallery that did not leave it on the stack would have
-    /// its files collected out from under it.
+    /// A stranger's photograph opens full screen, and leaving it comes back to
+    /// the preview. Its files belong to the preview underneath, which has to
+    /// stay on the stack or they are collected out from under the gallery.
     @MainActor
     func testOpeningAPhotographFromThePreviewShowsItLarge() {
         let app = launchCommunity(scenario: .seeded)
@@ -271,13 +212,9 @@ nonisolated final class CommunityUITests: XCTestCase {
         )
     }
 
-    /// Item 6 of the release review, from the outside.
-    ///
-    /// Backing out of a preview and opening the same listing again used to
-    /// share one download directory between the two visits, so the first
-    /// visit's cleanup could delete the second visit's photographs. The
-    /// directory is per-visit now; what that has to look like from here is a
-    /// reopened preview with its pictures still on it.
+    /// A preview opened again after backing out has its pictures. Each visit
+    /// downloads into a directory of its own, so the first visit's cleanup
+    /// cannot delete the second's.
     @MainActor
     func testReopeningTheSamePreviewKeepsItsPhotographs() {
         let app = launchCommunity(scenario: .seeded)
@@ -295,10 +232,9 @@ nonisolated final class CommunityUITests: XCTestCase {
 
     // MARK: - Moderation
 
-    /// Guideline 1.2's two gestures, and the half that changes what the hiker
-    /// sees. Anna published two of the three seeded hikes, so blocking her has
-    /// to take two rows and leave one — a list that emptied would be
-    /// indistinguishable from a list that broke.
+    /// Anna published two of the three seeded hikes, so blocking her takes two
+    /// rows and leaves one: a list that emptied would look like a list that
+    /// broke.
     @MainActor
     func testBlockingAnAuthorHidesEveryHikeTheyPublished() {
         let app = launchCommunity(scenario: .seeded)
@@ -320,20 +256,10 @@ nonisolated final class CommunityUITests: XCTestCase {
 
     // MARK: - Publishing
 
-    /// The one place in this app a hiker can write about a walk.
-    ///
-    /// `Hike.trackDescription` had three sources before this and no screen
-    /// that could fill any of them — a GPX file's `<desc>`, a hike imported
-    /// from one, and a hike saved from somebody else's listing — so every walk
-    /// recorded on a phone reached a reviewer with "Nothing written." against
-    /// it. The fixture GPX carries no description, which is what makes this
-    /// assertion mean something: the box starts empty, and what comes back is
-    /// what was typed.
-    ///
-    /// Asserted across a close and a reopen rather than on the field itself,
-    /// because what is worth proving is that the notes reached the *hike*. A
-    /// value read straight back out of a text field would prove only that the
-    /// keyboard works.
+    /// The notes typed on the share form reach the hike. Asserted across a
+    /// close and a reopen, because a value read straight back out of the field
+    /// would prove only that the keyboard works. The fixture GPX has no
+    /// description, so the box starts empty.
     @MainActor
     func testNotesTypedOnTheShareSheetStayWithTheHike() {
         let app = launchCommunity(
@@ -351,8 +277,8 @@ nonisolated final class CommunityUITests: XCTestCase {
         )
         field.tap()
         field.typeText(notes)
-        // Cancelled rather than shared: the notes belong to the walk, so
-        // thinking better of publishing must not throw away what was written.
+        // Cancelled and not shared: the notes belong to the walk, whether or
+        // not it is published.
         app.buttons["community-send-dismiss"].tap()
 
         tapWhenReady(element("community-share-button", in: app))
@@ -368,13 +294,8 @@ nonisolated final class CommunityUITests: XCTestCase {
         )
     }
 
-    /// The state that used to be a dead end.
-    ///
-    /// A hike waiting for review was a disabled glyph with nothing to do,
-    /// while the privacy policy and the terms both promised the hiker could ask
-    /// for it back. Shares the hike first rather than seeding a
-    /// submitted one, because the share is what puts one in that state — and
-    /// this way the test asserts the transition and not a fixture.
+    /// A hike waiting for review can be asked for back. Shared first and not
+    /// seeded, because the share is what puts a hike in that state.
     @MainActor
     func testAWaitingHikeCanAskToBeWithdrawn() {
         let app = shareTheImportedHike(scenario: .seeded)
@@ -385,8 +306,8 @@ nonisolated final class CommunityUITests: XCTestCase {
                 .waitForExistence(timeout: UITestTimeout.existence),
             "a hike waiting for review should offer a way to ask for it back"
         )
-        // The record names are the whole point: they live on the `Hike` row
-        // and nowhere else, so this screen is the last place to read them.
+        // The record names are on the `Hike` row and nowhere else, so this
+        // screen is the last place to read them.
         tapWhenReady(element("community-withdrawal-send", in: app))
         let message = element("community-withdrawal-fallback-text", in: app)
         XCTAssertTrue(message.waitForExistence(timeout: UITestTimeout.existence))

@@ -2,14 +2,12 @@
 //  PhotoUITests+Deletion.swift
 //  OpenHikesUITests
 //
-//  The consent the gallery asks for before removing a photograph belongs to
-//  the hike, whose metadata syncs, rather than to the file on this phone. The
-//  distinction matters most when this phone has no file at all: its toolbar
-//  still permits deleting the photograph from the hike on every device.
+//  The gallery's question before it removes a photograph speaks of the hike,
+//  whose metadata syncs, and not of the file on this phone: a phone without the
+//  file can still delete the photograph on every device.
 //
-//  And a deletion the store refuses leaves the gallery on the photograph it
-//  was asked about, and says so, rather than moving on to its neighbor as
-//  though it had gone (#1719).
+//  A deletion the store refuses leaves the gallery on the photograph it was
+//  asked about, and says so.
 //
 
 import XCTest
@@ -25,8 +23,7 @@ extension PhotoUITests {
         assertPhotoDeletionDisclosure(omitsFiles: true)
     }
 
-    /// The save is refused by `--ui-test-refuse-photo-deletion`, because a
-    /// full disk is not something automation can ask for.
+    /// `--ui-test-refuse-photo-deletion` makes the store refuse the save.
     @MainActor
     func testARefusedPhotoDeletionStaysOnThePhoto() {
         let app = launchApp(

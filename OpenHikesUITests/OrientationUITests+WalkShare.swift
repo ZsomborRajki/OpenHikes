@@ -2,10 +2,7 @@
 //  OrientationUITests+WalkShare.swift
 //  OpenHikesUITests
 //
-//  A walk's share card through a turn of the phone: the card and the
-//  photograph chosen for it are still there after it, both ways round.
-//
-//  An `extension` for the reason `OrientationUITests+Gallery` is one.
+//  A walk's share card through a turn of the phone.
 //
 
 import XCTest
@@ -15,16 +12,13 @@ extension OrientationUITests {
     /// photograph that was chosen.
     ///
     /// The summary is drawn in the sheet in portrait and in the side panel in
-    /// landscape, so a turn replaces the view that presented the card. While
-    /// the card was that view's own state it closed with it, and the hiker
-    /// landed back on the summary without the photograph they had picked —
-    /// see #795.
+    /// landscape, so a turn replaces the view that presented the card.
     @MainActor
     func testWalkShareCardSurvivesRotation() {
         let app = startUpright { launchWalkShare() }
         openWalkShare(in: app)
-        // A different photograph from the one the card opens on, so that
-        // what survives the turn is the hiker's choice.
+        // Not the photograph the card opens on, so that what survives the turn
+        // is the hiker's choice.
         let photo = app.buttons["walk-share-photo-1"]
         photo.tap()
         XCTAssertTrue(waitUntilSelected(photo), "precondition: the card is on the second photograph")

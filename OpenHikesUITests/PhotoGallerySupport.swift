@@ -2,14 +2,13 @@
 //  PhotoGallerySupport.swift
 //  OpenHikesUITests
 //
-//  The gestures of the full-screen gallery, shared by every class that opens
-//  one: the hiker's own photographs, a shared hike's and Wikimedia Commons' are
-//  all the same screen. See `PhotoGallery.swift` in the app.
+//  The gestures of the full-screen gallery, which the hiker's own photographs,
+//  a shared hike's and Wikimedia Commons' all open in. See
+//  `PhotoGallery.swift`.
 //
-//  It lies over the app in a window of its own, so the sheet and its bar are
-//  still in the element tree underneath. That is why leaving it goes through
-//  its own *Back* here rather than through ``popScreen(in:)``, which takes the
-//  first bar it finds.
+//  It is in a window of its own, with the sheet and its bar still in the
+//  element tree underneath. So leaving it goes through its own *Back* and not
+//  ``popScreen(in:)``, which takes the first bar it finds.
 //
 
 import XCTest

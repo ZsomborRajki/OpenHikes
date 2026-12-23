@@ -2,15 +2,12 @@
 //  RecordingUITests+FollowTrails.swift
 //  OpenHikesUITests
 //
-//  *Follow Trails* in *Edit Route*, asked of the router the app ships: a
-//  walk recorded beside the bundled trail, a stretch of it picked out, and
-//  the stretch drawn along the trail.
+//  *Follow Trails* in *Edit Route*: a walk recorded beside the bundled trail,
+//  and a stretch of it drawn along the trail.
 //
-//  The other suites hold *Edit Route*'s steps against a router that answers
-//  what it is told to, or against none. This one is the only place the trail
-//  maker's own router is asked the editor's question, over the graph
-//  `--ui-test-trail-graph` bundles, so a change to either that broke the
-//  other would show here and nowhere else.
+//  The only place the trail maker's own router is asked the editor's question,
+//  over the graph `--ui-test-trail-graph` bundles: every other suite gives
+//  *Edit Route* a stub or no router.
 //
 
 import CoreLocation

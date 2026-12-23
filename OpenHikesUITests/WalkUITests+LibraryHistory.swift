@@ -2,11 +2,8 @@
 //  WalkUITests+LibraryHistory.swift
 //  OpenHikesUITests
 //
-//  The library's *History*: the button under the picker turns the list of
-//  hikes into the hiker's activities and back, and each row opens the screen
-//  the activity already has. See `MapSheetHistorySection.swift`.
-//
-//  An `extension`, for the reason every `Suite+Something.swift` is one.
+//  The library's *History*: the button under the picker turns the list of hikes
+//  into the hiker's activities and back. See `MapSheetHistorySection.swift`.
 //
 
 import XCTest
@@ -80,10 +77,8 @@ extension WalkUITests {
 }
 
 extension XCTestCase {
-    /// A row of the library's history, by something its spoken label says.
-    ///
-    /// ``LibraryHistoryRow`` is one combined element, as every composite row
-    /// is, so its title and its figures are one label.
+    /// A row of the library's history, by something its spoken label says:
+    /// ``LibraryHistoryRow`` is one combined element.
     @MainActor
     func historyRow(saying words: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)

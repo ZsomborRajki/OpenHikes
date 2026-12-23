@@ -2,32 +2,18 @@
 //  AccessibilityUITests+Share.swift
 //  OpenHikesUITests
 //
-//  The share screens that landed after #662 and that no sweep had seen
-//  (#794): a walk's share card, from the strip of its pictures to the bar a
-//  box's options are on, and the full-screen gallery on the community share
-//  form.
+//  A walk's summary and its share card, and the full-screen gallery on the
+//  community share form.
 //
-//  Each was already driven by a functional suite — `WalkUITests+Share`,
-//  `CommunityUITests+ShareForm` — which does not run in CI, so each had
-//  working automation and nothing that gates a merge. These open them the same
-//  way and sweep them.
-//
-//  What the sweep cannot see is whether a box can be *moved* without a finger:
-//  that is the named actions on the box, which `WalkShareStepTests` covers on
-//  the host, because no XCUI API lists or performs a custom action.
-//
-//  Not a second test class, for the reason `AccessibilityUITests+Presented`
-//  gives: these are `AccessibilityUITests` methods, they run in the
-//  `accessibility-ui-tests` job with the rest, and `--suite
-//  AccessibilityUITests` still selects them.
+//  A box on the card can be moved without a finger through its named actions,
+//  which no XCUI API lists or performs: those are `WalkShareStepTests`'.
 //
 
 import XCTest
 
 extension AccessibilityUITests {
-    /// A walk's summary: how much of the trail was hiked over the trail's
-    /// graph, the walk's figures, its day, its details and the hike's
-    /// photographs.
+    /// A walk's summary: how much of the trail was hiked, over its graph, the
+    /// walk's figures and the hike's photographs.
     @MainActor
     func testWalkSummaryPassesAccessibilityAudit() throws {
         let app = launchWalkShare()
@@ -45,9 +31,9 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// The card as a first one opens: its shape and its layout in the bar,
-    /// the figures selected with their options beside them, and the strip of
-    /// pictures under the card.
+    /// The card as a first one opens: its shape and its layout in the bar, the
+    /// figures selected with their options beside them, and the strip of
+    /// pictures under it.
     @MainActor
     func testWalkShareCardPassesAccessibilityAudit() throws {
         let app = launchWalkShare()
@@ -70,8 +56,8 @@ extension AccessibilityUITests {
     /// The card editor, once with each box's bar up and once with the stats
     /// box's *Figures* menu open over it.
     ///
-    /// The route box first, then the stats box: a tap selects whichever box it
-    /// lands on, so this order never has to put a bar away to change boxes.
+    /// The route box first: a tap selects whichever box it lands on, so this
+    /// order never has to put a bar away.
     @MainActor
     func testWalkShareEditorPassesAccessibilityAudit() throws {
         let app = launchWalkShare()
@@ -109,8 +95,7 @@ extension AccessibilityUITests {
     }
 
     /// *View Photos* on the community share form: a page per photograph, the
-    /// count in the title, the next and previous buttons, and the control that
-    /// leaves a picture out.
+    /// next and previous buttons, and the control that leaves a picture out.
     @MainActor
     func testCommunityShareGalleryPassesAccessibilityAudit() throws {
         let app = launchCommunity(

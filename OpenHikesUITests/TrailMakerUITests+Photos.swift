@@ -2,19 +2,13 @@
 //  TrailMakerUITests+Photos.swift
 //  OpenHikesUITests
 //
-//  The Wikimedia Commons photographs *Search this area* finds in the maker:
-//  the thumbnails on the map, the card one opens, and *Add Stop* there.
+//  The Wikimedia Commons photographs *Search this area* finds in the maker: a
+//  thumbnail a finger can reach over the map sheet, the card it opens, and *Add
+//  Stop* there. And a saved trail's photographs that could not be copied,
+//  retried and skipped.
 //
-//  `--ui-test-trail-points=seeded` is what gives the maker a place source and
-//  a photo source that reach no network — see `SeededCommonsPhotoSource`,
-//  which stands three photographs around the middle of whatever area is
-//  searched. What is asserted here is what only a simulator knows: that a
-//  thumbnail is a pin a finger can reach over the map sheet, that it opens
-//  the card with the picture and its credit, and that the card's *Add Stop*
-//  puts a point down. What a search finds, what the chip does and what a save
-//  keeps are `TrailDraftPhotosTests` and `TrailDraftPhotoControllerTests`.
-//  The refused-copy scenario also drives Try Again and Skip from the saved
-//  hike, through the map sheet's real alert presenter.
+//  `--ui-test-trail-points=seeded` gives the maker a place source and a photo
+//  source that reach no network: see `SeededCommonsPhotoSource`.
 //
 
 import XCTest
@@ -26,8 +20,8 @@ extension TrailMakerUITests {
 
     @MainActor
     func testAPhotoFromSearchThisAreaBecomesAStop() {
-        // A hike imported first, so the map opens framed on a few kilometres
-        // of trail rather than a country — the pill asks nothing past ten.
+        // A hike imported first, so the map opens framed on a few kilometres of
+        // trail: the pill asks nothing past ten.
         let app = launchApp(
             arguments: [
                 "--ui-test-trail-points=seeded",
@@ -111,8 +105,8 @@ extension TrailMakerUITests {
             pill.waitForExistence(timeout: UITestTimeout.navigation),
             "the maker should offer Search this area with a place source"
         )
-        // Zoomed in further only if the framing left the map too wide, with
-        // MapKit's own double tap, which zooms and does not turn the map.
+        // Zoomed in only if the framing left the map too wide, with MapKit's
+        // own double tap, which does not turn the map.
         for _ in 0..<Self.photoSearchZoomSteps where !waitUntil(timeout: UITestTimeout.brief, { pill.isEnabled }) {
             map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).doubleTap()
         }
@@ -137,13 +131,10 @@ extension TrailMakerUITests {
     /// The seeded photograph a finger reaches: the one furthest from every
     /// place pin.
     ///
-    /// The tap that finds the photographs also puts the area's places on the
-    /// drawing, and a place pin stands in front of a photograph, so MapKit
-    /// gives a tap on a photograph beside one to the place. The stand-in
-    /// stands its photographs around the middle of the map on screen, which
-    /// is where the camera framed the imported trail and so where its places
-    /// are. Which photograph stands clear of them depends on that framing,
-    /// which nothing here should pin.
+    /// The search puts the area's places on the drawing too, and MapKit gives a
+    /// tap on a photograph beside a place pin to the place. Which photograph
+    /// stands clear of them depends on how the camera framed the imported
+    /// trail.
     @MainActor
     private func reachablePhoto(in app: XCUIApplication) -> XCUIElement {
         let places = app.descendants(matching: .any)

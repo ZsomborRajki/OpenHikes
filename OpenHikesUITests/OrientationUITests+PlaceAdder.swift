@@ -2,10 +2,7 @@
 //  OrientationUITests+PlaceAdder.swift
 //  OpenHikesUITests
 //
-//  *Add Place*'s form through a turn of the phone: what was typed into it is
-//  still there after it, both ways round.
-//
-//  An `extension` for the reason `OrientationUITests+Gallery` is one.
+//  *Add Place*'s form through a turn of the phone.
 //
 
 import XCTest
@@ -16,12 +13,8 @@ extension OrientationUITests {
     /// Turning the phone with *Add Place*'s form up leaves the form as it was.
     ///
     /// The form is drawn in the sheet in portrait and in the side panel in
-    /// landscape, so a turn replaces it. While what it held was its own
-    /// state, the form came back new: named after its kind again, the
-    /// photographs it was holding gone, and a camera it had open closed. The
-    /// Simulator has no camera, so this follows the name, which is held
-    /// beside the rest; `HikePlaceAdderSessionTests` follows a picture
-    /// through the turn.
+    /// landscape, so a turn replaces it. This follows the name; the Simulator
+    /// has no camera, so `HikePlaceAdderSessionTests` follows a picture.
     @MainActor
     func testPlaceAdderKeepsWhatWasTypedThroughRotation() {
         let app = launchUpright(arguments: ["--ui-test-import-gpx=\(PlaceFixture.gpxName)"])

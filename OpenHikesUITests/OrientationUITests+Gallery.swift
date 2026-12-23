@@ -2,29 +2,23 @@
 //  OrientationUITests+Gallery.swift
 //  OpenHikesUITests
 //
-//  The hiker's own gallery in landscape: where its pages come to rest, and
-//  that *Show on map* leaves the map in view beside the panel.
-//
-//  Split out of `OrientationUITests` as an `extension`, which keeps these
-//  methods members of the class, so `--suite OrientationUITests` still selects
-//  them, rather than a second class `single_test_class` forbids.
+//  The hiker's own gallery in landscape: where its pages come to rest, and that
+//  *Show on Map* leaves the map in view beside the panel.
 //
 
 import XCTest
 
 extension OrientationUITests {
-    /// How far a settled page's middle may sit from the window's. Rounding,
-    /// not drift: the drift this guards against was 31 points a page.
+    /// How far a settled page's middle may sit from the window's: rounding.
     private static let centeringTolerance: CGFloat = 2
 
     /// Every page of a landscape gallery comes to rest in the middle of the
-    /// window, not only the first and the last.
+    /// window.
     ///
     /// In landscape the pager spans the window with the safe-area insets as
-    /// content insets, and `.paging` stepped by a size of its own reckoning
-    /// rather than the pages' width — 31 points further left on every swipe,
-    /// until the clamp at the end put the last page back. So the page asserted
-    /// is a middle one, two swipes in, where the drift had reached 62 points.
+    /// content insets, where a paging that steps by anything but the pages'
+    /// width drifts further with every swipe. The clamp at the end puts the
+    /// last page back, so the page asserted is a middle one.
     @MainActor
     func testLandscapeGalleryPagesStayCentered() {
         let app = launchUpright(arguments: [
@@ -41,9 +35,7 @@ extension OrientationUITests {
             pager.swipeLeft()
             XCTAssertTrue(app.navigationBars["\(page) of 4"].waitForExistence(timeout: UITestTimeout.navigation))
         }
-        // The picture on screen is the one the window's middle falls in, and
-        // its middle has to be the window's — to the point, give or take
-        // rounding, once the swipe has settled.
+        // The picture on screen is the one the window's middle falls in.
         let pictures = pager.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Photo taken"))
         XCTAssertTrue(

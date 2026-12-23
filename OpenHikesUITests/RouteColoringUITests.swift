@@ -2,18 +2,14 @@
 //  RouteColoringUITests.swift
 //  OpenHikesUITests
 //
-//  The *Color By* control on Route Style: three segments, one selected, the
-//  key under it relabelled for the mode, and the choice still there when the
-//  screen is pushed again. Where the colours come from is `RouteShadingTests`'
-//  and `RouteSteepnessTests`'; this is the part a hiker touches.
+//  The *Color By* control on Route Style: its segments, the key under it, and
+//  the choice still there when the screen is pushed again.
 //
 
 import XCTest
 
 nonisolated final class RouteColoringUITests: XCTestCase {
-    /// Within one launch, for the reason `testSettingsTogglesHoldTheirValue`
-    /// gives: UI-testing defaults are wiped at startup, so what is the app's
-    /// to get right is the screen rebuilt from the stored choice.
+    /// Within one launch, because UI-testing defaults are wiped at startup.
     @MainActor
     func testPicksARouteColoring() {
         let app = launchApp(

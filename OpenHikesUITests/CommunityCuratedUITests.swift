@@ -2,41 +2,13 @@
 //  CommunityCuratedUITests.swift
 //  OpenHikesUITests
 //
-//  The lists that hold OpenStreetMap routes: beside hikes people published,
-//  and on their own.
+//  The lists that hold OpenStreetMap routes: beside hikes people published, and
+//  on their own.
 //
-//  ``SeededCuratedTrailSource`` and `--ui-test-community=curated` were built
-//  with this class's argument written into them and no class to make it:
-//  everything the two row kinds differ in is invisible unless both are on
-//  screen at once. A run against `.seeded` sees a list where every row has an
-//  author, every menu has three items in it and nothing on the page mentions
-//  OpenStreetMap — so it can pass in full while the curated half is broken in
-//  any way at all.
-//
-//  What is faked is only the network. These rows go through the real
-//  ``CuratedTrailFacts`` parser, the real
-//  ``CommunityListing/init(curated:editedAt:)``, the real
-//  ``MergedCommunityTransport`` merge and limit split, and the real preview —
-//  so a case that opens one is testing the app.
-//
-//  Four things are asserted, and they are the ones nothing else can reach:
-//
-//  - **Both halves in one list**, which is what the merge is for. A published
-//    hike never loses its place to a curated one, so the three seeded hikes
-//    have to still be there beside the two routes.
-//  - **The row says which kind it is in words.** The glyph differs too — a
-//    signpost rather than a walker — but it is `accessibilityHidden` like
-//    every other decoration in that row, so what a screen reader gets is the
-//    subtitle, and the subtitle is what this reads.
-//  - **The ODbL credit is conditional**, which is what makes it a credit
-//    rather than boilerplate. Both directions, because either alone would pass
-//    against a footer that was always there or never.
-//  - **Report and Block are absent rather than disabled.** That is the whole
-//    of the Guideline 1.2 argument: an OSM relation is not user-generated
-//    content, there is nobody to block, and the old fallback title read *Block
-//    This Hiker* about nobody. A published hike opened in the same launch
-//    still has both, which is what makes the absence a statement about the
-//    source rather than about a gesture that missed.
+//  Several cases assert both directions, or on both kinds of row in one launch,
+//  because half of what they check is an absence: a credit, a menu or a
+//  subtitle that was always there, or never, would pass a test of one kind
+//  alone.
 //
 
 import XCTest
@@ -44,13 +16,9 @@ import XCTest
 nonisolated final class CommunityCuratedUITests: XCTestCase {
     // MARK: - One list, two sources
 
-    /// The published hikes and the OpenStreetMap routes are in the same list,
-    /// and the published ones did not lose their place.
-    ///
-    /// The limit is spent on CloudKit first — see ``MergedCommunityTransport``
-    /// — so a merge that let the curated half answer *instead of* the
-    /// published one rather than beside it fails here rather than somewhere
-    /// downstream.
+    /// The published hikes and the OpenStreetMap routes are in the same list.
+    /// The limit is spent on the published ones first, so none of them loses
+    /// its place: see ``MergedCommunityTransport``.
     @MainActor
     func testTheListHoldsBothKindsAtOnce() {
         let app = launchCommunity(scenario: .curated)
@@ -65,13 +33,9 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         }
     }
 
-    /// The credit ODbL requires is under the list, and only because a curated
-    /// row is in it.
-    ///
-    /// Two launches in one case, the way ``CommunityReviewUITests`` compares a
-    /// reviewer's list against an ordinary one: the assertion is about the
-    /// *difference* between two databases behind one screen, and there is no
-    /// gesture that changes which one a launch got.
+    /// The credit ODbL requires is under the list only when a curated row is in
+    /// it. Two launches, because no gesture changes which database a launch
+    /// got.
     @MainActor
     func testTheListCreditsOpenStreetMapOnlyWhenItIsShowingIt() {
         let curated = launchCommunity(scenario: .curated)
@@ -141,8 +105,8 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         let loop = communityRow(titled: SeededCuratedTrail.loopTitle, in: app)
         XCTAssertTrue(awaitCommunityAnswer(loop, in: app), "the first search should answer")
 
-        // Asked again until it has failed: the first tap can land while the
-        // first search is still on its way, and is refused.
+        // Asked again until it has failed: a tap that lands while the first
+        // search is still on its way is refused.
         let pill = element("community-search-this-area", in: app)
         let failure = element("community-refresh-failure", in: app)
         XCTAssertTrue(
@@ -165,11 +129,8 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
 
     // MARK: - What the row says
 
-    /// A curated row spends its subtitle on the two facts a hiker decides on,
-    /// and a published row still spends its on the person who walked it.
-    ///
-    /// Both directions in one launch, because either alone would pass against
-    /// a row that drew every part for every listing.
+    /// A curated row spends its subtitle on its shape and its waymark, and a
+    /// published one on who walked it.
     @MainActor
     func testACuratedRowSaysWhatTheSignpostSays() {
         let app = launchCommunity(scenario: .curated)
@@ -208,17 +169,8 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
     // MARK: - The profile OpenStreetMap cannot supply
 
     /// A curated route draws an elevation chart, and credits whoever the
-    /// heights came from.
-    ///
-    /// OpenStreetMap carries no `ele` on a hiking relation — zero of 1,725
-    /// nodes, measured — so until the heights were fetched this screen drew no
-    /// chart at all, which is the whole of #428. The seeded source answers the
-    /// way the real one does, through the real
-    /// ``CuratedElevationSourcing/filled(_:)`` and the real `RouteProfile`, so
-    /// what this proves is the wiring rather than the fixture.
-    ///
-    /// The credit is asserted beside it because it is owed *by* the chart: a
-    /// profile drawn with no sentence under it is a vendor used and not named.
+    /// heights came from: OpenStreetMap has none on a hiking relation. The
+    /// credit is owed by the chart, so the two are asserted together.
     @MainActor
     func testACuratedRouteDrawsAProfileAndSaysWhereItCameFrom() {
         let app = launchCommunity(scenario: .curated)
@@ -237,8 +189,7 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         )
     }
 
-    /// And a published hike's chart carries no such line: those heights came
-    /// from the hiker who walked it.
+    /// Those heights came from the hiker who walked it.
     @MainActor
     func testAPublishedHikeCreditsNobodyForItsHeights() {
         let app = launchCommunity(scenario: .curated)
@@ -257,13 +208,11 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
 
     // MARK: - What the screen offers, and what it does not
 
-    /// Opening a curated route says where the data came from, with a link, and
-    /// offers nothing to report or block.
+    /// A curated route says where the data came from, with a link, and has
+    /// nobody to report or block.
     ///
-    /// The `+` is asserted *first* and is doing real work: it is what proves
-    /// the toolbar has drawn, so the absence of the menu after it is about the
-    /// listing rather than about a bar still loading. The menu held the import
-    /// alone on a curated route, so there the import is the button itself.
+    /// The `+` is asserted first, because it shows that the toolbar has drawn:
+    /// only then is the menu's absence about the route.
     @MainActor
     func testACuratedRouteHasNobodyToReportOrBlock() {
         let app = launchCommunity(scenario: .curated)
@@ -298,8 +247,8 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         )
     }
 
-    /// The `+` is the import, and not merely a glyph: tapping it saves the
-    /// route and opens the hike it saved, as the button under the page does.
+    /// Tapping the `+` saves the route and opens the hike it saved, as the
+    /// button under the page does.
     @MainActor
     func testACuratedRouteIsAddedFromTheToolbarButton() {
         let app = launchCommunity(scenario: .curated)
@@ -315,9 +264,7 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         )
     }
 
-    /// A published hike keeps the menu, with both, which is what makes the
-    /// absences above a statement about the source rather than about the
-    /// toolbar.
+    /// A published hike keeps the menu, with both.
     @MainActor
     func testAPublishedHikeStillOffersReportAndBlock() {
         let app = launchCommunity(scenario: .curated)
@@ -353,13 +300,9 @@ private extension CommunityCuratedUITests {
 
     /// Whether `identifier` is anywhere on the screen, scrolling to look.
     ///
-    /// `exists` rather than ``XCTestCase/isReachable(_:in:)``, and the
-    /// difference matters here: both things this is asked about are section
-    /// *containers* — a `VStack` carrying an identifier, with the words inside
-    /// it — and what the case is about is whether the section is on the page
-    /// at all, not whether a container is hittable. The scroll is still
-    /// needed, because a section below the fold of a `List` or a `ScrollView`
-    /// may not be in the element tree until something has scrolled to it.
+    /// `exists` and not ``XCTestCase/isReachable(_:in:)``: what this is asked
+    /// about are section containers, and the question is whether the section is
+    /// on the page at all.
     @MainActor
     func isOnScreen(_ identifier: String, in app: XCUIApplication) -> Bool {
         let target = element(identifier, in: app)

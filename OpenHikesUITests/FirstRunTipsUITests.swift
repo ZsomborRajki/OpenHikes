@@ -2,21 +2,16 @@
 //  FirstRunTipsUITests.swift
 //  OpenHikesUITests
 //
-//  The first-run tips, in the order a first launch meets them: the two
-//  buttons on the map, the *Community* tab and its pill, then the recording
-//  screen's two places buttons — and the owner's rule for an existing hiker,
-//  who is never told how to make a hike, beside the new hiker whose first
-//  hike, recorded from the tip, leaves the maker's tip its turn.
+//  The first-run tips, in the order a first launch meets them, and the rule for
+//  a hiker who already has hikes: they are never told how to make one.
 //
-//  `--ui-test-tips` is what turns them on. Every other launch under automation
-//  has no tips at all — see `TipLaunch` — so this is the one class that ever
-//  sees one, and each of its launches starts from an empty tip store.
+//  `--ui-test-tips` turns the tips on, and each launch starts from an empty tip
+//  store: see `TipLaunch`.
 //
-//  The tips about the map's own buttons are cards on the map, read the way
-//  VoiceOver reads them: one element, labelled with the tip's title — see
-//  `MapTipCardView`, and the measurement there of why a bare TipKit card on
-//  the map was nowhere in the tree. The others are TipKit's own views, found
-//  by their titles.
+//  The tips about the map's own buttons are cards on the map, found as
+//  VoiceOver finds them: one element labelled with the tip's title
+//  (`MapTipCardView`). The others are TipKit's own views, found by their
+//  titles.
 //
 
 import XCTest
@@ -29,8 +24,8 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
     private static let saveTimeout: TimeInterval = 20
 
     /// One at a time, each waiting for the one before it: the two about the
-    /// map's buttons over the pill, the *Community* tab's under the picker,
-    /// and its pill's once the tab has answered.
+    /// map's buttons, the *Community* tab's under the picker, and its pill's
+    /// once the tab has answered.
     @MainActor
     func testTheMainScreenTipsComeOneAtATime() {
         let app = launchCommunity(scenario: .curated, extraArguments: ["--ui-test-tips"])
@@ -69,9 +64,8 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
         )
     }
 
-    /// The owner's rule: the two tips about making a hike are for a library
-    /// with nothing in it. The *Community* tab's is for anybody who has not
-    /// used the tab yet, existing hikers included.
+    /// The two tips about making a hike are for a library with nothing in it.
+    /// The *Community* tab's is for anybody who has not used the tab yet.
     @MainActor
     func testAHikerWithHikesIsNotToldHowToMakeOne() {
         let app = launchCommunity(
@@ -89,15 +83,10 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
         XCTAssertFalse(mapTip("Make a Trail", in: app).exists, "nor the maker's")
     }
 
-    /// The hike *Record a Hike* asks for is a new hiker's first, not the
-    /// evidence of an existing one, so once it is saved the maker's button
-    /// still gets its tip. The recording's draft row, inserted the moment it
-    /// started, once retired *Make a Trail* before it was ever drawn — see
+    /// The hike *Record a Hike* asks for is a new hiker's first, so the maker's
+    /// button still gets its tip once it is saved. The recording's draft row,
+    /// inserted as it starts, must not retire that tip: see
     /// `CreationTipsAudience`.
-    ///
-    /// Named to run after the two *Community* scenarios, as the other
-    /// recording one is: a recording scenario resets the location permission,
-    /// which those still depend on (#1041).
     @MainActor
     func testTheRecordTipLeavesMakeATrailItsTurn() {
         let app = launchWithLocation(at: UITestFixture.reviewableTrace[0], arguments: ["--ui-test-tips"])
@@ -116,10 +105,9 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
         XCTAssertFalse(record.exists, "the record button's tip was used")
     }
 
-    /// *Add Place* first, on the recording screen once the walk has a fix to
-    /// put a place at, then *Places Nearby* at the head of the sheet the
-    /// camera pill's *Add Place* opens — and a closed tip stays closed when
-    /// the screen comes back.
+    /// *Add Place* first, once the walk has a fix to put a place at, then
+    /// *Places Nearby* at the head of the sheet it opens. A closed tip stays
+    /// closed when the screen comes back.
     @MainActor
     func testTheRecordingTipsComeOneAtATime() {
         let app = launchWithLocation(arguments: ["--ui-test-tips", "--ui-test-trail-points=seeded"])
@@ -160,8 +148,8 @@ private extension FirstRunTipsUITests {
     }
 
     /// Waits for a tip, and leaves a picture behind if it never comes: a tip
-    /// drawn but missing from the accessibility tree fails exactly like one
-    /// that was never drawn, and only the picture tells them apart.
+    /// that is drawn and missing from the accessibility tree fails exactly like
+    /// one that was never drawn.
     @MainActor
     func awaitTip(
         _ tip: XCUIElement,
@@ -176,11 +164,9 @@ private extension FirstRunTipsUITests {
         XCTFail(message, file: file, line: line)
     }
 
-    /// Closes a card on the map with TipKit's ✕, by where it is drawn.
-    ///
-    /// By position because the ✕ is inside the view MapKit leaves out of the
-    /// tree, and the card's own *Close* is an accessibility action, which
-    /// VoiceOver performs and automation cannot.
+    /// Closes a card on the map with TipKit's ✕, by where it is drawn: the ✕ is
+    /// inside the view MapKit leaves out of the tree, and the card's own
+    /// *Close* is an accessibility action, which automation cannot perform.
     @MainActor
     func closeMapTip(_ card: XCUIElement) {
         card.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0))

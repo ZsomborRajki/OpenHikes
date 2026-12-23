@@ -3,12 +3,11 @@
 //  OpenHikesUITests
 //
 //  *Places Around Trail*: what OpenStreetMap has on and near a saved hike,
-//  on the map and in a list, added one at a time — and a place of the hiker's
-//  own anywhere a press on the map lands.
+//  added one at a time, and a place of the hiker's own where a press on the map
+//  lands.
 //
-//  Against ``SeededTrailPointSource``: three places on the fixture's line and
-//  a summit about 420 m off it, so both sections of the list and a pale pin
-//  that is not on the trail are on screen.
+//  Against ``SeededTrailPointSource``: three places on the fixture's line and a
+//  summit about 420 m off it, so both sections of the list are on screen.
 //
 
 import XCTest
@@ -21,8 +20,8 @@ extension PlaceUITests {
     private static let textLicense = "CC BY-SA 4.0"
     /// The least height a row of a place card has: `StatCardMetrics`'.
     private static let rowMinimumHeight: CGFloat = 44
-    /// Where the press lands: high on the map, clear of the sheet at its
-    /// middle detent and of the pill in the strip at the top.
+    /// High on the map, clear of the sheet at its middle detent and of the pill
+    /// at the top.
     private static let pressFraction = 0.3
     private static let pressSpot = CGVector(dx: pressFraction, dy: pressFraction)
 
@@ -60,9 +59,9 @@ extension PlaceUITests {
         XCTAssertFalse(element("places-around-searching", in: app).exists, "narrowing asks nothing")
     }
 
-    /// With every kind off there is nothing to ask for, so the screen says
-    /// what it is waiting for rather than that it is looking — opened that
-    /// way too, because the kinds are kept.
+    /// With every kind off there is nothing to ask for, so the screen says what
+    /// it is waiting for and not that it is looking. Opened that way too,
+    /// because the kinds are kept.
     @MainActor
     func testPlacesAroundAsksForAKindWhenEveryKindIsOff() {
         let app = launchPlacesAround()
@@ -111,8 +110,8 @@ extension PlaceUITests {
     }
 
     /// The summit is the one seeded place OpenStreetMap links to Wikidata, so
-    /// its card opens with what Wikipedia says about it — the words, the
-    /// photograph with its credit, and the ways to the article and the licence.
+    /// its card opens with Wikipedia's words, the photograph with its credit,
+    /// and the ways to the article and the licence.
     @MainActor
     func testAPlaceCardOpensWithWhatWikipediaSays() {
         let app = launchPlacesAround()
@@ -138,8 +137,8 @@ extension PlaceUITests {
         scrollIntoView(license, in: app)
         XCTAssertEqual(license.label, "Text License", "and the licence of the words, as one row")
         XCTAssertEqual(license.value as? String, Self.textLicense)
-        // The row's height is the link's, as a row's is everywhere on the
-        // card — one line of text would be a target too small to touch.
+        // The row's height is the link's: one line of text would be a target
+        // too small to touch.
         XCTAssertGreaterThanOrEqual(license.frame.height, Self.rowMinimumHeight)
     }
 
@@ -158,12 +157,11 @@ extension PlaceUITests {
         XCTAssertFalse(element("hike-place-screen", in: app).exists, "not the place's pushed screen")
     }
 
-    /// A pale pin opens its card, and brings the sheet to its middle with it,
-    /// as a row and the hike's own pins do: the card is about a spot on the
-    /// map, and a sheet the hiker had pulled down is put where the map frames.
+    /// A pale pin opens its card and brings the sheet to its middle, as a row
+    /// does, because that is where the map frames.
     ///
-    /// The sheet is read once the card has closed, because while it is up the
-    /// card is the only sheet XCUITest can see.
+    /// The sheet is read once the card has closed: while it is up, the card is
+    /// the only sheet XCUITest can see.
     @MainActor
     func testAPalePinOpensItsCardWithTheSheetAtItsMiddle() {
         let app = launchPlacesAround()
@@ -194,7 +192,7 @@ extension PlaceUITests {
         let app = launchPlacesAround()
         XCTAssertTrue(element("places-around-screen", in: app).waitForExistence(timeout: UITestTimeout.navigation))
 
-        // The maker's own press, held past the map's half second.
+        // Held past the map's half second.
         dropPin(at: Self.pressSpot, on: element("trail-map", in: app))
 
         XCTAssertTrue(

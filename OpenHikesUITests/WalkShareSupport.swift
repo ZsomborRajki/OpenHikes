@@ -4,10 +4,6 @@
 //
 //  The way onto a walk's share card, for the suites that go there.
 //
-//  Its own file for the reason `PlaceSupport.swift` is one: ``WalkUITests``
-//  is what drags the boxes about, and ``AccessibilityUITests`` needs only the
-//  way in.
-//
 
 import XCTest
 
@@ -40,9 +36,8 @@ extension XCTestCase {
     }
 
     /// From the hike's walk history to *Share* on the walk's summary, which
-    /// opens the card on the first of the hike's photographs, with the rest
-    /// in the strip beside it. Returns the stats box, which is there once the
-    /// card is.
+    /// opens the card on the first of the hike's photographs. Returns the stats
+    /// box, which is there once the card is.
     @MainActor
     @discardableResult func openWalkShare(in app: XCUIApplication) -> XCUIElement {
         openWalkSummary(in: app).tap()

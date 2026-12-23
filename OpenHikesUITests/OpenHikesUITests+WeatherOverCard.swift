@@ -2,10 +2,9 @@
 //  OpenHikesUITests+WeatherOverCard.swift
 //  OpenHikesUITests
 //
-//  The weather badge stays live beside a place card, and the map sheet is
-//  already presenting the card. The forecast asked for from under it waited,
-//  and came up only once the card was closed, over a map the hiker had moved
-//  on from (#1403). Which view presents is resolved only by a running app.
+//  The weather badge stays live beside a place card, which the map sheet is
+//  already presenting. A forecast that the card does not present waits, and
+//  comes up only once the card is closed.
 //
 
 import XCTest
@@ -28,8 +27,8 @@ extension OpenHikesUITests {
 
         app.buttons["places-around-card-close"].tap()
         XCTAssertTrue(waitUntil { !card.exists })
-        // A sheet that had queued behind the card comes up only once the
-        // card has finished going, so this waits out that much.
+        // A sheet queued behind the card comes up once the card has finished
+        // going, so this waits out that much.
         XCTAssertFalse(
             conditions.waitForExistence(timeout: UITestTimeout.brief),
             "closing the card should bring nothing back"

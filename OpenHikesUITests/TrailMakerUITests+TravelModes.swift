@@ -1,9 +1,9 @@
 import XCTest
 
 extension TrailMakerUITests {
-    /// A segment of the system's segmented control, found by the word it is
-    /// spoken by. Its content's own identifiers are not guaranteed to reach
-    /// the automation through the control, the way a `Menu`'s entries do not.
+    /// A segment of the system's segmented control, by the word it is spoken
+    /// by: its content's own identifiers may not reach the automation through
+    /// the control.
     private func travelMode(_ label: String, in app: XCUIApplication) -> XCUIElement {
         app.segmentedControls["trail-draft-mode"].buttons[label]
     }

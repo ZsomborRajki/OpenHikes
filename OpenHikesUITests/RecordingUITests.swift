@@ -6,21 +6,16 @@
 //  discarding, retrying a refused save, and deciding afterwards, in *Edit
 //  Route*, which line the hike keeps.
 //
-//  Split from ``OpenHikesUITests`` because every test here spoofs Core
-//  Location and walks a trace in real time — they are the slow, timing-shaped
-//  half of the bundle, and keeping them together makes them runnable on their
-//  own through `Scripts/run-ui-tests.sh --suite RecordingUITests --all`.
+//  Every test here walks a trace in real time, which makes this the slow part
+//  of the bundle.
 //
 
 import XCTest
 
 nonisolated final class RecordingUITests: XCTestCase {
-    /// Pausing stops the recording without ending it, and resuming picks it
-    /// back up — a distinction the phase label is the only report of.
-    ///
-    /// No discard button in either phase is part of the same assertion: a
-    /// recording is thrown away only as an answer to Stop's question, which is
-    /// what stops a walk being lost to a mis-tap mid-stride.
+    /// The phase label is the only report of a pause. There is no discard
+    /// button in either phase, because a recording is thrown away only as an
+    /// answer to Stop's question: a mis-tap cannot lose a walk.
     @MainActor
     func testPausingAndResumingARecording() {
         let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
@@ -28,7 +23,7 @@ nonisolated final class RecordingUITests: XCTestCase {
 
         // A fix taken after Start: the one set before launch is refused as
         // older than the recording, and resuming a recording that never had a
-        // point goes back to finding GPS rather than to "Recording".
+        // point goes back to finding GPS.
         walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
         let phase = element("recording-phase", in: app)
         XCTAssertTrue(
@@ -50,25 +45,17 @@ nonisolated final class RecordingUITests: XCTestCase {
         expectLabel(phase, contains: "Recording")
     }
 
-    /// Discarding leaves nothing behind: not a hike, not the draft row the
-    /// recorder inserts the moment a recording starts, and not a change to
-    /// the sheet's chrome.
+    /// Discarding leaves no hike, no draft row and no change to the sheet's
+    /// chrome.
     ///
-    /// That draft is a real persisted `Hike` with `isRecording` set, so the
-    /// claim to make is that the list is empty. That no hike was saved would
-    /// still be true of a discard that forgot the draft.
+    /// The draft is a persisted `Hike` with `isRecording` set, so the list has
+    /// to be empty: that no hike was saved would be true of a discard that
+    /// forgot the draft.
     ///
-    /// The recording screen has a navigation bar and the sheet's own root has
-    /// none, so popping one takes the bar with it. When the bar stays behind
-    /// it is empty, 54 points tall, and directly above the search field — a
-    /// gap that looks like padding nobody wrote, and that goes away again the
-    /// moment any other screen is pushed and popped.
-    ///
-    /// Measured as the search field's offset from the top of the sheet rather
-    /// than its position on screen, because the detent is not the subject: a
-    /// sheet resting somewhere else moves the field without anything being
-    /// wrong. The bar count is the same claim stated the other way round, and
-    /// is what says *why* when the offset is out.
+    /// The recording screen has a navigation bar and the sheet's root has none.
+    /// A bar that stayed behind would be an empty gap above the search field,
+    /// so the field is measured from the top of the sheet and not on the
+    /// screen, where a different detent would move it.
     @MainActor
     func testDiscardingARecordingLeavesTheSheetChromeWhereItWas() {
         let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
@@ -106,10 +93,8 @@ nonisolated final class RecordingUITests: XCTestCase {
     }
 
     /// The full recording round trip: walk a trace the matcher snaps onto a
-    /// bundled trail, stop, and land on the saved hike — then decide in *Edit
-    /// Route*, from the notice the hike carries, which line it keeps.
-    ///
-    /// The recording used to stop in a review before it was a hike at all.
+    /// bundled trail, stop, land on the saved hike, and decide in *Edit Route*,
+    /// from the notice the hike carries, which line it keeps.
     @MainActor
     func testASnappedRecordingIsSavedThenCheckedInEditRoute() {
         let app = launchWithLocation(
@@ -159,8 +144,8 @@ nonisolated final class RecordingUITests: XCTestCase {
         expectTheAnswerWasKept(in: app)
     }
 
-    /// Back on the hike after a saved answer: the notice is gone, and *Edit
-    /// Route* opens on the answer with the saved line kept to go back to.
+    /// The notice is gone, and *Edit Route* opens on the answer with the saved
+    /// line kept to go back to.
     @MainActor
     private func expectTheAnswerWasKept(in app: XCUIApplication) {
         XCTAssertTrue(
@@ -178,8 +163,8 @@ nonisolated final class RecordingUITests: XCTestCase {
         )
     }
 
-    /// A walk that crosses two trails is saved with a section for each, and
-    /// *Looks Good* answers for both without changing the line.
+    /// A walk that crosses two trails has a section for each, and *Looks Good*
+    /// answers for both without changing the line.
     @MainActor
     func testATwoTrailWalkKeepsBothSectionsUntilItLooksGood() {
         let app = launchWithLocation(
@@ -217,12 +202,8 @@ nonisolated final class RecordingUITests: XCTestCase {
         )
     }
 
-    /// The retry branch of the recording screen, which no sequence of taps can
-    /// reach on its own: it needs the store to refuse a write.
-    ///
-    /// `--ui-test-fail-first-save` refuses exactly one — the save that ends a
-    /// recording — so everything after the refusal is the shipping state
-    /// machine, and the retry has something to succeed at.
+    /// `--ui-test-fail-first-save` refuses exactly one write, the save that
+    /// ends a recording, so the retry has something to succeed at.
     @MainActor
     func testRetryingASaveThatFailedOnce() {
         let app = launchWithLocation(
@@ -248,22 +229,21 @@ nonisolated final class RecordingUITests: XCTestCase {
         )
     }
 
-    /// Reading the saved line and its trace back, and measuring them, is
-    /// real work on a cold simulator.
+    /// Reading the saved line and its trace back is slow on a cold simulator.
     private static let matchTimeout: TimeInterval = 30
-    /// Matching a trace against the bundled graph is real work on a cold
-    /// simulator, and saving writes the route plus its widget payload.
+    /// Matching a trace is slow on a cold simulator, and saving writes the
+    /// route and its widget payload.
     private static let saveTimeout: TimeInterval = 20
     private static let checkedHikeName = "Checked Route"
 }
 
-// The two discard tests' steps, apart from the class's body for its length.
+// The two discard tests' steps.
 extension RecordingUITests {
     /// How many of the fixture trail's points make a line worth asking about.
     private static let discardedLineLength = 3
 
-    /// Walks a short line and pauses it: a recording Stop asks about before
-    /// it goes, rather than one it ends without a word.
+    /// Walks a short line and pauses it. With no line, Stop would end the
+    /// recording without asking.
     @MainActor
     func pauseALine(in app: XCUIApplication) {
         walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(Self.discardedLineLength)), in: app)
@@ -271,10 +251,10 @@ extension RecordingUITests {
         expectLabel(element("recording-phase", in: app), contains: "Paused")
     }
 
-    /// Throws the recording away the one way there is: Stop, the name
-    /// alert's *Discard Recording*, and the question that follows it, whose
-    /// confirming button has the title of the one just tapped — so it is
-    /// found in the question, not by title alone.
+    /// Throws the recording away the one way there is: Stop, the name alert's
+    /// *Discard Recording*, and the question that follows. Its confirming
+    /// button has the title of the one just tapped, so it is found in the
+    /// question.
     @MainActor
     func discardByStopping(in app: XCUIApplication) {
         tapWhenReady(app.buttons["Stop"])

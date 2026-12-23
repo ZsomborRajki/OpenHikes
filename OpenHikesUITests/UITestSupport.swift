@@ -2,15 +2,9 @@
 //  UITestSupport.swift
 //  OpenHikesUITests
 //
-//  What every class in this bundle needs before it can assert anything: the
-//  launch arguments that put the app in a testable state, the fixtures it is
-//  driven with, and the handful of lookups and gestures that are the same
-//  whether a test is checking behaviour, accessibility or cost.
-//
-//  These lived in three copies — one per test class — and drifted: the same
-//  simulated fix was built with two different altitudes, and a change to how
-//  a hike row is exposed had to be found in every file that queried one.
-//  Sharing them means a screen that changes shape is fixed once here.
+//  What every class in this bundle starts from: the fixtures and launch
+//  arguments the app is driven with, and the waits, lookups and gestures that a
+//  bare XCUITest call gets wrong.
 //
 
 import CoreLocation
@@ -35,12 +29,10 @@ nonisolated enum UITestFixture {
 
     /// The trace `OpenHikesUITests` records, east of the bundled trail, which
     /// runs due north along one longitude.
-    ///
-    /// Mirrors `UITestRecordingFixture` in `OpenHikesTests`, which asserts
-    /// that it still snaps onto the bundled graph and produces exactly one
-    /// reviewable section — down to the shape of the declaration, so a change
-    /// to one is visibly a change to the other. The numbers are duplicated
-    /// because this bundle runs out-of-process and cannot import the app.
+    /// Mirrors `UITestRecordingFixture` in `OpenHikesTests`, which asserts that
+    /// it snaps onto the bundled graph and makes exactly one section to review.
+    /// This bundle runs out of process and cannot import the app, so the
+    /// numbers are written twice.
     static let traceLongitude = 12.83180
     static let traceStartLatitude = 47.71840
     static let traceMiddleLatitude = 47.71860
@@ -67,15 +59,14 @@ nonisolated enum UITestFixture {
     )
 
     // swiftlint:disable no_magic_numbers
-    /// Points from the fixture GPX itself — its first, sixth, seventh, eighth,
-    /// ninth and tenth `<trkpt>`s, 30 to 50 m apart along the trail — so
-    /// every fix here is *on* the trail the app is following rather than
-    /// near it, and each one extends a walk's coverage. The first four span
-    /// 116 m, which is past the 100 m a walk needs to be kept.
+    /// The fixture GPX's own first, sixth, seventh, eighth, ninth and tenth
+    /// `<trkpt>`s, 30 to 50 m apart, so each is on the trail and extends a
+    /// walk's coverage. The first four span 116 m, past the 100 m a walk needs
+    /// to be kept.
     ///
     /// A follow has no speed gate, unlike `RecordingFixPolicy`, so the pace
-    /// between them only has to outlast `LocationManager`'s one-publish-a-second
-    /// throttle.
+    /// between them only has to outlast `LocationManager`'s one publish a
+    /// second.
     static let trailPoints = [
         trailheadCoordinate,
         CLLocationCoordinate2D(latitude: 47.718598, longitude: 12.831420),
@@ -99,16 +90,12 @@ nonisolated enum UITestFixture {
 
 /// The two-trail walk that is saved with two sections to check.
 ///
-/// One section is all ``UITestFixture/reviewableTrace`` can produce. Two
-/// need a walk that snaps, then wanders far enough from any trail for long
-/// enough that the matcher leaves it alone — closing the first run — then
-/// snaps onto a second trail.
+/// One section is all ``UITestFixture/reviewableTrace`` can make. Two need a
+/// walk that snaps, then wanders far enough from any trail for the matcher to
+/// leave it alone, then snaps onto a second trail.
 ///
-/// Mirrors `UITestMultiSectionFixture` in `OpenHikesTests`, which asserts in
-/// milliseconds that these numbers still produce exactly two sections. That
-/// assertion is why this walk can be trusted: proving it in the simulator
-/// means a minute of watching, and a wrong answer arrives as two grey buttons
-/// with no explanation attached.
+/// Mirrors `UITestMultiSectionFixture` in `OpenHikesTests`, which asserts that
+/// these numbers make exactly two sections.
 nonisolated enum UITestMultiSectionFixture {
     /// Two disconnected trails, 255 m apart, matched against through
     /// `--ui-test-trail-graph`.
@@ -133,19 +120,15 @@ nonisolated enum UITestMultiSectionFixture {
 /// The tagged graph behind the hike detail screen's Surface and Difficulty
 /// sections.
 ///
-/// Both sections are drawn only once OpenStreetMap has answered for the route,
-/// so without this they are unreachable from a test — Overpass is not
-/// something automation may depend on. The fixture is the imported GPX's own
-/// geometry, tagged in three stretches, which is what makes the shares
-/// something to assert on rather than one solid block.
+/// Both are drawn only once OpenStreetMap has answered for the route, which a
+/// test may not depend on. The graph is the imported GPX's own geometry, tagged
+/// in three stretches, so there are shares to assert on.
 ///
-/// Mirrors `UITestTrailTagFixture` in `OpenHikesTests`, which pins the
-/// coverage and the shares themselves.
+/// Mirrors `UITestTrailTagFixture` in `OpenHikesTests`, which pins them.
 nonisolated enum UITestTrailTagFixture {
     static let trailGraphName = "ThumseeLoopTrails"
-    /// The spoken share list the difficulty bar carries as its value. Any one
-    /// of the graded stretches is enough to know the bar is describing real
-    /// tags rather than an empty breakdown.
+    /// Part of the share list the difficulty bar speaks as its value: any one
+    /// graded stretch shows that it describes real tags.
     static let spokenDifficulty = "Hiking"
     static let spokenSurface = "Gravel"
 }
@@ -153,12 +136,11 @@ nonisolated enum UITestTrailTagFixture {
 // MARK: - Launching
 
 extension XCTestCase {
-    /// Builds the app under test with `--ui-testing` already set, which is
-    /// what selects the in-memory store and the isolated defaults.
+    /// Builds the app with `--ui-testing` set, which selects the in-memory
+    /// store and the isolated defaults.
     ///
-    /// Not launched here: a caller that has to set `launchEnvironment` — a
-    /// test plan's environment reaches the runner, not the app — needs the
-    /// instance before it starts.
+    /// Not launched here, because a caller that sets `launchEnvironment` has to
+    /// do it first: a test plan's environment reaches the runner, not the app.
     @MainActor
     func makeApp(arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
@@ -167,11 +149,9 @@ extension XCTestCase {
         return app
     }
 
-    /// Launches and waits for the foreground. `launch()` returning and the app
-    /// being there to be queried are not the same event; querying the
-    /// accessibility tree too early is what turns into `kAXErrorServerNotFound`
-    /// — a failure about the harness wearing the costume of a failure about
-    /// the app.
+    /// Launches and waits for the foreground. `launch()` can return before the
+    /// app is there to be queried, and a query that early fails with
+    /// `kAXErrorServerNotFound`.
     @MainActor
     @discardableResult func launch(
         _ app: XCUIApplication,
@@ -193,7 +173,10 @@ extension XCTestCase {
     }
 }
 
-/// Waits long enough for a cold simulator without hiding a hang.
+/// How long to wait for something. Long enough for a cold simulator on a
+/// machine running several clones, where an app in the foreground can still be
+/// seconds from drawing its first screen, so what a test asks for first gets
+/// `trace`. A wait that is met costs none of the rest.
 nonisolated enum UITestTimeout {
     static let launch: TimeInterval = 30
     static let existence: TimeInterval = 15
@@ -201,46 +184,32 @@ nonisolated enum UITestTimeout {
     static let trace: TimeInterval = 40
     /// For asserting that something is **not** there.
     ///
-    /// Short on purpose, and the reason is the opposite of every other value
-    /// here: a wait for an absence pays its whole timeout on the happy path,
-    /// so a generous one turns a passing assertion into dead time. It still
-    /// has to outlast a screen settling, which is what it is set by.
+    /// Short, because a wait for an absence pays all of it on the happy path.
+    /// It still has to outlast a screen settling.
     static let brief: TimeInterval = 2
-    /// How often ``XCTestCase/waitUntil(timeout:_:)`` re-asks. Every query
-    /// crosses to the app and back, so polling faster buys nothing and costs
-    /// the very contention these waits exist to survive.
+    /// How often ``XCTestCase/waitUntil(timeout:_:)`` asks again. Every query
+    /// crosses to the app and back, so asking faster only adds to the load.
     static let pollInterval: TimeInterval = 0.25
 }
 
 // MARK: - Waiting
 
-/// How an element's text reads in a failure message, or why it does not.
-///
-/// A wait that times out is only worth the message it leaves behind: on
-/// someone else's machine, or in a `--all` run nobody watched, the observed
-/// string is the entire difference between "the screen was in the wrong
-/// state" and "the element was never there".
+/// How an element's text reads in a failure message, which has to tell a wrong
+/// text from an element that was never there.
 private func quoted(_ text: String?) -> String {
     guard let text else { return "<absent>" }
     return "\"\(text)\""
 }
 
-/// What a caller said the assertion was *for*, ahead of what was observed.
-/// The observation says which state the screen was in; only this says which
-/// state it was supposed to be in and why that matters.
+/// What a caller said the assertion was for, ahead of what was observed.
 func prefixed(_ message: String) -> String {
     message.isEmpty ? "" : message + " — "
 }
 
 extension XCTestCase {
-    /// The one poll loop this bundle needs, and the only sanctioned way to
-    /// wait on something that is not plain existence.
-    ///
-    /// Every wait here re-asks the app rather than sleeping a guessed
-    /// duration, per the *No fixed sleeps as barriers* rule in `AGENTS.md`.
-    /// The condition is evaluated once more after the deadline, because a
-    /// loop that only checks on the way round can give up on a change that
-    /// landed within the last poll interval and still report a timeout.
+    /// The bundle's poll loop, for anything that is not plain existence. It
+    /// asks once more after the deadline, or a change that landed within the
+    /// last interval would still be reported as a timeout.
     @MainActor
     func waitUntil(
         timeout: TimeInterval = UITestTimeout.navigation,
@@ -257,16 +226,9 @@ extension XCTestCase {
     /// Waits for what an element *says* to contain `text`, and fails naming
     /// what it said instead.
     ///
-    /// Existence and content are two events. A phase label, a row's badge and
-    /// a progress summary are all drawn after the element holding them is in
-    /// the tree, so reading `.label` on the line below `waitForExistence`
-    /// asks the question before the answer exists. That race is invisible on
-    /// an idle machine and lost regularly on a busy one.
-    ///
-    /// Reporting the observed label is the other half. The
-    /// `expectation(for:evaluatedWith:)` this replaces timed out with
-    /// "unfulfilled expectations" and no clue which state the screen was
-    /// actually in.
+    /// Existence and content are two events: a phase label, a badge or a
+    /// progress summary is drawn after its element is in the tree, so `.label`
+    /// read right after `waitForExistence` loses that race on a busy machine.
     @MainActor
     @discardableResult func expectLabel(
         _ element: XCUIElement,
@@ -304,9 +266,8 @@ extension XCTestCase {
         }
     }
 
-    /// Polls an element's label until it differs from `previous`.
-    ///
-    /// For a control whose label is the only thing a change to it moves.
+    /// Polls an element's label until it differs from `previous`, for a control
+    /// where nothing else changes.
     @MainActor
     func waitUntilLabelChanges(
         from previous: String,
@@ -322,9 +283,8 @@ extension XCTestCase {
 // MARK: - Element lookup
 
 extension XCTestCase {
-    /// Identifier lookup across every element type, because the identifiers
-    /// this app sets land on buttons, static texts, sliders and plain
-    /// containers alike.
+    /// Identifier lookup across every element type: the app's identifiers land
+    /// on buttons, static texts, sliders and containers alike.
     @MainActor
     func element(
         _ identifier: String,
@@ -337,10 +297,8 @@ extension XCTestCase {
 
     /// A hike's row in the sheet.
     ///
-    /// ``HikeRow`` is deliberately one combined accessibility element — a row
-    /// is a single tap target, so a symbol, a badge and a chevron are three
-    /// stops that say nothing — which means its title is no longer a static
-    /// text of its own. The row is matched by the label it leads with instead.
+    /// ``HikeRow`` is one combined accessibility element, so its title is not a
+    /// static text of its own: the row is matched by the label it leads with.
     @MainActor
     func hikeRow(
         titled title: String,
@@ -366,10 +324,9 @@ extension XCTestCase {
         return row
     }
 
-    /// A photo tile in a hike's gallery, found by the position it reports
-    /// rather than by the identifier it carries — that identifier is the
-    /// photo's UUID, which is generated at import and cannot be known from out
-    /// of process.
+    /// A photo tile in a hike's gallery, by the position it reports. Its
+    /// identifier is the photo's UUID, made at import, which a test cannot
+    /// know.
     @MainActor
     func photoTile(
         at index: Int,
@@ -416,9 +373,8 @@ extension XCTestCase {
 // MARK: - Gestures
 
 extension XCTestCase {
-    /// Taps a control that may be below the fold. The sheet is half height for
-    /// most of these screens, so a control has to be scrolled into reach
-    /// before it can be tapped.
+    /// Taps a control that may be below the fold, which at the half height most
+    /// of these screens open at is most of them.
     @MainActor
     func scrollToTap(
         _ target: XCUIElement,
@@ -431,22 +387,15 @@ extension XCTestCase {
         target.tap()
     }
 
-    /// Whether `target` can actually be aimed at, rather than merely touched.
+    /// Whether `target` can be aimed at, which `isHittable` alone does not say.
+    /// XCUITest clamps an element's hit point into the part of it on screen, so
+    /// a row hanging off the bottom edge by all but a few points answers yes,
+    /// while a `coordinate(withNormalizedOffset:)` tap is computed from the
+    /// whole frame, lands outside the window and does nothing. So its center
+    /// has to be on screen too.
     ///
-    /// `isHittable` alone is not that question. XCUITest clamps an element's
-    /// hit point into whatever part of it is on screen, so a row hanging off
-    /// the bottom edge by all but a few points still answers yes — and a
-    /// `coordinate(withNormalizedOffset:)` tap, which is computed from the
-    /// *unclamped* frame, then lands outside the window and silently does
-    /// nothing. That is exactly how the settings toggle test failed: the
-    /// collection view had rendered the row at the fold, the search returned
-    /// on its first iteration without swiping at all, and the trailing-edge
-    /// tap went nowhere. Requiring the centre to be on screen is what makes
-    /// the two agree.
-    ///
-    /// On screen means in the window — see ``windowFrame(of:)`` — and where
-    /// `isHittable` cannot be believed, on the iPhone Duo's inner display
-    /// turned to landscape, the centre in the window is the whole test: see
+    /// On screen means in the window (``windowFrame(of:)``), and the center in
+    /// the window is the whole test where `isHittable` cannot be believed: see
     /// ``hitTestIsUnreliable(in:window:)``.
     @MainActor
     func isReachable(_ target: XCUIElement, in app: XCUIApplication) -> Bool {
@@ -460,22 +409,15 @@ extension XCTestCase {
     /// The screen's scrolling container, whichever kind SwiftUI built it from.
     /// Falls back to the application itself, which accepts the same swipe.
     ///
-    /// The tallest of them rather than the first found: a screen can carry a
-    /// row that scrolls sideways inside the one that scrolls down — Settings'
-    /// map cards are a `ScrollView` inside a `Form`'s collection view — and a
-    /// vertical swipe on that row moves nothing.
+    /// The tallest of them, not the first: a screen can carry a row that
+    /// scrolls sideways inside the one that scrolls down, and a vertical swipe
+    /// on that row moves nothing.
     ///
-    /// Measured through a snapshot, which throws when the element has gone,
-    /// rather than through `frame`, which fails the test: "No matches found
-    /// for … CollectionView". A container can leave the screen between being
-    /// found and being measured — the list a push is replacing stays in the
-    /// element tree while the pushed screen slides in — and it takes a machine
-    /// slow enough to stretch the push to land there. One running the render
-    /// trace is: the curated route's profile test failed on it in both
-    /// recorded runs that got as far as the push. Still found through
-    /// `exists` first, because a snapshot of an element that is not there
-    /// waits two seconds before it throws, and most screens lack at least one
-    /// of the three kinds.
+    /// Measured through a snapshot, which throws when the element has gone, and
+    /// not through `frame`, which fails the test: the list a push is replacing
+    /// can leave the tree between being found and being measured. `exists`
+    /// comes first, because a snapshot of an element that is not there waits
+    /// two seconds before it throws.
     @MainActor
     func scrollContainer(in app: XCUIApplication) -> XCUIElement {
         let measured = [app.scrollViews, app.collectionViews, app.tables]
@@ -485,27 +427,17 @@ extension XCTestCase {
         return measured.max { $0.height < $1.height }?.element ?? app
     }
 
-    /// Scrolls looking for something that may not be on the screen *yet*.
+    /// Scrolls looking for something that may not be on the screen yet.
     ///
-    /// ``scrollIntoView(_:in:attempts:)`` assumes the target already exists
-    /// somewhere in the scroll view and only has to be reached. A section that
-    /// appears once an off-main analysis finishes is a different problem: it
-    /// can arrive after the search has given up, and it can arrive *above*
-    /// where the search has scrolled to. So this keeps looking until a
-    /// deadline, and reverses every few swipes rather than pinning itself to
-    /// the bottom.
+    /// ``scrollIntoView(_:in:attempts:)`` is for a target that only has to be
+    /// reached. A section that appears once an analysis or a download finishes
+    /// can arrive late, and above where the search has scrolled to, so this
+    /// turns round every few swipes.
     ///
-    /// The deadline is a floor on time and a sweep up and back a floor on
-    /// effort, and on a slow machine only the second means anything. One pass —
-    /// the reachability check, the container search, the swipe and its wait for
-    /// idle — takes about a second on a quiet machine and about five on a
-    /// loaded CI runner, so the fifteen seconds that buy fifteen swipes locally
-    /// bought three there. That is what failed
-    /// `testBlockedHikersSectionPassesAccessibilityAudit`, on its retry as
-    /// well: the Settings *Blocked* section was only just entering at the
-    /// bottom edge when the search gave up. A search that finds its target is
-    /// unaffected; one that does not runs until the deadline or until the
-    /// sweep is done, whichever is later.
+    /// It goes on until the deadline or until one sweep there and back is done,
+    /// whichever is later: a pass takes about a second on a quiet machine and
+    /// about five on a loaded CI runner, where the time alone would buy three
+    /// swipes.
     @MainActor
     @discardableResult func scrollUntilVisible(
         _ target: XCUIElement,
@@ -527,17 +459,16 @@ extension XCTestCase {
         return isReachable(target, in: app)
     }
 
-    /// Far enough to cross a hike's detail screen, short enough that a section
-    /// arriving late is not missed by a search stuck at the far end of it.
+    /// Far enough to cross a hike's detail screen.
     private static let swipesPerSweep = 4
-    /// A spot nothing in the app answers: the status bar, left of the
-    /// Dynamic Island. See ``startRecording(in:)``.
+    /// A spot nothing in the app answers: the status bar, left of the Dynamic
+    /// Island. The middle of the screen is the sheet's grabber, which expands
+    /// the sheet and fades out the map's buttons.
     private static let inertStatusBarX: CGFloat = 0.2
     private static let inertStatusBarY: CGFloat = 0.03
 
-    /// Polls a selection trait rather than sleeping on it: the write goes
-    /// through SwiftData and back out through SwiftUI, so "tapped" and
-    /// "selected" are not the same instant.
+    /// Polls a selection trait, because the write goes through SwiftData and
+    /// back out through SwiftUI.
     @MainActor
     func waitUntilSelected(
         _ target: XCUIElement,
@@ -550,14 +481,9 @@ extension XCTestCase {
     /// selection has not happened.
     ///
     /// **In dark appearance the first synthesized tap on a segmented picker is
-    /// lost.** Measured on the screenshot run, where both pickers it drives —
-    /// the sheet's *Community* and the maker's *Walking* — took one tap in
-    /// light and two in dark, every run, with the location alert already
-    /// granted away and nothing else on screen. The screen recording shows the
-    /// touch arrive: the selected segment's glass thumb swells under it, and
-    /// the selection stays where it was. Each extra tap is taken only after
-    /// the one before it has had a poll to show its effect, so a tap that did
-    /// land is never answered with another.
+    /// lost**: the glass thumb swells under it and the selection stays where it
+    /// was. Each further tap waits for the one before it to show its effect, so
+    /// a tap that landed is never answered with another.
     @MainActor
     func tapUntilSelected(
         _ segment: XCUIElement,
@@ -570,14 +496,11 @@ extension XCTestCase {
         }
     }
 
-    /// Taps a control once it is actually there.
-    ///
-    /// `tap()` does no waiting of its own: it resolves the query, finds
-    /// nothing and fails with "No matches found", which reads as a control
-    /// the app never drew rather than one the test asked for too early. Use
-    /// this for anything that appears *in response* to the previous step —
-    /// ``scrollToTap(_:in:timeout:attempts:)`` is the version for a control
-    /// that also has to be brought into reach.
+    /// Taps a control once it is there, for anything that appears in response
+    /// to the step before. `tap()` does no waiting of its own: asked too early
+    /// it fails with "No matches found".
+    /// ``scrollToTap(_:in:timeout:attempts:)`` is for a control that also has
+    /// to be brought into reach.
     @MainActor
     func tapWhenReady(
         _ target: XCUIElement,
@@ -596,9 +519,8 @@ extension XCTestCase {
 // MARK: - Recording, dialogs and text
 
 extension XCTestCase {
-    /// Taps where nothing in the app answers, which is what hands the system
-    /// prompt a launch has just raised to its interruption monitor — see
-    /// ``startRecording(in:endingWalk:)`` for why there.
+    /// Taps where nothing in the app answers. An interruption monitor waits for
+    /// an event, so this is what hands it the prompt a launch has just raised.
     @MainActor
     func answerLaunchPrompt(in app: XCUIApplication) {
         let statusBar = CGVector(dx: Self.inertStatusBarX, dy: Self.inertStatusBarY)
@@ -606,11 +528,7 @@ extension XCTestCase {
     }
 
     /// Starts a recording from the map's record button and waits for the
-    /// recording screen. The app is tapped first because a launch that has
-    /// just asked for location leaves the interruption monitor waiting for one
-    /// event — and tapped in the status bar, left of the Dynamic Island,
-    /// because the middle of the screen is the sheet's grabber, which expands
-    /// the sheet and fades out the button this is about to tap.
+    /// recording screen, answering the launch's location prompt first.
     ///
     /// `endingWalk` answers the menu the button opens instead of recording
     /// while a walk is under way: a hiker walks or records, never both.
@@ -636,12 +554,9 @@ extension XCTestCase {
     /// Confirms a destructive `confirmationDialog` by the title of its
     /// confirming button.
     ///
-    /// Found inside the presentation rather than by title: the confirming
-    /// button carries the title of the one that raised it, a plain lookup
-    /// resolves to whichever the tree lists first, and the button that raised
-    /// the dialog is often that one. `failureMessage` is what a *missing* dialog reads as, which
-    /// is the assertion that matters here — these tests exist because the
-    /// action used to happen with nothing asked.
+    /// Found inside the presentation: the confirming button carries the title
+    /// of the one that raised it, and a plain lookup resolves to whichever the
+    /// tree lists first. `failureMessage` is what a missing question reads as.
     @MainActor
     func confirmDestructive(
         _ title: String,
@@ -663,9 +578,8 @@ extension XCTestCase {
 
     /// Taps whatever the current screen's back button is.
     ///
-    /// Addressed by position rather than by title: a back button is labelled
-    /// with the screen behind it, which changes with every push this bundle
-    /// makes and is empty for the map.
+    /// Addressed by position: a back button is labelled with the screen behind
+    /// it, and with nothing over the map.
     @MainActor
     func popScreen(in app: XCUIApplication) {
         let back = app.navigationBars.buttons.element(boundBy: 0)
@@ -679,24 +593,13 @@ extension XCTestCase {
     /// Replaces everything in a text field, retrying the select-all a busy
     /// machine drops.
     ///
-    /// Three taps are select-all when the system reads them as one gesture and
-    /// three carets when it does not, and which one happens depends on how
-    /// loaded the machine is. On a busy one the new name is therefore
-    /// *inserted* into the old one and the screen ends up titled
-    /// "Thumsee LoopRenamed Route (fast, simulated)" — a failure that reads as
-    /// a broken rename and is nothing of the sort. It was seen four times
-    /// across two branches under load and never once on a quiet machine.
+    /// Three taps select everything only when the system reads them as one
+    /// gesture. On a busy machine they can be three carets, and the new name is
+    /// then inserted into the old one. So what is trusted is what the field
+    /// holds, and a gesture that did not take is made again.
     ///
-    /// So the gesture is not trusted and its effect is. This is the *No fixed
-    /// sleeps as barriers* rule pointed at a gesture rather than a wait: what
-    /// is asserted is what the field holds, and a tap that did not take is
-    /// simply made again. A field that already reads `text` costs one query
-    /// and no taps.
-    ///
-    /// Not usable to *empty* a field whose placeholder is what it draws when
-    /// empty — the value read back is then the placeholder, and a clear cannot
-    /// be told from a fill. Replacing is the case that reads back
-    /// unambiguously, and is what both callers here do.
+    /// Not for emptying a field: an empty one reads back its placeholder, so a
+    /// clear cannot be told from a fill.
     @MainActor
     @discardableResult func replaceText(
         of field: XCUIElement,
@@ -713,11 +616,9 @@ extension XCTestCase {
 
     /// Confirms an edit with the keyboard's own return key.
     ///
-    /// For a field whose screen has no keyboard toolbar, which the hike title
-    /// deliberately has not: see the comment on its `submitLabel` for what an
-    /// accessory that comes and goes with the field costs. Asking
-    /// ``commitKeyboardEdit(in:)`` there spends its whole timeout looking for
-    /// a *Done* that is never coming, and then does exactly this.
+    /// For a field whose screen has no keyboard toolbar, as the hike title's
+    /// has not (`HikeTitleEditor`): ``commitKeyboardEdit(in:)`` would spend its
+    /// whole timeout there looking for a *Done* that never comes.
     @MainActor
     func submitKeyboardEdit(in app: XCUIApplication) {
         app.typeText("\n")
@@ -726,10 +627,9 @@ extension XCTestCase {
     /// Confirms an edit through the keyboard's own Done button, falling back
     /// to a return key.
     ///
-    /// The toolbar button is the reliable one: it calls the commit directly,
-    /// where a newline depends on the field having a submit action wired to
-    /// it, and lands on whatever has focus if it does not. For a screen that
-    /// has no such button, ``submitKeyboardEdit(in:)`` is the one to ask.
+    /// The toolbar's button calls the commit itself, where a newline needs a
+    /// submit action on the field and lands on whatever has focus. For a screen
+    /// with no such button there is ``submitKeyboardEdit(in:)``.
     @MainActor
     func commitKeyboardEdit(in app: XCUIApplication) {
         let toolbarDone = app.toolbars.buttons["keyboard-done"]
@@ -754,9 +654,7 @@ extension XCTestCase {
             field.waitForExistence(timeout: UITestTimeout.navigation)
         )
         field.tap()
-        // The prompt opens holding a suggested title, so this replaces rather
-        // than types — and the replacement is waited on rather than assumed,
-        // for the reason `replaceText(of:with:)` gives.
+        // The prompt opens holding a suggested name, so this replaces it.
         XCTAssertTrue(
             replaceText(of: field, with: name),
             "the name field should hold \"\(name)\", said "

@@ -2,30 +2,21 @@
 //  PhotoUITests.swift
 //  OpenHikesUITests
 //
-//  The photo pipeline, which is the part of the app automation can least
-//  afford to skip and can least easily reach: the Simulator has no camera and
-//  the library picker is a system process a test may not drive.
+//  The photo pipeline, with what the Simulator cannot give it stood in for: it
+//  has no camera, and the library picker is a system process a test may not
+//  drive.
 //
-//  So two different fakes are used, and neither fakes the app. The picker
-//  tests present the real system picker and assert only that it came up and
-//  that leaving it left the sheet standing; the gallery tests seed images
-//  through `--ui-test-seed-photos`, which writes them with the shipping
-//  importer and reads them back with the shipping decode.
+//  So the picker test asserts only that the real one came up and that leaving
+//  it left the sheet standing, and the gallery tests seed images with
+//  `--ui-test-seed-photos`, through the app's own importer.
 //
 
 import XCTest
 
 nonisolated final class PhotoUITests: XCTestCase {
-    /// The camera pill's presentations have to hang off the sheet, not off the
-    /// view that presents it.
-    ///
-    /// A view can only have one modal up at a time, and this app's sheet is
-    /// never taken down — a `.photosPicker` attached beside it is silently
-    /// never presented. The failure has no symptom other than a button that
-    /// does nothing, which is exactly the kind of thing only automation
-    /// catches. Cancelling again afterwards is the other half of it: the GPX
-    /// importer taught this app that a picker dismissing can take the sheet
-    /// with it.
+    /// The library picker hangs off the sheet's contents. The sheet is never
+    /// taken down, so a `.photosPicker` attached beside it is silently never
+    /// presented. Leaving the picker must not take the sheet with it either.
     @MainActor
     func testOpensAndClosesThePhotoLibraryPickerOverTheSheet() {
         let app = launchApp(
@@ -34,9 +25,8 @@ nonisolated final class PhotoUITests: XCTestCase {
 
         openHikeDetail(in: app)
 
-        // A map control can exist in the accessibility tree while the
-        // half-height sheet covers it. Move the sheet out of the way before
-        // aiming at the pill; an existence-only tap can land on the chart.
+        // A map control can be in the tree while the half-height sheet covers
+        // it, and a tap on it then lands on the sheet.
         dragSheet(to: .compact, in: app)
 
         let library = element("map-photo-library-button", in: app)
@@ -49,8 +39,8 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
         library.tap()
 
-        // The picker is out of process. Its Cancel control gives us a
-        // presentation boundary without depending on the library's contents.
+        // The picker is out of process. Its Cancel is there whatever the
+        // library holds.
         let cancel = app.buttons["Cancel"]
         XCTAssertTrue(
             cancel.waitForExistence(timeout: UITestTimeout.existence),
@@ -73,15 +63,9 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
     }
 
-    /// The pill belongs to the pushed screen, and has to leave with it.
-    ///
-    /// A pushed screen's `onDisappear` arrives only once SwiftUI has finished
-    /// the pop, so the claim on its own left the pill over the map — opaque and
-    /// tappable — for the whole of a back navigation, and a picker opened from
-    /// it had nothing left to file into by the time a photo was chosen. The
-    /// sheet reports the state of its path instead, which is also why the
-    /// second half of this test matters: a rule that withdrew the pill on a pop
-    /// *event* would never give it back.
+    /// The camera pill leaves the map with the hike's screen it belongs to, and
+    /// comes back when the screen does: a picker opened from a pill left behind
+    /// would have nothing to file a photograph into.
     @MainActor
     func testWithdrawsTheCameraPillWhenLeavingAHike() {
         let app = launchApp(
@@ -113,12 +97,7 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
     }
 
-    /// The photo gallery, seeded because the Simulator has no camera and the
-    /// library picker is a system process automation may not drive.
-    ///
-    /// The bytes are written by the shipping importer and read back by the
-    /// shipping decode, so what is faked is the pixels and nothing else.
-    /// Deleting the last photo closes a viewer with nothing left to view.
+    /// Deleting the last photograph closes a gallery with nothing left to show.
     @MainActor
     func testBrowsesSeededPhotosAndDeletesOne() {
         let app = launchApp(
@@ -136,8 +115,7 @@ nonisolated final class PhotoUITests: XCTestCase {
             scrollIntoView(strip, in: app),
             "a hike with photos should show the strip they live on"
         )
-        // The tiles are identified by photo UUID, which a test cannot know;
-        // their labels are their place in the walk, which it can.
+        // By their place in the walk: their identifiers are photo UUIDs.
         photoTile(at: 1, of: 2, in: app).tap()
 
         let viewer = element("photo-viewer", in: app)
@@ -147,9 +125,8 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
         assertGalleryToolbarArrangement(in: app)
 
-        // The trash button is an offer. The file goes with the row and photo
-        // pixels stay on the device the photo was added on, so the
-        // destructive step is behind a question.
+        // The trash button is an offer: photo pixels stay on the device the
+        // photo was added on, so the deletion is behind a question.
         element("photo-delete-button", in: app).tap()
         confirmDestructive("Delete Photo", in: app, failureMessage: Self.shouldAsk)
         XCTAssertTrue(
@@ -171,18 +148,13 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
     }
 
-    /// Sending a photo's location to the map from the viewer's toolbar, and
-    /// the way back in from there.
+    /// *Show on Map* closes the gallery onto the hike it was opened from, with
+    /// the sheet at its middle detent, the camera on where the photograph was
+    /// taken and its pin open. The pin's preview opens the gallery at that
+    /// photograph again, and *Back* returns to the map with the pin still open.
     ///
-    /// The gallery goes and the hike it was opened from is there again, at the
-    /// middle detent, with the camera framing where the photo was taken and
-    /// its pin open on the map. The pin's preview then opens the gallery at
-    /// that photograph, and *Back* comes back to the map with the pin open.
-    ///
-    /// Seeded with one photo rather than two so the assertion can name a
-    /// page — with a single pin there is no question which photo a tap meant.
-    /// Which photo a *shared* point speaks for is decided in `PhotoMapPin`
-    /// and asserted there, where it can be checked without a simulator.
+    /// One seeded photograph, so there is no question which one a tap on the
+    /// pin meant.
     @MainActor
     func testOpensTheGalleryFromAPhotoPinOnTheMap() {
         let app = launchApp(
@@ -214,14 +186,12 @@ nonisolated final class PhotoUITests: XCTestCase {
             app.navigationBars[UITestFixture.importedHikeTitle].exists,
             "the hike the photo was opened from should be there again"
         )
-        // The camera moved to the photo's coordinate, so the sheet has to be
-        // where that move expected to find it: the middle detent, the height
-        // every camera move frames against — see
-        // `MapCoordinator+RouteFitting.swift`.
+        // The camera frames against the middle detent, so the sheet has to be
+        // there: see `MapCoordinator+RouteFitting.swift`.
         expectSheet(at: .middle, in: app, "showing a photo on the map should rest the sheet at its middle detent")
 
-        // MapKit's own callout, with the photo in its detail accessory —
-        // opened by *Show on map* rather than by a tap on the marker.
+        // MapKit's own callout, opened by *Show on Map* and not by a tap on the
+        // marker.
         let preview = element("photo-pin-preview", in: app)
         XCTAssertTrue(
             preview.waitForExistence(timeout: UITestTimeout.navigation),
@@ -244,18 +214,12 @@ nonisolated final class PhotoUITests: XCTestCase {
         expectSheet(at: .middle, in: app, "with the sheet where it was")
     }
 
-    /// The whole of the library-discovery flow, from the placeholder on a hike
-    /// with no photos to tiles in the strip.
+    /// Finding a hike's photographs in the library, from a hike with none to
+    /// tiles in the strip. Only the library is stood in for; the matching and
+    /// the import are the app's.
     ///
-    /// Only the library is faked. The window the stub answers is the one the
-    /// real timeline asked for, the matching is the shipping matcher against
-    /// the fixture GPX's own timestamps, and the import is the shipping
-    /// importer writing real files — so watching the strip appear afterwards
-    /// is watching the actual pipeline run end to end.
-    ///
-    /// Reopening the sheet at the end is the half that regressed most easily
-    /// in development: a photo already imported must not be offered a second
-    /// time, or every visit to the sheet duplicates the walk's gallery.
+    /// Opened again at the end, because a photograph already imported must not
+    /// be offered a second time.
     @MainActor
     func testMatchesLibraryPhotosToAHikeAndImportsThem() {
         let app = launchApp(
@@ -319,12 +283,8 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
     }
 
-    /// The answer nobody wants but everybody gets first: a library with nothing
-    /// taken during this walk in it.
-    ///
-    /// Worth its own scenario because it is the state a real first run lands
-    /// in, and because an empty result is easy to draw as a blank sheet — which
-    /// reads as a hang rather than as an answer.
+    /// A library with nothing taken during this walk says so: a blank sheet
+    /// would read as a hang.
     @MainActor
     func testExplainsWhenNoLibraryPhotosMatchTheHike() {
         let app = launchApp(
@@ -358,11 +318,10 @@ nonisolated final class PhotoUITests: XCTestCase {
     private static let shouldAsk = "deleting a photograph should ask first"
 }
 
-// The map's half of the photographs, kept out of the class body above, which
-// is at the length limit.
+// The map's half of the photographs.
 extension PhotoUITests {
-    /// The pins belong to the hike's screen, not to the strip on its Details
-    /// face: reading its History leaves them on the map, and deleting the
+    /// The pins belong to the hike's screen and not to the strip on its
+    /// Details: reading its History leaves them on the map, and deleting the
     /// last photograph still takes its pin away.
     @MainActor
     func testPhotoPinsOutliveHistoryAndLeaveWithTheirPhoto() {

@@ -2,15 +2,14 @@
 //  AccessibilityUITests+History.swift
 //  OpenHikesUITests
 //
-//  The library's *History*: the button, the months and the rows. In the
-//  sweep from the day it exists, as *Totals* was.
+//  The library's *History*: the button, the months and the rows.
 //
 
 import XCTest
 
 extension AccessibilityUITests {
-    /// A timed file and a walk along it, so the list has a row of each kind:
-    /// one that ends with its chevron and one with a coverage ring before it.
+    /// A timed file and a walk along it: a row that ends with its chevron, and
+    /// one with a coverage ring before it.
     @MainActor
     func testLibraryHistoryPassesAccessibilityAudit() throws {
         let app = launchApp(

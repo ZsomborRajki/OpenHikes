@@ -4,11 +4,6 @@
 //
 //  The way onto a saved hike's place screens, for the suites that go there.
 //
-//  Its own file for the reason `TrailMakerSupport.swift` is one: rather than a
-//  copy in each suite. ``PlaceUITests`` is what presses the buttons on these
-//  screens; ``AccessibilityUITests`` needs only the way in, and the map's own
-//  controls' suites need only a card up over the map.
-//
 
 import XCTest
 
@@ -91,9 +86,8 @@ extension XCTestCase {
     }
 
     /// Opens the fixture hike, searches around it, and opens a found place's
-    /// card: a sheet over the map sheet that leaves the map live behind it,
-    /// the map's own controls included. For a launch with
-    /// ``PlaceFixture/aroundArguments``.
+    /// card: a sheet that leaves the map and its controls live behind it. For a
+    /// launch with ``PlaceFixture/aroundArguments``.
     @MainActor
     @discardableResult func openFoundPlaceCard(in app: XCUIApplication) -> XCUIElement {
         openPlacesAround(in: app)
@@ -141,7 +135,7 @@ extension XCTestCase {
     }
 
     /// Moves the map under *Add Place*'s fixed pin: a short press and a drag,
-    /// which pans — a held one would drop a pin.
+    /// because a held one would drop a pin.
     @MainActor
     func panPlaceMap(in app: XCUIApplication) {
         let map = element("trail-map", in: app)
@@ -150,7 +144,7 @@ extension XCTestCase {
     }
 
     /// Everything a place's coordinates row says, whichever of its label and
-    /// value carries the figures — what a pan is checked against.
+    /// value carries the figures.
     @MainActor
     func reading(of row: XCUIElement) -> String {
         "\(row.label) \(row.value as? String ?? "")"

@@ -2,14 +2,12 @@
 //  CommunityUITests+Support.swift
 //  OpenHikesUITests
 //
-//  The seeded database as this bundle knows it, and the three gestures every
+//  The seeded public database as this bundle knows it, and the steps every
 //  community scenario starts with.
 //
-//  The constants are duplicated from ``SeededCommunityTransport`` rather than
-//  shared, for the reason `UITestFixture`'s trace is duplicated from
-//  `UITestRecordingFixture`: this bundle runs out of process and cannot import
-//  the app. Spelled the same way on both sides so a change to one is visibly a
-//  change to the other.
+//  The constants are copies of ``SeededCommunityTransport``'s and its curated
+//  and Commons sources', spelled the same way: this bundle runs out of process
+//  and cannot import the app.
 //
 
 import CoreLocation
@@ -17,26 +15,23 @@ import XCTest
 
 /// What `--ui-test-community=seeded` puts in the public database.
 nonisolated enum SeededHike {
-    /// Anna's two, and Bern's one. The split is the point: blocking Anna has
-    /// to leave a row behind, or a scenario cannot tell a block from a
-    /// failure.
+    /// Anna's two, and Bern's one, so that blocking Anna leaves a row behind:
+    /// an emptied list would look like a failure.
     static let ridgeTitle = "Thumsee Ridge Traverse"
     static let lakeTitle = "Lakeside Circuit"
     static let scrambleTitle = "Ostwand Scramble"
 
     static let allTitles = [ridgeTitle, lakeTitle, scrambleTitle]
 
-    /// Only the ridge carries photographs, so an import *with* pictures and an
-    /// import without them both have somewhere to happen.
+    /// Only the ridge carries photographs, for an import with them and one
+    /// without.
     static let ridgePhotoCount = 2
 }
 
 /// What `--ui-test-community=curated` adds beside the published hikes.
 ///
-/// Mirrors ``SeededCuratedTrailSource``'s two routes, and they are a pair for
-/// the reason that file gives: the differences worth asserting are differences
-/// *between* rows, so one carries every fact a signpost can and the other
-/// carries almost none.
+/// A pair, because what is worth asserting is how the two rows differ: one
+/// carries every fact a route can, and the other almost none.
 nonisolated enum SeededCuratedTrail {
     /// Fully tagged: `roundtrip=yes`, an `osmc:symbol`, both ends, a via, an
     /// operator and a website.
@@ -48,24 +43,19 @@ nonisolated enum SeededCuratedTrail {
     static let allTitles = [loopTitle, pathTitle]
 
     /// The two parts ``CommunityHikeRow`` spends a curated row's subtitle on,
-    /// as the loop's tags spell them. Both are words rather than pictures,
-    /// which is what makes the row assertable at all — the signpost glyph is
-    /// `accessibilityHidden`, like every other decoration in that row.
+    /// as the loop's tags spell them. The row's glyph is hidden from
+    /// accessibility, so these are what a test can read.
     static let loopShape = "Loop"
     static let loopWaymark = "Red waymark 7"
 }
 
-/// What `--ui-test-community=seeded` puts on a trail that somebody *else*
-/// published.
-///
-/// Mirrors ``SeededCommunityTransport``'s own constants. Cass is a third
-/// person, deliberately: with the contributor sharing an identity with one of
-/// the two authors, blocking one and blocking the other could not be told
-/// apart.
+/// What `--ui-test-community=seeded` puts on a trail that somebody else
+/// published. Cass is a third person, so that blocking the contributor and
+/// blocking the trail's author can be told apart.
 nonisolated enum SeededContribution {
     static let author = "Cass"
-    /// Three, and they are on a hike whose own author published none — so a
-    /// strip on that screen is the contributed photographs and nothing else.
+    /// On a hike whose own author published none, so a strip there is the
+    /// contributed photographs and nothing else.
     static let photoCount = 3
 }
 
@@ -73,14 +63,11 @@ nonisolated enum SeededContribution {
 /// ``SeededCommunityTransport/Scenario``.
 nonisolated enum SeededCommunityScenario: String {
     /// ``curated``, plus photographs from Wikimedia Commons along its two
-    /// routes — the only way to reach them from automation, and kept out of
-    /// ``curated`` so a contributed photograph there cannot be mistaken for
-    /// one of these.
+    /// routes. Kept out of ``curated`` so that a contributed photograph there
+    /// cannot be mistaken for one of these.
     case commons = "commons"
-    /// ``seeded``, plus the two OpenStreetMap routes.
-    ///
-    /// The only way to reach a *mixed* list from automation, which is the one
-    /// the shipping app draws — see ``SeededCuratedTrailSource``.
+    /// ``seeded``, plus the two OpenStreetMap routes: the mixed list the
+    /// shipping app draws.
     case curated = "curated"
     /// The two OpenStreetMap routes with nothing published beside them.
     case curatedAlone = "curatedAlone"
@@ -88,44 +75,38 @@ nonisolated enum SeededCommunityScenario: String {
     case curatedThenUnreachable = "curatedThenUnreachable"
     case empty = "empty"
     case failing = "failing"
-    /// ``seeded``, with a reviewer who has said yes — the only way to reach a
-    /// *published* hike from automation, since `publication(of:)` is what
-    /// writes ``Hike/communityListingID`` and nothing else does.
+    /// ``seeded``, with a reviewer who has said yes, so a shared hike turns out
+    /// published.
     case published = "published"
-    /// ``seeded``, with a queue in front of it — the only way to reach the
-    /// review section from automation, since in production an empty queue is
-    /// what the *server* gives everybody who is not a reviewer.
+    /// ``seeded``, with a queue in front of it. Every other scenario refuses
+    /// the queue, as the server refuses anybody who is not a reviewer.
     case reviewing = "reviewing"
     case seeded = "seeded"
-    /// Two walks and two waymarked routes around the Königssee, along lines
-    /// mapped on the ground — the App Store frame of the nearby list, and
-    /// nothing else; no suite asserts on it.
+    /// Two walks and two waymarked routes around the Königssee, for the App
+    /// Store frame of the nearby list alone.
     case showcase = "showcase"
-    /// ``published``, and then not — one yes from `publication(of:)` and `nil`
-    /// after it. The only way automation reaches a hike that was believed live
-    /// and then found gone. Mirrors ``SeededCommunityTransport/Scenario``.
+    /// ``published``, and then not: one yes from `publication(of:)` and `nil`
+    /// after it, for a hike believed live and then found gone.
     case takenDown = "takenDown"
 }
 
 /// What `--ui-test-community=reviewing` puts in the reviewer's queue.
 ///
-/// Mirrors ``SeededCommunityTransport``'s own constants. Shares no word with
-/// ``SeededHike``'s titles, so a scenario asserting that the queue and the
-/// browse list are separate cannot be fooled by a match across both.
+/// Shares no word with ``SeededHike``'s titles, so a match in one list cannot
+/// pass for one in the other.
 nonisolated enum SeededQueuedHike {
     static let title = "Karwendel Hut Approach"
     static let photographedTitle = "Steinerne Rinne"
     static let allTitles = [title, photographedTitle]
     /// How many photographs ``photographedTitle`` arrives with, once its
-    /// preview has downloaded them. Mirrors
-    /// ``SeededCommunityTransport``'s own constant.
+    /// preview has downloaded them.
     static let photoCount = 2
 }
 
-/// What `--ui-test-community=commons` adds: three Wikimedia Commons
-/// photographs on every route, and just south of the middle of the area the
-/// tab searches — where the east one has two more beside it, which the map
-/// draws as one group. Mirrors ``SeededCommonsPhotoSource``.
+/// What `--ui-test-community=commons` adds: three Wikimedia Commons photographs
+/// on every route, and three just south of the middle of the area the tab
+/// searches. The east one of those has two more beside it, which the map draws
+/// as one group.
 nonisolated enum SeededCommons {
     static let firstAuthor = "Anna Berger"
     static let license = "CC BY-SA 4.0"
@@ -135,33 +116,19 @@ nonisolated enum SeededCommons {
 }
 
 /// How many screens ``XCTestCase/awaitCommunityAnswer(_:in:)`` walks before
-/// turning round.
-///
-/// The merged list is a page of twenty-five at most and four rows fit on a
-/// sheet at its middle detent, so four screens reaches the bottom of anything
-/// these scenarios seed with room to spare. It is a bound rather than a
-/// measurement: what it has to be is *enough*, and a sweep that overshoots
-/// costs a swipe against a list that has stopped moving.
+/// turning round: enough to reach the end of anything these scenarios seed, on
+/// a sheet that shows four rows.
 private let communityListSweepScreens = 4
 
 extension XCTestCase {
     /// A launch with a stand-in public database, the map starting over the
     /// fixture trailhead, and the sheet already open.
     ///
-    /// Where the map starts is not optional decoration. ``CommunityBrowser``
-    /// asks its question about a *region*, and a map left wherever it starts
-    /// either sits on a spinner or reports that the hiker is zoomed too far
-    /// out, and neither is the screen these scenarios are about.
-    ///
-    /// The start is named by `--ui-test-map-start` rather than reached
-    /// through the simulated fix, because the fix only arrives with the
-    /// location permission, and that is whatever the last scenario on this
-    /// simulator left behind. On a device holding a refusal the map never
-    /// moved, and the Commons scenarios failed waiting for a pin the browse
-    /// was never asked for (#1041). The app frames the start as it would a
-    /// first fix and spends the fix, so the scenario sees the same map
-    /// granted, undecided or refused. The fix is still set at the same spot,
-    /// for anything that wants the hiker's own dot.
+    /// ``CommunityBrowser`` asks about a region, so the map is started where
+    /// the seeded hikes are, by `--ui-test-map-start`. The simulated fix alone
+    /// would not do: it arrives only with the location permission, which is
+    /// whatever the last scenario on this simulator left behind. The fix is set
+    /// at the same spot for the hiker's own dot.
     @MainActor
     @discardableResult func launchCommunity(
         scenario: SeededCommunityScenario,
@@ -175,79 +142,43 @@ extension XCTestCase {
                 "--ui-test-map-start=\(UITestFixture.trailheadLatitude),\(UITestFixture.trailheadLongitude)",
             ] + extraArguments
         )
-        // Deliberately no `resetAuthorizationStatus(for: .location)`. The map
-        // start above is what puts these scenarios in the seeded area, and
-        // the reset is the call the release review caught hanging for thirty
-        // seconds on a contended runner. Whatever a clone's last scenario left
-        // behind, the monitor below grants the prompt if one appears and
-        // nothing asks for one if it does not.
-        //
-        // The recording suites keep it, and dropping it there was tried: see
-        // #362. None of them asserts on the prompt, but the prompt the reset
-        // brings back is what grants them a precise location.
+        // No `resetAuthorizationStatus(for: .location)`: nothing here needs the
+        // permission, and the reset has hung for thirty seconds on a loaded
+        // runner. The recording suites keep it (`launchWithLocation`), because
+        // the prompt it brings back is what grants them a precise location.
         addLocationPermissionMonitor()
         setSimulatedLocation(UITestFixture.trailheadCoordinate)
         addTeardownBlock { @MainActor in XCUIDevice.shared.location = nil }
         return launch(app)
     }
 
-    /// Selects the Community half of the sheet's picker, which is also the
-    /// browse session's opt-in — see `MapSheetCommunitySection.swift`.
-    /// The segments are matched on the app rather than through the picker's
-    /// own identifier. A `Picker` puts that identifier on a container the
-    /// accessibility tree exposes inconsistently — reliably on a freshly drawn
-    /// sheet, not reliably on one a pushed screen has just been popped off —
-    /// while the two segments are always there as buttons, because they are
-    /// what a hiker taps.
+    /// Selects the Community half of the sheet's picker, which is also what
+    /// starts the browsing: see `MapSheetCommunitySection.swift`.
+    ///
+    /// The segment is matched on the app, not through the picker's identifier,
+    /// which sits on a container that is not reliably in the tree once a pushed
+    /// screen has been popped off the sheet.
     @MainActor
     func selectCommunityTab(in app: XCUIApplication) {
         let community = app.buttons["Community"]
-        // The launch-scale wait rather than the existence one. This is the
-        // first element a community scenario asks for after `launch()` returns,
-        // and the app reaching the foreground is not the same event as the
-        // sheet having drawn its picker — on a busy machine the gap between
-        // them is seconds. Every later wait in these scenarios is about the
-        // app doing something; this one is about it having started.
+        // The launch-scale wait: this is the first thing a community scenario
+        // asks for.
         XCTAssertTrue(
             community.waitForExistence(timeout: UITestTimeout.trace),
             "a launch with a community transport should offer the Community segment"
         )
-        // Until it is selected rather than once: in dark appearance the
-        // first tap on a segmented picker is lost — see
-        // ``tapUntilSelected(_:timeout:)``. Screenshot frame 03 failed both
-        // dark attempts on it before this.
+        // Until it is selected, not once: see ``tapUntilSelected(_:timeout:)``.
         XCTAssertTrue(tapUntilSelected(community), "tapping Community should select it")
         searchThisAreaIfOffered(in: app)
     }
 
-    /// Asks about the area the map has settled on, if the browser is offering
-    /// to.
+    /// Taps *Search this area* if the browser offers it, and waits for the
+    /// browser to have answered.
     ///
-    /// Not a workaround for the test's benefit — it is the gesture the feature
-    /// is built around. The map can move after the sheet has opened — the
-    /// launch's start is framed with an animation, and a scenario that pans
-    /// moves it again — and a new region is a new question the hiker did not
-    /// ask: ``CommunityQueryPolicy`` puts up *Search this area* rather than
-    /// spending a query on a map that is still moving. A scenario that skipped
-    /// this would be asserting against a region nobody searched.
-    ///
-    /// **This is the wait that was mis-set, and it failed silently.** It was a
-    /// ten-second `waitForExistence` followed by `guard … else { return }`, so
-    /// on a clone that had not drawn the pill within ten seconds the gesture
-    /// was skipped and the run carried on against whatever region the map
-    /// started in — and the failure then arrived, much later and somewhere
-    /// else, as a seeded row that "should be listed". Six of the eight
-    /// failures in a `--all` run on a clean `main` were that sentence.
-    ///
-    /// It now waits for the browser to have *answered*, which is the question
-    /// the caller is really asking. Three things end the wait: the pill, which
-    /// is tapped; a row, which means the search already ran; or the state row,
-    /// which is what an area with nothing in it draws. Budgeted at launch
-    /// scale for the reason ``selectCommunityTab(in:)`` gives — this happens
-    /// within a second or two of `launch()` returning, and on a busy machine
-    /// the gap between the app being foregrounded and the sheet having settled
-    /// is seconds. It costs that budget only when nothing at all happens, and
-    /// then it fails here rather than at the caller's row.
+    /// A map that has moved is a new question, and nothing is asked until the
+    /// hiker taps: see ``CommunityQueryPolicy``. Three things end the wait: the
+    /// pill, which is tapped; a row; or the state row of an area with nothing
+    /// in it.
     @MainActor
     func searchThisAreaIfOffered(in app: XCUIApplication) {
         let pill = element("community-search-this-area", in: app)
@@ -255,13 +186,8 @@ extension XCTestCase {
         let anyRow = app.descendants(matching: .any)
             .matching(identifier: "community-hike-row")
             .firstMatch
-        // The pill keeps its original grace period before the state row is
-        // allowed to end the wait, and that ordering is load-bearing rather
-        // than tidy. The state row is what an area with nothing in it draws
-        // *and* what a browser that has not searched yet draws, so returning
-        // on it immediately skips the gesture in exactly the scenario that
-        // needs it most: `.failing` reports through that row, and the failure
-        // and its *Try Again* only exist once a search has been asked for.
+        // The state row is also what an unsearched browser draws, so it ends
+        // the wait only once the pill has had its time to appear.
         let grace = Date().addingTimeInterval(UITestTimeout.navigation)
 
         let answered = waitUntil(timeout: UITestTimeout.trace) {
@@ -278,42 +204,13 @@ extension XCTestCase {
         )
     }
 
-    /// Waits for `target` while re-offering *Search this area*.
+    /// Waits for `target` in the community list, tapping *Search this area*
+    /// again whenever it comes back: the map can settle twice after a launch.
     ///
-    /// The wait every community scenario needs and only one of them used to
-    /// have. The map can settle **twice** — the sheet can open before the
-    /// map has finished moving to its start — so the pill can come back after
-    /// ``selectCommunityTab(in:)`` already dealt with one, and anything waited
-    /// for through that is waited for in vain: the browser is not going to
-    /// answer a question nobody asked. A bare `waitForExistence` therefore
-    /// fails on exactly the machine where the second settle is slow, which is
-    /// a busy one.
-    ///
-    /// Both halves matter, and the second is the one that gets left out.
-    /// Raising the timeout alone was tried in ``openCommunityHike(titled:in:)``
-    /// and is recorded there as insufficient — the wait has to *re-offer* the
-    /// gesture, not merely wait longer for its consequences.
-    ///
-    /// Budgeted at launch scale for the reason ``selectCommunityTab(in:)``
-    /// gives. It costs that budget only when nothing happens at all, which is
-    /// a failure either way.
-    /// **A row that is not in the element tree is two different failures, and
-    /// this used to answer only one of them.** `List` builds its rows lazily,
-    /// so a row the browser has already returned is absent from the tree
-    /// until the list has been scrolled to it — which reads exactly like a
-    /// half that never answered. The merged list is five rows against a sheet
-    /// that shows four, and the curated pair sorts behind all three published
-    /// hikes, so the last row was permanently past the fold: the browser had
-    /// answered correctly, the pill was tapped fifty times over forty
-    /// seconds, and the wait reported that the row "should be listed".
-    ///
-    /// So each poll walks one screen as well as asking again. It walks
-    /// **both ways**, because a case asks about five titles and the merge
-    /// decides which row is which — the row wanted next is as often above the
-    /// last one as below it. The step counter is what makes going back up
-    /// safe: `swipeDown` with the list already at its top is a gesture on the
-    /// *sheet*, which would resize the screen under the test rather than
-    /// scroll it, so this never swipes down more times than it has swiped up.
+    /// Each pass also moves the list by one screen, because `List` builds its
+    /// rows lazily and a row past the fold is not in the tree. It goes down and
+    /// then back up, and never up by more than it went down: a swipe down with
+    /// the list at its top moves the sheet.
     @MainActor
     @discardableResult func awaitCommunityAnswer(
         _ target: XCUIElement,
@@ -324,10 +221,8 @@ extension XCTestCase {
         // How far this sweep has walked the list down, so it can walk back.
         var walked = 0
         return waitUntil(timeout: UITestTimeout.trace) {
-            // Reachable rather than merely present: the callers read this
-            // row's label or tap it, and a row hanging off the bottom edge
-            // answers `exists` while neither of those works. See
-            // ``XCTestCase/isReachable(_:in:)``.
+            // In reach and not merely there, because the callers read this
+            // row's label or tap it.
             if isReachable(target, in: app) { return true }
             if pill.exists { pill.tap() }
             if walked < communityListSweepScreens {
@@ -354,9 +249,8 @@ extension XCTestCase {
 
     /// A published hike's row.
     ///
-    /// ``CommunityHikeRow`` combines its children into one element, like the
-    /// hiker's own rows, so the title is matched against the row's label
-    /// rather than looked up as a static text of its own.
+    /// ``CommunityHikeRow`` is one combined element, like the hiker's own rows,
+    /// so the title is matched against its label.
     @MainActor
     func communityRow(
         titled title: String,
@@ -370,14 +264,10 @@ extension XCTestCase {
 
     /// The preview's Photos heading.
     ///
-    /// Drawn only when there are files to draw under it, which makes its
-    /// presence exactly the fact worth asserting: the photographs were
-    /// downloaded and are on screen. The tiles themselves are reachable too —
-    /// see ``communityPhotoTile(at:in:)`` — but the heading is the one that
-    /// answers without naming a particular picture. On a curated route it is
-    /// also up, with a spinner, while Wikimedia Commons is still being asked,
-    /// so a test about that route's pictures waits on a picture or on the
-    /// Commons credit as well.
+    /// Drawn only when there are photographs under it, so its presence says
+    /// they were downloaded. On a curated route it is also up, with a spinner,
+    /// while Wikimedia Commons is being asked, so a test about that route's
+    /// pictures waits on a picture as well.
     @MainActor
     func communityPhotoStrip(in app: XCUIApplication) -> XCUIElement {
         app.staticTexts["Photos"]
@@ -385,10 +275,7 @@ extension XCTestCase {
 
     /// One picture in the preview's strip, by its place in the submission.
     ///
-    /// ``CommunityPhotoTile`` is still `accessibilityHidden` — a stranger's
-    /// photograph says nothing to a screen reader that the button around it
-    /// has not already said — so this is the *button*, which carries the name
-    /// and opens ``CommunityPhotoViewer`` at that picture.
+    /// It opens ``CommunityPhotoViewer`` at that picture.
     @MainActor
     func communityPhotoTile(at index: Int, in app: XCUIApplication) -> XCUIElement {
         element("community-photo-\(index)", in: app)
@@ -397,10 +284,9 @@ extension XCTestCase {
     /// The *Community* tab's map pin for the first Commons photograph of the
     /// area search — the west one of the three.
     ///
-    /// Named rather than taken as the first pin to match, because the middle
-    /// photograph stands where the seeded ``SeededHike/scrambleTitle`` starts:
-    /// a tap there lands on whichever of the two pins MapKit drew on top, and
-    /// that was the hike's, opening its callout instead of the photograph.
+    /// Named, and not the first pin to match: the middle photograph stands
+    /// where the seeded ``SeededHike/scrambleTitle`` starts, and a tap there
+    /// can land on the hike's pin.
     @MainActor
     func communityCommonsPhotoPin(in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)
@@ -418,17 +304,13 @@ extension XCTestCase {
             .firstMatch
     }
 
-    /// Opens a published hike and waits for the preview to have finished
-    /// loading — which is the route, the photographs and the page built off
-    /// them, not merely the screen being pushed.
+    /// Opens a published hike and waits for its preview to have finished
+    /// loading.
     ///
-    /// The push is waited out first, and that is what makes the second wait
-    /// mean anything. The loading row is drawn only by the pushed screen, so
-    /// asked before the push has landed, "is it still loading?" is answered by
-    /// the list, which never is — the wait passed at once and handed the
-    /// caller a screen still sliding in over a list still in the element
-    /// tree. The tapped row leaving the tree is the push finishing: until
-    /// then the list is on screen, and nothing about the preview is settled.
+    /// The tapped row leaving the tree comes first, because it is the push
+    /// finishing. The loading row is drawn only by the pushed screen, so asked
+    /// any earlier, "is it still loading?" is answered by the list, which never
+    /// is.
     @MainActor
     func openCommunityHike(titled title: String, in app: XCUIApplication) {
         let row = communityRow(titled: title, in: app)
@@ -450,8 +332,8 @@ extension XCTestCase {
     }
 
     /// Imports the bundled GPX, shares it, and leaves the hike's own screen on
-    /// top with a submission against it: the share is the only thing in the
-    /// app that writes ``Hike/communitySubmissionID``.
+    /// top with a submission against it. Sharing is the only thing in the app
+    /// that writes ``Hike/communitySubmissionID``.
     @MainActor
     func shareTheImportedHike(
         scenario: SeededCommunityScenario,
@@ -483,11 +365,9 @@ extension XCTestCase {
     /// Blocks the author of a listed hike from its preview, and waits for the
     /// list to be back without it. `remaining` is a hike by somebody else.
     ///
-    /// Waiting for `remaining` is what makes the other half of the wait mean
-    /// anything. While the preview is up the list is not in the hierarchy at
-    /// all, so waiting on the blocked hike's absence alone passes the instant
-    /// the block is confirmed, before it has landed and before the pop that
-    /// would apply it.
+    /// `remaining` is what makes the blocked hike's absence mean anything:
+    /// while the preview is up the list is not in the tree at all, so the
+    /// absence alone passes before the block has landed.
     @MainActor
     func blockAuthor(
         ofHikeTitled title: String,
