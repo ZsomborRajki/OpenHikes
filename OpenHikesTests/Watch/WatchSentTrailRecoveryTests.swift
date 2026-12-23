@@ -6,11 +6,10 @@
 //  is sent again (#1992): the watch asks for each one its library lists as
 //  sent and keeps no copy of, and the phone owes and reads each one again. A
 //  hike the store no longer holds owes nothing more, and a launch on the
-//  in-memory fallback, whose store holds none of them, neither answers nor
-//  sends the watch a library that would take every copy off it. The watch's
-//  half, which trails it asks for, is `WatchSentTrailShelfTests`, and which
-//  ones the phone sends again is `WatchSentHikesTests`, both in the shared
-//  package.
+//  in-memory fallback, whose store holds none of them, does not answer. The
+//  watch's half, which trails it asks for, is `WatchSentTrailShelfTests`, and
+//  which ones the phone sends again is `WatchSentHikesTests`, both in the
+//  shared package.
 //
 
 import Foundation
@@ -73,21 +72,13 @@ struct WatchSentTrailRecoveryTests {
         #expect(owed.isEmpty)
     }
 
-    @Test("a launch on the in-memory store answers no request and offers the watch no library")
-    func inMemoryLaunchLeavesTheWatchAlone() throws {
+    @Test("a launch on the in-memory store answers no request")
+    func inMemoryLaunchAnswersNoRequest() throws {
         let hike = try handedOverLongAgo()
         let coordinator = WatchSessionCoordinator(container: container, defaults: defaults, storageIsDurable: false)
 
         coordinator.answer(WatchSentTrailRequest(hikeIDs: [hike.id], librarySentAt: .now))
         #expect(owed.isEmpty)
-
-        var publication = WatchLibraryPublication(storageIsDurable: false)
-        publication.offer(SharedHikeCatalog(hikes: []))
-        publication.sentHikesChanged()
-        var written: [WatchLibraryDigest] = []
-        try publication.flush(defaults: defaults) { written.append($0) }
-        #expect(!publication.isPending)
-        #expect(written.isEmpty, "an empty library would take every trail sent off the watch")
     }
 
     @Test("a trail asked for whose hike is gone is owed no more")

@@ -119,6 +119,21 @@ final class LaunchLibraryPublishTests {
         #expect(recorded.spotlights.isEmpty)
     }
 
+    /// The in-memory fallback's store reads without an error and holds no hike.
+    /// The refusal is asserted too, because the sweep the watch asks for takes
+    /// the same read and has no consumer to inject.
+    @Test("a launch on the in-memory store hands no consumer its empty library")
+    func anInMemoryLaunchReachesNoConsumer() async {
+        let log = Log()
+        let inMemory = coordinator(reading: countingReads(into: log), storageIsDurable: false)
+
+        await SharedHikeCatalogPublisher.publishLibrary(from: inMemory, to: consumers(into: log))
+
+        #expect(log.recorded.catalogs.isEmpty)
+        #expect(log.recorded.spotlights.isEmpty)
+        await #expect(throws: HikeIntentFailure.storage) { try await inMemory.finishedHikes() }
+    }
+
     // MARK: - Harness
 
     private func countingReads(into log: Log) -> LibraryTotalsSweep.Reads {
@@ -146,7 +161,10 @@ final class LaunchLibraryPublishTests {
         )
     }
 
-    private func coordinator(reading reads: LibraryTotalsSweep.Reads) -> HikeIntentCoordinator {
+    private func coordinator(
+        reading reads: LibraryTotalsSweep.Reads,
+        storageIsDurable: Bool = true
+    ) -> HikeIntentCoordinator {
         let instance = HikeRecorder(
             container: container,
             source: StubRecordingLocationSource(),
@@ -163,7 +181,8 @@ final class LaunchLibraryPublishTests {
             recorder: instance,
             container: container,
             clock: { [now] in now },
-            libraryReads: reads
+            libraryReads: reads,
+            storageIsDurable: storageIsDurable
         )
     }
 

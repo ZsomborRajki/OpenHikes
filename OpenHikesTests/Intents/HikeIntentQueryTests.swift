@@ -240,6 +240,16 @@ final class HikeIntentQueryTests {
         }
     }
 
+    @Test("a launch on the in-memory store cannot say what the last hike or today's distance was")
+    func anInMemoryLaunchIsAFailure() async {
+        await #expect(throws: HikeIntentFailure.storage) {
+            try await coordinator(storageIsDurable: false).lastOuting()
+        }
+        await #expect(throws: HikeIntentFailure.storage) {
+            try await coordinator(storageIsDurable: false).totalsForToday()
+        }
+    }
+
     @Test("a custom name is what gets reported, not the recorded title")
     func aRenamedHikeReportsItsName() async throws {
         let walked = daysAgo(1)
@@ -261,7 +271,10 @@ final class HikeIntentQueryTests {
         now.addingTimeInterval(-days * 24 * 3600)
     }
 
-    private func coordinator(reading reads: LibraryTotalsSweep.Reads = .store) -> HikeIntentCoordinator {
+    private func coordinator(
+        reading reads: LibraryTotalsSweep.Reads = .store,
+        storageIsDurable: Bool = true
+    ) -> HikeIntentCoordinator {
         let instance = HikeRecorder(
             container: container,
             source: StubRecordingLocationSource(),
@@ -279,7 +292,8 @@ final class HikeIntentQueryTests {
             container: container,
             calendar: calendar,
             clock: { [now] in now },
-            libraryReads: reads
+            libraryReads: reads,
+            storageIsDurable: storageIsDurable
         )
     }
 
