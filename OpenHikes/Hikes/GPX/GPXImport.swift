@@ -2,9 +2,8 @@
 //  GPXImport.swift
 //  OpenHikes
 //
-//  Reads a .gpx file into an ordered list of points using Foundation XML.
-//  Prefers track points, falling back to route points, then waypoints, and
-//  pulls whatever metadata a well-formed file provides.
+//  Reads a .gpx file with Foundation's XML parser. Prefers track points,
+//  falling back to route points, then waypoints.
 //
 
 import Algorithms
@@ -21,29 +20,16 @@ nonisolated enum GPXImport {
     }
 
     /// A `<wpt>` the file marked as a photograph: where one was taken, and
-    /// when. See ``GPXExport/appendPhotographs(_:to:)`` for the other end.
+    /// when. It becomes a ``HikePhoto`` with ``HikePhoto/isPlaceOnly`` set.
     ///
-    /// No picture, and no field that could hold one. GPX carries a place and
-    /// a time; what this becomes is a ``HikePhoto`` with
-    /// ``HikePhoto/isPlaceOnly`` set.
-    ///
-    /// **`<link>` is ignored, including one this app wrote.** The plain `.gpx`
-    /// export writes none, because nothing travels beside that file;
-    /// ``HikeArchive`` does, because in a `.zip` the picture really is at the
-    /// `href`. This importer is handed a lone `.gpx` by ``GPXInbox`` and has
-    /// no archive around it to resolve a relative path against, so a link here
-    /// would point at nothing. Reading an archive back in is a separate piece
-    /// of work on the inbox rather than on this parser.
+    /// `<link>` is ignored, including one ``HikeArchive`` wrote: this importer
+    /// is handed a lone `.gpx`, with no archive around it to resolve the path
+    /// against.
     struct Photograph: Sendable {
         let coordinate: CLLocationCoordinate2D
         let elevation: Double?
-        /// Required rather than optional, and the one thing that can keep a
-        /// waypoint out. ``HikePhoto/capturedAt`` is not optional, so a
-        /// photograph with no `<time>` would have to be given one — and every
-        /// candidate is a lie that sorts: the hike's start would stack every
-        /// such pin at one moment in the gallery, and the import's own clock
-        /// would claim the walk happened today. Our own export always writes
-        /// one.
+        /// Required, because any stand-in for a missing `<time>` would sort the
+        /// photograph where it was not taken.
         let capturedAt: Date
     }
 
@@ -53,66 +39,32 @@ nonisolated enum GPXImport {
         let author: String?
         let keywords: String?
         /// When the walk began: its first timestamped point, or, for a lone
-        /// track with none, the file's own `<time>` — see
-        /// ``GPXImport/firstStamp(of:)``.
+        /// track with none, the file's own `<time>`
+        /// (``GPXImport/firstStamp(of:)``).
         let startTime: Date?
         let points: [Point]
         let route: [RouteCoordinate]
-        /// Total length in meters, computed once while preparing the import.
         let distanceMeters: Double
-        /// The `<wpt>`s the file marked as photographs. Empty for a file that
-        /// carries none, which is every file this app did not write.
         let photographs: [Photograph]
-        /// Every other `<wpt>`, as a marked place — see ``TrailPlace``.
-        ///
-        /// Kept whichever app wrote the file, so the huts, the springs and the
-        /// summits somebody else marked arrive with the line. It is the same
-        /// trade the track's own `<desc>` and `<author>` make: what the sender
-        /// put in the file is what the hiker asked to import.
+        /// Every other `<wpt>`, whichever app wrote the file.
         let places: [TrailPlace]
         /// Where each of ``places`` stands among the file's places, rising.
-        ///
-        /// What one import keeps of a file's places is the file's first
-        /// ``GPXImport/maximumPlaces`` among the tracks the hiker chose, and
-        /// only these say which those are once the places are shared out
-        /// among several — see ``GPXImport/placesKept(of:)``.
+        /// ``GPXImport/placesKept(of:)`` needs it to keep the file's first ones
+        /// once they are shared out among several tracks.
         let placeOffsets: [Int]
 
-        /// Built from `<trkseg>`-shaped runs rather than one flat list, so the
-        /// file's own boundaries survive into the route.
+        /// Built from `<trkseg>`-shaped runs rather than one flat list, so that
+        /// the leg joining two segments is a pause (``RouteBoundary``) and
+        /// counts for no distance.
         ///
-        /// A track paused and resumed is still one hike and still one line —
-        /// the app has a single `route` per hike — but the leg joining two
-        /// segments crosses ground the file never recorded, and a
-        /// ``RouteBoundary`` is how the route says so. `<trkseg>` is what a
-        /// recording's pause is written as on the way out (see
-        /// ``GPXExport/appendTrack(_:to:)``), so reading it back as a pause is
-        /// what makes an exported hike survive the round trip instead of
-        /// returning as one uninterrupted walk.
-        ///
-        /// Read as a pause rather than as ``RouteProvenance/inferred``, which
-        /// is what this used to mark. The two are close but not the same, and
-        /// the file itself decides which: an inference is the app reasoning
-        /// about ground nobody watched, while a segment break is the *writer*
-        /// saying the recording was stopped there. A file from another app
-        /// that segments for its own reasons is taken at its word, on the
-        /// principle that inventing a claim about unrecorded ground is the
-        /// worse of the two errors.
-        ///
-        /// Its length does not count towards ``distanceMeters``, for the
-        /// reason a recording's own pauses do not (#962): whatever crossed
-        /// that ground, this track did not record walking it, and a total that
-        /// counted the drive between two segments would be a trail nobody
-        /// walked. ``[RouteCoordinate]/lengthMeters`` is that rule, and the
-        /// same one `RouteProfile` measures its axis with, so the detail
-        /// screen's distance and the chart agree.
+        /// A pause and not ``RouteProvenance/inferred``, even in another app's
+        /// file that segments for its own reasons: a segment break is the
+        /// *writer* saying the recording stopped there, where an inference
+        /// would be a claim of ours about ground nobody recorded.
         ///
         /// `route` is ``route(of:)``'s line through `segments`, for a caller
-        /// that has drawn it already, as a multi-track file has to before its
-        /// tracks exist. The track keeps that line rather than drawing a
-        /// second one, so a file at the point limit holds one copy of its
-        /// lines while its tracks are built, not two (#1710). Left empty, the
-        /// track draws its own, which for no segments is the same empty line.
+        /// that has drawn it already, so that a file at the point limit does
+        /// not hold its lines twice. Left empty, the track draws its own.
         init(
             name: String?,
             trackDescription: String?,
@@ -138,14 +90,10 @@ nonisolated enum GPXImport {
         }
 
         /// The one line through `segments`, with each leg that joins two of
-        /// them marked as a ``RouteBoundary/paused`` — see
-        /// ``init(name:trackDescription:author:keywords:startTime:segments:route:photographs:places:)``.
-        ///
-        /// Its own function because a multi-track file needs each track's line
-        /// before the track exists: ``GPXTrackSplit`` shares the file's
-        /// waypoints out along it, and the marks are what keep a waypoint on
-        /// the join between two segments off a track that never walked there.
-        /// The track is then handed the same line.
+        /// them marked as a ``RouteBoundary/paused``. ``GPXTrackSplit`` shares
+        /// a file's waypoints out along these lines before the tracks exist,
+        /// and the marks keep a waypoint on a join off a track that never
+        /// walked there.
         static func route(of segments: [[Point]]) -> [RouteCoordinate] {
             var coordinates: [RouteCoordinate] = []
             coordinates.reserveCapacity(segments.reduce(0) { $0 + $1.count })
@@ -159,8 +107,7 @@ nonisolated enum GPXImport {
                             timestamp: point.time,
                             // The mark belongs to the point a segment *opens*
                             // with, because a boundary describes the leg
-                            // arriving at a point. The very first point of the
-                            // route arrives from nowhere, so it opens nothing.
+                            // arriving at a point.
                             boundary: offset > 0 && index == 0 ? .paused : nil
                         )
                     )
@@ -170,11 +117,9 @@ nonisolated enum GPXImport {
         }
     }
 
-    /// Parses the file at `url`.
-    ///
-    /// A one-point file parses *successfully* — refusing it is the import's
-    /// call, not the parser's, and the distinction is what lets the caller say
-    /// which of the two happened. See ``ImportFailure``.
+    /// Parses the file at `url`, which has to hold exactly one track. A
+    /// one-point file parses *successfully*: refusing it is the import's call
+    /// (``ImportFailure/tooShort``).
     static func load(from url: URL, limits: Limits = .standard) throws(ImportFailure) -> Track {
         let tracks = try contents(of: try document(at: url, limits: limits), limits: limits).tracks
         guard tracks.count == 1, let track = tracks.first else { throw .multipleTracks }
@@ -183,17 +128,12 @@ nonisolated enum GPXImport {
 
     /// The file read and parsed, before any of it is judged as a track.
     private static func document(at url: URL, limits: Limits) throws(ImportFailure) -> ParsedDocument {
-        // Asked of the file system before the read rather than measured after
-        // it. `Data(contentsOf:)` brings the whole file in as one allocation,
-        // so a size learned from `data.count` has already been paid for, and
-        // the file this bound exists for is precisely the one that shouldn't
-        // be read at all.
+        // Asked of the file system first, because `Data(contentsOf:)` brings
+        // the whole file in as one allocation.
         if let reportedSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
            reportedSize > limits.maximumFileSizeBytes { throw .tooLarge }
         guard let data = try? Data(contentsOf: url), !data.isEmpty else { throw .unreadable }
-        // Not every URL answers `.fileSizeKey` — a file vended by a document
-        // provider may report nothing — so the length that was actually read
-        // is checked as well, before it is handed to the parser.
+        // A file vended by a document provider may report no size.
         guard data.count <= limits.maximumFileSizeBytes else { throw .tooLarge }
 
         let documentParser = DocumentParser(maximumPointCount: limits.maximumPointCount)
@@ -202,8 +142,7 @@ nonisolated enum GPXImport {
         parser.shouldProcessNamespaces = true
         parser.shouldReportNamespacePrefixes = false
         parser.shouldResolveExternalEntities = false
-        // An aborted parse and a malformed one both come back `false`, and the
-        // two have to reach the user as different sentences.
+        // An aborted parse and a malformed one both come back `false`.
         guard parser.parse() else {
             throw documentParser.hasExceededPointLimit ? .tooLarge : .unreadable
         }
@@ -213,12 +152,9 @@ nonisolated enum GPXImport {
     /// Parses the file at `url` into one track per `<trk>` (or `<rte>`) that
     /// carries usable points, in the order the file lists them.
     ///
-    /// One track is what almost every file holds, and it comes back exactly
-    /// as ``load(from:limits:)`` would return it. Several are a multi-day trip
-    /// exported a day to a track, or a region's walks in one download: each
-    /// becomes its own hike, never one line joined across the gaps. The
-    /// file's loose `<wpt>`s go to the track they lie on — see
-    /// ``GPXTrackSplit``. Past ``Limits/maximumTrackCount`` the file is
+    /// Each becomes its own hike, never one line joined across the gaps, and
+    /// the file's loose `<wpt>`s go to the track they lie on
+    /// (``GPXTrackSplit``). Past ``Limits/maximumTrackCount`` the file is
     /// refused as ``ImportFailure/tooLarge``.
     static func loadAll(from url: URL, limits: Limits = .standard) throws(ImportFailure) -> Contents {
         try contents(of: try document(at: url, limits: limits), limits: limits)
@@ -226,23 +162,22 @@ nonisolated enum GPXImport {
 
     private static func contents(of document: ParsedDocument, limits: Limits) throws(ImportFailure) -> Contents {
         // Chosen on what the file *contains*, not on what survives validation,
-        // which is what keeps a file full of unprojectable `<trkpt>` reporting
-        // that its track is unusable instead of quietly importing a route's
-        // handful of turn markers in its place.
+        // so that a file full of unprojectable `<trkpt>`s says its track is
+        // unusable instead of importing a route's few turn markers in its
+        // place.
         let hasTrackPoints = document.trackSegments.contains { !$0.points.isEmpty }
         let hasGeometryOfItsOwn = hasTrackPoints
             || document.routeSegments.contains { !$0.points.isEmpty }
-        // The words go with the flavour the points came from: a segment's
-        // container index counts `<rte>`s when the line is routes, so reading
-        // it against the `<trk>` table would name a route after an empty
-        // track that happened to share its number.
+        // The words go with the flavour the points came from: `<rte>`s and
+        // `<trk>`s are counted apart, and one's index names nothing in the
+        // other's table.
         let (source, words) = if hasTrackPoints {
             (document.trackSegments, document.trackWords)
         } else if document.routeSegments.contains(where: { !$0.points.isEmpty }) {
             (document.routeSegments, document.routeWords)
         } else {
-            // Waypoints have no container to belong to — they are loose
-            // children of `<gpx>` — so the whole file is the one container.
+            // Waypoints are loose children of `<gpx>`, so the whole file is
+            // their one container.
             ([ParsedSegment(containerIndex: 0, points: document.waypoints)], document.trackWords)
         }
 
@@ -254,22 +189,15 @@ nonisolated enum GPXImport {
             return points.isEmpty ? nil : (segment.containerIndex, points)
         }
         guard !usable.isEmpty else { throw .noUsablePoints }
-        // Grouped on the segments that survived, so a `<trk>` holding only
-        // unprojectable points — or none at all, which plenty of exporters
-        // leave behind — neither becomes a hike nor stops the others.
+        // Grouped on the segments that survived, so that a `<trk>` with no
+        // usable point neither becomes a hike nor stops the others.
         let grouped: [(container: Int, segments: [[Point]])] = usable.chunked(on: \.container)
             .map { container, segments in (container, segments.map(\.points)) }
-        // The file's shape is decided on the tracks that will be kept: a
-        // `<trk>` of fewer than two points is left out whenever another has
-        // a line. The import refuses such a track anyway (``HikeImport``),
-        // but only after this choice between a lone track and a split.
-        // Counted here, a stray one-point track beside a real one, which
-        // some devices write, made the file a split: its waypoints off the
-        // line were dropped as on no track, and with one track left the
-        // chooser that says so was never shown, so they vanished unannounced
-        // along with the file's own words (#1775). A file whose
-        // every track is a single point keeps them all, so the import still
-        // refuses it as too short.
+        // A `<trk>` of fewer than two points is left out whenever another has a
+        // line. Counted, a stray one-point track beside a real one would make
+        // the file a split, which drops the waypoints off the line and the
+        // file's own words. A file whose every track is a single point keeps
+        // them all, so that the import still refuses it as too short.
         let isLine = { (segments: [[Point]]) in segments.reduce(0) { $0 + $1.count } >= 2 }
         let containers = grouped.contains { isLine($0.segments) } ? grouped.filter { isLine($0.segments) } : grouped
         guard containers.count <= limits.maximumTrackCount else { throw .tooLarge }
@@ -286,8 +214,8 @@ nonisolated enum GPXImport {
         return splitTracks(from: document, words: words, containers: containers)
     }
 
-    /// The one hike a single-track file becomes: the file's own name, notes
-    /// and waypoints all belong to it.
+    /// The one hike a single-track file becomes: the file's own name, notes and
+    /// waypoints all belong to it.
     private static func singleTrack(
         from document: ParsedDocument,
         words: ContainerWords.Entry,
@@ -297,16 +225,9 @@ nonisolated enum GPXImport {
         Track(
             name: nonEmpty(words.name)
                 ?? nonEmpty(document.fileWords.chosen.name),
-            // Bounded here, where the file enters, for the reason
-            // ``HikeTitle`` bounds a name — see ``BoundedText``. The name
-            // above is kept whole, and ``HikeImport`` bounds it. The
-            // description, author and keywords land on mirrored columns and the
-            // description travels on to the public database when a hike is
-            // shared, so an unattended file with a `<desc>` spending the whole
-            // 32 MB budget would otherwise make a row that CloudKit cannot
-            // carry. Whichever source wins is picked first and cut second,
-            // because a description that is present is the one the hiker
-            // meant even when it is too long.
+            // Bounded here, where the file enters (``BoundedText``);
+            // ``HikeImport`` bounds the name. Whichever source wins is picked
+            // first and cut second.
             trackDescription: BoundedText.bounded(
                 nonEmpty(words.description)
                     ?? nonEmpty(words.comment)
@@ -315,24 +236,17 @@ nonisolated enum GPXImport {
             ),
             author: BoundedText.bounded(document.fileWords.chosen.author, to: .credit),
             keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
-            // The file's `<time>` only for a line with no clock of its own,
-            // such as a planned route, where it is the one date there is.
+            // The file's `<time>` only for a line with no clock of its own.
             startTime: firstStamp(of: segments) ?? document.fileWords.chosen.time,
             segments: segments,
-            // Only when the route came from somewhere else. A file whose
-            // waypoints *are* its geometry has just had them read as the line;
-            // reading the same elements a second time as photographs would pin
-            // a photograph to every vertex of the track it just drew.
+            // Only when the route came from somewhere else: a file whose
+            // waypoints *are* its geometry would have a photograph or a place
+            // pinned to every vertex of its line.
             photographs: hasGeometryOfItsOwn
                 ? document.waypoints.compactMap(photograph)
                 : [],
-            // The same guard, for the same reason: a file whose waypoints *are*
-            // its geometry has just had them read as the line, and reading them
-            // again as places would mark every vertex of the track it drew.
-            //
-            // Uncapped, as a multi-track file's are: the cap is the import's
-            // to spend, and a parse that cut here left the import nothing to
-            // count, so the hike arrived looking complete (#1076).
+            // Uncapped: the cap is the import's to spend, and cut here nothing
+            // could count what it left out.
             places: hasGeometryOfItsOwn
                 ? Array(document.waypoints.compactMap(place).enumerated())
                 : []
@@ -341,31 +255,22 @@ nonisolated enum GPXImport {
 
     /// One hike per track of a file that holds several.
     ///
-    /// Each keeps its own `<name>` and `<desc>` — the file's own name
-    /// (``FileWords``) is not any one day's, so it names none of them — and
-    /// its own start, the first stamped point it carries (``firstStamp(of:)``).
-    /// The file's `<time>` dates the file rather than any one day, so unlike
-    /// a lone track, a track here with no stamp of its own is not given it.
-    /// The author and keywords are the file's and go with every one. The
-    /// loose `<wpt>`s are shared out by ``GPXTrackSplit``: a place or a
-    /// photograph belongs to the track it lies on, and one that lies on none
-    /// of them is dropped rather than guessed.
+    /// Each keeps its own `<name>`, `<desc>` and start. The file's own name and
+    /// `<time>` belong to no one day, so no track is given them. The author and
+    /// keywords go with every one. The loose `<wpt>`s are shared out by
+    /// ``GPXTrackSplit``, and one that lies on no track is dropped.
     ///
-    /// Each track is measured as the line its hike will store, segment breaks
-    /// and all (#991). Joined flat, the leg between two `<trkseg>`s would be
-    /// measured as trail: a waypoint on it, kilometres from either piece,
-    /// would be pinned to a day that never passed it — and win over the day
-    /// that did.
+    /// Each track is measured as the line its hike will store. Joined flat, the
+    /// leg between two `<trkseg>`s would be measured as trail, and take a
+    /// waypoint from the day that did pass it.
     private static func splitTracks(
         from document: ParsedDocument,
         words: ContainerWords,
         containers: [(container: Int, segments: [[Point]])]
     ) -> Contents {
         let routes = containers.map { Track.route(of: $0.segments) }
-        // Every place is shared out uncapped, numbered by where it stands in
-        // the file: the cap is the import's to spend, on the tracks the hiker
-        // chooses, so a place on a track they leave unticked never costs one
-        // on a ticked track its slot (#1037).
+        // Uncapped, numbered by where each stands in the file: see
+        // ``maximumPlaces``.
         let places = document.waypoints.compactMap(place)
         let photographs = document.waypoints.compactMap(photograph)
         let split = GPXTrackSplit(routes)
@@ -384,7 +289,6 @@ nonisolated enum GPXImport {
                 keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
                 startTime: firstStamp(of: container.segments),
                 segments: container.segments,
-                // The line its waypoints were shared out along, not a copy.
                 route: routes[offset],
                 photographs: photographsByTrack[offset],
                 places: placesByTrack[offset]
@@ -393,66 +297,39 @@ nonisolated enum GPXImport {
         return Contents(tracks: tracks, unplacedWaypoints: places.count + photographs.count - placed)
     }
 
-    /// The first time among `segments`' points: when a timed track began,
-    /// and so its hike's date.
+    /// The first time among `segments`' points: when a timed track began, and
+    /// so its hike's date, whether it is alone in its file or one of several.
+    /// Never the file's own `<time>` first: GPX makes that the file's creation
+    /// date, and a New Year's Eve walk exported after the holidays would land
+    /// in January.
     ///
-    /// One rule for both shapes of file, so a track is dated the same
-    /// whether it is alone in its file or one of several. The file's own
-    /// `<time>` (``FileWords``) is not it: GPX makes that the file's creation
-    /// date, and taken first, an export written after the holidays put a
-    /// New Year's Eve walk in January, in the library and in Totals, which
-    /// read a clocked hike's date as its first stamp (``LibraryTotals``),
-    /// while the same track beside another was dated by its points (#1709).
-    ///
-    /// Read through the segments rather than off a flattened copy: `Track`
-    /// builds that copy itself, and a second one costs a half-million-point
-    /// file another array for one timestamp.
+    /// Read through the segments, because a flattened copy of a
+    /// half-million-point file is an array for one timestamp.
     private static func firstStamp(of segments: [[Point]]) -> Date? {
         segments.lazy.joined().first { $0.time != nil }?.time
     }
 
     /// How many `<wpt>`s of a file may become places in one import.
     ///
-    /// Per import rather than per track: a multi-track file is one import of
-    /// up to ``Limits/maximumTrackCount`` hikes, and a cap per hike would let
-    /// it write the ten thousand records argued against below. Spent once the
-    /// hiker has chosen, on the places of the tracks they chose, in the
-    /// file's order — see ``placesKept(of:)`` — so neither a waypoint on no
-    /// track nor a place on a track left unticked takes the slot of one on a
-    /// ticked track, and the confirmation counts what it would cut from the
-    /// ticked ones. A file of one track asks nothing, so its import counts
-    /// the cut instead and says so afterwards — see ``HikeImportPlaceNotice``.
+    /// A cap, because every place is a ``TrailPoint`` row and so a CloudKit
+    /// record in the hiker's private database. Not a refusal, because the line
+    /// is fine. Per import and not per track, or a file of many tracks could
+    /// write thousands. No hand-made route reaches it: a long alpine traverse
+    /// carries a few dozen.
     ///
-    /// A cap rather than a refusal, and rather than none. Unlike the
-    /// photographs — which are values in one column on the hike — every place
-    /// is a ``TrailPoint`` row and therefore a CloudKit record, so an
-    /// unattended file with ten thousand waypoints would put ten thousand
-    /// records into the hiker's private database for a route they opened once.
-    /// Refusing the file instead would be worse: the line is fine, and a hike
-    /// nobody can import because somebody else over-marked it is a hike lost
-    /// to a detail. Generous enough that no hand-made route reaches it —
-    /// a long alpine traverse carries a few dozen.
+    /// Spent on the tracks the hiker chose, in the file's order
+    /// (``placesKept(of:)``), so that a place on an unticked track costs no
+    /// slot. The confirmation counts what it cuts, and a file of one track,
+    /// which asks nothing, says so afterwards (``HikeImportPlaceNotice``).
     static let maximumPlaces = 200
 
-    /// A `<wpt>` read as a marked place, or `nil` for one that is a
-    /// photograph or has no usable coordinate.
+    /// A `<wpt>` read as a marked place, or `nil` for one that is a photograph
+    /// or has no usable coordinate.
     ///
-    /// Everything that is not a photograph, which is the whole rule: a `<wpt>`
-    /// is *a point of interest* in GPX, and this app now has somewhere to put
-    /// one. The photographs are subtracted first because they are the one kind
-    /// this app already gives a different home — see ``photograph(_:)``.
-    ///
-    /// `<sym>` is read through ``TrailPlaceSymbol``'s own raw values, so a
-    /// file this app wrote round-trips exactly; anything else keeps its name
-    /// and its note and gets no symbol, which is the honest answer rather than
-    /// guessing at somebody else's table. See ``TrailPlace`` for why an
-    /// unstated symbol is a state rather than a missing value.
-    ///
-    /// The name and note are bounded here, where the file enters, for the
-    /// reason ``HikeTitle`` bounds a hike's name: both land on mirrored
-    /// columns, and an unattended file is exactly the input that argument is
-    /// about. A `<wpt>` with nothing but a coordinate is still a place — the
-    /// map draws it as an unnamed pin, which is what the file said.
+    /// `<sym>` is read through ``TrailPlaceSymbol``'s own raw values, so a file
+    /// this app wrote round-trips. Anything else keeps its name and note and
+    /// gets no symbol, rather than a guess at somebody else's table. The name
+    /// and note are bounded here, where the file enters (``BoundedText``).
     private static func place(_ waypoint: ParsedPoint) -> TrailPlace? {
         guard !isPhotograph(waypoint), let point = point(waypoint) else { return nil }
         return TrailPlace(
@@ -465,24 +342,11 @@ nonisolated enum GPXImport {
     }
 
     /// A `<wpt>` read as a photograph, or `nil` for one that is not.
-    ///
-    /// Recognised by `<sym>` first and `<name>` second, matching what
-    /// ``GPXExport`` writes. Both are checked because readers disagree about
-    /// which they keep: `<sym>` is the one that means *what kind of waypoint
-    /// this is* and is the reading intended, but a reader that drops symbols
-    /// it has no glyph for and keeps the label would otherwise lose the round
-    /// trip through no fault of the file. The name is not asked beside a
-    /// place's symbol, nor without a time — see
-    /// ``isPhotograph(symbol:name:isTimed:photographName:)``.
-    ///
-    /// Case-insensitive, because a symbol name is a lookup key in somebody
-    /// else's table rather than text this app wrote.
+    /// ``isPhotograph(symbol:name:isTimed:photographName:)`` is the rule.
     private static func photograph(_ waypoint: ParsedPoint) -> Photograph? {
         guard isPhotograph(waypoint) else { return nil }
-        // Reuses the track point's own guards, so a photograph cannot be
-        // pinned somewhere a track point would have been refused: the same
-        // Web Mercator range check, and the same refusal of a non-finite
-        // `<ele>`.
+        // The track point's own guards, so a photograph is refused where a
+        // track point would be.
         guard let point = point(waypoint), let capturedAt = point.time else { return nil }
         return Photograph(
             coordinate: point.coordinate,
@@ -492,41 +356,26 @@ nonisolated enum GPXImport {
     }
 
     private static func point(_ waypoint: ParsedPoint) -> Point? {
-        // Points outside Web Mercator's representable range are rejected at
-        // the door rather than clamped: `Mercator` clamps to keep drawing
-        // code safe, but a track claiming to pass within 5° of a pole is bad
-        // data, not something to silently move onto the map's edge.
+        // Rejected, where `Mercator` clamps to keep drawing safe: a track
+        // within 5° of a pole is bad data, not something to move onto the map's
+        // edge.
         guard
             let lat = waypoint.latitude, let lon = waypoint.longitude,
             Mercator.isRepresentable(latitude: lat, longitude: lon)
         else { return nil }
         return Point(
             coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-            // `<ele>nan</ele>` and `<ele>1e400</ele>` are both ordinary GPX
-            // text that `Double.init` accepts, and either one poisons every
-            // figure derived from the route afterwards: a NaN loses every
-            // comparison, so `min` and `max` return it rather than the real
-            // extremes, and the elevation chart's y-domain becomes `nan...nan`
-            // — bounds `ClosedRange` traps on rather than draws badly.
-            //
-            // So is a finite placeholder like `-9999`, which reads as eleven
-            // kilometres of climb; ``PlausibleElevation`` refuses both.
-            //
-            // The point keeps its coordinate instead of being dropped whole,
-            // unlike an unprojectable one above: a height is a field the route
-            // does not need, so tearing a hole in the line to punish a bad
-            // `<ele>` would cost geometry that was never in question.
+            // `Double.init` accepts `nan`, `1e400` and a placeholder like
+            // `-9999`; ``PlausibleElevation`` refuses them all. The point keeps
+            // its coordinate, because a route can do without a height and not
+            // without a point.
             elevation: PlausibleElevation.validated(waypoint.elevation),
             time: waypoint.time
         )
     }
 
-    /// Whether a `<wpt>` is labelled as one of our photographs.
-    ///
-    /// Its own question, because two readings depend on it: a photograph is
-    /// one thing, and everything that is *not* a photograph is a marked
-    /// place. One predicate is what keeps a `<wpt>` from being read as both.
-    /// The rule is ``isPhotograph(symbol:name:isTimed:photographName:)``.
+    /// Whether a `<wpt>` is labelled as one of our photographs. One predicate
+    /// for both readings, so that no `<wpt>` is a photograph and a place.
     private static func isPhotograph(_ waypoint: ParsedPoint) -> Bool {
         isPhotograph(symbol: waypoint.symbol, name: waypoint.name, isTimed: waypoint.time != nil)
     }
@@ -544,32 +393,22 @@ nonisolated private extension GPXImport {
         var longitude: Double?
         var elevation: Double?
         var time: Date?
-        /// `<name>`, `<sym>` and `<desc>`, read so a `<wpt>` can be
-        /// recognised as a photograph and, failing that, kept as a marked
-        /// place. All three stay `nil` for a `<trkpt>` or `<rtept>`: nothing
-        /// asks a route point what it is called, and filling them would cost
-        /// three string stores per point on a hundred-thousand-point track.
+        /// Read for a `<wpt>` only: a long track that names its points would
+        /// pay three string stores a point for what nothing reads.
         var name: String?
         var symbol: String?
         var note: String?
-        /// The OpenStreetMap element a `<link href>` names — what
-        /// ``GPXExport`` writes for a place that came from there. `nil` for
-        /// any other link.
+        /// The OpenStreetMap element a `<link href>` names, which is what
+        /// ``GPXExport`` writes for a place that came from there. `nil` for any
+        /// other link.
         var osm: TrailPlaceOSM?
     }
 
-    /// One run of points that the file itself kept together: a `<trkseg>`, or
-    /// a `<rte>`.
-    ///
-    /// The parse used to hand back one flat array per flavour, which threw
-    /// away the only thing that says whether two consecutive points are a step
-    /// apart or a country apart. Both boundaries matter, and they matter
-    /// differently — segments of one track are a paused recording, separate
-    /// tracks are separate walks — so the container each run came from is
-    /// carried alongside the run rather than inferred from it afterwards.
+    /// One run of points that the file itself kept together: a `<trkseg>`, or a
+    /// `<rte>`.
     private struct ParsedSegment {
-        /// Which `<trk>`/`<rte>` this run came from. Segments of the same
-        /// track share it; the number itself means nothing beyond that.
+        /// Which `<trk>`/`<rte>` this run came from. Segments of one track are
+        /// a paused recording; separate tracks are separate walks.
         let containerIndex: Int
         var points: [ParsedPoint] = []
     }
@@ -588,10 +427,8 @@ nonisolated private extension GPXImport {
 
     private struct ParsedDocument {
         var fileWords = FileWordSources()
-        /// Each `<trk>`'s own `<name>`, `<desc>` and `<cmt>`, and each
-        /// `<rte>`'s, by its index among its own kind — the same index a
-        /// segment's ``ParsedSegment/containerIndex`` carries, so a track's
-        /// words and its points meet by number.
+        /// Each `<trk>`'s own words and each `<rte>`'s, by its index among its
+        /// own kind, which is a segment's ``ParsedSegment/containerIndex``.
         var trackWords = ContainerWords()
         var routeWords = ContainerWords()
         var trackSegments: [ParsedSegment] = []
@@ -600,9 +437,8 @@ nonisolated private extension GPXImport {
     }
 
     private final class DocumentParser: NSObject, XMLParserDelegate {
-        /// GPX element names, which the schema defines in lower case. XML is
-        /// case-sensitive and `XMLParser` reports the local name verbatim, so
-        /// these are compared as-is.
+        /// GPX element names. XML is case-sensitive and `XMLParser` reports the
+        /// local name verbatim, so these are compared as they are.
         private enum Element {
             static let root = "gpx"
             static let track = "trk"
@@ -621,9 +457,8 @@ nonisolated private extension GPXImport {
             static let time = "time"
             static let symbol = "sym"
             static let link = "link"
-            /// What ``path`` holds for an element of another namespace, and
-            /// for everything inside one. A `#` cannot begin an XML name, so
-            /// it is never one of the names above.
+            /// What ``path`` holds for an element of another namespace, and for
+            /// everything inside one. A `#` cannot begin an XML name.
             static let foreign = "#foreign"
         }
 
@@ -643,30 +478,22 @@ nonisolated private extension GPXImport {
         private let times = TimeReader()
         private let maximumPointCount: Int
         private var path: [String] = []
-        /// The namespace the file's own elements are in: its root's, `nil`
-        /// for a file that names none. Taken from the root rather than
-        /// listed, so GPX 1.0, 1.1 and an exporter's own spelling of either
-        /// all read as themselves.
+        /// The namespace of the file's root, `nil` for a file that names none.
+        /// Taken from the root rather than listed, so that GPX 1.0, 1.1 and an
+        /// exporter's own spelling of either all read as themselves.
         private var documentNamespace: String?
-        /// How many elements deep the parse is inside one of another
-        /// namespace: an extension's, which can reuse GPX's own names. A
-        /// Garmin or Strava `<…:trkpt>` there is the vendor's, and must not
-        /// become a point of the track. Everything inside it is the vendor's
-        /// too, whatever its namespace.
+        /// How many elements deep the parse is inside one of another namespace.
+        /// An extension can reuse GPX's own names, and a Garmin or Strava
+        /// `<…:trkpt>` must not become a point of the track, nor anything
+        /// inside it.
         private var foreignDepth = 0
         private var text = ""
         private var currentTrackIndex = -1
         private var currentRouteIndex = -1
-        /// Whether a run is open to append to, per flavour. A `<trkseg>` or
-        /// `<rte>` start opens one and its end tag closes it; a point that
-        /// arrives with none open opens one implicitly. That is a tolerance,
-        /// not the format: GPX 1.1 allows a `<trkpt>` only inside a
-        /// `<trkseg>`, but files in the wild write `<trk><trkpt/></trk>`,
-        /// which is well-formed XML if not valid GPX, and its points still
-        /// belong to the track rather than being dropped for want of a
-        /// container. It recovers nothing from a file that is not well-formed:
-        /// a stray `</trkseg>` fails the parse, and `document(at:limits:)`
-        /// refuses a failed parse whatever was read before the error.
+        /// Whether a run is open to append to, per flavour. A point that
+        /// arrives with none open opens one: GPX allows a `<trkpt>` only inside
+        /// a `<trkseg>`, but files in the wild write `<trk><trkpt/></trk>`, and
+        /// their points still belong to the track.
         private var hasOpenTrackSegment = false
         private var hasOpenRouteSegment = false
         private var pendingPoint: PendingPoint?
@@ -674,9 +501,8 @@ nonisolated private extension GPXImport {
 
         var document = ParsedDocument()
         /// Set the moment the file goes past ``maximumPointCount``, which is
-        /// also when the parse is abandoned. Read by ``GPXImport/load(from:limits:)``
-        /// to tell a deliberate stop from a malformed document, since
-        /// `XMLParser.parse()` reports both as `false`.
+        /// also when the parse is abandoned, since `XMLParser.parse()` reports
+        /// a stop and a malformed document alike.
         private(set) var hasExceededPointLimit = false
 
         init(maximumPointCount: Int) {
@@ -698,21 +524,16 @@ nonisolated private extension GPXImport {
                 path.append(Element.foreign)
                 return
             }
-            // GPX defines its element names in lower case and `XMLParser` is
-            // handing back the local name already, so this is a straight
-            // append: `lowercased()` here allocated a fresh `String` for every
-            // start *and* end tag, which on a 100,000-point track is hundreds
-            // of thousands of allocations to normalise names that were already
-            // normal.
+            // No `lowercased()`: it would allocate a `String` for every tag of
+            // names that are lower case already.
             path.append(elementName)
 
             switch elementName {
             case Element.track:
                 currentTrackIndex += 1
-                // A `<trk>` opening mid-track is nested in the previous one:
-                // not valid GPX, but well-formed XML, where one left unclosed
-                // would fail the parse. The outer track's run ends here; what
-                // must not happen is the nested track's points landing in it.
+                // A `<trk>` opening inside another is not valid GPX, but it is
+                // well-formed XML. The outer track's run ends here, so that the
+                // nested track's points do not land in it.
                 hasOpenTrackSegment = false
             case Element.trackSegment: openTrackSegment()
             case Element.metadata: document.fileWords.hasMetadata = true
@@ -735,9 +556,8 @@ nonisolated private extension GPXImport {
                 element: elementName,
                 value: point(from: attributeDict)
             )
-            // A waypoint's own `<link>`, read off its attribute at the start
-            // tag because that is where `href` is. The element is already on
-            // `path`, so its parent is one further back.
+            // A waypoint's own `<link>`. The element is already on `path`, so
+            // its parent is one further back.
             case Element.link:
                 guard var point = pendingPoint, point.kind == .waypoint,
                       path.dropLast().last == point.element,
@@ -783,9 +603,8 @@ nonisolated private extension GPXImport {
             }
             path.removeLast()
             text = ""
-            // Stopping here rather than inside `finishPoint` because this is
-            // where the parser itself is in scope, and one more end tag's worth
-            // of work is nothing next to the rest of the file it saves.
+            // Here and not in `finishPoint`, because this is where the parser
+            // is in scope.
             if hasExceededPointLimit { parser.abortParsing() }
         }
 
@@ -798,10 +617,7 @@ nonisolated private extension GPXImport {
             switch element {
             case Element.elevation: point.value.elevation = Double(value)
             case Element.time: point.value.time = date(from: value)
-            // Only for a waypoint, which is the only kind anything asks. A
-            // `<trkpt>` may legally carry both and a long track carrying them
-            // would pay two string stores a point to record what no reader
-            // here ever looks at.
+            // Only for a waypoint: see ``ParsedPoint/name``.
             case Element.name where point.kind == .waypoint: point.value.name = value
             case Element.symbol where point.kind == .waypoint: point.value.symbol = value
             case Element.description where point.kind == .waypoint: point.value.note = value
@@ -823,8 +639,6 @@ nonisolated private extension GPXImport {
             }
         }
 
-        /// A `<trk>`'s or `<rte>`'s own `<name>`, `<desc>` or `<cmt>`, filed
-        /// under its container's index.
         private func applyContainerWord(_ value: String, for element: String) {
             let field: WritableKeyPath<ContainerWords.Entry, String?>
             switch element {
@@ -840,9 +654,8 @@ nonisolated private extension GPXImport {
             }
         }
 
-        /// The element being closed sits directly inside `parent`. Compares the
-        /// one enclosing name rather than building an array literal per call —
-        /// `</time>` closes once per track point, so this is a hot path.
+        /// The element being closed sits directly inside `parent`. Asked for
+        /// every tag of the file, so it compares one name and builds no array.
         private func isDirectChild(of parent: String) -> Bool {
             path.dropLast().last == parent
         }
@@ -875,9 +688,8 @@ nonisolated private extension GPXImport {
             )
         }
 
-        /// Starts a fresh run for the track being read, even for the empty
-        /// `<trkseg>` an exporter leaves behind:
-        /// ``GPXImport/contents(of:limits:)`` drops those.
+        /// Starts a run even for the empty `<trkseg>` an exporter leaves
+        /// behind: ``GPXImport/contents(of:limits:)`` drops those.
         private func openTrackSegment() {
             document.trackSegments.append(
                 ParsedSegment(containerIndex: max(currentTrackIndex, 0))
@@ -904,9 +716,8 @@ nonisolated private extension GPXImport {
             case .waypoint: document.waypoints.append(point.value)
             }
             pendingPoint = nil
-            // Counted across all three flavours, not per flavour: memory does
-            // not care which array a point landed in, and only one of them will
-            // become the track.
+            // Counted across all three flavours: memory does not care which
+            // array a point landed in.
             parsedPointCount += 1
             if parsedPointCount > maximumPointCount { hasExceededPointLimit = true }
         }
