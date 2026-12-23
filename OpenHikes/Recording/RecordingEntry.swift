@@ -73,6 +73,7 @@ final class RecordingEntry {
     private let settleRecovery: @MainActor () async -> Void
     private let hasFailureToShow: @MainActor () -> Bool
     private let walkIdentity: @MainActor () -> WalkIdentity?
+    private let isOffTrailAsked: @MainActor () -> Bool
     private let openRequests: HikeOpenRequests
 
     /// Whether the store refused the End that ``endWalkAndRecord()`` asked
@@ -80,9 +81,9 @@ final class RecordingEntry {
     /// ``recordInsteadOfWalk()`` has its question asked again instead.
     var walkEndRefused = false
 
-    /// The walk ``requestFromHomeScreen()`` would have to end before
+    /// The walk ``requestFromHomeScreen(underAlert:)`` would have to end before
     /// recording, while the hiker is asked — see
-    /// ``SwiftUICore/View/quickActionWalkAlert(_:from:entry:)``.
+    /// ``SwiftUICore/View/quickActionWalkAlert(_:from:model:)``.
     var walkAskedAbout: AskedWalk?
 
     /// A walk as the question about it names it, and which one it was.
@@ -116,6 +117,8 @@ final class RecordingEntry {
     ///     and nobody has been told — see
     ///     ``HikeRecorder/hasStorageFailureToShow``.
     ///   - walkIdentity: which walk `walkUnderWay` names.
+    ///   - isOffTrailAsked: whether that walk is asking its own question —
+    ///     see ``OffTrailQuestion``.
     ///   - openRequests: where the request for the screen is sent.
     init(
         isLive: @escaping @MainActor () -> Bool,
@@ -128,6 +131,7 @@ final class RecordingEntry {
         settleRecovery: @escaping @MainActor () async -> Void = { /* nothing to recover */ },
         hasFailureToShow: @escaping @MainActor () -> Bool = { false },
         walkIdentity: @escaping @MainActor () -> WalkIdentity? = { nil },
+        isOffTrailAsked: @escaping @MainActor () -> Bool = { false },
         openRequests: HikeOpenRequests
     ) {
         self.isLive = isLive
@@ -140,6 +144,7 @@ final class RecordingEntry {
         self.settleRecovery = settleRecovery
         self.hasFailureToShow = hasFailureToShow
         self.walkIdentity = walkIdentity
+        self.isOffTrailAsked = isOffTrailAsked
         self.openRequests = openRequests
     }
 
@@ -179,6 +184,7 @@ final class RecordingEntry {
             settleRecovery: { [weak recorder] in await recorder?.settleAutomaticRecovery() },
             hasFailureToShow: { [weak recorder] in recorder?.hasStorageFailureToShow == true },
             walkIdentity: { [weak walkSession] in walkSession?.walkIdentity },
+            isOffTrailAsked: { [weak walkSession] in walkSession?.offTrailQuestion != nil },
             openRequests: openRequests
         )
     }
@@ -217,12 +223,20 @@ final class RecordingEntry {
     /// with nothing to recover would be shown a recording that never began.
     /// One the launch could not read back is explained on the recording's
     /// screen and nothing is started, because a start deletes it.
-    func requestFromHomeScreen() {
+    ///
+    /// A walk is asked about only where no other question waits for an
+    /// answer: SwiftUI holds a second alert back until the first is answered.
+    /// The one likeliest to wait is the walk's own, whose *Record Instead*
+    /// offers the same and carries over what the walk covered.
+    ///
+    /// - Parameter isAlertUp: whether an alert is already in front.
+    func requestFromHomeScreen(underAlert isAlertUp: Bool = false) {
         Task {
             await settleRecovery()
             if hasFailureToShow() {
                 openRequests.openRecording()
             } else if let trail = walkToEnd {
+                guard !isAlertUp, !isOffTrailAsked() else { return }
                 walkAskedAbout = AskedWalk(trail: trail, walk: walkIdentity())
             } else {
                 requestRecording()

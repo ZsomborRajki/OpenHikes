@@ -835,8 +835,12 @@ is promoted, and stamps the version at build time: the tags, not
   leaves the map live behind it while the map sheet is already presenting the
   card, so the card presents those modals over itself while it is up
   (`presentsMapControlsOverCard()`). Anything new a map control opens joins
-  them there. A screen presented over the map sheet wears
-  `closesToClearTheMap()`, or the Home Screen's quick action records behind it.
+  them there.
+- **The Home Screen's quick action closes what is over the map sheet, and
+  asks nothing beside another question** (`MapSheetCovers`,
+  `RecordingEntry.requestFromHomeScreen(underAlert:)`). Whatever the sheet's
+  contents present goes in one UIKit dismissal, so a new screen joins nothing.
+  An alert is left to be answered, and so is a walk's off-trail question.
 - **What follows an alert is an alert.** A `confirmationDialog` raised from
   an alert's button is never presented, so what the recording's stop alert
   leads to is a second alert (`RecordingCard`). And an alert's text field
