@@ -53,6 +53,7 @@ struct SquareSet: Sendable {
     let isReadable: Reader
 
     var name: String { archive.listName }
+    var marginOption: String { "\(name)-margin-km" }
 
     var role: OfflineCountryManifest.Role {
         guard let role = OfflineCountryManifest.Role(rawValue: name) else { Tool.fail("the manifest has no role \(name)") }
@@ -240,7 +241,7 @@ extension Tool {
     /// named.
     static func squareSource(of set: SquareSet, _ options: Options) async throws -> SquareSource? {
         guard let path = options.optional(set.name) else { return nil }
-        let margin = options.kilometers("\(set.name)-margin-km")
+        let margin = options.kilometers(set.marginOption)
         let extractor = try await Extractor(source: openSource(path))
         let zoom = set.archive.zoom
         guard Int(extractor.header.minimumZoom) == zoom, Int(extractor.header.maximumZoom) == zoom else {
