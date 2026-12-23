@@ -113,8 +113,8 @@ nonisolated extension CloudKitCommunityTransport {
         // here than for a hike, because a photo submission has no listing
         // that could ever lead back to it. So this is awaited, and its
         // failure is thrown with the name: see
-        // ``CloudKitCommunityTransport/queueUploadedPhotos(submissionID:)``.
-        try await queueUploadedPhotos(submissionID: submissionID)
+        // ``CloudKitCommunityTransport/queueUploaded(_:through:)``.
+        try await queueUploaded(submissionID, through: queuePhotosForReview)
         return submissionID
     }
 
@@ -198,8 +198,6 @@ nonisolated extension CloudKitCommunityTransport {
             // be applied for a block to mean anything about a stranger's
             // pictures: the download is the cost. See ``sets(matching:excluding:)``.
             published = Self.withinBudget(try await sets(matching: query, excluding: excluding))
-        } catch is CancellationError {
-            throw CancellationError()
         } catch {
             throw Self.thrown(from: error, while: "reading a hike's contributed photos")
         }

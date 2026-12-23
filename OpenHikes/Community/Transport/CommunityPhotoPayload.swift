@@ -208,12 +208,6 @@ nonisolated struct CommunityPhotoContribution: Identifiable, Hashable, Sendable,
     var credit: String? {
         authorName.isEmpty ? nil : authorName
     }
-
-    /// ``CommunityReviewSubject``'s spelling, numbered from zero: on a review
-    /// screen there is nothing before these — a contribution under review is
-    /// not sitting after a hike's own pictures the way it will be once it is
-    /// published.
-    var reviewPreviewPhotos: [CommunityPreviewPhoto] { previewPhotos(startingAt: 0) }
 }
 
 /// Who a contributed photograph belongs to, and the two record names that

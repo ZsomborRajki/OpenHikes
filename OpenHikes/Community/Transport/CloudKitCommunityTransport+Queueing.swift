@@ -32,28 +32,22 @@ nonisolated extension CloudKitCommunityTransport {
         self.writer = writer
     }
 
-    /// ``queueForReview(submissionID:)`` for a hike this call has just
-    /// uploaded.
+    /// Queues a submission this call has just uploaded, through `queue`:
+    /// ``queueForReview(submissionID:)`` for a hike and
+    /// ``queuePhotosForReview(submissionID:)`` for photographs, the same calls
+    /// a repair makes.
     ///
-    /// The same save, with one difference: a failure arrives as
-    /// ``CommunityQueueingFailure``, which carries the submission's name. The
-    /// caller of ``submit(_:)`` has not been handed that name yet, and a
-    /// failure that dropped it would leave an upload nobody can queue.
+    /// A failure arrives as ``CommunityQueueingFailure``, which carries the
+    /// submission's name. The caller of ``submit(_:)`` or
+    /// ``submitPhotos(_:)`` has not been handed that name yet, and a failure
+    /// that dropped it would leave an upload nobody can queue.
     @concurrent
-    func queueUploadedHike(submissionID: String) async throws {
+    func queueUploaded(
+        _ submissionID: String,
+        through queue: @concurrent (_ submissionID: String) async throws -> Void
+    ) async throws {
         do {
-            try await queueForReview(submissionID: submissionID)
-        } catch {
-            throw CommunityQueueingFailure(submissionID: submissionID, failure: CommunityFailure(error))
-        }
-    }
-
-    /// ``queuePhotosForReview(submissionID:)`` for photographs this call has
-    /// just uploaded, failing the way ``queueUploadedHike(submissionID:)`` does.
-    @concurrent
-    func queueUploadedPhotos(submissionID: String) async throws {
-        do {
-            try await queuePhotosForReview(submissionID: submissionID)
+            try await queue(submissionID)
         } catch {
             throw CommunityQueueingFailure(submissionID: submissionID, failure: CommunityFailure(error))
         }

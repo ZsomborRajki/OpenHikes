@@ -34,7 +34,7 @@ nonisolated extension CloudKitCommunityTransport {
     /// CloudKit's own word for a cancelled request,
     /// `CKError.operationCancelled`, is thrown as `CancellationError`, so no
     /// caller reads a cancellation as the database failing. See
-    /// ``isCancellation(_:)``.
+    /// ``RequestCancellation``.
     static func page<Database: CommunityReviewDatabase>(
         of query: CKQuery,
         after cursor: Database.Cursor?,
@@ -49,25 +49,11 @@ nonisolated extension CloudKitCommunityTransport {
             } else {
                 try await database.records(matching: query, resultsLimit: resultsLimit)
             }
-        } catch where isCancellation(error) {
+        } catch where RequestCancellation.covers(error) {
             throw CancellationError()
         }
         try Task.checkCancellation()
         return answer
-    }
-
-    /// Whether `error` says the request was cancelled rather than refused or
-    /// failed: Swift's `CancellationError`, or CloudKit's
-    /// `CKError.operationCancelled`, which is what a request stopped on the
-    /// wire throws.
-    ///
-    /// Asked before an error is mapped to a ``CommunityFailure``, because a
-    /// cancellation mapped to `.unavailable` is one a caller cannot tell from
-    /// a failure, and the review queue keeps what it found before a later
-    /// page's failure as if the queue ended there.
-    static func isCancellation(_ error: any Error) -> Bool {
-        if error is CancellationError { return true }
-        return (error as? CKError)?.code == .operationCancelled
     }
 
     /// Runs `query`, following the cursor only as far as blocked rows make

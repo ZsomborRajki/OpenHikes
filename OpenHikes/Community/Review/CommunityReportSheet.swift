@@ -69,10 +69,8 @@ struct CommunityReportSheet: View {
                     reasonSection
                     noteSection
                     commitmentSection
-                case .handedOff:
-                    outcomeSections(.handedOff)
-                case .noMailApp:
-                    outcomeSections(.noMailApp)
+                case .handedOff, .noMailApp:
+                    outcomeSections
                 }
             }
             .navigationTitle(contribution == nil ? String(localized: "Report Hike") : String(localized: "Report Photo"))
@@ -83,7 +81,7 @@ struct CommunityReportSheet: View {
                 CommunityMailRequestToolbar(
                     phase: phase,
                     sendIdentifier: "community-report-send",
-                    send: send
+                    send: { CommunityMailPhase.send(report.mailURL, through: openURL) { phase = $0 } }
                 )
             }
         }
@@ -185,11 +183,10 @@ private extension CommunityReportSheet {
 
 private extension CommunityReportSheet {
     /// Shared with ``CommunityWithdrawalSheet`` — see
-    /// ``CommunityMailOutcomeSections``, which the two of them had written
-    /// twice.
-    func outcomeSections(_ outcome: CommunityMailOutcome) -> some View {
+    /// ``CommunityMailOutcomeSections``.
+    var outcomeSections: some View {
         CommunityMailOutcomeSections(
-            outcome: outcome,
+            phase: phase,
             noun: String(localized: "Report"),
             handoffDetail: Text("The report reaches the reviewer only once you send it there."),
             plainText: report.plainText,
@@ -202,24 +199,5 @@ private extension CommunityReportSheet {
             ),
             editAgain: { phase = .editing }
         )
-    }
-}
-
-// MARK: - Handing it over
-
-private extension CommunityReportSheet {
-    /// Opens the composed mail, or says nothing would.
-    ///
-    /// A `mailto:` that cannot even be *formed* takes the same outcome as one
-    /// nothing opened: both leave the hiker holding a report with nowhere to
-    /// put it, and the screen offers the same copyable text either way.
-    func send() {
-        guard let url = report.mailURL else {
-            phase = .noMailApp
-            return
-        }
-        openURL(url) { accepted in
-            phase = accepted ? .handedOff : .noMailApp
-        }
     }
 }

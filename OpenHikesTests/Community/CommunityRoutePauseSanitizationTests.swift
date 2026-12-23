@@ -29,7 +29,7 @@ struct CommunityRoutePauseSanitizationTests {
     ]
 
     private func decoded(_ route: [RouteCoordinate]) throws -> [RouteCoordinate] {
-        CommunityRoutePayload.route(from: try JSONEncoder().encode(CommunityRouteDocument(route: route)))
+        CommunityRoutePayload.contents(from: try JSONEncoder().encode(CommunityRouteDocument(route: route))).route
     }
 
     private func rejected(_ count: Int, paused: Bool) -> [RouteCoordinate] {
