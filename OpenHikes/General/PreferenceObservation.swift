@@ -8,38 +8,21 @@ import Foundation
 import UIKit
 #endif
 
-/// The two observations a controller keeps when its behaviour is switched on
-/// and off by a preference it does not own.
+/// The two observations a controller keeps when it is switched on and off by a
+/// preference it does not own.
 ///
-/// ``HikeLiveActivityController`` and ``MovementReminderController`` both have
-/// one, and for the same reason: each is governed by a pair of switches that
-/// report themselves by different means and neither by asking.
+/// The app's half is a `UserDefaults` key, which the defaults notification
+/// sees. The system's half can only be asked again, on coming back to the
+/// foreground, by `UIApplication`'s message rather than `scenePhase`, which
+/// would be on SwiftUI's render path.
 ///
-/// The app's own half is a `UserDefaults` key that a settings page writes
-/// through `@AppStorage`, so the defaults notification — scoped to the
-/// controller's own suite, never the process-wide one — is what sees it. The
-/// system's half is not a default at all and changing it means leaving for
-/// iOS Settings, so returning to the foreground is the only moment the app can
-/// re-ask; `UIApplication`'s lifecycle message rather than `scenePhase` keeps
-/// this off SwiftUI's render path entirely, which is the same choice
-/// `MapView.Coordinator` makes and for the same reason.
-///
-/// **The two are not the same kind of observation and must not be collapsed
-/// into one.** The foreground one is a ``LifecycleObservation``, whose handler
-/// runs synchronously on the main actor and needs no hop.
-/// `UserDefaults.didChangeNotification` has no typed message and arrives on
-/// whichever thread wrote the key, so it keeps its `onMainActor`.
-///
-/// What they do share is how they are *held*, which is the half that leaks if
-/// it is written twice and typed once wrong — so it is written here.
+/// **The two must not be collapsed into one.** A ``LifecycleObservation`` runs
+/// its handler on the main actor. `UserDefaults.didChangeNotification` arrives
+/// on whichever thread wrote the key, so it needs its `onMainActor`.
 @MainActor
 final class PreferenceObservation {
-    /// The lifecycle observation, held for exactly as long as its owner is —
-    /// which is the whole of its deregistration. A ``LifecycleObservation``
-    /// ends its observation when it is released, so releasing this array is
-    /// what takes the observer off the centre; dropping it at the end of ``observe(lifecycleCenter:defaults:onForeground:onDefaultsChange:)``
-    /// would instead take the registration down before the hiker ever left the
-    /// app. `LifecycleObservationTests` pins both halves.
+    /// Held for as long as the owner is, because releasing a
+    /// ``LifecycleObservation`` ends it.
     private var lifecycleObservers: [LifecycleObservation] = []
 
     /// The untyped one, held for the same reason.
@@ -47,12 +30,10 @@ final class PreferenceObservation {
 
     /// - Parameters:
     ///   - lifecycleCenter: Where the foreground message is listened for. A
-    ///     suite passes a private centre so it can drive the registration
-    ///     itself rather than the reconciliation behind it, without posting a
-    ///     process-wide notification into a running test host.
-    ///   - defaults: The suite whose changes matter. Scoped deliberately: the
-    ///     process-wide notification fires for every key any part of the app
-    ///     writes.
+    ///     suite passes a private one, so it posts nothing process-wide into a
+    ///     running test host.
+    ///   - defaults: The suite whose changes matter. The process-wide
+    ///     notification would fire for every key any part of the app writes.
     ///   - onForeground: Run when the app comes back, to re-ask the system
     ///     switch that cannot be observed.
     ///   - onDefaultsChange: Run when the suite changes, already on the main
@@ -73,14 +54,12 @@ final class PreferenceObservation {
         observe(defaults: defaults, onChange: onDefaultsChange)
     }
 
-    /// The defaults half alone, for an owner with no system switch to re-ask —
-    /// ``StoredSettings``.
+    /// The defaults half alone, for an owner with no system switch to re-ask.
     ///
     /// - Parameters:
-    ///   - defaults: The suite whose changes matter, scoped for the reason
-    ///     the method above gives.
-    ///   - onChange: Run when the suite changes, already on the main actor.
-    ///     A write made on the main thread is delivered before it returns.
+    ///   - defaults: The suite whose changes matter.
+    ///   - onChange: Run when the suite changes, already on the main actor. A
+    ///     write made on the main thread is delivered before it returns.
     func observe(
         defaults: UserDefaults,
         onChange: @escaping @MainActor @Sendable () -> Void

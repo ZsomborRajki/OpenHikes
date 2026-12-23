@@ -2,28 +2,14 @@
 //  OpenHikesModel.swift
 //  OpenHikes
 //
-//  App-wide dependencies and coordination shared by the scene and root view.
+//  App-wide dependencies, and the few decisions made between them rather than
+//  inside any one of them. How a launch assembles one is
+//  `OpenHikesModel+Composition.swift`, and what it cleans up
+//  `OpenHikesModel+LaunchSweeps.swift`.
 //
-//  What this file holds is the list: what the app depends on, and the handful
-//  of decisions that have to be made *between* those dependencies rather than
-//  inside any one of them. Everything that is a subject of its own sits beside
-//  it, so this list stays readable as one:
-//
-//  - `OpenHikesModel+Composition.swift` — how a launch assembles one, and which
-//    store it opens.
-//  - `OpenHikesModel+AutoPause.swift` — where a debug build keeps Auto-Pause's
-//    evidence, and how long a stop takes under UI automation.
-//  - `OpenHikesModel+TrailSources.swift` — the trail graphs and the place
-//    search a launch reads.
-//  - `OpenHikesModel+TrailPhotos.swift` — the trail maker's and the community
-//    map's photo source, and the maker's copy into a saved hike.
-//  - `OpenHikesModel+Wikidata.swift` — where the place cards ask Wikipedia.
-//  - `OpenHikesModel+SceneLifecycle.swift` — leaving the foreground and coming
-//    back.
-//  - `OpenHikesModel+Weather.swift` — the polling loop.
-//  - `OpenHikesModel+LaunchSweeps.swift` — what a launch cleans up: deleting
-//    the tiles, photos and device-local rows nothing claims, removing retired
-//    device reports, and reopening or closing the walk left in progress.
+//  What two screens share is kept here, because the map and the sheet do not
+//  own each other and a `@State` in either is rebuilt by the other's
+//  navigation.
 //
 
 import Foundation
@@ -41,60 +27,40 @@ final class OpenHikesModel {
     let backgroundTracker: BackgroundTrailTracker
     let autoSaveController: AutoSaveController
     let hikeRecorder: HikeRecorder
-    /// The walk under way along a followed trail, if any. Owned here rather
-    /// than by the detail view because it outlives the screen that starts it
-    /// — see ``TrailWalkSession``.
+    /// The walk under way along a followed trail, if any. It outlives the
+    /// screen that starts it. See ``TrailWalkSession``.
     let walkSession: TrailWalkSession
     /// What says which way to go before each junction of the walk under
     /// way, while the hiker has it on — see ``JunctionGuide``.
     let junctionGuide: JunctionGuide
     let locationManager: LocationManager
     /// Where ``OpenHikeIntent`` leaves a request for the view tree to pick up.
-    ///
-    /// Owned here rather than by ``OpenHikesView`` because the intent needs it
-    /// registered with `AppDependencyManager` at launch, and a `@State` on a
-    /// view does not exist until the view does — the system can launch this
-    /// process *to run an intent*.
+    /// Registered at launch, because the system can launch this process to run
+    /// an intent, with no view to hold it.
     let hikeOpenRequests = HikeOpenRequests()
     let weatherManager: WeatherManager
     /// What the weather badge is about. `WeatherSubject.swift` says what sets
     /// it.
     let weatherFocus: WeatherFocus
-    /// The OSM trail graph, shared with ``hikeRecorder`` rather than built
-    /// per consumer: it owns a durable cache and an in-flight request table,
-    /// and a second instance would keep its own copy of both and double the
-    /// requests. The trail maker has the one other provider — see
-    /// ``TrailGraphProviders`` for why.
+    /// The OSM trail graph, shared with ``hikeRecorder``: it owns a durable
+    /// cache and an in-flight request table, which a second instance would
+    /// double. The trail maker has the one other provider. See
+    /// ``TrailGraphProviders``.
     let trailGraphProvider: (any TrailGraphProviding)?
     /// Reports on the CloudKit mirroring SwiftData does for the store built
-    /// above, and remembers whether the user wants it at all.
-    ///
-    /// Deliberately does *not* carry tiles or anything else describing this
-    /// device's disk: see ``HikeLocalState``, which lives in the second,
-    /// unmirrored store for exactly that reason.
+    /// above, and remembers whether the user wants it at all. It carries
+    /// nothing about this device: see ``HikeLocalState``.
     let cloudSync: CloudSyncCoordinator
-    /// Whether this Apple Account has OpenHikes Pro. Built here rather than
-    /// per-view because its StoreKit listener has to outlive any screen.
+    /// Whether this Apple Account has OpenHikes Pro. Its StoreKit listener has
+    /// to outlive any screen.
     let proSubscription: ProSubscriptionStore
     /// The icon the app wears on the Home Screen — see ``AppIconController``.
     let appIcons: AppIconController
     /// The published hikes the sheet is showing, and the thresholds that
-    /// decide when to ask for more — see ``CommunityBrowser``.
-    ///
-    /// Owned here rather than by the sheet because two screens feed it and
-    /// neither owns the other: the map reports a settled region to it, and the
-    /// sheet draws its results. A `@State` in either would be rebuilt by the
-    /// other's navigation.
+    /// decide when to ask for more. See ``CommunityBrowser``.
     let community: CommunityBrowser
     /// The trail being drawn, whether the map is offering to draw one, and
-    /// where a half-drawn one is kept.
-    ///
-    /// Owned here rather than by either screen that touches it, for the reason
-    /// ``community`` is: the pill and the canvas are on the map, the maker's
-    /// own screen is inside the sheet, and neither owns the other. A `@State`
-    /// in either would be rebuilt by the other's navigation — and the draft
-    /// has to survive being navigated away from, which is the whole point of
-    /// writing it down. See ``TrailDraftController``.
+    /// where a half-drawn one is kept. See ``TrailDraftController``.
     let trailMaker: TrailDraftController
     /// The record button under the maker's on the map. See ``RecordingEntry``.
     let recordingEntry: RecordingEntry
@@ -119,85 +85,55 @@ final class OpenHikesModel {
     /// screen is not in front. See ``MapActivityCapsule``.
     let activityCapsule: MapActivityCapsule
     /// The first-run tips, or `nil` for a launch that shows none. Loaded by
-    /// ``startTips()`` rather than in `init`, because TipKit is configured
-    /// once a process and `init` runs for every model a suite builds — see
-    /// ``AppTips``.
+    /// ``startTips()`` rather than in `init`, which runs for every model a
+    /// suite builds.
     @ObservationIgnored private(set) var tips: AppTips?
 
-    /// The open hike's marked places, observed directly by the map. Owned
-    /// here rather than as a `@State` of the root view because it keeps the
-    /// hiker's show-places switch, and a UI-testing launch has to keep that in
-    /// its scratch defaults rather than the developer's. See
+    /// The open hike's marked places, observed directly by the map. It keeps
+    /// the hiker's show-places switch in this model's defaults. See
     /// ``TrailPlacePinController``.
     let placePins: TrailPlacePinController
-    /// The trim *Edit Route* has under way, observed directly by the map.
-    /// Owned here because the screen that makes one is inside the sheet and
-    /// the map that draws it is behind it — see ``RouteTrimPreview``.
+    /// The trim *Edit Route* has under way, observed directly by the map. See
+    /// ``RouteTrimPreview``.
     let routeTrim = RouteTrimPreview()
-    /// The selected hike's line colours, observed directly by the map.
-    /// Owned here for the reasons ``placePins`` is — it keeps a setting the
-    /// hiker chose, and it needs ``trailGraphProvider`` — see
+    /// The selected hike's line colours, observed directly by the map. See
     /// ``RouteShading``.
     let routeShading: RouteShading
     /// Where the selected hike's line is read, once and off the main actor,
-    /// for the map's projection and colours, auto-save and the widget — see
-    /// ``SelectedLine``. Owned here because three of the four are, and the
-    /// root view hands it to the fourth.
+    /// for every reader of it. See ``SelectedLine``.
     let selectedLine: SelectedLine
     /// Has those readers look again when another context saves the selected
-    /// hike, such as an edit mirrored in from the hiker's other device, which
-    /// nothing in this context is told of reliably (#1228).
+    /// hike, such as an edit mirrored in from another device, which nothing in
+    /// this context is told of reliably.
     let selectedLineStoreWatch: SelectedLineStoreWatch
     /// What the place cards ask Wikipedia through, and what it has answered
-    /// this launch, or `nil` for a launch that must not ask. Made beside its
-    /// declaration, as ``offlineCountries`` is, because it needs nothing
-    /// `init` is handed. See ``makeWikidataLookup()``.
+    /// this launch, or `nil` for a launch that must not ask. See
+    /// ``makeWikidataLookup()``.
     let wikidataLookup: WikidataPlaceLookup? = OpenHikesModel.makeWikidataLookup()
-    /// The countries downloaded for the OpenHikes map, and those to download
-    /// (#1482). A suite's has no server and lists nothing — see
+    /// The countries downloaded for the OpenHikes map, and those to download.
+    /// A suite's has no server and lists nothing. See
     /// ``OfflineCountries/forThisLaunch()``.
     let offlineCountries = OfflineCountries.forThisLaunch()
 
-    /// Where the app asks OpenStreetMap what is on a trail — the maker's
-    /// *Search this area*, a saved hike's *Places Around Trail* and the
-    /// recording screen's *Add Place*. One source for all three, so they share
-    /// one ``OverpassConversation`` and its rate-limit gate. `nil` for a
-    /// launch that must not ask — see ``makeTrailPointSource(squares:retryDeadline:)``. The
-    /// maker's, read through its finder, because the maker is built first and
-    /// holds it.
+    /// Where the app asks OpenStreetMap what is on a trail, or `nil` for a
+    /// launch that must not ask. One source for every search, so that they
+    /// share one ``OverpassConversation`` and its rate-limit gate. The maker
+    /// is built first and holds it.
     var placeSource: (any TrailPointSourcing)? { trailMaker.finder.source }
 
-    /// Autocomplete for the map sheet's search field.
-    ///
-    /// Owned here for the same reason ``community`` is, and it is the same two
-    /// screens: the map reports a settled region to it so suggestions are
-    /// answered near the map, and the sheet drives the query and draws the
-    /// results. A `@State` in either would be rebuilt by the other's
-    /// navigation — see ``SearchCompleter/regionDidSettle(_:)``.
+    /// Autocomplete for the map sheet's search field. The map reports a
+    /// settled region to it, and the sheet drives the query. See
+    /// ``SearchCompleter/regionDidSettle(_:)``.
     let searchCompleter = SearchCompleter()
     /// Submissions waiting for a person, which is an empty list for everybody
-    /// who is not a reviewer.
-    ///
-    /// Owned here beside ``community`` and for the same reason: the tab
-    /// selection that fills it lives in the sheet and the screen that empties
-    /// it is pushed from the map, so neither owns the other. Separate from
-    /// ``CommunityBrowser`` because it answers a different question of a
-    /// different record type with a different permission — see
-    /// ``CommunityReviewQueue``.
+    /// who is not a reviewer. See ``CommunityReviewQueue``.
     let communityReview: CommunityReviewQueue
-    /// The people this device has blocked, which both the browse lists and the
-    /// Settings section read.
-    ///
-    /// Owned here rather than by either, for the same reason ``community`` is:
-    /// ``CommunityBrowser`` filters through it and ``BlockedHikersSettings``
-    /// undoes entries in it, and neither of those screens owns the other. Built off
-    /// ``defaults`` so a UI-testing launch blocks into its own scratch domain
-    /// rather than the hiker's.
+    /// The people this device has blocked. Built off ``defaults``, so a
+    /// UI-testing launch blocks in its own scratch domain.
     let communityBlocks: CommunityBlockList
     /// How a hike is shared and how a shared one is opened, or `nil` for a
-    /// launch that must not reach CloudKit — see
-    /// ``makeCommunityTransport(retryDeadline:)``. Held so the share sheet and the preview
-    /// screen use the same one the browser does.
+    /// launch that must not reach CloudKit. See
+    /// ``makeCommunityTransport(retryDeadline:)``.
     let communityTransport: (any CommunityTransporting)?
     /// Where *Share Link* makes and stops a hike's links, one queue for every
     /// screen, or `nil` for a launch that must not reach the public database
@@ -208,32 +144,25 @@ final class OpenHikesModel {
     /// ``HikingRouteSquares/forThisLaunch()``.
     let hikingRouteSquares: HikingRouteSquares?
     /// The link to a paired Apple Watch, or `nil` for a launch that must not
-    /// open one — see ``makeWatchLink(container:recorder:defaults:storageIsDurable:)``.
-    ///
-    /// Held here rather than built where it is used because it is long-lived
-    /// and has exactly one instance: `WCSession.default` is a singleton, its
-    /// delegate is a single slot, and a second coordinator assigned to it
-    /// would silently take every delivery away from the first.
+    /// open one. There is exactly one, because `WCSession.default` has a
+    /// single delegate slot: a second coordinator would silently take every
+    /// delivery from the first.
     let watchLink: WatchSessionCoordinator?
-    /// What the buttons on a reminder do. Held because
-    /// `UNUserNotificationCenter.delegate` is a weak reference and this is the
-    /// object it points at; built only when there are reminders to act on.
+    /// What the buttons on a reminder do, held because
+    /// `UNUserNotificationCenter.delegate` is a weak reference. Built only
+    /// when there are reminders to act on.
     @ObservationIgnored private var reminderActions: MovementReminderActions?
     var startupIssue: StorageStartupIssue?
 
     let defaults: UserDefaults
-    /// The settings the always-on screens read, published only when they
-    /// change — see ``StoredSettings`` for why not `@AppStorage`.
+    /// The settings the always-on screens read. See ``StoredSettings`` for why
+    /// not `@AppStorage`.
     let storedSettings: StoredSettings
 
-    /// Distinguishes the `.inactive` step of leaving the foreground from the
-    /// one on the way back, which are otherwise identical.
-    ///
-    /// Held here rather than as `@State` on the scene: `@State` invalidates
-    /// its declaring view whether or not `body` reads it, and this one is read
-    /// by nothing that draws. In the class body rather than beside the handlers
-    /// in `OpenHikesModel+SceneLifecycle.swift` because a stored property
-    /// cannot live in an extension, which is also why it is not `private`.
+    /// Tells the `.inactive` step of leaving the foreground from the one on
+    /// the way back. Not a `@State` on the scene, which would invalidate the
+    /// scene at every phase, and not `private`, because its handlers are in
+    /// `OpenHikesModel+SceneLifecycle.swift`.
     @ObservationIgnored var lifecycleGate = SceneLifecycleGate()
 
     init(
@@ -259,21 +188,16 @@ final class OpenHikesModel {
         self.backgroundTracker = backgroundTracker
         self.autoSaveController = autoSaveController
         self.hikeRecorder = hikeRecorder
-        // The recorder stays the single authority on which hike is a draft;
-        // the session only asks.
         let session = walkSession
             ?? Self.makeWalkSession(container, backgroundTracker, movementReminders, hikeRecorder, weatherManager)
         self.walkSession = session
         junctionGuide = JunctionGuide.forThisLaunch(walk: session, graph: trailGraphProvider, defaults: defaults)
-        // And the recorder says when a draft stops being one, so the hiker
-        // standing at the end of a recording is not walking it again.
+        // The hiker standing at the end of a recording is not walking it
+        // again.
         hikeRecorder.recordingDidSave = { [weak session] in session?.recordingDidSave(hikeID: $0) }
-        // And the session says when a walk starts, which the retry of a
-        // *Record Instead* whose start failed must not reach over — see
-        // ``HikeRecorder/unclaimedSeed``.
+        // The retry of a *Record Instead* whose start failed must not reach
+        // over a walk started since. See ``HikeRecorder/unclaimedSeed``.
         session.walkDidStart = { [weak hikeRecorder] in hikeRecorder?.letGoOfUnclaimedWalk() }
-        // The map's controls for a recording and a walk, and the questions
-        // their Stop and End ask.
         recordingEntry = RecordingEntry(recorder: hikeRecorder, walkSession: session, openRequests: hikeOpenRequests)
         libraryLines = LibraryLines(openRequests: hikeOpenRequests)
         reviewPrompt = Self.makeReviewPrompt(walks: session)
@@ -303,70 +227,52 @@ final class OpenHikesModel {
         )
         communityBlocks = CommunityBlockList(defaults: defaults)
         community = Self.makeCommunityBrowser(transport: communityTransport, blocks: communityBlocks, maker: trailMaker)
-        // The same transport the browser got, or the same `nil`: a launch that
-        // must not reach CloudKit must not reach it for this either, and a
-        // queue with no transport simply never asks.
         communityReview = CommunityReviewQueue(transport: communityTransport)
         self.locationManager = locationManager
         // With the walked hike's screen closed and Background Trail Tracking
         // off, this is all that moves a walk on.
         locationManager.didMove = { [weak backgroundTracker] in backgroundTracker?.hikerMoved(to: $0) }
         self.weatherManager = weatherManager
-        // Whatever a manager handed in is already showing. A launch's own is
-        // showing nothing yet: the stored reading goes back on the badge
-        // after the first frame, with no subject here behind it, and stays
-        // until a selection, a search or the hiker's first fix gives the
-        // poll one — see *A launch* in `OpenHikesModel+Weather.swift`.
+        // Whatever a manager handed in is already showing. A launch's own
+        // shows nothing yet, and its stored reading goes on the badge after
+        // the first frame: see *A launch* in `OpenHikesModel+Weather.swift`.
         weatherFocus = WeatherFocus(subject: weatherManager.state.subject)
         self.trailGraphProvider = trailGraphProvider
         self.defaults = defaults
         storedSettings = StoredSettings(defaults: defaults)
         self.startupIssue = startupIssue
-        // `storageIsDurable` is the whole of what a failed store means to
-        // sync: the fallback container is in-memory, and an in-memory store
-        // does not mirror whatever the switch says.
+        // A store that failed to open leaves the in-memory fallback, which
+        // mirrors nothing whatever the switch says.
         cloudSync = CloudSyncCoordinator(
             defaults: defaults,
             isSyncingThisLaunch: isSyncingThisLaunch,
             storageIsDurable: startupIssue == nil
         )
-        // Before the launch work, which opens the downloads in a task of its
-        // own while it adopts the walk under way: a walk that read its graph
-        // before they opened reads it again once they have.
+        // Before the launch work, which opens the downloads while it adopts
+        // the walk under way: a walk that read its graph before they opened
+        // reads it again once they have.
         offlineCountries.downloadsDidOpen = { [weak junctionGuide] in junctionGuide?.downloadsDidChange() }
         letRecoveryWaitForDownloads()
         startLaunchWork()
-        // Last, because both halves need dependencies built above: the
-        // recorder answers the precedence question the walk's reminder asks,
-        // and the buttons act on the recorder and the session. Only a launch
-        // that has a controller registers a delegate — a suite has neither.
+        // Last, because it needs the recorder and the session. A launch
+        // without a controller registers no delegate.
         if let movementReminders {
             wire(movementReminders)
         }
     }
 
-    /// What a launch sets going once every dependency is built: the sync
-    /// report, the launch's own deletions and downloads, and the walk a
-    /// background relaunch has to adopt. Apart from `init` so that `init`
-    /// only builds; each start keeps the guard that keeps it from a suite or
-    /// from a store that failed to open.
+    /// What a launch sets going once every dependency is built. Each start
+    /// keeps the guard that keeps it from a suite or from a store that failed
+    /// to open.
     private func startLaunchWork() {
         cloudSync.start()
-        // Behind the test guard for the same reason every other startup writer
-        // is: both unit-test bundles are hosted by the app, and a launch a
-        // suite hosts deletes nothing.
         if !AppLaunchEnvironment.isRunningTests {
             Task { await Self.removeRetiredDeviceReports() }
         }
-        // Here rather than in the root view's launch task for the walk's
-        // reason below: a launch the system makes only to finish a country's
-        // download shows no view, and the next one installs what landed.
-        // A suite's model has nothing to start.
+        // Not in the root view's launch task: a launch the system makes only
+        // to finish a country's download shows no view.
         Task { [offlineCountries] in await offlineCountries.start() }
-        // Behind the same guard, and for the same reason: adopting a walk
-        // writes the sidecar and pins the tracker, underneath suites that own
-        // their own. Here rather than in the root view's launch task because
-        // a background relaunch never shows a view — see
+        // Nor is this, because a background relaunch shows no view either. See
         // ``TrailWalkSession/restoreAtLaunch(now:)``.
         if !AppLaunchEnvironment.isRunningTests, startupIssue == nil {
             walkSession.restoreAtLaunch()
@@ -386,13 +292,10 @@ final class OpenHikesModel {
         movementReminders.hasActiveRecording = { [weak hikeRecorder] in
             hikeRecorder?.isActive ?? false
         }
-        // A second `HikeIntentCoordinator` beside the one `OpenHikesApp`
-        // registers with `AppDependencyManager`, and deliberately: the
-        // coordinator owns no state of its own — it holds this recorder and
-        // this container and reads the phase back — so the two cannot
-        // disagree, and reaching for the registered one would mean asking
-        // `AppDependencyManager` for something a test launch never registers,
-        // which traps rather than returning nil.
+        // Not the `HikeIntentCoordinator` that `OpenHikesApp` registers:
+        // asking `AppDependencyManager` for one that a test launch never
+        // registered traps. The coordinator holds no state, so the two cannot
+        // disagree.
         reminderActions = MovementReminderActions(
             recording: HikeIntentCoordinator(
                 recorder: hikeRecorder,
@@ -422,12 +325,10 @@ final class OpenHikesModel {
         )
     }
 
-    /// Re-evaluates tile auto-save after the map source changed.
-    ///
-    /// Only auto-save: the widget's background matching and the stored
-    /// selection have nothing to do with which map is drawn, and republishing
-    /// them here would spend a widget reload on a settings tap. Nor is it a
-    /// selection, so a hike whose saved map was deleted stays held down.
+    /// Re-evaluates tile auto-save after the map source changed, and only
+    /// that: republishing the widget would spend a reload on a settings tap.
+    /// It is no selection either, so a hike whose saved map was deleted stays
+    /// held down.
     func tileProviderDidChange(selectedHike hike: Hike?) {
         autoSaveController.reannounceSelection(browsableHike(hike))
     }
@@ -460,9 +361,9 @@ final class OpenHikesModel {
 
 // In this file because ``tips`` is set nowhere else.
 extension OpenHikesModel {
-    /// Loads the first-run tips for this launch, once, before any view exists:
-    /// TipKit has to be configured before a tip is drawn, and only once. A
-    /// launch whose store failed to open gets none — see ``TipLaunch``.
+    /// Loads the first-run tips for this launch, once and before any view
+    /// exists, because TipKit has to be configured before a tip is drawn. A
+    /// launch whose store failed to open gets none. See ``TipLaunch``.
     func startTips() {
         guard tips == nil else { return }
         tips = AppTips.forThisLaunch(startupIssue: startupIssue)

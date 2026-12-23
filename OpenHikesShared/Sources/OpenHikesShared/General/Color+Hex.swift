@@ -2,10 +2,8 @@
 //  Color+Hex.swift
 //  OpenHikesShared
 //
-//  A small, platform-portable subset of the app's own Color+Hex (see
-//  OpenHikes/General/Color+Hex.swift) — just enough to turn a hike's stored
-//  tint back into a Color for widget rendering. This package only ever needs
-//  to read a hex string, never produce one.
+//  A subset of the app's own `OpenHikes/General/Color+Hex.swift`, which reads
+//  a hike's stored tint and never produces one.
 //
 
 import SwiftUI

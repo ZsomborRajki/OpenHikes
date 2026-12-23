@@ -2,34 +2,22 @@
 //  AppReviewPrompt.swift
 //  OpenHikes
 //
-//  The App Store's rating prompt, asked for when a hike has just come to
-//  something, by the owner's decision: a recording saved under the name its
-//  Stop asked for, and a walk that finished the trail it followed — an
-//  imported GPX file's, a drawn trail's, or any other line in the library.
-//  A walk finished it when it reached the end on its own, or when *End and
-//  Save Hike* was tapped once it had covered as much — see
-//  ``AppReviewPolicy/finishedTrail(_:coveredFraction:ending:)``.
+//  The App Store's rating prompt, asked for at two moments, by the owner's
+//  decision: a recording saved from its Stop's name alert, and a walk that
+//  finished the trail it followed.
 //
-//  Never from a button and never at launch. Apple asks for the prompt to
-//  follow something a person has just finished, and the prompt is the
-//  system's to show: it may show nothing, shows it at most three times in a
-//  year, never in a TestFlight build, and every time in a development build.
-//  That limit is the only pacing, by the owner's decision: the app keeps no
-//  count of its own.
+//  Never from a button and never at launch, because Apple asks for it to
+//  follow something a person has just finished. The system shows it at most
+//  three times in a year, and never in a TestFlight build. That limit is the
+//  only pacing, by the owner's decision.
 //
-//  A recording stopped by Siri, Control Center or the watch is named by the
-//  app and never asked, so it is not one of the moments: the name alert's
-//  Save is — see ``RecordingStopQuestion/save()``. Nor is a walk left
-//  partway, abandoned, or ended by an edit to its line. Nor one a recording
-//  takes over from, *Record Instead* or *End Hike and Record*, however much
-//  of its trail it covered: the prompt would stand over the recording's
-//  start, and the hiker is setting off, not finishing.
+//  Not for a recording that Siri, Control Center or the watch stopped, which
+//  nobody named. Nor for a walk a recording takes over from, however much of
+//  its trail it covered: the prompt would stand over the recording's start.
 //
-//  A moment with no scene in front, such as a walk that reached its end with
-//  the phone in a pocket, asks nothing.
-//
-//  No suite and no UI launch asks: a development build would put the prompt
-//  over whatever a test is about to tap.
+//  A moment with no scene in front asks nothing. Nor does a launch under test,
+//  because a development build shows the prompt every time, over whatever a
+//  test is about to tap.
 //
 
 import Foundation
@@ -49,11 +37,9 @@ nonisolated enum AppReviewPolicy {
         case other
     }
 
-    /// Whether a kept walk finished the trail it followed: it reached the
-    /// end, or *End and Save Hike* was tapped once it covered as much as a
-    /// walk that reaches the end has to — see
-    /// ``TrailWalkPolicy/reachedEndFraction``. A walk a recording took over
-    /// from is ended too, but by ``Ending/other``, and is no finish.
+    /// Whether a kept walk finished the trail it followed: it reached the end,
+    /// or *End and Save Hike* was tapped once it had covered
+    /// ``TrailWalkPolicy/reachedEndFraction``.
     static func finishedTrail(_ reason: TrailWalkEndReason?, coveredFraction: Double, ending: Ending) -> Bool {
         switch reason {
         case .reachedEnd: true
@@ -65,8 +51,7 @@ nonisolated enum AppReviewPolicy {
 
 @MainActor
 final class AppReviewPrompt {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
+    /// See ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }
 
     /// What the prompt was asked for after, for the log.
@@ -85,12 +70,10 @@ final class AppReviewPrompt {
         self.present = present
     }
 
-    /// The prompt for this launch, or `nil` for one under test.
     static func forThisLaunch() -> AppReviewPrompt? {
         AppLaunchEnvironment.isRunningTests ? nil : AppReviewPrompt()
     }
 
-    /// Asks the system for the prompt after `moment`.
     func ask(after moment: Moment) {
         if !present() {
             Self.logger.info("No scene in front after \(String(describing: moment), privacy: .public); nothing asked")
@@ -117,7 +100,6 @@ final class AppReviewPrompt {
         ask(after: .trailFinished)
     }
 
-    /// Asks StoreKit for the prompt over the scene in front.
     static func presentInSceneInFront() -> Bool {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else { return false }

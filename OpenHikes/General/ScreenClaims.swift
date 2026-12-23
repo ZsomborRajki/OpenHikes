@@ -2,26 +2,16 @@
 //  ScreenClaims.swift
 //  OpenHikes
 //
-//  Which of the sheet's screens owns a piece of the map — the camera pill, the
-//  photo pins, the place pins — when more than one has said *mine*.
+//  Which of the sheet's screens owns a piece of the map when more than one has
+//  said *mine*: the deepest, and the newer of two at the same depth.
 //
-//  ## The deepest screen wins, not the last to appear
+//  Not the last to appear: pushing a third screen onto the sheet's stack makes
+//  the one two levels down appear again, after the new one has claimed. So a
+//  claim carries how deep its screen is (``EnvironmentValues/sheetDepth``).
 //
-//  Every claim used to be *the last `onAppear` wins*, which rests on SwiftUI
-//  appearing screens in the order they are pushed. It does not, three deep:
-//  pushing a third screen onto the sheet's stack appears the one two levels
-//  down again — measured with *Places Around Trail*, where the hike's screen
-//  under it re-claimed the pins and the pill a moment after *Add Place* or a
-//  place's screen had claimed them, so the placeholder pin vanished and a
-//  photograph taken from the pill was filed under the hike instead of the
-//  place. So a claim carries how deep in the stack its screen is — see
-//  ``EnvironmentValues/sheetDepth`` — and the deepest one is the one in
-//  force; between two at the same depth, the newer, which is the old rule
-//  where it still holds.
-//
-//  Every claim is kept until its own screen hands it back, rather than only
-//  the one in force, so a pop hands the map back to the screen beneath
-//  without waiting for an `onAppear` SwiftUI may already have spent.
+//  Every claim is kept until its own screen hands it back, so a pop hands the
+//  map to the screen beneath without waiting for an `onAppear` SwiftUI may
+//  already have spent.
 //
 
 import SwiftUI
@@ -64,14 +54,12 @@ struct ScreenClaims<Payload> {
     }
 }
 
-// `nonisolated` because `@Entry` writes its key as a type nested in this
-// extension. Unannotated, the key and the value would be main-actor isolated,
-// and a nested type in an unannotated extension is what CodeQL's older Swift
-// has refused before. See *Concurrency* in `AGENTS.md`.
+// `nonisolated`, because `@Entry` writes its key as a type nested in this
+// extension, which CodeQL's older Swift refuses in an unannotated one. See
+// *Concurrency* in `AGENTS.md`.
 nonisolated extension EnvironmentValues {
     /// How deep in the sheet's navigation stack a screen is: 0 for the sheet's
-    /// own root, 1 for the first screen pushed. Set on every pushed screen by
-    /// ``MapSheet`` and read by the modifiers that claim a piece of the map — see
-    /// ``ScreenClaims``.
+    /// own root, 1 for the first screen pushed. ``MapSheet`` sets it on every
+    /// pushed screen.
     @Entry var sheetDepth = 0
 }

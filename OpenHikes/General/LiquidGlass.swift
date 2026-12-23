@@ -3,45 +3,25 @@
 //  OpenHikes
 //
 //  The app's one description of a glass surface, and the container that makes
-//  a group of them render — and blend — as one.
+//  a group of them render, and blend, as one.
 //
-//  SwiftUI's own `Glass` is `@available(visionOS, unavailable)`: glass there is
-//  the window's material rather than a view's, so naming `Glass` in a signature
-//  would turn every call site into a visionOS build error. ``GlassSurface``
-//  stands in for it and is resolved to a real `Glass` only inside the platform
-//  branch that has one — the same "a build away, not a rewrite away" guard
-//  ``glassButtonStyle()`` already uses.
+//  SwiftUI's own `Glass` is unavailable on visionOS and below iOS 26, so
+//  ``GlassSurface`` stands in for it, and every fallback is a branch in this
+//  file. Each branch is a `return` rather than a view builder's `if`: a
+//  builder would wrap the newer branch in an `AnyView`, on views the map
+//  redraws.
 //
-//  The same stand-in is what lets the app run below iOS 26, where there is no
-//  `Glass` either. There the surface falls back to what iOS 18 itself draws
-//  under a floating control — the regular material, with a tint carried as a
-//  wash over it — and the container, the spacer and the scroll edge fall
-//  back to nothing, because each only refines how glass is drawn. Every one of
-//  those fallbacks is a branch in this file, so a screen never asks. Each
-//  branch is a `return` rather than a view builder's `if`, so each release
-//  gets its own concrete type: a builder would wrap the newer branch in an
-//  `AnyView`, on views the map redraws.
-//
-//  Where glass goes, and where it doesn't: Liquid Glass is the *controls*
-//  layer. Buttons, badges, floating callouts and anything that hovers over the
-//  map or a chart belong on it. The content those controls act on — stat
-//  tiles, list rows, the surface/difficulty bars — stays on the ordinary
-//  material below, because glass drawn on glass reads as neither.
-//
-//  ``Color/contentSurface`` is that material, and it is here rather than
-//  beside a view because the rule above is what decides who uses it.
+//  Glass is for controls: buttons, badges and callouts over the map or a
+//  chart. The content they act on, such as stat tiles and list rows, stands on
+//  ``Color/contentSurface``, because glass drawn on glass reads as neither.
 //
 
 import SwiftUI
 
 extension Color {
-    /// What content sits on inside a glass sheet.
-    ///
-    /// Fine chart details, selection tints and breakdown bars need a stable
-    /// backing regardless of the map underneath the sheet's adaptive glass.
-    /// Opaque rather than a `Material`: another material would sample the
-    /// same backdrop these details need separation from. This belongs only
-    /// behind those content elements, never across the whole sheet.
+    /// What content sits on inside a glass sheet. Opaque, because a `Material`
+    /// would sample the backdrop that fine details need separating from. For
+    /// those elements only, never across the whole sheet.
     static let contentSurface: Color = {
         #if os(macOS)
         Color(nsColor: .windowBackgroundColor)
@@ -57,34 +37,29 @@ struct GlassSurface: Equatable {
     /// over map imagery, a chart, or a plain background.
     static let regular = Self()
 
-    /// The see-through surface, for a small control over map imagery where
-    /// what is under it matters as much as what is on it. It frosts far less
-    /// than ``regular``, so its contents need to be bold enough to read over
-    /// whatever the map draws there.
+    /// The see-through surface, for a small control over map imagery. It
+    /// frosts far less than ``regular``, so its contents need to be bold
+    /// enough to read over whatever the map draws there.
     static let clear = Self(isClear: true)
 
     private let isClear: Bool
     private var tintColor: Color?
     private var isInteractive = false
 
-    /// ``regular`` and ``clear`` are the two starting points; everything else
-    /// is a modifier on one of them.
     private init(isClear: Bool = false) {
         self.isClear = isClear
     }
 
-    /// Colours the glass without making it opaque. Use it to carry a meaning
-    /// the shape already has — a recording's red, a warning's orange — not for
-    /// decoration.
+    /// Colours the glass without making it opaque. For a meaning the shape
+    /// already has, such as a recording's red, not for decoration.
     func tint(_ color: Color?) -> Self {
         var copy = self
         copy.tintColor = color
         return copy
     }
 
-    /// Adds the press response: the scale, bounce and highlight a Liquid Glass
-    /// control answers a touch with. Only for something actually tappable —
-    /// on a static badge it promises an interaction that isn't there.
+    /// Adds the press response. Only for something tappable: on a static badge
+    /// it promises an interaction that isn't there.
     func interactive(_ isEnabled: Bool = true) -> Self {
         var copy = self
         copy.isInteractive = isEnabled
@@ -92,7 +67,6 @@ struct GlassSurface: Equatable {
     }
 
     #if !os(visionOS)
-    /// The SwiftUI value this stands for. Only reachable where `Glass` exists.
     @available(iOS 26.0, *) var resolved: Glass {
         var glass: Glass = isClear ? .clear : .regular
         if let tintColor {
@@ -105,9 +79,8 @@ struct GlassSurface: Equatable {
     }
     #endif
 
-    /// What stands in for the glass where there is none: the regular
-    /// material, or the ultra-thin one for ``clear``, and the tint washed over
-    /// it, so a recording's red and a warning's orange still say what they say.
+    /// What stands in for the glass where there is none: a material with the
+    /// tint washed over it, so a recording's red still says what it says.
     func earlierBackground(in shape: some Shape) -> some View {
         ZStack {
             shape.fill(isClear ? .ultraThinMaterial : .regularMaterial)
@@ -117,19 +90,15 @@ struct GlassSurface: Equatable {
         }
     }
 
-    /// How strongly a tint shows through the material below iOS 26 — enough
-    /// to read as the colour, not so much that the text on it loses contrast.
+    /// Enough to read as the colour, and not so much that the text on it loses
+    /// contrast.
     private static let earlierTintOpacity = 0.3
 }
 
-/// Groups the glass shapes inside it so they are rendered in one pass and
-/// blend into each other as they come close, instead of each paying for its
-/// own backdrop sample.
-///
-/// This is the performance half of Liquid Glass as much as the visual one: a
-/// row of separate `glassEffect` views each samples what is behind it, while a
-/// container samples once for the group. Anywhere this app puts more than one
-/// glass shape side by side, they go in one of these.
+/// Groups the glass shapes inside it, so they are rendered in one pass and
+/// blend as they come close. Separate `glassEffect` views each sample what is
+/// behind them, so wherever the app puts glass shapes side by side, they go in
+/// one of these.
 struct GlassStack<Content: View>: View {
     private let spacing: CGFloat?
     private let content: Content
@@ -155,24 +124,11 @@ struct GlassStack<Content: View>: View {
 }
 
 /// A break between two groups of toolbar items, so they are drawn as separate
-/// pieces of glass instead of merging into one capsule.
-///
-/// Items sharing a placement are one glass group by default, which is right
-/// for a set of related actions and wrong for a pair that are not: a
-/// destructive button in the same capsule as a navigation one reads as another
-/// facet of it, and the two are a fingertip apart with nothing between them.
-///
-/// Wrapped for the reason the rest of this file is — `ToolbarSpacer` is
-/// `@available(visionOS, unavailable)`, where a toolbar is not a row of glass
-/// capsules to be split in the first place. The visionOS branch is an empty
-/// item rather than nothing at all, because a `body` has to produce some
-/// `ToolbarContent` in either branch — there is no empty one to return.
-///
-/// Fixed rather than flexible: this separates two neighbours, it does not push
-/// them to opposite ends of the bar.
+/// pieces of glass. Items sharing a placement are one capsule, in which a
+/// destructive button reads as another facet of the navigation one beside it.
 struct GlassToolbarSpacer: ToolbarContent {
-    /// The placement of the items being separated. A spacer only breaks up the
-    /// group it is in, so this has to be the same placement they carry.
+    /// Has to be the placement the separated items carry, because a spacer
+    /// only breaks up the group it is in.
     let placement: ToolbarItemPlacement
 
     var body: some ToolbarContent {
@@ -182,7 +138,8 @@ struct GlassToolbarSpacer: ToolbarContent {
         if #available(iOS 26.0, *) {
             return ToolbarSpacer(.fixed, placement: placement)
         } else {
-            // No glass to split below 26, so the visionOS answer again.
+            // No glass to split below 26, and a `body` has to produce some
+            // content.
             return ToolbarItem(placement: placement) { EmptyView() }
         }
         #endif
@@ -190,11 +147,8 @@ struct GlassToolbarSpacer: ToolbarContent {
 }
 
 extension View {
-    /// Draws `shape` behind this view as Liquid Glass.
-    ///
-    /// The visionOS branch falls back to `.regularMaterial`, which is what a
-    /// view-level background is there, and so does iOS below 26, with the
-    /// surface's tint washed over it.
+    /// Draws `shape` behind this view as Liquid Glass, or as a material where
+    /// there is none.
     func glassSurface(
         _ surface: GlassSurface,
         in shape: some Shape
@@ -210,12 +164,9 @@ extension View {
         #endif
     }
 
-    /// Pins `content` to `edge` as chrome over a scrolling screen.
-    ///
-    /// `safeAreaBar` on iOS 26 and later, which gives the bar the system's
-    /// glass and the scroll-edge behaviour that goes with it. Below 26 it is
-    /// the `safeAreaInset` that came before, painting the `.bar` material it
-    /// used to paint on itself.
+    /// Pins `content` to `edge` as chrome over a scrolling screen, with the
+    /// system's glass and scroll-edge behaviour from iOS 26 and the `.bar`
+    /// material below it.
     func glassBar(
         _ edge: VerticalEdge,
         @ViewBuilder content: () -> some View
@@ -228,12 +179,7 @@ extension View {
     }
 
     /// Lets a scroll view's content fade into a progressive blur under the bar
-    /// above it, instead of meeting it at a hard line — the backdrop a glass
-    /// navigation bar is drawn to sit on.
-    ///
-    /// Wrapped for the same reason the rest of this file is: the modifier is
-    /// `@available(visionOS, unavailable)`, and iOS 26's. Below 26 the bar is
-    /// not glass and content meets it the way it always has.
+    /// above it, where that bar is glass.
     func softScrollEdgeEffect(for edges: Edge.Set) -> some View {
         #if os(visionOS)
         return self

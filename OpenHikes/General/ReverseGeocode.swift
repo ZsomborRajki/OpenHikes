@@ -2,26 +2,15 @@
 //  ReverseGeocode.swift
 //  OpenHikes
 //
-//  *What is here*, asked of MapKit on every release the app supports, and
-//  what an answer says, read the same way on each.
+//  *What is here*, asked of MapKit on every release the app supports, and what
+//  an answer says, read the same way on each: `MKReverseGeocodingRequest` on
+//  iOS 26 and later, and `CLGeocoder` below it, its placemark wrapped in an
+//  `MKMapItem`.
 //
-//  Four things ask: the trail maker naming a tapped stop, the community list's
-//  header naming the searched area, the forecast naming its place, and a
-//  recording naming the town it started in. On iOS 26 and later they ask
-//  `MKReverseGeocodingRequest` and read the answer's `MKAddress`,
-//  `addressRepresentations` and `location`. None of those exist below 26, so
-//  there the question goes to `CLGeocoder` — which 26 deprecates for exactly
-//  this replacement, and which is only reached below it — and the answer comes
-//  back as a placemark wrapped in an `MKMapItem`, read through
-//  `MKMapItem.placemark`.
-//
-//  The two answers are not the same shape, measured side by side on
-//  2026-10-25 for the pins `TrailStopNameTests` records. The city is the
-//  same word in both: `locality` below, `cityName` above. The location is
-//  not: MapKit places an area answer at the area's middle, 1.8 km from a pin
-//  in the forest above the Traunsee, and Core Location places every answer at
-//  the pin itself. ``TrailStopName`` reads the difference; nothing else here
-//  has to.
+//  The two differ in where they place an answer, measured for the pins
+//  `TrailStopNameTests` records: MapKit puts an area's at the area's middle,
+//  once 1.8 km from the pin, and Core Location puts every answer at the pin
+//  itself. ``TrailStopName`` reads the difference.
 //
 
 import Contacts
@@ -36,8 +25,7 @@ final class ReverseGeocode {
     /// `MKReverseGeocodingRequest` on iOS 26 and later, `CLGeocoder` below.
     private let request: AnyObject
 
-    /// `nil` for a location MapKit will not accept — the same refusal
-    /// `MKLocalSearch` makes of a region that is not a place.
+    /// `nil` for a location MapKit will not accept.
     init?(location: CLLocation) {
         if #available(iOS 26.0, *) {
             guard let mapKitRequest = MKReverseGeocodingRequest(location: location) else { return nil }
@@ -108,10 +96,8 @@ nonisolated extension MKMapItem {
         return placemark.locality
     }
 
-    /// MapKit's short address, as it gives it.
-    ///
-    /// Below 26 there is none to give, so it is the placemark's own name or
-    /// the thing of interest it stands at, then its locality.
+    /// MapKit's short address. Below 26 it is the thing of interest the
+    /// placemark stands at or its name, then its locality.
     var shortAddressLine: String? {
         if #available(iOS 26.0, *) {
             return address?.shortAddress
@@ -119,11 +105,9 @@ nonisolated extension MKMapItem {
         return Self.joined([placemark.areasOfInterest?.first ?? placemark.name, placemark.locality])
     }
 
-    /// MapKit's whole address.
-    ///
-    /// Below 26 it is the postal address as the region writes one, led by the
-    /// thing of interest the placemark stands at — the summit — which a postal
-    /// address leaves out and MapKit's own puts first.
+    /// MapKit's whole address. Below 26 it is the postal address, led by the
+    /// thing of interest the placemark stands at, which MapKit's own puts
+    /// first.
     var fullAddressLine: String? {
         if #available(iOS 26.0, *) {
             return address?.fullAddress

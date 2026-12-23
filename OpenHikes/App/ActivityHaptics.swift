@@ -2,12 +2,9 @@
 //  ActivityHaptics.swift
 //  OpenHikes
 //
-//  What a recording and a walk feel like, on whatever screen is up.
-//
-//  The map's capsule pauses, resumes and stops either from any screen — see
-//  ``MapActivityCapsule`` — so the haptics cannot live on the activity's own
-//  screen, where they were while only its bar could move the phase. They
-//  stand at the root, in `OpenHikesView`'s background, once each.
+//  What a recording and a walk feel like, on whatever screen is up. They stand
+//  at the root, in `OpenHikesView`'s background, because
+//  ``MapActivityCapsule`` pauses, resumes and stops either from any screen.
 //
 
 import SwiftUI

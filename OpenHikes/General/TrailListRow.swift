@@ -2,49 +2,24 @@
 //  TrailListRow.swift
 //  OpenHikes
 //
-//  The one row shape the lists of trails and walks share, so that none of
-//  them drifts from the others: a small mark on the left, a title with an
-//  optional badge and a subtitle beside it, and a chevron at the end.
+//  The one row shape the lists of trails and walks share: a mark on the left,
+//  a title with an optional badge and a subtitle beside it, and a chevron at
+//  the end, with a coverage ring before it where the row has one.
 //
-//  ## One accessibility element, spoken from the row's own words
-//
-//  Every row here is a single tap target, so it is a single element:
-//  `.combine` rather than four stops that say a symbol, a badge and a chevron
-//  before reaching the subtitle. `AccessibilityUITests` and
-//  `AccessibilityLabelUITests` hold every composite row in the app to that.
-//
-//  Combining speaks the text that is drawn, which is right where the drawn
-//  text is words and wrong where it is abbreviations — "50% hiked · 4m 12s"
-//  is a line to read, not a sentence to hear. So a row whose subtitle is
-//  shorthand passes `spokenSubtitle`, and the combined label is built from
-//  that instead.
-//
-//  The leading view is the caller's, because it is the one genuinely
-//  different part — a hike's own line on its tint, a shared hike's on its
-//  own (``TrailLineTile`` for both), a coverage ring — and it is hidden from
-//  VoiceOver here rather than there, so a new leading view cannot forget to
-//  be.
-//
-//  A row can also end with a coverage ring, before its chevron: the
-//  library's history leads a walk's row with its trail's line, so how much
-//  of the trail the walk covered goes at the other end
-//  (``TrailListRow/coverage``). It is hidden as the leading mark is.
+//  A row is one tap target, so it is one accessibility element, which speaks
+//  the text that is drawn. A row whose subtitle is shorthand, such as "50%
+//  hiked · 4m 12s", passes `spokenSubtitle`.
 //
 
 import OpenHikesShared
 import SwiftUI
 
-/// The two figures a row and its leading view have to agree about.
-///
-/// Their own type because ``TrailListRow`` is generic over what it leads with,
-/// and a generic type cannot hold a static stored property. The same shape
-/// ``PhotoTileMetrics`` takes, for a version of the same reason.
+/// The figures a row and its leading view agree about. Apart from
+/// ``TrailListRow``, because a generic type cannot hold a static stored
+/// property.
 enum TrailListRowMetrics {
-    /// The mark on the left, in points square.
-    ///
-    /// Sized and hidden by the row: it is decoration in every list that has
-    /// one, and what it says is said again in words by the title or the
-    /// subtitle.
+    /// The mark on the left, in points square. The row sizes it, and hides it
+    /// from VoiceOver.
     static let leadingSize: CGFloat = 38
 
     /// The corner of a ``TrailLineTile``, a quarter of ``leadingSize``.
@@ -60,19 +35,14 @@ enum TrailListRowMetrics {
     /// How long a line takes to come up over what stood in for it.
     static let tileFadeSeconds: Double = 0.2
 
-    /// How much colour a badge carries behind its label.
-    ///
-    /// Raised with everything else that was drawn at an alpha chosen against
-    /// the sheet's old glass — see ``Color/contentSurface``. The capsule is
-    /// decoration rather than the signal (the label inside it is the tint at
-    /// full strength), so this only has to be visible, not legible.
+    /// How much colour a badge carries behind its label. The capsule is
+    /// decoration, so it has to be visible, not legible.
     static let badgeOpacity: Double = 0.22
 }
 
-/// A word about a row's state, in the row's own colour.
-///
-/// Outside ``TrailListRow`` so that it can be named without saying what the
-/// row leads with.
+/// A word about a row's state, in the row's own colour. Outside
+/// ``TrailListRow`` so that it can be named without saying what the row leads
+/// with.
 struct TrailListBadge {
     let title: String
     let tint: Color
@@ -85,14 +55,13 @@ struct TrailListRow<Leading: View>: View {
     let subtitle: String
     /// What to say instead of `subtitle`, where the drawn form is shorthand.
     var spokenSubtitle: String?
-    /// Draws the chevron and the selection trait in this colour when set —
-    /// being the row the map is drawing is otherwise carried by colour alone.
+    /// Draws the chevron in this colour and adds the selection trait, without
+    /// which the row the map is drawing is told by colour alone.
     var selectionTint: Color?
-    /// A coverage ring before the chevron — see the file header.
+    /// A coverage ring before the chevron.
     var coverage: TrailCoverage?
-    /// How many lines the subtitle may take: one, unless the row says more.
-    /// A history row's is three figures beside a ring, and the side panel
-    /// has no room for them on one line.
+    /// How many lines the subtitle may take. A history row's is three figures
+    /// beside a ring, and the side panel has no room for them on one.
     var subtitleLines = 1
     let identifier: String
     @ViewBuilder let leading: Leading
@@ -155,15 +124,11 @@ struct TrailCoverage {
 }
 
 /// A walk's coverage as a ring, so a row reads at a glance as half, most, or
-/// all of the trail: what a trail's History leads each walk with, and what
-/// the library's history ends a walk's row with.
+/// all of the trail.
 struct TrailCoverageRing: View {
     private static let ringWidth: CGFloat = 4
-    /// The unwalked part of the coverage ring.
-    ///
-    /// It is the half of the ring that says what the walked part is a
-    /// fraction *of*, so a track that disappears into the sheet leaves an arc
-    /// with nothing to read it against — see ``Color/contentSurface``.
+    /// The unwalked part of the ring, which has to stay visible for the walked
+    /// part to read as a fraction of it.
     private static let ringTrackOpacity = 0.3
 
     let coverage: TrailCoverage
@@ -185,19 +150,12 @@ struct TrailCoverageRing: View {
 
 /// The tile a hike's row and a shared hike's row lead with: the row's own
 /// line, in white on a rounded tile of the row's own colour, with a dot where
-/// the line begins.
+/// the line begins. The colour is how a row is matched to the line and the pin
+/// the map draws. A tile rather than a circle, by the owner's decision.
 ///
-/// It was a symbol in a circle, the same symbol on every row of a list, so
-/// the mark said nothing about a row but its colour. The colour stays,
-/// because it is how a row is matched to the line and the pin the map draws
-/// for the same trail, and the symbol gives way to the one drawing no other
-/// row has. A tile rather than a circle, by the owner's decision, and because
-/// a line fitted to a square uses a square's corners.
-///
-/// The line is handed in already fitted (``HikeLineSketch``), by a leaf of
-/// the row's own that reads it — ``HikeRowMark``, ``CommunityRowMark`` — so a
-/// line landing redraws the tile and nothing above it. Until there is one the
-/// tile carries `standIn`, which the line fades in over.
+/// The line is handed in already fitted (``HikeLineSketch``) by a leaf of the
+/// row's own that reads it, so a line landing redraws the tile and nothing
+/// above it. Until there is one the tile carries `standIn`.
 struct TrailLineTile<StandIn: View>: View {
     let sketch: HikeLineSketch?
     let tint: Color
@@ -234,9 +192,8 @@ struct TrailLineTile<StandIn: View>: View {
             tint,
             in: RoundedRectangle(cornerRadius: TrailListRowMetrics.tileCornerRadius, style: .continuous)
         )
-        // Decoration: what it says is said again in words by the row's
-        // title or subtitle, and ``TrailListRow`` hides the leading view
-        // anyway. Stated here too so the tile is safe wherever it goes.
+        // Decoration. ``TrailListRow`` hides the leading view anyway, and this
+        // keeps the tile safe wherever it goes.
         .accessibilityHidden(true)
     }
 }

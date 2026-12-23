@@ -3,21 +3,17 @@
 //  OpenHikes
 //
 //  What the app keeps on this device, as the four amounts the storage page
-//  lists and the one bar it draws them on.
-//
-//  A value apart from ``StorageSettings`` because how a bar is divided is
-//  arithmetic, and arithmetic in a view body is run by no hosted suite: a
-//  country download is gigabytes and a map cache a few megabytes, so drawn
-//  to scale the smaller parts would be slivers nobody could see, and the
-//  rule that keeps them visible is the kind that is easy to get wrong.
+//  lists and the one bar it draws them on. A value apart from
+//  ``StorageSettings``, because no hosted suite runs arithmetic in a view
+//  body.
 //
 
 import Foundation
 
 nonisolated struct StorageBreakdown: Equatable, Sendable {
-    /// The four things measured, in the order the page lists them and the
-    /// bar draws them: what was downloaded on purpose first, and the cache,
-    /// which the system may take back, last.
+    /// In the order the page lists them and the bar draws them: what was
+    /// downloaded on purpose first, and the cache, which the system may take
+    /// back, last.
     enum Part: CaseIterable, Sendable {
         /// The countries downloaded under *Offline Maps*.
         case offlineMaps
@@ -52,11 +48,10 @@ nonisolated struct StorageBreakdown: Equatable, Sendable {
     /// How much of the bar `part` takes, from 0 to 1. The shares of all four
     /// add up to 1, or to 0 when nothing is stored.
     ///
-    /// A part with nothing in it takes none. One with anything in it is
-    /// raised to ``smallestShare`` first, so a cache of a few megabytes
-    /// beside a country of gigabytes is still a segment that can be seen,
-    /// and then every share is scaled so that they fill the bar again. The
-    /// bar is a picture of what is there; the figures beside it are exact.
+    /// A part with nothing in it takes none. One with anything in it is raised
+    /// to ``smallestShare`` first, so that a few megabytes beside a country of
+    /// gigabytes can still be seen, and then every share is scaled to fill the
+    /// bar.
     func share(of part: Part) -> Double {
         let raised = Part.allCases.map { raisedShare(of: $0) }
         let whole = raised.reduce(0, +)

@@ -3,15 +3,8 @@
 //  OpenHikes
 //
 //  What ``BackgroundTrackingSection`` has to say while its switch is on and
-//  the system will not let the feature run as asked, and which of it the way
-//  to Settings goes with.
-//
-//  A value apart from the section because it is a decision, and a decision in
-//  a view body is run by no hosted suite. The one it holds is easy to get
-//  wrong: *Open Settings* opens the app's own page of the Settings app, and
-//  that page grants location access but cannot turn Background App Refresh on
-//  once it is off for the whole device. A link under that warning sends a
-//  hiker to a switch that is grayed out.
+//  the system will not let the feature run as asked. A value apart from the
+//  section, because no hosted suite runs a decision in a view body.
 //
 
 import UIKit
@@ -31,7 +24,7 @@ nonisolated struct BackgroundTrackingWarnings: Equatable, Sendable {
     /// does nothing at all.
     let needsAlwaysAccess: Bool
     /// The switch is on and Background App Refresh is not available, which
-    /// only decides how promptly the feature does what it does.
+    /// only decides how promptly the feature works.
     let refresh: Refresh?
 
     init(isEnabled: Bool, hasAlwaysAccess: Bool, refreshStatus: UIBackgroundRefreshStatus) {
@@ -44,18 +37,15 @@ nonisolated struct BackgroundTrackingWarnings: Equatable, Sendable {
         case .available: refresh = nil
         case .restricted: refresh = .restricted
         case .denied: refresh = .off
-        // A status this build has no name for is still not *available*,
-        // which is all the warning ever claimed.
+        // A status this build has no name for is still not *available*.
         @unknown default: refresh = .off
         }
     }
 
-    /// Whether *Open Settings* is offered: with the Always-access warning,
-    /// and with that one alone.
-    ///
-    /// The link opens OpenHikes' own page of the Settings app, which is
-    /// where location access is granted. Background App Refresh turned off
-    /// for the device is turned on under General, where the link does not
-    /// go, and a restriction is not the hiker's to change at all.
+    /// Whether *Open Settings* is offered: with the Always-access warning
+    /// alone. The link opens the app's own page of the Settings app, which
+    /// grants location access. Background App Refresh turned off for the whole
+    /// device is turned on under General, where the link does not go, and a
+    /// restriction is not the hiker's to change.
     var offersAppSettings: Bool { needsAlwaysAccess }
 }

@@ -2,100 +2,41 @@
 //  OpenHikesModel+Weather.swift
 //  OpenHikes
 //
-//  Keeping ``WeatherManager`` current for whatever the badge is about.
+//  Keeping ``WeatherManager`` current for whatever the badge is about
+//  (``WeatherFocus/subject``). Its requests are ruled by
+//  ``WeatherRequestState`` and ``WeatherPollingPolicy``; this is the loop.
 //
-//  Its own file rather than a method on the model because it is a loop with a
-//  policy, not a piece of coordination: what it costs is decided by
-//  ``WeatherRequestState`` and ``WeatherPollingPolicy``, both of which are
-//  pure and asserted directly, and this is only what drives them.
+//  **A launch.** The badge starts on the stored reading
+//  (``WeatherManager/restoreLastReading()``) with no subject behind it, until
+//  the first fix makes the hiker the subject.
 //
-//  The loop used to be about the hiker's position, waking on every accepted
-//  fix and rounding it onto a grid to decide whether that position was news.
-//  It is now about ``WeatherFocus/subject`` — see ``WeatherSubject`` for why —
-//  and wakes on five things:
+//  **A request runs beside the loop, not in it.** Awaited, one trail's stalled
+//  forecast would keep another from the badge. The requests are children of a
+//  task group around the loop, so canceling the poll cancels them at once.
 //
-//  - the subject changed, because a recording started, a hike was selected, a
-//    search resolved or the map turned to follow the hiker;
-//  - the hiker asked where they are, at the map's location button, which is
-//    heard on its own because it often changes nothing: the subject is
-//    already the hiker, standing where they stood;
-//  - the hiker moved appreciably, and the subject is one that follows them:
-//    ``LocationManager/lastMove``, which the first fix of a launch writes too;
-//  - the reading for the current subject came due, which is one sleep to an
-//    exact deadline re-armed after each pass rather than a tick;
-//  - a walk or a recording started or ended, which asks for nothing and only
-//    re-reads the badge for a severe-weather alert that has just become the
-//    hiker's — see ``WeatherAlertSession``.
+//  **An answer is counted by the next pass, whatever woke it.** `merge` hands
+//  its streams' elements over in no order between them, so an answer carried
+//  in its wake could be counted after a later ask. The request leaves it in an
+//  inbox in the turn its reading reaches the badge.
 //
-//  Which of the first four it was is carried into ``WeatherRequestState`` as
-//  a ``WeatherRequestReason``, because they do not deserve the same answer: a
-//  search the user just typed is owed a request now, a hiker who asks where
-//  they are is owed a reading newer than one that is merely not old yet, and
-//  a cell handoff is owed neither.
-//
-//  **A launch.** Nothing has focused when the loop starts, unless a selection
-//  was restored: the reading on the badge is the stored one
-//  (``WeatherManager/restoreLastReading()``), with no subject behind it. The
-//  loop leaves it there, and the first fix makes the hiker the subject, as
-//  any move does. That fix can be a position a few minutes old, which is near
-//  enough for a forecast, and the next move brings the badge to where the
-//  hiker is by then. When the floor refuses a movement its request,
-//  ``WeatherRequestState`` owes the subject one, so the badge is not left on
-//  the older position's forecast until it expires.
-//
-//  **A request runs beside the loop, not in it.** Awaited in place, a
-//  forecast that stalled for one trail held the loop there: opening another
-//  trail could not move the badge, not even to a reading already cached for
-//  it, and when the first answer finally landed it went on the badge over
-//  the trail the hiker was looking at. So each request is a task of its
-//  own, one per subject, whose answer comes back to the loop to be counted
-//  against that subject's freshness or backoff — and
-//  ``WeatherManager/update(for:inFront:)`` shows it only if its subject is
-//  still the one in front.
-//
-//  **An answer is counted by the next pass, whatever woke it.** The request
-//  leaves it in an inbox in the same turn as its reading reaches the badge,
-//  and wakes the loop with a sixth wake, so that there is a next pass.
-//  Carried in the wake, it was counted only when `merge` got round to that
-//  wake, which hands its streams' elements over in no order between them:
-//  a press of the location button made once the reading was on screen
-//  could be heard first, find its request still out, and be refused. With
-//  the standard floor that press is refused anyway, a moment after a
-//  reading, so only a suite whose floor is none saw it
-//  (`WeatherPollAskTests`, which failed on CI that way).
-//
-//  The requests are children of a task group around the loop, rather than
-//  tasks of their own, so that cancelling the poll cancels them at once. The
-//  loop can be held in a notification prompt — see
-//  ``WeatherManager/announceStandingAlerts(during:asOf:)`` — and a request
-//  left running until the hiker answered it would still move the badge for
-//  a poll that is gone.
-//
-//  **A cancelled poll takes no more passes.** `merge` can have handed the
-//  loop a wake before the cancel reached it, and by the time the loop runs
-//  it, a cancelled request can have left its answer in the inbox: `false`,
-//  which says nothing — see ``WeatherManager/update(for:inFront:)``.
-//  Counted, it was a failure, and a badge still waiting on a subject with
-//  nothing cached went from the spinner to unavailable, clearing the
-//  widget's reading with it. So each pass first asks whether its poll is
-//  still there.
+//  **A canceled poll takes no more passes.** `merge` can have handed over a
+//  wake before the cancel, and a canceled request's answer says nothing:
+//  counted as a failure, it would clear the badge and the widget's reading.
 //
 
 import AsyncAlgorithms
 import CoreLocation
 import Foundation
 
-/// Why the loop woke. Mapped onto ``WeatherRequestReason`` below; kept
-/// separate because "the hiker moved" also has to be *applied* to the focus
-/// before anything is asked about it.
+/// Why the loop woke. Apart from ``WeatherRequestReason``, because "the hiker
+/// moved" has to be applied to the focus before anything is asked about it.
 private enum WeatherWake: Sendable {
-    /// A request the loop sent came back, and left its answer in the
-    /// loop's ``WeatherAnswerInbox`` — see this file's header.
+    /// A request came back and left its answer in the ``WeatherAnswerInbox``.
     case answered
-    /// The hiker asked where they are — see ``WeatherFocus/focusOnHiker(at:)``,
-    /// which has moved the subject already. Carries the key of the subject
-    /// the ask was about, which a search or a selection may have replaced by
-    /// the time the loop hears it.
+    /// The hiker asked where they are, which often leaves the subject as it
+    /// was, so it is heard on its own. Carries the key of the subject the ask
+    /// was about, which a search or a selection may have replaced by now. See
+    /// ``WeatherFocus/focusOnHiker(at:)``.
     case asked(String)
     case expiry
     case focus
@@ -111,8 +52,8 @@ private struct WeatherAnswer: Sendable {
     let at: Date
 }
 
-/// The answers that have landed since the loop last counted them — see
-/// *An answer is counted by the next pass* in this file's header.
+/// The answers that have landed since the loop last counted them: see *An
+/// answer is counted by the next pass* in this file's header.
 private final class WeatherAnswerInbox {
     private var landed: [WeatherAnswer] = []
 
@@ -128,11 +69,8 @@ private final class WeatherAnswerInbox {
 }
 
 extension OpenHikesModel {
-    /// Whether the hiker is out in the weather, and on what — the gate on the
+    /// Whether the hiker is out in the weather, and on what: the gate on the
     /// severe-weather banner.
-    ///
-    /// A recording first, because the two never run together and the
-    /// recorder is the one that pins the badge.
     var weatherAlertSession: WeatherAlertSession {
         if hikeRecorder.isActive { return .recording }
         if let hikeID = walkSession.walkedHikeID { return .walking(hikeID: hikeID) }
@@ -176,15 +114,12 @@ extension OpenHikesModel {
             )
         )
 
-        // The requests are the group's — see this file's header. Cancelled,
-        // a request's answer reaches nothing: see
+        // Canceled, a request's answer reaches nothing: see
         // ``WeatherManager/update(for:inFront:)``.
         await withDiscardingTaskGroup { requests in
-            // Not a wake `merge` handed over before the cancel reached it —
-            // see *A cancelled poll* in this file's header.
+            // See *A canceled poll* in this file's header.
             for await wake in wakes where !Task.isCancelled {
-                // Before anything else, whatever this wake is — see this
-                // file's header.
+                // Before anything else, whatever this wake is.
                 countAnswers(in: inbox, into: &state, asking: &asking, policy: policy)
                 if case .answered = wake {
                     // A fresh reading for the subject on the badge is as much
@@ -200,11 +135,9 @@ extension OpenHikesModel {
                     continue
                 }
 
-                // Applied before the subject is read, so a movement wake asks
-                // about where the hiker is now rather than where they were.
-                // Ignore movements that leave a searched place or distant
-                // trail unchanged; those readings still wait for their
-                // freshness deadline. And an ask the badge has moved on from.
+                // Before the subject is read, so a movement asks about where
+                // the hiker is now. A movement that leaves a searched place or
+                // a distant trail unchanged waits for the reading's deadline.
                 if isOvertaken(wake) { continue }
 
                 guard let subject = weatherFocus.subject else {
@@ -216,37 +149,30 @@ extension OpenHikesModel {
                 let isAsking = asking.contains(key)
                 let willRequest = state
                     .shouldRequest(key: key, reason: reason, at: .now, policy: policy, isAsking: isAsking)
-                // Every pass, not only the ones that fetch: this is what
-                // carries a changed subject — a new city, or `me` with a new
-                // coordinate — to the badge, and what decides between a
-                // spinner and a plain "unavailable" when the backoff has ruled
-                // a request out. One already out is a forecast on its way, as
-                // much as one sent now.
+                // Every pass, not only the ones that fetch: this carries a
+                // changed subject to the badge, and decides between a spinner
+                // and a plain "unavailable". A request already out is a
+                // forecast on its way.
                 weatherManager.focus(on: subject, willRequest: willRequest || isAsking)
 
                 if willRequest {
                     asking.insert(key)
                     requests.addTask(operation: request(for: subject, into: inbox, waking: answersContinuation))
                 }
-                // Every pass too: a focus that lands on a cached reading is as
-                // much news to a hiker who just started recording as a fresh
-                // one.
+                // Every pass too: a cached reading is news to a hiker who has
+                // just started recording.
                 await weatherManager.announceStandingAlerts(during: weatherAlertSession)
                 rearm(&dueTask, for: state, policy: policy, unlessAsking: asking, onDue: dueDatesContinuation)
             }
-            // Ended rather than cancelled, the loop still has no use for an
-            // answer, and the group would otherwise wait for every one.
+            // A loop that ended has no use for an answer, and the group would
+            // wait for every one.
             requests.cancelAll()
         }
     }
 
-    /// Whether `wake` has nothing left to say about the subject in front.
-    ///
-    /// News of where the hiker is, when it leaves the subject as it was: a
-    /// searched place, a trail they are nowhere near, or a stream that is only
-    /// saying first that there is no position yet. And an ask about a
-    /// subject a search or a selection has since replaced — that one has a
-    /// wake of its own, and is owed a focus's floor, not an ask's.
+    /// Whether `wake` has nothing left to say about the subject in front: a
+    /// move that left it as it was, or an ask about a subject since replaced,
+    /// which has a wake of its own.
     private func isOvertaken(_ wake: WeatherWake) -> Bool {
         switch wake {
         case .movement: !subjectFollowedTheHiker()
@@ -263,27 +189,20 @@ extension OpenHikesModel {
         return weatherFocus.hikerMoved(to: coordinate)
     }
 
-    /// The badge with no subject to be about.
-    ///
-    /// Two things leave the focus empty, and they are opposites. A recording
-    /// that began before any fix has dropped the place the badge was about —
-    /// see ``WeatherFocus/pinToHiker(at:)`` — and the badge must stop drawing
-    /// it. A launch nobody has focused yet has dropped nothing: the badge is
-    /// drawing the stored reading, and clearing it would take the weather
-    /// off the screen and off the widget until the hiker's first fix.
+    /// Clears the badge where a recording that began before any fix has
+    /// dropped its subject (``WeatherFocus/pinToHiker(at:)``). A launch nobody
+    /// has focused yet has none either, but its badge is drawing the stored
+    /// reading, which stays.
     private func clearBadgeIfRecordingDroppedItsSubject() {
         guard weatherFocus.isPinnedToHiker else { return }
         weatherManager.focus(on: nil, willRequest: false)
     }
 
-    /// A request about `subject`, for the loop to run beside it rather than
-    /// in it, that hands its answer back to the loop — see this file's
-    /// header.
+    /// A request about `subject`, for the loop to run beside it.
     ///
-    /// The answer goes into `inbox` with nothing awaited after
-    /// ``WeatherManager/update(for:inFront:)`` returns, so in the same turn
-    /// as that call put the reading on the badge: whatever the hiker does
-    /// once they can see it reaches a pass that has counted it.
+    /// Nothing may be awaited between ``WeatherManager/update(for:inFront:)``
+    /// and the inbox: whatever the hiker does once they see the reading has to
+    /// reach a pass that has counted it.
     private func request(
         for subject: WeatherSubject,
         into inbox: WeatherAnswerInbox,
@@ -310,15 +229,13 @@ extension OpenHikesModel {
         }
     }
 
-    /// Counts `answer` against its subject's freshness or backoff, keeping
-    /// the subject in front the most recently used: the deadline
-    /// ``rearm(_:for:policy:unlessAsking:onDue:)`` arms next is that one's.
+    /// Counts `answer` against its subject's freshness or backoff, keeping the
+    /// subject in front the most recently used, whose deadline
+    /// ``rearm(_:for:policy:unlessAsking:onDue:)`` arms next.
     ///
-    /// And settles the badge, when the hiker has come back to that subject
-    /// since: a focus that landed while the request was still out drew a
-    /// spinner for an answer that may already have been kept without
-    /// showing. Asked with no request to come, the badge draws what is
-    /// cached, or that there is none.
+    /// Then it settles the badge: a focus that landed while the request was
+    /// out drew a spinner for an answer that may have been kept without
+    /// showing.
     private func record(
         _ answer: WeatherAnswer,
         in state: inout WeatherRequestState,
@@ -334,15 +251,9 @@ extension OpenHikesModel {
         weatherManager.focus(on: subject, willRequest: false)
     }
 
-    /// Wakes the loop when the subject on the badge comes due, and not for
-    /// any other.
-    ///
-    /// Re-armed against whatever the subject is *now*, which after an await
-    /// may not be the one the pass started with. Cancelling first is what
-    /// stops a subject the user has moved on from waking the loop on its own
-    /// deadline. Not while that subject's request is out: its answer re-arms
-    /// it, and a deadline already past would wake the loop for nothing until
-    /// then.
+    /// Wakes the loop when the subject on the badge comes due, and for no
+    /// other. Not while its request is out: the answer re-arms it, and a
+    /// deadline already past would wake the loop for nothing.
     private func rearm(
         _ dueTask: inout Task<Void, Never>?,
         for state: WeatherRequestState,

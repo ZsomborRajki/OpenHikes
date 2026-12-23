@@ -2,17 +2,10 @@
 //  HikingSettings.swift
 //  OpenHikes
 //
-//  The settings page for what the app does while a hike is under way: a
-//  recording pausing itself, the reminders a hike can raise, and the screen
-//  staying on.
-//
-//  *Hiking* rather than *Recording*, because two of the three also apply to
-//  a trail that is followed without recording. Left out on a Mac — see
-//  ``SettingsView``, which decides that.
-//
-//  Each switch is a section of its own with its footer under it, the way
-//  Apple sets a switch that needs a sentence, and each `@AppStorage` is this
-//  page's input and not the menu's.
+//  The settings page for what the app does while a hike is under way. *Hiking*
+//  rather than *Recording*, because two of the three switches also apply to a
+//  trail that is followed without recording. ``SettingsView`` leaves it out on
+//  a Mac.
 //
 
 import SwiftUI
@@ -22,9 +15,8 @@ struct HikingSettings: View {
     @AppStorage(.movementReminders) private var movementRemindersEnabled: Bool
     @AppStorage(.keepScreenAwake) private var keepScreenAwake: Bool
 
-    /// A key of its own for the "Hiking" that the easiest difficulty grade
-    /// also reads in English: there it is a grade, and here it is being out
-    /// on a hike, which Russian and Ukrainian say differently.
+    /// A key of its own, because "Hiking" is also a difficulty grade in
+    /// English, which Russian and Ukrainian say differently.
     static var title: String { String(localized: "settings.hiking", defaultValue: "Hiking") }
 
     var body: some View {
@@ -39,9 +31,8 @@ struct HikingSettings: View {
         #endif
     }
 
-    /// On by default — see ``SettingsSwitch/autoPause``. Named as
-    /// Apple names its own, in Settings › Workout. The five minutes is
-    /// ``AutoPausePolicy/minimumStopSeconds``.
+    /// Named as Apple names its own, in Settings › Workout. The five minutes
+    /// is ``AutoPausePolicy/minimumStopSeconds``.
     private var autoPauseSection: some View {
         Section {
             Toggle("Auto-Pause", isOn: $autoPauseEnabled)
@@ -51,14 +42,8 @@ struct HikingSettings: View {
         }
     }
 
-    /// On by default — see ``SettingsSwitch/movementReminders``.
-    ///
-    /// One switch for every reminder ``MovementReminderController`` decides:
-    /// resume and pause for a recording, a long auto-pause, resume for a
-    /// walk, and the two a followed trail adds — off the trail, and finishing
-    /// after dark. It was named for the first two alone and the others
-    /// arrived behind it, so it is named for all of them now, and the footer
-    /// lists each in a clause. The fifteen minutes is
+    /// One switch for every reminder ``MovementReminderController`` decides,
+    /// and the footer lists each. The fifteen minutes is
     /// ``MovementReminderPolicy/stillFor`` and the thirty
     /// ``MovementReminderPolicy/autoPausedFor``. Severe weather is not behind
     /// this switch, and the footer does not claim it.
@@ -75,14 +60,9 @@ struct HikingSettings: View {
         }
     }
 
-    /// The one switch that can cost a hiker battery rather than save it, and
-    /// so the one whose footer has to say what it costs.
-    ///
-    /// Off by default — see ``SettingsSwitch/keepScreenAwake``. The footer
-    /// names the scope because the scope is what makes the switch affordable:
-    /// it holds the display only while a hike is live and the app is in
-    /// front. A hiker who reads "keep the screen on" as "for the whole hike"
-    /// would decline something they would in fact want.
+    /// The footer says that this costs battery, and when it applies, because a
+    /// hiker who read it as "for the whole hike" would decline something they
+    /// want.
     private var displaySection: some View {
         Section {
             Toggle("Keep the Screen On", isOn: $keepScreenAwake)

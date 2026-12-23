@@ -9,71 +9,48 @@ import SwiftData
 
 enum SheetRoute: Hashable {
     /// A Wikimedia Commons photograph the *Community* tab found, on its own
-    /// screen: the picture, its credit, where it was taken, and *Plan a Trail
-    /// Here*. Carries the photograph for the reason ``communityHike(_:)``
-    /// carries a listing — it is a value with no store behind it. See
-    /// ``CommonsPhotoView``.
+    /// screen. See ``CommonsPhotoView``.
     case commonsPhoto(CommonsPhoto)
     /// Commons photographs standing too close together on the *Community*
-    /// tab's map to draw apart, as a grid whose tiles open the screen above.
-    /// Newest first, the order the map drew the group by. See
+    /// tab's map to draw apart, as a grid, newest first. See
     /// ``CommonsPhotoGroupView``.
     case commonsPhotos([CommonsPhoto])
-    /// A published hike, before it is imported. Carries the listing rather
-    /// than a `Hike` because there is no `Hike` yet — that is the whole
-    /// question the screen is asking — and the listing is a `Sendable` value
-    /// with no model context behind it, so nothing here can be invalidated by
-    /// a store the way a pushed `Hike` can.
+    /// A published hike, before it is imported. Carries the listing, because
+    /// there is no `Hike` yet and a value cannot be invalidated by a store.
     case communityHike(CommunityListing)
     case hike(Hike)
     /// A place about to be added to a hike from the map's pill, at the spot
-    /// the pill resolved when it was tapped. Carries the spot rather than a
-    /// ``TrailPlace`` because nothing is on the hike until the hiker says
-    /// *Add* — see ``HikePlaceAdder``.
+    /// the pill resolved when it was tapped. Nothing is on the hike until the
+    /// hiker says *Add*. See ``HikePlaceAdder``.
     case newPlace(Hike, HikePlaceSpot)
     case offlineCountries
-    /// Photographs waiting for review. Its own case rather than a payload on
-    /// ``pendingSubmission(_:)``, because the two open different screens and
-    /// publish different record types — the split ``CommunityReviewBatch``
-    /// makes, carried through to navigation.
+    /// Photographs waiting for review, which open a different screen from
+    /// ``pendingSubmission(_:)`` and publish a different record type.
     case pendingPhotos(CommunityPendingPhotos)
-    /// A submission waiting for review. Carries the queue entry for the reason
-    /// ``communityHike(_:)`` carries a listing — there is no `Hike` and no
-    /// listing either, and the value is `Sendable` with no store behind it.
-    ///
-    /// Reachable only from a queue that came back non-empty, which is a thing
-    /// the server decides. See ``CommunityReviewQueue``.
+    /// A submission waiting for review. Reachable only from a queue that came
+    /// back non-empty, which the server decides. See ``CommunityReviewQueue``.
     case pendingSubmission(CommunityPendingSubmission)
-    /// One of a hike's places, on its own screen: what OpenStreetMap says
-    /// about it and the photographs filed under it. Carries the hike and the
-    /// place's id rather than the ``TrailPoint``, so a place removed from
-    /// inside its screen doesn't invalidate the route showing it. See
-    /// ``HikePlaceView``.
+    /// One of a hike's places, on its own screen. Carries the place's id
+    /// rather than the ``TrailPoint``, so that a place removed from inside its
+    /// screen does not invalidate the route showing it. See ``HikePlaceView``.
     case place(Hike, UUID)
-    /// *Places Around Trail*: what OpenStreetMap has on and around a hike's
-    /// line, on the map and in a list, to add to it. See
+    /// *Places Around Trail*: what OpenStreetMap has around a hike's line. See
     /// ``HikePlacesAroundView``.
     case placesAround(Hike)
-    /// *Places Nearby*: what OpenStreetMap has around a walk being recorded,
-    /// in the area the map shows, to add to it. See ``HikePlacesNearbyView``.
+    /// *Places Nearby*: what OpenStreetMap has around a walk being recorded.
+    /// See ``HikePlacesNearbyView``.
     case placesNearby(Hike)
     case recording
-    /// *Edit Route* — see ``RouteTrimView``. Pushed over the hike's own
-    /// screen, and popped with it when the hike is deleted.
+    /// *Edit Route*. See ``RouteTrimView``.
     case routeEdit(Hike)
-    /// How a hike's line is drawn — see ``RouteStyleView``. Pushed over the
-    /// hike's own screen, and popped with it when the hike is deleted.
+    /// How a hike's line is drawn. See ``RouteStyleView``.
     case routeStyle(Hike)
-    /// How far the hiker has walked, summed across the library — see
-    /// ``LibraryTotalsView``. Carries nothing: it is worked out on open.
+    /// How far the hiker has walked, summed across the library. See
+    /// ``LibraryTotalsView``.
     case totals
-    /// The trail maker. Carries nothing: the draft it is about lives in
-    /// ``TrailDraftController``, which the map writes into and this screen
-    /// reads, exactly as the recording screen carries no recording.
+    /// The trail maker, whose draft lives in ``TrailDraftController``.
     case trailDraft
-    /// A finished walk's summary. Carries the walk, whose `hikeID` says which
-    /// hike's screens it belongs under — so deleting the hike pops its
-    /// summaries with it.
+    /// A finished walk's summary.
     case walk(HikeWalk)
 
     static func reopenRecording(in path: inout [Self]) {
@@ -83,10 +60,9 @@ enum SheetRoute: Hashable {
     /// Selects the recording's hike, when there is one, and returns the path
     /// that shows its screen.
     ///
-    /// Returns the path rather than taking it `inout` beside the selection:
-    /// two `inout`s are written back when the call returns, in an order the
-    /// caller cannot choose, and the path has to be written after the
-    /// selection — see ``SheetPresentation/path``.
+    /// Returned rather than taken `inout` beside the selection: two `inout`s
+    /// are written back in an order the caller cannot choose, and the path has
+    /// to be written after the selection. See ``SheetPresentation/path``.
     static func openRecording(hike: Hike?, selectedHike: inout Hike?) -> [Self] {
         if let hike {
             selectedHike = hike
@@ -103,33 +79,20 @@ enum SheetRoute: Hashable {
             let .placesNearby(hike), let .routeEdit(hike), let .routeStyle(hike):
             hike.id
         case let .walk(walk): walk.hikeID
-        // None of them shows a `Hike`, so none is popped by one being
-        // deleted. A community preview is about a hike that is not in the
-        // library at all, which is exactly the state a deletion puts one back
-        // into.
+        // None of them shows a `Hike`, so none is popped by one being deleted.
         case .commonsPhoto, .commonsPhotos, .communityHike, .pendingPhotos, .pendingSubmission, .recording,
             .offlineCountries, .totals, .trailDraft:
             nil
         }
     }
 
-    /// Whether this route is showing the given hike, or something of it.
     func shows(hikeID: UUID) -> Bool {
         self.hikeID == hikeID
     }
 
-    /// Takes a deleted hike out of the sheet's selection and navigation stack,
-    /// reporting whether the selection was the one deleted.
-    ///
-    /// Extracted from `MapSheet.delete(_:among:)` so a test can call the rule
-    /// rather than restate it. While it lived inside that private view method
-    /// the only way to cover it was to re-implement it in the test, which pins
-    /// the reasoning but cannot fail when the call site drifts away from it —
-    /// and the call site is the half that has a deleted hike in front of it.
-    ///
-    /// The path is cleared unconditionally where the selection is not: a
-    /// widget deep link pushes a trail directly, so "pushed" and "selected"
-    /// are not guaranteed to be the same hike.
+    /// Takes a deleted hike out of the sheet's selection and navigation stack.
+    /// The path is cleared whatever is selected, because a widget deep link
+    /// can push a trail that is not.
     ///
     /// - Returns: `true` when the deleted hike was the selected one, so the
     ///   caller knows to clear the map highlight with it.
@@ -145,10 +108,8 @@ enum SheetRoute: Hashable {
     }
 
     /// Takes a discarded recording's screen out of the navigation stack, and
-    /// every screen about its draft with it, as a deleted hike's go — see
-    /// ``removeHike(_:selectedHike:from:)``. The map's capsule can stop a
-    /// recording with one of the walk's photographs or places open over its
-    /// screen, and a screen left showing the deleted draft is a stale one.
+    /// every screen about its draft with it: the map's capsule can stop a
+    /// recording with one of its photographs or places open.
     ///
     /// - Parameter hikeID: The draft, or `nil` for a recording that never had
     ///   one, which only its own screen was about.
@@ -164,15 +125,9 @@ enum SheetRoute: Hashable {
         return removeHike(hikeID, selectedHike: &selectedHike, from: &path)
     }
 
-    /// Whether this route is a stranger's preview, which is what
-    /// ``SheetPresentation/showCommunityHike(_:)`` clears when a
-    /// different trail is tapped, so one preview replaces the last rather
-    /// than stacking onto it.
-    ///
-    /// A Commons photograph's screen counts too, and a group's grid: each is
-    /// the same kind of jump from a pin on the same map, so a hike tapped over
-    /// a photograph replaces it, and a photograph tapped over a hike's preview
-    /// replaces that.
+    /// Whether this route is a preview opened from a pin on the *Community*
+    /// tab's map. ``SheetPresentation/showCommunityHike(_:)`` clears these, so
+    /// one preview replaces the last rather than stacking onto it.
     var isCommunityPreview: Bool {
         switch self {
         case .commonsPhoto, .commonsPhotos, .communityHike: true

@@ -2,27 +2,22 @@
 //  FirstRunTips.swift
 //  OpenHikes
 //
-//  The first-run tips' words and glyphs. How many there are, which of them
-//  shows, and when, is ``AppTips``'s business, and where is the business of
-//  the screen each one is drawn on. Each tip says what its control does and nothing about where
-//  the control is, because it is drawn beside it; and each carries that
-//  control's own glyph, so the two read as one thing.
+//  The first-run tips' words and glyphs. Which of them shows, and when, is
+//  ``AppTips``'s business. Each tip says what its control does and not where
+//  it is, because it is drawn beside it, and carries that control's own glyph.
 //
-//  Every `id` is spelled out rather than left to TipKit, which defaults it to
-//  the type's name. The id is what a tip's status is stored against, so a type
-//  renamed in a refactor would show its tip again to everybody who had already
-//  closed it. `FirstRunTipsTests` pins them.
+//  Every `id` is spelled out, because a tip's status is stored against it and
+//  TipKit would default it to the type's name: a rename would show the tip
+//  again to everybody who had closed it. `FirstRunTipsTests` pins them.
 //
 
 import SwiftUI
 import TipKit
 
-/// A tip drawn on the map, whose words the map has to be able to say itself.
-///
-/// MapKit builds the map's accessibility by walking the UIKit views on it, and
-/// TipKit draws a card's words in SwiftUI inside one — so a card on the map
-/// was not there at all for VoiceOver, or for automation. Its words are kept
-/// here as well as in `title` and `message`, for ``MapTipCardView`` to say.
+/// A tip drawn on the map. Its words are kept here as well as in `title` and
+/// `message`, for ``MapTipCardView`` to say: MapKit builds the map's
+/// accessibility from its UIKit views, and TipKit draws a card's words in
+/// SwiftUI.
 nonisolated protocol MapTip: Tip {
     static var titleWords: LocalizedStringResource { get }
     static var messageWords: LocalizedStringResource { get }
@@ -102,8 +97,7 @@ nonisolated struct PlacesNearbyTip: Tip {
     var image: Image? { Image(systemName: RecordingPlaceSymbols.placesNearby) }
 }
 
-/// On *Map Modes*, over its *Offline Maps* row: the one way to the countries
-/// there is to download, which nothing else on the map points at.
+/// On *Map Modes*, over its *Offline Maps* row.
 nonisolated struct OfflineMapsTip: Tip {
     static let tipID = "map-modes-offline-maps"
 
@@ -113,11 +107,7 @@ nonisolated struct OfflineMapsTip: Tip {
     var image: Image? { Image(systemName: MapModesOfflineMapsRow.symbolName) }
 }
 
-/// The maker's first tip, in its route list once there is a line: a stop
-/// goes down on the map with a press and hold, and is moved the same way.
-/// These two were a paragraph under the stops for as long as the screen was
-/// up; Apple Maps explains none of its gestures there, and a hiker who has
-/// drawn one trail does not need them again.
+/// The maker's first tip, in its route list once there is a line.
 nonisolated struct MakerMapStopsTip: Tip {
     static let tipID = "maker-map-stops"
 

@@ -2,22 +2,14 @@
 //  OfflineCountriesSettingsRow.swift
 //  OpenHikes
 //
-//  *Offline Maps* in Settings: what the downloaded countries take, and the
-//  same list *Map Modes* opens over the map, here without one. It is on the
-//  menu, where a Mac finds it too, and again on the storage page, as the
-//  first of the amounts there, where somebody freeing space looks.
+//  *Offline Maps* in Settings, on the menu and as the first amount on the
+//  storage page: what the downloaded countries take, and the list *Map Modes*
+//  opens over the map.
 //
-//  **What they take is measured, never read off the index.** The index says
-//  what each file should be, and it keeps an area whose basemap has gone or
-//  was cut short so that the area can be repaired. Added up, it would put a
-//  whole archive that is not on the device into what the app is said to
-//  take. See ``OfflineCountries/storedByteCount()``. It is measured again
-//  whenever the files change, through the modifier the storage page measures
-//  with too (`OfflineCountriesMeasurement.swift`).
-//
-//  Both rows read the countries from the app's model in the environment
-//  rather than being handed them, so neither screen takes a new input; a
-//  preview, which has no model, draws nothing.
+//  **What they take is measured, never read off the index**, which keeps an
+//  area whose basemap has gone so that it can be repaired. See
+//  ``OfflineCountries/storedByteCount()``. `OfflineCountriesMeasurement.swift`
+//  measures it again whenever the files change.
 //
 
 import CoreLocation
@@ -28,8 +20,7 @@ struct OfflineCountriesSettingsRow: View {
     @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
 
     /// `nil` until measured, and where a file's size cannot be read. The row
-    /// then shows no amount: a menu is no place for a placeholder, and the
-    /// storage page is where the amounts are accounted for.
+    /// then shows no amount.
     @State private var storedBytes: Int64?
 
     var body: some View {
@@ -48,9 +39,8 @@ struct OfflineCountriesSettingsRow: View {
     }
 }
 
-/// *Offline Maps* on the storage page: the first of the four amounts, with
-/// the dot of its segment and the figure the page measured for its total, so
-/// that the row and the total cannot disagree.
+/// *Offline Maps* on the storage page, with the dot of its segment and the
+/// figure the page measured for its total, so that the two cannot disagree.
 struct OfflineCountriesStorageRow: View {
     @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
 
@@ -102,8 +92,7 @@ private struct OfflineMapsRowLabel<Icon: View>: View {
         .accessibilityValue(spokenAmount)
     }
 
-    /// "…" is a placeholder a screen reader has no way to interpret, so the
-    /// row that shows it says what it stands for.
+    /// "…" is a placeholder a screen reader has no way to interpret.
     private var spokenAmount: String {
         if let bytes { return OfflineCountryRow.bytes(bytes) }
         return placeholder == nil ? "" : String(localized: "Measuring")
@@ -129,9 +118,8 @@ private struct SettingsOfflineCountries: View {
 
     var body: some View {
         OfflineCountriesList(countries: countries, state: list, near: near)
-            // The list's own ground, under the bar that stands over it too:
-            // in the map's sheet both are on its glass, and here there is
-            // none.
+            // In the map's sheet the list and its bar are on glass, and here
+            // there is none.
             .background(Self.ground)
             .navigationTitle("Offline Maps")
             #if os(iOS)

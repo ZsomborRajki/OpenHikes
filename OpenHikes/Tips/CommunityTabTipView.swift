@@ -2,19 +2,12 @@
 //  CommunityTabTipView.swift
 //  OpenHikes
 //
-//  The *Community* tab's first-run tip, under the picker it is about.
+//  The *Community* tab's first-run tip, under the picker it is about. It has
+//  no arrow and names the tab instead, because the middle of a segmented
+//  control, where an arrow would point, is the line between its two segments.
 //
-//  Inline rather than a popover, for two reasons. A popover points at the
-//  middle of what it is attached to, and the middle of a segmented control is
-//  the line between its two segments rather than the one this tip is about —
-//  which is also why this one has no arrow, and names the tab instead. And
-//  inline is how the sheet already gives its other first-run hint — the empty
-//  list's sentence about the buttons on the map — so the sheet says both the
-//  same way, without putting anything over the screen.
-//
-//  A view of its own so the group is read here rather than in
-//  ``MapSheetHikes``, whose body is the `@Query`'s — see *Render isolation, in
-//  practice* in `AGENTS.md`.
+//  A view, so that the group is read here rather than in ``MapSheetHikes``:
+//  see *Render isolation, in practice* in `AGENTS.md`.
 //
 
 import SwiftUI

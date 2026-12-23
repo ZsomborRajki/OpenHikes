@@ -11,17 +11,10 @@ import SwiftUI
 
 // MARK: - GPX import
 
-/// Importing, and the selection it competes for, kept out of the view's own
-/// file for length — see the internal `@State` block in `OpenHikesView.swift`
-/// for why what this reaches is internal rather than private.
 extension OpenHikesView {
-    /// Parses the picked .gpx files one after another, persists them as
-    /// hikes, and leaves the last of them on the map — each file's import
-    /// takes the selection in turn, as a lone file's does. A file that can't become a hike raises
-    /// ``importReport``'s failure rather than leaving the user looking at an
-    /// unchanged screen, and one kept without every place raises its notice —
-    /// each once for the lot when several were picked, naming each file,
-    /// rather than one alert per file.
+    /// Imports the picked .gpx files one after another, and leaves the last of
+    /// them on the map. The ones that could not become a hike, and the ones
+    /// kept without every place, are each reported once for the lot.
     func importGPX(from urls: [URL]) {
         Task {
             var failures: [HikeImportFailure.FileFailure] = []
@@ -58,41 +51,33 @@ extension OpenHikesView {
         seedRequestedWalks(for: outcome.hike)
     }
 
-    /// Imports `url`, and hands back the hike it persisted — whether or not
-    /// that hike went on to win the selection below. A caller with something
-    /// left to do to the new hike needs the hike itself; reading the selection
-    /// afterwards would hand it whatever won the race instead.
+    /// Imports `url`, and hands back the hike it persisted, whether or not
+    /// that hike won the selection: reading the selection afterwards would
+    /// give a caller whatever won the race.
     ///
     /// Canceled when the hiker chose none of a file's tracks, which is nothing
-    /// to report: they said so. Refused only when the file could not become a
-    /// *kept* hike, which the alert this raises is already the report of. The
-    /// failure is carried out as well as shown, because what a caller may do
-    /// with the file next depends on which of the two failures it was — see
-    /// ``HikeImportOutcome``. A hike kept without every place the file marked
-    /// raises the notice that says so, and carries the count out the same way
-    /// (#1076).
+    /// to report. A failure is carried out as well as shown, because what a
+    /// caller may do with the file next depends on which it was: see
+    /// ``HikeImportOutcome``.
     ///
-    /// - Parameter reportsOutcome: whether a refusal or a cut raises its
-    ///   alert here, or is left to a caller that is gathering several into
-    ///   one.
+    /// - Parameter reportsOutcome: whether a refusal or a cut raises its alert
+    ///   here, or is left to a caller that is gathering several into one.
     func performImport(from url: URL, reportsOutcome: Bool = true) async -> HikeImportOutcome {
         let selectionToken = importSelectionGate.token(
             selectedHikeID: selectedHike?.id,
             path: sheet.path
         )
         #if DEBUG
-        // Losing this race needs a navigation or selection change to land in
-        // the moment a GPX parse takes, which is not something automation can
-        // aim at. A scenario that is about the losing side asks for it here
-        // instead; see ``AppLaunchEnvironment/losesImportSelection``.
+        // Losing this race needs a selection change inside the moment a GPX
+        // parse takes, which automation cannot aim at: see
+        // ``AppLaunchEnvironment/losesImportSelection``.
         if AppLaunchEnvironment.losesImportSelection {
             importSelectionGate.invalidate()
         }
         #endif
         let importedHike: Hike
         let placesPastLimit: Int
-        // Typed, so the catch below can't quietly widen to `any Error` and
-        // start swallowing something this screen has no message for.
+        // Typed, so that the catch below cannot quietly widen to `any Error`.
         do throws(HikeImportFailure) {
             let choice = gpxTrackChoice
             let kept = try await HikeImport.hikes(from: url, into: modelContext) { tracks, unplaced in
@@ -112,9 +97,8 @@ extension OpenHikesView {
         }
         let outcome = HikeImportOutcome.imported(importedHike, placesPastLimit: placesPastLimit)
 
-        // The imported row remains persisted when another action won the
-        // selection race; only its stale attempt to take over the map and
-        // sheet is dropped.
+        // The imported row stays when another action won the selection race.
+        // Only its attempt to take over the map and the sheet is dropped.
         guard importSelectionGate.permits(
             token: selectionToken,
             selectedHikeID: selectedHike?.id,

@@ -2,8 +2,6 @@
 //  TaskChain.swift
 //  OpenHikes
 //
-//  Main-actor work that has to run in the order it was asked for.
-//
 
 /// Main-actor work, one piece at a time, in the order it was asked for.
 ///
