@@ -67,10 +67,8 @@ struct StringCatalogTests {
         #expect(CommunityPublishedPhotos.removalWarning(count: 2).hasPrefix("Publishing deletes the 2 faded photos"))
         #expect(CommunityPublishedPhotos.incompleteDownload(missing: 1).hasPrefix("One of this submission’s photos"))
         #expect(CommunityPublishedPhotos.incompleteDownload(missing: 2).hasPrefix("2 of this submission’s photos"))
-        // The hike detail's offline notes, which `OfflineDownloadStatus` and
-        // `HikeMapCard` word privately, so these are read by key too.
-        #expect(String(localized: "Saving \(1) tiles…") == "Saving 1 tile…")
-        #expect(String(localized: "Saving \(2) tiles…") == "Saving 2 tiles…")
+        // The hike detail's offline note, which `HikeMapCard` words
+        // privately, so this is read by key too.
         #expect(
             String(localized: "Auto-saved \(1) tiles near the trail — storage limit reached.")
                 == "Auto-saved 1 tile near the trail — storage limit reached."
@@ -180,19 +178,15 @@ struct StringCatalogTests {
     /// key, so, as for the watch's caption above, this reads the catalog that
     /// sync leaves behind.
     @Test("the settings, sync and offline-map words are in the app's catalog", arguments: [
-        "Maps with a lock need OpenHikes Pro.",
+        "Support OpenHikes",
         "Map Cache",
         "Maps Saved with Hikes",
         "Lock Screen & Widget",
         "Subscribed",
-        "Requires OpenHikes Pro. Opens the subscription screen.",
         "OpenHikes doesn’t have Always location access, so this can’t run.",
         "Sync Off",
         "Last synced %@.",
         "Apple Satellite",
-        "Stadia Maps",
-        "Nothing to save.",
-        "Saved %lld of %lld tiles. Try again to finish the download.",
         "OpenHikes couldn’t read the other hikes’ offline coverage. No tiles were deleted.",
     ])
     func settingsWordsReachTheCatalog(key: String) throws {

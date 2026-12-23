@@ -132,26 +132,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    @Test("a tap without the subscription asks for the paywall and leaves the map as it was")
-    func drawButtonAsksForThePaywall() throws {
-        #if os(iOS)
-        let maker = TrailDraftController(tracing: TrailDraftTracing { .notEntitled })
-        var asks = 0
-        maker.tracing.onUnlockRequested { asks += 1 }
-        let coordinator = MapView.Coordinator()
-        let map = makerMap(coordinator, maker: maker)
-        defer { detach(map) }
-        let button = try #require(coordinator.traceMap.button)
-
-        button.sendActions(for: .primaryActionTriggered)
-
-        #expect(asks == 1)
-        #expect(!maker.tracing.isOn)
-        #expect(coordinator.traceMap.drawRecognizer?.isEnabled == false)
-        #expect(!coordinator.mayBeginTraceStroke(at: CGPoint(x: map.bounds.midX, y: 300), in: map))
-        #endif
-    }
-
     // MARK: The mode
 
     @Test("the finger draws only while drawing is on, and the map keeps its own gestures")

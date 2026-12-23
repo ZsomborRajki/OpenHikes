@@ -15,7 +15,7 @@
 //
 //  Slow is a state here rather than a duration: the stub holds every request
 //  open until the test lets it go (see `StubTileProtocol`). Each renderer
-//  gets a gate of its own with the app's budgets, because the shared one is
+//  gets a gate of its own with the app's budget, because the shared one is
 //  live in the host app and filling it would stall whatever is drawing there.
 //
 //  Serialized because `StubTileProtocol`'s response script is process-wide,
@@ -85,12 +85,12 @@ struct TileRendererSavedTileTests {
     func fillEverySlot(of gate: TileLoadGate, from renderer: CachingTileOverlayRenderer) async -> Int {
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
-        let slots = await gate.budgets.total
+        let slots = await gate.budget
         for column in 0..<slots { renderer.loadTileForTesting(at: Self.path(column)) }
         await settleDelegateHop(until: "a request on the wire in every slot") {
-            await gate.inFlight.total == slots && StubTileProtocol.requestCount == slots
+            await gate.testState.active == slots && StubTileProtocol.requestCount == slots
         }
-        #expect(await gate.inFlight.total == slots, "precondition: the loads hold every slot")
+        #expect(await gate.testState.active == slots, "precondition: the loads hold every slot")
         #expect(StubTileProtocol.requestCount == slots, "precondition: each with a request open")
         return slots
     }
@@ -99,8 +99,8 @@ struct TileRendererSavedTileTests {
     /// slot back, so nothing is still writing into the sandbox when it goes.
     func drain(_ gate: TileLoadGate) async {
         StubTileProtocol.releaseResponses()
-        await settleDelegateHop(until: "every load to give its slot back") { await gate.inFlight.total == 0 }
-        #expect(await gate.inFlight.total == 0, "every load ends once its server answers")
+        await settleDelegateHop(until: "every load to give its slot back") { await gate.testState.active == 0 }
+        #expect(await gate.testState.active == 0, "every load ends once its server answers")
     }
 
     /// The headline. The map draws only what the memory tier holds, so the
@@ -126,8 +126,8 @@ struct TileRendererSavedTileTests {
             stub.cache.memoryImage(forKey: key) != nil
         }
         let state = await gate.testState
-        #expect(state.interactiveWaiters == 0, "it never queued behind the requests")
-        #expect(state.total == slots, "which still hold every slot")
+        #expect(state.waiting == 0, "it never queued behind the requests")
+        #expect(state.active == slots, "which still hold every slot")
         #expect(StubTileProtocol.requestCount == slots, "and it asked no server for anything")
 
         await drain(gate)
@@ -178,9 +178,9 @@ struct TileRendererSavedTileTests {
 
         let unstored = Self.path(slots)
         renderer.loadTileForTesting(at: unstored)
-        await settleDelegateHop(until: "the load to queue for a slot") { await gate.testState.interactiveWaiters == 1 }
+        await settleDelegateHop(until: "the load to queue for a slot") { await gate.testState.waiting == 1 }
 
-        #expect(await gate.testState.interactiveWaiters == 1, "it queues for a slot")
+        #expect(await gate.testState.waiting == 1, "it queues for a slot")
         #expect(StubTileProtocol.requestCount == slots, "and opens no request while it waits")
 
         await drain(gate)
@@ -212,9 +212,9 @@ struct TileRendererSavedTileTests {
             stub.cache.memoryImage(forKey: key) != nil && renderer.redrawCount(at: stale) == 1
         }
         await settleDelegateHop(until: "the refresh to queue for a slot") {
-            await gate.testState.interactiveWaiters == 1
+            await gate.testState.waiting == 1
         }
-        #expect(await gate.testState.interactiveWaiters == 1, "its refresh still queues for a slot")
+        #expect(await gate.testState.waiting == 1, "its refresh still queues for a slot")
         #expect(StubTileProtocol.requestCount == slots, "and asks nothing until one frees")
         #expect(try Self.modificationDate(of: file) == savedAt, "the saved copy is left on disk as it was meanwhile")
 

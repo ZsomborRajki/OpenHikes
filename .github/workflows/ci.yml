@@ -208,8 +208,7 @@ jobs:
       # optimisation: the two app-hosted bundles cannot, because their hundreds
       # of `@testable import`s need ENABLE_TESTABILITY, and the seams they reach for —
       # `AppLaunchEnvironment.Configuration(arguments:)`, `TileLoadGate`'s
-      # `TestState`, `MapEntitlement.resetForTesting()` — are inside `#if
-      # DEBUG` and so do not exist in a Release build at all. Measured: 61
+      # `testState` — are inside `#if DEBUG` and so do not exist in a Release build at all. Measured: 61
       # compile errors across 8 test files, and the fix would be to ship the
       # test seams. The package has no such seams and no such constraint.
       #

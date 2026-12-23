@@ -46,15 +46,15 @@ struct MapAttributionViewTests {
     @Test("a raster provider's credits are shown compactly and spoken in full")
     func showsEveryCredit() {
         let (view, _) = makeView()
-        let attribution = TileProvider.thunderforestOutdoors.attribution
+        let attribution = TileProvider.openStreetMap.attribution
         view.update(with: attribution)
 
         #expect(!view.isHidden)
         #expect(label(in: view)?.text == attribution.compactText)
         #expect(button(in: view)?.accessibilityLabel == attribution.plainText)
-        // Thunderforest requires both parties named, "Maps ©" and "Data ©".
-        #expect(attribution.plainText.contains("Thunderforest"))
+        // Both parties named: the map's data, and its landcover's.
         #expect(attribution.plainText.contains("OpenStreetMap contributors"))
+        #expect(attribution.plainText.contains("ESA WorldCover"))
     }
 
     /// The map is the space-constrained placement, so it drops the decoration
@@ -65,9 +65,8 @@ struct MapAttributionViewTests {
         "the compact line names every required party",
         arguments: [
             (TileProvider.openStreetMap, "© OpenStreetMap, ESA WorldCover"),
-            (TileProvider.stadiaOutdoors, "© Stadia Maps, OpenMapTiles, OpenStreetMap"),
-            (TileProvider.stamenTerrain, "© Stadia Maps, Stamen Design, OpenMapTiles, OpenStreetMap"),
-            (TileProvider.thunderforestOutdoors, "© Thunderforest, OpenStreetMap"),
+            (TileProvider.openHikesTerrain, "© OpenStreetMap, ESA WorldCover, Copernicus"),
+            (TileProvider.openStreetMapRaster, "© OpenStreetMap"),
         ]
     )
     func compactLineKeepsEveryParty(provider: TileProvider, expected: String) {
@@ -128,7 +127,7 @@ struct MapAttributionViewTests {
     @Test("every credit of a multi-party source is reachable")
     func multipleCreditsBecomeAMenu() {
         let (view, _) = makeView()
-        let attribution = TileProvider.stadiaOutdoors.attribution
+        let attribution = TileProvider.openHikesTerrain.attribution
         view.update(with: attribution)
 
         let target = button(in: view)
@@ -142,7 +141,7 @@ struct MapAttributionViewTests {
     @Test("re-applying the same credits changes nothing")
     func repeatedUpdatesAreIdempotent() {
         let (view, _) = makeView()
-        let attribution = TileProvider.stadiaOutdoors.attribution
+        let attribution = TileProvider.openHikesTerrain.attribution
         view.update(with: attribution)
         let first = view.subviews.first
         view.update(with: attribution)

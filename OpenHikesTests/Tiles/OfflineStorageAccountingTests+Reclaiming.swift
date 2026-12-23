@@ -28,7 +28,6 @@ extension StorageAccountingTests {
 
         // `StorageSettings.deleteAllTiles`, minus the SwiftUI.
         controller.beginStorageAction()
-        selected.offlineDownloads.removeAll()
         selected.autoSavedTileKeys.removeAll()
         await removeAllTiles()
         controller.endStorageAction()
@@ -55,7 +54,6 @@ extension StorageAccountingTests {
         try await persist(key: before, tile: tile())
 
         controller.beginStorageAction()
-        selected.offlineDownloads.removeAll()
         selected.autoSavedTileKeys.removeAll()
         await removeAllTiles()
         controller.endStorageAction()
@@ -87,7 +85,6 @@ extension StorageAccountingTests {
         await controller.waitForActivation()
 
         controller.beginStorageAction()
-        first.offlineDownloads.removeAll()
         first.autoSavedTileKeys.removeAll()
         let during = key(16, 33, 33)
         try await persist(key: during, tile: tile())
@@ -100,41 +97,6 @@ extension StorageAccountingTests {
         controller.endStorageAction()
         await controller.waitForActivation()
         #expect(controller.isSaving(for: second), "and the hike selected by then is saved for once it is done")
-    }
-
-    /// What a download over the ceiling is told it can free is what the
-    /// reclaim then frees. The two read one walk, so a scope fixed in one is
-    /// fixed in both; asked for everything, the reclaim takes exactly the
-    /// tiles the prediction counted: both Stadia styles, never the download's
-    /// own and never another provider's.
-    @Test("a reclaim asked for everything frees exactly what was predicted")
-    func reclaimFreesWhatWasPredicted() async throws {
-        let outdoors = TileProvider.stadiaOutdoors.id
-        let terrain = TileProvider.stamenTerrain.id
-        let other = TileProvider.openStreetMap.id
-        let protected = "\(outdoors)/14/8100/5000@2x"
-        let candidates = [
-            "\(outdoors)/14/8101/5000@2x",
-            "\(outdoors)/14/8102/5000@2x",
-            "\(terrain)/14/8103/5000@2x",
-        ]
-        let elsewhere = "\(other)/14/8104/5000@2x"
-        for key in candidates + [protected, elsewhere] { try sandbox.save(key: key) }
-        try sandbox.age(key: candidates[0], byDays: 30)
-
-        let cache = sandbox.cache
-        let predicted = await offMain {
-            cache.reclaimableDurableBytes(forProviderID: terrain, protecting: [protected])
-        }
-        let freed = await offMain {
-            cache.reclaimDurableBytes(forProviderID: terrain, protecting: [protected], byteCount: .max)
-        }
-
-        #expect(predicted == TileStore.tileByteCount * Int64(candidates.count))
-        #expect(freed == predicted, "the reclaim frees what its prediction promised")
-        #expect(candidates.allSatisfy { !sandbox.isSaved($0) })
-        #expect(sandbox.isSaved(protected), "the download being made is never taken")
-        #expect(sandbox.isSaved(elsewhere), "nor another license's tiles")
     }
 
     // MARK: - Bounding the cache
@@ -174,7 +136,7 @@ extension StorageAccountingTests {
         let browsed = (1..<6).map { key(16, 21, $0) }
         for key in browsed { try sandbox.browse(key: key) }
 
-        let claimed = try await claimedKeys(of: hike)
+        let claimed = try claimedKeys(of: hike)
         let freed = await trim(claimedBy: claimed, limit: TileStore.tileByteCount)
         #expect(freed > 0, "precondition: the trim did something")
         #expect(try await bytes([saved]) > 0, "the hike's offline map is not the cache's to reclaim")
@@ -215,7 +177,7 @@ extension StorageAccountingTests {
 
     /// The sweep clears the browsing tier and leaves saved coverage alone.
     ///
-    /// It used to take both, which is what deleted a hiker's downloaded map on
+    /// It used to take both, which is what deleted a hiker's saved map on
     /// the launch after its seventh day — the hike went on claiming tiles whose
     /// bytes were gone, and the claim was only discovered to be empty out of
     /// signal. Age now sends a durable tile to be refreshed on its next load;

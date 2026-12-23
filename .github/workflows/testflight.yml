@@ -29,12 +29,7 @@ name: TestFlight
 # deployment branch rule on the environment is the way to narrow it, and
 # would end releases from other branches.
 #
-# Set the secrets once, from a checkout that has the keys:
-#
-#   plutil -extract StadiaAPIKey raw -o - OpenHikes/Secrets.plist \
-#     | gh secret set STADIA_API_KEY --env testflight
-#   plutil -extract ThunderforestAPIKey raw -o - OpenHikes/Secrets.plist \
-#     | gh secret set THUNDERFOREST_API_KEY --env testflight
+# The secrets, each set once:
 #
 # - APP_STORE_CONNECT_KEY, APP_STORE_CONNECT_KEY_ID and
 #   APP_STORE_CONNECT_ISSUER_ID: a team key from App Store Connect, Users and
@@ -144,14 +139,6 @@ jobs:
           fi
           Scripts/release-version.sh "${arguments[@]}" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Bundle the map keys
-        env:
-          STADIA_API_KEY: ${{ secrets.STADIA_API_KEY }}
-          THUNDERFOREST_API_KEY: ${{ secrets.THUNDERFOREST_API_KEY }}
-        run: |
-          Scripts/write-release-secrets.sh
-          Scripts/check-release-secrets.sh
-
       # GitHub's own recipe for a signing identity on a hosted runner: a
       # keychain of the job's own, unlocked for its length and searched first.
       - name: Install the signing certificate and the API key
@@ -213,15 +200,6 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD" \
             | xcbeautify --renderer github-actions --disable-logging
 
-      # The file written above proves the runner had the keys; this proves the
-      # app carries them. A Secrets.plist the target stopped bundling would
-      # otherwise archive, upload and draw no paid map, exactly as a missing
-      # one does.
-      - name: Check the archived app carries the keys
-        run: |
-          Scripts/check-release-secrets.sh \
-            --plist build/OpenHikes.xcarchive/Products/Applications/OpenHikes.app/Secrets.plist
-
       # Not piped through xcbeautify, which prints nothing for output it
       # cannot parse; an export's errors are short and are the whole story.
       - name: Upload to App Store Connect
@@ -257,8 +235,8 @@ jobs:
           echo "Uploaded OpenHikes $VERSION ($BUILD) from \`${GITHUB_SHA::8}\` and tagged it \`$TAG\`." \
             >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Remove the keychain and keys
+      - name: Remove the keychain and the API key
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 OpenHikes/Secrets.plist
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8

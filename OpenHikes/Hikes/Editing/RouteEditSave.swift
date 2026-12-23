@@ -412,9 +412,6 @@ enum RouteEditSave {
     }
 
     private static func replaceLine(of hike: Hike, with route: [RouteCoordinate], before: Unedited) {
-        // Before the line changes: a download recorded without its box has
-        // only the route to work it out from.
-        hike.pinUnboxedDownloads()
         hike.replaceRoute(with: route)
         // Or a 1.6 build would reopen that drawing over this line: see
         // ``Hike/drawnRouteData``.

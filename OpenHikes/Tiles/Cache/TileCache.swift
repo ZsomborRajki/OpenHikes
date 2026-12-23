@@ -120,9 +120,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     // swiftlint:disable:next legacy_objc_type
     let memory = NSCache<NSString, MemoryTile>()
     let directory: URL
-    /// Tiles the hiker chose to keep, by a download or through
-    /// ``AutoSaveTileStore``. Under Application Support, so unlike `directory`
-    /// the OS never reclaims it.
+    /// Tiles the hiker chose to keep, through ``AutoSaveTileStore``. Under
+    /// Application Support, so unlike `directory` the OS never reclaims it.
     let durableDirectory: URL
     private let session: URLSession
     /// Draws the tiles of the providers drawn from vector tiles, or `nil` when
@@ -150,9 +149,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// Reads the device's power state for the fetch policy. See `init`.
     let readPower: @Sendable () -> PowerState
 
-    /// Network fetches in flight, by cache key. The map and a download ask
-    /// through different entry points, and a tile both want costs the provider
-    /// one request.
+    /// Network fetches in flight, by cache key: a tile two callers want costs
+    /// the provider one request.
     private let inFlightFetches = Mutex([String: Task<FetchedTile?, Never>]())
 
     struct MutationToken: Equatable {
@@ -169,9 +167,9 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// ``TileCache/mutationVersions``. Under two, a fetch holding the old token
     /// could write the tile back between them.
     ///
-    /// It bumps this tile's own row and never the epoch: a trim or a reclaim
-    /// runs while the map is browsed, and an epoch bump per tile would discard
-    /// every unrelated response in flight.
+    /// It bumps this tile's own row and never the epoch: a trim runs while the
+    /// map is browsed, and an epoch bump per tile would discard every unrelated
+    /// response in flight.
     ///
     /// - Returns: Whether the file was removed, and so whether its size counts
     ///   as freed. `false` for one already gone.
@@ -192,17 +190,6 @@ nonisolated final class TileCache: @unchecked Sendable {
 
     let monitor = NWPathMonitor()
     private let monitorsNetwork: Bool
-
-    /// Durable bytes held per ``DurableTileQuota/id``, for the providers whose
-    /// terms cap them. Measured by one directory walk and kept up after; see
-    /// `TileCache+DurableQuota.swift`.
-    ///
-    /// Its own lock, because that walk must not happen under
-    /// `mutationVersions`. Where both are taken, `mutationVersions` is the
-    /// outer one.
-    let durableQuotaBytes = Mutex<[String: Int64]>([:])
-    /// See `durableByteLimitScale` on ``init``.
-    let durableByteLimitScale: Double
 
     /// Deadlines tile servers have asked for through `Retry-After`. See
     /// ``TileRetryAdvice``.
@@ -231,9 +218,6 @@ nonisolated final class TileCache: @unchecked Sendable {
     ///     before any server is asked. `nil` draws nothing from them.
     ///   - relief: where the heights are read for the providers that shade
     ///     their relief. `nil` draws them without it.
-    ///   - durableByteLimitScale: shrinks every provider's durable ceiling by
-    ///     this factor, so a test reaches one with a handful of tiles. Scaled
-    ///     rather than replaced, so a provider with no ceiling still has none.
     ///   - readPower: whether the device is conserving. Injected because
     ///     ``PowerState/current`` is process-wide, and a suite that set it
     ///     would change every other suite's network decisions.
@@ -245,11 +229,9 @@ nonisolated final class TileCache: @unchecked Sendable {
         vectorArchives: VectorTileArchives? = nil,
         countryArchives: OfflineCountryArchives? = nil,
         relief: ReliefSquares? = nil,
-        durableByteLimitScale: Double = 1,
         readPower: @escaping @Sendable () -> PowerState = { .current }
     ) {
         self.readPower = readPower
-        self.durableByteLimitScale = durableByteLimitScale
         mutationVersions = Mutex(MutationVersions(keyLimit: mutationKeyLimit))
         let cacheRoot = storageRoot ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let appSupportURLs = FileManager.default.urls(
@@ -329,8 +311,7 @@ nonisolated extension TileCache {
     /// `@concurrent`, because everything below the memory hit is synchronous
     /// disk work, which would otherwise run on a main-actor caller's executor.
     ///
-    /// Asks ``TileNetworkPolicy`` as `.interactive`. Work ahead of need goes
-    /// through ``saveTileDurably(forKey:url:)``.
+    /// Asks ``TileNetworkPolicy`` as `.interactive`.
     @concurrent
     func loadTileResult(forKey key: String, url: URL) async -> TileLoadResult {
         assertOffMainThread(
@@ -479,42 +460,6 @@ nonisolated extension TileCache {
         return .loaded(fetched.image)
     }
 
-    /// Fetches a tile straight into durable storage, for a download: `Caches`
-    /// is the first thing purged under storage pressure. Returns whether the
-    /// tile is durably saved.
-    ///
-    /// `@concurrent`, because the move and the write are synchronous.
-    @concurrent
-    @discardableResult func saveTileDurably(forKey key: String, url: URL) async -> Bool {
-        assertOffMainThread(
-            "saveTileDurably(forKey:url:) moves and writes tile files synchronously — call it off the main thread"
-        )
-        let mutationToken = mutationToken(forKey: key)
-        // Saved already, or browsed and in the wrong tier: no second request
-        // either way.
-        if promoteCachedTile(forKey: key) { return true }
-
-        // Before the network, or a download at the ceiling would fetch every
-        // remaining tile and discard it, which is the traffic the limit exists
-        // to prevent.
-        guard !isDurableLimitReached(forKey: key) else {
-            return false
-        }
-
-        let decision = networkDecision(for: .speculative)
-        guard decision.isAllowed else {
-            return false
-        }
-        // Provisional is no coverage to save.
-        guard let fetched = await fetchTileOnce(forKey: key, url: url), !fetched.isProvisional else { return false }
-        // The shared fetch runs on after a stopped download, because the map
-        // may be waiting on the same key. A stopped caller must not file the
-        // bytes: no claim would ever name them, and they would count against
-        // the provider's ceiling.
-        guard !Task.isCancelled else { return false }
-        return storeFetchedTileDurably(fetched, forKey: key, token: mutationToken)
-    }
-
     /// One request per key, however many callers ask at once: the first starts
     /// it and the rest await it. Where the bytes are filed is each caller's
     /// business.
@@ -542,12 +487,7 @@ nonisolated extension TileCache {
     /// Files freshly fetched bytes in `tier` and publishes them to memory,
     /// unless the key was deleted while the fetch was in flight.
     ///
-    /// A durable write here refreshes coverage already counted, so it adjusts
-    /// the provider's total by what changed and never asks
-    /// ``reserveDurableBytes(forKey:byteCount:)``: a refusal would blank a tile
-    /// the hiker is looking at. The ceiling gates new durable tiles alone, and
-    /// ``enforceDurableByteLimits()`` corrects a store over it. `.atomic`, so
-    /// an app killed mid-write still has a whole tile.
+    /// `.atomic`, so an app killed mid-write still has a whole tile.
     func storeFetchedTile(
         _ fetched: FetchedTile,
         forKey key: String,
@@ -559,46 +499,16 @@ nonisolated extension TileCache {
         let destination = tier == .durable ? paths.durable : paths.cached
         return mutationVersions.withLock { versions in
             guard token == Self.mutationToken(forName: name, in: versions) else { return false }
-            let previousBytes = tier == .durable ? fileSize(destination) : 0
             do {
                 try fetched.data.write(to: destination, options: .atomic)
-                if tier == .durable {
-                    adjustDurableBytes(
-                        forProviderID: Self.providerID(forKey: key),
-                        by: Int64(fetched.data.count) - previousBytes
-                    )
-                }
             } catch {
                 logFileError(error, operation: "write cached tile", url: destination)
             }
-            // A download sharing this fetch may have filed the same bytes
-            // durably.
+            // Auto-save may have made the tile durable meanwhile.
             discardRedundantCachedCopy(forKey: key)
             cacheInMemory(fetched.image, storedAt: Date(), forKey: key)
             return true
         }
-    }
-
-    private func storeFetchedTileDurably(
-        _ fetched: FetchedTile,
-        forKey key: String,
-        token: MutationToken
-    ) -> Bool {
-        let byteCount = Int64(fetched.data.count)
-        let name = diskName(for: key)
-        // Outside the lock, since the first measurement walks the durable
-        // directory.
-        guard reserveDurableBytes(forKey: key, byteCount: byteCount) else { return false }
-        let stored = mutationVersions.withLock { versions in
-            guard token == Self.mutationToken(forName: name, in: versions) else { return false }
-            // Asked again under the lock, which a trim can hold for a while: a
-            // download stopped while it waited must file nothing.
-            guard !Task.isCancelled else { return false }
-            cacheInMemory(fetched.image, storedAt: Date(), forKey: key)
-            return writeDurable(fetched.data, forKey: key)
-        }
-        if !stored { releaseDurableBytes(forKey: key, byteCount: byteCount) }
-        return stored
     }
 
     private static let httpSuccessRange = 100 * 2..<100 * 3
@@ -624,8 +534,7 @@ nonisolated extension TileCache {
             guard TileProvider.fallsBackToRasterTiles(forKey: key) else { return nil }
         }
         // A deadline stands for its URL, whichever style asks: the comparison
-        // style asks the very URL the vector style falls back to. Also what
-        // holds back a download, which does not come through `requestTile`.
+        // style asks the very URL the vector style falls back to.
         if retryDeadline(for: url) != nil {
             #if DEBUG
             Self.logger.debug("Withheld tile \(key, privacy: .public): retry-after")
@@ -633,7 +542,7 @@ nonisolated extension TileCache {
             return nil
         }
         #if DEBUG
-        Self.logger.debug("Requesting tile \(key, privacy: .public) from \(url.redactedForLogging, privacy: .public)")
+        Self.logger.debug("Requesting tile \(key, privacy: .public) from \(url, privacy: .public)")
         #endif
         do {
             let (data, response) = try await session.data(from: url)
@@ -649,7 +558,7 @@ nonisolated extension TileCache {
                 recordRetryAdvice(from: http, for: url)
                 #if DEBUG
                 let tileErrMsg = "Tile \(key) failed: HTTP \(http.statusCode)"
-                    + " (\(data.count)b) from \(url.redactedForLogging)"
+                    + " (\(data.count)b) from \(url)"
                 Self.logger.error("\(tileErrMsg, privacy: .public)")
                 #endif
                 return nil
@@ -678,14 +587,11 @@ nonisolated extension TileCache {
     }
 
     /// Moves the browsing copy of a tile into durable storage, bytes unchanged.
-    /// Used by ``AutoSaveTileStore`` for tiles already drawn, and by a
-    /// download.
+    /// Used by ``AutoSaveTileStore`` for tiles already drawn.
     ///
     /// Returns whether the tile is durably stored, including when it already
     /// was, which is what lets a second hike over the same ground claim the
-    /// first one's tiles. Refuses at the provider's
-    /// ``TileProvider/durableQuota``: the tile keeps its browsing copy, and the
-    /// caller gives its claim back.
+    /// first one's tiles.
     ///
     /// - Parameter racingWriter: **test seam**. Runs between the two tier
     ///   checks below, where another writer promoting the same key can move the
@@ -698,14 +604,10 @@ nonisolated extension TileCache {
             "promoteCachedTile(forKey:) stats and moves tile files synchronously — call it off the main thread"
         )
         let paths = filePaths(forKey: key)
-        // Bytes already durable are already counted, so nothing is reserved.
-        // Checked before the lock, because the reservation below may walk the
-        // directory.
         if storedModificationDate(for: paths.durable, in: .durable) != nil {
-            let name = diskName(for: key)
             return mutationVersions.withLock { _ in
                 // What is left is which copy the durable tier should hold.
-                if !adoptNewerCachedCopy(cached: paths.cached, durable: paths.durable, diskName: name) {
+                if !adoptNewerCachedCopy(cached: paths.cached, durable: paths.durable) {
                     discardRedundantCachedCopy(forKey: key)
                 }
                 return true
@@ -720,20 +622,13 @@ nonisolated extension TileCache {
             return storedModificationDate(for: paths.durable, in: .durable) != nil
         }
 
-        let byteCount = fileSize(paths.cached)
-        guard reserveDurableBytes(forKey: key, byteCount: byteCount) else { return false }
-
-        // `alreadyDurable` gives the reservation back: another writer's bytes
-        // are counted already.
-        enum Outcome { case alreadyDurable, failed, stored }
-
-        let outcome = mutationVersions.withLock { _ -> Outcome in
+        return mutationVersions.withLock { _ in
             // Re-checked under the lock, because two writers racing one key can
             // both pass the check above, and the clear below would delete the
             // tile the other one wrote.
             if storedModificationDate(for: paths.durable, in: .durable) != nil {
                 discardRedundantCachedCopy(forKey: key)
-                return .alreadyDurable
+                return true
             }
             do {
                 // `moveItem` refuses to overwrite.
@@ -742,13 +637,13 @@ nonisolated extension TileCache {
                     operation: "replace durable tile"
                 )
                 try FileManager.default.moveItem(at: paths.cached, to: paths.durable)
-                return .stored
+                return true
             } catch {
                 // Another writer may have produced the durable copy, which is a
                 // save too.
                 if storedModificationDate(for: paths.durable, in: .durable) != nil {
                     discardRedundantCachedCopy(forKey: key)
-                    return .alreadyDurable
+                    return true
                 }
                 #if DEBUG
                 Self.logger.debug(
@@ -756,19 +651,8 @@ nonisolated extension TileCache {
                     "No cached tile to save for \(key, privacy: .public): \(error.localizedDescription, privacy: .public)"
                 )
                 #endif
-                return .failed
+                return false
             }
-        }
-
-        switch outcome {
-        case .stored:
-            return true
-        case .alreadyDurable:
-            releaseDurableBytes(forKey: key, byteCount: byteCount)
-            return true
-        case .failed:
-            releaseDurableBytes(forKey: key, byteCount: byteCount)
-            return false
         }
     }
 
@@ -777,7 +661,7 @@ nonisolated extension TileCache {
     ///
     /// Durable tiles are not swept by age
     /// (``storedModificationDate(for:in:referenceDate:)``). What bounds them
-    /// goes by what a hike claims, or by a provider's ceiling.
+    /// goes by what a hike claims.
     ///
     /// Disk only. Dropping the memory tier here would throw away the tiles on
     /// screen while the app is launching, and
@@ -818,8 +702,7 @@ nonisolated extension TileCache {
                 if isDuplicate,
                    adoptNewerCachedCopy(
                        cached: file,
-                       durable: durableDirectory.appendingPathComponent(name),
-                       diskName: name
+                       durable: durableDirectory.appendingPathComponent(name)
                    ) {
                     removed += 1
                     return
@@ -829,24 +712,6 @@ nonisolated extension TileCache {
         }
 
         return removed
-    }
-
-    /// Writes freshly fetched bytes straight to durable storage, for a
-    /// download.
-    private func writeDurable(_ data: Data, forKey key: String) -> Bool {
-        do {
-            try data.write(to: filePaths(forKey: key).durable, options: .atomic)
-            // The map may have filed the same tile in the browsing tier
-            // meanwhile.
-            discardRedundantCachedCopy(forKey: key)
-            return true
-        } catch {
-            #if DEBUG
-            let saveErrDesc = error.localizedDescription
-            Self.logger.error("Save tile \(key, privacy: .public) failed: \(saveErrDesc, privacy: .public)")
-            #endif
-            return false
-        }
     }
 
     func diskName(for key: String) -> String {

@@ -33,9 +33,6 @@ struct AutoSaveHoldTests {
 
     private let sandbox = TileSandbox()
     private let context: ModelContext
-    /// A registry of this suite's own: the deletion stands down every run in
-    /// the one it is handed.
-    private let downloads = OfflineDownloadRegistry()
 
     init() throws {
         context = try Fixture.modelContext()
@@ -50,7 +47,6 @@ struct AutoSaveHoldTests {
         StoredTileDeletion.delete(
             storedTilesOf: hike,
             autoSave: controller,
-            downloads: downloads,
             fetchingHikes: { hikes },
             save: save
         )

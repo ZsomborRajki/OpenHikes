@@ -25,8 +25,7 @@ nonisolated final class AutoSaveTileStore: Sendable {
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "AutoSaveTiles")
 
-    /// Soft per-hike cap. Smaller than the bulk downloader's budget, since this
-    /// accrues silently.
+    /// Soft per-hike cap, because this accrues silently.
     static let tileCap = 3000
     /// How far past the route's bounding box a tile is still fair game to save.
     static let corridorBufferMeters: CLLocationDistance = 1500

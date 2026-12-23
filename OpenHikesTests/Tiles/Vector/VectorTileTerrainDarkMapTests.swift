@@ -83,29 +83,21 @@ struct VectorTileTerrainDarkMapTests {
         #expect(TileProvider.relief(forProviderID: TileProvider.openHikesTerrain.id) == .light)
         #expect(TileProvider.relief(forProviderID: Self.dark) == nil)
         #expect(!provider.fallsBackToRasterTiles, "the raster tiles behind the OpenHikes map are a light map's")
-        #expect(!provider.supportsBulkDownload && provider.durableQuota == nil)
         #expect(provider.attribution == TileProvider.openHikesTerrain.attribution, "the heights are credited")
         #expect(provider.attribution.compactText == "© OpenStreetMap, ESA WorldCover, Copernicus")
         #expect(provider.maximumZ == TileProvider.openStreetMap.maximumZ)
     }
 
-    /// Beside the map it is the night's half of, and behind OpenHikes Pro
-    /// as the other dark map is: free, it would be the way round that map's
-    /// lock. Its id is a storage contract, and the longest of four that
-    /// begin alike, so a tile's file is told from OpenHikes Terrain's.
-    @Test("OpenHikes Terrain Dark is the fourth choice, behind Pro and keyless, under a stable id")
+    /// Beside the map it is the night's half of. Its id is a storage contract,
+    /// and the longest of four that begin alike, so a tile's file is told from
+    /// OpenHikes Terrain's.
+    @Test("OpenHikes Terrain Dark is the fourth choice, under a stable id")
     func placement() {
         let provider = TileProvider.openHikesTerrainDark
         #expect(provider.id == "osm_terrain_dark")
         #expect(TileProvider.all.firstIndex(of: provider) == 3)
         #expect(TileProvider.all.firstIndex(of: .openHikesTerrain) == 2)
-        #expect(provider.requiresPaidAccess && provider.apiKeyPlistKey == nil)
         #expect(TileProvider.provider(id: "osm_terrain_dark") == provider)
-        #expect(TileProvider.renderable(id: "osm_terrain_dark", entitlement: .entitled) == provider)
-        #expect(TileProvider.renderable(id: "osm_terrain_dark", entitlement: .notEntitled) == .default)
-        #expect(TileCache.providerID(forDiskName: "osm_terrain_dark_14_1_2") == provider.id)
-        #expect(TileCache.providerID(forDiskName: "osm_terrain_14_1_2") == TileProvider.openHikesTerrain.id)
-        #expect(TileCache.providerID(forDiskName: "osm_dark_14_1_2") == TileProvider.openHikesDark.id)
         #expect(TileProvider.fallsBackToRasterTiles(forKey: "osm_terrain_dark/14/1/2") == false)
         // Its template is never asked, and could reach nobody's server but
         // the app's own if it were.

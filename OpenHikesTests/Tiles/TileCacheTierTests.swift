@@ -9,8 +9,8 @@
 //  make that true: **one key, at most one file.**
 //
 //  It isn't automatic. The two writers reach the disk through different entry
-//  points — the map's renderer through `loadTile`, the bulk downloader through
-//  `saveTileDurably` — and file their bytes in different directories. These
+//  points — the map's renderer through `loadTile`, auto-save through
+//  `promoteCachedTile` — and file their bytes in different directories. These
 //  tests pin the invariant from both ends: that no write path leaves two
 //  files, and that no read path counts one key twice. Plus the one memory-tier
 //  behaviour the launch path depends on.
@@ -165,24 +165,6 @@ struct TileCacheTierTests {
                 == TileStore.tileByteCount,
             "the key accounts for exactly one tile's worth either way"
         )
-    }
-
-    /// The write path that produced the duplicates in the first place: a
-    /// download saving a tile the map has already fetched into the browsing
-    /// tier. The bytes are identical, so the only question is how many files
-    /// are left holding them.
-    @Test("saving a tile durably doesn't leave the browsed copy behind")
-    func durableSaveReclaimsTheBrowsedCopy() async throws {
-        let key = makeKey()
-        try sandbox.browse(key: key)
-
-        // An unreachable URL: a tile already on disk needs no fetch.
-        let url = try #require(URL(string: "https://tile.invalid/never-fetched.png"))
-        #expect(await sandbox.cache.saveTileDurably(forKey: key, url: url))
-
-        #expect(sandbox.isSaved(key))
-        #expect(!sandbox.isBrowsed(key), "the browsing-tier copy is gone, not duplicated")
-        #expect(try await bytes(forKeys: [key]) == TileStore.tileByteCount)
     }
 
     /// An expired tile is deleted where it lies and refetched. If the refetch

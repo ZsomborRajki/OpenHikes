@@ -30,7 +30,6 @@ extension HikeDetailView: Equatable {
             && lhs.highlight === rhs.highlight
             && lhs.mapController === rhs.mapController
             && lhs.autoSave === rhs.autoSave
-            && lhs.entitlement === rhs.entitlement
             && lhs.settings === rhs.settings
             && lhs.locationManager === rhs.locationManager
             && lhs.backgroundTracker === rhs.backgroundTracker

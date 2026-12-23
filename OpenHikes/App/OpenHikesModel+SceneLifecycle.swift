@@ -71,7 +71,7 @@ extension OpenHikesModel {
         // the warnings' feed down rather than having it start again.
         junctionGuide.sceneDidBecomeActive()
         cloudSync.sceneDidBecomeActive()
-        entitlement.sceneDidBecomeActive()
+        proSubscription.sceneDidBecomeActive()
     }
 
     func sceneWillResignActive() {

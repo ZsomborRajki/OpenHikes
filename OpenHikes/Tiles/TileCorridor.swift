@@ -9,8 +9,7 @@
 import CoreLocation
 
 /// `nonisolated`: used by ``AutoSaveTileStore``, off the main actor. The
-/// antimeridian and the padding are ``TileBoundingBox``'s, which the downloader
-/// enumerates through too, so the two agree on what is near the route.
+/// antimeridian and the padding are ``TileBoundingBox``'s.
 nonisolated struct TileCorridor: Sendable {
     /// `nil` for an empty route.
     private let box: TileBoundingBox?

@@ -4,10 +4,9 @@
 //
 //  Exactly which points cross to the watch, and which of them a kept pause
 //  resumed on, for small routes whose answers can be read whole (#1084). The
-//  fill around the kept pauses' ends is the helper the widget and the heights
-//  asked of Stadia share; these pin what the watch's policy made of it before
-//  that change, index by index. The budget's argument is in
-//  `WatchTrailBudgetTests`.
+//  fill around the kept pauses' ends is a helper the widget shares; these pin
+//  what the watch's policy makes of it, index by index. The budget's argument
+//  is in `WatchTrailBudgetTests`.
 //
 
 @testable import OpenHikesShared

@@ -21,8 +21,8 @@ import Testing
 struct SyncedSettingsMirrorOrderingTests {
     private enum Constants {
         static let osm = "openstreetmap"
-        static let stadia = "stadia.outdoors"
-        static let thunderforest = "thunderforest.outdoors"
+        static let terrain = "osm_terrain"
+        static let satellite = "apple_satellite"
     }
 
     private struct Harness {
@@ -53,7 +53,7 @@ struct SyncedSettingsMirrorOrderingTests {
         SyncedSettingsCloudChange(reason: .server, keys: Set(keys))
     }
 
-    /// The issue's own interleaving. Another device picks Stadia; before its
+    /// The issue's own interleaving. Another device picks Terrain; before its
     /// notification arrives here, something unrelated is written to the same
     /// defaults. That write must not send this device's untouched choice back
     /// up over the new one.
@@ -61,17 +61,17 @@ struct SyncedSettingsMirrorOrderingTests {
     func unrelatedWriteDoesNotEchoStaleValue() {
         let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
-        harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        harness.store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         harness.defaults.set(UUID().uuidString, forKey: SettingsKey.lastSelectedHikeID)
         harness.mirror.defaultsDidChange()
 
         #expect(harness.store.writes.isEmpty)
-        #expect(harness.remoteProvider == Constants.stadia)
+        #expect(harness.remoteProvider == Constants.terrain)
 
         harness.mirror.cloudDidChange(Self.serverChange(SettingsKey.tileProviderID))
 
-        #expect(harness.localProvider == Constants.stadia)
-        #expect(harness.remoteProvider == Constants.stadia)
+        #expect(harness.localProvider == Constants.terrain)
+        #expect(harness.remoteProvider == Constants.terrain)
     }
 
     /// The reverse window. A switch flipped here has not been pushed yet when
@@ -85,16 +85,16 @@ struct SyncedSettingsMirrorOrderingTests {
         ])
 
         harness.defaults.set(true, forKey: SettingsSwitch.hikingRoutes.key)
-        harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        harness.store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         harness.mirror.cloudDidChange(Self.serverChange(SettingsKey.tileProviderID))
 
-        #expect(harness.localProvider == Constants.stadia)
+        #expect(harness.localProvider == Constants.terrain)
         #expect(harness.defaults.bool(forKey: SettingsSwitch.hikingRoutes.key))
 
         harness.mirror.defaultsDidChange()
 
         #expect(harness.store.object(forKey: SettingsSwitch.hikingRoutes.key) as? Bool == true)
-        #expect(harness.remoteProvider == Constants.stadia)
+        #expect(harness.remoteProvider == Constants.terrain)
         #expect(harness.store.writes == [SettingsSwitch.hikingRoutes.key])
     }
 
@@ -106,12 +106,12 @@ struct SyncedSettingsMirrorOrderingTests {
     func pendingLocalEditWinsSameKey() {
         let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
-        harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
-        harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        harness.defaults.set(Constants.satellite, forKey: SettingsKey.tileProviderID)
+        harness.store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         harness.mirror.cloudDidChange(Self.serverChange(SettingsKey.tileProviderID))
 
-        #expect(harness.localProvider == Constants.thunderforest)
-        #expect(harness.remoteProvider == Constants.thunderforest)
+        #expect(harness.localProvider == Constants.satellite)
+        #expect(harness.remoteProvider == Constants.satellite)
 
         // The local notification, arriving late, finds nothing left to send.
         harness.mirror.defaultsDidChange()
@@ -124,13 +124,13 @@ struct SyncedSettingsMirrorOrderingTests {
     func localEditPushedFirstStands() {
         let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
-        harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
-        harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        harness.defaults.set(Constants.satellite, forKey: SettingsKey.tileProviderID)
+        harness.store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         harness.mirror.defaultsDidChange()
         harness.mirror.cloudDidChange(Self.serverChange(SettingsKey.tileProviderID))
 
-        #expect(harness.localProvider == Constants.thunderforest)
-        #expect(harness.remoteProvider == Constants.thunderforest)
+        #expect(harness.localProvider == Constants.satellite)
+        #expect(harness.remoteProvider == Constants.satellite)
     }
 
     /// Once a local edit has been sent, a later change from elsewhere is the
@@ -139,15 +139,15 @@ struct SyncedSettingsMirrorOrderingTests {
     func laterRemoteChangeIsAdopted() {
         let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
-        harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
+        harness.defaults.set(Constants.satellite, forKey: SettingsKey.tileProviderID)
         harness.mirror.defaultsDidChange()
-        harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        harness.store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         harness.mirror.cloudDidChange(Self.serverChange(SettingsKey.tileProviderID))
         // The defaults notification for the mirror's own write.
         harness.mirror.defaultsDidChange()
 
-        #expect(harness.localProvider == Constants.stadia)
-        #expect(harness.remoteProvider == Constants.stadia)
+        #expect(harness.localProvider == Constants.terrain)
+        #expect(harness.remoteProvider == Constants.terrain)
         #expect(harness.store.writes == [SettingsKey.tileProviderID])
     }
 
@@ -174,11 +174,11 @@ struct SyncedSettingsMirrorOrderingTests {
             SettingsSwitch.savePhotosToLibrary.key: false,
         ])
 
-        harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        harness.store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         harness.store.receive(true, forKey: SettingsSwitch.savePhotosToLibrary.key)
         harness.mirror.cloudDidChange(SyncedSettingsCloudChange(reason: .server))
 
-        #expect(harness.localProvider == Constants.stadia)
+        #expect(harness.localProvider == Constants.terrain)
         #expect(harness.defaults.bool(forKey: SettingsSwitch.savePhotosToLibrary.key))
     }
 
@@ -218,12 +218,12 @@ struct SyncedSettingsMirrorOrderingTests {
             SettingsSwitch.savePhotosToLibrary.key: true,
         ])
 
-        harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
-        harness.store.replaceAll(with: [SettingsKey.tileProviderID: Constants.stadia])
+        harness.defaults.set(Constants.satellite, forKey: SettingsKey.tileProviderID)
+        harness.store.replaceAll(with: [SettingsKey.tileProviderID: Constants.terrain])
         harness.mirror.cloudDidChange(SyncedSettingsCloudChange(reason: reason))
 
-        #expect(harness.localProvider == Constants.stadia)
-        #expect(harness.remoteProvider == Constants.stadia)
+        #expect(harness.localProvider == Constants.terrain)
+        #expect(harness.remoteProvider == Constants.terrain)
         #expect(harness.store.object(forKey: SettingsSwitch.savePhotosToLibrary.key) as? Bool == true)
 
         // Adopting set the baseline, so the defaults notification for the
@@ -250,7 +250,7 @@ struct SyncedSettingsMirrorOrderingTests {
         mirror.start()
         defer { mirror.stop() }
 
-        store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         store.receive(true, forKey: SettingsSwitch.savePhotosToLibrary.key)
         center.post(
             name: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
@@ -262,9 +262,9 @@ struct SyncedSettingsMirrorOrderingTests {
         )
 
         await settleDelegateHop(until: "the incoming map style is pulled") {
-            defaults.string(forKey: SettingsKey.tileProviderID) == Constants.stadia
+            defaults.string(forKey: SettingsKey.tileProviderID) == Constants.terrain
         }
-        #expect(defaults.string(forKey: SettingsKey.tileProviderID) == Constants.stadia)
+        #expect(defaults.string(forKey: SettingsKey.tileProviderID) == Constants.terrain)
         #expect(!defaults.bool(forKey: SettingsSwitch.savePhotosToLibrary.key))
     }
 }

@@ -390,4 +390,19 @@ struct TileDurableCoverageTests {
         let measured = try await offMain { try cache.bytes(forKeys: [key]) }
         #expect(measured == TileStore.tileByteCount, "the hike's row still describes bytes that exist")
     }
+
+    /// The promote path stats the durable tier before it decides whether a
+    /// browsed tile needs saving. Stale coverage is still coverage, so the
+    /// answer is "already saved".
+    @Test("a promote that finds stale durable coverage reports it as saved")
+    func promoteTreatsStaleCoverageAsSaved() async throws {
+        let sandbox = TileSandbox()
+        let stale = Self.key(0)
+        try sandbox.place(in: sandbox.savedFile(for: stale), agedByDays: Self.staleByDays)
+
+        // Nothing in the browsing tier, so the answer comes entirely from what
+        // the durable tier already holds.
+        #expect(await offMain { sandbox.cache.promoteCachedTile(forKey: stale) })
+        #expect(sandbox.isSaved(stale))
+    }
 }

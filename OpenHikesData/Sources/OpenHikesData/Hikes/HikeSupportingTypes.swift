@@ -12,61 +12,6 @@ import CoreLocation
 import Foundation
 import OpenHikesShared
 
-/// A record of one offline tile download for a hike, stored inline as part of
-/// ``Hike/offlineDownloads``. A complete download stays compact by recomputing
-/// its tile grid; a partial one records the keys that reached durable storage.
-nonisolated public struct OfflineDownloadRecord: Codable, Hashable, Sendable {
-    /// Tile provider the download used (namespaces the cache keys).
-    public var providerID: String
-    /// Deepest zoom level saved.
-    public var maxZoom: Int
-    /// Exact durable keys for a partial download. An empty array indicates
-    /// that every tile in the deterministic grid was saved (complete download).
-    public var savedTileKeys: [String]
-    /// The box the download was planned from, which a complete record's grid is
-    /// recomputed from.
-    ///
-    /// **Not the hike's route.** A trail can be redrawn after its map was
-    /// saved, and a grid re-derived from the line it has *now* would claim
-    /// tiles nobody fetched and abandon the ones that were. `nil` only on a
-    /// record written before the box was kept, which falls back to the current
-    /// route.
-    public var footprint: OfflineDownloadFootprint?
-
-    public init(
-        providerID: String,
-        maxZoom: Int,
-        savedTileKeys: [String] = [],
-        footprint: OfflineDownloadFootprint? = nil
-    ) {
-        self.providerID = providerID
-        self.maxZoom = maxZoom
-        self.savedTileKeys = savedTileKeys
-        self.footprint = footprint
-    }
-}
-
-/// The bounding box an offline download was planned over.
-///
-/// Longitude is a west edge and an eastward span rather than a `min`/`max`
-/// pair, so a box across the antimeridian is the few kilometres it covers and
-/// not the rest of the globe.
-nonisolated public struct OfflineDownloadFootprint: Codable, Hashable, Sendable {
-    public var southLat: Double
-    public var northLat: Double
-    /// West edge, in [-180, 180).
-    public var westLon: Double
-    /// Degrees east from `westLon` to the east edge, in [0, 360].
-    public var lonSpan: Double
-
-    public init(southLat: Double, northLat: Double, westLon: Double, lonSpan: Double) {
-        self.southLat = southLat
-        self.northLat = northLat
-        self.westLon = westLon
-        self.lonSpan = lonSpan
-    }
-}
-
 /// One point on the elevation profile: metres from start vs. elevation in
 /// metres.
 ///

@@ -7,7 +7,8 @@
 //  buried in a `Link` in the middle of a layout is a URL nobody re-reads.
 //
 //  Two of the three are this app's own, published at openhikes.app, and are
-//  shown in more than one place — the privacy policy on the paywall and in Settings, the
+//  shown in more than one place — the privacy policy on the subscription's
+//  screen and in Settings, the
 //  terms in Settings and on the share form — which is the other half of why
 //  they are constants: two spellings of the same page are two pages to keep
 //  current, and the one nobody edits is the one somebody opens.

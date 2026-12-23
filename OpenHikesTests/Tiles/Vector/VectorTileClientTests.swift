@@ -54,7 +54,7 @@ struct VectorTileClientTests {
     }
 
     @Test("a provider without a source, or a key of another shape, asks nothing", arguments: [
-        "stadia_outdoors/14/8800/5700",
+        "osm_raster/14/8800/5700",
         "osm/14/8800",
         "not a key",
     ])

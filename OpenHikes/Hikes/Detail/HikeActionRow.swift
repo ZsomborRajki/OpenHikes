@@ -35,9 +35,8 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// *Share Picture*: see ``WalkShareSession``.
     @Bindable var share: WalkShareSession
     let onZoom: () -> Void
-    /// ``OfflineDownloadButton``, or nothing for a map that cannot bulk
-    /// download. The screen owns the downloader and the tile source it
-    /// captures.
+    /// ``HikeOfflineCountryTile``, or nothing for a map no downloaded country
+    /// is drawn on. The screen knows which map that is.
     let offlineTile: OfflineTile
 
     /// Only handed on here: ``HikeLinkAlerts`` reads it.

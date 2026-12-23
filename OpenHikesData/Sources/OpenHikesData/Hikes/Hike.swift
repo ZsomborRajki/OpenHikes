@@ -382,15 +382,10 @@ extension Hike {
         return created
     }
 
-    /// ``HikeLocalState/offlineDownloads``. This and the passthroughs below
+    /// ``HikeLocalState/autoSavedTileKeys``. This and the passthroughs below
     /// read and write this hike's ``HikeLocalState``, whose columns say what
     /// each is and why none of them syncs. A setter does nothing on a hike with
     /// no context.
-    public var offlineDownloads: [OfflineDownloadRecord] {
-        get { localState?.offlineDownloads ?? [] }
-        set { mutableLocalState?.offlineDownloads = newValue }
-    }
-
     public var autoSavedTileKeys: [String] {
         get { localState?.autoSavedTileKeys ?? [] }
         set { mutableLocalState?.autoSavedTileKeys = newValue }
@@ -529,52 +524,5 @@ public extension Hike {
             return true
         }
         return isAbandonedRecordingDraft(currentHikeID: currentHikeID)
-    }
-}
-
-public extension Hike {
-    /// Adds complete or partial bulk coverage without accumulating redundant
-    /// records for repeated attempts at the same provider and depth.
-    ///
-    /// A complete record supersedes every other at its provider and depth, one
-    /// planned over an older line included. A partial one is redundant only
-    /// against a complete record planned over the same
-    /// ``OfflineDownloadRecord/footprint``: after the trail is redrawn, the new
-    /// line's first tiles lie outside the old grid, and dropping them would
-    /// leave tiles on disk that nothing claims.
-    func mergeOfflineDownload(_ record: OfflineDownloadRecord) {
-        let matches: (OfflineDownloadRecord) -> Bool = { existing in
-            existing.providerID == record.providerID
-                && existing.maxZoom == record.maxZoom
-        }
-
-        if record.savedTileKeys.isEmpty {
-            offlineDownloads.removeAll(where: matches)
-            offlineDownloads.append(record)
-            return
-        }
-
-        let covered = offlineDownloads.contains { existing in
-            matches(existing) && existing.savedTileKeys.isEmpty && existing.footprint == record.footprint
-        }
-        if covered { return }
-
-        var mergedKeys = Set(record.savedTileKeys)
-        offlineDownloads.removeAll { existing in
-            guard matches(existing), !existing.savedTileKeys.isEmpty else { return false }
-            mergedKeys.formUnion(existing.savedTileKeys)
-            return true
-        }
-        offlineDownloads.append(
-            OfflineDownloadRecord(
-                providerID: record.providerID,
-                maxZoom: record.maxZoom,
-                savedTileKeys: mergedKeys.sorted(),
-                // The latest run's box: it decides only which complete record
-                // later makes the union redundant, since keys are exact
-                // whatever box they were planned from.
-                footprint: record.footprint
-            )
-        )
     }
 }

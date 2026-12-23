@@ -93,22 +93,12 @@ nonisolated enum TilePreviewSource: Equatable, Sendable {
     case systemMap(SystemMapStyle)
     /// The provider's raster tiles, through the tile cache under its own id.
     case tiles(providerID: String, urlTemplate: String)
-    /// Nothing can be drawn: a key-gated source whose key did not resolve in
-    /// this build, so asking would only collect 401s.
-    case unavailable
 
-    /// Takes the key rather than looking it up, so the rule is testable without
-    /// a bundle.
-    init(_ provider: TileProvider, apiKey: String?) {
+    init(_ provider: TileProvider) {
         if let style = provider.systemStyle {
             self = .systemMap(style)
-        } else if provider.isUsable(withKey: apiKey) {
-            self = .tiles(
-                providerID: provider.id,
-                urlTemplate: provider.resolvedTemplate(apiKey: apiKey ?? "")
-            )
         } else {
-            self = .unavailable
+            self = .tiles(providerID: provider.id, urlTemplate: provider.urlTemplate)
         }
     }
 

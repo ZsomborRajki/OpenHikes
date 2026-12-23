@@ -1,5 +1,5 @@
-# Secrets — bundled API keys, never commit the real one.
-# Copy Secrets.example.plist to OpenHikes/Secrets.plist and fill in your key.
+# API keys, never committed. The app needs none since the commercial maps went,
+# and a checkout from before then may still hold a file of them.
 **/Secrets.plist
 
 # Coding-agent config, which is per-machine and holds an access token of its

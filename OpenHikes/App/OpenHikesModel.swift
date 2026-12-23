@@ -73,10 +73,9 @@ final class OpenHikesModel {
     /// device's disk: see ``HikeLocalState``, which lives in the second,
     /// unmirrored store for exactly that reason.
     let cloudSync: CloudSyncCoordinator
-    /// Whether OpenHikes Pro is active, and the paywall's backing store.
-    /// Built here rather than per-view because the answer has to outlive any
-    /// screen: it is what ``MapEntitlement`` hands to code with no view.
-    let entitlement: MapEntitlementStore
+    /// Whether this Apple Account has OpenHikes Pro. Built here rather than
+    /// per-view because its StoreKit listener has to outlive any screen.
+    let proSubscription: ProSubscriptionStore
     /// The published hikes the sheet is showing, and the thresholds that
     /// decide when to ask for more — see ``CommunityBrowser``.
     ///
@@ -287,11 +286,11 @@ final class OpenHikesModel {
         )
         self.communityTransport = communityTransport
         self.hikingRouteSquares = hikingRouteSquares
-        entitlement = Self.makeEntitlement(defaults: defaults)
+        proSubscription = Self.makeProSubscription()
         // The maker's own provider, where a launch has two: see
         // ``TrailGraphProviders``.
         let makerGraph = routingGraphProvider ?? trailGraphProvider
-        trailMaker = Self.makeTrailMaker(container, makerGraph, overpassDeadline, defaults, entitlement)
+        trailMaker = Self.makeTrailMaker(container, makerGraph, overpassDeadline, defaults)
         placePins = Self.makePlacePins(defaults: defaults, maker: trailMaker)
         self.selectedLine = selectedLine
         selectedLineStoreWatch = SelectedLineStoreWatch { selectedLine.refresh() }
@@ -399,25 +398,6 @@ final class OpenHikesModel {
             ),
             walkSession: walkSession
         ).registerAsNotificationDelegate()
-    }
-
-    /// Where a test host's stubbed entitlement remembers its answer.
-    ///
-    /// UI tests already run against their own defaults suite, so that is where
-    /// it goes. A unit-test host does not: both unit bundles are hosted by the
-    /// app, which launches against `.standard`, and a stub publishing there
-    /// would leave `purchases.lastKnownMapEntitlement` in the developer's own
-    /// defaults and decide which map their *next real launch* draws. A named
-    /// suite, wiped as it is handed over, keeps the write path exercised and
-    /// lands nowhere that outlives the run.
-    private static let testHostEntitlementSuite = "com.openhikes.testhost.entitlement"
-
-    static func entitlementDefaults(_ launchDefaults: UserDefaults) -> UserDefaults {
-        guard !AppLaunchEnvironment.isUITesting,
-              let isolated = UserDefaults(suiteName: testHostEntitlementSuite)
-        else { return launchDefaults }
-        isolated.removePersistentDomain(forName: testHostEntitlementSuite)
-        return isolated
     }
 
     func selectedHikeDidChange(to hike: Hike?) {

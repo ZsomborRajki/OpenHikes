@@ -40,7 +40,7 @@ extension ScreenshotUITests {
     /// say otherwise.
     @MainActor
     func testCapturesDrawingATrail() {
-        let app = launchApp(arguments: Self.arguments(for: .trailMaker, [
+        let app = launchApp(arguments: Self.arguments([
             "--ui-test-live-maker",
             "--ui-test-map-start=\(Self.treCime)",
         ]))

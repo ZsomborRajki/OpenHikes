@@ -28,7 +28,7 @@ extension ScreenshotUITests {
     /// without the stamped library.
     @MainActor
     func testCapturesSharingAHike() throws {
-        let app = launchApp(arguments: Self.arguments(for: .share, [
+        let app = launchApp(arguments: Self.arguments([
             "--ui-test-import-gpx=\(Self.routeFixture)",
             "--ui-test-seed-walks=FullLoop,HalfLoop",
             Self.routeHueArgument,

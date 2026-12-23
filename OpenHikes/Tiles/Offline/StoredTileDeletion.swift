@@ -38,8 +38,8 @@ nonisolated enum StoredTileDeletion {
         case refused(Failure)
     }
 
-    /// Forgets this hike's downloads and auto-saved tiles, commits that, and
-    /// answers the plan that frees their files. The order is the rule:
+    /// Forgets this hike's saved tiles, commits that, and answers the plan that
+    /// frees their files. The order is the rule:
     ///
     /// 1. Everything that can refuse is read before anything is written. A
     ///    surviving hike whose claim cannot be read refuses the deletion, or
@@ -50,11 +50,7 @@ nonisolated enum StoredTileDeletion {
     ///    (``AutoSaveController/holdDown(_:)``).
     /// 3. The emptied manifests are saved. A refusal puts them and auto-save
     ///    back, and deletes nothing.
-    /// 4. Every download in flight is stood down, through the registry, since a
-    ///    run outlives its screen. Another hike's too: its tiles are not
-    ///    claimed yet, so this plan may free them.
     ///
-    /// - Parameter downloads: Stood down only once the deletion is saved.
     /// - Parameter fetch: Every hike in the library. A failure refuses the
     ///   deletion.
     /// - Parameter save: The commit, which a suite can refuse.
@@ -62,7 +58,6 @@ nonisolated enum StoredTileDeletion {
     static func delete(
         storedTilesOf hike: Hike,
         autoSave: AutoSaveController,
-        downloads: OfflineDownloadRegistry = .shared,
         fetchingHikes fetch: () throws -> [Hike],
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> Outcome {
@@ -93,12 +88,10 @@ nonisolated enum StoredTileDeletion {
 
         // Before the fold: what a refusal puts back, with the fold's keys added
         // on top by ``AutoSaveController``.
-        let previousDownloads = hike.offlineDownloads
         let previousKeys = hike.autoSavedTileKeys
         let standDown = autoSave.holdDown(hike)
         let plan = StoredTileDeletionPlan(doomed: TileOwnership(hike), survivors: survivors)
 
-        hike.offlineDownloads.removeAll()
         hike.autoSavedTileKeys.removeAll()
         do {
             try save(context)
@@ -106,7 +99,6 @@ nonisolated enum StoredTileDeletion {
             // Put back by hand. `rollback()` would also discard every other
             // pending edit in the shared context, and on iOS 18 it does not
             // undo an attribute written over an existing row.
-            hike.offlineDownloads = previousDownloads
             hike.autoSavedTileKeys = previousKeys
             autoSave.releaseHold(on: hike, restoring: standDown)
             logger.error(
@@ -118,7 +110,6 @@ nonisolated enum StoredTileDeletion {
             return .refused(.notSaved)
         }
 
-        downloads.standDown()
         return .committed(freeing: plan)
     }
 }

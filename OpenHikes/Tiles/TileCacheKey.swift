@@ -3,8 +3,7 @@
 //  OpenHikes
 //
 
-/// The one place a tile's cache key is spelled, for the renderer and the
-/// offline downloader alike.
+/// The one place a tile's cache key is spelled.
 ///
 /// **Display scale is deliberately not part of a key.** No provider's template
 /// carries a scale, so every scale fetches the same bytes from the same URL.

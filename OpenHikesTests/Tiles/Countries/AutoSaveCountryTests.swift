@@ -105,7 +105,7 @@ struct AutoSaveCountryTests {
             archives.replace(with: [try slovenia(in: directory)])
             sandbox.store.setActiveHike(id: hikeID, route: Self.trail(across: Self.inside), knownKeys: [])
 
-            let key = Self.key(Self.inside, provider: "thunderforest_outdoors")
+            let key = Self.key(Self.inside, provider: "osm_raster")
             try await browse(key, at: Self.inside)
 
             #expect(sandbox.isSaved(key))

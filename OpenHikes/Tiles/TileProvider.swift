@@ -6,7 +6,6 @@
 //  none and leave MapKit's own map in place.
 //
 
-import Algorithms
 import Foundation
 
 /// One choice of map. Add new sources to ``all``. `nonisolated`, because tile
@@ -18,32 +17,18 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     let name: String
     /// One-line description shown under the cards on *Map Modes*.
     let summary: String
-    /// URL template with `{z}/{x}/{y}` and an optional `{key}` placeholder. For
-    /// a provider that ``isDrawnFromVectorTiles`` this is the fallback.
+    /// URL template with `{z}/{x}/{y}`. For a provider that
+    /// ``isDrawnFromVectorTiles`` this is the fallback.
     let urlTemplate: String
     /// Highest real zoom level the source serves. Deeper zooms are overzoomed.
     let maximumZ: Int
     /// Required credits, shown wherever the source is displayed. The links are
     /// terms of use too; see ``TileAttribution``.
     let attribution: TileAttribution
-    /// Whether the provider's terms permit downloading tiles ahead of need.
-    let supportsBulkDownload: Bool
-    /// The device-wide ceiling this provider's *durably* stored tiles count
-    /// against, where its terms impose one. A licensing limit, not a storage
-    /// preference, so ``TileCache`` enforces it at every durable write. Styles
-    /// of one license holder share one quota.
-    let durableQuota: DurableTileQuota?
-    /// Whether selecting this source requires OpenHikes Pro: the commercial
-    /// sources, which bill the app per tile served, and the two dark OpenHikes
-    /// maps, by the owner's decision.
-    let requiresPaidAccess: Bool
-    /// `Secrets.plist` key holding this provider's API key. `nil` if keyless.
-    let apiKeyPlistKey: String?
     /// Which of MapKit's own maps this entry draws, or `nil` for a tile source.
     /// Such an entry has nothing to fetch, so everything downstream asks this
     /// rather than the id: whether an overlay is installed
-    /// (``TileProvider/renderedBase``), whether auto-save runs and whether a
-    /// download is offered.
+    /// (``TileProvider/renderedBase``) and whether auto-save runs.
     let systemStyle: SystemMapStyle?
     /// Whether this provider's tiles are drawn from the archives
     /// `VectorTileArchives` names, rather than fetched from ``urlTemplate``
@@ -66,14 +51,9 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     /// light tile among dark ones would be filed for a week as one of them.
     var fallsBackToRasterTiles: Bool { vectorPalette.isCarto }
 
-    /// The template with `{key}` replaced by `apiKey`.
-    func resolvedTemplate(apiKey: String) -> String {
-        urlTemplate.replacingOccurrences(of: "{key}", with: apiKey)
-    }
-
     /// The URL of one tile under `template`, or `nil` when the result does not
     /// parse. The one place the tile placeholders are filled, so the previews
-    /// and downloads ask for the same URL.
+    /// ask for the same URL.
     static func url(template: String, z: Int, x: Int, y: Int) -> URL? {
         let filled = template
             .replacingOccurrences(of: "{z}", with: String(z))
@@ -81,52 +61,10 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
             .replacingOccurrences(of: "{y}", with: String(y))
         return URL(string: filled)
     }
-
-    var durableByteLimit: Int64? {
-        durableQuota?.byteLimit
-    }
-
-    /// Whether this source can load tiles with the key resolved for it. A
-    /// key-gated one without a key draws nothing but 401s. See
-    /// ``Secrets/canLoadTiles(_:)`` for the lookup.
-    func isUsable(withKey apiKey: String?) -> Bool {
-        apiKeyPlistKey == nil || apiKey?.isEmpty == false
-    }
-}
-
-/// A ceiling on durably stored tiles that one license sets for the device,
-/// across every style it covers.
-nonisolated struct DurableTileQuota: Hashable, Sendable {
-    /// What the running totals are kept under.
-    let id: String
-    /// Whose license sets the ceiling, as the messages about it name them.
-    let holder: String
-    let byteLimit: Int64
-
-    /// Stadia's terms of service, §8.4: bulk downloading is prohibited "except
-    /// for the purpose of caching small amounts of data for offline use in a
-    /// mobile application, **not to exceed 100MB cached at a time per
-    /// device**". Per device, so not per hike and not per style.
-    static let stadia = Self(
-        id: "stadia",
-        holder: String(localized: "Stadia Maps", comment: "The company whose license limits saved map tiles"),
-        byteLimit: 100 * 1024 * 1024
-    )
-
-    /// The catalog entries that count against this quota, in display order.
-    var providers: [TileProvider] {
-        TileProvider.all.filter { $0.durableQuota == self }
-    }
-
-    /// Every quota the catalog uses, each once however many styles share it.
-    static var all: [Self] {
-        Array(TileProvider.all.compactMap(\.durableQuota).uniqued())
-    }
 }
 
 nonisolated extension TileProvider {
     private static let osmMaximumZ = 19
-    private static let thunderforestMaximumZ = 22
 
     /// The default: OpenStreetMap's data, drawn on the device from the
     /// OpenHikes tile server's vector tiles, with the OSMF's raster tiles as
@@ -148,10 +86,6 @@ nonisolated extension TileProvider {
         urlTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: false,
-        apiKeyPlistKey: nil,
         systemStyle: nil,
         isDrawnFromVectorTiles: true
     )
@@ -173,17 +107,11 @@ nonisolated extension TileProvider {
         urlTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: false,
-        apiKeyPlistKey: nil,
         systemStyle: nil,
         isDrawnFromVectorTiles: false
     )
 
-    /// The OpenHikes map in dark colors (``VectorTilePalette/dark``). Behind
-    /// OpenHikes Pro, by the owner's decision, though nobody bills for its
-    /// tiles.
+    /// The OpenHikes map in dark colors (``VectorTilePalette/dark``).
     ///
     /// An id of its own, because the two maps' pictures of one tile differ. The
     /// archives, the countries and the language are ``openStreetMap``'s.
@@ -204,10 +132,6 @@ nonisolated extension TileProvider {
         urlTemplate: "https://tiles.openhikes.app/dark/{z}/{x}/{y}.png",
         maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: true,
-        apiKeyPlistKey: nil,
         systemStyle: nil,
         isDrawnFromVectorTiles: true,
         vectorPalette: .dark
@@ -219,9 +143,8 @@ nonisolated extension TileProvider {
     /// on its terrain, so a tilted map reads as mountains only where the
     /// shading is in the tile.
     ///
-    /// Free, by the owner's decision. An id of its own and no raster tiles
-    /// behind it, as ``openHikesDark``. Its heights are credited beside the
-    /// map's data (`ElevationCredit`).
+    /// An id of its own and no raster tiles behind it, as ``openHikesDark``.
+    /// Its heights are credited beside the map's data (`ElevationCredit`).
     static let openHikesTerrain = TileProvider(
         id: "osm_terrain",
         name: String(
@@ -235,10 +158,6 @@ nonisolated extension TileProvider {
         urlTemplate: "https://tiles.openhikes.app/terrain/{z}/{x}/{y}.png",
         maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover, .copernicus]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: false,
-        apiKeyPlistKey: nil,
         systemStyle: nil,
         isDrawnFromVectorTiles: true,
         vectorPalette: .terrain,
@@ -248,9 +167,6 @@ nonisolated extension TileProvider {
     /// OpenHikes Terrain in dark colors: ``openHikesDark``'s palette, with the
     /// relief lit for a dark page (``VectorTileRelief/Style/dark``). An id of
     /// its own and no raster tiles behind it, as that map.
-    ///
-    /// Behind OpenHikes Pro, by the owner's decision: free, it would be the way
-    /// round the other's lock.
     static let openHikesTerrainDark = TileProvider(
         id: "osm_terrain_dark",
         name: String(
@@ -264,10 +180,6 @@ nonisolated extension TileProvider {
         urlTemplate: "https://tiles.openhikes.app/terrain-dark/{z}/{x}/{y}.png",
         maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover, .copernicus]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: true,
-        apiKeyPlistKey: nil,
         systemStyle: nil,
         isDrawnFromVectorTiles: true,
         vectorPalette: .dark,
@@ -286,18 +198,13 @@ nonisolated extension TileProvider {
         urlTemplate: "",
         maximumZ: 0,
         attribution: TileAttribution([.apple]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: false,
-        apiKeyPlistKey: nil,
         systemStyle: .standard,
         isDrawnFromVectorTiles: false
     )
 
     /// Apple's satellite imagery with road, place and peak labels, which MapKit
-    /// calls the hybrid map. Free, because it draws nobody's billed tiles.
-    /// MapKit streams the imagery and offers no way to download it, so the
-    /// summary says it needs a connection.
+    /// calls the hybrid map. MapKit streams the imagery and offers no way to
+    /// download it, so the summary says it needs a connection.
     static let appleSatellite = TileProvider(
         id: "apple_satellite",
         name: String(localized: "Apple Satellite", comment: "The name of a map style on Map Modes"),
@@ -308,83 +215,14 @@ nonisolated extension TileProvider {
         urlTemplate: "",
         maximumZ: 0,
         attribution: TileAttribution([.apple]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: false,
-        apiKeyPlistKey: nil,
         systemStyle: .hybrid,
-        isDrawnFromVectorTiles: false
-    )
-
-    private static let stadiaMaximumZ = 20
-
-    /// A topographic source tuned for hiking that permits offline downloads,
-    /// within the ceiling its terms set.
-    static let stadiaOutdoors = TileProvider(
-        id: "stadia_outdoors",
-        name: String(localized: "Stadia Outdoors", comment: "The name of a map style on Map Modes"),
-        summary: String(localized: """
-            Topographic hiking map with contour lines and trails. Routes can be downloaded \
-            for offline use.
-            """),
-        urlTemplate: "https://tiles.stadiamaps.com/tiles/outdoors/{z}/{x}/{y}.png?api_key={key}",
-        maximumZ: stadiaMaximumZ,
-        attribution: TileAttribution([.stadiaMaps, .openMapTiles, .openStreetMap]),
-        supportsBulkDownload: true,
-        durableQuota: .stadia,
-        requiresPaidAccess: true,
-        apiKeyPlistKey: "StadiaAPIKey",
-        systemStyle: nil,
-        isDrawnFromVectorTiles: false
-    )
-
-    /// Stamen Design's terrain style, served by Stadia: the same key and terms
-    /// as Outdoors, and the same shared ceiling. Stadia's attribution page
-    /// requires Stamen Design in the credits, ahead of OpenMapTiles.
-    static let stamenTerrain = TileProvider(
-        id: "stadia_stamen_terrain",
-        name: String(localized: "Stamen Terrain", comment: "The name of a map style on Map Modes"),
-        summary: String(localized: "Hillshaded terrain in natural colors. Routes can be downloaded for offline use."),
-        urlTemplate: "https://tiles.stadiamaps.com/tiles/stamen_terrain/{z}/{x}/{y}.png?api_key={key}",
-        maximumZ: stadiaMaximumZ,
-        attribution: TileAttribution([.stadiaMaps, .stamenDesign, .openMapTiles, .openStreetMap]),
-        supportsBulkDownload: true,
-        durableQuota: .stadia,
-        requiresPaidAccess: true,
-        apiKeyPlistKey: "StadiaAPIKey",
-        systemStyle: nil,
-        isDrawnFromVectorTiles: false
-    )
-
-    /// A hiking-focused source with deep native zoom.
-    ///
-    /// Bulk download is off by license. Thunderforest's terms open with
-    /// "Absolutely no bulk-downloading scraping, pre-downloading, pre-caching
-    /// or anything similar without an appropriate plan", and reserve
-    /// prefetching for their Small Business plan and above. Auto-save is
-    /// allowed: "Tiles may be cached in-browser and on-device for offline use".
-    static let thunderforestOutdoors = TileProvider(
-        id: "thunderforest_outdoors",
-        name: String(localized: "Thunderforest Outdoors", comment: "The name of a map style on Map Modes"),
-        summary: String(localized: """
-            Topographic map with sharp close-up detail. Turn on Auto-Save Tiles in Settings \
-            to save the tiles you view for offline use.
-            """),
-        urlTemplate: "https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey={key}",
-        maximumZ: thunderforestMaximumZ,
-        attribution: TileAttribution([.thunderforest, .openStreetMapData]),
-        supportsBulkDownload: false,
-        durableQuota: nil,
-        requiresPaidAccess: true,
-        apiKeyPlistKey: "ThunderforestAPIKey",
-        systemStyle: nil,
         isDrawnFromVectorTiles: false
     )
 
     /// All selectable providers, in display order.
     static let all: [TileProvider] = [
         openStreetMap, openHikesDark, openHikesTerrain, openHikesTerrainDark, appleMaps, appleSatellite,
-        openStreetMapRaster, stadiaOutdoors, stamenTerrain, thunderforestOutdoors,
+        openStreetMapRaster,
     ]
 
     /// The ids of the providers that are drawn from vector tiles.
@@ -421,14 +259,18 @@ nonisolated extension TileProvider {
 
     static let `default` = openStreetMap
 
-    /// The provider with `id`, or the default if none matches.
+    /// The provider with `id`, or the default if none matches, as for a map
+    /// the app no longer has.
+    ///
+    /// The stored id is deliberately *not* rewritten. It travels through iCloud
+    /// (``SyncedSetting``), to devices whose build may still have that map.
     static func provider(id: String?) -> TileProvider {
         all.first { $0.id == id } ?? .default
     }
 }
 
-/// A tile source ready to draw: a provider with its API key resolved. The map
-/// compares these to decide when to rebuild its overlay.
+/// A tile source ready to draw. The map compares these to decide when to
+/// rebuild its overlay.
 struct ActiveTileSource: Equatable {
     let providerID: String
     let urlTemplate: String
@@ -436,67 +278,28 @@ struct ActiveTileSource: Equatable {
 }
 
 extension ActiveTileSource {
-    /// Whether the provider behind this source permits bulk downloads. Read
-    /// from the catalog every time, so a source never carries a stale `true`.
-    /// An unknown `providerID` resolves to the default, which forbids them.
-    var permitsBulkDownload: Bool {
-        TileProvider.provider(id: providerID).supportsBulkDownload
-    }
-
-    /// The credits this source must display, read from the catalog for the same
-    /// reason.
+    /// The credits this source must display. Read from the catalog every time,
+    /// so a source never carries stale ones.
     var attribution: TileAttribution {
         TileProvider.provider(id: providerID).attribution
     }
 
-    /// Resolves `provider`'s bundled key into its URL template. Pair with
-    /// ``TileProvider/renderable(id:)``, so a key-gated provider with no key
-    /// never becomes a source that only 401s.
-    ///
     /// Not for deciding what the map draws, since a system map has no template:
     /// that is ``TileProvider/renderedBase``.
     init(_ provider: TileProvider) {
         self.init(
             providerID: provider.id,
-            urlTemplate: provider.resolvedTemplate(apiKey: Secrets.apiKey(for: provider) ?? ""),
+            urlTemplate: provider.urlTemplate,
             maximumZ: provider.maximumZ
         )
     }
 }
 
 nonisolated extension TileProvider {
-    /// The provider to draw with for a stored `id`: the default, where the
-    /// stored one is key-gated and no key resolves, or paid and this device
-    /// isn't entitled to it. A key removed from the build and a lapsed
-    /// subscription both leave such an id behind, and the map would be blank.
-    /// The tiles, their credits and whether a download is offered all have to
-    /// agree on this answer.
-    ///
-    /// The stored id is deliberately *not* rewritten. It travels through iCloud
-    /// (``SyncedSetting``), so that would undo the choice on the device that is
-    /// entitled.
-    ///
-    /// - Parameter entitlement: passed explicitly by tests, which must not
-    ///   touch the process-wide value.
-    static func renderable(
-        id: String?,
-        entitlement: MapEntitlementState = MapEntitlement.current
-    ) -> TileProvider {
-        let stored = provider(id: id)
-        guard Secrets.canLoadTiles(stored), entitlement.allows(stored) else { return .default }
-        return stored
-    }
-
     /// The provider the map is drawing with, read from `defaults`, for a caller
     /// outside SwiftUI.
-    static func selected(
-        in defaults: UserDefaults,
-        entitlement: MapEntitlementState = MapEntitlement.current
-    ) -> TileProvider {
-        renderable(
-            id: defaults.string(forKey: SettingsKey.tileProviderID),
-            entitlement: entitlement
-        )
+    static func selected(in defaults: UserDefaults) -> TileProvider {
+        provider(id: defaults.string(forKey: SettingsKey.tileProviderID))
     }
 }
 

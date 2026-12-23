@@ -30,13 +30,9 @@
 # decides which failed TSan run is the machine and may run again, and
 # Scripts/check-archive.sh is all that stands between a release and a product
 # shipped without one of its languages.
-# Scripts/check-release-secrets.sh is the archive checklist's second step, and
-# the mistake it catches is the silent one: a template copied into place and
-# not filled in parses, resolves to nothing, and reads exactly like a working
-# file. Scripts/write-release-secrets.sh and Scripts/release-version.sh are the
-# TestFlight workflow's two decisions: the keys its archive bundles, and the
-# build number App Store Connect will accept. Both are made once per upload,
-# on a runner nobody watches.
+# Scripts/release-version.sh is the TestFlight workflow's one decision: the
+# build number App Store Connect will accept, made once per upload, on a runner
+# nobody watches.
 # They run against fixtures written here rather than against a stub.
 # So does Scripts/lib/sort-string-catalogs.swift, which rewrites every String
 # Catalog in the repository on each sync and must only ever reorder one, and
@@ -2292,171 +2288,10 @@ if expect_status 1 \
     pass
 fi
 
-echo "Release secrets gate"
-
-# The archive checklist's second step. `OpenHikes/Secrets.plist` is gitignored
-# and exists on one laptop, and an archive cut without it ships an app whose
-# paid map styles cannot draw a tile — while building, signing and passing CI.
-# The cases count keys, not styles, as the gate does; its header says why.
-secrets_gate="$repository_root/Scripts/check-release-secrets.sh"
-
-# A plist with whatever values a case wants, written the way a person's own
-# file is written.
-write_secrets() {
-    local path="$1"
-    shift
-    {
-        printf '<?xml version="1.0" encoding="UTF-8"?>\n'
-        printf '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
-        printf '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-        printf '<plist version="1.0">\n<dict>\n'
-        while (( $# > 0 )); do
-            printf '  <key>%s</key>\n  <string>%s</string>\n' "$1" "$2"
-            shift 2
-        done
-        printf '</dict>\n</plist>\n'
-    } > "$path"
-}
-
-write_secrets "$gate_work/real.plist" \
-    StadiaAPIKey "8f2b1c" ThunderforestAPIKey "4d9e7a"
-run_script "check-release-secrets passes a file where both keys resolve" \
-    "$secrets_gate" --plist "$gate_work/real.plist"
-if expect_status 0 \
-    && expect_contains "$output" "2 keys resolve" "the output" \
-    && expect_contains "$output" "Safe to archive" "the output"; then
-    pass
-fi
-
-run_script "check-release-secrets names the template when the file is absent" \
-    "$secrets_gate" --plist "$gate_work/not-here.plist"
-if expect_status 1 \
-    && expect_contains "$output" "Secrets.example.plist" "the error" \
-    && expect_contains "$output" "gitignored" "the error"; then
-    pass
-fi
-
-write_secrets "$gate_work/one-key.plist" StadiaAPIKey "8f2b1c"
-run_script "check-release-secrets names a missing key with its provider" \
-    "$secrets_gate" --plist "$gate_work/one-key.plist"
-if expect_status 1 \
-    && expect_contains "$output" "ThunderforestAPIKey is missing" "the error" \
-    && expect_contains "$output" "Thunderforest Outdoors" "the error" \
-    && expect_absent "$output" "StadiaAPIKey" "the error"; then
-    pass
-fi
-
-write_secrets "$gate_work/empty.plist" \
-    StadiaAPIKey "" ThunderforestAPIKey "4d9e7a"
-run_script "check-release-secrets refuses an emptied key" \
-    "$secrets_gate" --plist "$gate_work/empty.plist"
-if expect_status 1 && expect_contains "$output" "StadiaAPIKey is empty" "the error"; then
-    pass
-fi
-
-# The likelier mistake than a missing file: the template copied into place and
-# not filled in leaves a file that parses, resolves to nothing, and reads
-# exactly like a working one.
-run_script "check-release-secrets refuses the checked-in template unfilled" \
-    "$secrets_gate" --plist "$repository_root/Secrets.example.plist"
-if expect_status 1 \
-    && expect_contains "$output" "template placeholder" "the error" \
-    && expect_contains "$output" "StadiaAPIKey" "the error" \
-    && expect_contains "$output" "ThunderforestAPIKey" "the error"; then
-    pass
-fi
-
-# Both problems at once, so a person fixing one does not have to run it again
-# to learn about the other.
-write_secrets "$gate_work/both-wrong.plist" \
-    StadiaAPIKey "" ThunderforestAPIKey "YOUR_THUNDERFOREST_API_KEY"
-run_script "check-release-secrets reports every unusable key at once" \
-    "$secrets_gate" --plist "$gate_work/both-wrong.plist"
-if expect_status 1 \
-    && expect_contains "$output" "StadiaAPIKey is empty" "the error" \
-    && expect_contains "$output" "ThunderforestAPIKey is still the template placeholder" "the error"; then
-    pass
-fi
-
-cat > "$gate_work/array.plist" <<'FIXTURE'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<array><string>not a dictionary</string></array>
-</plist>
-FIXTURE
-run_script "check-release-secrets refuses a plist that is not a dictionary" \
-    "$secrets_gate" --plist "$gate_work/array.plist"
-if expect_status 1 && expect_contains "$output" "not a dictionary" "the error"; then
-    pass
-fi
-
 echo "TestFlight release"
 
-# The workflow's runner has no Secrets.plist, so it writes one from two
-# secrets and hands it to the gate above. What it writes is read back with
-# the gate itself, so the writer and the gate are held to the same key names.
-secrets_writer="$repository_root/Scripts/write-release-secrets.sh"
 release_work="$work/release"
 mkdir -p "$release_work"
-
-STADIA_API_KEY="8f2b1c" THUNDERFOREST_API_KEY="4d9e7a" \
-    run_script "write-release-secrets writes a file the gate accepts" \
-        "$secrets_writer" --plist "$release_work/written.plist"
-written_status="$status"
-written_output="$output"
-run_script "write-release-secrets writes a file the gate accepts" \
-    "$secrets_gate" --plist "$release_work/written.plist"
-if [[ "$written_status" != 0 ]]; then
-    fail "the writer exited $written_status" "$written_output"
-elif expect_status 0 && expect_contains "$output" "2 keys resolve" "the gate's output"; then
-    pass
-fi
-
-# What `plutil -extract … raw` hands `gh secret set` ends in a newline, and a
-# key carrying one resolves, is bundled and is refused by the tile server.
-STADIA_API_KEY=$'8f2b1c\n' THUNDERFOREST_API_KEY=$'  4d9e7a \t' \
-    run_script "write-release-secrets strips the whitespace a pasted secret carries" \
-        "$secrets_writer" --plist "$release_work/padded.plist"
-# Read back as JSON, because `$(…)` would strip a trailing newline itself and
-# pass a writer that kept one.
-padded_written="$(plutil -convert json -o - "$release_work/padded.plist" 2>&1 | jq -cS . 2>&1 || true)"
-if expect_status 0; then
-    if [[ "$padded_written" != '{"StadiaAPIKey":"8f2b1c","ThunderforestAPIKey":"4d9e7a"}' ]]; then
-        fail "wrote $padded_written"
-    else
-        pass
-    fi
-fi
-
-STADIA_API_KEY=" " \
-    run_script "write-release-secrets names every blank secret and writes nothing" \
-        env -u THUNDERFOREST_API_KEY "$secrets_writer" --plist "$release_work/blank.plist"
-if expect_status 1 \
-    && expect_contains "$output" "STADIA_API_KEY" "the error" \
-    && expect_contains "$output" "THUNDERFOREST_API_KEY" "the error" \
-    && expect_contains "$output" "testflight environment" "the error"; then
-    if [[ -e "$release_work/blank.plist" ]]; then
-        fail "wrote $release_work/blank.plist anyway"
-    else
-        pass
-    fi
-fi
-
-# On a laptop the existing file is the only copy of the keys.
-write_secrets "$release_work/existing.plist" \
-    StadiaAPIKey "kept" ThunderforestAPIKey "kept"
-STADIA_API_KEY="8f2b1c" THUNDERFOREST_API_KEY="4d9e7a" \
-    run_script "write-release-secrets never overwrites a file" \
-        "$secrets_writer" --plist "$release_work/existing.plist"
-kept="$(plutil -extract StadiaAPIKey raw -o - "$release_work/existing.plist" 2>&1 || true)"
-if expect_status 1 && expect_contains "$output" "already exists" "the error"; then
-    if [[ "$kept" != "kept" ]]; then
-        fail "the existing file now holds '$kept'"
-    else
-        pass
-    fi
-fi
 
 # A repository of its own, so the tags read are the fixture's and never this
 # checkout's: a target at 1.4 (2), as the four shipping targets are committed

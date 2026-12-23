@@ -159,12 +159,9 @@ struct HikeDetailWorkloadTests {
     @Test("cancelling an offline-storage measurement cancels its worker")
     func storageMeasurementCancellationPropagates() async {
         let sandbox = TileSandbox()
-        let route = longRoute(pointCount: 50_000)
         let keys = (0..<50_000).map { "missing/\($0)" }
         let measurement = Task {
             try await OfflineStorageMeasurement.measure(
-                route: route,
-                offlineDownloads: [],
                 autoSavedTileKeys: keys,
                 cache: sandbox.cache
             )

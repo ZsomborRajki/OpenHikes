@@ -69,10 +69,7 @@ struct OfflineCountriesMapRow: View {
 
     var body: some View {
         if let appModel {
-            let selected = TileProvider.renderable(
-                id: appModel.storedSettings.tileProviderID,
-                entitlement: appModel.entitlement.state
-            )
+            let selected = TileProvider.provider(id: appModel.storedSettings.tileProviderID)
             if !OfflineCountries.areDrawn(on: selected) {
                 Button {
                     appModel.storedSettings.setTileProviderID(TileProvider.openStreetMap.id)

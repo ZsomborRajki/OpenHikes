@@ -68,7 +68,7 @@ extension ScreenshotUITests {
     /// before the hiker taps it.
     @MainActor
     func testCapturesDownloadingACountry() {
-        let app = makeApp(arguments: Self.arguments(for: .offlineMaps, [
+        let app = makeApp(arguments: Self.arguments([
             "--ui-test-enable-location",
             Self.offlineCountriesArgument,
         ]))

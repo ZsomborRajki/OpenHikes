@@ -179,7 +179,6 @@ final class HikeDetailLineTests {
             highlight: highlight,
             mapController: MapController(),
             autoSave: model.autoSaveController,
-            entitlement: model.entitlement,
             settings: model.storedSettings,
             locationManager: model.locationManager,
             backgroundTracker: model.backgroundTracker,

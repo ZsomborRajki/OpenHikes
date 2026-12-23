@@ -13,9 +13,7 @@
 //
 //  ## Free, and nobody else's
 //
-//  The heights used to be a billed service's (Stadia Maps'), asked per call
-//  with the coordinates of the line, and so were OpenHikes Pro's. These are
-//  squares of an archive of our own, read through the tile server the map
+//  These are squares of an archive of our own, read through the tile server the map
 //  already reads, so every hiker has them, and what leaves the device is the
 //  names of the squares, as a map tile's address does.
 //

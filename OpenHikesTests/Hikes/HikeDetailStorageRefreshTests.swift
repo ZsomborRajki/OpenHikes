@@ -28,7 +28,6 @@ struct HikeDetailStorageRefreshTests {
             highlight: RouteHighlight(),
             mapController: MapController(),
             autoSave: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            entitlement: MapEntitlementStore(defaults: defaults, currentEntitlements: { false }),
             settings: StoredSettings(defaults: defaults),
             locationManager: LocationManager(manager: DormantLocationSource()),
             backgroundTracker: BackgroundTrailTracker(
@@ -62,8 +61,6 @@ struct HikeDetailStorageRefreshTests {
                 for await generation in events.debounce(for: quietPeriod, clock: clock) {
                     guard generation == detail.storedBytesMeasurementGeneration else { continue }
                     let bytes = try? await OfflineStorageMeasurement.measure(
-                        route: hike.route,
-                        offlineDownloads: hike.offlineDownloads,
                         autoSavedTileKeys: hike.autoSavedTileKeys,
                         cache: sandbox.cache
                     )

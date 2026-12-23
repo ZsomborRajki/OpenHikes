@@ -75,7 +75,7 @@ extension OpenHikesModel {
     ///
     /// A fetch that fails sweeps nothing rather than sweeping with an empty
     /// claim set: ``TileCache/trimCache(claimedBy:limit:)`` tells a hike's
-    /// downloaded offline map apart from browsing residue by nothing but that
+    /// saved map apart from browsing residue by nothing but that
     /// set, so an empty one makes every durable tile evictable.
     func trimTileCache(in modelContext: ModelContext) {
         // Auto-save can have tiles on disk that no manifest claims yet.
@@ -107,15 +107,7 @@ extension OpenHikesModel {
         guard let claims = try? tileClaims(fetchingHikes: fetch) else { return }
 
         TileCache.scheduleMaintenance {
-            // A cancelled enumeration trims nothing rather than a partial
-            // claim set: an under-reported claim is indistinguishable from an
-            // unclaimed tile, and would evict a hike's saved map.
-            var keys = Set<String>()
-            for ownership in claims {
-                guard let claimed = try? ownership.tileKeys() else { return }
-                keys.formUnion(claimed)
-            }
-            cache.trimCache(claimedBy: keys, limit: limit)
+            cache.trimCache(claimedBy: claims.claimedKeys, limit: limit)
         }
     }
 

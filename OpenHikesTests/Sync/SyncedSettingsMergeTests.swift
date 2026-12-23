@@ -13,7 +13,7 @@ import Testing
 @Suite("Synced settings merge")
 struct SyncedSettingsMergeTests {
     private enum Constants {
-        static let stadia = "stadia.outdoors"
+        static let terrain = "osm_terrain"
         static let osm = "openstreetmap"
     }
 
@@ -24,10 +24,10 @@ struct SyncedSettingsMergeTests {
     func remoteWinsOnDisagreement() {
         let result = SyncedSettingsMerge.adopting(
             local: [SettingsKey.tileProviderID: .text(Constants.osm)],
-            remote: [SettingsKey.tileProviderID: .text(Constants.stadia)]
+            remote: [SettingsKey.tileProviderID: .text(Constants.terrain)]
         )
 
-        #expect(result.pull[SettingsKey.tileProviderID] == .text(Constants.stadia))
+        #expect(result.pull[SettingsKey.tileProviderID] == .text(Constants.terrain))
         #expect(result.push.isEmpty)
     }
 
@@ -37,14 +37,14 @@ struct SyncedSettingsMergeTests {
     func localValueIsPushedWhenRemoteIsEmpty() {
         let result = SyncedSettingsMerge.adopting(
             local: [
-                SettingsKey.tileProviderID: .text(Constants.stadia),
+                SettingsKey.tileProviderID: .text(Constants.terrain),
                 SettingsSwitch.savePhotosToLibrary.key: .boolean(true),
             ],
             remote: [:]
         )
 
         #expect(result.pull.isEmpty)
-        #expect(result.push[SettingsKey.tileProviderID] == .text(Constants.stadia))
+        #expect(result.push[SettingsKey.tileProviderID] == .text(Constants.terrain))
         #expect(result.push[SettingsSwitch.savePhotosToLibrary.key] == .boolean(true))
     }
 
@@ -53,7 +53,7 @@ struct SyncedSettingsMergeTests {
     @Test("Agreement moves nothing")
     func agreementIsSilent() {
         let both: [String: SyncedSettingValue] = [
-            SettingsKey.tileProviderID: .text(Constants.stadia),
+            SettingsKey.tileProviderID: .text(Constants.terrain),
             SettingsSwitch.savePhotosToLibrary.key: .boolean(false),
         ]
 
@@ -120,14 +120,14 @@ struct SyncedSettingsMergeTests {
                 SettingsSwitch.savePhotosToLibrary.key: .boolean(true),
             ],
             remote: [
-                SettingsKey.tileProviderID: .text(Constants.stadia),
+                SettingsKey.tileProviderID: .text(Constants.terrain),
                 SettingsSwitch.hikingRoutes.key: .boolean(true),
                 SettingsSwitch.savePhotosToLibrary.key: .boolean(false),
             ],
             baseline: baseline
         )
 
-        #expect(result.pull == [SettingsKey.tileProviderID: .text(Constants.stadia)])
+        #expect(result.pull == [SettingsKey.tileProviderID: .text(Constants.terrain)])
         #expect(result.push == [SettingsSwitch.savePhotosToLibrary.key: .boolean(true)])
     }
 

@@ -19,10 +19,10 @@ import SwiftUI
 /// a page the menu links unconditionally.
 ///
 /// App Review 5.1.1(i) wants the policy linked *inside* the app as well as
-/// in App Store Connect. The paywall links it too, because 3.1.2(a) wants it
-/// on the screen that takes the money, but a subscriber has no way back to
-/// that screen. So nothing here, and nothing on the row that opens this page,
-/// reads an entitlement, a product or a key.
+/// in App Store Connect. The subscription's screen links it too, because
+/// 3.1.2(a) wants it on the screen that takes the money, but a subscriber has
+/// no way back to that screen. So nothing here, and nothing on the row that
+/// opens this page, reads the subscription.
 struct AboutSettings: View {
     static var title: String { String(localized: "About") }
 
@@ -54,7 +54,7 @@ struct AboutSettings: View {
             Link("Privacy Policy", destination: MapPurchaseLinks.privacyPolicy)
                 .accessibilityIdentifier("privacy-policy-link")
 
-            // Beside the policy rather than behind the paywall, and for a
+            // Beside the policy, and for a
             // different reason than 5.1.1(i). These terms are what a hiker
             // agrees to by publishing a hike — what they may share, the
             // licence they grant, and how to have something taken down — and

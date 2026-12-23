@@ -5,62 +5,36 @@
 //  A hike's saved tiles, measured and deleted.
 //
 
-import CoreLocation
 import OpenHikesData
 import SwiftData
 import SwiftUI
 
 nonisolated enum OfflineStorageMeasurement {
     /// `@concurrent` keeps this in the caller's task, so
-    /// ``HikeDetailView/invalidateStoredBytesMeasurement()`` cancels the loops
-    /// below.
+    /// ``HikeDetailView/invalidateStoredBytesMeasurement()`` cancels the scan.
     @concurrent
     static func measure(
-        route: [RouteCoordinate],
-        offlineDownloads: [OfflineDownloadRecord],
         autoSavedTileKeys: [String],
         cache: TileCache
     ) async throws(CancellationError) -> Int64 {
         assertOffMainThread(
             "Offline-storage measurement must stay off the main thread"
         )
-        let downloadedKeys = try OfflineTileDownloader.storedTileKeys(
-            route: route.clCoordinates(),
-            offlineDownloads: offlineDownloads
-        )
         guard !Task.isCancelled else { throw CancellationError() }
-        let keys = Array(Set(downloadedKeys).union(autoSavedTileKeys))
-        return try cache.bytes(forKeys: keys)
+        return try cache.bytes(forKeys: Array(Set(autoSavedTileKeys)))
     }
 }
 
 extension HikeDetailView {
     // MARK: Offline storage
 
-    /// Measures this hike's saved tiles. Read only array references here: the
-    /// tile grids, the union of keys and the disk are
-    /// ``OfflineStorageMeasurement``'s, off the main actor. Auto-saved tiles
-    /// come through ``scheduleStoredBytesRefresh()``, so a run of them is one
-    /// measurement.
-    ///
-    /// Along the screen's ``ShownLine``, never `hike.route`. A download
-    /// recorded without its box is recomputed along the line, so before that
-    /// lands there is nothing to measure it by, and the preparation that reads
-    /// it measures then.
+    /// Measures this hike's saved tiles, off the main actor
+    /// (``OfflineStorageMeasurement``). Auto-saved tiles come through
+    /// ``scheduleStoredBytesRefresh()``, so a run of them is one measurement.
     func refreshStoredBytes() {
-        guard let route = line.current?.route ?? (hike.offlineDownloads.isEmpty ? [] : nil) else {
-            invalidateStoredBytesMeasurement()
-            return
-        }
-        refreshStoredBytes(along: route)
-    }
-
-    /// The same, along `route`, the line the preparation has just read.
-    func refreshStoredBytes(along route: [RouteCoordinate]) {
         invalidateStoredBytesMeasurement()
-        let offlineDownloads = hike.offlineDownloads
         let autoSavedTileKeys = hike.autoSavedTileKeys
-        guard !offlineDownloads.isEmpty || !autoSavedTileKeys.isEmpty else {
+        guard !autoSavedTileKeys.isEmpty else {
             storedBytes = 0
             return
         }
@@ -68,8 +42,6 @@ extension HikeDetailView {
             let bytes: Int64
             do throws(CancellationError) {
                 bytes = try await OfflineStorageMeasurement.measure(
-                    route: route,
-                    offlineDownloads: offlineDownloads,
                     autoSavedTileKeys: autoSavedTileKeys,
                     cache: .shared
                 )
@@ -81,15 +53,6 @@ extension HikeDetailView {
         }
     }
 
-    /// Where a download's verified coverage is recorded, bound to *this* hike
-    /// as the download starts. Leaving the screen cancels nothing, and one
-    /// `HikeDetailView` can outlive the hike it was drawn for, so a hike read
-    /// when the last tile lands could be the wrong one.
-    var offlineDownloadClaim: OfflineTileDownloader.Claim {
-        let target = hike
-        return { record in try OfflineDownloadClaim.commit(record, for: target) }
-    }
-
     /// A fresh reader for each task: a stream cancelled by a push stays ended,
     /// while the screen's state survives for Back.
     func storedBytesRefreshEvents() -> AsyncStream<Int> {
@@ -97,7 +60,7 @@ extension HikeDetailView {
     }
 
     func scheduleStoredBytesRefresh() {
-        guard !hike.offlineDownloads.isEmpty || !hike.autoSavedTileKeys.isEmpty else {
+        guard !hike.autoSavedTileKeys.isEmpty else {
             invalidateStoredBytesMeasurement()
             storedBytes = 0
             return
@@ -122,14 +85,9 @@ extension HikeDetailView {
         ) {
         case let .committed(deletionPlan):
             // Only once the coverage is gone: after a refusal the row still
-            // describes the map the hike has. The deletion has stopped the
-            // runs in flight. This clears the result this screen's own last
-            // run still shows.
-            downloader.cancel()
+            // describes the map the hike has.
             invalidateStoredBytesMeasurement()
             storedBytes = 0
-            // Working out the keys is real CPU work, so it is inside the
-            // plan's `@concurrent` removal.
             Task(priority: .utility) {
                 await deletionPlan.removeExclusiveTiles(from: .shared)
             }
@@ -137,5 +95,4 @@ extension HikeDetailView {
             storageDeletionFailure = failure
         }
     }
-
 }

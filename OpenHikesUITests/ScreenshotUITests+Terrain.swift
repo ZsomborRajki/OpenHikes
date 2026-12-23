@@ -66,13 +66,11 @@ extension ScreenshotUITests {
     /// tilted, with the *2D* button that lays it flat again standing over
     /// the location button.
     ///
-    /// OpenHikes Terrain is free, so nothing in the frame is bought. It was
-    /// shot on Thunderforest Outdoors, a Pro map with a key of its own,
-    /// while MapKit lit nothing on the terrain it drapes a tile over and no
-    /// map of ours drew its own relief.
+    /// OpenHikes Terrain draws its own relief, because MapKit lights nothing
+    /// on the terrain it drapes a tile over.
     @MainActor
     func testCapturesTheTrailInThreeDimensions() throws {
-        let app = launchApp(arguments: Self.arguments(for: .terrain, [
+        let app = launchApp(arguments: Self.arguments([
             "--ui-test-import-gpx=\(Self.routeFixture)",
             "--ui-test-weather",
             Self.routeHueArgument,

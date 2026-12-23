@@ -58,10 +58,9 @@ struct LaunchSweepClaimTests {
     }
 
     /// Only hikes that actually hold tiles become claims — a hike with none
-    /// has nothing to protect, and enumerating its route grid would be work
-    /// for an empty answer.
+    /// has nothing to protect.
     @Test("only hikes holding tiles are claimed, and every photo file is")
-    func claimsCoverStoredTilesAndBothPhotoFiles() async throws {
+    func claimsCoverStoredTilesAndBothPhotoFiles() throws {
         let context = try Fixture.modelContext()
         let withTiles = Fixture.hike(in: context, title: "Saved") { hike in
             hike.autoSavedTileKeys = ["osm/14/8723/5685@2.0"]
@@ -79,8 +78,7 @@ struct LaunchSweepClaimTests {
 
         #expect(claims.count == 1)
         let claim = try #require(claims.first)
-        let keys = try await offMain { try claim.tileKeys() }
-        #expect(keys.contains("osm/14/8723/5685@2.0"))
+        #expect(claim.tileKeys == ["osm/14/8723/5685@2.0"])
         // Both files, not just the picture: a thumbnail left unclaimed is
         // deleted by the sweep and silently re-rendered on next view.
         #expect(claimed.contains(photo.fileName))

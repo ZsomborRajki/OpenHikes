@@ -93,7 +93,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// this bundle and exactly wrong here.
     @MainActor
     func testCapturesPhotosAlongTheTrail() throws {
-        let app = launchApp(arguments: Self.arguments(for: .photos, [
+        let app = launchApp(arguments: Self.arguments([
             "--ui-test-import-gpx=\(Self.routeFixture)",
             "--ui-test-weather",
             Self.routeHueArgument,
@@ -133,7 +133,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// — and the hiker is put in Schönau beside them.
     @MainActor
     func testCapturesNearbyTrails() {
-        let app = makeApp(arguments: Self.arguments(for: .nearby, [
+        let app = makeApp(arguments: Self.arguments([
             "--ui-test-enable-location",
             "--ui-test-community=\(SeededCommunityScenario.showcase.rawValue)",
         ]))
@@ -173,7 +173,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// lines round it is what the eye goes to first.
     @MainActor
     func testCapturesChoosingTheMap() {
-        let app = launchApp(arguments: Self.arguments(for: .mapModes, [
+        let app = launchApp(arguments: Self.arguments([
             "--ui-test-import-gpx=\(Self.routeFixture)",
             Self.routeHueArgument,
             Self.hikingRoutesArgument,
@@ -192,7 +192,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// it as WeatherKit's terms ask of a shipping one.
     @MainActor
     func testCapturesTheWeather() {
-        let app = launchApp(arguments: Self.arguments(for: .weather, [
+        let app = launchApp(arguments: Self.arguments([
             "--ui-test-import-gpx=\(Self.routeFixture)",
             "--ui-test-weather",
             Self.routeHueArgument,
@@ -249,13 +249,10 @@ extension ScreenshotUITests {
         case share = "10-share-a-hike"
     }
 
-    /// What every frame launches with, and what `frame`'s map needs: the
-    /// sheet at its middle detent, the OpenHikes maps from the tile server,
-    /// and OpenHikes Pro where the frame is drawn on a map it unlocks.
-    static func arguments(for frame: Frame, _ own: [String]) -> [String] {
-        ["--ui-test-expanded-sheet", tileServerArgument]
-            + own
-            + (frame.map.needsPro ? ["--ui-test-entitled"] : [])
+    /// What every frame launches with: the sheet at its middle detent, and
+    /// the OpenHikes maps from the tile server.
+    static func arguments(_ own: [String]) -> [String] {
+        ["--ui-test-expanded-sheet", tileServerArgument] + own
     }
 
     /// Chooses `frame`'s map on *Map Modes*, as a hiker does. Nothing for a

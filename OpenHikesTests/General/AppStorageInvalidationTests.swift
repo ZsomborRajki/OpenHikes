@@ -134,7 +134,7 @@ struct AppStorageInvalidationTests {
         }
         // The positive effect, last: a write the probe does read, which it
         // must see — so the writes before it had every chance to be seen too.
-        defaults.set("stamen-terrain", forKey: SettingsKey.tileProviderID)
+        defaults.set(TileProvider.openHikesTerrain.id, forKey: SettingsKey.tileProviderID)
         await window.settle(until: "the probe has re-run for its own key") {
             counter.count > before
         }

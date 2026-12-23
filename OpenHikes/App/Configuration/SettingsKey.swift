@@ -56,15 +56,6 @@ nonisolated enum SettingsKey {
     /// A hint, never authoritative: it is drawn dimmed if it is old, by the
     /// same rule that dims a reading fetched in this session.
     static let lastWeatherReading = "weather.lastReading"
-    /// The last entitlement ``MapEntitlementStore`` resolved, remembered so a
-    /// cold launch draws the right map before StoreKit answers.
-    ///
-    /// Deliberately *not* synced, and deliberately not authoritative: it is a
-    /// hint about this device's last known answer, overwritten the moment
-    /// `Transaction.currentEntitlements` returns. See
-    /// ``MapEntitlementStore/init(defaults:currentEntitlements:)`` for what it
-    /// is and is not for.
-    static let lastKnownMapEntitlement = "purchases.lastKnownMapEntitlement"
     /// The name a hiker's shared hikes are published under, as they last
     /// typed it.
     ///

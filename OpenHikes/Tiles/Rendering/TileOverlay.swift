@@ -83,9 +83,7 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
     ) -> TileLoadDisposition {
         guard result.image != nil else { return result.disposition }
 
-        // For every provider, and only tiles MapKit asked for: this is how a
-        // source that forbids bulk downloads saves anything, and it fills the
-        // gaps a bulk download left.
+        // For every provider, and only tiles MapKit asked for.
         autoSaveStore.considerPersisting(key: key, z: path.z, x: path.x, y: path.y)
         return result.disposition
     }

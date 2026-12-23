@@ -29,7 +29,6 @@ extension View {
     func mapModesSheet(
         _ modals: MapControlModals,
         from presenter: MapControlModals.Presenter,
-        entitlement: MapEntitlementStore,
         locationManager: LocationManager,
         offlineCountries: OfflineCountries
     ) -> some View {
@@ -37,7 +36,6 @@ extension View {
             MapModesSheetModifier(
                 modals: modals,
                 presenter: presenter,
-                entitlement: entitlement,
                 locationManager: locationManager,
                 offlineCountries: offlineCountries
             )
@@ -48,7 +46,6 @@ extension View {
 private struct MapModesSheetModifier: ViewModifier {
     let modals: MapControlModals
     let presenter: MapControlModals.Presenter
-    let entitlement: MapEntitlementStore
     let locationManager: LocationManager
     let offlineCountries: OfflineCountries
 
@@ -58,7 +55,6 @@ private struct MapModesSheetModifier: ViewModifier {
             onDismiss: modals.mapModesDidDismiss
         ) {
             MapModesView(
-                entitlement: entitlement,
                 locationManager: locationManager,
                 offlineCountries: offlineCountries,
                 onClose: modals.mapModes.dismiss,
@@ -69,7 +65,6 @@ private struct MapModesSheetModifier: ViewModifier {
 }
 
 struct MapModesView: View {
-    let entitlement: MapEntitlementStore
     /// Read once, by the cards, for the ground their previews show.
     let locationManager: LocationManager
     let offlineCountries: OfflineCountries
@@ -78,7 +73,6 @@ struct MapModesView: View {
 
     @AppStorage(SettingsKey.tileProviderID) private var tileProviderID = TileProvider.default.id
     @AppStorage(.hikingRoutes) private var showsHikingRoutes: Bool
-    @State private var showPaywall = false
     /// How tall the contents stand, which is how tall the sheet is: nothing
     /// under the credits, and as much of the map as that leaves above them.
     @State private var contentHeight = Self.estimatedHeight
@@ -88,28 +82,20 @@ struct MapModesView: View {
     private static let horizontalMargin: CGFloat = 16
     private static let topPadding: CGFloat = 14
     private static let bottomPadding: CGFloat = 8
-    private static let noteSpacing: CGFloat = 6
     private static let headerSpacing: CGFloat = 8
 
     /// The provider the map is really drawing with, which is not always the
-    /// stored one — see ``TileProvider/renderable(id:entitlement:)``. The
-    /// ring, the summary and the credits follow this: Stadia's credits over
-    /// OpenStreetMap tiles would be wrong twice over.
-    ///
-    /// Reads `entitlement.state` rather than letting `renderable` default to
-    /// the process-wide answer, so this recomputes when StoreKit resolves.
-    private var selectedProvider: TileProvider {
-        TileProvider.renderable(id: tileProviderID, entitlement: entitlement.state)
-    }
+    /// stored one — see ``TileProvider/provider(id:)``. The ring, the summary
+    /// and the credits follow this.
+    private var selectedProvider: TileProvider { TileProvider.provider(id: tileProviderID) }
 
     /// The map's credits and the layer's, then every source the sheet shows
     /// a picture of — see ``TileAttribution/mapModes(selected:showsHikingRoutes:cards:)``.
-    /// A card is drawn only from a source whose key resolved.
     private var credits: TileAttribution {
         TileAttribution.mapModes(
             selected: selectedProvider,
             showsHikingRoutes: showsHikingRoutes,
-            cards: TileProvider.all.filter(Secrets.canLoadTiles)
+            cards: TileProvider.all
         )
     }
 
@@ -122,9 +108,7 @@ struct MapModesView: View {
                 MapStylePicker(
                     tileProviderID: $tileProviderID,
                     selected: selectedProvider,
-                    entitlement: entitlement,
-                    locationManager: locationManager,
-                    showPaywall: { showPaywall = true }
+                    locationManager: locationManager
                 )
                 HikingRoutesPicker(showsHikingRoutes: $showsHikingRoutes)
                 MapModesOfflineMapsRow(countries: offlineCountries, onOpen: onOpenOfflineMaps)
@@ -146,12 +130,6 @@ struct MapModesView: View {
         // And in a wide window it is a card as tall as its contents, where
         // the system's own form would leave most of itself empty.
         .presentationSizing(.form.fitted(horizontal: false, vertical: true))
-        // Presented from inside this sheet, which is itself presented from
-        // inside `MapSheet` — the repository's rule about where a modal has
-        // to live applies at every level.
-        .sheet(isPresented: $showPaywall) {
-            MapPaywallView(store: entitlement)
-        }
     }
 
     /// The title in the middle and the ✕ at the trailing edge, as Maps has
@@ -184,26 +162,9 @@ struct MapModesView: View {
             .placeCardControl()
     }
 
-    /// What the glyphs on the cards mean, then the credits, last of all:
-    /// where Maps puts its own.
+    /// The credits, last of all: where Maps puts its own.
     private var footer: some View {
-        VStack(spacing: Self.noteSpacing) {
-            if TileProvider.all.contains(where: { !Secrets.canLoadTiles($0) }) {
-                // A sentence a hiker can act on, and — under `#if DEBUG` —
-                // the one a contributor needs.
-                Text("Maps marked \u{201C}Needs API key\u{201D} aren’t available in this build.")
-                #if DEBUG
-                // Verbatim: only a contributor reads it, so it is not for
-                // translation, and Xcode's own catalog sync leaves
-                // `#if DEBUG` code out and deleted the key on every build.
-                Text(verbatim: "Adding one is a build-time step — see Secrets.example.plist in the project.")
-                #endif
-            }
-            if !entitlement.isEntitled, TileProvider.all.contains(where: \.requiresPaidAccess) {
-                Text("Maps with a lock need OpenHikes Pro.")
-            }
-            TileAttributionView(attribution: credits)
-        }
+        TileAttributionView(attribution: credits)
         .font(.caption)
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
@@ -215,7 +176,6 @@ struct MapModesView: View {
 
 #Preview("Map Modes") {
     MapModesView(
-        entitlement: MapEntitlementStore(currentEntitlements: { false }),
         locationManager: LocationManager(),
         offlineCountries: OfflineCountries(
             store: OfflineCountryStore(directory: FileManager.default.temporaryDirectory),

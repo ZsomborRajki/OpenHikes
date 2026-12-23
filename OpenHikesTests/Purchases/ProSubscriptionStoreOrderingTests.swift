@@ -1,5 +1,5 @@
 //
-//  MapEntitlementStoreOrderingTests.swift
+//  ProSubscriptionStoreOrderingTests.swift
 //  OpenHikesTests
 //
 //  Two entitlement reads in flight at once, answering out of order.
@@ -8,14 +8,12 @@
 //  a finished purchase arrives) each start a read of their own, and nothing
 //  serializes them. The bug this suite keeps fixed: the store published
 //  whichever answer arrived *last*, so a read started before a purchase could
-//  come back after it with "no", lock Pro again and persist the refusal for
-//  the next launch.
+//  come back after it with "no" and show the subscription as not bought.
 //
 //  Every read here is held open by ``HeldEntitlementReads`` until the test
 //  answers it, so both completion orders are written out rather than raced.
 //  A read that is never answered would leave its test suspended for good,
-//  which is what the time limit turns into a failure. ``MapEntitlement`` is
-//  process-wide, so each test restores it.
+//  which is what the time limit turns into a failure.
 //
 
 import Foundation
@@ -64,19 +62,10 @@ private final class HeldEntitlementReads: Sendable {
 }
 
 @MainActor
-@Suite("Map entitlement read ordering", .serialized, .timeLimit(.minutes(1)))
-struct MapEntitlementStoreOrderingTests {
-    private static func defaults() throws -> UserDefaults {
-        let name = "MapEntitlementStoreOrderingTests-\(UUID().uuidString)"
-        return try #require(UserDefaults(suiteName: name))
-    }
-
-    private static func store(
-        defaults: UserDefaults,
-        reads: HeldEntitlementReads
-    ) -> MapEntitlementStore {
-        MapEntitlementStore(
-            defaults: defaults,
+@Suite("Pro subscription read ordering", .serialized, .timeLimit(.minutes(1)))
+struct ProSubscriptionStoreOrderingTests {
+    private static func store(reads: HeldEntitlementReads) -> ProSubscriptionStore {
+        ProSubscriptionStore(
             currentEntitlements: reads.read,
             syncPurchases: { /* it lands */ }
         )
@@ -84,7 +73,7 @@ struct MapEntitlementStoreOrderingTests {
 
     /// Starts a refresh and returns once its read is genuinely in flight.
     private static func startRefresh(
-        _ store: MapEntitlementStore,
+        _ store: ProSubscriptionStore,
         reads: HeldEntitlementReads
     ) async -> Task<Void, Never> {
         let expected = reads.started + 1
@@ -97,83 +86,67 @@ struct MapEntitlementStoreOrderingTests {
 
     /// The reported bug: a purchase's grant, then an older refusal.
     @Test("an older refusal does not replace a newer grant")
-    func olderRefusalAfterNewerGrant() async throws {
-        defer { MapEntitlement.resetForTesting() }
-        let defaults = try Self.defaults()
+    func olderRefusalAfterNewerGrant() async {
         let reads = HeldEntitlementReads()
-        let store = Self.store(defaults: defaults, reads: reads)
+        let store = Self.store(reads: reads)
 
         let older = await Self.startRefresh(store, reads: reads)
         let newer = await Self.startRefresh(store, reads: reads)
 
         reads.answer(1, with: true)
         await newer.value
-        #expect(store.state == .entitled)
+        #expect(store.isSubscribed)
 
         reads.answer(0, with: false)
         await older.value
 
-        #expect(store.state == .entitled)
-        #expect(MapEntitlement.current == .entitled)
-        #expect(defaults.bool(forKey: SettingsKey.lastKnownMapEntitlement))
+        #expect(store.isSubscribed)
     }
 
     /// The mirror image: a lapse is not undone by a grant read before it.
     @Test("an older grant does not replace a newer refusal")
-    func olderGrantAfterNewerRefusal() async throws {
-        defer { MapEntitlement.resetForTesting() }
-        let defaults = try Self.defaults()
+    func olderGrantAfterNewerRefusal() async {
         let reads = HeldEntitlementReads()
-        let store = Self.store(defaults: defaults, reads: reads)
+        let store = Self.store(reads: reads)
 
         let older = await Self.startRefresh(store, reads: reads)
         let newer = await Self.startRefresh(store, reads: reads)
 
         reads.answer(1, with: false)
         await newer.value
-        #expect(store.state == .notEntitled)
+        #expect(!store.isSubscribed)
 
         reads.answer(0, with: true)
         await older.value
 
-        #expect(store.state == .notEntitled)
-        #expect(MapEntitlement.current == .notEntitled)
-        #expect(defaults.object(forKey: SettingsKey.lastKnownMapEntitlement) != nil)
-        #expect(!defaults.bool(forKey: SettingsKey.lastKnownMapEntitlement))
+        #expect(!store.isSubscribed)
     }
 
     /// In order, both answers publish: the rule drops only a superseded one,
     /// so a newer read that is slow cannot hold the older answer back.
     @Test("an older answer arriving first still publishes")
-    func olderAnswerFirstPublishesBoth() async throws {
-        defer { MapEntitlement.resetForTesting() }
-        let defaults = try Self.defaults()
+    func olderAnswerFirstPublishesBoth() async {
         let reads = HeldEntitlementReads()
-        let store = Self.store(defaults: defaults, reads: reads)
+        let store = Self.store(reads: reads)
 
         let older = await Self.startRefresh(store, reads: reads)
         let newer = await Self.startRefresh(store, reads: reads)
 
         reads.answer(0, with: false)
         await older.value
-        #expect(store.state == .notEntitled)
-        #expect(MapEntitlement.current == .notEntitled)
+        #expect(!store.isSubscribed)
 
         reads.answer(1, with: true)
         await newer.value
-        #expect(store.state == .entitled)
-        #expect(MapEntitlement.current == .entitled)
-        #expect(defaults.bool(forKey: SettingsKey.lastKnownMapEntitlement))
+        #expect(store.isSubscribed)
     }
 
     /// A restore's own read, overtaken by nothing, is what it reports — even
     /// when a foreground read started before it answers "no" afterwards.
     @Test("a restore's grant survives an older refusal arriving later")
-    func restoreSurvivesOlderRefusal() async throws {
-        defer { MapEntitlement.resetForTesting() }
-        let defaults = try Self.defaults()
+    func restoreSurvivesOlderRefusal() async {
         let reads = HeldEntitlementReads()
-        let store = Self.store(defaults: defaults, reads: reads)
+        let store = Self.store(reads: reads)
 
         let foreground = await Self.startRefresh(store, reads: reads)
         let restore = Task { await store.restore() }
@@ -187,24 +160,20 @@ struct MapEntitlementStoreOrderingTests {
         reads.answer(0, with: false)
         await foreground.value
 
-        #expect(store.state == .entitled)
-        #expect(MapEntitlement.current == .entitled)
-        #expect(defaults.bool(forKey: SettingsKey.lastKnownMapEntitlement))
+        #expect(store.isSubscribed)
     }
 
     /// The other way round: a read started after the restore's publishes
     /// first, so the restore's own answer is dropped, and the restore reports
-    /// what the store now shows. The paywall closes on `isEntitled`, so an
+    /// what the store now shows. The screen closes on `isSubscribed`, so an
     /// outcome taken from the dropped read would contradict the screen.
     @Test(
         "a restore overtaken by a newer read reports the newer answer",
         arguments: [true, false]
     )
-    func overtakenRestoreReportsTheNewerAnswer(newerEntitled: Bool) async throws {
-        defer { MapEntitlement.resetForTesting() }
-        let defaults = try Self.defaults()
+    func overtakenRestoreReportsTheNewerAnswer(newerEntitled: Bool) async {
         let reads = HeldEntitlementReads()
-        let store = Self.store(defaults: defaults, reads: reads)
+        let store = Self.store(reads: reads)
 
         let restore = Task { await store.restore() }
         await settleDelegateHop(until: "the restore's read to be in flight") {
@@ -217,8 +186,6 @@ struct MapEntitlementStoreOrderingTests {
         reads.answer(0, with: !newerEntitled)
 
         #expect(await restore.value == (newerEntitled ? .restored : .nothingToRestore))
-        #expect(store.state == (newerEntitled ? .entitled : .notEntitled))
-        #expect(MapEntitlement.current == store.state)
-        #expect(defaults.bool(forKey: SettingsKey.lastKnownMapEntitlement) == newerEntitled)
+        #expect(store.isSubscribed == newerEntitled)
     }
 }

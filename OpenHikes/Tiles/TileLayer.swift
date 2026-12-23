@@ -3,9 +3,8 @@
 //  OpenHikes
 //
 //  Layers drawn *over* whichever map is selected. Not in ``TileProvider/all``,
-//  where each would be a map to choose, with a preview card, a paywall and
-//  download flags to answer for. There is one, which the app draws itself from
-//  squares (`HikingRoutesRenderer.swift`).
+//  where each would be a map to choose, with a preview card. There is one,
+//  which the app draws itself from squares (`HikingRoutesRenderer.swift`).
 //
 
 import Foundation

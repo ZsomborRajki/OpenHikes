@@ -48,9 +48,6 @@ extension XCTestCase {
 
     /// Picks one of the catalog's maps on *Map Modes*, by its provider id,
     /// and closes the sheet again.
-    ///
-    /// A paid one is only offered to an entitled launch with its key bundled,
-    /// which is what the failure says.
     @MainActor
     func selectMap(
         _ providerID: String,
@@ -62,8 +59,7 @@ extension XCTestCase {
         let card = element("provider-row-\(providerID)", in: app)
         XCTAssertTrue(
             card.waitForExistence(timeout: UITestTimeout.navigation),
-            "Map Modes should offer \(providerID) — a paid map needs --ui-test-entitled and its key in "
-                + "OpenHikes/Secrets.plist",
+            "Map Modes should offer \(providerID)",
             file: file,
             line: line
         )

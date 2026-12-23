@@ -160,8 +160,7 @@ struct AutoSaveControllerTests {
     /// for. Activating anyway would build a route-sized corridor and hold a
     /// live store entry for a hike that can never claim a tile — which is
     /// precisely the work that option exists to avoid. The refusal lives in
-    /// the controller rather than only where the toggle is drawn, for the same
-    /// reason ``OfflineTileDownloader`` refuses a download it isn't offered.
+    /// the controller rather than only where the toggle is drawn.
     @Test("no hike is activated while the map draws no tiles")
     func systemBaseMapNeverActivates() {
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil) { false }

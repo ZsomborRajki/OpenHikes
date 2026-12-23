@@ -144,22 +144,6 @@ nonisolated struct TileBoundingBox: Sendable {
         lonSpan = arc.length
     }
 
-    /// The box a download recorded it was planned over
-    /// (``OfflineDownloadRecord/footprint``).
-    init(_ footprint: OfflineDownloadFootprint) {
-        self.init(
-            southLat: footprint.southLat,
-            northLat: footprint.northLat,
-            westLon: footprint.westLon,
-            lonSpan: footprint.lonSpan
-        )
-    }
-
-    /// This box as a download records it.
-    var footprint: OfflineDownloadFootprint {
-        OfflineDownloadFootprint(southLat: southLat, northLat: northLat, westLon: westLon, lonSpan: lonSpan)
-    }
-
     /// Tile columns the box spans at zoom `z`, as a first column and a count.
     /// The run may pass the last column and continue from zero, so take each
     /// through ``SlippyTileMath/wrap(_:to:)``.

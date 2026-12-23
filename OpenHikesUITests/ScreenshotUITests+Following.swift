@@ -37,7 +37,7 @@ extension ScreenshotUITests {
     /// sheet under them makes it one frame rather than a sheet over a map.
     @MainActor
     func testCapturesFollowingTheTrail() {
-        let app = makeApp(arguments: Self.arguments(for: .following, [
+        let app = makeApp(arguments: Self.arguments([
             "--ui-test-enable-location",
             "--ui-test-import-gpx=\(Self.routeFixture)",
             "--ui-test-weather",

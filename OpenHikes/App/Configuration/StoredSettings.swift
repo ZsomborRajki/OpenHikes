@@ -18,9 +18,8 @@ import OpenHikesData
 /// view that declares it on **every** write to its `UserDefaults` — any key,
 /// from anywhere in the app, whatever the value — which
 /// `AppStorageInvalidationTests` pins, and this app writes there all the time:
-/// the selected hike on every selection, the weather reading, the
-/// entitlement, and a followed trail's last matched distance each time its
-/// position is published.
+/// the selected hike on every selection, the weather reading, and a followed
+/// trail's last matched distance each time its position is published.
 /// The map screen's root, the hikes list and the hike detail screen each held
 /// one, so every one of those writes was a pass of all three. Here the suite's
 /// change notification re-reads each value, and Observation publishes only the
@@ -36,8 +35,8 @@ import OpenHikesData
 /// for.
 @Observable
 final class StoredSettings {
-    /// The chosen map — see ``TileProvider/renderable(id:entitlement:)`` for
-    /// the one actually drawn.
+    /// The chosen map — see ``TileProvider/provider(id:)`` for the one
+    /// actually drawn.
     private(set) var tileProviderID = TileProvider.default.id
     /// Whether OpenStreetMap's hiking routes are drawn over it.
     private(set) var showsHikingRoutes = SettingsSwitch.hikingRoutes.initial

@@ -38,17 +38,6 @@ struct DrawnAttributionTests {
         #expect(drawn.credits.map(\.title) == ["OpenStreetMap", "ESA WorldCover"])
     }
 
-    /// Thunderforest's terms require "Data ©" beside its own "Maps ©", so
-    /// the map's spelling of the OpenStreetMap credit is the one kept.
-    @Test("over Thunderforest, its own spelling of the OpenStreetMap credit is kept")
-    func providersSpellingWins() throws {
-        let drawn = try #require(TileAttribution.drawn(
-            base: TileProvider.thunderforestOutdoors.attribution,
-            layer: layer
-        ))
-        #expect(drawn.credits == [.thunderforest, .openStreetMapData])
-    }
-
     /// MapKit's own **Legal** link credits Apple; the line on the map carries
     /// only what the app must link itself.
     @Test("over Apple's map, only the layer's linked credits are drawn")

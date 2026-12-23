@@ -93,40 +93,24 @@ struct TilePreviewFrameTests {
         arguments: [(TileProvider.appleMaps, SystemMapStyle.standard), (.appleSatellite, .hybrid)]
     )
     func systemMapIsSnapshotted(provider: TileProvider, style: SystemMapStyle) {
-        let source = TilePreviewSource(provider, apiKey: nil)
+        let source = TilePreviewSource(provider)
         #expect(source == .systemMap(style))
         let tile = TilePreviewFrame(around: TilePreviewFrame.fallbackCoordinate).tiles[0]
         #expect(source.url(for: tile) == nil)
         #expect(source.cacheKey(for: tile) == nil)
     }
 
-    /// A key-gated source with no key asks for nothing: every answer would
-    /// be a 401.
-    @Test("a source missing its key draws nothing")
-    func missingKeyIsUnavailable() {
-        #expect(TilePreviewSource(.stadiaOutdoors, apiKey: nil) == .unavailable)
-        #expect(TilePreviewSource(.stadiaOutdoors, apiKey: "") == .unavailable)
-    }
-
     /// A card files its tiles under the key the map's overlay uses, so each
-    /// reuses what the other fetched — and asks with the key resolved into
-    /// the provider's own template.
+    /// reuses what the other fetched.
     @Test("tiles are asked for, and cached, as the map asks for them")
     func tilesMatchTheMap() throws {
-        let source = TilePreviewSource(.stadiaOutdoors, apiKey: "secret")
+        let source = TilePreviewSource(.openStreetMapRaster)
         let tile = TilePreviewFrame(around: TilePreviewFrame.fallbackCoordinate).tiles[3]
         let url = try #require(source.url(for: tile))
         #expect(url.absoluteString
-            == "https://tiles.stadiamaps.com/tiles/outdoors/\(tile.z)/\(tile.x)/\(tile.y).png?api_key=secret")
+            == "https://tile.openstreetmap.org/\(tile.z)/\(tile.x)/\(tile.y).png")
         #expect(source.cacheKey(for: tile)
-            == TileCacheKey.namespaced(providerID: "stadia_outdoors", z: tile.z, x: tile.x, y: tile.y))
-    }
-
-    /// The keyless default needs nothing resolved.
-    @Test("a keyless source draws without a key")
-    func keylessDraws() {
-        let source = TilePreviewSource(.openStreetMap, apiKey: nil)
-        #expect(source == .tiles(providerID: "osm", urlTemplate: TileProvider.openStreetMap.urlTemplate))
+            == TileCacheKey.namespaced(providerID: "osm_raster", z: tile.z, x: tile.x, y: tile.y))
     }
 }
 

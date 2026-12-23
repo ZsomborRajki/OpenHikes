@@ -22,8 +22,7 @@ is in *Documentation*.
   an hour of simulator automation.
 - **Do not edit `project.pbxproj` to add a file.** Target folders are
   file-system-synchronized groups, so a new file in the right folder is compiled.
-- **Never commit `OpenHikes/Secrets.plist`**, API keys or anything else personal
-  to the machine.
+- **Never commit an API key**, or anything else personal to the machine.
 - **Render isolation is enforced.** High-frequency state lives in stable
   `@Observable` reference types, and parent SwiftUI bodies must not read it.
   That includes reads from helper `func`s, computed `var`s and `.toolbar` /
@@ -516,7 +515,7 @@ is promoted, and stamps the version at build time: the tags, not
 - **The map is imperative MapKit behind `MapView`.** `MapView.Coordinator`
   observes stable controllers and updates `MKMapView` directly. Tiles flow
   through `CachingTileOverlayRenderer` into `TileCache`, auto-saves through
-  `AutoSaveTileStore`, and bulk downloads through `OfflineTileDownloader`.
+  `AutoSaveTileStore`.
 - **Every hike in the library is on the map** (`LibraryLines`), in one overlay
   with one renderer (`LibraryLinesRenderer`). A line is read once, off the
   main actor, and again only when its row is saved, never by observing
@@ -561,11 +560,7 @@ is promoted, and stamps the version at build time: the tags, not
     nothing on that path asks Overpass** (`TrailStopNamer`,
     `TrailStopGround`).
 - **A line drawn with a finger in the maker is put on the route as stops,
-  with the way drawn between them** (`TrailStrokeTracer`, `TrailTracePlan`),
-  behind OpenHikes Pro (*Platform contracts*).
-  - **The gate is the switch's own.** Drawing is turned on only through
-    `TrailDraftTracing.toggle()`, and every stroke asks the subscription
-    again.
+  with the way drawn between them** (`TrailStrokeTracer`, `TrailTracePlan`).
   - **A stretch on a path is a way the hiker chose** (`TrailLegChoice`): the
     router is asked nothing for it, a restore begins on it, and it stays
     drawn where the router has no way to offer
@@ -989,11 +984,14 @@ is promoted, and stamps the version at build time: the tags, not
 
 ### Tiles
 
-- **Respect provider policy.** `TileProvider.supportsBulkDownload` gates
-  prefetching, and OpenStreetMap's tiles are never bulk-downloaded: the
-  OpenHikes map is kept by country (*The offline countries*), and the
-  openstreetmap.org card by auto-save alone. The hiking routes are a
-  `TileLayer`, and stay out of `TileProvider.all`.
+- **Respect provider policy.** OpenStreetMap's tiles are never
+  bulk-downloaded: the OpenHikes map is kept by country (*The offline
+  countries*), and the openstreetmap.org card by auto-save alone. The hiking
+  routes are a `TileLayer`, and stay out of `TileProvider.all`.
+- **No map needs an API key or is sold**, by the owner's decision. The Stadia
+  and Thunderforest styles went after 1.8.1; a choice stored for one reads as
+  the default, and `TileCache.removeTilesOfRetiredMaps()` frees at launch what
+  an earlier build saved of them. A map taken out joins its list.
 - **Auto-save is one switch, off until the hiker turns it on**, by the
   owner's decision (`SettingsSwitch.autoSaveTiles`, `AutoSaveController`).
   It is for the maps with no download of their own: a tile a downloaded
@@ -1024,21 +1022,19 @@ is promoted, and stamps the version at build time: the tags, not
   WorldCover's, under CC BY 4.0, so the style credits it beside
   OpenStreetMap.
 - **OpenHikes Dark is the same drawing in other colors**
-  (`TileProvider.openHikesDark`, `osm_dark`), behind OpenHikes Pro (*Platform
-  contracts*). The style keeps Carto's colors, and a color reaches the picture
-  only through the tile's `VectorTilePalette`, so a new draw site asks the
-  palette too. The map draws from the OpenHikes map's archives and downloaded
-  countries, and files its pictures under its own id. A color
-  `VectorTileDarkPalette.swift` does not name is worked out.
+  (`TileProvider.openHikesDark`, `osm_dark`). The style keeps Carto's colors,
+  and a color reaches the picture only through the tile's `VectorTilePalette`,
+  so a new draw site asks the palette too. The map draws from the OpenHikes
+  map's archives and downloaded countries, and files its pictures under its
+  own id. A color `VectorTileDarkPalette.swift` does not name is worked out.
 - **OpenHikes Terrain is the same drawing with its relief**
   (`TileProvider.openHikesTerrain`, `osm_terrain`): a palette whose ground
   is pale (`VectorTileTerrainPalette.swift`), and over it light and lines
   worked out from the elevation squares (`ReliefShading`, `ReliefContours`).
-  Free, by the owner's decision.
   - **OpenHikes Terrain Dark is OpenHikes Dark with that relief**
-    (`TileProvider.openHikesTerrainDark`, `osm_terrain_dark`), behind
-    OpenHikes Pro, by the owner's decision. It has no palette of its own, so
-    a color changed for one dark map is changed for both. Its light
+    (`TileProvider.openHikesTerrainDark`, `osm_terrain_dark`). It has no
+    palette of its own, so a color changed for one dark map is changed for
+    both. Its light
     (`ReliefShading.Look.dark`) stops 1.2:1 under the water
     (`ReliefShading.Look.ceiling`), so that neither water nor a street is
     lost on a lit slope: `VectorTileDarkReadabilityTests` holds it to both.
@@ -1183,7 +1179,7 @@ for one download, any of their states or provinces, from *Offline Maps*.
   (`OfflineCountries.areDrawn(on:)`), each in its own palette, and the two
   Terrain maps' relief from the area's heights where it has them.
 - **A download is `.speculative`** (`TileNetworkPolicy`), in a background
-  `URLSession`, and nothing on its path checks an entitlement. Trying again
+  `URLSession`, and nothing on its path checks a subscription. Trying again
   goes by what the server offers now (`OfflineCountries.retry`), because the
   server deletes a build it has moved past.
 - **Checked before it is used.** Each file is staged and moved into place
@@ -1306,29 +1302,18 @@ for one download, any of their states or provinces, from *Offline Maps*.
     addresses.
   - The hosted tests and the UI suites assert English copy, so they assume a
     simulator whose language is English, as CI's is.
-- **OpenHikes Pro is one monthly subscription.**
-  - **`MapEntitlementStore.productID` (`…pro.maps.monthly`) never changes.**
+- **Everything in the app is free, and OpenHikes Pro only supports it**, by the
+  owner's decision. Pro is one monthly subscription that unlocks nothing, and
+  no feature, map or limit may read `ProSubscriptionStore.isSubscribed`: it
+  decides only what Settings' *OpenHikes Pro* row (`SettingsProRow`) says and
+  opens.
+  - **`ProSubscriptionStore.productID` (`…pro.maps.monthly`) never changes.**
     It is recorded against every purchase.
-  - **`MapPaywallView` lists everything Pro unlocks and unlocks everything it
-    lists**, because App Review checks both directions. Today that is the paid
-    map styles (OpenHikes Dark, OpenHikes Terrain Dark, Stadia Outdoors,
-    Stamen Terrain, Thunderforest Outdoors), offline Stadia maps, and drawing
-    a route with a finger in the trail maker (`TrailDraftTracing`), by the
-    owner's decision. The two dark OpenHikes maps are behind Pro by the
-    owner's decision too, though nobody bills for their tiles, so the copy
-    calls only the commercial maps billed per view; a downloaded country
-    stays free, whichever map draws it. A change updates the paywall,
-    `OpenHikes.storekit`, the terms and the support page in every language
-    and the About page (all three on openhikes.app), the README and App
-    Store Connect together.
-  - Everything else is free, the community, the elevation squares and the
-    rest of the trail maker included.
-  - The paywall stays reachable from Settings' *OpenHikes Pro* row
-    (`SettingsProRow`) even when no keys are bundled.
-- **Remember only the negative entitlement answer.** `MapEntitlementStore` starts
-  as `.notEntitled` if that was the last answer, and as `.unknown` otherwise.
-  `.unknown` is already permissive, so a subscriber's map never flickers locked,
-  and a non-subscriber never gets billed tiles while waiting for StoreKit.
+  - **Every place that sells it says that it is optional and unlocks
+    nothing**: `ProSupportView`, `OpenHikes.storekit`, the terms and the
+    support page in every language and the About page (all three on
+    openhikes.app), the README and App Store Connect. They change together.
+  - The screen is reached from that row alone.
 
 ## Render isolation, in practice
 
@@ -1569,7 +1554,7 @@ type except the queue is world-readable: browsing needs no account.
   `--ui-test-community=<scenario>`, which selects the `DEBUG`-only
   `SeededCommunityTransport`.
 - **The feature is free**, including publishing and photo contributions.
-  Nothing on the publish path checks an entitlement. Do not add one back
+  Nothing on the publish path checks a subscription. Do not add one back
   without the decision being made again in the open; only the schema decides
   what reaches other people.
 - **The server decides who reviews.** No role is stored. `reviewQueue()`
@@ -1910,8 +1895,7 @@ it. Each tile is a `TrailGraphSquareFile`.
 A line with no heights (a drawn trail, a curated route, a GPX file without
 `<ele>`) is given the Copernicus DEM's 30 m heights (GLO-30), and the relief of
 the two Terrain maps is drawn from the same squares, through the same library
-(*Tiles*). They are free, by the owner's decision. Nothing asks Stadia for
-heights, and nothing falls back to it.
+(*Tiles*).
 
 - **Copernicus' posts as they are.** A square holds the tile's own posts in
   whole metres, never resampled (`ElevationSquareFile`). The bands' column
@@ -2051,7 +2035,7 @@ Reopening one needs new evidence, not a fresh reading of the same code.
 - **`StoreKitTest` cannot be used.** It needs a warnings-as-errors exemption,
   and even then `SKTestSession` never attaches under `xcodebuild test`, and
   `AppStore.sync()` never returns in a hosted test, measured on Xcode 26.6
-  (`MapEntitlementStoreLaunchTests`). Purchases are tested through the seams.
+  (`ProSubscriptionStoreLaunchTests`). Purchases are tested through the seams.
 - **ActivityKit is untestable in a hosted test.** Policy sits above
   `HikeActivityPresenting`, and the controller is `nil` under `isHostingTests`.
   `Activity` is boxed in a `nonisolated` `@unchecked Sendable` handle,

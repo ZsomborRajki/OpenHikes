@@ -22,9 +22,9 @@
 //  in `ObservationCostTests`, one of the four files split out of this one.
 //
 //  So the tests here pin the *notification* behaviour these views are tuned
-//  against; `RouteHighlightTests`, `LocationPublishingTests` and
-//  `DownloadProgressTests` check the producers that feed them at high
-//  frequency, and share the `ObservationCounter` below.
+//  against; `RouteHighlightTests` and `LocationPublishingTests` check the
+//  producers that feed them at high frequency, and share the
+//  `ObservationCounter` below.
 //
 
 import CoreLocation

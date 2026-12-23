@@ -6,11 +6,6 @@
 //  the strokes whose paths are still being found. `TrailStroke.swift` is what
 //  a stroke becomes.
 //
-//  **Behind OpenHikes Pro**, by the owner's decision. The gate is here, so
-//  that nothing that turns drawing on can forget it: ``toggle()`` is the only
-//  way in, and each stroke is asked about again, for a subscription that
-//  lapsed with the switch on.
-//
 //  **One line at a time, in the order they were drawn**: a second line drawn
 //  from the first is put onto its paths after the first has been. Each is on
 //  the route meanwhile (``TrailDraft/hold(_:)``).
@@ -42,19 +37,12 @@ final class TrailDraftTracing {
     @ObservationIgnored private var queue: Deque<Waiting> = []
 
     @ObservationIgnored private let tracer: (any TrailStrokeTracing)?
-    @ObservationIgnored private let entitlement: () -> MapEntitlementState
     @ObservationIgnored private var reader: Task<Void, Never>?
-    @ObservationIgnored private var askForUnlock: (() -> Void)?
 
     /// - Parameter tracer: what finds a stroke's paths. `nil` for a preview or
     ///   a suite, where every stroke is kept as the stops it passes.
-    /// - Parameter entitlement: what the subscription says, read at each tap.
-    init(
-        tracer: (any TrailStrokeTracing)? = nil,
-        entitlement: @escaping () -> MapEntitlementState = { .entitled }
-    ) {
+    init(tracer: (any TrailStrokeTracing)? = nil) {
         self.tracer = tracer
-        self.entitlement = entitlement
     }
 
     private struct Waiting {
@@ -66,26 +54,9 @@ final class TrailDraftTracing {
     /// The lines drawn whose paths have not been found, oldest first.
     var pending: [TrailStroke] { queue.map(\.stroke) }
 
-    /// What a tap on the draw button would do. Turning drawing off is never
-    /// refused, and while StoreKit has not answered a tap does nothing
-    /// (``PaidFeatureTap``).
-    var tap: PaidFeatureTap { isOn ? .allow : entitlement().paidFeatureTap }
-
-    /// Where a refused tap asks for the paywall. Set by the view that can
-    /// present one (``MapControlModals``).
-    func onUnlockRequested(_ ask: @escaping () -> Void) {
-        askForUnlock = ask
-    }
-
-    /// The draw button's tap: on, off, or the paywall.
-    @discardableResult func toggle() -> PaidFeatureTap {
-        let answer = tap
-        switch answer {
-        case .allow: isOn.toggle()
-        case .unlock: askForUnlock?()
-        case .wait: break
-        }
-        return answer
+    /// The draw button's tap.
+    func toggle() {
+        isOn.toggle()
     }
 
     /// Stops taking strokes: what the maker closing does, so that the next
@@ -95,8 +66,8 @@ final class TrailDraftTracing {
     }
 
     /// Takes one drawn line, and hands what it was found to be to `deliver` in
-    /// its turn. Answers whether it was taken: not with drawing off, for a
-    /// touch too short to be a line, or without the subscription.
+    /// its turn. Answers whether it was taken: not with drawing off, or for a
+    /// touch too short to be a line.
     ///
     /// - Parameter followsPaths: whether the line is to follow paths, read as
     ///   its turn comes and again as its answer lands.
@@ -107,10 +78,6 @@ final class TrailDraftTracing {
         deliver: @escaping (TrailTrace) -> Void
     ) -> Bool {
         guard isOn, stroke.isALine else { return false }
-        guard entitlement().paidFeatureTap != .unlock else {
-            isOn = false
-            return false
-        }
         queue.append(Waiting(stroke: stroke, followsPaths: followsPaths, deliver: deliver))
         guard reader == nil else { return true }
         reader = Task { [weak self] in

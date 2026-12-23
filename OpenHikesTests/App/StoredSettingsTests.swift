@@ -39,14 +39,14 @@ struct StoredSettingsTests {
 
         // What the settings screen's `@AppStorage` bindings and iCloud's
         // mirror do: write the suite, not this.
-        defaults.set("stamen-terrain", forKey: SettingsKey.tileProviderID)
+        defaults.set(TileProvider.openHikesTerrain.id, forKey: SettingsKey.tileProviderID)
         defaults.set(!SettingsSwitch.hikingRoutes.initial, forKey: SettingsSwitch.hikingRoutes.key)
         defaults.set(HikeListSort.longest.rawValue, forKey: SettingsKey.hikeListSort)
         defaults.set(!SettingsSwitch.savePhotosToLibrary.initial, forKey: SettingsSwitch.savePhotosToLibrary.key)
         defaults.set(!SettingsSwitch.autoSaveTiles.initial, forKey: SettingsSwitch.autoSaveTiles.key)
         defaults.set(!SettingsSwitch.commonsPhotos.initial, forKey: SettingsSwitch.commonsPhotos.key)
 
-        #expect(settings.tileProviderID == "stamen-terrain")
+        #expect(settings.tileProviderID == TileProvider.openHikesTerrain.id)
         #expect(settings.showsHikingRoutes == !SettingsSwitch.hikingRoutes.initial)
         #expect(settings.hikeListSort == HikeListSort.longest.rawValue)
         #expect(settings.savesPhotosToLibrary == !SettingsSwitch.savePhotosToLibrary.initial)
@@ -65,7 +65,7 @@ struct StoredSettingsTests {
         for fix in 1...5 {
             defaults.set(Double(fix) * 25, forKey: SettingsKey.lastMatchedDistance)
         }
-        defaults.set("stamen-terrain", forKey: SettingsKey.tileProviderID)
+        defaults.set(TileProvider.openHikesTerrain.id, forKey: SettingsKey.tileProviderID)
         await provider.settle()
 
         #expect(provider.count == 1, "the one write to its own key, and nothing for the five beside it")
@@ -87,7 +87,7 @@ struct StoredSettingsTests {
     @Test("a map chosen here is the one Map Modes and the next launch read")
     func mapIsWrittenThrough() throws {
         let defaults = try defaults()
-        defaults.set("stamen-terrain", forKey: SettingsKey.tileProviderID)
+        defaults.set(TileProvider.openHikesTerrain.id, forKey: SettingsKey.tileProviderID)
         let settings = StoredSettings(defaults: defaults)
 
         settings.setTileProviderID(TileProvider.openStreetMap.id)

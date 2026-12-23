@@ -28,7 +28,6 @@ struct HikeDetailViewEqualityTests {
         let highlight = RouteHighlight()
         let mapController = MapController()
         let autoSave: AutoSaveController
-        let entitlement: MapEntitlementStore
         let settings: StoredSettings
         let locationManager = LocationManager()
         let backgroundTracker: BackgroundTrailTracker
@@ -40,7 +39,6 @@ struct HikeDetailViewEqualityTests {
             container = try Fixture.modelContainer()
             let defaults = Scratch.defaults()
             autoSave = AutoSaveController(store: sandbox.store, drainInterval: nil)
-            entitlement = MapEntitlementStore(defaults: defaults, currentEntitlements: { false })
             settings = StoredSettings(defaults: defaults)
             // Stand-ins for both monitors, because the tracker re-takes its
             // monitoring as it is built and the system's are the app's.
@@ -65,7 +63,6 @@ struct HikeDetailViewEqualityTests {
                 highlight: highlight,
                 mapController: mapController ?? self.mapController,
                 autoSave: autoSave,
-                entitlement: entitlement,
                 settings: settings,
                 locationManager: locationManager,
                 backgroundTracker: backgroundTracker,
@@ -110,7 +107,7 @@ struct HikeDetailViewEqualityTests {
 
     /// The inputs `==` compares, by name.
     private static let compared: Set = [
-        "hike", "isSheetCompact", "highlight", "mapController", "autoSave", "entitlement",
+        "hike", "isSheetCompact", "highlight", "mapController", "autoSave",
         "settings", "locationManager", "backgroundTracker", "selectedLine", "lineStoreWatch", "walkSession",
         "photoCapture", "photoPins", "placePins", "routeShading",
     ]

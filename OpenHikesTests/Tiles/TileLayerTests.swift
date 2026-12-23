@@ -16,8 +16,7 @@ struct TileLayerTests {
     private let layer = TileLayer.hikingRoutes
 
     /// A layer is not a map. In `TileProvider.all` it would be offered as a
-    /// card, behind the paywall rules, and as a source a bulk download could
-    /// be built from.
+    /// card.
     @Test("the layer is not a base map, and no base map shares its name")
     func layerIsNotAProvider() {
         let providerIDs = Set(TileProvider.all.map(\.id))

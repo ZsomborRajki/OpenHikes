@@ -20,8 +20,8 @@ import Testing
 struct SyncedSettingsMirrorDeliveryTests {
     private enum Constants {
         static let osm = "openstreetmap"
-        static let stadia = "stadia.outdoors"
-        static let thunderforest = "thunderforest.outdoors"
+        static let terrain = "osm_terrain"
+        static let satellite = "apple_satellite"
     }
 
     /// This device's values, which iCloud's must replace.
@@ -33,7 +33,7 @@ struct SyncedSettingsMirrorDeliveryTests {
 
     /// The person's choices, made on another device.
     private static let remote: [String: Any] = [
-        SettingsKey.tileProviderID: Constants.stadia,
+        SettingsKey.tileProviderID: Constants.terrain,
         SettingsSwitch.hikingRoutes.key: true,
         SettingsSwitch.savePhotosToLibrary.key: true,
     ]
@@ -45,7 +45,7 @@ struct SyncedSettingsMirrorDeliveryTests {
     }
 
     private static func expectRemoteAdopted(in defaults: UserDefaults) {
-        #expect(defaults.string(forKey: SettingsKey.tileProviderID) == Constants.stadia)
+        #expect(defaults.string(forKey: SettingsKey.tileProviderID) == Constants.terrain)
         #expect(defaults.bool(forKey: SettingsSwitch.hikingRoutes.key))
         #expect(defaults.bool(forKey: SettingsSwitch.savePhotosToLibrary.key))
     }
@@ -86,10 +86,10 @@ struct SyncedSettingsMirrorDeliveryTests {
         defer { mirror.stop() }
 
         mirror.stop()
-        defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
+        defaults.set(Constants.satellite, forKey: SettingsKey.tileProviderID)
         defaults.set(false, forKey: SettingsSwitch.hikingRoutes.key)
         defaults.set(false, forKey: SettingsSwitch.savePhotosToLibrary.key)
-        store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
+        store.receive(Constants.terrain, forKey: SettingsKey.tileProviderID)
         mirror.start()
 
         #expect(store.writes.isEmpty)
@@ -107,9 +107,9 @@ struct SyncedSettingsMirrorDeliveryTests {
         mirror.start()
         defer { mirror.stop() }
 
-        defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
+        defaults.set(Constants.satellite, forKey: SettingsKey.tileProviderID)
 
-        #expect(store.object(forKey: SettingsKey.tileProviderID) as? String == Constants.thunderforest)
+        #expect(store.object(forKey: SettingsKey.tileProviderID) as? String == Constants.satellite)
         #expect(store.writes == [SettingsKey.tileProviderID])
     }
 }

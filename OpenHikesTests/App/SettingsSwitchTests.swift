@@ -47,7 +47,6 @@ struct SettingsSwitchTests {
         (SettingsKey.lastMatchedDistance, "trailTracking.lastMatchedDistance"),
         (SettingsKey.trailRegionCleared, "trailTracking.regionCleared"),
         (SettingsKey.lastWeatherReading, "weather.lastReading"),
-        (SettingsKey.lastKnownMapEntitlement, "purchases.lastKnownMapEntitlement"),
         (SettingsKey.communityAuthorName, "community.authorName"),
         (SettingsKey.communityBlockedAuthors, "community.blockedAuthors"),
         (SettingsKey.trailStopRecents, "maker.recentStops"),
