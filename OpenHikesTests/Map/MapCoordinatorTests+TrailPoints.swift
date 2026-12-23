@@ -2,22 +2,13 @@
 //  MapCoordinatorTests+TrailPoints.swift
 //  OpenHikesTests
 //
-//  The map's half of *Search this area* in the maker: one pill in a strip that
-//  already had one, and the pins its answers arrive as.
+//  The map's half of *Search this area* in the maker: its pill, and the pins
+//  its answers arrive as.
 //
-//  **The exclusion is the reason this file exists.** Everywhere else in the
-//  maker two controls keep out of each other's way by falling out of their own
-//  definitions — the camera pill and the draw pill are offered on opposite
-//  answers to *is a screen pushed*, and neither knows the other exists. These
-//  two are not like that: selecting the *Community* tab raises the other pill,
-//  and a tab selection survives a push. So there is a rule, in
-//  ``MapView/Coordinator/withdrawAreaSearchForDrawing(_:)``, and a rule is a
-//  thing that can be deleted by somebody who does not know why it is there.
-//  What is asserted here is that the two are never both on screen.
-//
-//  The places are asserted on a real `MKMapView` for the reason the maker's own
-//  pins are: whether an answer reaches the map at all is not visible from the
-//  finder.
+//  The *Community* tab raises a pill in the same strip, and a tab's selection
+//  survives a push. So
+//  ``MapView/Coordinator/withdrawAreaSearchForDrawing(_:)`` has to keep the
+//  two from ever being on screen together.
 //
 
 import CoreLocation

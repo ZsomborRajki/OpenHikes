@@ -61,8 +61,7 @@ final class RouteShading {
     /// ``stretches``.
     private(set) var coloring: RouteColoring
 
-    /// The measurement in flight, if any. Readable so a suite can wait on the
-    /// effect.
+    /// The measurement in flight, if any.
     @ObservationIgnored private(set) var measurement: Task<Void, Never>?
 
     @ObservationIgnored private let provider: (any TrailGraphProviding)?

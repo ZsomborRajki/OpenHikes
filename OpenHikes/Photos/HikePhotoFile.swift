@@ -53,7 +53,7 @@ nonisolated struct HikePhotoFile: Transferable, Sendable {
 
 nonisolated extension HikePhotoFile {
     /// A credited copy of `source`, staged where a later share's purge sweeps
-    /// it. `@concurrent`, because it reads a full-size photograph.
+    /// it.
     @concurrent
     static func credited(
         _ source: URL,

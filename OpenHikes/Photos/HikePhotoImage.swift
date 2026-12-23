@@ -180,9 +180,7 @@ nonisolated enum HikePhotoLoader {
     }
 }
 
-/// Why a photo the hike still lists cannot be drawn. A Wikimedia Commons copy
-/// with no file here, which Commons no longer offers under a license this app
-/// can honor. Nothing will bring it back.
+/// Why a photo the hike still lists cannot be drawn.
 nonisolated enum PhotoUnavailability: Sendable {
     /// A copy of a Wikimedia Commons photograph whose file is not here, which
     /// Commons no longer offers: deleted there, or no longer a photograph

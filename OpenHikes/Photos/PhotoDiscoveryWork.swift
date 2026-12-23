@@ -10,8 +10,9 @@
 //  which would inherit the controller's actor.
 //  ``HikePhotoSearchPlan/SourceRead`` has how the hike itself is read.
 //
-//  The steps are closures only so a suite can see which thread they ran on.
-//  Nothing but ``standard`` is used by the app.
+//  The steps are closures so that a suite can see which thread each ran on,
+//  hold one while the line changes, or make the fetch fail. The app uses only
+//  ``standard``.
 //
 
 import Foundation

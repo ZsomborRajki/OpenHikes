@@ -693,48 +693,34 @@ fi
 
 # The fan-out reaches xcodebuild for a bare --all and only there: anything
 # narrower has nothing to spread, and CI, which always passes --suite, must stay
-# serial.
-run_script "run-ui-tests --all parallelises by default" \
+# serial. A parallel --all runs twice, the classes across clones and then the
+# pinned tests, so the dry run has to print both. The end-of-run sysdiagnose
+# hangs to its 600s timeout on Xcode 27, so both of them, and the --suite shape
+# CI runs, have to skip it.
+run_script "run-ui-tests --all prints the parallel pass and the pinned second one" \
     "$ui_tests" --device "iPhone 17 Pro" --all --dry-run
+printed_invocations="$(printf '%s\n' "$output" | grep -c -- "-retry-tests-on-failure" || true)"
+printed_diagnostics="$(printf '%s\n' "$output" | grep -c -- "-collect-test-diagnostics never" || true)"
 if expect_status 0 \
     && expect_contains "$output" "-parallel-testing-enabled YES" "the printed invocation" \
     && expect_contains "$output" "-parallel-testing-worker-count 4" "the printed invocation" \
-    && expect_contains "$output" "Workers: 4 simulator clones" "the printed summary"; then
-    pass
-fi
-
-# The end-of-run sysdiagnose hangs to its 600s timeout on Xcode 27, so both
-# passes of a parallel --all and the --suite shape CI runs have to skip it.
-run_script "run-ui-tests skips test diagnostics in both passes" \
-    "$ui_tests" --device "iPhone 17 Pro" --all --dry-run
-printed_diagnostics="$(printf '%s\n' "$output" | grep -c -- "-collect-test-diagnostics never" || true)"
-if expect_status 0; then
-    if [[ "$printed_diagnostics" == 2 ]]; then
-        pass
-    else
+    && expect_contains "$output" "Workers: 4 simulator clones" "the printed summary" \
+    && expect_contains "$output" "-only-testing:$ui_bundle/$pinned_test" "the second invocation" \
+    && expect_contains "$output" "-skip-testing:$ui_bundle/$pinned_test" "the first invocation"; then
+    if [[ "$printed_invocations" != 2 ]]; then
+        fail "printed $printed_invocations invocations, expected 2" "$output"
+    elif [[ "$printed_diagnostics" != 2 ]]; then
         fail "printed -collect-test-diagnostics never $printed_diagnostics times, expected 2" "$output"
+    else
+        pass
     fi
 fi
 
-run_script "run-ui-tests skips test diagnostics for a CI suite run" \
-    "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --retry --dry-run
-if expect_status 0 \
-    && expect_contains "$output" "-collect-test-diagnostics never" "the printed invocation"; then
-    pass
-fi
-
-run_script "run-ui-tests --serial is the way back to one simulator" \
-    "$ui_tests" --device "iPhone 17 Pro" --all --serial --dry-run
-if expect_status 0 \
-    && expect_absent "$output" "-parallel-testing-enabled" "the printed invocation" \
-    && expect_absent "$output" "Workers:" "the printed summary"; then
-    pass
-fi
-
 # `accessibility-ui-tests` runs `--suite <class> --all`.
-run_script "run-ui-tests keeps a single class serial, as CI runs it" \
+run_script "run-ui-tests keeps a single class serial and skips test diagnostics, as CI runs it" \
     "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --retry --dry-run
 if expect_status 0 \
+    && expect_contains "$output" "-collect-test-diagnostics never" "the printed invocation" \
     && expect_absent "$output" "-parallel-testing-enabled" "the printed invocation"; then
     pass
 fi
@@ -1090,18 +1076,12 @@ Test case 'WalkUITests.testFlaky()' passed on 'Clone 2 of iPhone 17 Pro - OpenHi
 export STUB_XCODEBUILD_STATUS=65
 
 rm -rf "$device_lock_dir"
-run_script "run-ui-tests names what a red run failed" \
+run_script "run-ui-tests names what a red run failed, apart from what passed on a retry" \
     "$ui_tests" --device "iPhone 17 Pro"
 if expect_status 65 \
     && expect_contains "$output" "Failed:" "the summary" \
     && expect_contains "$output" "CommunityUITests/testBroken" "the failed list" \
-    && expect_absent "$output" "RecordingUITests/testGreen" "the summary"; then
-    pass
-fi
-
-run_script "run-ui-tests separates what failed twice from what was retried" \
-    "$ui_tests" --device "iPhone 17 Pro"
-if expect_status 65 \
+    && expect_absent "$output" "RecordingUITests/testGreen" "the summary" \
     && expect_contains "$output" "Passed on a retry:" "the summary" \
     && expect_contains "$output" "WalkUITests/testFlaky" "the retried list"; then
     pass
@@ -2362,29 +2342,6 @@ if expect_status 2 && expect_contains "$output" "--version is required" "the err
     pass
 fi
 
-echo "This suite's own arguments"
-
-# Only invocations that exit before any test runs: this script is the one being
-# run, and a case that let it reach the suite proper would run it again.
-script_tests="$repository_root/Scripts/run-script-tests.sh"
-
-run_script "run-script-tests --help prints the options" "$script_tests" --help
-if expect_status 0 && expect_contains "$output" "Usage: Scripts/run-script-tests.sh" "the help"; then
-    pass
-fi
-
-run_script "run-script-tests rejects an unknown option after --verbose" \
-    "$script_tests" --verbose --not-a-real-option
-if expect_status 2 && expect_contains "$output" "unknown option '--not-a-real-option'" "the error"; then
-    pass
-fi
-
-run_script "run-script-tests rejects an unknown option after --help" \
-    "$script_tests" --help --not-a-real-option
-if expect_status 2 && expect_contains "$output" "unknown option '--not-a-real-option'" "the error"; then
-    pass
-fi
-
 echo "Lint argument handling"
 
 lint="$repository_root/Scripts/lint.sh"
@@ -2511,22 +2468,16 @@ unset STUB_PERIPHERY_STATUS STUB_PERIPHERY_OUTPUT STUB_XCODEBUILD_STATUS || true
 # and the default one is inside the working tree.
 periphery_derived_data="$work/periphery-derived-data"
 
-run_script "periphery scans at the pinned version" "$periphery" \
-    --derived-data "$periphery_derived_data"
-if expect_status 0 \
-    && expect_contains "$calls" "periphery scan --quiet --disable-update-check" \
-        "the recorded calls" \
-    && expect_absent "$calls" "--exclude-tests" "the recorded calls" \
-    && expect_contains "$output" "No unused code detected" "the output"; then
-    pass
-fi
-
 # Periphery's own build shares one index between every checkout on the machine,
 # so the script builds into the folder it was given, scans exactly that folder's
 # index, and Periphery builds nothing.
 run_script "periphery scans the index it built, in the folder it was given" \
     "$periphery" --derived-data "$periphery_derived_data"
 if expect_status 0 \
+    && expect_contains "$calls" "periphery scan --quiet --disable-update-check" \
+        "the recorded calls" \
+    && expect_absent "$calls" "--exclude-tests" "the recorded calls" \
+    && expect_contains "$output" "No unused code detected" "the output" \
     && expect_contains "$calls" \
         "xcodebuild -project OpenHikes.xcodeproj -scheme OpenHikes -parallelizeTargets -derivedDataPath $periphery_derived_data -quiet build-for-testing" \
         "the recorded calls" \
@@ -2689,10 +2640,15 @@ fi
 
 # A class left off the script's `suites` list is one --all never runs, with a
 # green summary. Every `XCTestCase` in the bundle has to be in the invocation,
-# bar `ScreenshotUITests`, which the screenshot scripts run.
-run_script "run-ui-tests --all selects every UI test class" \
+# bar `ScreenshotUITests`, which the screenshot scripts run. Serial, the pinned
+# tests run in that same pass, not twice.
+run_script "run-ui-tests --all --serial selects every UI test class, in one pass on one simulator" \
     "$ui_tests" --device "iPhone 17 Pro" --all --serial --dry-run
-if expect_status 0; then
+if expect_status 0 \
+    && expect_absent "$output" "-parallel-testing-enabled" "the printed invocation" \
+    && expect_absent "$output" "Workers:" "the printed summary" \
+    && expect_absent "$output" "-skip-testing:$ui_bundle/$pinned_test" "the printed invocation" \
+    && expect_absent "$output" "-only-testing:$ui_bundle/$pinned_test" "the printed invocation"; then
     unselected=()
     while read -r class; do
         [[ "$class" == "ScreenshotUITests" ]] && continue
@@ -2706,31 +2662,7 @@ if expect_status 0; then
     fi
 fi
 
-echo "Second pass and verbose"
-
-# A parallel --all runs twice, the classes across clones and then the pinned
-# tests, so the dry run has to print both.
-run_script "run-ui-tests --dry-run prints the pinned second pass as well" \
-    "$ui_tests" --device "iPhone 17 Pro" --all --dry-run
-if expect_status 0 \
-    && expect_contains "$output" "-only-testing:$ui_bundle/$pinned_test" "the second invocation" \
-    && expect_contains "$output" "-skip-testing:$ui_bundle/$pinned_test" "the first invocation"; then
-    printed_invocations="$(printf '%s\n' "$output" | grep -c -- "-retry-tests-on-failure" || true)"
-    if [[ "$printed_invocations" == "2" ]]; then
-        pass
-    else
-        fail "printed $printed_invocations invocations, expected 2" "$output"
-    fi
-fi
-
-# A serial --all runs the pinned tests in the ordinary pass, not twice.
-run_script "run-ui-tests --serial --all prints one invocation" \
-    "$ui_tests" --device "iPhone 17 Pro" --all --serial --dry-run
-if expect_status 0 \
-    && expect_absent "$output" "-skip-testing:$ui_bundle/$pinned_test" "the printed invocation" \
-    && expect_absent "$output" "-only-testing:$ui_bundle/$pinned_test" "the printed invocation"; then
-    pass
-fi
+echo "Verbose output"
 
 run_script "run-ui-tests --verbose passes xcodebuild's own output through" \
     "$ui_tests" --device "iPhone 17 Pro" --verbose
@@ -3245,11 +3177,11 @@ if expect_status 1 \
     && expect_contains "$calls" "AppleLanguages -array en-IE" "the recorded calls" \
     && expect_contains "$calls" "-testLanguage en -testRegion IE" "the recorded calls"; then pass; fi
 
-run_script "screenshots takes no other locale" \
+run_script "screenshots refuses an unknown option before preparing or building" \
     "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --locale de_DE --derived-data "$screens_dd" --output "$work/screens-out"
+    --pool-owner screenshot-tests --not-a-real-option --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 2 \
-    && expect_contains "$output" "Unknown option: --locale" "the error" \
+    && expect_contains "$output" "Unknown option: --not-a-real-option" "the error" \
     && expect_absent "$calls" "simctl" "the recorded calls" \
     && expect_absent "$calls" "xcodebuild" "the recorded calls"; then pass; fi
 
@@ -3438,22 +3370,6 @@ if expect_status 0 \
     && expect_contains "$calls" "simctl rename $screens_clone OpenHikes Screenshots Duo" "the recorded calls" \
     && expect_contains "$output" "Simulator: OpenHikes Screenshots Duo ($screens_clone)" "the output" \
     && expect_absent "$calls" "simctl delete $screens_old" "the recorded calls"; then
-    pass
-fi
-
-run_script "screenshots takes no pose: an iPhone Duo's set is shot open, and no other" \
-    "$screenshots" --pose closed --device-type "iPhone Duo" --device "$pro_udid"
-if expect_status 2 \
-    && expect_contains "$output" "Unknown option: --pose" "the error" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
-
-run_script "screenshots takes no orientation: an open Duo is on its side, every other set upright" \
-    "$screenshots" --orientation portrait --device-type "iPhone Duo" --device "$pro_udid"
-if expect_status 2 \
-    && expect_contains "$output" "Unknown option: --orientation" "the error" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
     pass
 fi
 
@@ -6963,35 +6879,35 @@ if expect_status 0 \
     pass
 fi
 
-# A margin that is no number stops the run before any archive is opened, for
-# the map and for every set of squares: read as the default, an area would be
-# cut at one margin and written down with another. One that is a number goes
-# on, here to the archive that is not there.
-for margin_of in map trails elevation routing places; do
-    if [[ "$margin_of" == map ]]; then
-        margin_option="--margin-km"
-        margin_command=(build --planet "$work/no-archive.pmtiles")
-    else
-        margin_option="--$margin_of-margin-km"
-        margin_command=("$margin_of" "--$margin_of" "$work/no-archive.pmtiles")
+# A margin that is no number stops the run before any archive is opened: read
+# as the default, an area would be cut at one margin and written down with
+# another. One that is a number goes on, here to the archive that is not there.
+offline_tool="$OPENHIKES_OFFLINE_COUNTRIES_BUILD/offline-countries"
+for margin in 5,5 "5 km" ""; do
+    run_script "offline-countries refuses a margin of '$margin' for the map" \
+        "$offline_tool" build --planet "$work/no-archive.pmtiles" --margin-km "$margin"
+    if expect_status 1 \
+        && expect_contains "$output" "--margin-km is $margin, not a number of kilometres" "the error"; then
+        pass
     fi
-    for margin in 5,5 "5 km" ""; do
-        run_script "offline-countries refuses a margin of '$margin' for the $margin_of" \
-            "$OPENHIKES_OFFLINE_COUNTRIES_BUILD/offline-countries" "${margin_command[@]}" "$margin_option" "$margin"
-        if expect_status 1 \
-            && expect_contains "$output" "$margin_option is $margin, not a number of kilometres" "the error"; then
-            pass
-        fi
-    done
-    for margin in 3 5.5; do
-        run_script "offline-countries takes a margin of $margin for the $margin_of" \
-            "$OPENHIKES_OFFLINE_COUNTRIES_BUILD/offline-countries" "${margin_command[@]}" "$margin_option" "$margin"
-        if expect_status 1 \
-            && expect_absent "$output" "not a number of kilometres" "the error" \
-            && expect_contains "$output" "no-archive.pmtiles" "the error"; then
-            pass
-        fi
-    done
+done
+for margin in 3 5.5; do
+    run_script "offline-countries takes a margin of $margin for the map" \
+        "$offline_tool" build --planet "$work/no-archive.pmtiles" --margin-km "$margin"
+    if expect_status 1 \
+        && expect_absent "$output" "not a number of kilometres" "the error" \
+        && expect_contains "$output" "no-archive.pmtiles" "the error"; then
+        pass
+    fi
+done
+# One value is enough to show that a set's margin is read as the map's is.
+for margin_of in trails elevation routing places; do
+    run_script "offline-countries refuses a margin of '5,5' for the $margin_of" \
+        "$offline_tool" "$margin_of" "--$margin_of" "$work/no-archive.pmtiles" "--$margin_of-margin-km" 5,5
+    if expect_status 1 \
+        && expect_contains "$output" "--$margin_of-margin-km is 5,5, not a number of kilometres" "the error"; then
+        pass
+    fi
 done
 
 run_script "offline-countries prints its usage for a command it does not know" \

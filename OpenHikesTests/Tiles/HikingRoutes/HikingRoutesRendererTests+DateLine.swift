@@ -53,8 +53,8 @@ extension HikingRoutesRendererTests {
         )
     }
 
-    /// A renderer whose database holds `file` in the detail squares at
-    /// `longitudes`, and has no record of any other.
+    /// A renderer whose tile server holds `file` in the detail squares at
+    /// `longitudes`, and has no tile for any other.
     private static func renderer(
         holding file: RouteSquareFile,
         latitude: Double,

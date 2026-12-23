@@ -2,25 +2,10 @@
 //  MapCoordinatorTests+TrailDraft.swift
 //  OpenHikesTests
 //
-//  The map's half of the trail maker: the pill, and the canvas.
-//
-//  Two things are worth pinning here and neither is visible from the maker's
-//  own screen.
-//
-//  **The slot is shared.** The maker's pill takes the place the camera pill
-//  occupies, hangs off the same anchors and rides the same sheet-driven row —
-//  so what is asserted is not where it sits but that it is never anywhere
-//  else, which is the same claim `MapCoordinatorTests+PhotoControls` makes for
-//  its neighbour. A second control placed by hand would be only approximately
-//  level, and the drift would show at the detents nobody tests by hand.
-//
-//  **A tap means one thing while the maker is up.** The recognizer on this map
-//  answers for the hiker's own line and for every shared hike's; both are
-//  suspended while a trail is being drawn, because a tap that closed a card
-//  *and* opened somebody's trail would be a tap that did two things. What it
-//  does not suspend is the controls over the map: a thumb on the tracking
-//  button is not a dropped pin. The maker's own pins claim their taps and
-//  open the place sheet on themselves.
+//  The map's half of the trail maker: the pill, and the canvas, where a tap
+//  means one thing. Taps on the hiker's line and on shared hikes' are
+//  suspended while a trail is drawn, but not those on the map's controls and
+//  pins.
 //
 
 import CoreLocation
@@ -32,20 +17,19 @@ import RealModule
 import Testing
 
 extension MapCoordinatorTests {
-    /// `Fixture.ridgeRoute` runs due north near Cupertino along one line of
-    /// longitude; these are the numbers that frame it so a screen point
-    /// converts to somewhere on it.
+    /// Numbers that frame `Fixture.ridgeRoute`, which runs due north near
+    /// Cupertino along one line of longitude.
     private enum Ridge {
         static let longitude: Double = -122.0300
-        /// The middle of the fixture route, so the centre of the map is on it.
+        /// The middle of the route.
         static let latitude: Double = 37.3350
-        /// Wide enough that the whole route is on screen at the size
-        /// `makeMap` gives, so a screen point means something.
+        /// Wide enough for the whole route to be on screen at `makeMap`'s
+        /// size.
         static let span: Double = 0.05
         static let south: Double = 37.3300
         static let north: Double = 37.3400
-        /// Half a metre or so of latitude: close enough that a round trip
-        /// through MapKit's projection is the only difference left.
+        /// About a meter of latitude, for the round trip through MapKit's
+        /// projection.
         static let coordinateTolerance: Double = 0.00001
     }
 
@@ -63,11 +47,9 @@ extension MapCoordinatorTests {
         CLLocationCoordinate2D(latitude: latitude, longitude: Ridge.longitude)
     }
 
-    /// A pin's frame centred on `point`, at the diameter the maker draws.
-    ///
-    /// Placed by hand rather than by adding the annotation and waiting: what
-    /// is being asserted is what `hitTest` finds under a thumb, and MapKit
-    /// makes an annotation's view when it feels like it.
+    /// A pin's frame around `point`, at the diameter the maker draws. Placed
+    /// by hand, because MapKit makes an annotation's view when it likes and
+    /// these tests are about what `hitTest` finds under a thumb.
     private static func pinFrame(around point: CGPoint) -> CGRect {
         let diameter: CGFloat = 24
         return CGRect(
@@ -94,10 +76,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The map can be built while the sheet already has nothing pushed — a
-    /// rotation rebuilds it, and so does a launch straight into landscape — so
-    /// the first visibility pass has to happen after the pill exists rather
-    /// than before.
+    /// A rotation can rebuild the map with nothing pushed, so the first
+    /// visibility pass has to come after the pill exists.
     @Test("a maker pill already on offer when the map is built is visible at once")
     func trailDraftPillVisibleOnFirstBuild() throws {
         #if os(iOS)
@@ -108,8 +88,8 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let pill = try #require(coordinator.trailDraftControls)
 
-        // Synchronous: no availability change follows the build, so nothing
-        // arrives later to correct it.
+        // Asserted at once: no change of availability follows the build to
+        // correct it.
         #expect(!pill.isHidden)
         #expect(pill.alpha == 1)
         #endif
@@ -129,15 +109,14 @@ extension MapCoordinatorTests {
 
         trailMaker.setHostScreenPresent(true)
         await settle(until: "the maker pill to leave") { pill.alpha == 0 }
-        // Interaction goes at once rather than when the fade lands: a pill on
-        // its way out is still a tap target for the whole quarter-second.
+        // At once and not when the fade lands: until then the pill is still a
+        // tap target.
         #expect(!pill.isUserInteractionEnabled)
         #endif
     }
 
-    /// The claim nothing in the app enforces directly — two definitions in two
-    /// files, offered on opposite signals — asserted on the map where it would
-    /// actually show.
+    /// Nothing in the app enforces this: two files offer the two pills, on
+    /// opposite signals.
     @Test("the maker pill and the camera pill are never both on the map")
     func onePillAtATime() async throws {
         #if os(iOS)
@@ -154,7 +133,7 @@ extension MapCoordinatorTests {
         await settle(until: "the maker pill to appear") { !maker.isHidden }
         #expect(camera.isHidden)
 
-        // A hike screen pushed, offering a photograph.
+        // A hike's screen pushed, offering a photograph.
         trailMaker.setHostScreenPresent(true)
         photoCapture.setHostScreenPresent(true)
         photoCapture.attach(to: hike) { _ in nil }
@@ -188,8 +167,6 @@ extension MapCoordinatorTests {
 
     // MARK: The canvas
 
-    /// A press draws nothing either. It drops a pin and opens the place sheet
-    /// on it, and the trail changes when the sheet's *Add Stop* is pressed.
     @Test("a press on the map drops a pin and changes nothing")
     func pressDropsAPin() async {
         #if os(iOS)
@@ -226,8 +203,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Apple Maps' tap on open ground: the card closes, and the pin it was
-    /// about stays where it was dropped, a tap away from its card again.
     @Test("a tap on the map closes the card and keeps the pin")
     func tapClosesTheCardAndKeepsThePin() async throws {
         #if os(iOS)
@@ -250,15 +225,12 @@ extension MapCoordinatorTests {
         #expect(coordinator.trailDraftDroppedPin === pin)
         #expect(map.annotations.contains { $0 === pin })
 
-        // And a tap on the pin opens its card again, through MapKit's selection.
         let view = try #require(coordinator.mapView(map, viewFor: pin))
         #expect(coordinator.selectTrailDraftAnnotation(view, on: map))
         #expect(trailMaker.selection == .droppedPin)
         #endif
     }
 
-    /// The other half of that pair: *Add Stop* is what draws, and the pin it
-    /// came from goes, since it has become the stop.
     @Test("the sheet's Add Stop is what puts a point down")
     func addStopDraws() async throws {
         #if os(iOS)
@@ -277,8 +249,6 @@ extension MapCoordinatorTests {
 
         let waypoint = try #require(trailMaker.draft.waypoints.first)
         #expect(waypoint.latitude.isApproximatelyEqual(to: spot.latitude, absoluteTolerance: Ridge.coordinateTolerance))
-        // Spent, and taken off the map: a pin left standing over the point it
-        // has just become is two pins on one spot.
         await settle(until: "the dropped pin to be taken down") {
             coordinator.trailDraftDroppedPin == nil
         }
@@ -286,8 +256,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// *Remove Pin* is the one way a pin goes without becoming a stop, and the
-    /// card goes with it.
     @Test("removing the pin takes it off the map and closes its card")
     func removingThePin() async {
         #if os(iOS)
@@ -308,8 +276,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// There is at most one, so a hiker exploring the map leaves no trail of
-    /// discarded markers behind them.
     @Test("a second press moves the pin rather than adding another")
     func aSecondPressReplacesThePin() async throws {
         #if os(iOS)
@@ -352,9 +318,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The controls over the map keep their claim on a touch. A thumb on the
-    /// tracking button, the credit line or the pill that opened this mode must
-    /// neither close the card nor leave a pin behind it.
     @Test("a touch on a control over the map is the control's")
     func tapOnAControlDropsNothing() throws {
         #if os(iOS)
@@ -373,8 +336,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A stop's pin claims its tap like every other annotation, shows no
-    /// callout, and opens the place sheet on itself through MapKit's selection.
     @Test("a tap on the draft's own pin opens the sheet on that stop")
     func tapOnADraftPinOpensItsSheet() throws {
         #if os(iOS)
@@ -410,9 +371,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The same rule the paragraph above now falls under: a marker is a view
-    /// with its own touches, so a shared hike's pin still opens its callout
-    /// while a trail is being drawn.
     @Test("a tap on another marker drops nothing")
     func tapOnAnotherMarkerDropsNothing() {
         #if os(iOS)
@@ -436,9 +394,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The hiker's own line is drawn under the canvas and is normally tappable
-    /// — see `MapCoordinatorTests+RouteTap`. While a trail is being drawn it
-    /// is not, because a tap here means one thing.
     @Test("the drawn route's own tap is suspended while the maker is up")
     func drawnRouteTapIsSuspended() {
         #if os(iOS)
@@ -449,8 +404,8 @@ extension MapCoordinatorTests {
         view.update(map, coordinator)
         map.setRegion(Self.ridgeRegion(), animated: false)
 
-        // The route runs due north through the centre of this region, so the
-        // middle of the map is on it. Checked rather than assumed.
+        // The route runs due north through the center of this region, so the
+        // middle of the map is on it.
         let onTheLine = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
         #expect(
             coordinator.isTapOnDrawnRoute(at: onTheLine, in: map),
@@ -458,9 +413,8 @@ extension MapCoordinatorTests {
         )
 
         trailMaker.setEditing(true)
-        // A card is up, so what the tap did can be seen: it closed the card —
-        // the maker's meaning for a tap on the canvas — and the pin it was
-        // about stays, rather than the hike under the tap opening.
+        // A card is up, so that what the tap did can be seen: it closes the
+        // card and leaves the pin, and does not open the hike.
         let elsewhere = CGPoint(x: map.bounds.midX / 2, y: map.bounds.midY / 2)
         #expect(coordinator.dropTrailDraftPin(at: elsewhere, in: map))
         #expect(trailMaker.selection == .droppedPin)
@@ -500,8 +454,7 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// One point is a pin and no line: an `MKPolyline` of a single coordinate
-    /// draws nothing and would only be something to remove later.
+    /// An `MKPolyline` of one coordinate draws nothing.
     @Test("a single point is a pin with no line")
     func onePointDrawsNoLine() async {
         #if os(iOS)
@@ -518,9 +471,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The draft's line is not the hiker's route, so it must not be styled as
-    /// one — `rendererFor` asks the draft before every style that describes a
-    /// hike's own line.
+    /// `rendererFor` has to ask the draft before every style of a hike's own
+    /// line.
     @Test("the draft's line gets its own renderer")
     func draftHasItsOwnRenderer() async throws {
         #if os(iOS)
@@ -542,8 +494,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A pin says what its row says, which is the whole of what makes the map
-    /// and the list readable against each other — see ``TrailStopRowView``.
     @Test("a waypoint pin is named by its stop, or by its place in the route")
     func waypointPinSpeaksLikeItsRow() {
         #if os(iOS)
@@ -562,10 +512,8 @@ extension MapCoordinatorTests {
         let view = coordinator.mapView(map, viewFor: unnamed)
 
         #expect(view != nil)
-        // Nothing has named it, so it is what it is to the route.
         #expect(unnamed.title == "Stop 2")
-        // Its second line: how far along the trail it sits, which is the same
-        // figure the list row carries.
+        // Its second line is how far along the trail it is, as in its row.
         #expect(unnamed.subtitle?.isEmpty == false)
 
         let named = TrailDraftWaypointAnnotation(
@@ -577,9 +525,8 @@ extension MapCoordinatorTests {
             )
         )
 
-        // The name leads, and the role moves to the line underneath rather
-        // than being dropped: VoiceOver does not read the digit inside a pin,
-        // so a named pin still has to say where in the route it sits.
+        // The role moves to the second line instead of being dropped, because
+        // VoiceOver does not read the digit inside a pin.
         #expect(named.title == "Lurdy Ház")
         #expect(named.subtitle?.contains("Stop 2") == true)
         #endif

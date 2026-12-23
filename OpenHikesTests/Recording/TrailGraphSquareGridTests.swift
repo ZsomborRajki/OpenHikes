@@ -3,9 +3,9 @@
 //  OpenHikesTests
 //
 //  Which square answers for a region of the trail graph, and what its record
-//  is called — a storage contract, because every installed build asks for the
-//  names it knows. The grid spells the slippy map's arithmetic itself, for the
-//  tool, so the cases here hold it to the app's.
+//  in the public database is called — a storage contract, because builds v1.5-1
+//  to v1.7-1 ask for it by name. The grid spells the slippy map's arithmetic
+//  itself, for the tool, so the cases here hold it to the app's.
 //
 
 import CoreLocation

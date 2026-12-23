@@ -105,14 +105,10 @@ enum HikeImport {
     /// for an ordinary file, one per chosen track for a file of several, and
     /// none when none was chosen.
     ///
-    /// - Parameters:
-    ///   - choosing: asked only when the file holds more than one track, with
-    ///     the tracks and how many of the file's waypoints lie on none of
-    ///     them. Answers the indices to import, empty for none. See
-    ///     ``GPXTrackChoice``.
-    ///   - save: the seam the commit goes through, so that a suite can refuse
-    ///     it. It is handed the background context the write goes through, not
-    ///     the screen's.
+    /// - Parameter choosing: asked only when the file holds more than one
+    ///   track, with the tracks and how many of the file's waypoints lie on
+    ///   none of them. Answers the indices to import, empty for none. See
+    ///   ``GPXTrackChoice``.
     ///
     /// The chosen tracks are committed together or none of them are: a refused
     /// save that kept three days of a five-day trip would leave the hiker to

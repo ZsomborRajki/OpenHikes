@@ -149,10 +149,8 @@ nonisolated final class VectorTileClient: Sendable {
         TileCacheKey.named(key).map { archives.source(for: $0.providerID) != nil } ?? false
     }
 
-    /// The tile `key` names, drawn, or what to do instead.
-    ///
-    /// `@concurrent`, because reading and drawing a tile is tens of
-    /// milliseconds of work that must not land on whichever actor asked.
+    /// The tile `key` names, drawn, or what to do instead. Reading and drawing
+    /// one is tens of milliseconds of work.
     @concurrent
     func drawing(forKey key: String) async -> Drawing {
         guard let named = TileCacheKey.named(key),

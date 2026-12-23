@@ -10,9 +10,8 @@ import MapKit
 import UIKit
 
 /// Tiles go through ``TileCache`` under the provider's own id, so a card and
-/// the map reuse each other's. A commercial source's four are still billed on a
-/// first visit somewhere new, whether or not the hiker subscribes. Nothing here
-/// is offered to auto-save: a card is not a map anybody browsed.
+/// the map reuse each other's. Nothing here is offered to auto-save: a card is
+/// not a map anybody browsed.
 @MainActor
 enum TilePreviewRenderer {
     /// Finished cards, so reopening *Map Modes* or scrolling back costs

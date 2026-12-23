@@ -3,23 +3,19 @@
 //  OpenHikesTests
 //
 //  A line another device saved for the selected hike reaches all four of the
-//  selection's readers (the map's projection, its colours, auto-save's
-//  corridor and the widget) through the store watch. Nothing else saved
-//  anywhere draws, colours, saves or publishes anything again (#1228).
+//  selection's readers (the map's projection, its colors, auto-save's corridor
+//  and the widget) through the store watch. Nothing else saved anywhere makes
+//  any of them work again.
 //
-//  Two configurations, because the app's is not the obvious one. With no
-//  `@Query` up, nothing tells the main context of another context's save,
-//  and before the watch the readers kept the old line until the selection
-//  changed. With the hikes list's `@Query` up in a window, as the sheet
-//  always has it, every save to the store refreshed every registered hike
-//  and notified `route` on each. The readers watched `route`, so every rename
-//  or tint saved anywhere made the selected line again: projected, measured
-//  and compared. They now watch the line revision, which no refresh moves.
+//  In two configurations. With no `@Query` up, nothing tells the main context
+//  of another context's save. With the hikes list's `@Query` up in a window,
+//  as the sheet has it, every save to the store refreshes every registered
+//  hike and notifies `route` on each, so the readers watch the line revision,
+//  which no refresh moves.
 //
-//  The import is a sibling context's save under the mirroring delegate's
-//  author, as in `SelectedLineStoreWatchTests`. A member of the widget feeds
-//  because selecting a hike publishes its snapshot to the App Group file
-//  they share.
+//  The import is a sibling context's save, as in
+//  `SelectedLineStoreWatchTests`. One of the widget feeds because selecting a
+//  hike publishes to the App Group file they share.
 //
 
 import CoreLocation

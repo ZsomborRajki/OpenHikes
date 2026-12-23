@@ -2,23 +2,13 @@
 //  MapCoordinatorTests+SheetInsets.swift
 //  OpenHikesTests
 //
-//  Where the "my location" button ends up, given where the sheet is.
+//  Where the "my location" button ends up, given where the sheet is. The
+//  credit line shares its row and its constant.
 //
-//  The button is pinned by its *bottom* to the map's top edge, so the
-//  constraint's constant is a plain Y in the map's own coordinates — the same
-//  space `SheetMetrics.topY` reports in, since the map ignores the safe area.
-//  Every assertion here is therefore one comparison between two numbers on the
-//  same axis, and the interesting ones are the boundaries: a sheet resting just
-//  above the map's midpoint, a sheet at full height, and a reading that can't
-//  be the sheet at all.
-//
-//  Test maps are 390x844 with no window, so `safeAreaInsets.top` is 0 here and
-//  the top clamp is the button's height plus its spacing. That is the point of
-//  measuring it rather than hard-coding a device's inset.
-//
-//  The credit line is on the same row, driven by the same call and the same
-//  constant — `attributionRidesTheSheetWithTheButton` is what holds that — so
-//  every number below is the button's own and the line's at once.
+//  The button's bottom is pinned to the map's top edge, so the constraint's
+//  constant is a Y on the axis `SheetMetrics.topY` reports in. The test maps
+//  are 390x844 with no window, so `safeAreaInsets.top` is 0 and the button can
+//  climb until its own height plus its spacing.
 //
 
 import CoreLocation
@@ -29,8 +19,6 @@ import RealModule
 import Testing
 
 extension MapCoordinatorTests {
-    /// The "my location" button rides just above the sheet's top edge as it is
-    /// dragged, at touch frequency, without a SwiftUI pass in between.
     @Test("the tracking button follows the sheet's top edge")
     func trackingButtonFollowsTheSheet() throws {
         #if os(iOS)
@@ -44,16 +32,14 @@ extension MapCoordinatorTests {
         coordinator.applySheetTop(on: map)
         #expect(constraint.constant == 700 - spacing)
 
-        // A detent that stops just above the map's midpoint, which is what the
-        // medium detent does on a tall phone. The button belongs above it.
+        // Just above the midpoint, where the medium detent rests on a tall
+        // phone.
         let aboveMidpoint = map.bounds.height * 0.5 - 20
         sheetMetrics.topY = aboveMidpoint
         coordinator.applySheetTop(on: map)
         #expect(constraint.constant == aboveMidpoint - spacing)
 
-        // A sheet dragged nearly to the top: the button stops clear of the top
-        // safe area rather than climbing into the status bar. The sheet covers
-        // it entirely by then, so there is nothing to see either way.
+        // Nearly at the top: the button stops clear of the top safe area.
         let button = try #require(coordinator.trackingButton)
         let buttonHeight = max(
             button.bounds.height,
@@ -67,11 +53,10 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The regression this guards: the clamp keeping the button out of the
-    /// status bar used to read `max(sheetTop, height * 0.5)`, which assumed the
-    /// medium detent always stops below the map's midpoint. On a tall phone it
-    /// stops a little above, and the "cap" then pushed the button *down* to the
-    /// midpoint — behind the sheet's top curve.
+    /// The clamp that keeps the button out of the status bar must not assume
+    /// that the medium detent stops below the midpoint. On a tall phone it
+    /// stops a little above, and the button would be pushed down behind the
+    /// sheet's edge.
     @Test("the tracking button is never pushed down into the sheet")
     func trackingButtonStaysClearOfTheSheet() throws {
         #if os(iOS)
@@ -80,7 +65,6 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let constraint = try #require(coordinator.trackingBottomConstraint)
 
-        // Every detent a sheet can rest at, from full height down to compact.
         for topY in stride(from: 120.0, through: map.bounds.height, by: 20) {
             sheetMetrics.topY = topY
             coordinator.applySheetTop(on: map)
@@ -92,8 +76,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A reading that can't be the sheet's edge — the sheet is presented over
-    /// this map — is refused rather than followed off screen.
     @Test("an out-of-bounds sheet report falls back rather than being followed")
     func trackingButtonIgnoresImpossibleSheetTops() throws {
         #if os(iOS)
@@ -111,7 +93,7 @@ extension MapCoordinatorTests {
         #expect(constraint.constant != map.bounds.height + 500 - 16)
         #expect(constraint.constant < map.bounds.height)
 
-        // And the same for the state before the sheet has reported anything.
+        // Nor before the sheet has reported anything.
         sheetMetrics.topY = 0
         coordinator.applySheetTop(on: map)
         let fallback = constraint.constant
@@ -120,14 +102,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Landscape takes the sheet away entirely — the contents move into
-    /// ``MapSidePanel`` and nothing reports a top edge any more — so the last
-    /// portrait reading has to be dropped rather than left standing.
-    ///
-    /// It is dropped rather than refused because it is *plausible*: a reading
-    /// taken over a tall screen still lands on a short one, so the guard that
-    /// catches an impossible report above would follow this one straight to a
-    /// sheet that is no longer there.
+    /// The last portrait reading has to be dropped, because it is plausible:
+    /// it still lands on the shorter landscape map, where the guard above
+    /// would follow it.
     @Test("a withdrawn sheet is forgotten rather than followed")
     func withdrawnSheetIsForgotten() throws {
         #if os(iOS)
@@ -149,9 +126,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The other half of the same rotation: the credit line and the camera
-    /// pill hang off a guide of their own, and the panel's width is what pulls
-    /// that guide in from the leading edge.
     @Test("a side panel moves the map's controls off the leading edge")
     func sidePanelInsetsTheControls() throws {
         #if os(iOS)
@@ -170,7 +144,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Observed rather than passed in, so a drag never reaches SwiftUI.
     @Test("a sheet drag moves the button without an update pass")
     func sheetDragIsObserved() async throws {
         #if os(iOS)
@@ -190,29 +163,19 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The fade is a pure function of how far past the button the sheet has
-    /// come, and of how much climb the button gave up by stopping — so it can
-    /// be checked without a window or a render.
     @Test("the button fades out across exactly the travel it gives up")
     func trackingButtonFadesAcrossTheTravelItGivesUp() {
         let travel: CGFloat = 300
 
-        // Still below the button, with its spacing intact: fully opaque.
         #expect(MapView.Coordinator.trackingButtonAlpha(encroachment: -50, over: travel) == 1)
         #expect(MapView.Coordinator.trackingButtonAlpha(encroachment: 0, over: travel) == 1)
 
-        // Halfway through that travel: halfway faded.
         #expect(MapView.Coordinator.trackingButtonAlpha(encroachment: 150, over: travel) == 0.5)
 
-        // At the end of it, and beyond: gone, and it stays gone.
         #expect(MapView.Coordinator.trackingButtonAlpha(encroachment: 300, over: travel) == 0)
         #expect(MapView.Coordinator.trackingButtonAlpha(encroachment: 900, over: travel) == 0)
     }
 
-    /// The behaviour this whole file exists for. Expanding the sheet past its
-    /// middle detent used to drag the button up the screen ahead of it, all
-    /// the way to the status bar. It now stays where it was and fades out,
-    /// which is what Maps does.
     @Test("expanding past the middle detent hides the button instead of moving it")
     func trackingButtonStopsAtTheMiddleDetent() throws {
         #if os(iOS)
@@ -229,7 +192,6 @@ extension MapCoordinatorTests {
         #expect(resting == middleRest - 16)
         #expect(button.alpha == 1)
 
-        // Dragged up past it: the button holds its place and dims.
         for topY in stride(from: middleRest - 20, through: 40, by: -20) {
             sheetMetrics.report(topY: topY, atMiddleDetent: true)
             coordinator.applySheetTop(on: map)
@@ -240,7 +202,6 @@ extension MapCoordinatorTests {
         }
         #expect(button.alpha == 0)
 
-        // And it comes back, in place, on the way down.
         sheetMetrics.report(topY: middleRest, atMiddleDetent: true)
         coordinator.applySheetTop(on: map)
         #expect(constraint.constant == resting)
@@ -248,14 +209,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The credit line is the leading half of the same row, so a drag moves it
-    /// exactly as far as it moves the button opposite — through the part where
-    /// both park at the middle detent, and through the fade past it.
-    ///
-    /// Asserted through the views' own frames rather than the constraints they
-    /// share, because "level with each other" is a claim about where they end
-    /// up: the pill above the line is positioned against the line rather than
-    /// by that constant, and it has to come out on the row too.
+    /// Compared by the views' own frames, because the pill above the line is
+    /// placed against the line and not by the constant they share.
     @Test("the credit line rides the sheet with the tracking button")
     func attributionRidesTheSheetWithTheButton() throws {
         #if os(iOS)
@@ -289,9 +244,6 @@ extension MapCoordinatorTests {
                 ),
                 "the camera pill left the credit line at a sheet top of \(topY)"
             )
-            // And it is covered by the sheet exactly when they are, so it
-            // takes the same fade rather than showing through the sheet's top
-            // curve.
             #expect(credit.alpha == button.alpha)
         }
         #expect(button.alpha == 0, "the button did fade, so the drag was real")
@@ -299,8 +251,7 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The system base map is credited by MapKit's own **Legal** link, so the
-    /// app draws no line of its own.
+    /// MapKit's own **Legal** link credits the system's map.
     @Test("a source with no credit of ours draws nothing over the map")
     func noCreditLineWithoutASourceOfOurs() throws {
         #if os(iOS)
@@ -319,8 +270,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Before the sheet has been seen resting, there is nothing to stop at, so
-    /// the button keeps its old behaviour rather than guessing at a detent.
     @Test("an unmeasured sheet leaves the button following it")
     func trackingButtonFollowsAnUnmeasuredSheet() throws {
         #if os(iOS)
@@ -336,19 +285,17 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The learning itself. A drag reports at display rate; a rest is the only
-    /// thing that produces a gap between two reports.
+    /// A drag reports at display rate, so only a rest leaves a gap between
+    /// reports.
     @Test("the sheet's middle detent is learned from where it stops, not guessed")
     func middleDetentIsLearnedFromRest() {
         let metrics = SheetMetrics(clock: clock.read)
 
-        // The snap into the detent: several reports in quick succession.
         for topY in stride(from: 800.0, through: 400, by: -100) {
             metrics.report(topY: topY, atMiddleDetent: true)
         }
         #expect(metrics.middleRestY == nil, "still moving")
 
-        // It sits there, and then the next drag begins.
         clock.advance(by: 1)
         metrics.report(topY: 390, atMiddleDetent: true)
         #expect(metrics.middleRestY == 400)
@@ -359,27 +306,21 @@ extension MapCoordinatorTests {
         #expect(metrics.middleRestY == 400)
     }
 
-    /// A height the sheet sat at while it was *not* at the middle detent is
-    /// not that detent's resting place, however long it sat there.
-    ///
-    /// The case this comes from: a full-height photo viewer reports its
-    /// geometry once and then says nothing for as long as it is open. Showing
-    /// the photograph on the map pops it and sends the sheet to its middle
-    /// detent, so the first frame of that animation arrives seconds after the
-    /// last report with the detent already committed — and the value standing
-    /// in `topY` is the full height being left behind. Recorded, it told the
-    /// map the sheet rests seventy points from the top, and every camera move
-    /// then framed its subject into the sliver above that.
+    /// The sheet can stand at full height with nothing to report. When
+    /// something then sends it to its middle detent, the first frame of that
+    /// move comes after a long gap with the detent already committed, while
+    /// `topY` still holds the full height. Learned as the resting place, that
+    /// would frame every camera move into the sliver above it.
     @Test("a height left behind at another detent is not the middle one's")
     func aHeightHeldAtAnotherDetentIsNotLearned() {
         let metrics = SheetMetrics(clock: clock.read)
 
-        // The full-height viewer: reported once, then left alone.
+        // Full height: reported once, then silence.
         metrics.report(topY: 72, atMiddleDetent: false)
         metrics.detentCommitted(toMiddle: true)
         clock.advance(by: 4)
 
-        // The animation down to the middle detent, starting after that silence.
+        // The first frame on the way down to the middle detent.
         metrics.report(topY: 96, atMiddleDetent: true)
         #expect(
             metrics.middleRestY == nil,
@@ -393,14 +334,12 @@ extension MapCoordinatorTests {
         metrics.report(topY: 400, atMiddleDetent: true)
         #expect(metrics.middleRestY == nil, "still moving")
 
-        // It sits there, and then the next drag begins — the same shape the
-        // ordinary case above is learned from.
+        // Only now does it rest there, before the next drag.
         clock.advance(by: 1)
         metrics.report(topY: 390, atMiddleDetent: true)
         #expect(metrics.middleRestY == 400)
     }
 
-    /// A pause at any other detent says nothing about where the middle one is.
     @Test("only the middle detent's resting place is learned")
     func otherDetentsAreNotLearned() {
         let metrics = SheetMetrics(clock: clock.read)
@@ -411,8 +350,7 @@ extension MapCoordinatorTests {
         #expect(metrics.middleRestY == nil)
     }
 
-    /// Re-measured on every visit, so it follows a rotation rather than
-    /// pinning the button to a resting place the sheet no longer has.
+    /// A rotation moves the resting place.
     @Test("committing to the middle detent re-arms the measurement")
     func settlingAgainRemeasures() {
         let metrics = SheetMetrics(clock: clock.read)
@@ -425,13 +363,8 @@ extension MapCoordinatorTests {
         #expect(metrics.middleRestY == 300)
     }
 
-    /// Puts the sheet at rest at the middle detent: a run of reports, then a
-    /// gap, then one more. The gap is what identifies the rest — a drag reports
-    /// at display rate, so nothing else produces one.
-    ///
-    /// Internal rather than private because the focus-area tests need a
-    /// measured sheet for the same reason these do, and a second copy of this
-    /// would be a second thing to keep agreeing with `SheetMetrics.report`.
+    /// Puts the sheet at rest at the middle detent: reports, then the gap that
+    /// only a rest leaves, then one more. The focus-area tests use it too.
     func settle(_ metrics: SheetMetrics, at topY: CGFloat) {
         metrics.report(topY: topY + 40, atMiddleDetent: true)
         metrics.report(topY: topY, atMiddleDetent: true)

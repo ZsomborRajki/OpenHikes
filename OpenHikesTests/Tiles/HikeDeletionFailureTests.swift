@@ -10,10 +10,9 @@
 //  a set that is short by one hike is not a cautious answer — it is the
 //  destructive one. Cache keys carry no hike identity, so the tiles the
 //  missing hike saved for a valley with no signal are deleted along with
-//  the doomed hike's, while its manifest goes on listing them: nothing
-//  re-downloads them, and `trimCache(claimedBy:)` cannot see the hole, because
-//  a claim with no file behind it looks exactly like a claim that is
-//  satisfied.
+//  the doomed hike's, while its manifest goes on listing them, and
+//  `trimCache(claimedBy:)` cannot see the hole, because a claim with no file
+//  behind it looks exactly like a claim that is satisfied.
 //
 //  There is no way to make a `ModelContext` throw on demand — a fetch against
 //  a schema it does not know returns an empty result rather than an error —

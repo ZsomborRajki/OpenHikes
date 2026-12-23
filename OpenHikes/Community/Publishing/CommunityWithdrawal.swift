@@ -21,8 +21,7 @@
 import Foundation
 import OpenHikesData
 
-/// One hiker's request, and the mail it composes. A value, so that a suite can
-/// assert what a reviewer receives.
+/// One hiker's request, and the mail it composes.
 nonisolated struct CommunityWithdrawal: Equatable, Sendable {
     /// Which of the two things a hiker can publish this is about.
     enum Subject: Equatable, Sendable {
@@ -189,8 +188,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
 
 // MARK: - What the form says
 
-/// The words ``CommunityWithdrawalSheet`` asks with, here so that a suite can
-/// hold them for both kinds.
+/// The words ``CommunityWithdrawalSheet`` asks with.
 ///
 /// A hiker with photographs on somebody else's trail never published a hike, so
 /// nothing said about photographs may call one theirs or say others can find

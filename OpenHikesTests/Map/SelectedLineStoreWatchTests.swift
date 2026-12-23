@@ -2,24 +2,18 @@
 //  SelectedLineStoreWatchTests.swift
 //  OpenHikesTests
 //
-//  A save of the followed hike's row through another context refreshes that
-//  hike in its own context, and has the selected line looked at again (#1228).
-//  As far as this device's store can tell, that save is what an edit mirrored
-//  in from another device is. A save of anything else is not looked at:
-//  another hike, the other store, a hike no longer followed. A check that a
-//  selection change overtakes changes nothing.
+//  A save of the followed hike's row through another context has the selected
+//  line looked at again. To this device's store, an edit mirrored in from
+//  another device is such a save.
 //
-//  The import is a sibling context's save, made off the main actor under the
-//  mirroring delegate's author. As far as the watch can see, that posts what
-//  the mirroring import posts: one remote change for the store and one
-//  history transaction for the row. This was measured against a Core Data
-//  context on SwiftData's own coordinator, which is as near to that import as
-//  a suite can come. So the signal is the store's own and has no seam.
+//  Here a sibling context saves off the main actor under the mirroring
+//  delegate's author. Measured against a Core Data context on SwiftData's own
+//  coordinator, that posts what the import posts: one remote change for the
+//  store and one history transaction for the row.
 //
-//  What a reader is handed is asserted through a stand-in reader, which arms
-//  its watch through `SelectedLine` and reads again on every notification,
-//  as the four readers in the app do. The selected line's fetches are counted
-//  through its seam: each one is a decode of the stored line.
+//  A stand-in reader arms its watch through `SelectedLine` and reads again on
+//  every notification, as the app's readers do. The fetches are counted
+//  because each one decodes the stored line.
 //
 
 import CoreData
@@ -32,9 +26,8 @@ import Testing
 
 @Suite("Selected line store watch")
 struct SelectedLineStoreWatchTests {
-    /// One way another device can replace the line, each a change only the
-    /// whole line shows: the points moved, only their heights, or only a
-    /// pause.
+    /// One way another device can replace the line. Only the whole line shows
+    /// each: the points moved, only their heights, or only a pause.
     enum Edit: String, CaseIterable, Sendable {
         case moved = "moved"
         case heights = "heights"
@@ -70,15 +63,14 @@ struct SelectedLineStoreWatchTests {
         let reader: StoreWatchReader
         let looks: LookCount
         let watch: SelectedLineStoreWatch
-        /// The checks the watch had made once it caught up with the hike.
         let checked: Int
     }
 
-    /// A saved hike selected as the app selects one: read by a reader, then
-    /// followed from the moment that read began, with a neighbor in the same
-    /// store. Autosave is off, so an unsaved edit stays unsaved until a test
-    /// saves it. `holding` names the selected line's fetches to hold, the
-    /// selection's own read being the first.
+    /// A saved hike as the app selects one: read by a reader, then followed
+    /// from the moment that read began, with a neighbor in the same store.
+    /// Autosave is off, so an edit stays unsaved until a test saves it.
+    /// `holding` names the selected line's fetches to hold, the selection's
+    /// own read being the first.
     private func stage(
         making: StoreHistoryCheck.Making? = nil,
         holding: Set<Int> = []
@@ -114,8 +106,8 @@ struct SelectedLineStoreWatchTests {
         )
     }
 
-    /// Another context's save, made as the mirroring import makes its own:
-    /// off the main actor, under the import's author.
+    /// Saves as the mirroring import does: off the main actor, under its
+    /// author.
     @concurrent
     nonisolated static func saveElsewhere(
         _ hikeID: UUID,
@@ -137,9 +129,8 @@ struct SelectedLineStoreWatchTests {
         try Fixture.hike(hikeID, in: ModelContext(container)).route
     }
 
-    /// Waits until a check has landed after the `checks` that had landed
-    /// before, with nothing queued behind it, and for any look it started —
-    /// `stage.checked` for the first after the stage's own.
+    /// Waits until a check has landed after the first `checks`, with nothing
+    /// queued behind it, and for any look it started.
     private func settle(_ stage: Stage, after checks: Int) async {
         await settleDelegateHop(until: "the watch has checked the store") {
             stage.watch.completedChecks > checks && stage.watch.isSettled
@@ -163,12 +154,9 @@ struct SelectedLineStoreWatchTests {
         #expect(stage.fetches.ranOnMainThread == [false, false], "the selection's read, then the refresh's")
     }
 
-    /// The line it already had is written back with a rename, as an import
-    /// of a row renamed on another device may write it, and never alone: an
-    /// unchanged line saved on its own was not always written. In 15 of 80
-    /// such saves on iOS 27, and 11 of 80 on 18.6, the store recorded no
-    /// transaction, so nothing was there to look at, and a look counted here
-    /// would have been a coin toss.
+    /// The line is written back with a rename and never alone: in 15 of 80
+    /// saves of an unchanged line on iOS 27, and 11 of 80 on 18.6, the store
+    /// recorded no transaction, so there was nothing to look at.
     @Test("a rename saved elsewhere is looked at, and hands out nothing", arguments: [false, true])
     func aRenameHandsOutNothing(writingTheLineBack: Bool) async throws {
         let stage = try await stage()
@@ -220,25 +208,23 @@ struct SelectedLineStoreWatchTests {
         let hikesStore = try #require(stage.hike.persistentModelID.storeIdentifier)
         let hikesHandled = stage.watch.handledChanges(of: hikesStore)
 
-        // A device-local field: its row lives in the unmirrored store, which
-        // this save creates.
+        // A device-local field: this save creates its row, and with it the
+        // unmirrored store.
         stage.hike.autoSavedTileKeys = ["osm/1/0/0"]
         try stage.container.mainContext.save()
         let localStore = try #require(stage.hike.localState?.persistentModelID.storeIdentifier)
         #expect(localStore != hikesStore, "precondition: two stores")
         await settleDelegateHop(until: "the local store's change is delivered") { changes.posted(localStore) }
-        // The watch's own word that it is done with each of them, dropped or
-        // delivered: another observer of the same post can hear it first,
-        // while the watch's observer is still to run on the posting thread.
-        // The local store is written for the first time here, so every change
-        // of it the watch has handled is one the log heard.
+        // The watch's own word that it is done with each change. Another
+        // observer can hear the same post while the watch's is still to run on
+        // the posting thread. This store is written for the first time here,
+        // so the log heard every change of it that the watch handled.
         await settleDelegateHop(until: "the watch has handled the local store's change") {
             stage.watch.handledChanges(of: localStore) >= changes.postCount(localStore)
         }
         #expect(stage.watch.isSettled && stage.watch.completedChecks == stage.checked, "no check of its own")
         #expect(stage.watch.deliveredChanges == 0, "dropped on the thread that posted it")
 
-        // And the followed hike's own store, once it is not followed.
         stage.watch.stopFollowing()
         try await Self.saveElsewhere(stage.hike.id, in: stage.container) { $0.replaceRoute(with: moved) }
         await settleDelegateHop(until: "the hike store's change is delivered") { changes.posted(hikesStore) }
@@ -302,10 +288,10 @@ struct SelectedLineStoreWatchTests {
         await settle(stage, after: stage.checked + 1)
 
         // Measured on iOS 18.6 and 27: that save writes its snapshot's line
-        // back, so the store ends on the original, and nothing new reaches the
-        // reader. Should a later SwiftData keep the received line instead, it
-        // reaches the reader. Either way the reader and the hike hold what the
-        // store holds.
+        // back, so the store ends on the original and nothing new reaches the
+        // reader. Should a later SwiftData keep the received line, it reaches
+        // the reader. Either way the reader and the hike hold what the store
+        // holds.
         let stored = try await Self.storedLine(of: stage.hike.id, in: stage.container)
         #expect(stage.looks.count == 1)
         #expect(stage.hike.route == stored)
@@ -313,8 +299,6 @@ struct SelectedLineStoreWatchTests {
         #expect(stage.reader.heard == (stored == Self.original ? 0 : 1))
     }
 
-    /// A check with no token reads only what the import wrote, so the save is
-    /// looked at only once an import has given the watch a token.
     @Test(
         "a line written through the main context is drawn once, and looked at once a token is held",
         arguments: [false, true]
@@ -335,7 +319,7 @@ struct SelectedLineStoreWatchTests {
         await settle(stage, after: checks)
 
         // The main context writes under no author, so only a check that holds
-        // a token reads its save.
+        // a token, which an import gives it, reads its save.
         #expect(stage.looks.count == looks + (afterAnImport ? 1 : 0))
         #expect(stage.reader.heard == 1, "heard once, from the write itself")
         #expect(await stage.reader.line == moved)
@@ -357,8 +341,8 @@ struct SelectedLineStoreWatchTests {
         #expect(await stage.reader.line == heights)
     }
 
-    /// The second line is saved once the look at the first has read its row,
-    /// and that look is let land first, so the two looks are out at once.
+    /// The first look has read its row before the second line is saved, and is
+    /// let land first, so both are out at once.
     @Test("a line saved while the one before is still being looked at is the line the reader ends with")
     func aLineSavedDuringALookEndsOnIt() async throws {
         let stage = try await stage(holding: [2, 3])
@@ -380,9 +364,8 @@ struct SelectedLineStoreWatchTests {
         #expect(await stage.reader.line == heights)
     }
 
-    /// Selected again, a hike's readers are handed the read they had, which a
-    /// line saved elsewhere meanwhile has not replaced: it moves no revision,
-    /// and its save was dropped where it was posted while nothing was followed.
+    /// A line saved while nothing is followed moves no revision and its post
+    /// is dropped, so the read the readers get back is the old one.
     @Test("a line saved elsewhere while the hike was let go reaches the reader once it is followed again")
     func aLineSavedWhileLetGoIsLookedAtOnReturn() async throws {
         let stage = try await stage()
@@ -399,9 +382,9 @@ struct SelectedLineStoreWatchTests {
     }
 }
 
-/// The selected line's fetches, and whether each ran on the main thread.
-/// The calls it was told to hold, counting from one, read their row and then
-/// wait for the test to open them, so a read lands when the test says.
+/// The selected line's fetches, and whether each ran on the main thread. A
+/// held call, counting from one, reads its row and then waits for the test to
+/// open it.
 nonisolated private final class StoreWatchFetchLog: Sendable {
     private let threads = Mutex<[Bool]>([])
     private let holds = Mutex(0)
@@ -413,7 +396,6 @@ nonisolated private final class StoreWatchFetchLog: Sendable {
 
     var count: Int { threads.withLock { $0.count } }
     var ranOnMainThread: [Bool] { threads.withLock { $0 } }
-    /// How many held calls have read their row.
     var held: Int { holds.withLock { $0 } }
 
     func fetch(_ context: ModelContext, _ id: PersistentIdentifier) throws -> Hike? {
@@ -433,9 +415,8 @@ nonisolated private final class StoreWatchFetchLog: Sendable {
     func open(_ call: Int) { gates[call]?.signal() }
 }
 
-/// A reader of the selected line, reading it as the app's four do: the
-/// watch armed first, then the line asked for, and both again whenever
-/// the watch hears of a new line.
+/// Reads as the app's readers do: the watch armed first, then the line, and
+/// both again whenever the watch hears of a new line.
 private final class StoreWatchReader {
     private let lines: SelectedLine
     private let hike: Hike
@@ -465,9 +446,9 @@ private final class StoreWatchReader {
     }
 }
 
-/// Every remote change posted while a test runs, by store, so a test can
-/// wait for the one it caused to have been delivered. Shared by the suites
-/// that follow a hike in the store.
+/// Every remote change posted while a test runs, by store, so a test can wait
+/// for the one it caused. Other suites that follow a hike in the store use it
+/// too.
 final class RemoteChangeLog {
     nonisolated private final class Stores: Sendable {
         private let ids = Mutex<[String]>([])
@@ -500,13 +481,12 @@ final class RemoteChangeLog {
 
     func posted(_ store: String) -> Bool { stores.contains(store) }
 
-    /// How many remote changes of `store` were posted since ``start()``.
     func postCount(_ store: String) -> Int { stores.count(store) }
 
-    /// Saves `context`, and waits until the remote change that save posts
-    /// for `hike`'s store has been delivered. The store posts a main
-    /// context's change off the main thread after the save returns, so
-    /// without this it can reach a watch armed a moment later.
+    /// Saves `context` and waits until the change that posts for `hike`'s
+    /// store has been delivered. The store posts it off the main thread after
+    /// the save returns, so it could otherwise reach a watch armed a moment
+    /// later.
     static func save(_ context: ModelContext, settling hike: Hike) async throws {
         let log = RemoteChangeLog()
         log.start()
@@ -517,7 +497,6 @@ final class RemoteChangeLog {
     }
 }
 
-/// How many times the watch had the line looked at.
 private final class LookCount {
     private(set) var count = 0
 

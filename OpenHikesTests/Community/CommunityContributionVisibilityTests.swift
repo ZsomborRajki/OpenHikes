@@ -2,34 +2,19 @@
 //  CommunityContributionVisibilityTests.swift
 //  OpenHikesTests
 //
-//  What a trail's screen may still draw after the hiker has hidden something
-//  from the gallery open over it.
+//  What a trail's screen may still draw once a contributor was blocked, or a
+//  set taken down, in the gallery open over it.
 //
-//  ## Why this cannot be left to the request
+//  The request leaves blocked authors out before the download, and both
+//  decisions are made after it. Closing the gallery fetches nothing again
+//  (``CommunityHikeView/load()``), so without a filter on the draw their
+//  pictures would stay in the strip behind it, and Guideline 1.2 wants a block
+//  that works.
 //
-//  ``CommunityTransporting/contributedPhotos(for:excluding:downloadingInto:)``
-//  takes the blocked set and applies it before the download, which is where it
-//  has to go: downloading a stranger's photographs *is* the cost. What that
-//  cannot cover is a decision made after the request finished — and both
-//  decisions this feature offers are made exactly there, in
-//  ``CommunityPhotoActions``, one screen further in.
-//
-//  Closing that gallery uncovers the trail and does not fetch it again.
-//  ``CommunityHikeView/load()`` returns at once for a loaded phase,
-//  deliberately, so re-entering the trail redraws the answer from before the
-//  block. Without a filter on the draw, blocking a contributor closed the
-//  gallery and left their pictures in the strip behind it, one tap from
-//  reopening on them — which is the half of Guideline 1.2 that has to work
-//  rather than merely be offered.
-//
-//  ## Why it is the whole detail and not the strip
-//
-//  Because the indexes are shared. ``CommunityHikeDetail/galleryPhotos`` and
-//  ``CommunityHikeDetail/previewPhotos`` number the same pictures the same
-//  way — see `CommunityContributedGalleryTests` — so a filter applied to one
-//  and not the other would leave a map pin opening the page next to the one it
-//  is about. These assert the numbers close up behind a removed set rather
-//  than leaving a hole where it was.
+//  The whole detail is filtered and not the strip, because
+//  ``CommunityHikeDetail/galleryPhotos`` and
+//  ``CommunityHikeDetail/previewPhotos`` number the same pictures the same way.
+//  Filtered in one alone, a map pin would open the page next to its own.
 //
 
 import CoreLocation
@@ -84,9 +69,6 @@ struct CommunityContributionVisibilityTests {
         )
     }
 
-    /// The ordinary case, and the one almost every hiker is in: nothing
-    /// blocked, nobody a reviewer, and a detail that must come back untouched
-    /// rather than rebuilt.
     @Test("a hiker who has hidden nothing sees every set")
     func nothingHiddenChangesNothing() {
         let detail = Self.detail(own: 1, [
@@ -100,8 +82,7 @@ struct CommunityContributionVisibilityTests {
         #expect(visible.galleryPhotos == detail.galleryPhotos)
     }
 
-    /// Blocking is keyed on the contributor, so it takes every set that person
-    /// put on this trail rather than the one that was on screen.
+    /// By the contributor, and not by the set that was on screen.
     @Test("blocking a contributor takes all of their sets off the trail")
     func blockingTakesEverySetFromThatContributor() {
         let detail = Self.detail(own: 0, [
@@ -115,8 +96,6 @@ struct CommunityContributionVisibilityTests {
         #expect(visible.contributions.map(\.id) == ["c2"])
     }
 
-    /// A takedown is about one contribution and not about its author, who may
-    /// have perfectly good photographs on the same trail.
     @Test("a takedown removes that set and leaves the contributor's others")
     func takingOneDownLeavesTheRest() {
         let detail = Self.detail(own: 0, [
@@ -129,10 +108,6 @@ struct CommunityContributionVisibilityTests {
         #expect(visible.contributions.map(\.id) == ["c2"])
     }
 
-    /// The reason this is a whole detail and not a filtered array. A set
-    /// removed from the middle must close the gap: the strip pages by position
-    /// and the map's pins carry the same numbers, so a hole would leave a pin
-    /// opening its neighbour.
     @Test("the gallery and the pins renumber together once a set is hidden")
     func indexesCloseUpBehindAHiddenSet() {
         let detail = Self.detail(own: 1, [
@@ -146,14 +121,13 @@ struct CommunityContributionVisibilityTests {
         #expect(visible.galleryPhotos.map(\.fileURL) == [
             Self.url("own-0"), Self.url("c2-0"), Self.url("c2-1"),
         ])
-        // The map draws from the other list, and the two are one answer.
+        // The map draws from the other list.
         #expect(visible.previewPhotos.map(\.index) == visible.galleryPhotos.map(\.index))
     }
 
-    /// A block is about somebody else's contribution and a takedown is about
-    /// one record. Neither is a statement about the hike's own author, whose
-    /// photographs are the four fields a reviewer edits — see
-    /// `CommunityContributedGalleryTests` for why those must stay reachable.
+    /// A reviewer rewrites the record from these arrays
+    /// (`CommunityContributedGalleryTests`), and neither decision is about the
+    /// hike's own author.
     @Test("the hike author's own photographs are never touched")
     func theSubmissionsOwnPhotographsSurvive() {
         let detail = Self.detail(own: 2, [Self.contribution(id: "c1", authorID: "author-1")])

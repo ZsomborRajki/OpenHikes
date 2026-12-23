@@ -51,8 +51,8 @@ extension CommunityHikeView {
                 return
             }
             guard !Task.isCancelled, !photos.isEmpty else { return }
-            // The detail on screen now: a retry replaces `phase`, and the
-            // contributions may have landed on it.
+            // The detail on screen *now*: the contributions and the heights may
+            // have landed on it.
             guard case .loaded(var detail) = session.phase else { return }
             // The source has usually reported every one of them already. One
             // that reports nothing lands them all here.

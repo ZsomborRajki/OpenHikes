@@ -2,19 +2,9 @@
 //  MapCoordinatorTests+RouteTap.swift
 //  OpenHikesTests
 //
-//  A thumb on a line, and which line it was.
-//
-//  `MapCoordinatorTests+CommunityRoutes.swift` pins what a shared hike's line
-//  is and how it is drawn; `RouteHitTestTests` pins the geometry with no map in
-//  the room. These are the part in between: the one recognizer that answers
-//  for both kinds of line, what it refuses to answer for, and the order it
-//  asks in when a thumb is near both.
-//
-//  That order is the behaviour worth a test rather than a comment. The hiker's
-//  own route is drawn on top, at full strength, in a colour they chose — so
-//  where it crosses somebody else's, theirs is the line under the thumb, and a
-//  tap that opened a stranger's preview instead would be answering a question
-//  nobody asked.
+//  The one recognizer that answers for the hiker's line and the shared hikes':
+//  what it refuses to answer for, and that the hiker's own line, drawn on top,
+//  wins where both are under the thumb. `RouteHitTestTests` has the geometry.
 //
 
 import CoreLocation
@@ -26,17 +16,16 @@ import SwiftUI
 import Testing
 
 extension MapCoordinatorTests {
-    /// `Fixture.ridgeRoute` is a straight line due north near Cupertino; these
-    /// are the numbers needed to point a camera at the middle of it and to lay
-    /// a shared hike's line over the same ground.
+    /// Numbers that frame `Fixture.ridgeRoute`, a straight line due north near
+    /// Cupertino, and lay a shared hike's line over it.
     private enum Ridge {
         static let latitude: Double = 37.3350
         static let longitude: Double = -122.0300
-        /// Wide enough that the whole of the route is on screen at the map
-        /// size `makeMap` gives, so a screen point means something.
+        /// Wide enough for the whole route to be on screen at `makeMap`'s
+        /// size.
         static let span: Double = 0.05
-        /// Far enough east to be well outside a fingertip of the line at that
-        /// span, and still on screen.
+        /// Well outside a fingertip of the line at that span, and still on
+        /// screen.
         static let wellAwayLongitude: Double = -122.0200
     }
 
@@ -47,11 +36,9 @@ extension MapCoordinatorTests {
         )
     }
 
-    /// The map with the hiker's own route drawn on it, looking at the route.
-    ///
-    /// The camera is set by hand rather than left to the fit `update` asks
-    /// for: that one is animated, and a test that read a screen point before
-    /// it landed would be measuring the camera's journey.
+    /// The map looking at the hiker's route. The camera is set by hand,
+    /// because the fit `update` asks for is animated and a screen point read
+    /// before it lands would be wrong.
     private func mapShowingTheRidge(
         _ coordinator: MapView.Coordinator,
         community: CommunityBrowser = CommunityBrowser(transport: nil, blockList: .scratch())
@@ -72,8 +59,7 @@ extension MapCoordinatorTests {
 
     // MARK: - The recognizer
 
-    /// MapKit hit-tests annotations and never overlays, so without the
-    /// recognizer every line here would be scenery.
+    /// MapKit hit-tests annotations and never overlays.
     @Test("building the map installs the tap recognizer once")
     func theTapRecognizerIsInstalledOnce() {
         #if os(iOS)
@@ -86,17 +72,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The recognizer observes and never consumes, and both defaults are
-    /// against that.
-    ///
-    /// `cancelsTouchesInView` is true by default and fires whenever the
-    /// recognizer *recognizes* a tap — which is every tap on the map, hit or
-    /// miss — so the touch under it is cancelled in whatever view it landed
-    /// on. That took photo-pin callouts out of service until
-    /// `PhotoUITests.testOpensTheGalleryFromAPhotoPinOnTheMap` said so, and
-    /// nothing in this bundle would have noticed: the behaviour is invisible
-    /// from the coordinator's side and belongs to a feature this file is not
-    /// about. Hence a flag assertion, which is the cheap half of that lesson.
+    /// `cancelsTouchesInView` is true by default, and would cancel the touch in
+    /// the view under every tap, hit or miss, a photo pin's callout included.
+    /// Only `PhotoUITests.testOpensTheGalleryFromAPhotoPinOnTheMap` notices too.
     @Test("the tap recognizer never consumes a touch")
     func theTapRecognizerObservesOnly() throws {
         #if os(iOS)
@@ -110,13 +88,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A press that dropped a pin is not also the tap that closes its card.
-    ///
-    /// Every recognizer on the map may recognize alongside the others, so
-    /// without this a finger held long enough to drop a pin was a tap as well
-    /// once it lifted, and the card the press opened closed half a second
-    /// later — seen in a UI test's screen recording, and invisible from here
-    /// except as this one answer.
+    /// Every recognizer on the map may recognize alongside the others, so a
+    /// press long enough to drop a pin would also be a tap once the finger
+    /// lifted, and would close the card it had opened.
     @Test("the tap waits for the press that drops a pin")
     func theTapWaitsForThePinDrop() throws {
         #if os(iOS)
@@ -127,16 +101,13 @@ extension MapCoordinatorTests {
         let tap = try #require(coordinator.routeTapRecognizer)
         let press = try #require(map.gestureRecognizers?.first { $0 is TrailDraftPinDropRecognizer })
         #expect(coordinator.gestureRecognizer(tap, shouldRequireFailureOf: press))
-        // Only the tap waits. The press waiting on the tap as well would be a
-        // pair that can never begin.
+        // Only the tap waits. If the press waited too, neither could begin.
         #expect(!coordinator.gestureRecognizer(press, shouldRequireFailureOf: tap))
         #endif
     }
 
     // MARK: - The hiker's own line
 
-    /// The gesture this file exists for: a thumb on the route drawn for the
-    /// selected hike is a way back into that hike's screen.
     @Test("a tap on the drawn route finds it")
     func aTapOnTheDrawnRouteFindsIt() {
         #if os(iOS)
@@ -148,7 +119,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// And the other half: a tap on the map is still a tap on the map.
     @Test("a tap away from the drawn route finds nothing")
     func aTapAwayFromTheDrawnRouteFindsNothing() {
         #if os(iOS)
@@ -164,9 +134,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Nothing drawn is nothing to find. The guard is also what keeps a tap on
-    /// an empty map from converting a bounding rectangle that describes no
-    /// line.
     @Test("a tap finds nothing when no route is drawn")
     func aTapFindsNothingWithoutARoute() {
         #if os(iOS)
@@ -179,9 +146,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Deselecting is what takes the line off the map, and the one a tap is
-    /// measured against has to go with it — otherwise the hike stays tappable
-    /// along a line nobody can see.
+    /// The line a tap is measured against has to go with the drawn one, or the
+    /// hike stays tappable along a line nobody can see.
     @Test("a deselected route stops being tappable")
     func aDeselectedRouteIsNotTappable() {
         #if os(iOS)
@@ -200,9 +166,6 @@ extension MapCoordinatorTests {
 
     // MARK: - When both are under the thumb
 
-    /// The order this file's header argues for, on the one tap that can tell
-    /// the difference: a shared hike drawn along the same ground as the
-    /// hiker's own route, with a thumb on both.
     @Test("the hiker's own line wins over a shared one under the same thumb")
     func theDrawnRouteWinsOverASharedLine() async {
         #if os(iOS)
@@ -224,9 +187,7 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// And with nothing of the hiker's own drawn there, the same thumb reaches
-    /// the shared line — which is what makes the case above a decision rather
-    /// than the community hit-test simply being broken.
+    /// Or the case above would pass with the shared line out of reach.
     @Test("a shared line is still reachable where no route of the hiker's is drawn")
     func aSharedLineIsReachableWithoutADrawnRoute() async {
         #if os(iOS)
@@ -250,9 +211,8 @@ extension MapCoordinatorTests {
 
     // MARK: - What the map's own controls keep
 
-    /// A recognizer on the map view sees a touch whatever the view under it
-    /// does with it, so a tap on the "my location" button would otherwise open
-    /// a hike *as well as* recentring the map.
+    /// A recognizer on the map sees a touch whatever the view under it does
+    /// with it.
     @Test("a tap on a map control is not a tap on a line")
     func aTapOnAControlIsNotATapOnALine() throws {
         #if os(iOS)
@@ -260,8 +220,8 @@ extension MapCoordinatorTests {
         let map = mapShowingTheRidge(coordinator)
         defer { detach(map) }
 
-        // Put the tracking button squarely on the line, which is the case a
-        // hit-test has to resolve and a distance cannot.
+        // Squarely on the line, which a hit-test can resolve and a distance
+        // cannot.
         let button = try #require(coordinator.trackingButton)
         let onTheLine = pointOnTheRidge(in: map)
         #expect(
@@ -280,15 +240,12 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A first-run tip's card sits over the lines like the button above, and
-    /// none of what a tap on it lands on is a `UIControl`: TipKit draws the
-    /// words and the ✕ in SwiftUI. So a thumb closing the tip would have
-    /// opened the hike drawn under it as well.
+    /// Nothing a tap on a tip's card lands on is a `UIControl`, because TipKit
+    /// draws in SwiftUI.
     ///
-    /// The card is a stand-in held where the map holds its card. The real one
-    /// is TipKit's view inside ``MapTipCardView``, and a suite never reaches
-    /// TipKit's store — see ``TipLaunch``. The view inside it is where TipKit
-    /// draws, so the claim has to be found on the way up from it.
+    /// The card is a stand-in held where the map holds the real one, since a
+    /// suite never reaches TipKit's store (``TipLaunch``). Its inner view is
+    /// where TipKit draws, so the claim has to be found on the way up from it.
     @Test("a tap on a first-run tip's card is not a tap on a line")
     func aTapOnATipCardIsNotATapOnALine() {
         #if os(iOS)
@@ -301,7 +258,6 @@ extension MapCoordinatorTests {
             "the line is where the card is about to be"
         )
 
-        // As wide as the map, as the pill's cards are, and across the line.
         let card = UIView(
             frame: CGRect(
                 x: 0,
@@ -318,14 +274,11 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Half a minimum tap target, which is the size the button is given here
-    /// so that it covers the point being tapped.
+    /// Half a minimum tap target, so that the button covers the point tapped.
     private static let buttonRadius: CGFloat = 22
     /// About a tip card's height with a two-line message.
     private static let tipCardHeight: CGFloat = 90
 
-    /// A browser holding one published hike whose line runs along the ridge,
-    /// without anything having to happen on a network.
     private static func browserWithRidgeLine() async -> CommunityBrowser {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([

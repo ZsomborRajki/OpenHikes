@@ -3,22 +3,12 @@
 //  OpenHikesTests
 //
 //  The place pills' half of *Search this area*: the trail maker's, and the one
-//  *Places Around Trail* and *Places Nearby* share.
-//
-//  Both used to be handed the map's whole region, and the finder asked
-//  Overpass about the square around it — as wide as the screen is tall, under
-//  the sheet and past both sides of the screen. What is pinned here is what
-//  the *Community* tab's pill already gets — see
-//  `MapCoordinatorTests+AreaSearchRegion.swift`: a settle hands the finders
-//  the map above the sheet's middle detent, rectangle and all; a tap hands
-//  them the map above the sheet where it is; and a tap whose lowered sheet
-//  shows more than the places' ceiling allows asks about the map that enabled
-//  the pill, rather than dimming it and asking nothing.
+//  *Places Around Trail* and *Places Nearby* share. The *Community* tab's is
+//  in `MapCoordinatorTests+AreaSearchRegion.swift`.
 //
 //  The places' ceiling is a quarter of the community's, so the zoom that
 //  straddles it here is one the community would search either way. A tap held
-//  to the community's ceiling would hand the finder a map it refuses, which
-//  is the case the ceiling tests exist to catch.
+//  to the community's ceiling would hand the finder a map it refuses.
 //
 
 import CoreLocation

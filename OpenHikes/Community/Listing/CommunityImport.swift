@@ -50,7 +50,6 @@ nonisolated enum CommunityImport {
     /// - Parameter alreadyImported: Handed in because nothing makes a
     ///   `ModelContext` throw on demand, and without it no test could reach the
     ///   refusal below.
-    /// - Parameter save: The commit, as in ``HikeImport``.
     @MainActor
     static func importHike(
         _ detail: CommunityHikeDetail,
@@ -297,8 +296,6 @@ nonisolated enum CommunityImport {
         return photos
     }
 
-    /// Reads a downloaded file off the main actor. `@concurrent`, because a
-    /// bare `nonisolated async` function runs on its caller's executor.
     @concurrent
     private static func readFile(at url: URL) async -> Data? {
         try? Data(contentsOf: url, options: .mappedIfSafe)

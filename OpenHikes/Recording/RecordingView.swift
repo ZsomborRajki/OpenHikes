@@ -21,7 +21,7 @@ struct RecordingView: View {
     var photoCapture: PhotoCaptureController?
     /// Draws the photos already taken on this walk as pins on the live track.
     var photoPins: PhotoMapPinController?
-    /// Pushes the gallery when one of those pins is tapped. Carries the draft
+    /// Opens the gallery when one of those pins is tapped. Carries the draft
     /// with it, because the recorder's hike is this screen's to know.
     var onOpenPhoto: (Hike, HikePhoto) -> Void = { _, _ in /* no-op default */ }
     /// Draws the places added on this walk.

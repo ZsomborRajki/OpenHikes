@@ -42,7 +42,7 @@ public enum WatchFixPolicy {
         // A reordered pair, from two deliveries racing.
         guard interval > 0 else { return false }
         if interval >= maximumInterval { return true }
-        let displacement = WatchGeodesy.distanceMeters(
+        let displacement = Geodesy.distanceMeters(
             fromLatitude: previous.latitude,
             longitude: previous.longitude,
             toLatitude: latitude,
@@ -113,7 +113,7 @@ public struct WatchWalkAccumulator: Sendable, Equatable {
         // unwritable.
         let height = elevationMeters.flatMap { $0.isFinite ? $0 : nil }
         if let previous = fixes.last, !resumes {
-            distanceMeters += WatchGeodesy.distanceMeters(
+            distanceMeters += Geodesy.distanceMeters(
                 fromLatitude: previous.latitude,
                 longitude: previous.longitude,
                 toLatitude: latitude,

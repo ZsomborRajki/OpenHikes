@@ -35,7 +35,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Apple Maps keeps its own map, now with the same 3D terrain.
     @Test("Apple Maps is drawn as MapKit's standard map with realistic elevation")
     func appleMapsConfiguresTheStandardMap() throws {
         let coordinator = MapView.Coordinator()

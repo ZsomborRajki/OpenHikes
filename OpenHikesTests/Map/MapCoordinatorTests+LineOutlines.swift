@@ -174,8 +174,6 @@ extension MapCoordinatorTests {
         }
     }
 
-    /// The trail being drawn, with its colour: the accent already followed
-    /// the map, and its outline now does too.
     @Test("a leg of the trail being drawn takes the new outline when the map turns over")
     func trailDraftOutlineFollowsAMapThatTurnsOver() async throws {
         let coordinator = MapView.Coordinator()

@@ -2,12 +2,10 @@
 //  SelectedLineTests+Deletion.swift
 //  OpenHikesTests
 //
-//  A hike deleted here while something still reads its line: *Delete Hike*
-//  on the hike's own screen, which holds the hike for the pass the pop draws,
-//  with a refresh the store watch asked for before the deletion and started
-//  after it. Its read took the path for a hike with no context, which read
-//  the line off the detached row, and that trapped (#1687 review). See
-//  ``Hike/hasLeftItsStore``.
+//  A hike deleted here while something still reads its line: the hike's own
+//  screen holds it for the pass the pop draws, with a refresh asked for before
+//  the deletion and started after it. Read off the detached row, the line
+//  traps: see ``Hike/hasLeftItsStore``.
 //
 
 import Foundation

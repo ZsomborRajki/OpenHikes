@@ -54,7 +54,7 @@ final class WalkShareEditorModel {
     @ObservationIgnored private var pictureGeneration = 0
     /// The shape the map on its way is drawn for, while one is.
     @ObservationIgnored private var pendingMapFormat: WalkShareFormat?
-    /// See ``openOnFirstPicture(_:load:)``. Readable so a suite can wait on it.
+    /// See ``openOnFirstPicture(_:load:)``.
     @ObservationIgnored private(set) var opening: Task<Void, Never>?
 
     /// - Parameter mapRenderer: `nil` for a launch that asks for no map, and

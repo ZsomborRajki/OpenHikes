@@ -106,7 +106,6 @@ final class TrailWalkSession {
     /// needed threw: see ``settleOwedLaunchRestore()``.
     @ObservationIgnored var owesLaunchRestore = false
 
-    /// - Parameter save: the seam a test refuses a commit through.
     init(
         context: ModelContext,
         tracker: BackgroundTrailTracker? = nil,
@@ -220,13 +219,16 @@ final class TrailWalkSession {
 
     /// How far an accepted fix fell from the route, whether or not it matched:
     /// being *back* on the line is what re-arms the reminder. Forwarded only
-    /// while following.
+    /// while following. A fix can arrive minutes late, and one taken before a
+    /// Resume counts from the Resume, or the rest would be time off the trail.
     func recordRouteDistance(hikeID: UUID, offRouteMeters: Double?, at date: Date) {
         guard let record, record.hikeID == hikeID, record.phase == .following else { return }
         reminders?.walkObserved(
             offRouteMeters: offRouteMeters,
             trailTitle: walkedHikeTitle,
-            at: date
+            // No later than now: a clock set back leaves the Resume in the
+            // future, and every fix would count from the same moment.
+            at: min(max(date, record.phaseChangedAt), clock())
         )
     }
 

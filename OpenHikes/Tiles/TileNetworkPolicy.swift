@@ -5,8 +5,8 @@
 //  Whether a tile may use the network, by whether anyone is waiting for it.
 //  AGENTS.md has the table, under *Energy policies in force*. A tile the map is
 //  drawing is refused only offline and in Low Data Mode, where the user has
-//  said so for that network. One fetched ahead of need is refused on cellular,
-//  in Low Power Mode and under thermal pressure too.
+//  said so for that network. What is fetched ahead of need is refused on
+//  cellular, in Low Power Mode and under thermal pressure too.
 //
 //  There is no setting: the hiker would have to choose the right answer before
 //  the walk.
@@ -18,7 +18,8 @@ nonisolated enum TileFetchPurpose: String, Sendable {
     /// The map is trying to draw this tile now, and refusing shows a blank
     /// square.
     case interactive = "interactive"
-    /// A download, or anything else fetching a tile ahead of need.
+    /// Ahead of need: an area of *Offline Maps*, or the trail-graph regions
+    /// around a recording's own.
     case speculative = "speculative"
 }
 

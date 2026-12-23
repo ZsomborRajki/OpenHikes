@@ -2,19 +2,13 @@
 //  RouteChevronFieldTests.swift
 //  OpenHikesTests
 //
-//  The rule that decides which direction chevrons survive where a route
-//  covers its own ground, asserted directly rather than counted in pixels.
-//
-//  Three things have to hold at once, and they pull against each other. A
-//  walk that comes home the way it went out must not draw two opposed
-//  chevrons on every metre of the shared stretch — the complaint this exists
-//  for. A route that merely *crosses* itself must keep both, because a
-//  crossing is worth reading. And an ordinary line, straight or bending, must
-//  come out exactly as it did before there was a rule at all: the fix is
-//  worthless if it thins the chevrons of every other hike to buy it.
+//  Which direction's chevrons survive where a route covers its own ground. A
+//  walk that comes home the way it went out must not draw two opposed chevrons
+//  on every meter of the shared stretch, a route that merely *crosses* itself
+//  must keep both, and any other line has to keep every chevron.
 //
 //  Distances here are plain numbers in a plane. The renderer's are map points
-//  at a zoom scale, which is the same plane with a scale on it.
+//  at a zoom scale, the same plane with a scale on it.
 //
 
 @testable import OpenHikes

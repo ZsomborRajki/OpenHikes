@@ -12,10 +12,14 @@ import OpenHikesShared
 import SwiftUI
 
 struct TrailListView: View {
+    // periphery:ignore - read only as `$tab`, handed to the row below.
+    @Binding var tab: WatchRootView.Tab
+
     @Environment(WatchModel.self) private var model
 
     var body: some View {
         List {
+            InterruptedHikeRow(tab: $tab)
             if model.library.hikes.isEmpty, model.library.sent.isEmpty {
                 emptyState
                 if model.queuedWalkCount > 0 { queuedFooter }
@@ -88,6 +92,36 @@ struct TrailListView: View {
             Image(systemName: "arrow.up.circle")
         }
         .foregroundStyle(.secondary)
+    }
+}
+
+/// The way to the question an interrupted hike is waiting on, and nothing when
+/// there is none. A view of its own, so that the list does not read the
+/// recorder's phase.
+private struct InterruptedHikeRow: View {
+    @Binding var tab: WatchRootView.Tab
+
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        if isAsked {
+            Button {
+                tab = .record
+            } label: {
+                Label("A hike was interrupted — see Record", systemImage: "exclamationmark.arrow.circlepath")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    /// Not while the phone records: the Record tab shows that recording, and
+    /// not the question.
+    private var isAsked: Bool {
+        switch model.recorder.phase {
+        case .interrupted, .unreadableJournal: !model.isPhoneRecording
+        case .idle, .preparing, .recording, .paused, .saving, .checkingJournal, .saved, .unsaved, .failed: false
+        }
     }
 }
 

@@ -6,11 +6,11 @@
 //  tiles ask, with what queued meanwhile sent together, the disk drawn while
 //  one is out, and the network asked again before each, so a request is not
 //  sent on an answer that has since changed — nor once a request has found
-//  that the squares are not the whole world.
+//  that the server lists no squares this build reads.
 //
-//  The database holds every request until the case lets it go, so nothing
-//  here waits on a duration — see *Deliberate test seams* in the repository
-//  instructions.
+//  The tile server's stand-in holds every request until the case lets it go,
+//  so nothing here waits on a duration — see *Deliberate test seams* in the
+//  repository instructions.
 //
 
 import Foundation
@@ -18,7 +18,7 @@ import Foundation
 import Synchronization
 import Testing
 
-/// A database that holds each request until the case lets that one go, and
+/// A tile server that holds each request until the case lets that one go, and
 /// counts how many were out at once.
 nonisolated private final class HeldRequests: TrailCellFetching, Sendable {
     private struct State {
@@ -64,7 +64,7 @@ nonisolated private final class HeldRequests: TrailCellFetching, Sendable {
         }
     }
 
-    /// No record of anything asked about: in a whole world, every square
+    /// No tile for anything asked about: out of a listed archive, every square
     /// comes back with no routes, which is all a case about requests needs.
     @concurrent
     func fetch(cellsNamed names: [String]) async -> TrailCellFetch {
@@ -92,8 +92,8 @@ extension HikingRouteSquaresTests {
     }
 
     /// A map panned over ground nobody has seen: each pan a tile of its own,
-    /// asking while the one before is still out. Every request held at once
-    /// is one more for CloudKit to keep open for its two minutes.
+    /// asking while the one before is still out. Every request out at once
+    /// can stay open for ``HikingRouteSquares/resourceTimeout``.
     @Test(
         "however many tiles ask, one request is out at a time, the disk is drawn meanwhile, and every square comes in",
         .timeLimit(.minutes(1))

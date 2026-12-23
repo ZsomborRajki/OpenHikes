@@ -2,16 +2,11 @@
 //  BackgroundDeliveryTests+Pauses.swift
 //  OpenHikesTests
 //
-//  The background live fix on a route a pause has split (#1350): the same
-//  read `WidgetFeedTests+Pauses.swift` pins for the foreground, on the feed
-//  that works with the phone in a pocket. That feed matches heading-first,
-//  so it is asked both ways: cold, with nothing to go on, and with a course
-//  and the distance the last fix matched at, which is the two-step search a
-//  sparse feed makes.
-//
-//  Split from ``BackgroundDeliveryTests`` as an extension, because one test
-//  type goes in a file and these share its relaunched tracker. The fixtures
-//  are ``StationaryResume``'s.
+//  The background live fix on a route a pause has split, as
+//  `WidgetFeedTests+Pauses.swift` has it for the foreground. This feed matches
+//  heading-first, so it is asked both ways: cold, and with a course and the
+//  distance the last fix matched at, which is the two-step search a sparse
+//  feed makes. The fixtures are ``StationaryResume``'s.
 //
 
 import CoreLocation

@@ -34,10 +34,6 @@ struct CommunityPublicationCheckTests {
 
     // MARK: The three states
 
-    /// The states are derived from two columns rather than stored as a third,
-    /// so the only thing worth asserting is that they are read in the right
-    /// order — and the interesting one is the last, where a listing outranks a
-    /// missing submission id rather than being contradicted by it.
     @Test("a hike is unshared, waiting, or published — and never anything else")
     func statesFollowTheTwoColumns() {
         #expect(
@@ -55,9 +51,8 @@ struct CommunityPublicationCheckTests {
         )
     }
 
-    /// The duplicate guard the share form draws. Both states that have already
-    /// sent something warn, because neither can be amended — a second share is
-    /// a second hike in the list either way.
+    /// A submission cannot be amended, so a second share is a second hike in
+    /// the list.
     @Test("sharing again would duplicate in both states that already sent one")
     func duplicateWarningCoversBothSentStates() {
         #expect(!CommunityPublicationState.notShared.wouldDuplicate)
@@ -82,9 +77,8 @@ struct CommunityPublicationCheckTests {
         #expect(transport.recording.publicationChecks == ["submission-1"])
     }
 
-    /// The ordinary state, and the one a hike spends most of its life in. It
-    /// must not be mistaken for a refusal: nothing here may write anything
-    /// that would let the screen say more than "waiting".
+    /// No listing is not a refusal, so nothing written here may let the screen
+    /// say more than *waiting*.
     @Test("no listing yet leaves the hike exactly as it was")
     func pendingSubmissionRecordsNothing() async throws {
         let context = try Fixture.modelContext()
@@ -104,8 +98,7 @@ struct CommunityPublicationCheckTests {
         )
     }
 
-    /// A hike nobody has shared is not a question worth a round trip, and this
-    /// runs on every detail screen that appears.
+    /// This runs on every detail screen that appears.
     @Test("an unshared hike costs no request")
     func unsharedHikeAsksNothing() async throws {
         let context = try Fixture.modelContext()
@@ -118,9 +111,8 @@ struct CommunityPublicationCheckTests {
         #expect(transport.recording.publicationChecks.isEmpty)
     }
 
-    /// Publication is one-way here — see `Hike.communityListingID`. A hike
-    /// already known live must not pay for a request on every appearance to
-    /// re-learn something that cannot change back.
+    /// Publication is one-way here (`Hike.communityListingID`), so the answer
+    /// is not paid for again on every appearance.
     @Test("a hike already known published is never asked about again")
     func publishedHikeIsNotRechecked() async throws {
         let context = try Fixture.modelContext()
@@ -135,9 +127,8 @@ struct CommunityPublicationCheckTests {
         #expect(transport.recording.publicationChecks.isEmpty)
     }
 
-    /// This runs because a screen appeared, not because anybody asked. An
-    /// offline phone opening a hike it shared last week has to go on showing
-    /// what it showed before, silently.
+    /// It runs because a screen appeared and nobody asked, so an offline phone
+    /// says nothing.
     @Test("a failed check changes nothing and raises nothing")
     func failedCheckIsSilent() async throws {
         let context = try Fixture.modelContext()
@@ -152,10 +143,8 @@ struct CommunityPublicationCheckTests {
         #expect(hike.communityListingID == nil)
     }
 
-    /// The listing is real whether or not the device managed to remember it,
-    /// so a refused commit costs a repeated check and nothing else — the same
-    /// reasoning `CommunityPublisher` applies to a refused commit after an
-    /// upload that landed.
+    /// The listing is real all the same, so a refused commit costs one more
+    /// check.
     @Test("a refused local commit still leaves the listing known in memory")
     func refusedCommitKeepsTheAnswer() async throws {
         let context = try Fixture.modelContext()
@@ -176,16 +165,10 @@ struct CommunityPublicationCheckTests {
 
     // MARK: A submission that changed underneath the check
 
-    /// The two columns are one answer about one submission, so an answer about
-    /// a submission the hike has moved on from is not an answer at all.
-    ///
-    /// A re-share landing inside the await replaces `communitySubmissionID`
-    /// and clears the listing beside it, both deliberately. Writing this
-    /// listing back would undo exactly that and leave the pair reading
-    /// new-submission/old-listing — *published* about a copy no reviewer has
-    /// seen, and, because the check skips a hike that already has a listing,
-    /// a new submission that is never asked about again. That is the state
-    /// #256 fixed, reached from the other side.
+    /// A re-share inside the await replaces the submission and clears the
+    /// listing beside it. The old answer written back would read *published* of
+    /// a copy no reviewer has seen, and the check skips a hike that has a
+    /// listing, so the new submission would never be asked about.
     @Test("a re-share during the check is not overwritten by its answer")
     func reshareDuringTheCheckKeepsItsOwnState() async throws {
         let context = try Fixture.modelContext()
@@ -200,9 +183,8 @@ struct CommunityPublicationCheckTests {
         await settleDelegateHop(until: "the check reaches the transport") {
             transport.recording.publicationChecks == ["submission-1"]
         }
-        // The re-share lands while the check is waiting, in the shape
-        // `CommunityPublisher.share` writes it: a new submission, and this
-        // device's memory of the old publication cleared alongside it.
+        // In the shape `CommunityPublisher.share` writes it: a new submission,
+        // and the old listing cleared beside it.
         hike.communitySubmissionID = "submission-2"
         hike.communityListingID = nil
         await gate.open()
@@ -218,9 +200,6 @@ struct CommunityPublicationCheckTests {
         )
     }
 
-    /// And the new submission is still a question, which is the half that
-    /// matters: the failure this guards against is silent precisely because
-    /// nothing asks again once a listing is recorded.
     @Test("the submission that replaced it is still asked about")
     func theReplacementSubmissionIsStillChecked() async throws {
         let context = try Fixture.modelContext()
@@ -250,7 +229,7 @@ struct CommunityPublicationCheckTests {
 
     // MARK: Asking again, because somebody asked
 
-    /// The published hike `refresh` will not ask about, asked about on purpose.
+    /// One `refresh` will not ask about.
     private static func publishedHike(in context: ModelContext) -> Hike {
         let hike = Fixture.hike(in: context)
         hike.communitySubmissionID = "submission-1"
@@ -275,9 +254,9 @@ struct CommunityPublicationCheckTests {
         #expect(hike.communitySubmissionID == "submission-1")
     }
 
-    /// The asymmetry this whole path rests on: the same `nil` that means
-    /// *nobody has looked yet* to ``CommunityPublicationCheck/refresh`` means
-    /// *it went away* here, because a listing was seen once already.
+    /// The `nil` that means *nobody has looked yet* to
+    /// ``CommunityPublicationCheck/refresh`` means *it went away* here, because
+    /// a listing was seen once.
     @Test("no listing, where one was seen before, reads as taken down")
     func missingListingReadsTakenDown() async throws {
         let context = try Fixture.modelContext()
@@ -310,9 +289,7 @@ struct CommunityPublicationCheckTests {
         #expect(transport.recording.publicationChecks.isEmpty)
     }
 
-    /// Where ``CommunityPublicationCheck/refresh`` swallows, this throws: it
-    /// ran because the hiker asked, and an unanswered question is an answer
-    /// they are owed rather than an interruption.
+    /// It ran because the hiker asked, so they are owed the failure.
     @Test("a failed ask throws, because this one was asked for")
     func failedAskThrows() async throws {
         let context = try Fixture.modelContext()
@@ -345,9 +322,8 @@ struct CommunityPublicationCheckTests {
         )
     }
 
-    /// The reason the submission id goes too. A hike keeping it is still a
-    /// retread of itself, so clearing only the listing would leave the hiker
-    /// exactly as stuck as the stale *published* did.
+    /// With its submission id a hike is still a retread candidate, so clearing
+    /// the listing alone would leave the hiker stuck.
     @Test("a forgotten hike stops blocking a re-record of the same walk")
     func forgottenHikeStopsBlockingARerecord() async throws {
         let context = try Fixture.modelContext()
@@ -374,8 +350,8 @@ struct CommunityPublicationCheckTests {
         #expect(!CommunityPublicationCheck.forgetPublication(hike))
     }
 
-    /// A refused commit is not the harmless kind it is in `refresh`: nothing
-    /// re-asks a hike with no submission id, so the caller has to be told.
+    /// Nothing asks again about a hike with no submission id, so the caller has
+    /// to be told.
     @Test("a refused commit reports the failure rather than swallowing it")
     func refusedForgetIsReported() throws {
         let context = try Fixture.modelContext()
@@ -389,11 +365,9 @@ struct CommunityPublicationCheckTests {
         #expect(!forgotten)
     }
 
-    /// What the report alone does not cover. The columns are cleared before
-    /// the save is attempted, so a refusal that left them cleared would show
-    /// the hike as *not shared* at once — and, since the context still holds
-    /// the clearing, make the refused reset durable with whatever unrelated
-    /// save came next.
+    /// The columns are cleared before the save is tried. Left cleared in the
+    /// context, they would make the refused reset durable with the next
+    /// unrelated save.
     @Test("a refused commit leaves the hike published, now and after the next save")
     func refusedForgetRestoresBothColumns() throws {
         let container = try Fixture.modelContainer()
@@ -418,9 +392,8 @@ struct CommunityPublicationCheckTests {
         #expect(reloaded.communityListingID == "listing-1")
     }
 
-    /// Why the restore is two assignments and not `rollback()`: the context
-    /// holds whatever else the hiker changed since the last save, and a
-    /// refused reset has no business discarding it.
+    /// Why the restore is two assignments and not `rollback()`, which would
+    /// discard whatever else the hiker changed since the last save.
     @Test("a refused commit puts back the two columns and discards nothing else")
     func refusedForgetKeepsOtherEdits() throws {
         let container = try Fixture.modelContainer()

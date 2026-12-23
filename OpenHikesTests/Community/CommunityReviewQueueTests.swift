@@ -7,16 +7,10 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-/// The reviewer's queue: when it asks, what it does with an answer, and what
-/// it does with a failure.
-///
-/// Its own suite because what is being pinned here is not a list — it is the
-/// two decisions that make the list safe to put in every hiker's app. The
-/// queue is asked for by *everybody*, and the server is what answers
-/// differently; so the things worth asserting are that an ordinary launch
-/// spends one request on it and draws nothing, and that a failure draws
-/// nothing either. A row would be a feature almost nobody has, reported as an
-/// error almost nobody could act on.
+/// When the reviewer's queue asks, and what it does with the answer. Every
+/// hiker's app asks and the server is what answers differently, so an ordinary
+/// launch spends one request on it, and a refusal and a failure both draw
+/// nothing.
 @MainActor
 @Suite("Community review queue")
 struct CommunityReviewQueueTests {
@@ -28,9 +22,7 @@ struct CommunityReviewQueueTests {
         authorID: "author-1"
     )
 
-    /// Waits on the effect rather than a duration, the way the browser suites
-    /// do. Not private, because `CommunityReviewQueueTests+Retry.swift` waits
-    /// the same way.
+    /// Not private: `CommunityReviewQueueTests+Retry.swift` waits the same way.
     func settle(
         _ queue: CommunityReviewQueue,
         sourceLocation: SourceLocation = #_sourceLocation
@@ -53,8 +45,6 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 1)
     }
 
-    /// The point of the once-a-launch rule: two segments a tap apart, and
-    /// almost every hiker's answer is the same empty list every time.
     @Test("leaving the tab and coming back does not ask again")
     func returningToTheTabDoesNotAskAgain() async {
         let transport = StubCommunityTransport()
@@ -70,16 +60,8 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 1, "one launch, one question")
     }
 
-    /// The section came back empty after a trip to *My Hikes* and stayed empty
-    /// until the app was relaunched, and this is the pair of rules that did
-    /// it: leaving emptied the list, and coming back declined to ask again
-    /// because the launch had already had its one question. Each was
-    /// defensible alone. Together they meant a reviewer got one look.
-    ///
-    /// The rows are what gave way. A queue is not an answer about an area of
-    /// the map — nothing that happens between the two segments can make it
-    /// wrong — so there is nothing to protect by throwing it away, and a whole
-    /// launch's worth of usefulness to lose.
+    /// The launch asks once, so rows dropped on the way out would stay gone
+    /// until the app was relaunched.
     @Test("leaving the tab and coming back still shows the queue")
     func leavingAndReturningKeepsTheRows() async {
         let transport = StubCommunityTransport()
@@ -99,10 +81,8 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 1, "and cost nothing to get back")
     }
 
-    /// The same disappearance in a narrower window: leave during the one
-    /// request of the launch and it is cancelled, so the launch has asked and
-    /// been told nothing. Coming back has to ask, or the queue is empty for
-    /// the rest of the launch for a reason nobody can see.
+    /// A request cancelled on the way out was told nothing, so it does not
+    /// count as the launch's one question.
     @Test("a request abandoned on the way out is asked again on the way back")
     func anAbandonedRequestIsAskedAgain() async {
         let transport = StubCommunityTransport()
@@ -113,14 +93,13 @@ struct CommunityReviewQueueTests {
 
         queue.startBrowsing()
         queue.stopBrowsing()
-        // The transport answers off the main actor, so the abandoned request
-        // is counted only once it gets there, which can be after the second
-        // one has settled the queue.
+        // Counted off the main actor, so it could otherwise land after the
+        // second request has settled the queue.
         await settleDelegateHop(until: "the abandoned request reached the transport") {
             transport.recording.queueRequests == 1
         }
-        // Open before the second selection, so the replacement request is not
-        // held behind the abandoned one.
+        // Opened before the second selection, so that its request is not held
+        // too.
         await gate.open()
         queue.startBrowsing()
         await settle(queue)
@@ -129,8 +108,7 @@ struct CommunityReviewQueueTests {
         #expect(queue.pending.count == 1)
     }
 
-    /// What every hiker who is not a reviewer gets: the server refuses the
-    /// read, and nothing is drawn or said.
+    /// What every hiker who is not a reviewer gets.
     @Test("a refused queue leaves nothing to draw and nobody a reviewer")
     func aRefusedQueueDrawsNothing() async {
         let transport = StubCommunityTransport()
@@ -145,9 +123,8 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 1)
     }
 
-    /// The case an empty ``pending`` cannot express on its own, and the reason
-    /// ``isReviewer`` is a separate answer: somebody who has cleared their
-    /// queue is still the person who may take a published hike down.
+    /// ``isReviewer`` is an answer of its own because of this: a reviewer with
+    /// nothing waiting may still take a published hike down.
     @Test("an empty queue that was allowed still means reviewer")
     func anAllowedEmptyQueueStillMeansReviewer() async {
         let transport = StubCommunityTransport()
@@ -161,9 +138,8 @@ struct CommunityReviewQueueTests {
         #expect(queue.isReviewer, "the read succeeded, which is the whole signal")
     }
 
-    /// A reviewer in a valley is still a reviewer. Dropping the answer on a
-    /// network failure would take the takedown action away for the rest of the
-    /// launch, for a reason that has nothing to do with permission.
+    /// A lost signal must not take the takedown action away for the rest of the
+    /// launch.
     @Test("a network failure does not revoke the reviewer answer")
     func aNetworkFailureDoesNotRevokeReviewer() async {
         let transport = StubCommunityTransport()
@@ -180,13 +156,8 @@ struct CommunityReviewQueueTests {
         #expect(queue.isReviewer, "unreachable is not a refusal")
     }
 
-    /// The one list in this feature that fails silently, and deliberately.
-    ///
-    /// A phone in a valley belonging to somebody who has never heard of review
-    /// must not get a *couldn't load the review queue* row. There is no state
-    /// to assert *except* the absence of one, which is exactly why this is
-    /// worth a test: silence here reads as an oversight to anybody who has not
-    /// read ``CommunityReviewQueue``'s header.
+    /// Deliberate, and not an oversight: most of the hikers whose app asks have
+    /// never heard of a review queue.
     @Test("a failed load says nothing and leaves the list empty")
     func aFailedLoadSaysNothing() async {
         let transport = StubCommunityTransport()
@@ -200,9 +171,6 @@ struct CommunityReviewQueueTests {
         #expect(!queue.isLoading)
     }
 
-    /// The one thing that asks again, whatever has been asked before — without
-    /// it a reviewer who published something would be looking at a launch-old
-    /// list until they quit the app.
     @Test("refreshing asks again")
     func refreshingAsksAgain() async {
         let transport = StubCommunityTransport()
@@ -217,9 +185,6 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 2)
     }
 
-    /// A launch with no transport is one that must not reach CloudKit at all —
-    /// a hosted suite, or UI automation that named no scenario. It must not
-    /// reach it for this either.
     @Test("no transport asks nothing")
     func noTransportAsksNothing() async {
         let queue = CommunityReviewQueue(transport: nil)
@@ -231,10 +196,6 @@ struct CommunityReviewQueueTests {
         #expect(queue.issuedRequests == 0)
     }
 
-    /// The row goes at once rather than after a round trip, because the
-    /// decision has already landed: both actions delete the notice. A reviewer
-    /// left looking at a hike they have just dealt with is the state that
-    /// invites dealing with it twice.
     @Test("a decided submission is forgotten without asking again")
     func decidedSubmissionsAreForgotten() async {
         let transport = StubCommunityTransport()
@@ -251,11 +212,8 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 1, "no round trip to drop a row")
     }
 
-    /// The other half of dropping the row: the launch's one question has been
-    /// spent. A reviewer who publishes something and comes back to the tab is
-    /// the one person in the app whose answer is known to be out of date, and
-    /// without this they would be looking at the queue as it stood at launch
-    /// until they quit — never seeing anything that arrived while they worked.
+    /// A decision changes the answer, and without this a reviewer would not see
+    /// what arrived while they worked until the next launch.
     @Test("acting spends the launch's question, so the next selection asks again")
     func actingMakesTheNextSelectionAskAgain() async {
         let transport = StubCommunityTransport()
@@ -276,13 +234,9 @@ struct CommunityReviewQueueTests {
         #expect(queue.pending.map(\.id) == ["notice-1", "notice-2"], "the server's answer, not ours")
     }
 
-    /// A takedown decided in a gallery is not a queue decision: the
-    /// contribution had been published, which is how somebody was looking at
-    /// it, so there is no notice to drop and no reason to spend the launch's
-    /// one question on it. What it does have to do is tell the trail behind
-    /// that gallery to stop drawing it — see
-    /// `CommunityContributionVisibilityTests`, which is where the other end of
-    /// this is asserted.
+    /// The contribution was published, so it has no notice to drop and the
+    /// launch's answer stands. The trail behind the gallery stops drawing it by
+    /// this id (`CommunityContributionVisibilityTests`).
     @Test("a takedown is remembered for the screen behind it and costs no request")
     func aTakeDownIsRememberedWithoutRefetching() async {
         let transport = StubCommunityTransport()
@@ -306,10 +260,7 @@ struct CommunityReviewQueueTests {
     }
 
     /// The published record is gone, so the photographs are off the hike for
-    /// everybody, even though the cleanup behind them was refused. The trail
-    /// behind the gallery has to stop drawing them exactly as it does after a
-    /// clean takedown, and the answer has to reach the screen so it can say
-    /// what is left to do.
+    /// everybody, although the cleanup behind them was refused.
     @Test("an unlisting whose cleanup failed hides the photographs and reports the failure")
     func aPartialTakeDownHidesThePhotographs() async throws {
         let transport = StubCommunityTransport()
@@ -322,8 +273,8 @@ struct CommunityReviewQueueTests {
         #expect(queue.takenDownContributions == [Self.photos.contributionID])
     }
 
-    /// Nothing was removed, so nothing may be hidden: a recorded id here would
-    /// take pictures that are still published off a trail's strip.
+    /// An id recorded here would take photographs that are still published off
+    /// the trail's strip.
     @Test("a takedown that removed nothing hides nothing")
     func aFailedTakeDownHidesNothing() async {
         let transport = StubCommunityTransport()
@@ -337,8 +288,6 @@ struct CommunityReviewQueueTests {
         #expect(queue.takenDownContributions.isEmpty)
     }
 
-    /// The retry the partial outcome leaves open: the same contribution, asked
-    /// again, finishes and changes nothing about what is hidden.
     @Test("taking the same photographs down again after a partial outcome finishes the job")
     func retryingAfterAPartialTakeDown() async throws {
         let transport = StubCommunityTransport()
@@ -354,10 +303,8 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.takenDownPhotos == [Self.photos, Self.photos])
     }
 
-    /// The guard that keeps two requests from overlapping has to survive a
-    /// cancelled one landing late. Without a generation to check, the
-    /// superseded task clears ``isLoading`` for the request that replaced it,
-    /// and the next caller gets to start a third.
+    /// A cancelled task still runs to its end, and without the generation it
+    /// would clear ``isLoading`` for the request that replaced it.
     @Test("a superseded request does not clear the flag for the one that replaced it")
     func aSupersededRequestLeavesTheFlagAlone() async {
         let transport = StubCommunityTransport()
@@ -367,13 +314,13 @@ struct CommunityReviewQueueTests {
         transport.beforeQueueReturns = { await gate.wait() }
 
         queue.startBrowsing()
-        // Cancel the first without waiting on it, then start a second that is
-        // still in flight when the first comes back.
+        // Not waited for, so that the second is in flight when this one comes
+        // back.
         queue.stopBrowsing()
         queue.refresh()
-        // Both held at the transport before either may answer. Each is
-        // counted off the main actor, so without this the second could settle
-        // the queue before the first had even been asked.
+        // Both held at the transport before either may answer. They are counted
+        // off the main actor, so the second could otherwise settle the queue
+        // before the first had been asked.
         await settleDelegateHop(until: "both requests reached the transport") {
             transport.recording.queueRequests == 2
         }

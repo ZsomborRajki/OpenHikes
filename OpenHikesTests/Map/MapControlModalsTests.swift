@@ -2,15 +2,13 @@
 //  MapControlModalsTests.swift
 //  OpenHikesTests
 //
-//  Which sheet puts up what the map's own controls open: *Map Modes*, the
-//  refused location button's alert and the forecast. The map sheet's contents
-//  do, unless a place card is up over them. The map sheet is already
-//  presenting the card, so a sheet asked for from under it waited until the
-//  card was closed, and the alert took the card down (#1403).
+//  Which sheet puts up what the map's own controls open: the map sheet's
+//  contents, unless a place card is up over them. The map sheet is already
+//  presenting the card, so a sheet asked for from under it waits until the
+//  card is closed, and an alert takes the card down.
 //
 //  Which view really presents is resolved only by a running app, so the cards
-//  themselves are `MapModesUITests`' and `MapScreenAlertUITests`'. What is
-//  tested here is the decision they follow.
+//  themselves are `MapModesUITests`' and `MapScreenAlertUITests`'.
 //
 
 @testable import OpenHikes

@@ -45,8 +45,6 @@ nonisolated enum HikePhotoImport {
     ///   whether `coordinate` still describes the hike: an edit to the line can
     ///   land in any wait before it. `false` takes the attempt back, file and
     ///   all.
-    /// - Parameter save: The seam the commit goes through, so a test can refuse
-    ///   it.
     /// - Returns: The stored photo, or `nil` when the bytes were not an image,
     ///   could not be written, the hike went away meanwhile, `pinStillHolds`
     ///   said no, or the store refused the save. A photo this hike already
@@ -270,8 +268,6 @@ nonisolated enum HikePhotoImport {
     /// files. A save that fails puts the photo back: its file is still on disk,
     /// so it would return at the next launch anyway.
     ///
-    /// - Parameter save: The seam the commit goes through, so a test can refuse
-    ///   it.
     /// - Returns: `false` when the store refused the detach and the photo is
     ///   back in the hike, which a gallery that moved off it has to know — see
     ///   ``PhotoViewerDeletion``. `true` once the detach is on disk, and for a

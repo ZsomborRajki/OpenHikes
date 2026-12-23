@@ -2,23 +2,9 @@
 //  CommunitySharePhotoTallyTests.swift
 //  OpenHikesTests
 //
-//  The number both publishing forms put in front of a hiker before they send.
-//
-//  It is worth a suite of its own because it is the one place the two forms
-//  are *not* allowed to differ. ``CommunityShareSheet`` and
-//  ``CommunityPhotoShareSheet`` are deliberately different screens asking for
-//  different things — see the second's header — but the count under the strip
-//  has to be the count that goes, on both, and it used to be worked out twice.
-//
-//  Neither form can be asked this directly: both are SwiftUI bodies, evaluated
-//  by `OpenHikesUITests` alone and excluded from the coverage floor for that
-//  reason. Extracting the arithmetic is what put it back within reach of a
-//  suite that runs in CI, which is most of the point of extracting it.
-//
-//  Nothing here touches the disk. That is the shape of the type rather than a
-//  shortcut: `files` is an *input*, because the answer comes from a
-//  `.task` the view owns, and every case below is about what the tally does
-//  with an answer it has been given — or with not having one yet.
+//  The number under the strip on both send forms, which has to be the number
+//  that goes. The forms are SwiftUI bodies that only `OpenHikesUITests`
+//  evaluates, so the arithmetic is held here.
 //
 
 import CoreLocation
@@ -31,8 +17,7 @@ import Testing
 @MainActor
 @Suite("Community share photo tally")
 struct CommunitySharePhotoTallyTests {
-    /// A tally built the way both forms build one: from the strip's list,
-    /// read once.
+    /// Built from the strip's list, as both forms do.
     private func tally(
         of hike: Hike,
         excluding excluded: Set<UUID>,
@@ -45,9 +30,8 @@ struct CommunitySharePhotoTallyTests {
         )
     }
 
-    /// Before the disk has answered, the capped row count is the best guess
-    /// available — and it is a guess about *rows*, which is why the form holds
-    /// its Send button until ``hasCounted``.
+    /// A guess about rows, so the form holds its Send button until
+    /// ``hasCounted``.
     @Test("with no answer from the disk, the rows are the estimate")
     func rowsAreTheEstimateUntilTheDiskAnswers() throws {
         let context = try Fixture.modelContext()
@@ -60,11 +44,9 @@ struct CommunitySharePhotoTallyTests {
         #expect(tally.count == 3)
         #expect(!tally.hasCounted)
         #expect(tally.hasSomethingToSend)
-        // Nothing to subtract from yet, so nothing is claimed to be missing.
         #expect(tally.unsendableCount == 0)
     }
 
-    /// Once it has, that is the number that will really go.
     @Test("the disk's answer replaces the estimate")
     func theDisksAnswerWins() throws {
         let context = try Fixture.modelContext()
@@ -80,13 +62,11 @@ struct CommunitySharePhotoTallyTests {
 
         #expect(tally.count == 2)
         #expect(tally.hasCounted)
-        // Rows are not files: three of this hike's pictures are on the device
-        // they were added on, and the form says so rather than letting the
-        // hiker read a shrunken number as the app having lost them.
+        // The other three are on the device they were added on, and the form
+        // says so.
         #expect(tally.unsendableCount == 3)
     }
 
-    /// Struck off the strip is struck off the count, on both forms.
     @Test("an excluded photograph is not counted")
     func exclusionsComeOffTheCount() throws {
         let context = try Fixture.modelContext()
@@ -104,9 +84,7 @@ struct CommunitySharePhotoTallyTests {
         #expect(tally.count == 2)
     }
 
-    /// The cap is applied *after* the exclusions, which is the difference
-    /// between choosing a full ``CommunityPublisher/maximumPhotos`` and
-    /// getting one fewer than that.
+    /// Applied before them, striking one off would send one fewer than the cap.
     @Test("the cap is applied after the exclusions, so striking one off lets another in")
     func theCapComesAfterTheExclusions() throws {
         let context = try Fixture.modelContext()
@@ -118,8 +96,8 @@ struct CommunitySharePhotoTallyTests {
         #expect(full.includedCount == CommunityPublisher.maximumPhotos + 4)
         #expect(full.count == CommunityPublisher.maximumPhotos)
 
-        // Striking one off leaves more than the cap still ticked, so the
-        // number that goes does not move: the next picture takes the slot.
+        // More than the cap are still ticked, so the next picture takes the
+        // slot.
         let trimmed = tally(
             of: hike,
             excluding: [photos[0].id],
@@ -128,10 +106,7 @@ struct CommunitySharePhotoTallyTests {
         #expect(trimmed.count == CommunityPublisher.maximumPhotos)
     }
 
-    /// More pictures with files here than the cap, behind rows with none: the
-    /// rows with no file are not what fills the cap, so the count is a full
-    /// one and the footnote names every ticked picture that is elsewhere
-    /// (#1031).
+    /// A row with no file here takes no place under the cap.
     @Test("the cap is applied to the pictures with a file here")
     func theCapComesAfterTheFiles() throws {
         let context = try Fixture.modelContext()
@@ -146,17 +121,15 @@ struct CommunitySharePhotoTallyTests {
         #expect(tally.unsendableCount == 4)
     }
 
-    /// A hike saved from the community carries its author's pictures too, and
-    /// none of those is going anywhere — the strip does not draw them and the
-    /// upload does not take them, so the count must not include them.
+    /// The strip does not draw a listing author's pictures, and the upload does
+    /// not take them.
     @Test("somebody else's photographs are not this hiker's to send")
     func importedPhotographsAreNotCounted() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         hike.photos.append(HikePhoto())
         hike.photos.append(HikePhoto(importedFromListingID: "listing-1"))
-        // A `<wpt>` out of an imported file: a place on the trail with no
-        // picture behind it at all.
+        // A `<wpt>` of an imported file: a place with no picture behind it.
         hike.photos.append(HikePhoto(isPlaceOnly: true))
 
         let tally = tally(of: hike, excluding: [], files: .unasked)
@@ -164,9 +137,8 @@ struct CommunitySharePhotoTallyTests {
         #expect(tally.includedCount == 1)
     }
 
-    /// The ordinary state of a trail somebody saved and has not yet walked
-    /// with a camera. It reaches the form legitimately, so the empty case is a
-    /// sentence rather than a failure — and the form asks this to know which.
+    /// The ordinary state of a trail somebody saved and has not photographed
+    /// yet.
     @Test("a hike with nothing to send says so")
     func nothingToSend() throws {
         let context = try Fixture.modelContext()
@@ -175,27 +147,24 @@ struct CommunitySharePhotoTallyTests {
         let unasked = tally(of: hike, excluding: [], files: .unasked)
         #expect(!unasked.hasSomethingToSend)
 
-        // And the case that only the files can report: rows the disk cannot
-        // back, on the device that is not the one they were added on.
+        // Only the files can report this one: a row whose picture is on another
+        // device.
         hike.photos.append(HikePhoto())
         let asked = tally(of: hike, excluding: [], files: .answered([]))
         #expect(!asked.hasSomethingToSend)
         #expect(asked.unsendableCount == 1)
     }
 
-    /// The forms now read the strip's list once a pass and build the tally,
-    /// and the contribution form's already-sent count, from that one array
-    /// rather than each asking ``CommunityPublisher/ownPhotos(of:)`` for a
-    /// fresh sort. That is only the same answer if the strip's list is the
-    /// hiker's own photographs reordered and nothing else, so this pins it on
-    /// a hike holding every kind of row the gate tells apart.
+    /// Both forms count from the strip's list, so it has to be the hiker's own
+    /// photographs reordered and nothing else. This hike has every kind of row
+    /// the gate tells apart.
     @Test("the strip's list counts the same as the hiker's own photographs, on a mixed hike")
     func theStripsListCountsLikeTheOwnPhotos() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let spot = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8)
         let start = Date(timeIntervalSince1970: 1_700_000_000)
-        // Later photographs first, and anchored ones in between, so the
+        // Later photographs first, with anchored ones in between, so that the
         // strip's order differs from the hike's.
         let unanchored = HikePhoto(capturedAt: start)
         let anchored = HikePhoto(capturedAt: start.addingTimeInterval(60), coordinate: spot)
@@ -246,9 +215,6 @@ struct CommunitySharePhotoTallyTests {
         #expect(alreadySent(offered) == alreadySent(own))
     }
 
-    /// Number-neutral after the count, the rule the rest of this feature's
-    /// wording follows: one photograph reads as written English rather than as
-    /// a template with a 1 in it.
     @Test("the sentence about the pictures staying behind reads for one and for many")
     func theSentenceIsNumberNeutral() {
         let one = CommunitySharePhotoTally.onAnotherDevice(count: 1)

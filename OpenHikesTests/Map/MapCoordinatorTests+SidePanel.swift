@@ -123,20 +123,13 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Landscape has no sheet, so the leading-edge stack belongs at the bottom
-    /// of the map rather than a sheet's height above it.
+    /// `sheetTop(in:)` has a fallback for the first frames of a launch, before
+    /// the sheet has reported a top edge, and `withdraw()` leaves the same
+    /// reading behind on the way into landscape. Applied there, with no
+    /// sheet to leave room for, it would float the controls 92 points up.
     ///
-    /// The bug this pins is the fallback in `sheetTop(in:)` being applied to a
-    /// state it was not written for. It exists for the first frames of a
-    /// *launch*, before the sheet has reported a top edge — and `withdraw()`
-    /// leaves exactly the same reading behind on the way into landscape, where
-    /// there is no sheet to leave room for. The credit line and the camera pill
-    /// above it floated 92 points up with nothing underneath them.
-    ///
-    /// The map here is not in a window, so `safeAreaInsets.bottom` is zero and
-    /// the expected constant is the map's own height less the spacing. Reading
-    /// it off the map rather than writing 0 is what keeps this true on a device
-    /// with a home indicator.
+    /// The map's own height less the spacing, because the map is in no window
+    /// and `safeAreaInsets.bottom` is zero.
     @Test("a side panel puts the leading controls against the bottom of the map")
     func sidePanelDropsTheControlsToTheBottom() throws {
         #if os(iOS)

@@ -4,11 +4,11 @@
 //
 //  Where the hiking-routes layer's squares come from: one request for what
 //  is missing, the disk before the network and never waiting on it, nothing
-//  drawn from squares that are not the whole world, no request where the
-//  network may not be asked or while a failure is fresh, and a redraw of the
-//  tiles it refused when one lapses.
+//  drawn where the server lists no squares this build reads, no request where
+//  the network may not be asked or while a failure is fresh, and a redraw of
+//  the tiles it refused when one lapses.
 //
-//  The database is a stub and every directory the case's own — see
+//  The tile server is a stub and every directory the case's own — see
 //  *Deliberate test seams* in the repository instructions.
 //
 
@@ -20,7 +20,7 @@ import RealModule
 import Synchronization
 import Testing
 
-/// A database whose answer waits until the case lets it go, the way a
+/// A tile server whose answer waits until the case lets it go, the way a
 /// request over one bar of signal does.
 nonisolated private final class HeldBackDatabase: TrailCellFetching, Sendable {
     private struct Gate {
@@ -209,7 +209,7 @@ struct HikingRouteSquaresTests {
         #expect(relaunched.drawable([Self.square]).first?.lines.count == 1)
     }
 
-    /// Only a set that is the whole world says what a missing record means.
+    /// Only a listed archive says what a missing square means.
     @Test("where the server lists no squares nothing is drawn, and they are not asked about again until later")
     func noListedArchiveDrawsNothing() async {
         let clock = TestClock()

@@ -23,6 +23,11 @@ extension MovementReminderControllerTests {
         var events: [Bool] = []
     }
 
+    /// What keeps a walk's fixes from the watch for a while.
+    nonisolated enum Break: CaseIterable, Sendable {
+        case pause, remindersOff
+    }
+
     private static let trail = "Ridge Loop"
     /// Comfortably past ``MovementReminderPolicy/offTrailMeters``.
     private static let wellOff = 400.0
@@ -138,6 +143,37 @@ extension MovementReminderControllerTests {
         await harness.controller.settle()
 
         #expect(told.events == [true])
+    }
+
+    @Test(
+        "a break just after stepping off the trail does not count as time off it",
+        arguments: Break.allCases
+    )
+    func aBreakRestartsTheDwell(_ kind: Break) async {
+        let harness = MovementReminderHarness.harness()
+        let told = listening(to: harness)
+        observe(harness, offRouteMeters: Self.wellOff, after: 0)
+
+        switch kind {
+        case .pause:
+            harness.controller.walkDidPause(trailTitle: Self.trail, atDistance: 500, on: start.addingTimeInterval(10))
+            harness.controller.walkDidResumeOrEnd()
+        case .remindersOff:
+            for isOn in [false, true] {
+                harness.defaults.set(isOn, forKey: SettingsSwitch.movementReminders.key)
+                harness.controller.reconcileWithPreferences()
+            }
+        }
+        let back: TimeInterval = 3600
+        observe(harness, offRouteMeters: Self.wellOff, after: back)
+        await harness.controller.settle()
+        #expect(harness.notifier.posted.isEmpty)
+        #expect(!told.events.contains(true))
+
+        observe(harness, offRouteMeters: Self.wellOff, after: back + Self.dwell)
+        await harness.controller.settle()
+        #expect(harness.notifier.postedKinds == [.leftTheTrail])
+        #expect(told.events.last == true)
     }
 
     @Test("a walk that stopped following starts the next one's departures afresh")

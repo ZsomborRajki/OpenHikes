@@ -2,25 +2,9 @@
 //  CommunityFailureMappingTests.swift
 //  OpenHikesTests
 //
-//  Which CloudKit error becomes which of the five things the app may say.
-//
-//  Every community request funnels its `catch` through
-//  ``CloudKitCommunityTransport/failure(from:while:)``, so this one function
-//  decides what a hiker reads when sharing, browsing or reviewing goes wrong.
-//  It is also the only part of that transport a suite can reach: the methods
-//  around it open a `CKContainer` and wait on the public database, and this
-//  takes an error and returns an answer.
-//
-//  What is worth pinning is the *grouping*, not the vocabulary. A tunnel, a
-//  rate limit and a busy service are one sentence to a hiker — try again —
-//  and the five retryable codes folding into a single `unreachable` is a
-//  deliberate decision that a sixth code, added later to the wrong branch,
-//  would quietly undo. The same goes the other way: `notAuthenticated` telling
-//  a signed-out hiker to sign in is the difference between a fixable problem
-//  and a shrug.
-//
-//  `CKRecord`-free and container-free on purpose — see the note in
-//  ``CommunityPhotoPairingTests``.
+//  Which CloudKit error becomes which ``CommunityFailure``. What is held is the
+//  grouping: a code on the wrong branch tells a hiker to try again when they
+//  have to sign in, or to sign in when they only have to wait.
 //
 
 import CloudKit
@@ -30,13 +14,8 @@ import Testing
 
 @Suite("Community failure mapping")
 struct CommunityFailureMappingTests {
-    /// A failure the app raised itself, handed back unchanged.
-    ///
-    /// The transport throws `CommunityFailure` before it ever reaches
-    /// CloudKit — an empty route, a signed-out account — and those pass
-    /// through the same `catch`. Re-wrapping one would turn a sentence the
-    /// screen knows how to explain into `unavailable` plus whatever
-    /// `localizedDescription` happened to say.
+    /// The transport refuses an empty route or a signed-out account itself, and
+    /// those pass through the same `catch`.
     @Test(
         "a failure the app raised is not translated again",
         arguments: [
@@ -54,11 +33,6 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// CloudKit's own retry vocabulary, folded into one sentence.
-    ///
-    /// These five are the conditions that mean *try again later*. Telling them
-    /// apart would only let the UI offer three wordings of the same advice,
-    /// and the set is what keeps them together.
     @Test(
         "the retryable conditions all become one unreachable",
         arguments: [
@@ -76,11 +50,8 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// The two ways an account can be missing, which are one thing to say.
-    ///
-    /// A managed account with iCloud restricted is not signed out, but nothing
-    /// the app can offer tells the two apart usefully — both mean this phone
-    /// cannot write to the public database.
+    /// A managed account with iCloud restricted is not signed out, but it
+    /// cannot write to the public database either.
     @Test(
         "an absent or restricted account asks the hiker to sign in",
         arguments: [CKError.Code.notAuthenticated, .managedAccountRestricted]
@@ -92,12 +63,8 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// A record that is not there any more.
-    ///
-    /// The hiker's list is a snapshot, so a listing can outlive the submission
-    /// behind it — a reviewer took it down between the page arriving and the
-    /// tap. That is an ordinary thing to have happened, and saying so is what
-    /// stops it reading as a fault.
+    /// A list is a snapshot: a reviewer can take a hike down between the page
+    /// arriving and the tap.
     @Test("a record that has gone reads as no longer available")
     func unknownItemIsNoLongerAvailable() {
         #expect(
@@ -106,12 +73,10 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// The same thing said by the other door. A review notice holds a
-    /// reference to its submission, and saving one whose target has been
-    /// deleted is refused as a reference violation rather than as a missing
-    /// item — which is how finishing an upload whose submission a reviewer has
-    /// since removed is told apart from a flaky connection, and why the
-    /// hike is released instead of being offered the same retry forever.
+    /// Saving a notice whose submission has been deleted. That the server
+    /// answers it with a reference violation, and not with a missing item, is
+    /// assumed and not yet observed (*Rules that hold it up* in `AGENTS.md`).
+    /// Read as anything else, the hike would be offered the same retry forever.
     @Test("a reference to a record that has gone reads as no longer available")
     func referenceViolationIsNoLongerAvailable() {
         #expect(
@@ -120,11 +85,10 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// The server refusing a reviewer, which only the review path can see.
-    ///
-    /// Every other method here reads a type `_world` may read or writes one
-    /// `_icloud` may create, so a permission failure anywhere else is a schema
-    /// mistake rather than a role that was taken away.
+    /// Every request but a reviewer's reads a type `_world` may read or creates
+    /// one `_icloud` may create, so there this code means a mistake in the
+    /// schema's grants
+    /// (``CloudKitCommunityTransport/hikerWriteFailure(from:while:)``).
     @Test("the server refusing a reviewer reads as not permitted")
     func permissionFailureIsNotPermitted() {
         #expect(
@@ -133,11 +97,8 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// Everything CloudKit says that the app has no sentence for.
-    ///
-    /// A full account is the honest example: it is nobody's transient problem
-    /// and waiting will not fix it, but it is also not something this app can
-    /// offer to do anything about, so the diagnostic is what survives.
+    /// A full quota is not among the retryable codes: waiting does not empty
+    /// it.
     @Test(
         "an unclassified CloudKit error keeps its diagnostic",
         arguments: [CKError.Code.quotaExceeded, .badContainer, .incompatibleVersion]
@@ -150,12 +111,8 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// An error from somewhere that is not CloudKit at all.
-    ///
-    /// Staging writes files before anything is uploaded, so a full disk or a
-    /// protected directory reaches the same `catch` as a network timeout. It
-    /// is not a `CKError`, and reading its code as one would classify it by
-    /// whatever `NSError` domain it happened to carry.
+    /// Staging writes files before anything is uploaded, so a full disk reaches
+    /// the same `catch`, and its code must not be read as a `CKError`'s.
     @Test("an error from outside CloudKit keeps its own description")
     func nonCloudKitErrorsCarryTheirDescription() {
         let error = NSError(
@@ -170,8 +127,7 @@ struct CommunityFailureMappingTests {
         )
     }
 
-    /// The errors with no sentence of their own reach a screen only as a
-    /// community failure, and must read there as any unknown one does.
+    /// A screen meets these only as a ``CommunityFailure``.
     @Test(
         "an error only the log names is told to the hiker in the app's own words",
         arguments: [
@@ -189,12 +145,7 @@ struct CommunityFailureMappingTests {
         #expect(failure.recoverySuggestion == "Try again in a moment.")
     }
 
-    /// A CloudKit code whose number matches nothing CloudKit defines.
-    ///
-    /// `CKError.Code` is an enum over a fixed list, and a payload carrying a
-    /// number outside it is what a newer OS filing an error this build has
-    /// never heard of looks like. It has to land on the diagnostic rather than
-    /// crash or be read as the nearest neighbour.
+    /// What a newer OS may answer with, and this build has never heard of.
     @Test("a code this build does not know is not mistaken for one it does")
     func unrecognizedCodeIsNotGuessedAt() {
         let error = CKError(_nsError: NSError(domain: CKErrorDomain, code: 999_999))
@@ -206,15 +157,9 @@ struct CommunityFailureMappingTests {
         }
     }
 
-    /// A request this app stopped itself, in either spelling it reaches the
-    /// transport with.
-    ///
-    /// A superseded search cancels its published half mid-flight, as a
-    /// `CancellationError` before CloudKit was asked and as
-    /// `CKError(.operationCancelled)` once it was. Mapped, either became
-    /// `unavailable` with a line at error level, and every caller's
-    /// `CancellationError` check missed it. Both come back as the one
-    /// cancellation those checks read.
+    /// A search that is superseded is cancelled: a `CancellationError` before
+    /// CloudKit was asked, and `CKError(.operationCancelled)` once it was.
+    /// Every caller checks for the first alone.
     @Test(
         "a cancellation is thrown as a cancellation, never mapped",
         arguments: [CancellationError() as any Error, CKError(.operationCancelled)]
@@ -223,7 +168,6 @@ struct CommunityFailureMappingTests {
         #expect(CloudKitCommunityTransport.thrown(from: error, while: "browsing") is CancellationError)
     }
 
-    /// Anything else is thrown as the mapping reads it.
     @Test("a failure is thrown as the mapping reads it")
     func failuresAreThrownMapped() {
         let thrown = CloudKitCommunityTransport.thrown(from: CKError(.networkFailure), while: "browsing")

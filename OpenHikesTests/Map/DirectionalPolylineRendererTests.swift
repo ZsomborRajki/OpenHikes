@@ -2,21 +2,14 @@
 //  DirectionalPolylineRendererTests.swift
 //  OpenHikesTests
 //
-//  This suite exists because `MapCoordinatorTests` only ever checks that the
-//  coordinator hands a renderer back with the right stroke, width and pattern
-//  on it. Nothing drove `draw`.
+//  What the route's renderer draws. The chevron pass is the app's own, so a
+//  pattern with chevrons has to put ink on the context and one without has to
+//  leave it alone. And the chevrons' spacing is carried over the off-screen
+//  part in closed form, because a loop could run millions of times over one
+//  long segment at a deep zoom.
 //
-//  Two things are worth driving. The chevron pass is the app's own drawing
-//  rather than MapKit's, so a pattern that carries chevrons has to actually
-//  put ink on the context and one that does not has to leave it alone. And the
-//  off-screen branch carries a closed-form spacing carry whose stated reason
-//  is that the loop it replaced could run "millions of iterations" on one long
-//  segment at deep zoom — a claim that is only true while nobody replaces it
-//  with the obvious loop again, and only a test notices that.
-//
-//  Drawn into a bitmap context rather than onto a map: `MKOverlayRenderer`
-//  converts through the overlay's own bounding rect, so a renderer draws
-//  perfectly well with no `MKMapView` anywhere near it.
+//  Drawn into a bitmap, with no map: `MKOverlayRenderer` converts through the
+//  overlay's own bounding rect.
 //
 
 import CoreGraphics

@@ -2,23 +2,13 @@
 //  TrailBasemapRendererTests+Overlap.swift
 //  OpenHikesTests
 //
-//  A user flicking through a list changes the selection faster than a render
-//  pass finishes, so passes overlap by design. `TrailBasemapRenderer`
-//  serializes but does not queue — it suspends at every snapshot, and another
-//  call enters in that gap — so `inFlight` and `generation` are the whole of
-//  what keeps the App Group container readable through a burst.
+//  Overlapping render passes. `TrailBasemapRenderer` serializes but does not
+//  queue: it suspends at every snapshot and another call enters there, so
+//  `inFlight` and `generation` are all that keeps the App Group container
+//  readable.
 //
-//  These are the tests the injected render boundary made possible. What an
-//  overlap does depends entirely on *where* the older pass was suspended and
-//  on what the newer one managed to do, and until the boundary was a closure
-//  both of those were MapKit's to decide. `supersedingRenderer(...)` scripts
-//  the interleaving instead, so each branch of the bookkeeping is reached on
-//  purpose rather than hoped for.
-//
-//  `overlappingRefreshesLeaveAConsistentStore` is the exception and stays
-//  unscripted: genuinely concurrent entry, asserted only through the
-//  invariant, because asserting a winner there would be asserting a
-//  scheduling accident.
+//  `supersedingRenderer(...)` scripts where the older pass is suspended and
+//  what the newer one manages to do.
 //
 
 import Foundation
@@ -28,33 +18,25 @@ import Synchronization
 import Testing
 
 extension TrailBasemapRendererTests {
-    /// Roughly 1 km of latitude — far enough that a pass for
-    /// ``neighboringTrail`` bounds to a region the older pass's manifest
-    /// cannot be mistaken for, close enough to stay the same kind of walk.
+    /// About 1 km of latitude: far enough that the older pass's manifest
+    /// cannot be taken for ``neighboringTrail``'s.
     nonisolated private static let neighborOffsetDegrees = 0.01
 
-    /// A trail 1 km north of ``trail``, for the overlap tests: the second
-    /// selection, arriving while the first is still rendering.
+    /// The second selection, arriving while the first still renders.
     nonisolated private static let neighboringTrail: [SharedTrailSnapshot.CodableCoordinate] = trail.map { point in
         .init(latitude: point.latitude + neighborOffsetDegrees, longitude: point.longitude)
     }
 
-    /// Whether the pass that supersedes the one under test manages to render
-    /// anything. Both are ordinary — the second selection lands while the
-    /// device still has a connection, or after it has lost one — and they
-    /// leave the older pass's already-written files to be reclaimed by two
-    /// different mechanisms, which is the whole point of separating them.
+    /// Whether the superseding pass renders anything: the connection can drop
+    /// between two selections. Each way, something else has to reclaim the
+    /// files the older pass has written.
     private enum NewerPassOutcome {
         case publishes
         case rendersNothing
     }
 
-    /// A renderer that lets a whole second pass run inside the `await` of the
-    /// older pass's `supersedeBefore`-th snapshot. That interleaving is what
-    /// an actor permits and what `inFlight` and `generation` exist for, and
-    /// nothing else in this suite can produce it deliberately: before the
-    /// boundary was injectable, *when* a pass suspended was MapKit's to
-    /// decide.
+    /// A renderer that runs a whole second pass inside the `await` of the
+    /// older pass's `supersedeBefore`-th snapshot.
     private static func supersedingRenderer(
         newerHike: UUID,
         supersedeBefore renderCount: Int,
@@ -91,17 +73,9 @@ extension TrailBasemapRendererTests {
         return renderer
     }
 
-    /// The selection changing while a pass is suspended. The newer pass wins
-    /// outright — it publishes, and the older one recognises it has been
-    /// overtaken and drops results it has already computed rather than
-    /// overwriting a manifest for a trail nobody is looking at.
-    ///
-    /// Run at both the first snapshot and the second, because the older pass
-    /// is in a different state at each: at the first it has written nothing
-    /// and simply returns, at the second it is holding an image on disk that
-    /// no manifest will ever name, and its own cleanup — or the newer pass's
-    /// prune — is what reclaims it. The outcome has to be the same either
-    /// way, which is what the file-set assertion says.
+    /// At the first snapshot the older pass has written nothing. At the second
+    /// it holds an image on disk that no manifest will name, which its own
+    /// cleanup or the newer pass's prune has to reclaim.
     @Test(
         "a superseded render cannot publish after the newer render",
         arguments: [1, 2]
@@ -127,21 +101,13 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: [olderHike, newerHike], "after overlapping renders")
     }
 
-    /// The case the older pass's cleanup `defer` is the *only* answer to:
-    /// superseded after it had written an image, by a pass that then rendered
-    /// nothing itself — a trail selected on a good connection, and a second
-    /// one selected after it dropped.
+    /// Only the older pass's own cleanup `defer` can reclaim its image here:
+    /// the newer pass publishes no manifest, so it never prunes, and no
+    /// manifest names the file.
     ///
-    /// Nothing else reclaims that image. The newer pass publishes no manifest,
-    /// so it never prunes, and no manifest names the file, so every reader is
-    /// blind to it. It is reclaimed by the next render that publishes or by
-    /// the next deselect — neither of which a user who stops changing trails
-    /// ever performs. Until then the bytes sit in the App Group container.
-    ///
-    /// So the assertion is an *empty* directory rather than a consistent one.
-    /// `expectConsistentStore(for:_:)` would pass on the leak: an orphan that
-    /// no manifest advertises is precisely what it checks for, and here there
-    /// is no manifest left to contradict.
+    /// So the directory has to be *empty*. `expectConsistentStore(for:_:)`
+    /// would pass on the leak, with no manifest left for the orphan to
+    /// contradict.
     @Test("a pass superseded by one that renders nothing still takes its own images back")
     func supersededRenderReclaimsItsOwnImages() async {
         let olderHike = UUID()
@@ -159,16 +125,10 @@ extension TrailBasemapRendererTests {
         #expect(Self.Container.fileNames.isEmpty, "the abandoned pass leaked the image it had written")
     }
 
-    /// The unscripted case: four selections racing, with an `invalidate()`
-    /// landing somewhere in the middle of them. Nothing about which pass wins
-    /// is assertable — an actor gives mutual exclusion but no ordering across
-    /// suspensions — so what is asserted is only the invariant the
-    /// bookkeeping exists to preserve.
-    ///
-    /// This cost minutes of MapKit timeouts to run before the boundary was
-    /// injectable, and is worth keeping now that it costs microseconds: it is
-    /// the only test here whose interleaving is the scheduler's rather than
-    /// this file's.
+    /// The one interleaving left to the scheduler: four selections racing,
+    /// with an `invalidate()` among them. An actor gives no ordering across
+    /// suspensions, so which pass wins cannot be asserted, only that the store
+    /// is whole.
     @Test("overlapping refreshes never leave the store half-written")
     func overlappingRefreshesLeaveAConsistentStore() async {
         let renderer = TrailBasemapRenderer { input in Self.rendered(for: input) }
@@ -194,15 +154,9 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: hikeIDs, "after an interrupted burst")
     }
 
-    /// The deselect path in `BackgroundTrailTracker`, at the moment that
-    /// makes it hard: the trail is cleared while a pass is suspended at a
-    /// snapshot, so the pass wakes holding results for a trail the user is no
-    /// longer looking at. `generation` is what stops it resurrecting them.
-    ///
-    /// Distinct from a deselect *after* a pass finishes, which
-    /// `invalidateRemovesTheManifestAndTheImages` covers from the store's
-    /// side: there the render was legitimate and is being undone, here it
-    /// must never reach disk at all.
+    /// The deselect path in `BackgroundTrailTracker`. Unlike a deselect after
+    /// a pass has finished, which `invalidateRemovesTheManifestAndTheImages`
+    /// covers, this render must never reach the disk.
     @Test("invalidation discards a render suspended at the snapshot boundary")
     func invalidationDiscardsSuspendedRender() async {
         let hikeID = UUID()
@@ -219,10 +173,7 @@ extension TrailBasemapRendererTests {
         #expect(Self.Container.fileNames.isEmpty)
     }
 
-    /// The sequential half of the same path: a render completes, and the
-    /// trail it was for is cleared straight afterwards. Awaiting the render
-    /// first is what makes this the ordered case rather than the racing one —
-    /// here the store really must end up empty, images and manifest together.
+    /// The render is awaited first, so here the store has to end up empty.
     @Test("a completed render is still dropped by a later invalidate")
     func aCompletedRenderIsStillDroppedByInvalidate() async throws {
         let renderer = TrailBasemapRenderer { input in Self.rendered(for: input) }

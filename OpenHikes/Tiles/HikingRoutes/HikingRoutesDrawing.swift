@@ -4,8 +4,7 @@
 //
 //  One tile of the hiking-routes layer, drawn: the lines of the squares it
 //  overlaps, stroked as ``HikingRoutesStyle`` strokes its zoom, and every sign
-//  that reaches into it. Apart from the renderer, so that a suite can draw a
-//  tile into any bitmap.
+//  that reaches into it.
 //
 //  A tile pixel is `1 / zoomScale` map points, the unit of the context MapKit
 //  hands a renderer.

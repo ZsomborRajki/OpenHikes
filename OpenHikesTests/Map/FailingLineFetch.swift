@@ -3,9 +3,7 @@
 //  OpenHikesTests
 //
 //  ``SelectedLine``'s fetch, failing at the calls a test names. A real store
-//  does not fail a fetch on demand, and a read that fails is the case a
-//  reader has to tell from a row that is gone: see *A read that fails* in
-//  `SelectedLine.swift` (#1333).
+//  does not fail a fetch on demand.
 //
 
 import Foundation

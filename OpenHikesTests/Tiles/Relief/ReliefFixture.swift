@@ -61,7 +61,7 @@ nonisolated enum ReliefFixture {
     }
 
     /// A library of squares that holds `squares` on its server, and keeps
-    /// what it reads in a directory of the case's own: with the database it
+    /// what it reads in a directory of the case's own: with the server it
     /// asks, for a case to count what was asked and change what is held.
     static func library(
         holding squares: [ElevationSquare: ElevationSquareFile?] = [:]

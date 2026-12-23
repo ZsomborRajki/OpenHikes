@@ -56,8 +56,7 @@ struct MapActivityCapsuleTests {
     }
 
     /// A Start still waiting on the location prompt or the precision sheet
-    /// reads as finding GPS, with no session behind it, and a Pause there
-    /// would have nothing to pause (#1683).
+    /// reads as finding GPS, with no session behind it to pause.
     @Test("no Pause while a Start waits on the hiker's answer to a location prompt")
     func noPauseBeforeTheSession() {
         #expect(MapActivityCapsule.pause(for: .waitingForFix, hasSession: false) == nil)

@@ -2,17 +2,11 @@
 //  DirectionalPolylineRendererTests+Basemap.swift
 //  OpenHikesTests
 //
-//  The line drawn over a map rather than over nothing. MapKit draws every
-//  overlay at the line's level into one shared tile, the basemap's tiles
-//  first, so a pass that clears or copies pixels reaches the map under the
-//  line, not just the line. The other bitmap tests draw into an empty canvas,
-//  where a cleared pixel and an untouched one look the same — and a dashed
-//  route coloured by steepness showed white in every gap on a device while
-//  all of them passed. These fill the canvas with an opaque "map" first and
-//  ask that none of it is left see-through.
-//
-//  Split from ``DirectionalPolylineRendererTests`` as an extension: one suite
-//  per file, and the bitmap helpers are that suite's.
+//  The line drawn over a map. MapKit draws every overlay at the line's level
+//  into one shared tile, the basemap's tiles first, so a pass that clears or
+//  copies pixels reaches the map under the line. On an empty canvas a cleared
+//  pixel and an untouched one look the same, so these fill it with an opaque
+//  "map" first and ask that none of it is left see-through.
 //
 
 import CoreGraphics

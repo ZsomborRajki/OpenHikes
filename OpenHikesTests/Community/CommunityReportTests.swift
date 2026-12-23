@@ -8,16 +8,10 @@ import Foundation
 import OpenHikesData
 import Testing
 
-/// What a reviewer actually receives when a hiker reports a published hike.
-///
-/// Asserted against the composed message rather than against the screen,
-/// because the screen is the part that can be looked at and the message is the
-/// part that cannot: it leaves the device inside somebody else's mail app, and
-/// a field missing from it is discovered by a reviewer who cannot act on a
-/// report inside the 24 hours the app promises.
-///
-/// The record names carry most of the weight here. A takedown is a delete, and
-/// a delete needs an ID — see ``CommunityReport``.
+/// What a reviewer receives when a hiker reports a published hike. The message
+/// leaves in somebody else's mail app, so a field missing from it is found only
+/// by a reviewer who cannot act. A takedown is a delete, and a delete needs the
+/// record names (``CommunityReport``).
 @Suite("Community reporting")
 struct CommunityReportTests {
     private static func report(
@@ -34,8 +28,8 @@ struct CommunityReportTests {
         )
     }
 
-    /// A trail OpenStreetMap already had, which has no records of its own for
-    /// a takedown to name.
+    /// An OpenStreetMap trail, which has no records of its own for a takedown
+    /// to name.
     private static func curatedListing(relationID: Int64) -> CommunityListing {
         CommunityListing(
             id: CommunityIdentity.curated(relationID: relationID),
@@ -54,8 +48,6 @@ struct CommunityReportTests {
         )
     }
 
-    /// One contributed set, for the reports that are about a photograph rather
-    /// than about the hike it is on.
     private static let contribution = CommunityPhotoAttribution(
         contributionID: "contribution-9",
         photoSubmissionID: "photo-submission-9",
@@ -79,8 +71,6 @@ struct CommunityReportTests {
         """))
     }
 
-    /// The subject alone has to distinguish two reports in a mailbox, because
-    /// that is what a reviewer triaging them sees first.
     @Test("the subject identifies the listing without being opened")
     func subjectIdentifiesTheListing() {
         #expect(Self.report(listing: .stub(id: "listing-42")).subject.contains("listing-42"))
@@ -100,16 +90,13 @@ struct CommunityReportTests {
         #expect(report.body.contains("The third photo shows a house number"))
     }
 
-    /// A blank note is not a note. Without this the body carries an empty
-    /// "From the reporter:" heading, which reads as a complaint nobody wrote.
+    /// An empty *From the reporter* reads as a complaint nobody wrote.
     @Test("a blank note leaves no empty heading behind")
     func blankNoteIsOmitted() {
         #expect(!Self.report(note: "   \n  ").body.contains("From the reporter"))
     }
 
-    /// The author's name identifies who published the hike, and a blank one is
-    /// a legitimate share — see `CommunityShareSheet`'s name field, which may
-    /// be left empty. It must not reach the reviewer as an empty line.
+    /// A hike may be shared without a name.
     @Test("an unnamed author is said rather than left blank")
     func unnamedAuthorIsStated() {
         let report = Self.report(listing: .stub(authorName: ""))
@@ -127,24 +114,21 @@ struct CommunityReportTests {
         #expect(url.absoluteString.hasPrefix("mailto:\(CommunityReport.recipient)?"))
     }
 
-    /// The whole reason the URL is built by hand. `URLComponents` treats `&`
-    /// and `=` as legal in a query component and leaves them alone, so a note
-    /// containing either would end the body early — and the complaint would
-    /// arrive truncated at exactly the character the hiker typed.
+    /// Why the URL is built by hand: `URLComponents` leaves `&` and `=` alone
+    /// in a query, and a note with either would end the body there.
     @Test("a note containing & or = does not truncate the body")
     func queryDelimitersInTheNoteAreEscaped() throws {
         let note = "Photo 2 & photo 3 = the same house"
         let url = try #require(Self.report(reason: .privacy, note: note).mailURL)
-        // Through `URLComponents`, which reads a `mailto:` query on every
-        // release: below iOS 26 `URL` keeps none for an opaque URL.
+        // Through `URLComponents`: below iOS 26, `URL` keeps no query for an
+        // opaque URL such as a `mailto:`.
         let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.query)
 
         #expect(url.absoluteString.contains("%26"))
         #expect(query.contains(note))
     }
 
-    /// Several mail clients still decode `+` in a query as a space, so a
-    /// route description carrying one would reach the reviewer altered.
+    /// Several mail clients still decode `+` in a query as a space.
     @Test("a plus sign survives the trip")
     func plusSignIsEscaped() throws {
         let url = try #require(Self.report(note: "3+ hours out").mailURL)
@@ -153,9 +137,8 @@ struct CommunityReportTests {
         #expect(!url.absoluteString.contains("3+ hours"))
     }
 
-    /// A title is somebody else's typing and can hold anything. The URL has to
-    /// be formable regardless, because the fallback for one that is not is the
-    /// hiker copying the report out by hand.
+    /// A title is somebody else's typing. With no URL, the hiker would be left
+    /// to copy the report out by hand.
     @Test("an awkward title still composes a mail")
     func awkwardTitleStillComposes() throws {
         let listing = CommunityListing.stub(title: "Ridge #4 — 100% up & over?")
@@ -166,8 +149,6 @@ struct CommunityReportTests {
 
     // MARK: - The fallback
 
-    /// What a hiker with no mail app copies. It is useless without the
-    /// address, which the composed `mailto:` carried for them.
     @Test("the copyable fallback carries the address and the record names")
     func fallbackCarriesEverything() {
         let text = Self.report(listing: .stub(id: "listing-42")).plainText
@@ -178,9 +159,8 @@ struct CommunityReportTests {
 
     // MARK: - The reasons
 
-    /// Every case has to be both pickable and readable out of context: the
-    /// hiker sees ``CommunityReportReason/title`` in a list and the reviewer
-    /// sees ``CommunityReportReason/reportedDescription`` alone in an inbox.
+    /// The hiker reads the title in a list, and the reviewer the description
+    /// alone in a mailbox.
     @Test("every reason is worded for both readers", arguments: CommunityReportReason.allCases)
     func everyReasonIsWorded(reason: CommunityReportReason) {
         #expect(!reason.title.isEmpty)
@@ -188,10 +168,8 @@ struct CommunityReportTests {
         #expect(Self.report(reason: reason).mailURL != nil)
     }
 
-    /// The picker draws `pickerOrder` and not `allCases`, so a reason added to
-    /// the enum and not to that list is a reason no hiker can ever choose —
-    /// which nothing else here would notice, because every other assertion
-    /// iterates `allCases`.
+    /// The picker draws `pickerOrder` and not `allCases`, so a reason missing
+    /// from it could never be chosen.
     @Test("the picker offers every reason, with Something Else last")
     func pickerOrderCoversEveryReason() {
         #expect(Set(CommunityReportReason.pickerOrder) == Set(CommunityReportReason.allCases))
@@ -201,10 +179,9 @@ struct CommunityReportTests {
 
     // MARK: - Reporting one photograph rather than a hike
 
-    /// The reason this whole variant exists: a contributed photograph is
-    /// somebody else's picture on a third party's trail, so the two records a
-    /// reviewer deletes are the contribution's. Pointing them at the hike's
-    /// would be a report that takes down a trail nobody complained about.
+    /// The photograph is somebody else's, on a third party's trail. Naming the
+    /// hike's two records would ask a reviewer to take down a trail nobody
+    /// complained about.
     @Test("a photo report names the contribution's two records")
     func photoReportNamesTheContribution() {
         let body = Self.report(
@@ -219,9 +196,6 @@ struct CommunityReportTests {
         #expect(body.contains("not part of this report"))
     }
 
-    /// The hike is still named, because a reviewer has to be able to find the
-    /// photograph — and the credit, because it is what a hiker recognises the
-    /// picture's owner by.
     @Test("a photo report still says which hike and who added it")
     func photoReportNamesTheContextAndTheAuthor() {
         let body = Self.report(
@@ -234,11 +208,9 @@ struct CommunityReportTests {
         #expect(body.contains("A photo somebody added"))
     }
 
-    /// A curated trail has no records at all, and a report about a photograph
-    /// on one is still perfectly actionable: the contribution's two names are
-    /// the whole of what a takedown needs. The hike-report path sends a
-    /// reviewer upstream to OpenStreetMap instead, which is the right answer
-    /// there and the wrong one here.
+    /// The contribution's two names are all a takedown needs. A report about
+    /// the route sends the reviewer upstream to OpenStreetMap, which would be
+    /// wrong here.
     @Test("a photo report on an OpenStreetMap trail names records, not an upstream link")
     func photoReportOnACuratedTrail() {
         let body = Self.report(
@@ -250,8 +222,6 @@ struct CommunityReportTests {
         #expect(!body.contains("openstreetmap.org"))
     }
 
-    /// A reviewer scanning a mailbox tells two reports apart before opening
-    /// either, so the subject names the record this one is about.
     @Test("the subject names the contribution rather than the hike")
     func photoReportSubject() {
         let report = Self.report(

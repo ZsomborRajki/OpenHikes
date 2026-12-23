@@ -13,6 +13,7 @@
 //  one without a tap: see ``WatchLaunchEnvironment``.
 //
 
+import OpenHikesShared
 import SwiftUI
 
 /// One trail, as somewhere to navigate to. With its name, because the screen
@@ -25,7 +26,7 @@ struct WatchTrailDestination: Hashable {
 }
 
 struct WatchRootView: View {
-    private enum Tab: Hashable {
+    enum Tab: Hashable {
         case trail
         case record
     }
@@ -50,7 +51,7 @@ struct WatchRootView: View {
                 value: Tab.trail
             ) {
                 NavigationStack(path: $trailPath) {
-                    TrailListView()
+                    TrailListView(tab: $tab)
                         .navigationDestination(for: WatchTrailDestination.self) { destination in
                             TrailMapScreen(
                                 hikeID: destination.hikeID,
@@ -70,6 +71,14 @@ struct WatchRootView: View {
         // Over every screen, because a junction comes whichever is up. A view
         // of its own, so the cue's read is not this body's.
         .overlay(alignment: .top) { JunctionCueBanner() }
+        // The complication's tap. It shows the tab and presses nothing on it.
+        .onOpenURL { url in
+            guard TrailWidgetDeepLink.destination(from: url) == .recording else { return }
+            // An open trail goes: its figures are a sheet, which would cover
+            // the tab.
+            trailPath = []
+            tab = .record
+        }
     }
 
     /// The stack a launch starts with: empty for every real one.

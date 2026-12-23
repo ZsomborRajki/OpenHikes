@@ -4,17 +4,13 @@
 //
 //  Which of the two buttons the tracking capsule is showing.
 //
-//  The bug underneath: `MKUserTrackingButton` sends its tap to the map view,
-//  and a map view asked to follow a user it has no authorization to locate
-//  spins a small indicator and gives up. Nothing about that is overridable —
-//  the glyph is private and the tap never reaches this app — so the only way
-//  to stop it is for that button not to be on screen. The capsule therefore
-//  holds two, and this is the file that pins which one is visible when.
+//  `MKUserTrackingButton` sends its tap to the map view, and a map asked to
+//  follow a user it may not locate spins a small indicator and gives up. The
+//  glyph is private and the tap never reaches the app, so the only way to stop
+//  that is to show another button.
 //
-//  The suite's own `locationManager` wraps a real `CLLocationManager`, whose
-//  status is whatever the test host happens to have been granted. So these
-//  build their own around a stub, through the `locationManager:` parameter
-//  `MapCoordinatorTests.mapView(...)` carries for exactly this.
+//  The suite's own `locationManager` has whatever status the test host was
+//  granted, so these build one around a stub.
 //
 
 import CoreLocation
@@ -58,8 +54,6 @@ extension MapCoordinatorTests {
         return (makeMap(view, coordinator), coordinator, manager)
     }
 
-    /// The ordinary case, and the one a regression here would break silently:
-    /// a hiker who granted access must still get MapKit's button.
     @Test("an authorized map shows MapKit's own button")
     func authorizedShowsTrackingButton() {
         let (map, coordinator, _) = makeMapForAccess(.authorizedWhenInUse)
@@ -138,8 +132,6 @@ extension MapCoordinatorTests {
 
     // MARK: What the stand-in does when it is tapped
 
-    /// The other half of the fix. A button that no longer spins but still does
-    /// nothing is the same complaint one step along.
     @Test("tapping the stand-in raises the alert")
     func refusedButtonRaisesThePrompt() throws {
         let (map, coordinator, _) = makeMapForAccess(.denied)
@@ -152,8 +144,7 @@ extension MapCoordinatorTests {
         #expect(locationAccessPrompt.isShowing)
     }
 
-    /// A glyph is not a label. `performAccessibilityAudit` measures both, and
-    /// this button is the one that replaces a control MapKit named for us.
+    /// A glyph is not a label, and this button replaces one MapKit had named.
     @Test("the stand-in carries a spoken name of its own")
     func refusedButtonIsNamed() throws {
         let (map, coordinator, _) = makeMapForAccess(.denied)

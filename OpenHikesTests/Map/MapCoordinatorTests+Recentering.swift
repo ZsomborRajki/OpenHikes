@@ -2,17 +2,14 @@
 //  MapCoordinatorTests+Recentering.swift
 //  OpenHikesTests
 //
-//  Who owns the viewport, and for how long.
+//  Who owns the viewport, and for how long: the user's first location fix, a
+//  selected route, or a UI-test launch that names where the map starts
+//  (`--ui-test-map-start`).
 //
-//  Three things ask to decide what the map is looking at: the user's first
-//  location fix, a selected route, and a UI-test launch that names where the
-//  map starts (`--ui-test-map-start`). The rule is that the fix gets one
-//  chance and a route outranks it — and the part worth pinning is that the
-//  chance is spent by the fix *arriving*, not by the map moving. A first fix
-//  that a route quietly swallowed used to stay owed, so closing the trail
-//  handed the next fix a recentre nobody asked for, seconds later and
-//  seemingly out of nowhere. A launch's start stands in for the fix: it takes
-//  that one chance ahead of any fix, on the same terms.
+//  The fix gets one chance and a route outranks it. That chance is spent by
+//  the fix *arriving*, not by the map moving, or closing the trail would hand
+//  the next fix a recenter nobody asked for. A launch's start takes the one
+//  chance ahead of any fix.
 //
 
 import CoreLocation
@@ -135,10 +132,8 @@ extension MapCoordinatorTests {
         #expect(!coordinator.hasHandledFirstFix, "the coordinator must not be watching for a second fix")
     }
 
-    /// A launch that names where the map starts is framed there before any
-    /// fix, and the fix that follows finds its one chance spent — which is
-    /// what makes a community scenario look at the same place whatever the
-    /// location permission on the simulator says (#1041).
+    /// So a community scenario looks at the same place whatever location
+    /// permission the simulator has.
     @Test("a launch's map start frames the map, and spends the first fix")
     func launchMapStartStandsInForTheFirstFix() async {
         let coordinator = MapView.Coordinator()
@@ -247,9 +242,8 @@ extension MapCoordinatorTests {
         )
     }
 
-    /// The fix that arrived while a route was selected is spent, not saved.
-    /// Otherwise closing the trail — which leaves the map exactly where the
-    /// user was looking — arms the next fix to yank it away a second later.
+    /// Saved instead of spent, it would let the next fix pull the map away a
+    /// second after the trail was closed.
     @Test("deselecting a route doesn't arm the next fix to recentre")
     func deselectingARouteDoesNotArmARecenter() async {
         let coordinator = MapView.Coordinator()

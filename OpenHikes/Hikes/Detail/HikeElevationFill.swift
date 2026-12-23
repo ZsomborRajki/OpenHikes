@@ -72,9 +72,6 @@ enum HikeElevationFill {
 
     /// The line `read` holds, and that line with `samples`' heights on it.
     /// `nil` when it has heights by now, or the samples are of another line.
-    ///
-    /// `@concurrent`, because each of these walks the whole line and a plain
-    /// `nonisolated async` function runs on its caller's executor.
     @concurrent
     nonisolated private static func heights(
         on read: SelectedLine.Read,

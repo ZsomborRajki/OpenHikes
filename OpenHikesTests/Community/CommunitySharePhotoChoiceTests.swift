@@ -2,31 +2,12 @@
 //  CommunitySharePhotoChoiceTests.swift
 //  OpenHikesTests
 //
-//  Which photographs a share actually carries once the hiker has struck some
-//  off, and the one thing about that which is easy to get quietly wrong.
+//  Which photographs a share carries once the hiker has struck some off. The
+//  exclusion has to come before the cap: after it, the first picture past the
+//  cap would stay out and the walk would lose a slot.
 //
-//  The obvious half is that an excluded picture must not reach the upload, and
-//  it is asserted below against a real draft rather than against the function
-//  that built it — the same rule `CommunitySharePhotoCountTests` follows next
-//  door, because agreeing with the code under test is not the claim.
-//
-//  The half worth the suite is the **order of the two operations**.
-//  ``CommunityPublisher/maximumPhotos`` caps a submission, and a hiker with
-//  more pictures than that who strikes one off is choosing *which* of them go
-//  — so the exclusion has to be applied *before* the cap. Filtering afterwards
-//  compiles, passes any test that stays under the cap, and turns "leave that
-//  one out" into "send one fewer": the first picture past the cap stays
-//  outside it and the walk quietly loses a slot. That is the assertion this
-//  file exists for.
-//
-//  Written against the constant throughout and never against its value, which
-//  is what lets the cap move — it has, from twelve to thirty-six — without a
-//  suite that reads as being about a number it no longer is.
-//
-//  Photographs are identified in the draft by the minute they were taken,
-//  because that is what survives the trip: the upload carries
-//  ``CommunityPhotoPin``s rather than rows, and a pin's `capturedAt` is the
-//  only field a test can tie back to the picture it came from.
+//  A picture is recognized in the draft by the minute it was taken: the upload
+//  carries pins and not rows, and a pin has no id.
 //
 
 import Foundation
@@ -41,14 +22,11 @@ struct CommunitySharePhotoChoiceTests {
     private static let firstCapture: TimeInterval = 1_700_000_000
     private static let captureGap: TimeInterval = 60
 
-    /// When photograph `index` was taken, spelled once so an assertion and a
-    /// fixture cannot drift apart.
     private static func capturedAt(_ index: Int) -> Date {
         Date(timeIntervalSince1970: firstCapture + Double(index) * captureGap)
     }
 
-    /// Shares `hike` with `excluded` struck off, and hands back what the
-    /// upload took.
+    /// What the upload took.
     private func share(
         _ hike: Hike,
         excluding excluded: Set<UUID>,
@@ -83,12 +61,6 @@ struct CommunitySharePhotoChoiceTests {
         )
     }
 
-    /// The claim the cap makes this suite necessary for.
-    ///
-    /// One photograph more than the cap: striking the first off must let the
-    /// last in, leaving a full ``CommunityPublisher/maximumPhotos``. An
-    /// exclusion applied after the cap would send one fewer and never mention
-    /// it.
     @Test("striking one off lets the next one in, rather than sending one fewer")
     func exclusionIsAppliedBeforeTheCap() async throws {
         let context = try Fixture.modelContext()
@@ -111,9 +83,6 @@ struct CommunitySharePhotoChoiceTests {
         )
     }
 
-    /// What the form says, against what the upload does, with a picture struck
-    /// off — the question `CommunitySharePhotoCountTests` asks of the ordinary
-    /// case, asked again of this one.
     @Test("the number under the strip is the number that goes")
     func theFormsCountMatchesTheUpload() async throws {
         let context = try Fixture.modelContext()
@@ -149,13 +118,10 @@ struct CommunitySharePhotoChoiceTests {
 
         #expect(draft.photoFileURLs.isEmpty)
         #expect(draft.photoPins.isEmpty)
-        // And the walk still goes: striking off every picture is a decision
-        // about the pictures, not a refusal to share the hike.
+        // Striking off every picture is not a refusal to share the hike.
         #expect(!draft.route.isEmpty)
     }
 
-    /// The default, which is what almost every share is: nothing struck off
-    /// sends everything, exactly as it did before the strip could be tapped.
     @Test("an untouched strip sends every photograph")
     func anUntouchedStripIsUnchanged() async throws {
         let context = try Fixture.modelContext()
@@ -168,10 +134,8 @@ struct CommunitySharePhotoChoiceTests {
         #expect(draft.photoFileURLs.count == 3)
     }
 
-    /// The strip draws every photograph, including the struck-off ones — they
-    /// have to stay on screen to be put back — and in the order the upload
-    /// will take them, so the ones that fit under the cap are the first ones
-    /// drawn.
+    /// The struck-off ones stay, to be put back. The order is the upload's, so
+    /// that the ones that fit under the cap are drawn first.
     @Test("the strip offers every photograph, in the order the upload takes them")
     func theStripOffersEverythingInUploadOrder() async throws {
         let context = try Fixture.modelContext()

@@ -1154,8 +1154,8 @@ type it names has the reason. Do not weaken one without a measurement.
   above. `.fair` is excluded, because a phone in a sunny pocket sits there all
   summer. `distanceFilter` also widens when the hiker stands still.
 - **Tile fetching is split by purpose** (`Tiles/TileNetworkPolicy.swift`):
-  `.interactive` (someone is looking) and `.speculative` (bulk downloads and
-  prefetching ahead of need).
+  `.interactive` (someone is looking) and `.speculative` (ahead of need: the
+  offline countries, and the trail-graph regions around a recording's own).
 
   | Condition | `.interactive` | `.speculative` |
   |---|---|---|

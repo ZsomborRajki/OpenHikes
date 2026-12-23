@@ -112,8 +112,8 @@ final class BackgroundTrackingRegionGateTests {
         #expect(await regionMonitor.observerCount == 0)
     }
 
-    /// The reported shape of the bug. Opening a trail is not consent to a
-    /// standing geofence; the switch in Settings is.
+    /// Opening a trail is not consent to a standing geofence. The switch in
+    /// Settings is.
     @Test("selecting a trail with the feature off registers no condition")
     func selectionWithTheFeatureOffRegistersNothing() async throws {
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
@@ -188,12 +188,10 @@ final class BackgroundTrackingRegionGateTests {
         #expect(defaults.bool(forKey: SettingsKey.trailRegionCleared))
     }
 
-    /// Every launch syncs the region twice — `init` does it, and then
-    /// CoreLocation reports the authorization the app already has, which does
-    /// it again — and the "already cleared" flag that would have made the
-    /// second a no-op is only written at the end of the first. The two used
-    /// to overwrite each other in one slot and run side by side; each now
-    /// waits for the one before it and looks again.
+    /// Every launch syncs the region twice: `init` does it, and again when
+    /// CoreLocation reports the authorization the app already has. The
+    /// "already cleared" flag is written only at the end of the first, so the
+    /// second has to wait for it and look again.
     @Test("a launch told its authorization twice removes the condition once")
     func aSecondSyncDoesNotRemoveAgain() async throws {
         try seedSelection()

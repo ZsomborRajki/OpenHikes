@@ -2,30 +2,15 @@
 //  CommunityContributionBudgetTests.swift
 //  OpenHikesTests
 //
-//  How much one tap on a community row is allowed to download.
+//  How much one tap on a community row may download. The query's limit bounds
+//  how many sets come back and not the transfer, because one set may carry
+//  ``CommunityPublisher/maximumPhotos`` pictures. So a budget is spent as well,
+//  before the fetch, on the count in the published record
+//  (``CommunitySchema/Contribution/photoCount``).
 //
-//  Two ceilings sit on a hike's contributed photographs and they bound
-//  different things, which is the whole reason this suite exists: the query's
-//  limit bounds *how many sets come back* and does nothing at all about the
-//  transfer, because a single set may carry
-//  ``CommunityPublisher/maximumPhotos`` pictures. Twenty sets of thirty-six is
-//  seven hundred assets for one row somebody tapped to see whether a trail is
-//  worth their Saturday.
-//
-//  What makes it testable is that the count is on the **published** record —
-//  ``CommunitySchema/Contribution/photoCount`` — so the budget is spent before
-//  the fetch rather than described after it. A budget applied to what came
-//  back is not a budget; it is a note about what was already paid for.
-//
-//  The shape of the answer matters as much as its size. It is a **prefix**
-//  taken oldest-first, so a hike's gallery cannot depend on which sets
-//  happened to fit — skipping an over-large set would let a later, smaller one
-//  jump ahead of an earlier one, and two people opening the same hike would
-//  see the pictures in different orders.
-//
-//  `CKRecord`-free, like `CommunityPhotoPairingTests` beside it: what is worth
-//  pinning is the arithmetic, and the fetch around it needs the public
-//  database.
+//  What fits is a **prefix**, oldest first. Skipping a set that is too large
+//  would let a later one jump ahead of it, and what a gallery shows would
+//  depend on what happened to fit.
 //
 
 import Foundation
@@ -59,27 +44,19 @@ struct CommunityContributionBudgetTests {
         )
     }
 
-    /// The ordinary case: a hike with a handful of contributions, all of them
-    /// drawn. Nothing about the budget should be visible here.
     @Test("everything under the ceiling is kept")
     func aSmallHikeKeepsEverything() {
         #expect(Self.budget([3, 4, 2]).map(\.photoCount) == [3, 4, 2])
     }
 
-    /// The ceiling itself, from both sides of it, pinned against the constant
-    /// rather than against 60 written out again.
     @Test("a set that would overflow stops the list")
     func theCeilingStops() {
         let ceiling = CloudKitCommunityTransport.maximumContributedPhotos
-        // Exactly full, then one more.
         #expect(Self.budget([ceiling, 1]).map(\.photoCount) == [ceiling])
         #expect(Self.budget([ceiling - 1, 1]).map(\.photoCount) == [ceiling - 1, 1])
         #expect(Self.budget([ceiling - 1, 2]).map(\.photoCount) == [ceiling - 1])
     }
 
-    /// A prefix and not a filter. A smaller set after an over-large one is
-    /// left out rather than promoted, because a gallery whose order depended
-    /// on what fitted would show two people the same hike differently.
     @Test("a later small set does not jump an earlier large one")
     func theOrderIsNotRearranged() {
         let ceiling = CloudKitCommunityTransport.maximumContributedPhotos
@@ -89,20 +66,16 @@ struct CommunityContributionBudgetTests {
         #expect(!kept.contains { $0.photoCount == 1 })
     }
 
-    /// The first set is always taken, however large. A hike whose only
-    /// contribution is over the budget would otherwise draw nothing at all and
-    /// say nothing about why — and the cap on what one hiker may *send* is
-    /// what bounds that case at source.
+    /// Or a hike whose only set is over the budget would draw nothing. What one
+    /// hiker may send bounds that case at source.
     @Test("a single oversized set is still drawn")
     func theFirstSetIsAlwaysTaken() {
         let overCap = CloudKitCommunityTransport.maximumContributedPhotos + 40
         #expect(Self.budget([overCap]).map(\.photoCount) == [overCap])
     }
 
-    /// A record written before the count existed, or by hand in the Console,
-    /// spends nothing — which errs towards showing the photographs rather than
-    /// hiding them, the direction every other absence in this feature is
-    /// resolved in.
+    /// A record made by hand in the Console may have no count. It errs towards
+    /// showing the photographs.
     @Test("a set with no recorded count costs nothing")
     func anUncountedSetSpendsNothing() {
         let ceiling = CloudKitCommunityTransport.maximumContributedPhotos
@@ -114,21 +87,11 @@ struct CommunityContributionBudgetTests {
         #expect(Self.budget([]).isEmpty)
     }
 
-    /// The third ceiling, which is the query's own and is spent *before*
-    /// either of the two above.
-    ///
-    /// A blocked contributor's sets cannot be kept out of the predicate —
-    /// ``CommunitySchema/Contribution/authorID`` carries no index, deliberately
-    /// — so the server counts them towards the limit and the client throws
-    /// them away afterwards. One contributor with a page's worth of sets on a
-    /// trail would therefore hide every other contributor's photographs there,
-    /// permanently: the same failure ``CommunityPageBudget`` was written for on
-    /// the browse queries, which is why the transport now spends it here too.
-    ///
-    /// Asserted against the budget here, for the reason the rest of this file
-    /// is `CKRecord`-free. That the transport's paging spends it, asking for
-    /// the next page and stopping at the ceiling, is
-    /// `CommunityBudgetedQueryTests`, over a scripted database.
+    /// ``CommunitySchema/Contribution/authorID`` carries no index,
+    /// deliberately, so a blocked contributor cannot be kept out of the
+    /// predicate. The server counts their sets towards the limit, and without
+    /// another page one of them would hide everybody else's photographs for
+    /// good. `CommunityBudgetedQueryTests` holds the paging that spends this.
     @Test("a page of one blocked contributor's sets buys another page")
     func blockedSetsDoNotSpendTheQueryLimit() {
         let limit = CloudKitCommunityTransport.maximumContributions
@@ -147,8 +110,6 @@ struct CommunityContributionBudgetTests {
         #expect(budget.results.map(\.id) == ["c1"])
     }
 
-    /// And a hiker who has blocked nobody pays exactly one request, which is
-    /// what this behaved like before the paging existed.
     @Test("with nobody blocked the first page is the answer")
     func nothingBlockedIsOneRequest() {
         var budget = CommunityPageBudget<CloudKitCommunityTransport.ContributionRecord>(
@@ -164,9 +125,8 @@ struct CommunityContributionBudgetTests {
         #expect(budget.results.count == CloudKitCommunityTransport.maximumContributions)
     }
 
-    /// The relationship between the two ceilings, stated so a change to either
-    /// has to be argued for: the download budget has to be reachable within
-    /// the number of sets the query returns, or one of the two is decoration.
+    /// The photo budget has to be reachable within the sets the query returns,
+    /// or one of the two bounds nothing.
     @Test("the two ceilings are about different things and both bite")
     func bothCeilingsAreLoadBearing() {
         let sets = CloudKitCommunityTransport.maximumContributions

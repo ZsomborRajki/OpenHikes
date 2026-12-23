@@ -11,7 +11,7 @@
 //  having the save refused brings the manifest back listing tiles that are
 //  gone, and nothing can tell: `TileCache.trimCache(claimedBy:)` reads a claim
 //  with no file behind it exactly as it reads a claim that is satisfied, so
-//  the hike reports a saved map for good and nothing re-downloads it.
+//  the hike goes on listing a saved map it does not have.
 //
 //  So the deletion is committed first, and the plan it hands back is spent
 //  afterwards. What is checked here is that window — every planned tile still
@@ -97,7 +97,7 @@ extension HikeDeletionTests {
     /// couple of seconds of auto-saves are on disk and in nothing else, so a
     /// survivor set read from manifests alone leaves them out and the plan
     /// frees them — durable tiles the surviving hike claims a moment later,
-    /// with no re-download and no sweep that can tell.
+    /// with no sweep that can tell.
     ///
     /// `standDown(for:)` stands down the *doomed* hike, which is not the one
     /// buffering here.

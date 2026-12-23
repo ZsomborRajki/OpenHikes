@@ -64,9 +64,10 @@ nonisolated enum CuratedTrailQuery {
     /// carried 55 day hikes in 2.9 MB of JSON, 0.4 MB gzipped.
     static let maximumOneRequestAreaSquareMeters: Double = 300_000_000
 
-    /// How many routes one search keeps lines for, and the most a geometry pass
-    /// names. That pass is about 420 KB for routes of median size and 1.4 MB
-    /// for the largest twenty-five in one box.
+    /// The most routes a geometry pass names, and the most a search Overpass
+    /// answers keeps. One the squares answer keeps up to
+    /// ``CommunityQueryPolicy/wideResultLimit``. The pass is about 420 KB for
+    /// routes of median size and 1.4 MB for the largest twenty-five in one box.
     static let geometryBatchLimit = 25
 
     /// How long Overpass may spend on each pass, in seconds. A one-request

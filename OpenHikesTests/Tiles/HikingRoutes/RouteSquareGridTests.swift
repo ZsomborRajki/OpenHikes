@@ -3,8 +3,8 @@
 //  OpenHikesTests
 //
 //  The hiking-routes layer's squares: which level a zoom draws from, which
-//  squares a box needs, and what their records are called — the names every
-//  installed build will go on asking for.
+//  squares a box needs, and what they are called — the names every installed
+//  build will go on asking for.
 //
 
 import Foundation

@@ -18,7 +18,7 @@ import Testing
 @Suite("Watch route tracker across a pause")
 struct WatchRouteTrackerPauseTests {
     /// A thousandth of a degree of longitude on the equator.
-    private static let step = WatchGeodesy.distanceMeters(
+    private static let step = Geodesy.distanceMeters(
         fromLatitude: 0,
         longitude: 0,
         toLatitude: 0,

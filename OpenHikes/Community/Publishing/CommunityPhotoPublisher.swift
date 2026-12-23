@@ -83,9 +83,6 @@ nonisolated enum CommunityPhotoPublisher {
     }
 
     /// Re-encodes the photographs and assembles the draft.
-    ///
-    /// `@concurrent`, because the caller is the main actor and this is up to
-    /// ``CommunityPublisher/maximumPhotos`` JPEG encodes.
     @concurrent
     private static func prepare(
         _ details: ContributedPhotoDetails,

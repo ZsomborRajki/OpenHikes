@@ -2,11 +2,10 @@
 //  TrailWidgetSnapshotPauseTests.swift
 //  OpenHikesTests
 //
-//  The app's half of the trail widget's pauses (#1034): the snapshot it
-//  writes names the paused legs of the hike it was built from, with both of
-//  each one's ends kept through decimation. The decimation and the drawing
-//  are `OpenHikesShared`'s, tested there under `swift test`
-//  (`TrailWidgetPauseTests`); this holds the wiring from a stored route.
+//  The app's half of the trail widget's pauses: the snapshot it writes names
+//  the paused legs of the hike it was built from, with both of each one's ends
+//  kept through decimation. The decimation and the drawing are tested in
+//  `OpenHikesShared` (`TrailWidgetPauseTests`).
 //
 
 import CoreLocation

@@ -2,42 +2,13 @@
 //  CommunityImportContributionTests.swift
 //  OpenHikesTests
 //
-//  What a saved hike holds when other hikers have added photographs to the
-//  trail it was saved from.
+//  A saved trail holds the photographs other hikers contributed to it as well
+//  as the author's, because the preview it is saved from draws both.
 //
-//  ## The bug these were written against
-//
-//  A hiker saved a community trail, took a picture on it, contributed that
-//  picture back, had it published, deleted their copy of the hike and saved
-//  the trail again. The preview drew their photograph — the strip merges the
-//  author's pictures and everybody's contributions, deliberately — and the
-//  saved hike came back without it. ``CommunityImport`` copied only the
-//  submission's own photographs and stepped over
-//  ``CommunityHikeDetail/contributions`` entirely.
-//
-//  It was never only about the hiker's own picture. Contributing is how a
-//  photograph reaches a trail somebody else published, so *every* photograph
-//  added to a trail after it went live was dropped on the way into the
-//  library, and a hiker saving a hike from a strip of eight got three with
-//  nothing anywhere saying where the other five went.
-//
-//  ## What has to stay true while they come across
-//
-//  **They are still not the hiker's own.** A contributed copy is stamped with
-//  the listing exactly as the author's copies are, so ``HikePhoto/isOwn`` is
-//  false and ``CommunityPublisher/ownPhotos(of:)`` keeps it out of any
-//  contribution aimed back at the same trail. That matters more for these than
-//  for the author's: these are *already on the listing*, so re-sending one
-//  would land a second copy of it in the gallery it was copied out of.
-//
-//  **They carry their own credit.** The hike's ``Hike/importedAuthorName``
-//  names whoever published the walk, which is the wrong person for a picture
-//  somebody else contributed — so the name travels per photograph, on
-//  ``HikePhoto/importedAuthorName``.
-//
-//  **One bad set costs only itself.** Each contribution is a record with its
-//  own pins and its own files, and the pairing is checked per set rather than
-//  once for the lot.
+//  A contributed copy is stamped with the listing, so that it is never sent
+//  back as the hiker's own (``HikePhoto/isOwn``): it is already on the listing,
+//  and would be there twice. It carries its contributor's name itself, because
+//  ``Hike/importedAuthorName`` names whoever published the walk.
 //
 
 import CoreLocation
@@ -53,12 +24,9 @@ struct CommunityImportContributionTests {
     private static let listingID = "listing-1"
     private static let takenOn = Date(timeIntervalSince1970: 1_700_000_000)
 
-    /// A directory of real JPEGs, removed when the test leaves.
-    ///
-    /// Real bytes rather than a placeholder because the import detects the
-    /// format from the file itself — see ``ImageDataFormat/detect(in:)``,
-    /// which refuses anything it cannot decode, so a stub would make every
-    /// assertion below pass for the wrong reason.
+    /// Real JPEGs, removed when the test leaves. The import reads the format
+    /// out of the file (``ImageDataFormat/detect(in:)``), so it would refuse a
+    /// placeholder.
     private final class Staging {
         let directory: URL
 
@@ -142,8 +110,6 @@ struct CommunityImportContributionTests {
         return try #require(outcome.hike)
     }
 
-    /// The reported bug, in one assertion: what the preview drew is what the
-    /// library gets.
     @Test("a saved hike holds the photographs contributed to the trail as well as its author's")
     func contributedPhotographsAreSaved() async throws {
         let staging = Staging()
@@ -168,9 +134,6 @@ struct CommunityImportContributionTests {
         )
     }
 
-    /// And each one says who took it, because the hike's own *Shared by*
-    /// names the person who published the route rather than the person who
-    /// took this picture.
     @Test("a contributed copy carries its contributor's credit, and the author's carries none")
     func contributedCopiesCarryTheirCredit() async throws {
         let staging = Staging()
@@ -194,8 +157,6 @@ struct CommunityImportContributionTests {
         )
     }
 
-    /// A contributor who asked for no credit is an absence rather than a
-    /// blank: there is nobody to name, and the photograph still arrives.
     @Test("a contribution published without a name still arrives, uncredited")
     func anUncreditedContributionStillArrives() async throws {
         let staging = Staging()
@@ -215,9 +176,6 @@ struct CommunityImportContributionTests {
         #expect(!photo.isOwn, "no credit is not the same as the hiker's own")
     }
 
-    /// The guard that matters most here. These pictures are already on the
-    /// listing, so one offered back to it would be a second copy of itself in
-    /// the gallery it came out of — under the importer's name.
     @Test("contributed copies are nobody's to publish, so nothing offers to send them back")
     func contributedCopiesAreNotTheHikersOwn() async throws {
         let staging = Staging()
@@ -244,9 +202,8 @@ struct CommunityImportContributionTests {
         )
     }
 
-    /// Per set, because each is a record of its own. A set whose pins and
-    /// files disagree cannot say which photograph was taken where, so it
-    /// brings none of its own — and takes nobody else's with it.
+    /// Each set is a record of its own. One whose pins and files disagree
+    /// cannot say which photograph was taken where.
     @Test("a contribution whose pins do not describe its files costs only that set")
     func oneBadSetCostsOnlyItself() async throws {
         let staging = Staging()
@@ -271,10 +228,6 @@ struct CommunityImportContributionTests {
         #expect(hike.photos.compactMap(\.importedAuthorName) == ["Cili"])
     }
 
-    /// And the other way round. A submission whose own two arrays disagree is
-    /// a fact about the submission; letting it cost the contributed sets would
-    /// hide pictures that are perfectly well described because somebody
-    /// else's are not.
     @Test("a submission whose pins do not describe its files still brings the contributions")
     func aMismatchedSubmissionStillBringsTheContributions() async throws {
         let staging = Staging()
@@ -295,9 +248,6 @@ struct CommunityImportContributionTests {
         #expect(hike.route.count == Fixture.ridgeRoute.count, "and the walk is untouched either way")
     }
 
-    /// Where each contributed photograph sits on the trail, which is the pin
-    /// its own set carried rather than the one next door — see
-    /// ``CommunityPhotoContribution/isConsistent`` for what backs that claim.
     @Test("a contributed photograph keeps the place it was taken")
     func contributedPhotographsKeepTheirPins() async throws {
         let staging = Staging()

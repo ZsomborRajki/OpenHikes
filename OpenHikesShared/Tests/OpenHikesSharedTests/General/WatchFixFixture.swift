@@ -16,8 +16,8 @@ import Foundation
 @testable import OpenHikesShared
 
 enum WatchFixFixture {
-    /// Metres in a degree of latitude, on the sphere `WatchGeodesy` measures.
-    static let metersPerDegree = WatchGeodesy.earthRadiusMeters * .pi / 180
+    /// Metres in a degree of latitude, on the sphere `Geodesy` measures.
+    static let metersPerDegree = Geodesy.earthRadiusMeters * .pi / 180
 
     /// Where the recorded walk begins, and how far north it goes a step:
     /// about 11 m.

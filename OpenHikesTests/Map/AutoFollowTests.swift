@@ -79,9 +79,8 @@ struct FollowAnchorTests {
         let total = try #require(profile.distances.last)
         let standingOnTheWayBack = profile.coordinates[30]
 
-        // Phone out, standing still: no course, so the start assumption wins
-        // and places them on the outbound leg. This is the answer that used
-        // to last the rest of the hike.
+        // Standing still there is no course, so the start assumption wins and
+        // places them on the outbound leg.
         let stationaryMatch = try #require(
             profile.nearestPoint(to: standingOnTheWayBack, near: FollowAnchor.tieBreak(nil, course: nil))
         )

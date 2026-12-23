@@ -2,32 +2,12 @@
 //  MapCoordinatorTests+AreaSearch.swift
 //  OpenHikesTests
 //
-//  *Search this area* arrives and leaves on a quarter-second fade, and a fade
-//  is the one thing about this control that a second application of the same
-//  state destroys: the animated branch defers `isHidden` to its completion so
-//  the pill has something to fade out, and an unanimated apply running behind
-//  it in the same main-actor turn hides the view before the animation has
-//  drawn a frame.
+//  *Search this area* and the caption under it. The words of the caption are
+//  ``CuratedTrailNotice``'s and are tested there.
 //
-//  So what is asserted here is the half of the behaviour that outlives the
-//  animation: the pill is still in the hierarchy while the fade-out runs, and
-//  it is out of the way of the map's hit tests once the fade has landed.
-//  Whether the quarter-second actually *looks* like a fade is a device pass.
-//
-//  What raises and withdraws it is the *Community* tab rather than the region —
-//  see ``MapSheetList`` — so the fade is driven here by leaving the tab, and
-//  the zoom ceiling is asserted on the one thing it decides: whether a tap can
-//  ask anything.
-//
-//  The caption under it is asserted here too, and on the same terms: what it
-//  says is ``CuratedTrailNotice``'s and is pinned there, so what is pinned
-//  here is that what OpenStreetMap answered *reaches* the control and that it
-//  leaves the button answering — both for a refusal and for an area with no
-//  waymarked routes in it. A rate limit is about one of the list's two
-//  sources, and disabling the one control the *Community* tab has because the
-//  other source is busy would take the published hikes away with it; an empty
-//  area is not a failure at all, and moving the map and tapping again is the
-//  whole of what its caption advises.
+//  The pill leaves on a fade, and a second, unanimated pass in the same turn
+//  would hide it before a frame of that has drawn. So these ask that it is
+//  still in the hierarchy while it goes.
 //
 
 import Foundation
@@ -36,16 +16,12 @@ import MapKit
 import Testing
 
 extension MapCoordinatorTests {
-    /// Tens of kilometres north of the resting region.
     private static let pannedLatitude = 48.03
 
-    /// A browser that has opted in and answered once.
-    ///
-    /// `curatedOutcome` is armed **after** the opt-in has landed, deliberately.
-    /// Opening the tab asks OpenStreetMap too — see ``CommunityNearbyScope`` —
-    /// so setting it up front would caption the pill before the case had asked
-    /// for anything, and the cases here are about what one tap on the pill
-    /// puts there.
+    /// A browser that has opened the tab and been answered once.
+    /// `curatedOutcome` is set after that answer, because opening the tab asks
+    /// OpenStreetMap too and would caption the pill before the test has tapped
+    /// it.
     private func browsingBrowser(
         curatedOutcome: CuratedTrailOutcome = .trails(1)
     ) async -> CommunityBrowser {
@@ -59,15 +35,10 @@ extension MapCoordinatorTests {
         return browser
     }
 
-    /// Runs the request the pill's own tap makes — the only one that asks
-    /// OpenStreetMap anything, and so the only one a rate limit can answer.
-    ///
-    /// The region is settled again first, and that is not ceremony: attaching
-    /// a real `MKMapView` delivers the map's *own* region through
-    /// `regionDidChangeAnimated`, which is a continent wide and leaves the
-    /// browser too far out to ask. Every test in this file that
-    /// asserts about an enabled pill re-settles somewhere askable after the
-    /// attach, for the same reason.
+    /// What a tap on the pill asks for. The region is settled again first,
+    /// because attaching a real `MKMapView` delivers the map's own region, a
+    /// continent wide, and leaves the browser too far out to ask. Every test
+    /// here that needs an enabled pill does the same.
     private func searchThisArea(_ browser: CommunityBrowser) async {
         browser.regionDidSettle(communityRegion(latitude: Self.pannedLatitude))
         #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
@@ -84,15 +55,12 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let pill = try #require(coordinator.areaSearchControl)
 
-        // The tab is up, so the pill is: it belongs to the community list
-        // rather than to any one region.
         await settle(until: "the pill to be raised") { !pill.isHidden }
         #expect(pill.alpha == 1)
         #expect(pill.isUserInteractionEnabled)
 
-        // Leaving the tab withdraws it. Interaction goes at once — the map
-        // underneath is being panned — but the view itself belongs to the
-        // animation until the animation is done with it.
+        // Interaction goes at once, because the map underneath is being
+        // panned. The view stays until the animation is done with it.
         browser.stopBrowsing()
         await settle(until: "the fade-out to start") { !pill.isUserInteractionEnabled }
         #expect(
@@ -105,8 +73,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A pill that went with its answer would have to be earned back by
-    /// panning. It stays, and asking again is a thing the hiker can do.
     @Test("a search that has answered leaves the pill where it is")
     func areaPillOutlivesItsAnswer() async throws {
         #if os(iOS)
@@ -120,7 +86,7 @@ extension MapCoordinatorTests {
         #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
         await settle(until: "the answer to land") { browser.requestsInFlight == 0 }
-        // And on the **pill**, which catches up an observation hop later.
+        // The pill catches up an observation hop later.
         await settle(until: "the pill to answer again") {
             pill.isEnabled && !pill.isSearching
         }
@@ -131,10 +97,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The failure the caption exists against: Overpass refusing used to reach
-    /// the log and nowhere else, so a hiker whose address had been rate-limited
-    /// saw a list with no trails in it and no way to tell that apart from an
-    /// area with none. It now reaches the control that spent the request.
     @Test("a rate-limited search captions the pill and leaves it answering")
     func aRateLimitedSearchCaptionsThePill() async throws {
         #if os(iOS)
@@ -156,9 +118,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The other caption, and the one a hiker meets far more often. It is not
-    /// a failure, so the button is left exactly as able to answer as it was —
-    /// tapping it somewhere else is the advice.
     @Test("an empty area captions the pill and leaves it answering")
     func anEmptyAreaCaptionsThePill() async throws {
         #if os(iOS)
@@ -171,10 +130,6 @@ extension MapCoordinatorTests {
 
         await searchThisArea(browser)
 
-        // Compared against the notice's own caption rather than against a
-        // string: what it *says* is ``CuratedTrailNotice``'s and is pinned
-        // there, and the pill now takes the shape both features' notices come
-        // to it in — see ``MapCaptionNotice``.
         await settle(until: "the caption to reach the pill") {
             pill.notice == CuratedTrailNotice.noTrailsHere.caption
         }
@@ -183,11 +138,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The spinner is the whole of what the hiker is told while the two
-    /// halves are out, so it has to arrive and it has to leave. It is held
-    /// open here by a transport that does not answer until the case lets it,
-    /// which is the only way to observe a state whose whole job is to be
-    /// temporary.
+    /// The transport holds its answer until the test lets it go, or the state
+    /// would be over before it could be seen.
     @Test("the pill spins and stops answering while a search is out")
     func aSearchInFlightSpinsThePill() async throws {
         #if os(iOS)
@@ -221,7 +173,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The caption belongs to the tab that drew it, like the pill itself.
     @Test("leaving the tab takes the caption with the pill")
     func leavingTheTabClearsTheCaption() async throws {
         #if os(iOS)
@@ -239,10 +190,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The one state it cannot answer in. Disabled rather than withdrawn: the
-    /// list's footer says why, and a control that vanished at a zoom level
-    /// would be reporting policy by absence — the thing this pill exists to
-    /// stop.
     @Test("above the ceiling the pill stays up and stops answering")
     func areaPillDimsAboveTheCeiling() async throws {
         #if os(iOS)

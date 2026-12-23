@@ -154,8 +154,8 @@ final class PhotoCaptureController {
 
     /// Stops an import that no longer has anywhere to land. Driven by
     /// ``setHostScreenPresent(_:)`` and not by ``detach(token:)``, because a
-    /// detach is routinely transient: pushing the photo viewer over a hike
-    /// releases and re-claims the same walk.
+    /// detach is routinely transient: a hike's screen gives up its claim when
+    /// another is pushed over it, and claims again when that one pops.
     func cancelLibraryImport() {
         importTask?.cancel()
         importTask = nil

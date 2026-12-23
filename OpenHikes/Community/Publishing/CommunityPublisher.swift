@@ -60,7 +60,6 @@ nonisolated enum CommunityPublisher {
     ///
     /// - Parameter authorName: What to publish it under, in the hiker's own
     ///   words.
-    /// - Parameter save: The commit seam, so that a suite can refuse it.
     /// - Parameter excludingPhotos: The photographs the hiker struck off, by
     ///   id.
     /// - Parameter line: `hike`'s line, as the form read it. `nil` decodes the
@@ -147,8 +146,7 @@ nonisolated enum CommunityPublisher {
         return selectedPhotos(from: offered, excluding: excluded, onThisDevice: here)
     }
 
-    /// Which of `photos` this device has the files of, by id. `@concurrent`
-    /// because it touches the file system once a photograph.
+    /// Which of `photos` this device has the files of, by id.
     @concurrent
     static func photosOnThisDevice(
         among photos: [HikePhoto],
@@ -234,8 +232,7 @@ nonisolated enum CommunityPublisher {
         hike.orderedPhotos.filter { $0.isOwn && !$0.recordsPlaceOnly }
     }
 
-    /// Re-encodes the photographs and assembles the draft. `@concurrent`, or as
-    /// many as ``maximumPhotos`` encodes run on the main actor.
+    /// Re-encodes the photographs and assembles the draft.
     ///
     /// The ids come back beside the draft, because every field on a draft is
     /// published.

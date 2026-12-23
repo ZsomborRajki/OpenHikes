@@ -149,12 +149,15 @@ public struct WatchRouteTracker: Sendable, Equatable {
         var previous: WatchTrailPoint?
         for (index, point) in package.points.enumerated() {
             if let previous, !paused.contains(index - 1) {
-                running += WatchGeodesy.distanceMeters(
+                let leg = Geodesy.distanceMeters(
                     fromLatitude: previous.latitude,
                     longitude: previous.longitude,
                     toLatitude: point.latitude,
                     longitude: point.longitude
                 )
+                // A point that is not a number would make the whole trail's
+                // length one.
+                running += leg.isFinite ? leg : 0
             }
             cumulative.append(running)
             previous = point
@@ -179,7 +182,7 @@ public struct WatchRouteTracker: Sendable, Equatable {
         guard leg >= 0, leg + 1 < points.count else { return nil }
         let start = points[leg]
         let end = points[leg + 1]
-        let projection = WatchGeodesy.project(
+        let projection = Geodesy.project(
             latitude: latitude,
             longitude: longitude,
             onSegmentFromLatitude: start.latitude,
@@ -297,7 +300,7 @@ public struct WatchRouteTracker: Sendable, Equatable {
                    || lineDistances[index] > window.upperBound { continue }
             let start = points[index]
             let end = points[index + 1]
-            let projection = WatchGeodesy.project(
+            let projection = Geodesy.project(
                 latitude: latitude,
                 longitude: longitude,
                 onSegmentFromLatitude: start.latitude,
@@ -347,15 +350,12 @@ public struct WatchRouteTracker: Sendable, Equatable {
     /// it, as the few meters that join an out-and-back's legs do, does not;
     /// `RouteProfile` reads that boundary the same way.
     private func runsWithTheHiker(
-        _ projection: WatchGeodesy.SegmentProjection,
+        _ projection: Geodesy.SegmentProjection,
         courseDegrees: Double?
     ) -> Bool {
         guard Self.isCourse(courseDegrees), let courseDegrees,
               projection.dx != 0 || projection.dy != 0 else { return false }
-        var difference = abs(projection.bearingDegrees - courseDegrees)
-            .truncatingRemainder(dividingBy: 360)
-        if difference > 180 { difference = 360 - difference }
-        return difference < Self.courseAgreementDegrees
+        return Geodesy.bearingDifference(projection.bearingDegrees, courseDegrees) < Self.courseAgreementDegrees
     }
 
     private static func isCourse(_ degrees: Double?) -> Bool {
