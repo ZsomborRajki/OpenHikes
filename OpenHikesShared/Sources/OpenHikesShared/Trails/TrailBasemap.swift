@@ -100,26 +100,11 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
             minY = min(minY, point.y); maxY = max(maxY, point.y)
             unitXs.append(Mercator.wrappedUnitX(point.x))
         }
-        let span = Self.cyclicSpan(ofUnitX: unitXs)
-        self.init(originX: span.origin, originY: minY, width: span.width, height: maxY - minY)
-    }
-
-    /// West edge and width of the narrowest arc of the world containing every
-    /// one of `unitXs`, each already inside `0..<1`.
-    ///
-    /// The arc is ``CircularSpan``'s, which `TileBoundingBox` measures an
-    /// offline download's columns with too, in degrees.
-    ///
-    /// Sorting costs an array the length of the route, which a min/max pass
-    /// does not. Affordable wherever a box is bounded. The basemap renderer
-    /// bounds one when a trail's geometry changes, and the network
-    /// round-trips that follow it dwarf the sort. ``TrailGlyphView`` bounds one
-    /// on every draw, a moved live fix included, but around a snapshot's
-    /// ``SharedTrailSnapshot/polyline``, which is already decimated to a
-    /// widget's worth of points.
-    private static func cyclicSpan(ofUnitX unitXs: [Double]) -> (origin: Double, width: Double) {
-        guard let arc = CircularSpan(enclosing: unitXs, period: 1) else { return (origin: 0, width: 0) }
-        return (origin: arc.start, width: arc.length)
+        // Sorts an array the length of the route, which a min/max pass does
+        // not. ``TrailGlyphView`` bounds a box on every draw, so what it hands
+        // over is a snapshot's already decimated polyline.
+        guard let arc = CircularSpan(enclosing: unitXs, period: 1) else { return nil }
+        self.init(originX: arc.start, originY: minY, width: arc.length, height: maxY - minY)
     }
 
     /// A coordinate whose position within a rendered image is known — the

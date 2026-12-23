@@ -348,7 +348,7 @@ struct WalkSummaryView: View {
     ///
     /// - Returns: Whether there were stretches to draw: none before the
     ///   trail is prepared, and none along a trail that has changed.
-    @discardableResult private func drawStretches() async -> Bool {
+    private func drawStretches() async -> Bool {
         guard let trail, let segments = try? await trail.coveredSegments(of: walk, on: line) else { return false }
         shownStretches = walkHighlight.show(segments)
         return true

@@ -111,7 +111,7 @@ private struct OffTrailQuestionAlert: ViewModifier {
             asksInSecond.toggle()
             entry.recordInsteadOfWalk()
         }
-        Button("Keep Following", role: .cancel) { session.keepFollowing() }
+        Button("Keep Following", role: .cancel) { session.withdrawOffTrailQuestion() }
     }
 
     private func message(_ question: OffTrailQuestion) -> Text {

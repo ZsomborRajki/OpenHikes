@@ -37,7 +37,6 @@ struct TrailGlyphView: View {
     private let liveFix: SharedTrailSnapshot.CodableCoordinate?
     private let tint: Color
     private let lineWidth: CGFloat
-    private let showsFixDot: Bool
     private let marks: TrailStroke.Marks
 
     init(
@@ -46,7 +45,6 @@ struct TrailGlyphView: View {
         pauseIndices: [Int] = [],
         liveFix: SharedTrailSnapshot.CodableCoordinate? = nil,
         lineWidth: CGFloat = 3,
-        showsFixDot: Bool = true,
         marks: TrailStroke.Marks = .unmarked
     ) {
         self.polyline = polyline
@@ -54,7 +52,6 @@ struct TrailGlyphView: View {
         self.liveFix = liveFix
         self.tint = tint
         self.lineWidth = lineWidth
-        self.showsFixDot = showsFixDot
         self.marks = marks
     }
 
@@ -66,7 +63,7 @@ struct TrailGlyphView: View {
 
             TrailStroke.draw(
                 TrailStroke.Pieces(points: projected.points, pauseIndices: pauseIndices),
-                liveFixPoint: showsFixDot ? projected.liveFixPoint : nil,
+                liveFixPoint: projected.liveFixPoint,
                 style: TrailStroke.Style(tint: tint, lineWidth: lineWidth, casing: .offMap),
                 marks: marks,
                 in: &context

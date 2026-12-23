@@ -13,7 +13,7 @@ import OpenHikesData
 import OpenHikesShared
 
 /// The time left as the map draws it — see
-/// ``TrailWalkSession/timeLeftMark(at:)``.
+/// ``TrailWalkSession/timeLeftMark()``.
 nonisolated struct WalkTimeLeftMark: Sendable {
     /// The hike being walked, so the map draws the mark only over its line.
     let hikeID: UUID
@@ -81,13 +81,13 @@ extension TrailWalkSession {
         return walk
     }
 
-    /// The time left where the map draws it: ``secondsLeft(at:)``, halfway
+    /// The time left where the map draws it: ``secondsLeft()``, halfway
     /// along the way ahead — see ``WalkTimeLeft/midwayAhead(position:coverage:routeMeters:)``.
     /// `nil` whenever there is no time left to say.
-    func timeLeftMark(at now: Date) -> WalkTimeLeftMark? {
+    func timeLeftMark() -> WalkTimeLeftMark? {
         guard let walkedHikeID, let record, let walkedProfile,
               let position = record.lastFollowedDistanceMeters,
-              let seconds = secondsLeft(at: now) else { return nil }
+              let seconds = secondsLeft() else { return nil }
         let midway = WalkTimeLeft.midwayAhead(
             position: position,
             coverage: record.coverage,
@@ -95,11 +95,6 @@ extension TrailWalkSession {
         )
         guard let coordinate = walkedProfile.coordinate(atDistance: midway) else { return nil }
         return WalkTimeLeftMark(hikeID: walkedHikeID, coordinate: coordinate, seconds: seconds)
-    }
-
-    /// The same, read now.
-    func timeLeftMark() -> WalkTimeLeftMark? {
-        timeLeftMark(at: clock())
     }
 
     /// How far `walk` has left: from where the hiker last matched to the end

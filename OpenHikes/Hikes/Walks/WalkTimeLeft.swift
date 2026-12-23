@@ -140,15 +140,16 @@ nonisolated enum WalkTimeLeft {
 
     /// What the line climbs and drops between `position` and the end the walk
     /// is going for, as the hiker will meet it, or `nil` with no heights
-    /// there — see the file header.
+    /// there — see the file header. Towards the stored start, the line's
+    /// ascents are descents.
     static func climbAhead(
         profile: RouteProfile,
         position: Double,
         coverage: TrailWalkCoverage
     ) -> (gainMeters: Double, lossMeters: Double)? {
         isGoingToStart(position: position, coverage: coverage, routeMeters: profile.totalDistanceMeters)
-            ? climb(profile, from: 0, to: position, reversed: true)
-            : climb(profile, from: position, to: profile.totalDistanceMeters, reversed: false)
+            ? profile.climb(from: 0, to: position).map { ($0.lossMeters, $0.gainMeters) }
+            : profile.climb(from: position, to: profile.totalDistanceMeters)
     }
 
     /// How far it is along the route from `position` to the end the walk is
@@ -217,24 +218,5 @@ nonisolated enum WalkTimeLeft {
         }
         guard behind == beyond else { return beyond > behind }
         return position > routeMeters / 2
-    }
-
-    /// ``RouteProfile/climb(from:to:)`` walked the way the hiker walks it:
-    /// towards the stored start, a stretch's ascents are its descents.
-    private static func climb(
-        _ profile: RouteProfile,
-        from start: Double,
-        to end: Double,
-        reversed: Bool
-    ) -> (gainMeters: Double, lossMeters: Double)? {
-        profile.climb(from: start, to: end).map { turned($0, reversed: reversed) }
-    }
-
-    /// A climb as the hiker meets it — see ``climb(_:from:to:reversed:)``.
-    private static func turned(
-        _ climb: (gainMeters: Double, lossMeters: Double),
-        reversed: Bool
-    ) -> (gainMeters: Double, lossMeters: Double) {
-        reversed ? (climb.lossMeters, climb.gainMeters) : climb
     }
 }

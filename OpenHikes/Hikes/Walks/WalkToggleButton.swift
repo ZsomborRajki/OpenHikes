@@ -35,16 +35,16 @@ struct WalkToggleButton: View {
     let line: WalkableLine?
     let session: TrailWalkSession
 
-    /// The phase a Pause or Resume asked for and the store refused.
-    @State private var refusedPhase: TrailWalkPhase?
+    /// Whose ``OpenHikesModel/walkEnd`` moves the phase, as the map's capsule
+    /// does, so that a refusal has one alert. Optional so a preview without
+    /// the model draws no Pause.
+    @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
 
     var body: some View {
         Group {
-            if session.walkedHikeID == hike.id, let phase = session.phase {
-                Button(phase.toggleTitle, systemImage: phase.toggleSymbol) {
-                    refusedPhase = session.togglePhase(from: phase)
-                }
-                .accessibilityIdentifier("walk-toggle")
+            if session.walkedHikeID == hike.id, let phase = session.phase, let question = appModel?.walkEnd {
+                Button(phase.toggleTitle, systemImage: phase.toggleSymbol) { question.togglePhase() }
+                    .accessibilityIdentifier("walk-toggle")
             } else if session.walkedHikeID == nil, let line, line.profile.totalDistanceMeters > 0,
                       session.canStartByHand(hike) {
                 Button("Start Hike", systemImage: "play.fill") {
@@ -59,11 +59,18 @@ struct WalkToggleButton: View {
             }
         }
         .tint(hike.tintOpaque)
-        .walkPhaseRefusalAlert($refusedPhase)
     }
 }
 
 extension TrailWalkPhase {
+    /// The phase itself, as every readout of a walk words it.
+    var title: String {
+        switch self {
+        case .following: String(localized: "Hike Active")
+        case .paused: String(localized: "Hike Paused")
+        }
+    }
+
     /// The Pause or Resume a walk in this phase offers.
     var toggleTitle: LocalizedStringKey {
         switch self {
@@ -81,8 +88,8 @@ extension TrailWalkPhase {
 }
 
 extension TrailWalkSession {
-    /// Pauses a following walk or resumes a paused one — the tap behind the
-    /// bar's ``WalkToggleButton``.
+    /// Pauses a following walk or resumes a paused one — the tap behind
+    /// ``WalkEndQuestion/togglePhase()``.
     ///
     /// - Returns: the phase the tap asked for when the store refused it, for
     ///   ``WalkPhaseRefusalAlert`` to say so; `nil` when it was written down.

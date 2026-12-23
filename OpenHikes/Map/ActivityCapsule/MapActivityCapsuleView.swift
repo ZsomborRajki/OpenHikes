@@ -61,7 +61,7 @@ private struct WalkCapsuleStatus: View {
         if let phase = walk.phase, walk.walkedHikeID == hikeID {
             CapsuleStatusText(
                 dot: phase == .following ? .accentColor : .secondary,
-                title: phase == .following ? String(localized: "Hike Active") : String(localized: "Hike Paused")
+                title: phase.title
             ) {
                 ActivityClock(elapsed: walk.activeSeconds(), isRunning: phase == .following)
             }

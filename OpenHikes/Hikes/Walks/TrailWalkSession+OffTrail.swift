@@ -115,16 +115,12 @@ extension TrailWalkSession {
         if offTrailQuestion != question { offTrailQuestion = question }
     }
 
-    /// Takes the question back: the hiker is on the trail again, or has
-    /// turned reminders off.
+    /// Takes the question back: the hiker is on the trail again, has turned
+    /// reminders off, or has answered. After *Keep Following* this is all
+    /// there is to do: the walk goes on as it was, and this departure is not
+    /// asked about again.
     func withdrawOffTrailQuestion() {
         if offTrailQuestion != nil { offTrailQuestion = nil }
-    }
-
-    /// The hiker's *Keep Following*. The walk goes on as it was, and this
-    /// departure is not asked about again.
-    func keepFollowing() {
-        withdrawOffTrailQuestion()
     }
 }
 

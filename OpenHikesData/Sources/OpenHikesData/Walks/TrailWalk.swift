@@ -411,8 +411,7 @@ nonisolated public struct TrailWalkCoverage: Codable, Equatable, Sendable {
     /// `SharedTrailSnapshot.fractionComplete` share. `nil` for a route with
     /// no length, where a percentage would mean nothing.
     public func fractionComplete(routeDistanceMeters: Double) -> Double? {
-        guard routeDistanceMeters > 0 else { return nil }
-        return min(1, max(0, coveredMeters / routeDistanceMeters))
+        RouteProgress.fraction(along: coveredMeters, of: routeDistanceMeters)
     }
 
     /// Whether this walk is worth keeping as a record.

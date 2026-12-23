@@ -65,7 +65,7 @@ extension TrailWalkSessionTests {
         leaveTheTrail(session, hike: walked)
         let covered = session.coveredFraction
 
-        session.keepFollowing()
+        session.withdrawOffTrailQuestion()
 
         #expect(session.offTrailQuestion == nil)
         #expect(session.walkedHikeID == walked.id)
@@ -100,7 +100,7 @@ extension TrailWalkSessionTests {
         let walked = hike()
         walking(session, along: walked)
         leaveTheTrail(session, hike: walked)
-        session.keepFollowing()
+        session.withdrawOffTrailQuestion()
         clock.advance(by: 60)
         session.recordRouteDistance(hikeID: walked.id, offRouteMeters: 10, at: clock.now)
 

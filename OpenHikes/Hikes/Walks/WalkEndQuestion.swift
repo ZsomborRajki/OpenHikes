@@ -48,10 +48,8 @@ final class WalkEndQuestion {
     /// and its controls still on screen — this is what says so, rather than
     /// letting a refusal read as a walk too short to keep.
     var isRefused = false
-    /// The phase the capsule's Pause or Resume asked for and the store
-    /// refused — see ``TrailWalkSession/togglePhase(from:)``. The bar's
-    /// button says its own; the capsule has nowhere to put an alert, so it
-    /// says it here.
+    /// The phase a Pause or Resume asked for, in the bar or on the capsule,
+    /// and the store refused — see ``TrailWalkSession/togglePhase(from:)``.
     var refusedPhase: TrailWalkPhase?
     /// The walk the question was asked about, by its trail and its start.
     /// The capsule can ask on another hike's screen, and while the alert is
@@ -78,7 +76,7 @@ final class WalkEndQuestion {
         isAsking = true
     }
 
-    /// The capsule's Pause or Resume.
+    /// What Pause and Resume do, in the bar and on the capsule.
     func togglePhase() {
         guard let phase = session.phase else { return }
         refusedPhase = session.togglePhase(from: phase)
@@ -155,8 +153,8 @@ private struct WalkEndAlerts: ViewModifier {
             .walkPhaseRefusalAlert(refusedPhase)
     }
 
-    /// The capsule's refused Pause or Resume, while `presenter` is the one to
-    /// put it up — as ``MapControlModals/binding(_:for:)`` gates a flag.
+    /// The refused Pause or Resume, while `presenter` is the one to put it
+    /// up — as ``MapControlModals/binding(_:for:)`` gates a flag.
     private var refusedPhase: Binding<TrailWalkPhase?> {
         Binding(
             get: { modals.isPresenter(presenter) ? question.refusedPhase : nil },
