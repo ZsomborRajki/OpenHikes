@@ -11,6 +11,7 @@ import CoreLocation
 import Foundation
 import MapKit
 import OpenHikesData
+import OpenHikesShared
 
 nonisolated enum RouteTrimHandle: Sendable {
     case end
@@ -180,7 +181,7 @@ nonisolated struct RouteTrimLine: Sendable {
         on there: ClosedRange<Double>
     ) -> Double {
         guard end > start else { return there.upperBound }
-        let fraction = min(max((distance - start) / (end - start), 0), 1)
+        let fraction = ((distance - start) / (end - start)).clamped(to: 0...1)
         return there.lowerBound + fraction * (there.upperBound - there.lowerBound)
     }
 
@@ -284,7 +285,7 @@ nonisolated struct RouteTrimLine: Sendable {
         let upper = min(past, distances.count - 1)
         let lower = max(upper - 1, 0)
         let length = distances[upper] - distances[lower]
-        let fraction = length > 0 ? min(max((meters - distances[lower]) / length, 0), 1) : 0
+        let fraction = length > 0 ? ((meters - distances[lower]) / length).clamped(to: 0...1) : 0
         return Bracket(lower: lower, upper: upper, fraction: fraction)
     }
 

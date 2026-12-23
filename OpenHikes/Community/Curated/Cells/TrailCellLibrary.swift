@@ -26,6 +26,7 @@ import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 import os
 
 /// What the pre-built squares had to say about an area.
@@ -242,8 +243,8 @@ nonisolated extension TrailCellLibrary {
                 RouteGeometry.distanceMeters(
                     from: center,
                     to: CLLocationCoordinate2D(
-                        latitude: min(max(center.latitude, bounds.minlat), bounds.maxlat),
-                        longitude: min(max(longitude, bounds.minlon), bounds.maxlon)
+                        latitude: center.latitude.clamped(to: bounds.minlat...bounds.maxlat),
+                        longitude: longitude.clamped(to: bounds.minlon...bounds.maxlon)
                     )
                 )
             }

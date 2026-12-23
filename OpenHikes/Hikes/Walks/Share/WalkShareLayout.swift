@@ -13,6 +13,7 @@
 
 import CoreGraphics
 import Foundation
+import OpenHikesShared
 
 nonisolated enum WalkShareWidget: String, CaseIterable, Codable, Sendable {
     case elevation = "elevation"
@@ -221,12 +222,11 @@ extension WalkShareLayout {
         // A hand-edited or future value is brought back inside the rules.
         if layout.shownStats.isEmpty { layout.shownStats = WalkShareStat.defaultShown }
         layout.shownStats = Array(layout.shownStats.prefix(WalkShareStat.maximumShown))
-        let range = WalkShareWidgetPlacement.scaleRange
         for format in WalkShareFormat.allCases {
             var shaped = layout
             shaped.format = format
             for widget in WalkShareWidget.allCases {
-                shaped[widget].scale = min(max(shaped[widget].scale, range.lowerBound), range.upperBound)
+                shaped[widget].scale = shaped[widget].scale.clamped(to: WalkShareWidgetPlacement.scaleRange)
             }
             shaped.format = layout.format
             layout = shaped

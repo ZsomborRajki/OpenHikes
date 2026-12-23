@@ -37,7 +37,7 @@ struct RouteTrimKeptPiece {
     func fraction(of fraction: Double) -> Double {
         let length = span.upperBound - span.lowerBound
         guard length > 0 else { return fraction > span.lowerBound ? 1 : 0 }
-        return min(max((fraction - span.lowerBound) / length, 0), 1)
+        return ((fraction - span.lowerBound) / length).clamped(to: 0...1)
     }
 }
 

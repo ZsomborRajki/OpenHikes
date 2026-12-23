@@ -25,7 +25,7 @@ nonisolated enum SlippyTileMath {
         Int(floor(Mercator.unitY(latitude: lat) * Double(1 << z)))
     }
 
-    static func clamp(_ value: Int, to n: Int) -> Int { min(max(value, 0), n - 1) }
+    static func clamp(_ value: Int, to n: Int) -> Int { value.clamped(to: 0...(n - 1)) }
 
     /// Wraps a tile column into `[0, n)`. MapKit can hand out columns outside
     /// it as the map is panned around the world. Rows don't wrap, so `clamp`
@@ -101,7 +101,7 @@ nonisolated extension SlippyTileMath {
         // `Int(_:)` traps on a non-finite `Double`, which a zero, negative or
         // NaN scale or width comes to here. MapKit passes none today.
         guard level.isFinite else { return level > 0 ? maximumZoom : 0 }
-        return min(maximumZoom, max(0, Int(level)))
+        return Int(level).clamped(to: 0...maximumZoom)
     }
 }
 

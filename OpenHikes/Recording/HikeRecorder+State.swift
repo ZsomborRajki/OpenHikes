@@ -10,6 +10,7 @@
 import CoreLocation
 import Foundation
 import Observation
+import OpenHikesShared
 import os
 import SwiftData
 
@@ -386,12 +387,12 @@ nonisolated struct TrailGraphPrefetchRetryPolicy: Sendable {
     }
 
     func delay(afterFailures failures: Int, jitter: Double) -> TimeInterval {
-        let exponent = min(max(0, failures - 1), 30)
+        let exponent = (failures - 1).clamped(to: 0...30)
         let baseDelay = min(
             maximumDelay,
             initialDelay * pow(2, Double(exponent))
         )
-        let boundedJitter = min(max(0, jitter), 1)
+        let boundedJitter = jitter.clamped(to: 0...1)
         return min(
             maximumDelay,
             baseDelay * (1 + jitterFraction * boundedJitter)

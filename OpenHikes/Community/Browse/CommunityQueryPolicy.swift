@@ -14,6 +14,7 @@ import CoreLocation
 import Foundation
 import MapKit
 import OpenHikesData
+import OpenHikesShared
 
 /// The area a nearby search asks about, and how many rows it asks for.
 enum CommunityQueryPolicy {
@@ -111,7 +112,7 @@ extension CommunityQueryPolicy {
     static func titleSearchArea(for region: MKCoordinateRegion) -> CommunitySearchArea {
         let visible = visibleRadiusMeters(for: region)
         let radius = visible.isFinite
-            ? min(max(visible, titleSearchRadiusMeters.lowerBound), titleSearchRadiusMeters.upperBound)
+            ? visible.clamped(to: titleSearchRadiusMeters)
             : titleSearchRadiusMeters.lowerBound
         return CommunitySearchArea(coordinate: region.center, radiusMeters: radius)
     }

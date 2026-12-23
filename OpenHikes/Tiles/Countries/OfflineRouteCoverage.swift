@@ -197,7 +197,7 @@ nonisolated private struct CoverageSpan {
         let onEdge = Self.cross(offset, along) / denominator
         let reach = -Self.slack...(1 + Self.slack)
         guard reach.contains(fraction), reach.contains(onEdge) else { return nil }
-        return min(max(fraction, 0), 1)
+        return fraction.clamped(to: 0...1)
     }
 
     private static func cross(_ lhs: SIMD2<Double>, _ rhs: SIMD2<Double>) -> Double {

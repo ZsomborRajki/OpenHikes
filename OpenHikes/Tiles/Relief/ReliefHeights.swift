@@ -74,7 +74,7 @@ nonisolated extension ReliefHeights {
         /// margin's first; `offset` is how far into the sample, 0 to 1.
         func latitude(ofRow row: Int, offset: Double = Self.middle) -> Double {
             let unitY = (Double(tile.y) * Double(side) + Double(row - margin) + offset) / worldSamples
-            return Mercator.latitude(unitY: min(max(unitY, 0), 1))
+            return Mercator.latitude(unitY: unitY.clamped(to: 0...1))
         }
 
         /// The longitude of column `column`'s samples. Past the antimeridian it
@@ -150,7 +150,7 @@ nonisolated extension ReliefHeights {
     /// The least smoothing at `zoom`, in samples: more the wider the tile, so
     /// the shading draws ranges rather than gullies.
     static func generalization(atZoom zoom: Int) -> Double {
-        let index = min(max(zoom - minimumZoom, 0), generalizations.count - 1)
+        let index = (zoom - minimumZoom).clamped(to: 0...(generalizations.count - 1))
         return generalizations[index]
     }
 

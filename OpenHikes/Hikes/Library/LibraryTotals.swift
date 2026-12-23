@@ -230,7 +230,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
         thisYear = Figures(currentOutings)
         lastYear = Figures(previousOutings)
         let yearAgo = calendar.date(byAdding: .year, value: -1, to: date) ?? previous.end
-        let byNow = min(max(yearAgo, previous.start), previous.end)
+        let byNow = yearAgo.clamped(to: previous.start...previous.end)
         lastYearByNow = Figures(previousOutings.filter { $0.date <= byNow })
         allTime = Figures(outings)
         monthsThisYear = Self.months(of: currentOutings, in: span, calendar: calendar)

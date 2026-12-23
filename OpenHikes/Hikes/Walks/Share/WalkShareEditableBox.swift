@@ -30,11 +30,10 @@ struct WalkShareEditableBox: View {
 
     var body: some View {
         let placement = model.layout[widget]
-        let range = WalkShareWidgetPlacement.scaleRange
         let isSelected = model.selection == widget
         // A pinch on the picture resizes the selected box, from the model.
         let pinch = magnification * (isSelected ? model.remotePinch ?? 1 : 1)
-        let scale = min(max(placement.scale * pinch, range.lowerBound), range.upperBound)
+        let scale = (placement.scale * pinch).clamped(to: WalkShareWidgetPlacement.scaleRange)
         let isMoving = translation != .zero || magnification != 1
         let target = WalkShareLayout.target(
             center: placement.center,
