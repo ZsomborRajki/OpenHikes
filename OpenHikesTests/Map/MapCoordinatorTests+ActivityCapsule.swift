@@ -4,7 +4,8 @@
 //
 //  What a tap on the map's activity capsule does to the map under it: nothing,
 //  the gaps between its buttons included, for as long as the capsule is up.
-//  See ``MapView/Coordinator/isTapClaimed(at:in:)``.
+//  See ``MapView/Coordinator/isTapClaimed(at:in:)``. And the opacity it comes
+//  back at with the sheet part of the way over it.
 //
 
 #if os(iOS)
@@ -22,6 +23,7 @@ extension MapCoordinatorTests {
         let container: ModelContainer
         let walk: TrailWalkSession
         let capsule: MapActivityCapsule
+        private let hike: Hike
 
         @MainActor
         init(clock: TestClock) throws {
@@ -36,7 +38,12 @@ extension MapCoordinatorTests {
                 walkEnd: WalkEndQuestion(session: walk, endings: EventFeed()),
                 openRequests: HikeOpenRequests()
             )
-            let hike = Fixture.hike(in: context, title: "Ridge Loop", route: Fixture.outAndBackRoute)
+            hike = Fixture.hike(in: context, title: "Ridge Loop", route: Fixture.outAndBackRoute)
+            try startWalking()
+        }
+
+        @MainActor
+        func startWalking() throws {
             try #require(walk.start(hike: hike, profile: RouteProfile(route: hike.route)))
         }
     }
@@ -123,6 +130,23 @@ extension MapCoordinatorTests {
         for gap in gaps {
             #expect(!coordinator.isTapClaimed(at: gap, in: map))
         }
+    }
+
+    @Test("a capsule that comes up mid-drag arrives at the sheet's opacity")
+    func theCapsuleArrivesAtTheSheetsFade() async throws {
+        let activity = try CapsuleOverAWalk(clock: clock)
+        let coordinator = MapView.Coordinator()
+        let (map, host) = try makeMap(showing: activity.capsule, coordinator)
+        defer { detach(map) }
+
+        activity.walk.end()
+        await settle(until: "the capsule is withdrawn") { host.isHidden }
+        let covered = try dragSheetPartOver(map, coordinator)
+        #expect(host.alpha == 0, "the drag does not bring back a capsule that has gone")
+
+        try activity.startWalking()
+        await settle(until: "the capsule to come back") { !host.isHidden }
+        #expect(host.alpha == covered)
     }
 }
 #endif

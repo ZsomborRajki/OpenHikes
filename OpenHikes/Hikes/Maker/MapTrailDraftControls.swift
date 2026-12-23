@@ -239,11 +239,9 @@ extension MapView.Coordinator {
         #if os(iOS)
         guard let trailDraftControls else { return }
         let visible = trailDraftController?.isAvailable == true
-        // The camera pill's resting opacity, since the two share a slot and
-        // therefore share the sheet's fade.
         trailDraftControls.fadeMapControl(
             visible: visible,
-            restingAlpha: photoControlsSheetAlpha,
+            restingAlpha: sheetAlpha,
             animated: animated
         ) { [weak self] in
             guard let self else { return false }
@@ -254,26 +252,6 @@ extension MapView.Coordinator {
         // A tip about one of these buttons goes and comes back with them —
         // see `MapTipCards.swift`.
         syncMapTips(animated: animated)
-        #endif
-    }
-
-    /// Applies the sheet's own fade, shared with the tracking button and the
-    /// credit line.
-    ///
-    /// Kept apart from the visibility above for the reason
-    /// ``applyPhotoControlsAlpha(_:)`` is: the two answer different questions
-    /// — "is there a trail to make?" and "has the sheet covered this part of
-    /// the map?" — and both have to be true for the pill to be seen. The
-    /// sheet's value is the one the camera pill already remembers, since the
-    /// two share a slot and therefore share a row.
-    func applyTrailDraftControlsAlpha(_ alpha: CGFloat) {
-        #if os(iOS)
-        // And the card of a tip about them, which rides the same fade.
-        applyTipCardAlpha(alpha)
-        guard let trailDraftControls,
-              trailDraftController?.isAvailable == true,
-              trailDraftControls.alpha != alpha else { return }
-        trailDraftControls.alpha = alpha
         #endif
     }
 

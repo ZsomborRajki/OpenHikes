@@ -137,29 +137,12 @@ extension MapView.Coordinator {
         applyJunctionButtonPlacement()
         photoControls.fadeMapControl(
             visible: visible,
-            restingAlpha: photoControlsSheetAlpha,
+            restingAlpha: sheetAlpha,
             animated: animated
         ) { [weak self] in
             guard let self else { return false }
             return photoCaptureController?.isAvailable != true
         }
-        #endif
-    }
-
-    /// Applies the sheet's own fade, which is shared with the tracking button.
-    ///
-    /// Kept apart from the visibility above because the two answer different
-    /// questions — "is there a hike to photograph?" and "has the sheet covered
-    /// this part of the map?" — and both have to be true for the pill to be
-    /// seen. The sheet's value is remembered so a fade-in that starts mid-drag
-    /// arrives at the right opacity rather than at 1.
-    func applyPhotoControlsAlpha(_ alpha: CGFloat) {
-        #if os(iOS)
-        photoControlsSheetAlpha = alpha
-        guard let photoControls,
-              photoCaptureController?.isAvailable == true,
-              photoControls.alpha != alpha else { return }
-        photoControls.alpha = alpha
         #endif
     }
 }

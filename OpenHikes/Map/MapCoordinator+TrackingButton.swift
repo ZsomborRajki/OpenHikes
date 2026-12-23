@@ -282,30 +282,24 @@ extension MapView.Coordinator {
             encroachment: encroachment,
             over: fadeDistance
         )
-        if let trackingButton, trackingButton.alpha != alpha {
-            trackingButton.alpha = alpha
-        }
-        if let attributionView, attributionView.alpha != alpha {
-            attributionView.alpha = alpha
-        }
+        sheetAlpha = alpha
+        // A control that is not up is left out: its own fade has it at zero,
+        // or on the way there.
+        var controls: [(view: UIView?, isUp: Bool)] = [(trackingButton, true), (attributionView, true)]
         #if os(iOS)
-        // The 2D button stands on the tracking pill, and has a second reason
-        // to be hidden too: a map lying flat.
-        applyFlattenButtonAlpha(alpha)
+        controls += [
+            (flattenButton, isFlattenButtonShown),
+            (photoControls, photoCaptureController?.isAvailable == true),
+            (trailDraftControls, trailDraftController?.isAvailable == true),
+            (activityCapsule.host, activityCapsule.isUp),
+            (junctionButton.glass, junctionButton.guide?.isOffered == true),
+            (traceMap.glass, trailDraftController?.isEditing == true),
+        ]
         #endif
-        // The pill has a second reason to be hidden — there may be no hike to
-        // photograph — so it takes this through the accessor that combines the
-        // two rather than having it written at it directly. The maker's pill
-        // shares that slot and takes the same value the same way.
-        applyPhotoControlsAlpha(alpha)
-        applyTrailDraftControlsAlpha(alpha)
-        // And the activity capsule they stand on while it is up.
-        applyActivityCapsuleAlpha(alpha)
-        // And the junction warnings button, which stands on whichever of the
-        // two is up.
-        applyJunctionButtonAlpha(alpha)
-        // And the maker's draw button, in the same column.
-        applyTraceButtonAlpha(alpha)
+        for control in controls where control.isUp && control.view?.alpha != alpha {
+            control.view?.alpha = alpha
+        }
+        applyTipCardAlpha(alpha)
         #endif
     }
 

@@ -204,6 +204,15 @@ extension MapView.Coordinator {
         card.alpha = alpha
         #endif
     }
+
+    /// The opacity a card arrives at: the sheet's own over the pill, and full
+    /// under *Search this area*, which no sheet covers.
+    func tipCardRestingAlpha(at placement: MapTipPlacement) -> CGFloat {
+        switch placement {
+        case .abovePill: sheetAlpha
+        case .underAreaSearch: 1
+        }
+    }
 }
 
 #if os(iOS)
@@ -211,7 +220,6 @@ private extension MapView.Coordinator {
     func addTipCard(for tip: any MapTip, at placement: MapTipPlacement, on mapView: MKMapView, animated: Bool) {
         let anchor: UIView?
         let arrowEdge: Edge?
-        let restingAlpha: CGFloat
         switch placement {
         case .abovePill:
             // No arrow: TipKit draws one in the middle of an edge, which over a
@@ -219,11 +227,9 @@ private extension MapView.Coordinator {
             // The glyph the card shares with its button is what says which.
             anchor = trailDraftControls
             arrowEdge = nil
-            restingAlpha = photoControlsSheetAlpha
         case .underAreaSearch:
             anchor = areaSearchControl
             arrowEdge = .top
-            restingAlpha = 1
         }
         guard let anchor else { return }
 
@@ -237,7 +243,11 @@ private extension MapView.Coordinator {
         }
         tipCards.card = card
         tipCards.shown = placement
-        card.fadeMapControl(visible: true, restingAlpha: restingAlpha, animated: animated) { false }
+        card.fadeMapControl(
+            visible: true,
+            restingAlpha: tipCardRestingAlpha(at: placement),
+            animated: animated
+        ) { false }
     }
 
     /// Directly over the pill, against its leading edge and as wide as the map

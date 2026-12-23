@@ -62,7 +62,7 @@ extension MapView.Coordinator {
         isFlattenButtonShown = visible
         flattenButton.fadeMapControl(
             visible: visible,
-            restingAlpha: flattenButtonSheetAlpha,
+            restingAlpha: sheetAlpha,
             animated: animated
         ) { [weak self] in
             self?.isFlattenButtonShown == false
@@ -85,18 +85,6 @@ extension MapView.Coordinator {
             ),
             animated: true
         )
-    }
-
-    /// Applies the sheet's fade, which the button shares with the tracking
-    /// pill it stands on.
-    ///
-    /// Remembered apart from whether the button is up, as the camera pill's
-    /// is, so a tilt mid-drag fades it in to the sheet's opacity rather than
-    /// to full.
-    func applyFlattenButtonAlpha(_ alpha: CGFloat) {
-        flattenButtonSheetAlpha = alpha
-        guard let flattenButton, isFlattenButtonShown, flattenButton.alpha != alpha else { return }
-        flattenButton.alpha = alpha
     }
 }
 
