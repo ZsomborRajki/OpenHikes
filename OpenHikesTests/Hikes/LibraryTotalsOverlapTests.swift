@@ -161,9 +161,8 @@ struct LibraryTotalsOverlapTests {
     /// `LibraryTotals.outings(hikes:walks:)` as it was before #1118: every
     /// walk scans every counted clock and merges what overlaps it.
     private static func scanned(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
-        let counted = hikes.filter { !$0.isFromCommunity }
-        let clocks = counted.compactMap(\.clock)
-        let clocked = counted.compactMap { hike -> LibraryOuting? in
+        let clocks = hikes.compactMap(\.clock)
+        let clocked = hikes.compactMap { hike -> LibraryOuting? in
             guard let clock = hike.clock else { return nil }
             return LibraryOuting(
                 hikeID: hike.hikeID,
@@ -172,12 +171,10 @@ struct LibraryTotalsOverlapTests {
                 walkedMeters: hike.distanceMeters,
                 climbMeters: hike.climbMeters ?? 0,
                 highestMeters: hike.highestMeters,
-                movingSeconds: hike.movingSeconds ?? 0,
-                isWalk: false
+                movingSeconds: hike.movingSeconds ?? 0
             )
         }
         let followed = walks.compactMap { walk -> LibraryOuting? in
-            guard !walk.isRecordingsOwn else { return nil }
             let share = scannedShare(of: walk, clocks: clocks)
             guard share > 0 else { return nil }
             return LibraryOuting(
@@ -188,7 +185,6 @@ struct LibraryTotalsOverlapTests {
                 climbMeters: walk.trailHasChanged ? nil : walk.climbMeters * share,
                 highestMeters: walk.trailHasChanged ? nil : walk.highestMeters,
                 movingSeconds: walk.activeSeconds * share,
-                isWalk: true,
                 walkID: walk.walkID
             )
         }

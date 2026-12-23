@@ -75,14 +75,14 @@ struct TotalsRecordsCard: View {
 
     var body: some View {
         TotalsRows {
-            record("Longest", id: "longest", systemImage: TotalsGlyph.longest, totals.longest) { candidate in
-                TotalsFormat.distance(candidate.distanceMeters)
+            record("Longest", id: "longest", systemImage: TotalsGlyph.longest, totals.longest) { outing in
+                TotalsFormat.distance(outing.distanceMeters)
             }
-            record("Highest", id: "highest", systemImage: TotalsGlyph.highest, totals.highest) { candidate in
-                TotalsFormat.height(candidate.highestMeters ?? 0)
+            record("Highest", id: "highest", systemImage: TotalsGlyph.highest, totals.highest) { outing in
+                TotalsFormat.height(outing.highestMeters ?? 0)
             }
-            record("Steepest", id: "steepest", systemImage: TotalsGlyph.steepest, totals.steepest) { candidate in
-                String(localized: "\(TotalsFormat.height(candidate.climbMeters ?? 0)) up")
+            record("Steepest", id: "steepest", systemImage: TotalsGlyph.steepest, totals.steepest) { outing in
+                String(localized: "\(TotalsFormat.height(outing.climbMeters ?? 0)) up")
             }
         }
     }
@@ -93,16 +93,16 @@ struct TotalsRecordsCard: View {
         _ label: LocalizedStringKey,
         id: String,
         systemImage: String,
-        _ candidate: LibraryRecordCandidate?,
-        figure: (LibraryRecordCandidate) -> String
+        _ record: LibraryRecord?,
+        figure: (LibraryOuting) -> String
     ) -> some View {
-        if let candidate {
-            Button { onOpenHike(candidate.hikeID) } label: {
+        if let record {
+            Button { onOpenHike(record.outing.hikeID) } label: {
                 TotalsRecordRow(
                     label: label,
                     systemImage: systemImage,
-                    hikeTitle: candidate.title,
-                    figure: figure(candidate)
+                    hikeTitle: record.title,
+                    figure: figure(record.outing)
                 )
             }
             .buttonStyle(.plain)

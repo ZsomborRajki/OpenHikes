@@ -63,7 +63,7 @@ struct LibraryTotalsWalkHighestTests {
         let foot = Self.distance(5, along: Self.summitTrail)
         let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [0, foot])
 
-        let highest = try #require(library.totals.highest)
+        let highest = try #require(library.totals.highest).outing
         #expect(highest.hikeID == library.trailID)
         #expect(highest.highestMeters == 1100, "not the summit's 1,400 m")
     }
@@ -76,7 +76,7 @@ struct LibraryTotalsWalkHighestTests {
         let foot = Self.distance(5, along: Self.summitTrail)
         let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [0, foot], beside: [recording])
 
-        let highest = try #require(library.totals.highest)
+        let highest = try #require(library.totals.highest).outing
         #expect(highest.hikeID == recording.id)
         #expect(highest.highestMeters == 1250)
     }
@@ -87,7 +87,7 @@ struct LibraryTotalsWalkHighestTests {
         let below = Self.distance(15, along: Self.summitTrail)
         let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [above, below])
 
-        let highest = try #require(library.totals.highest)
+        let highest = try #require(library.totals.highest).outing
         #expect(highest.hikeID == library.trailID)
         #expect(highest.highestMeters == 1400)
     }
@@ -101,7 +101,7 @@ struct LibraryTotalsWalkHighestTests {
         let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [start + 10, start + 60])
 
         #expect(library.totals.allTime.outings == 1)
-        #expect(library.totals.longest?.hikeID == library.trailID, "how far it went is still known")
+        #expect(library.totals.longest?.outing.hikeID == library.trailID, "how far it went is still known")
         #expect(library.totals.highest == nil)
     }
 
@@ -116,7 +116,7 @@ struct LibraryTotalsWalkHighestTests {
         #expect(pause == Self.distance(5, along: trail), "the paused leg is no distance")
         let library = try await TotalsFixture.library(along: trail, walking: [0, pause])
 
-        #expect(library.totals.highest?.highestMeters == 1100, "not the pass's 1,800 m")
+        #expect(library.totals.highest?.outing.highestMeters == 1100, "not the pass's 1,800 m")
     }
 
     /// The same recording the other way up: paused on the pass, and resumed
@@ -131,7 +131,7 @@ struct LibraryTotalsWalkHighestTests {
             walking: [profile.distances[3], profile.totalDistanceMeters]
         )
 
-        #expect(library.totals.highest?.highestMeters == 1100, "not the pass's 1,850 m")
+        #expect(library.totals.highest?.outing.highestMeters == 1100, "not the pass's 1,850 m")
     }
 
     /// A walk that set off from the point a recording resumed on, as the
@@ -157,7 +157,7 @@ struct LibraryTotalsWalkHighestTests {
         coverage.record(distance: next.distanceAlongRoute)
         let library = try await TotalsFixture.library(along: trail, walking: coverage.intervals)
 
-        #expect(library.totals.highest?.highestMeters == 1850, "the point it set off from, not the next one's 1,400 m")
+        #expect(library.totals.highest?.outing.highestMeters == 1850, "where it set off, not the next point's 1,400 m")
     }
 
     /// A GPX file whose middle `<trkseg>` holds one point: paused on both
@@ -175,6 +175,6 @@ struct LibraryTotalsWalkHighestTests {
             walking: [profile.distances[1], profile.distances[5]]
         )
 
-        #expect(library.totals.highest?.highestMeters == 1300, "not the lone point's 2,500 m")
+        #expect(library.totals.highest?.outing.highestMeters == 1300, "not the lone point's 2,500 m")
     }
 }

@@ -39,7 +39,7 @@ struct ShownTotalsTests {
         let hike = Fixture.hike(in: stage.main, title: "First")
         try stage.main.save()
         await settleDelegateHop(until: "the first hike is counted") { stage.shown.value?.allTime.outings == 1 }
-        #expect(stage.shown.value?.longest?.hikeID == hike.id)
+        #expect(stage.shown.value?.longest?.outing.hikeID == hike.id)
     }
 
     @Test("a hike deleted while the screen is up leaves its figures and its record")
@@ -51,14 +51,14 @@ struct ShownTotalsTests {
         stage.start()
         defer { stage.stop() }
         await settleDelegateHop(until: "both hikes are counted") { stage.shown.value?.allTime.outings == 2 }
-        #expect(stage.shown.value?.longest?.hikeID == deleted.id)
+        #expect(stage.shown.value?.longest?.outing.hikeID == deleted.id)
 
         stage.main.delete(deleted)
         try stage.main.save()
         await settleDelegateHop(until: "the deleted hike is no longer counted") {
             stage.shown.value?.allTime.outings == 1
         }
-        #expect(stage.shown.value?.longest?.hikeID == kept.id, "a record does not open a hike that is gone")
+        #expect(stage.shown.value?.longest?.outing.hikeID == kept.id, "a record does not open a hike that is gone")
     }
 
     /// A recording's draft, a place and the device-local store are each saved
@@ -95,6 +95,40 @@ struct ShownTotalsTests {
         #expect(stage.shown.reads == summed + 1)
     }
 
+    /// iCloud brings a recording and its own walk separately, and that walk is
+    /// the only clock of a line *Edit Route* turned round.
+    @Test("a recording's own walk that arrives after its hike gives it its clock, and sums nothing after that")
+    func aRecordingsOwnWalkArrivesLate() async throws {
+        let stage = try ShownLibraryStage(reading: LibraryTotals.read)
+        let line = Fixture.ridgeRoute.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        let hike = Fixture.hike(in: stage.main, title: "Turned round", route: line)
+        try stage.main.save()
+        stage.start()
+        defer { stage.stop() }
+        await settleDelegateHop(until: "the library is summed") { stage.shown.value != nil }
+        #expect(stage.shown.value?.allTime.outings == 0, "a line with no clock is no outing")
+
+        // Its row alone: with `hike` set, the hike would be saved as well.
+        let own = HikeWalk.recorded(
+            hikeID: hike.id,
+            startedAt: .now.addingTimeInterval(-7200),
+            endedAt: .now.addingTimeInterval(-3600),
+            activeSeconds: 3000,
+            routeLengthMeters: hike.distanceMeters,
+            route: line
+        )
+        stage.main.insert(try #require(own))
+        try stage.main.save()
+        await settleDelegateHop(until: "the recording is counted") { stage.shown.value?.allTime.outings == 1 }
+        await stage.settle()
+        let summed = stage.shown.reads
+
+        _ = Fixture.hike(in: stage.main, title: "Draft", route: []) { $0.isRecording = true }
+        try stage.main.save()
+        await stage.settle()
+        #expect(stage.shown.reads == summed)
+    }
+
     /// The sum reads the store after the listing that decided to sum, so a
     /// hike can be saved between the two and deleted before the next pass
     /// lists: in neither listing, but in the figures, which only the rows the
@@ -110,7 +144,7 @@ struct ShownTotalsTests {
         await settleDelegateHop(until: "the passing hike has been saved and deleted") { passing.isGone }
         await stage.settle()
         #expect(stage.shown.value?.allTime.outings == 1)
-        #expect(stage.shown.value?.longest?.hikeID == kept.id, "a record does not open a hike that is gone")
+        #expect(stage.shown.value?.longest?.outing.hikeID == kept.id, "a record does not open a hike that is gone")
     }
 
     /// The owed sum is made by whatever wakes the screen next, here a draft's
@@ -203,7 +237,7 @@ struct ShownTotalsTests {
 
         let imported = try await Self.insertElsewhere(in: stage.container)
         await settleDelegateHop(until: "the imported hike is counted") { stage.shown.value?.allTime.outings == 2 }
-        #expect(stage.shown.value?.longest?.hikeID == imported)
+        #expect(stage.shown.value?.longest?.outing.hikeID == imported)
     }
 
     /// An edit mirrored in from the hiker's other device: another context's

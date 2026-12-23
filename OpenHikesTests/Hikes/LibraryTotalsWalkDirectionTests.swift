@@ -89,7 +89,7 @@ struct LibraryTotalsWalkDirectionTests {
         #expect(climb.gainMeters.isApproximatelyEqual(to: 400, absoluteTolerance: 1))
         #expect(totals.allTime.climbMeters.isApproximatelyEqual(to: climb.gainMeters, absoluteTolerance: 1e-6))
         #expect(totals.allTime.distanceMeters.isApproximatelyEqual(to: Self.top, absoluteTolerance: 1e-6))
-        let steepest = try #require(totals.steepest)
+        let steepest = try #require(totals.steepest).outing
         #expect(steepest.climbMeters == totals.allTime.climbMeters)
         #expect(
             steepest.gradient.isApproximatelyEqual(to: 0.10, absoluteTolerance: 0.001),
@@ -109,7 +109,7 @@ struct LibraryTotalsWalkDirectionTests {
         ).totals
 
         #expect(totals.allTime.outings == 2)
-        let steepest = try #require(totals.steepest)
+        let steepest = try #require(totals.steepest).outing
         #expect(steepest.hikeID == recording.id)
         #expect(steepest.gradient.isApproximatelyEqual(to: 0.15, absoluteTolerance: 0.001))
     }
@@ -121,6 +121,6 @@ struct LibraryTotalsWalkDirectionTests {
         let climb = try #require(Self.profile.climb(from: 0, to: Self.total))
 
         #expect(totals.allTime.climbMeters.isApproximatelyEqual(to: climb.gainMeters, absoluteTolerance: 1e-6))
-        #expect(totals.steepest?.distanceMeters == totals.allTime.distanceMeters)
+        #expect(totals.steepest?.outing.distanceMeters == totals.allTime.distanceMeters)
     }
 }

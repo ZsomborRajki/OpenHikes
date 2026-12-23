@@ -58,18 +58,7 @@ struct LibraryHistoryTests {
 
     @Test("a trail nobody has walked is not an activity")
     func anUnwalkedTrailIsNotListed() {
-        let drawn = LibraryHikeFacts.hike(on: nil)
-        let saved = LibraryHikeFacts.hike(on: Self.date(2026, 4), community: true)
-        #expect(Self.history(hikes: [drawn, saved]).isEmpty)
-    }
-
-    @Test("the walk a recording wrote of itself is not a second row")
-    func aRecordingsOwnWalkIsNotListed() {
-        let recording = LibraryHikeFacts.hike(on: Self.date(2026, 5))
-        let own = LibraryWalkFacts.walk(of: recording.hikeID, on: Self.date(2026, 5), recordingsOwn: true)
-        let entries = Self.entries(of: Self.history(hikes: [recording], walks: [own]))
-        #expect(entries.count == 1)
-        #expect(entries.first?.walk == nil)
+        #expect(Self.history(hikes: [.hike(on: nil)]).isEmpty)
     }
 
     /// *Record Instead* leaves such a pair: the walk that left its trail, and
@@ -111,13 +100,6 @@ struct LibraryHistoryTests {
         #expect(entries.map(\.hikeID) == [made.hikeID])
     }
 
-    @Test("a walk that names no row is left out, since nothing could open it")
-    func aWalkWithNoRowIsNotListed() {
-        let trail = LibraryHikeFacts.hike(on: nil)
-        let unnamed = LibraryWalkFacts.walk(of: trail.hikeID, on: Self.date(2026, 8), id: nil)
-        #expect(Self.history(hikes: [trail], walks: [unnamed]).isEmpty)
-    }
-
     @Test("the list is as long as Totals says the hiker has activities")
     func theListIsAsLongAsTotalsCounts() {
         let trail = LibraryHikeFacts.hike(on: nil)
@@ -125,7 +107,6 @@ struct LibraryHistoryTests {
         let walks: [LibraryWalkFacts] = [
             .walk(of: trail.hikeID, on: Self.date(2026, 2)),
             .walk(of: trail.hikeID, on: Self.date(2026, 7)),
-            .walk(of: hikes[1].hikeID, on: Self.date(2025, 11), recordingsOwn: true),
         ]
         let history = Self.history(hikes: hikes, walks: walks)
         let totals = LibraryTotals(hikes: hikes, walks: walks, asOf: Self.endOf2026, calendar: Self.calendar)
