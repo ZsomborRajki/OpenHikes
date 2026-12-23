@@ -164,20 +164,23 @@ struct HikeLinkSharingTests {
         #expect(try rows().count == 2)
     }
 
-    @Test("a row let go elsewhere while its save ran has its record withdrawn, not handed out")
-    func rowLetGoDuringTheSave() async throws {
+    @Test("a link stopped on another device while its save ran is withdrawn, not handed out", arguments: [true, false])
+    func linkStoppedDuringTheSave(isRowGone: Bool) async throws {
         let gate = TestGate()
         let publisher = StubHikeLinkPublisher(gate: gate)
         let sharing = sharing(publisher)
         let share = Task { await sharing.share(hike, source: source()) }
         await settleDelegateHop(until: "the save is held") { gate.isHolding }
-        for row in try rows() { context.delete(row) }
+        for row in try rows() {
+            if isRowGone { context.delete(row) } else { row.digest = "" }
+        }
         try context.save()
         gate.open()
         let result = await share.value
 
         #expect(throws: HikeLinkFailure.unavailable) { try result.get() }
         #expect(publisher.withdrawn == [publisher.published])
+        #expect(try rows().isEmpty)
     }
 
     @Test("a hike deleted while its link saved has the record taken back, and its name let go")
@@ -349,7 +352,7 @@ extension HikeLinkSharingTests {
         let publisher = StubHikeLinkPublisher()
         let sharing = sharing(publisher)
         let live = try linkID(await sharing.share(hike, source: source()))
-        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "", createdAt: clock.now))
+        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "a", createdAt: clock.now))
         try context.save()
 
         await sharing.sweep(in: context)
@@ -398,6 +401,35 @@ extension HikeLinkSharingTests {
         try await publisher.publish(Data(), as: linkID)
         afterTheSettleWindow()
         await sharing(publisher).sweep(in: context)
+        #expect(publisher.withdrawn == [[linkID]])
+        #expect(try rows().isEmpty)
+    }
+
+    @Test("the sweep deletes a link that was stopped on one device and confirmed on another")
+    func sweepDeletesAStoppedConfirmedLink() async throws {
+        let publisher = StubHikeLinkPublisher()
+        let linkID = try await sharing(publisher).share(hike, source: source()).get()
+        try rows().forEach { $0.digest = "" }
+        try context.save()
+
+        await sharing(publisher).sweep(in: context)
+        #expect(publisher.withdrawn == [[linkID]])
+        #expect(try rows().isEmpty)
+    }
+
+    @Test("Share is free while the sweep asks for a link, and a stop that arrives meanwhile is finished")
+    func sweepAsksOutsideTheTurn() async throws {
+        let gate = TestGate()
+        let publisher = StubHikeLinkPublisher(existsGate: gate)
+        let linkID = try await shareUnconfirmed(through: publisher)
+        let nextLaunch = sharing(publisher)
+        let sweep = Task { await nextLaunch.sweep(in: context) }
+        await settleDelegateHop(until: "the server is asked") { gate.isHolding }
+        #expect(nextLaunch.activity(of: hike.id) == nil)
+        try rows().forEach { $0.digest = "" }
+        gate.open()
+        await sweep.value
+
         #expect(publisher.withdrawn == [[linkID]])
         #expect(try rows().isEmpty)
     }
