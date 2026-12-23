@@ -159,12 +159,14 @@ nonisolated extension MergedCommunityTransport {
         // are what Overpass or the downloaded squares had to say, or — when
         // that was refused — what this device already had about the same
         // area. See ``listCurated(near:limit:for:)``.
-        let (publishedAnswer, listed) = await bothHalves(
-            near: area,
-            limit: limit,
-            excluding: excluding,
-            scope: scope,
-            firstHalf: firstHalf
+        let (publishedAnswer, listed) = await race(
+            published: { await attemptPublished(near: area, limit: limit, excluding: excluding) },
+            curated: { await listCurated(near: area, limit: limit, for: scope) },
+            early: { drawnEarly($0, limit: limit) },
+            // A published-only question has no slower half to wait for: its
+            // answer *is* the published half, and nothing goes up before it.
+            handsUpEarly: scope != .publishedOnly,
+            firstHalf: { await firstHalf(nearestFirst($0, to: area.coordinate)) }
         )
         let room = max(0, limit - publishedAnswer.rows.count)
         // Nothing to complete when the question did not ask, and nothing worth
@@ -509,78 +511,6 @@ nonisolated extension MergedCommunityTransport {
 // cannot be accessed from outside of the actor* — and would have put the
 // merge on the main actor wherever it did compile.
 nonisolated private extension MergedCommunityTransport {
-    /// One half of a nearby answer, as it lands — see
-    /// ``bothHalves(near:limit:excluding:scope:firstHalf:)``.
-    nonisolated enum Half: Sendable {
-        case published(PublishedAttempt)
-        case curated(CuratedAttempt)
-    }
-
-    /// Both halves of a nearby question, asked side by side, with the first to
-    /// land holding rows worth drawing handed to `firstHalf` while the other is
-    /// still out — see the file header's fourth rule.
-    ///
-    /// **At most once, and never with nothing**, for the reasons
-    /// ``CommunityTransporting/listings(near:limit:excluding:scope:firstHalf:)``
-    /// gives. The published rows go up whenever nothing has gone up before
-    /// them, as they did when they were the only half that could. The trails go
-    /// up only while CloudKit is still out — once it has answered, the merge is
-    /// next — and only the ones that came with their lines; see
-    /// ``drawnEarly(_:limit:)``.
-    ///
-    /// The curated half's first request runs beside CloudKit rather than after
-    /// it. Which of its rows are worth a line is not known until the published
-    /// half has answered — see ``merge(published:curated:limit:)`` — so for a
-    /// wide area this is the cheap pass alone: a page of lines there is 420 KB
-    /// to 1.4 MB, and asking for them here would spend all of that on rows the
-    /// limit then throws away. For the map above the sheet it brings every line
-    /// in the box with it, because that costs less than a second turn in
-    /// Overpass's queue; the published rows still take their places first, so
-    /// what the limit throws away there is bytes rather than a request. See
-    /// ``CuratedTrailQuery/areaRequest(in:)``. For a
-    /// ``CommunityNearbyScope/publishedOnly`` question it is not a request at
-    /// all: ``listCurated(near:limit:for:)`` returns without touching the
-    /// source, so the whole request is the one CloudKit query beside it.
-    ///
-    /// A task group rather than two `async let`s, because an `async let` is
-    /// awaited in the order it is written, and which half is the slow one is
-    /// exactly what is not known: over ground the hiker downloaded, with no
-    /// signal, it is CloudKit that hangs while the trails are already here.
-    func bothHalves(
-        near area: CommunitySearchArea,
-        limit: Int,
-        excluding: Set<String>,
-        scope: CommunityNearbyScope,
-        firstHalf: @Sendable ([CommunityListing]) async -> Void
-    ) async -> (published: PublishedAttempt, curated: CuratedAttempt) {
-        await withTaskGroup(of: Half.self) { group in
-            group.addTask { .published(await attemptPublished(near: area, limit: limit, excluding: excluding)) }
-            group.addTask { .curated(await listCurated(near: area, limit: limit, for: scope)) }
-            var published: PublishedAttempt = ([], nil)
-            var curated = CuratedAttempt.notAsked
-            var publishedLanded = false
-            // A published-only question has no slower half to wait for: its
-            // answer *is* the published half, and nothing goes up before it.
-            var handedUp = scope == .publishedOnly
-            for await half in group {
-                let early: [CommunityListing]
-                switch half {
-                case .published(let attempt):
-                    published = attempt
-                    publishedLanded = true
-                    early = attempt.rows
-                case .curated(let attempt):
-                    curated = attempt
-                    early = publishedLanded ? [] : drawnEarly(attempt.trails, limit: limit)
-                }
-                guard !handedUp, !early.isEmpty else { continue }
-                handedUp = true
-                await firstHalf(nearestFirst(early, to: area.coordinate))
-            }
-            return (published, curated)
-        }
-    }
-
     /// The CloudKit half of a nearby question.
     ///
     /// `.publishedOnly` is what this call *is*, whatever the question was: the
@@ -624,31 +554,23 @@ nonisolated private extension MergedCommunityTransport {
             .map { CommunityListing(curated: $0, editedAt: .now) }
     }
 
-    /// What one pass at Overpass came back with, and why it did not.
-    ///
-    /// Two fields rather than a `Result` because the two are not exclusive in
-    /// principle and the caller treats them separately: the rows are merged,
-    /// the outage is carried out to the button that spent the request.
-    nonisolated struct CuratedAttempt: Sendable {
-        var trails: [CuratedTrail]
-        var outage: CuratedTrailOutage?
-        /// Why ``trails`` may be only part of the area's, when the listing
-        /// pass answered for part of it: see ``CuratedListing/gap``.
-        var gap: CuratedTrailOutage?
-
-        /// A pass that was never made. What a
-        /// ``CommunityNearbyScope/publishedOnly`` question gets, and it is not
-        /// an outage: nothing was asked, so there is nothing to say.
-        static let notAsked = Self(trails: [], outage: nil)
-    }
-
     /// The listing pass, or nothing at all for a question that did not ask for
     /// one, or what is already on the device when Overpass refused.
     ///
-    /// The guard is here rather than at the call site so the child task in
-    /// ``bothHalves(near:limit:excluding:scope:firstHalf:)`` stays one
-    /// expression, and so the rule — *Overpass is asked only when the question
-    /// asks for it* — is a thing one function decides.
+    /// The guard is here rather than at the call site so the rule — *Overpass
+    /// is asked only when the question asks for it* — is a thing one function
+    /// decides.
+    ///
+    /// This runs beside CloudKit rather than after it. Which of its rows are
+    /// worth a line is not known until the published half has answered — see
+    /// ``merge(published:curated:limit:)`` — so for a wide area this is the
+    /// cheap pass alone: a page of lines there is 420 KB to 1.4 MB, and asking
+    /// for them here would spend all of that on rows the limit then throws
+    /// away. For the map above the sheet it brings every line in the box with
+    /// it, because that costs less than a second turn in Overpass's queue; the
+    /// published rows still take their places first, so what the limit throws
+    /// away there is bytes rather than a request. See
+    /// ``CuratedTrailQuery/areaRequest(in:)``.
     ///
     /// **The fall-back keeps the outage.** It is not a recovery and must not
     /// read as one: the rows it returns are whatever this device happens to
@@ -806,8 +728,8 @@ nonisolated private extension MergedCommunityTransport {
 // MARK: - Shared by both searches
 
 // Internal rather than private so `MergedCommunityTransport+Titles.swift`,
-// split off for length, merges a typed name's two halves as this file merges
-// an area's. `nonisolated` for the reason the extension above spells it.
+// split off for length, races and merges a typed name's two halves as this
+// file does an area's. `nonisolated` for the reason the extension above spells it.
 nonisolated extension MergedCommunityTransport {
     /// What the CloudKit half came back with: its rows, or why there are none.
     ///
@@ -816,6 +738,82 @@ nonisolated extension MergedCommunityTransport {
     /// because that would turn a cancellation into `.unavailable` and the
     /// merge would throw it as an outage.
     typealias PublishedAttempt = (rows: [CommunityListing], failure: (any Error)?)
+
+    /// What the OpenStreetMap half came back with, and why it did not.
+    ///
+    /// Two fields rather than a `Result` because the two are not exclusive in
+    /// principle and the caller treats them separately: the rows are merged,
+    /// the outage is carried out to the button that spent the request.
+    nonisolated struct CuratedAttempt: Sendable {
+        var trails: [CuratedTrail]
+        var outage: CuratedTrailOutage?
+        /// Why ``trails`` may be only part of the area's, when the listing
+        /// pass answered for part of it: see ``CuratedListing/gap``.
+        var gap: CuratedTrailOutage?
+
+        /// A pass that was never made. What a
+        /// ``CommunityNearbyScope/publishedOnly`` question gets, and it is not
+        /// an outage: nothing was asked, so there is nothing to say.
+        static let notAsked = Self(trails: [], outage: nil)
+    }
+
+    /// One half of an answer, as it lands — see
+    /// ``race(published:curated:early:handsUpEarly:firstHalf:)``.
+    nonisolated private enum Half: Sendable {
+        case published(PublishedAttempt)
+        case curated(CuratedAttempt)
+    }
+
+    /// Asks both halves of a question side by side, and hands the first to
+    /// land with rows to `firstHalf` while the other is still out — see the
+    /// file header's fourth rule.
+    ///
+    /// **At most once, and never with nothing**, for the reasons
+    /// ``CommunityTransporting/listings(near:limit:excluding:scope:firstHalf:)``
+    /// gives. The published rows go up whenever nothing has gone up before
+    /// them. The trails go up only while CloudKit is still out, since once it
+    /// has answered the merge is next.
+    ///
+    /// A task group rather than two `async let`s, because an `async let` is
+    /// awaited in the order it is written, and which half is the slow one is
+    /// exactly what is not known: over ground the hiker downloaded, with no
+    /// signal, it is CloudKit that hangs while the trails are already here.
+    ///
+    /// - Parameters:
+    ///   - earlyRows: The rows worth handing up out of the trails that landed.
+    ///   - handsUpEarly: Whether anything may go up before the answer.
+    func race(
+        published askPublished: @escaping @Sendable () async -> PublishedAttempt,
+        curated askCurated: @escaping @Sendable () async -> CuratedAttempt,
+        early earlyRows: @Sendable ([CuratedTrail]) -> [CommunityListing],
+        handsUpEarly: Bool = true,
+        firstHalf: @Sendable ([CommunityListing]) async -> Void
+    ) async -> (published: PublishedAttempt, curated: CuratedAttempt) {
+        await withTaskGroup(of: Half.self) { group in
+            group.addTask { .published(await askPublished()) }
+            group.addTask { .curated(await askCurated()) }
+            var published: PublishedAttempt = ([], nil)
+            var curated = CuratedAttempt.notAsked
+            var publishedLanded = false
+            var handedUp = !handsUpEarly
+            for await half in group {
+                let early: [CommunityListing]
+                switch half {
+                case .published(let attempt):
+                    published = attempt
+                    publishedLanded = true
+                    early = attempt.rows
+                case .curated(let attempt):
+                    curated = attempt
+                    early = publishedLanded ? [] : earlyRows(attempt.trails)
+                }
+                guard !handedUp, !early.isEmpty else { continue }
+                handedUp = true
+                await firstHalf(early)
+            }
+            return (published, curated)
+        }
+    }
 
     /// Runs `work`, turning a failure into one to report later.
     ///
