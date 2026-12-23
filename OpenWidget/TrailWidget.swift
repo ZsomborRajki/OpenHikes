@@ -2,13 +2,11 @@
 //  TrailWidget.swift
 //  OpenWidget
 //
-//  Shows the shape of whichever trail is currently selected in OpenHikes,
-//  plus your last-known position along it. Holds the timeline provider and
-//  the entry; the trail half of the drawing is in
-//  TrailWidgetTrailContent.swift and the recording half in
-//  TrailWidgetRecordingContent.swift. During an active recording it may
-//  request one coarse location anchor on a sparse WidgetKit timeline; all
-//  displayed state still comes from SharedStore (see OpenHikesShared).
+//  The Trail widget: its timeline provider, its entry, and the choice between
+//  the trail (`TrailWidgetTrailContent.swift`) and a live recording
+//  (`TrailWidgetRecordingContent.swift`). Everything drawn comes from
+//  `SharedStore`. During a recording the provider may also ask for one coarse
+//  location anchor (*The widget and the Live Activity* in AGENTS.md).
 //
 
 import AppIntents
@@ -19,68 +17,37 @@ import SwiftUI
 import WidgetKit
 
 struct TrailWidgetEntry: TimelineEntry {
-    /// `var` only so ``advanced(to:)`` can move a copy forward to a moment
-    /// what it draws changes. Nothing else assigns it.
+    /// `var` for ``advanced(to:)`` alone, which moves a copy forward.
     var date: Date
     let snapshot: SharedTrailSnapshot?
     let recordingSnapshot: SharedRecordingSnapshot?
-    /// The map images the app rendered for `snapshot`'s trail, if any — see
-    /// `TrailBasemapRenderer` in the app target. Only the manifest is carried
-    /// here; the image itself is read at render time by whichever view ends
-    /// up needing it, so an entry never holds a decoded bitmap.
+    /// The map images the app rendered for `snapshot`'s trail. Only the
+    /// manifest, so that an entry never holds a decoded bitmap.
     var basemaps: TrailBasemapSet?
-    /// The temperature the app's weather badge was last showing, if it is
-    /// about what this entry draws and still worth drawing.
+    /// The app's last temperature, if it is about what this entry draws and not
+    /// expired.
     ///
-    /// Read here rather than in the view for the reason the basemaps are:
-    /// building the entry is the moment the store is read, and a view that
-    /// reached for the App Group would be doing it once per family per
-    /// appearance. Unlike the basemaps it is **not** kept per trail — there
-    /// is one reading, about wherever the badge is pointed, and every placed
-    /// widget reads it — so each entry keeps it only beside what it
-    /// describes: the trail it was taken for, or the hiker once a recording
-    /// has taken the widget. A widget pinned to any other trail draws no
-    /// temperature rather than one from a place its corner has no room to
-    /// name. See ``SharedWeatherReading/Subject``.
+    /// There is one reading, about wherever the badge points, and every placed
+    /// widget reads it. So it is kept only beside what it describes
+    /// (``SharedWeatherReading/Subject``), and a widget pinned to another trail
+    /// draws none: its corner has no room to name the place.
     var weather: SharedWeatherReading?
 
-    /// Pairs a stored snapshot with its basemaps, which are only ever valid
-    /// for the hike they were rendered for — and settles the one contention
-    /// this widget has.
+    /// Pairs a stored snapshot with the basemaps rendered for its hike, and
+    /// settles which of the two subjects the widget shows.
     ///
-    /// **A live recording always outranks the selected trail, and takes the
-    /// whole widget rather than a badge or a second line.** They genuinely
-    /// overlap: a hiker records their own track along an imported route. The
-    /// recording wins because it is the thing that would be *lost* — a follow
-    /// is re-derived from the trail and the next fix, a recording is not —
-    /// and it is the only one of the two that is happening *now*. It is the
-    /// same rule `HikeLiveActivityController.accepts(_:)` applies to the Lock
-    /// Screen, applied here so the two surfaces cannot disagree about which
-    /// walk is under way. A badge was the alternative and it loses twice
-    /// over: the small family has room for the trace or for a trail, not
-    /// both, and a secondary state is a second thing to keep fresh on a
-    /// budget the recording feed is already spending.
+    /// **A live recording outranks the selected trail and takes the whole
+    /// widget**, a paused one too (*Settled decisions* in AGENTS.md; *The app*
+    /// there names the other places that hold the rule and have to agree). Two
+    /// questions sound like this one and have answers of their own:
     ///
-    /// Total, not conditional. A *paused* recording takes the widget too — it
-    /// is a walk the hiker will come back to, and handing the screen back to
-    /// a trail mid-hike would be the takeover flickering. The three questions
-    /// this payload is asked are therefore deliberately different, and the
-    /// difference is the policy rather than an oversight:
+    /// - *Whether it is worth spending on*: only while it is capturing fixes
+    ///   (`TrailWidgetProvider.nextReload(after:recording:weatherExpiresAt:)` and
+    ///   `relevance()`).
+    /// - *What the Control Center button does*: `HikeRecordingControlState`.
     ///
-    /// - *Who owns the widget* — a recording exists. Here.
-    /// - *Whether it is worth spending on* — the recording is capturing
-    ///   fixes. `TrailWidgetProvider.nextReload(after:recording:weatherExpiresAt:)`
-    ///   and `relevance()`: a paused walk holds the screen but is not worth a
-    ///   location sample, a Smart Stack promotion, or a twenty-minute
-    ///   timeline.
-    /// - *What the Control Center button does* — a recording exists.
-    ///   `HikeRecordingControlState`, which is this same question and gives
-    ///   this same answer.
-    ///
-    /// The stored trail is *kept*, not cleared, throughout — nothing here
-    /// writes — so the moment the recorder clears its payload the widget's
-    /// next timeline has the hiker's selection back untouched, basemaps
-    /// included. The takeover is a projection, and only a projection.
+    /// Nothing here writes, so the trail is back, with its basemaps, at the first
+    /// timeline after the recording is cleared.
     init(
         date: Date,
         snapshot: SharedTrailSnapshot?,
@@ -92,8 +59,7 @@ struct TrailWidgetEntry: TimelineEntry {
         basemaps = self.snapshot.flatMap { snapshot in
             SharedStore.loadBasemapSet(for: snapshot.hikeID)
         }
-        // Dropped here rather than at the draw, so the entry is the whole
-        // truth about what this timeline shows and a test can ask it.
+        // Dropped here and not at the draw, so that a test can ask the entry.
         let drawnTrailID = self.snapshot?.hikeID
         weather = SharedStore.loadWeatherReading().flatMap { reading in
             guard !reading.isExpired(asOf: date) else { return nil }
@@ -104,15 +70,12 @@ struct TrailWidgetEntry: TimelineEntry {
         }
     }
 
-    /// This same entry at `date`, later on: without the temperature once
-    /// its reading has expired by then, and dated so that whatever a view
-    /// reads against the entry's date, a walk's arrival, is read at `date`.
+    /// This entry at `date`: without the temperature once it has expired by
+    /// then, and dated so that a walk's arrival is read at `date`.
     ///
-    /// This is what empties the corner on time. A reload is only a request,
-    /// which WidgetKit defers for a widget over its budget or a device in Low
-    /// Power Mode, and an entry already in the timeline needs no permission
-    /// to be shown. The timeline's reload at that moment is for a newer
-    /// reading: see ``TrailWidgetProvider/nextReload(after:recording:weatherExpiresAt:)``.
+    /// This is what empties the corner on time. A reload is only a request, which
+    /// WidgetKit defers for a widget over its budget or in Low Power Mode, and an
+    /// entry already in the timeline needs no permission.
     func advanced(to date: Date) -> Self {
         var later = self
         later.date = date
@@ -120,8 +83,8 @@ struct TrailWidgetEntry: TimelineEntry {
         return later
     }
 
-    /// Where tapping the widget goes. Absent in the empty state, where there
-    /// is no trail to open and a plain launch is the right outcome.
+    /// Where tapping the widget goes: `nil` with nothing to open, and the app
+    /// just launches.
     var deepLinkURL: URL? {
         if recordingSnapshot != nil { return TrailWidgetDeepLink.recordingURL() }
         return snapshot.flatMap { snapshot in
@@ -147,34 +110,23 @@ nonisolated enum WidgetRecordingFixPolicy {
     }
 
     /// The height an accepted anchor carries, or `nil` to send its position
-    /// without one.
-    ///
-    /// ``AltitudePolicy``'s rule rather than a looser one for a coarse fix:
-    /// the phone merges the anchor into a recording that holds its own GPS
-    /// heights to that rule, and a height it would refuse from its own
-    /// receiver is no better for having come through the widget.
+    /// without one. ``AltitudePolicy``'s rule, because the phone merges the anchor
+    /// into a recording whose own heights are held to it.
     static func elevation(of location: CLLocation) -> CLLocationDistance? {
         AltitudePolicy.trustedAltitude(location.altitude, verticalAccuracy: location.verticalAccuracy)
     }
 }
 
 struct TrailWidgetProvider: AppIntentTimelineProvider {
-    /// How far ahead the timeline schedules its self-healing reload.
-    ///
-    /// Freshness is driven by the app's explicit `reloadTimelines` calls
-    /// (selection changes, the foreground follow loop, and background
-    /// significant-location-change events) — not by a fixed schedule. This
-    /// distant `.after` is only a safety net in case a reload call is ever
-    /// missed (e.g. the app is killed mid-write); it costs four extra reloads
-    /// a day against the system's daily budget.
+    /// How far ahead the timeline schedules a reload nobody asked for. The app's
+    /// own `reloadTimelines` calls keep the widget fresh, and this is for one that
+    /// was missed. It costs four reloads a day of the system's budget.
     static let safetyNetInterval: TimeInterval = 6 * 3600
     static let recordingRefreshInterval: TimeInterval = 20 * 60
 
-    /// Which stand-in the gallery and the redacted placeholder draw.
-    ///
-    /// The one thing the two widgets' providers differ in. Trail is chosen
-    /// for its map, which a trail nobody is walking shows best. Trail Stats
-    /// is chosen for its figures, and most of them exist only during a walk.
+    /// Which stand-in the gallery draws. Trail is chosen for its map, which a
+    /// trail nobody is walking shows best, and Trail Stats for its figures, most
+    /// of which exist only during a walk.
     enum Gallery {
         case trail
         case walk
@@ -186,8 +138,8 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         galleryEntry()
     }
 
-    /// What the gallery draws, and the redacted placeholder under it. It
-    /// reads no store: a hiker choosing a widget has selected nothing yet.
+    /// Also what is drawn under the redaction. It reads no store: a hiker
+    /// choosing a widget has selected nothing yet.
     func galleryEntry() -> TrailWidgetEntry {
         switch gallery {
         case .trail: Self.placeholderEntry()
@@ -195,9 +147,7 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         }
     }
 
-    /// `async` with nothing to await, because the protocol says so and both
-    /// answers are already in memory — hence the inline disable rather than a
-    /// contrived suspension.
+    /// `async` only for the protocol: both answers are in memory.
     func snapshot(
         for configuration: TrailWidgetConfiguration,
         in context: Context
@@ -207,8 +157,7 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
             : Self.currentEntry(pinnedTo: configuration.hike?.id)
     }
 
-    /// Hands the store and the sampler to ``timeline(reading:sampling:)``,
-    /// which makes every decision.
+    /// Every decision is ``timeline(reading:sampling:)``'s.
     func timeline(
         for configuration: TrailWidgetConfiguration,
         in context: Context
@@ -220,26 +169,16 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         )
     }
 
-    /// The timeline from one read of the App Group, or from a second read
-    /// when a recording's location sample made the provider wait.
+    /// The timeline from one read of the App Group, or from a second one when a
+    /// recording's location sample made the provider wait.
     ///
-    /// A read is the recording and the trail, the basemap's metadata and the
-    /// weather, so it is not made twice for nothing. Without a wait (a trail,
-    /// an empty store, a *paused* recording, or a sample the sampler
-    /// declined) nothing separates the read that decided from the one that
-    /// would draw, and the entry already read is the timeline.
+    /// The second read is for whatever the app wrote during the wait (a pause, a
+    /// stop, a newer snapshot), and dates the timeline from after it. It is not
+    /// for the fix, which the widget never reads back: the app merges it and
+    /// publishes again. A timeline is owed whether or not the sample got one.
     ///
-    /// A recording capturing fixes whose sample did wait on a location
-    /// request is read again afterwards. Not for the fix: the sampler appends
-    /// it to the pending queue, which the widget never reads back, and it is
-    /// drawn only once the app has merged it and published again. The second
-    /// read is for whatever the app wrote during the wait (a pause, a stop, a
-    /// newer snapshot), and it dates the timeline, and so its next reload,
-    /// from after the wait. The sample is best-effort: a timeline is owed
-    /// whether or not it got a fix.
-    ///
-    /// Takes the read and the sample rather than reaching for them, because
-    /// `timeline(for:in:)` needs a `Context` no test can build.
+    /// Takes the read and the sample, because `timeline(for:in:)` needs a
+    /// `Context` no test can build.
     ///
     /// - Parameter sample: asks for a location anchor for the session, and
     ///   answers whether it issued a request and waited for it.
@@ -255,20 +194,10 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         return timeline(from: read())
     }
 
-    /// What the Smart Stack ranks this widget by.
-    ///
-    /// A recording in progress is the one moment this widget is the most
-    /// useful thing on the stack — the hiker is outdoors, moving, and looking
-    /// at a wrist or a lock screen rather than unlocking the phone.
-    /// `.fitness(.workoutActive)` is exactly that condition, and the system
-    /// already knows when it holds.
-    ///
-    /// No attributes otherwise: a trail sitting selected for a fortnight is
-    /// not a reason to promote anything, and claiming relevance the user
-    /// doesn't feel is how a widget gets removed from the stack for good.
-    ///
-    /// `async` for the protocol's sake; reading the shared store is a file
-    /// read on the calling thread, as everywhere else in this provider.
+    /// What the Smart Stack ranks this widget by: `.fitness(.workoutActive)` while
+    /// a recording captures fixes, and nothing otherwise. A trail that is only
+    /// selected is no reason to promote a widget, and one promoted for nothing is
+    /// one the hiker removes.
     func relevance() async -> WidgetRelevance<TrailWidgetConfiguration> { // swiftlint:disable:this async_without_await
         guard SharedStore.loadRecording()?.isCapturingFixes == true else {
             return WidgetRelevance([])
@@ -281,25 +210,20 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         ])
     }
 
-    // The three below take the date rather than reading the clock, and are
-    // separate from the protocol methods above, because `TimelineProviderContext`
-    // has no initializer available outside WidgetKit — so this is the widest
-    // surface a test can reach at all.
+    // The functions below take the date and are apart from the protocol's
+    // methods, because `TimelineProviderContext` has no initializer outside
+    // WidgetKit, so these are what a test can reach.
 
-    /// Whatever the app most recently wrote, with its basemaps if it has any.
+    /// Whatever the app most recently wrote.
     ///
     /// - Parameter pinnedHikeID: the trail this widget was configured for, or
-    ///   `nil` to follow the app's selection — which is what every widget
-    ///   placed before #468 decodes as, and what must keep working unchanged.
+    ///   `nil` to follow the app's selection, which is what a widget placed before
+    ///   there was a choice decodes as.
     ///
-    /// **A pinned widget whose trail has no snapshot draws nothing rather than
-    /// the selected trail.** Falling back to the selection would be the widget
-    /// silently showing a different hike from the one its own settings name,
-    /// which is worse than an empty state: it is wrong without saying so.
-    ///
-    /// The recording is read the same way whatever is pinned, which is the
-    /// takeover rule surviving the change — see ``TrailWidgetEntry/init``.
-    /// Pinning a trail does not buy a widget an exemption from it.
+    /// **A pinned widget whose trail has no snapshot draws nothing**, and not the
+    /// selected trail, which would be a different hike from the one its settings
+    /// name, without saying so. A recording is read whatever is pinned: a pin is
+    /// no exemption from ``TrailWidgetEntry/init``'s rule.
     static func currentEntry(
         date: Date = .now,
         pinnedTo pinnedHikeID: UUID? = nil
@@ -311,29 +235,23 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         )
     }
 
-    /// The gallery entry and the redacted placeholder.
-    ///
-    /// Carries the basemaps shipped in the asset catalogue rather than the
-    /// nothing the App Group has for a trail that does not exist — see
-    /// ``TrailWidgetPlaceholderBasemaps``. Assigned after the fact rather than
-    /// taken by ``TrailWidgetEntry/init``, because the initializer's job is to
-    /// pair a *stored* snapshot with the images rendered for it, and widening
-    /// it to take either would put the one case that has no store into the
-    /// path every real entry goes down.
+    /// The gallery entry and the redacted placeholder, with the basemaps shipped
+    /// in the asset catalog (``TrailWidgetPlaceholderBasemaps``). They are
+    /// assigned afterwards, so that ``TrailWidgetEntry/init`` goes on pairing
+    /// stored snapshots with stored images only.
     static func placeholderEntry(date: Date = .now) -> TrailWidgetEntry {
         entry(for: placeholderSnapshot, date: date)
     }
 
-    /// The same trail, part-walked: the one arrangement in which the chips,
-    /// the bottom line and the hiker on the ribbon are drawn at once. Neither
-    /// placeholder draws a temperature, since no reading is about a trail
-    /// that does not exist.
+    /// The same trail, part-walked: the chips, the bottom line and the hiker on
+    /// the ribbon at once. No placeholder draws a temperature, because no reading
+    /// is about a trail that does not exist.
     static func followedPlaceholderEntry(date: Date = .now) -> TrailWidgetEntry {
         entry(for: followedPlaceholderSnapshot, date: date)
     }
 
-    /// The same trail during a walk along it: the arrangement in which the
-    /// Trail Stats widget draws every figure it has.
+    /// The same trail during a walk along it, in which the Trail Stats widget
+    /// draws every figure it has.
     static func walkedPlaceholderEntry(date: Date = .now) -> TrailWidgetEntry {
         entry(for: walkedPlaceholderSnapshot, date: date)
     }
@@ -354,16 +272,10 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         timeline(from: currentEntry(date: date, pinnedTo: pinnedHikeID))
     }
 
-    /// `entry`, and the same entry again at each moment something it draws
-    /// stops being true, reloading at the cadence its recording, if any,
-    /// earns.
-    ///
-    /// Two things go off by the clock: the temperature, when its reading
-    /// expires, and the time a walk arrives, once that time has come. The
-    /// Trail Stats widget states the second ("arrive about 16:40"), and the
-    /// next reload can be six hours away, so the estimate would stand for
-    /// hours after the hiker was due. Each gets an entry dated at its
-    /// moment — see ``TrailWidgetEntry/advanced(to:)``.
+    /// `entry`, and the same entry again at each moment something it draws stops
+    /// being true: when the temperature expires, and when a walk's arrival time
+    /// has come. The next reload can be six hours away, and "arrive about 16:40"
+    /// would stand until then.
     static func timeline(from entry: TrailWidgetEntry) -> Timeline<TrailWidgetEntry> {
         let date = entry.date
         let expiry = entry.weather?.expiresAt
@@ -384,11 +296,10 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
 
     /// When this timeline asks to be rebuilt.
     ///
-    /// - Parameter weatherExpiresAt: when the drawn temperature stops counting
-    ///   as current. The reload then picks up a newer reading: the app saves
-    ///   one that shows the same number without asking for a redraw, so
-    ///   without it a temperature that still holds would be missing until the
-    ///   safety net, up to six hours. It only ever moves the date *earlier*.
+    /// - Parameter weatherExpiresAt: when the drawn temperature expires. The
+    ///   reload is for a newer reading, because the app saves one that shows the
+    ///   same number without asking for a redraw. It only ever moves the date
+    ///   *earlier*.
     static func nextReload(
         after date: Date,
         recording: Bool = false,
@@ -415,14 +326,13 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
             manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         }
 
-        /// Whether a location request was made and waited for. `false`, at
-        /// once, for one already in flight, a location the widget is not
-        /// allowed, or a sample already taken for this recording in the last
-        /// fifteen minutes.
+        /// Whether a location request was made and waited for. `false`, at once, for
+        /// one already in flight, a location the widget is not allowed, or a sample
+        /// already taken for this recording in the last fifteen minutes.
         ///
-        /// The claim comes last, because taking it spends those fifteen
-        /// minutes. Cancelling the caller does not end the wait: a fix, an
-        /// error or the timeout does.
+        /// The claim comes last, because taking it spends those fifteen minutes.
+        /// Cancelling the caller does not end the wait: a fix, an error or the
+        /// timeout does.
         func fix(for sessionID: UUID) async -> Bool {
             guard waiting == nil,
                   manager.isAuthorizedForWidgetUpdates,
@@ -511,21 +421,12 @@ struct TrailWidgetEntryView: View {
 
     var body: some View {
         content
-            // Whole-widget tap target: opens the app on the live recording,
-            // or on this trail's detail view.
             .widgetURL(entry.deepLinkURL)
     }
 
-    /// The Lock Screen families are branched on first because they share none
-    /// of the Home Screen drawing — no map, no chips, nothing to put behind
-    /// them. Each of them applies the same recording-outranks-trail precedence
-    /// the branches below do; see `TrailWidgetAccessorySubject`.
-    ///
     /// **Every branch declares a container background, even an empty one.**
-    /// WidgetKit checks for one per rendered view, not per widget, and a view
-    /// without it is replaced by the system's "Please adopt containerBackground
-    /// API" card — so one branch that forgets is a widget that is broken in
-    /// exactly that state.
+    /// WidgetKit checks each rendered view, and replaces one without it by the
+    /// system's "Please adopt containerBackground API" card.
     @ViewBuilder private var content: some View {
         switch family {
         case .accessoryCircular, .accessoryRectangular, .accessoryInline:
@@ -565,33 +466,25 @@ struct TrailWidgetEntryView: View {
 }
 
 struct TrailWidget: Widget {
-    /// The Home Screen sizes: a map between a line of figures and the shape
-    /// of the trail's climb. Named rather than inlined so a test can check
-    /// that each one has a ``TrailWidgetLayout`` to draw with — which is a
-    /// question only these three are asked, because they are the only ones
-    /// that draw a map.
+    /// The Home Screen sizes, and the only ones with a ``TrailWidgetLayout``.
     ///
-    /// `.systemExtraLarge` is absent for now. Of the devices this ships for
-    /// only an iPad has it, and its map would be the wide basemap drawn at
-    /// nearly twice the size it was rendered at — see `TrailBasemapVariant`.
-    /// Offering it waits for a basemap that size.
+    /// `.systemExtraLarge`, which only an iPad has, is absent: its map would be
+    /// the wide basemap drawn at nearly twice the size it was rendered at
+    /// (`TrailBasemapVariant`).
     static let systemFamilies: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
 
-    /// The Lock Screen sizes, drawn by `TrailWidgetAccessories.swift`. They
-    /// share the entry and the deep link and none of the drawing: no map, no
-    /// chips, and therefore no `TrailWidgetLayout`.
+    /// The Lock Screen sizes, drawn by `TrailWidgetAccessories.swift` with no map
+    /// and no chips.
     static let accessoryFamilies: [WidgetFamily] = [
         .accessoryCircular,
         .accessoryRectangular,
         .accessoryInline,
     ]
 
-    /// Every size this widget offers.
     static let supportedFamilies: [WidgetFamily] = systemFamilies + accessoryFamilies
 
     var body: some WidgetConfiguration {
-        // `AppIntentConfiguration`, not `StaticConfiguration` — the kind is
-        // unchanged, which is what carries already-placed widgets across.
+        // The kind must not change: placed widgets are found by it.
         AppIntentConfiguration(
             kind: TrailWidgetKind.id,
             intent: TrailWidgetConfiguration.self,

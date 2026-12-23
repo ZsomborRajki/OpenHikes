@@ -2,25 +2,16 @@
 //  HikeActivityContent.swift
 //  OpenHikesShared
 //
-//  Turns the two payloads the home screen widget already reads into a Live
-//  Activity's attributes and content state.
-//
-//  These are the whole reason the activity shows "very similar data" to the
-//  widget rather than merely similar-looking data: there is no second path
-//  that computes an ascent or a percentage complete. Both surfaces are built
-//  from ``SharedRecordingSnapshot`` and ``SharedTrailSnapshot``, so a change
-//  to how a distance is derived reaches both or neither.
+//  Turns the widget's two payloads, ``SharedRecordingSnapshot`` and
+//  ``SharedTrailSnapshot``, into a Live Activity's attributes and content state,
+//  so the Lock Screen never works out a figure of its own.
 //
 
 import Foundation
 
 public extension HikeActivityAttributes {
-    /// The fixed half of a recording's activity.
-    ///
-    /// A recording has no route and therefore no ``routeDistanceMeters``:
-    /// nothing knows how far this walk is going to be, which is why its
-    /// presentation leads with elapsed time and distance walked rather than
-    /// with a percentage.
+    /// The fixed half of a recording's activity. It has no
+    /// ``routeDistanceMeters``, because nothing knows how far the walk will be.
     static func recording(
         sessionID: UUID,
         title: String,
@@ -35,8 +26,7 @@ public extension HikeActivityAttributes {
         )
     }
 
-    /// The fixed half of a recording's activity, taken from the payload the
-    /// widget is already being handed.
+    /// The same, from the payload the widget is handed.
     static func recording(
         from snapshot: SharedRecordingSnapshot,
         title: String,
@@ -52,9 +42,8 @@ public extension HikeActivityAttributes {
 
     /// The fixed half of a followed trail's activity.
     ///
-    /// - Parameter startedAt: what to order the activity by when the trail
-    ///   is merely being followed. A walk under way carries its own start,
-    ///   and that one wins: it is the instant the walk's clock counts from.
+    /// - Parameter startedAt: what to order the activity by for a plain follow.
+    ///   A walk under way carries its own start, which its clock counts from.
     static func following(
         from snapshot: SharedTrailSnapshot,
         startedAt: Date = .now
@@ -68,13 +57,12 @@ public extension HikeActivityAttributes {
         )
     }
 
-    /// Whether `other` describes the same walk as this — which is what decides
-    /// between updating a running activity and ending it to start another.
+    /// Whether `other` is the same walk, which decides between updating a running
+    /// activity and ending it to start another.
     ///
-    /// Compares the subject alone. A trail renamed or re-tinted mid-walk is
-    /// still the same walk, and ending a Live Activity to restart it would
-    /// cost the hiker their place on the Lock Screen for a cosmetic change
-    /// ActivityKit cannot deliver any other way.
+    /// The subject alone: a trail renamed or recolored mid-walk is still the same
+    /// walk, and a restart would cost the hiker the panel's place on the Lock
+    /// Screen.
     func describesSameWalk(as other: Self) -> Bool {
         subject == other.subject
     }
@@ -83,13 +71,9 @@ public extension HikeActivityAttributes {
 public extension HikeActivityAttributes.ContentState {
     /// A recording's live figures.
     ///
-    /// - Parameter elapsedSeconds: the recorder's monotonic elapsed time.
-    ///   Passed in rather than derived from the snapshot's dates because the
-    ///   recorder measures from system uptime — so a clock correction mid-hike
-    ///   cannot make the Lock Screen timer jump — and subtracting two wall
-    ///   clock dates here would throw that away. Defaults to the wall clock
-    ///   arithmetic for callers that have no better answer, which is the same
-    ///   fallback `HikeRecorder.elapsedSeconds()` uses for a recovered session.
+    /// - Parameter elapsedSeconds: the recorder's own elapsed time, measured from
+    ///   system uptime, so that a clock corrected mid-hike cannot make the Lock
+    ///   Screen's timer jump. The snapshot's two dates are the fallback.
     init(
         recording snapshot: SharedRecordingSnapshot,
         elapsedSeconds: TimeInterval? = nil
@@ -110,15 +94,10 @@ public extension HikeActivityAttributes.ContentState {
 
     /// A followed trail's live figures.
     ///
-    /// A snapshot with no ``SharedTrailSnapshot/liveFix`` is not an error and
-    /// not a reason to end the activity — it is a hiker who has stepped off
-    /// the trail or lost signal, and the right thing to show is the trail's
-    /// own numbers with the position withheld. That is exactly what leaving
-    /// `offRouteMeters` and `currentElevationMeters` `nil` says.
-    ///
-    /// A walk under way brings three more: its coverage, its run state and
-    /// its clock. Without one the state reads as it always did — running,
-    /// with a clock at zero that the presentation never draws.
+    /// A snapshot with no ``SharedTrailSnapshot/liveFix`` does not end the
+    /// activity: the hiker has stepped off the trail or lost signal, and the
+    /// trail's own numbers are shown with the position withheld. Without a walk
+    /// the state is running with a clock at zero, which is never drawn.
     init(following snapshot: SharedTrailSnapshot) {
         self.init(
             distanceMeters: snapshot.liveFix?.distanceAlongRouteMeters ?? 0,
@@ -136,34 +115,15 @@ public extension HikeActivityAttributes.ContentState {
 
     /// Whether this differs from `other` by enough to be worth an update.
     ///
-    /// ActivityKit throttles an app that updates too often, and the budget is
-    /// shared with everything else the app puts on the Lock Screen. A change
-    /// under the threshold is invisible at the width these numbers are drawn
-    /// at, so an update carrying only that is spent budget and nothing else —
-    /// whereas pausing, resuming, or stepping off the trail changes what the
-    /// activity *says* and must never be throttled away.
+    /// ActivityKit throttles an app that updates too often, and a change under
+    /// the threshold is invisible at the width these numbers are drawn. The two
+    /// heights are compared beside the distance, because a steep pitch gains
+    /// fifty meters over ten of ground.
     ///
-    /// **Every figure the panel draws is compared, not only the distance.**
-    /// A recording up a steep pitch gains fifty metres against ten of
-    /// ground: distance alone said nothing had happened while two of the
-    /// three chips on screen were wrong. So the ascent chip and the current-
-    /// elevation chip carry their own threshold, and a chip that appears or
-    /// disappears is an update outright — that is the most visible change
-    /// there is.
-    ///
-    /// **``offRouteMeters`` is compared for its nil-ness and deliberately not
-    /// for its size.** It looks like an omission and is not: the panel reads
-    /// it as a flag — `HikeActivityPresentation` asks only `!= nil`, for the
-    /// *Off trail* status and for whether a percentage can be shown at all —
-    /// and nothing anywhere draws the number. Spending an update on a hiker
-    /// drifting from 100 m off-route to 800 m would redraw a panel that says
-    /// exactly what it said before. It is also unreachable through today's
-    /// publisher, which nils the whole fix rather than reporting a large
-    /// deviation (`BackgroundTrailTracker.publishLiveFix`). If the panel ever
-    /// starts drawing the figure, this is the line that has to change with it.
-    ///
-    /// The elapsed clock is deliberately not a reason: it ticks by itself
-    /// through ``timerStart``.
+    /// ``offRouteMeters`` is compared only for being there. The panel reads it as
+    /// a flag and draws the number nowhere; if it ever does, compare its size here
+    /// too. The clock is no reason either, because it ticks by itself
+    /// (``timerStart``).
     func warrantsUpdate(
         comparedTo other: Self,
         distanceThresholdMeters: Double = 25,
@@ -184,10 +144,8 @@ public extension HikeActivityAttributes.ContentState {
         return abs(distanceMeters - other.distanceMeters) >= distanceThresholdMeters
     }
 
-    /// Whether an optional figure changed by enough to be worth redrawing.
-    ///
-    /// One of the two being absent is always worth it: that is a chip
-    /// appearing or vanishing rather than a number moving.
+    /// Whether a figure changed by enough to be worth redrawing. One that appears
+    /// or goes always is: a chip comes or goes with it.
     private static func differs(
         _ value: Double?,
         from other: Double?,
@@ -200,13 +158,8 @@ public extension HikeActivityAttributes.ContentState {
         }
     }
 
-    /// The same figures, marked as a walk that has ended.
-    ///
-    /// What a saved recording leaves on the Lock Screen for a few minutes
-    /// afterwards: a stopped clock and a total. A marker rather than a
-    /// recalculation — the caller that knows the walk is over also knows its
-    /// final figures, and deriving them a second time here is how the panel
-    /// and the saved hike would come to disagree.
+    /// The same figures, marked as a walk that has ended. Nothing is worked out
+    /// again, or the panel and the saved hike could disagree.
     func finished() -> Self {
         var copy = self
         copy.runState = .finished
@@ -215,7 +168,7 @@ public extension HikeActivityAttributes.ContentState {
 }
 
 public extension HikeActivityAttributes.ContentState.RunState {
-    /// The walk's own three words, as the activity says them.
+    /// The walk's own three states, as the activity's.
     init(walkState: SharedTrailSnapshot.Walk.State) {
         switch walkState {
         case .active: self = .running
@@ -226,21 +179,17 @@ public extension HikeActivityAttributes.ContentState.RunState {
 }
 
 public extension HikeActivityAttributes {
-    /// Fraction of the followed trail walked, or `nil` when there is no live
-    /// fix or no route length to measure against.
-    ///
-    /// The same ``RouteProgress`` arithmetic ``SharedTrailSnapshot/fractionComplete``
-    /// reads, so the Lock Screen and the widget draw one percentage.
+    /// How much of the followed trail is behind the hiker, or `nil` with no live
+    /// fix or no route length. The widget's own arithmetic, ``RouteProgress``.
     func fractionComplete(for state: ContentState) -> Double? {
         guard state.offRouteMeters != nil, let routeDistanceMeters
         else { return nil }
         return RouteProgress.fraction(along: state.distanceMeters, of: routeDistanceMeters)
     }
 
-    /// Distance left to the end of the followed trail, or `nil` on the same
-    /// terms as ``fractionComplete(for:)``: to the end a walk under way is
-    /// going for — ``ContentState/metersLeft`` — and otherwise to the trail's
-    /// stored end, as ``SharedTrailSnapshot/remainingDistanceMeters`` reads it.
+    /// Distance left to the end of the followed trail, or `nil` on the same terms
+    /// as ``fractionComplete(for:)``: to the end a walk is going for
+    /// (``ContentState/metersLeft``), and otherwise to the trail's stored end.
     func remainingDistanceMeters(for state: ContentState) -> Double? {
         guard state.offRouteMeters != nil, let routeDistanceMeters
         else { return nil }

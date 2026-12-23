@@ -2,29 +2,19 @@
 //  TrailWidgetMetric.swift
 //  OpenHikesShared
 //
-//  The small stat chips the iOS widget stacks down its top-right corner, and
-//  the number formatting they share with everything else it says.
-//
-//  The package chooses the figures and formats them once for every surface.
-//  Their words and spoken phrases live in the widget target’s extensions,
-//  where the build extracts them into its String Catalog.
+//  The stat chips the widget and the Live Activity draw, and the number
+//  formats they share with the app. Their words and spoken phrases are in the
+//  widget target's extensions, where the build extracts them into its catalog.
 //
 
 import Foundation
 import Synchronization
 
-/// Number formatting shared by everything the widget draws, so a distance in
-/// the status line cannot be rounded differently from a distance in a chip.
-///
-/// `public` because the app is now held to it as well: `HikeFormat.elevation`
-/// has to give the same answer ``elevation(meters:locale:width:)`` does, and
-/// `ElevationFormatTests` asserts that against this type rather than against a
-/// restatement of the formula, which would only agree with itself. The app and
-/// the widget drew the same summit as "1,250 m" and "4,101 ft" for exactly as
-/// long as nothing could compare them.
+/// One spelling for each kind of figure, on every surface. `HikeFormat` in the
+/// app and the watch call these, so no two surfaces can round one figure two
+/// ways, and `ElevationFormatTests` holds the app to it.
 public enum WidgetFormat {
-    /// Trail-length style: locale-aware, and rounded the way a road sign
-    /// rounds — "4.2 km", "2.6 mi".
+    /// Trail-length style, rounded as a road sign rounds: "4.2 km", "2.6 mi".
     public static func length(
         meters: Double,
         locale: Locale = .current
@@ -36,22 +26,13 @@ public enum WidgetFormat {
             )
     }
 
-    /// Elevation style: whole metres, or whole feet where that is the local
-    /// unit, and never promoted to kilometres — a 1,250 m summit is 1,250 m
-    /// high, not "1.2 km" high, which is what `.road` and `.general` would
-    /// both make of it. That is the whole reason this cannot simply be
-    /// ``length(meters:locale:)``, and it is also why the unit has to be
-    /// chosen by hand: there is no usage that means "a height".
+    /// A height: whole meters, or whole feet where that is the local unit, and
+    /// never kilometers, which `.road` and `.general` would both make of a
+    /// 1,250 m summit. No usage means "a height", so the unit is chosen by hand,
+    /// by ``prefersImperialRoadUnits(in:)``, and agrees with the distance beside
+    /// it in every locale.
     ///
-    /// Chosen by ``prefersImperialRoadUnits(in:)`` rather than by
-    /// `measurementSystem`, so the height agrees with the distance beside it
-    /// in every locale rather than in most of them. See that helper for the
-    /// eighteen where the two answers part company.
-    ///
-    /// `width` is `.wide` for a sentence read aloud, which is the app's
-    /// `HikeFormat.spokenElevation`: a speech synthesiser handed "535 m" is
-    /// being asked to guess, and the unit it hears is chosen the same way the
-    /// one on the chart is.
+    /// `width` is `.wide` for a sentence read aloud.
     public static func elevation(
         meters: Double,
         locale: Locale = .current,
@@ -71,24 +52,17 @@ public enum WidgetFormat {
         )
     }
 
-    /// Elapsed-time style — "1:03:12", "12:40". Whole seconds, because this
-    /// is a stopwatch rather than a measurement.
-    ///
-    /// Only ever the *spoken* and paused forms of a recording's clock: a
-    /// running Live Activity draws `Text(timerInterval:)` instead, which the
-    /// system ticks without the app spending an update on it.
+    /// An elapsed time as a stopwatch: "1:03:12", "12:40", for one that is spoken
+    /// or paused. A clock that runs is `Text(timerInterval:)`, which the system
+    /// ticks.
     public static func duration(seconds: TimeInterval) -> String {
         Duration.seconds(max(0, seconds.rounded()))
             .formatted(.time(pattern: .hourMinuteSecond))
     }
 
-    /// A time still to come, the way a planned route writes one — "1 hr,
-    /// 10 min" — rounded up to the minute and never "0 min": a leg too short
-    /// to time still takes a minute to walk. A clock face like
-    /// ``duration(seconds:)`` would read as time already spent.
-    ///
-    /// The app's `HikeFormat.travelTime` is this, rather than the same rule
-    /// written twice, and its spoken form is this at `.wide`.
+    /// A time still to come, as a planned route writes one: "1 hr, 10 min".
+    /// Rounded up to the minute and never "0 min", because a leg too short to time
+    /// still takes a minute to walk. The app's `HikeFormat.travelTime` is this.
     public static func timeLeft(
         seconds: TimeInterval,
         width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated
@@ -99,11 +73,10 @@ public enum WidgetFormat {
         )
     }
 
-    /// Time already spent, in the units a planned route's time is written
-    /// in — "2 hr, 12 min" — for a figure that stands still between two
-    /// writes, where a clock face like ``duration(seconds:)`` would read as
-    /// one that had stopped. Whole minutes, rounded down: a walk is not
-    /// credited with a minute it has not finished.
+    /// Time already spent, in a planned route's units: "2 hr, 12 min". For a
+    /// figure that stands still between two writes, where the clock face of
+    /// ``duration(seconds:)`` would read as one that had stopped. Rounded down: a
+    /// walk is not credited with a minute it has not finished.
     public static func elapsed(
         seconds: TimeInterval,
         width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated
@@ -114,22 +87,13 @@ public enum WidgetFormat {
         )
     }
 
-    /// A walking speed, to one decimal — "4.3 km/h", "2.7 mph". The app's
-    /// `HikeFormat.speed` is this, so the stats grid and the Lock Screen
-    /// cannot round one speed two ways again.
+    /// A walking speed, to one decimal: "4.3 km/h", "2.7 mph". Without
+    /// `numberFormatStyle` the style rounds to whole units, and "4 km/h" cannot
+    /// tell a stroll from a march.
     ///
-    /// `usage: .general`, and no explicit conversion before it, which is what
-    /// `HikeFormat.speed` was fixed to and this copy, when it was one, was not. Asking the
-    /// locale's measurement system whether to convert is a different question
-    /// from asking ICU what the region measures road speed in, and the two
-    /// part company in the eighteen locales
-    /// ``prefersImperialRoadUnits(in:)`` names: a hiker in Yangon read
-    /// "5.0 km/h" on the recording screen and "3.1 mph" on the Lock Screen
-    /// panel for the same fix.
-    ///
-    /// `numberFormatStyle` is kept for the reason `HikeFormat` gives: without
-    /// it the style rounds to whole units, and "4 km/h" cannot tell a stroll
-    /// from a march.
+    /// `usage: .general` with no conversion before it. Converting by the locale's
+    /// measurement system disagrees with the region's road units in the eighteen
+    /// locales ``prefersImperialRoadUnits(in:)`` is about.
     public static func speed(
         metersPerSecond: Double,
         locale: Locale = .current
@@ -145,53 +109,31 @@ public enum WidgetFormat {
             )
     }
 
-    /// How much of a trail is done, as the locale writes a whole percentage —
-    /// "62%", "62 %", "٦٢٪". Every completion figure is this: the watch's,
-    /// the Live Activity's, the widget's, the walk's summary, row and share
-    /// card, and the hike screen's progress row. Most used to build their own
-    /// out of an integer and an ASCII "%", so a German Lock Screen read "62%"
-    /// in the Live Activity and "62 %" in the widget's ring beside it.
+    /// How much of a trail is done, as the locale writes a whole percentage:
+    /// "62%", "62 %", "٦٢٪".
     ///
-    /// The integer is formatted rather than the fraction, so the figure drawn
-    /// is always ``wholePercent(_:)``, the one VoiceOver is told. Formatting
-    /// the fraction rounds half to even, and on the fraction's decimal
-    /// spelling rather than on the `Double`: the Lock Screen's ring drew 0.625
-    /// as "62%" and spoke it as "63%", and the share card printed "62%" under
-    /// a summary that said "63%".
+    /// The integer is formatted and not the fraction, so that the figure drawn is
+    /// ``wholePercent(_:)``, which VoiceOver is told. Formatting the fraction
+    /// rounds half to even, and 0.625 is drawn as "62%" and spoken as 63.
     public static func percent(_ fraction: Double, locale: Locale = .current) -> String {
         wholePercent(fraction).formatted(.percent.locale(locale))
     }
 
-    /// The whole number ``percent(_:locale:)`` draws, for the sentences that
-    /// speak it — "62 percent complete" — and for a figure drawn without a
-    /// sign, as the walk row's ring is.
-    ///
-    /// A fraction that is not a number reads as none rather than trapping,
-    /// because a widget that crashes shows nothing at all.
+    /// The whole number ``percent(_:locale:)`` draws, for a sentence that speaks
+    /// it and a figure drawn without a sign. A fraction that is not a number reads
+    /// as none: converting it would trap, and a widget that crashes shows nothing.
     public static func wholePercent(_ fraction: Double) -> Int {
         guard fraction.isFinite else { return 0 }
         return Int((fraction * 100).rounded())
     }
 
-    /// The one place a temperature becomes text, for the app's badge and the
-    /// widget's alike.
+    /// A temperature as text, for the app's badge and the widget alike.
     ///
-    /// `usage: .weather` rather than the default `.general`: both convert to
-    /// the locale's preferred unit, but only `.weather` asks for the unit that
-    /// locale uses *for weather*, which is the question being asked here.
-    ///
-    /// The precision is pinned at whole degrees rather than left at the
-    /// style's default, which carries every digit the provider sent through
-    /// the conversion: 12.3456 °C formats as `54.22208°`, in a capsule laid
-    /// out for three characters.
-    ///
-    /// Lives here rather than in the app for the reason ``elevation(meters:locale:width:)``
-    /// does: the app computes the reading and the widget renders it, so the
-    /// rounding and the unit choice have to be made once. `WeatherReadingFormat`
-    /// in the app delegates to this, and its header describes what the two
-    /// independent renderings cost when they were allowed to disagree — a
-    /// hiker in `en_US` read `12°` on the badge for a reading VoiceOver spoke
-    /// as "53.6 degrees Fahrenheit".
+    /// `usage: .weather`, because it asks for the unit the locale uses *for
+    /// weather*. Whole degrees are pinned, because the style otherwise carries
+    /// every digit through the conversion, and 12.3456 °C comes out as `54.22208°`
+    /// in a capsule laid out for three characters. `WeatherReadingFormat` in the
+    /// app delegates to this.
     public static func temperature(
         _ measurement: Measurement<UnitTemperature>,
         width: Measurement<UnitTemperature>.FormatStyle.UnitWidth,
@@ -207,8 +149,7 @@ public enum WidgetFormat {
         )
     }
 
-    /// The same formatter, for the fixed unit ``SharedWeatherReading`` puts on
-    /// the wire.
+    /// The same, for the unit ``SharedWeatherReading`` is stored in.
     public static func temperature(
         celsius: Double,
         width: Measurement<UnitTemperature>.FormatStyle.UnitWidth,
@@ -221,31 +162,22 @@ public enum WidgetFormat {
         )
     }
 
-    /// Whether this region measures a road distance in miles.
+    /// Whether this region measures a road distance in miles, as
+    /// ``length(meters:locale:)`` does by `usage: .road`, for a formatter that has
+    /// no usage to pass.
     ///
-    /// The question ``length(meters:locale:)`` asks by passing `usage: .road`,
-    /// made available to the two formatters that cannot pass a usage: a height
-    /// has no usage of its own, and asking `measurementSystem` instead is a
-    /// *different* question that happens to agree in most places. It disagrees
-    /// in eighteen of the 1,062 identifiers `Locale.availableIdentifiers`
-    /// carries — Liberia is `ussystem`, Myanmar is `uksystem`, and both sign
-    /// their roads in kilometres — which is how the app drew "5 km" beside
-    /// "4,101 ft" in one stat grid for a reader there.
+    /// Not `measurementSystem`, which disagrees in eighteen of the 1,062
+    /// identifiers `Locale.availableIdentifiers` has: Liberia is `ussystem` and
+    /// Myanmar `uksystem`, and both sign their roads in kilometers. "5 km" would
+    /// stand beside "4,101 ft" there.
     ///
-    /// Asked by formatting rather than read from a table, because Foundation
-    /// exposes no answer and a checked-in table would be a copy of CLDR that
-    /// stops matching it. A reference distance is formatted twice, once by
-    /// road usage and once forced to kilometres, and the answer is whether the
-    /// two disagree. Comparing rendered strings rather than looking for "mi"
-    /// is what makes it right in Scottish Gaelic, which abbreviates the mile
-    /// `mì`, and in Lakota, which spells both units as words.
+    /// Foundation gives no answer, so one distance is formatted twice, by road
+    /// usage and in kilometers, and the two strings compared. Looking for "mi"
+    /// would fail in Scottish Gaelic, which writes `mì`, and in Lakota, which
+    /// writes both units out.
     ///
-    /// Memoised because it is five times the cost of the formatting it
-    /// decides — 4.9 µs against 1.0 µs, measured over 10,000 calls — and the
-    /// answer is a property of the locale that cannot change while the process
-    /// lives. The map is bounded by the number of distinct identifiers asked
-    /// about, which is one on a device and the whole list only in the suites
-    /// that sweep it.
+    /// Kept for each identifier, because it costs 4.9 µs against the 1.0 µs of the
+    /// formatting it decides, measured over 10,000 calls.
     public static func prefersImperialRoadUnits(in locale: Locale) -> Bool {
         let identifier = locale.identifier
         if let known = roadUnits.withLock({ $0[identifier] }) { return known }
@@ -256,9 +188,8 @@ public enum WidgetFormat {
 
     private static let roadUnits = Mutex<[String: Bool]>([:])
 
-    /// Five kilometres: far enough above the metre-to-kilometre threshold that
-    /// no locale renders it in the smaller unit, so the only difference the
-    /// comparison can find is the one being asked about.
+    /// Five kilometers: far enough past a kilometer that no locale renders it in
+    /// the smaller unit, so the unit is the only difference there can be.
     private static let roadProbeMeters: Double = 5000
     private static let roadProbe = Measurement(
         value: roadProbeMeters,
@@ -266,8 +197,8 @@ public enum WidgetFormat {
     )
 
     private static func measureRoadUnits(in locale: Locale) -> Bool {
-        // Whole units on both sides, so a rounding difference between the two
-        // usages cannot be mistaken for a unit difference.
+        // Whole units on both sides, so a rounding difference cannot pass for a
+        // unit difference.
         let digits = FloatingPointFormatStyle<Double>.number
             .precision(.fractionLength(0))
             .grouping(.never)
@@ -283,19 +214,12 @@ public enum WidgetFormat {
     }
 }
 
-/// One labelled number the trail widget draws over its map.
-///
-/// Deliberately pre-formatted rather than carrying a raw quantity: a widget's
-/// view tree is rendered to a static snapshot, so there is no later pass in
-/// which a `Text` could reformat itself, and building the entry is the moment
-/// at which the right locale is in force.
+/// One labeled number the trail widget draws over its map. Formatted already,
+/// because a widget is rendered to a static snapshot, and building the entry is
+/// the moment the right locale is in force.
 public struct TrailWidgetMetric: Sendable, Equatable, Identifiable {
-    /// What the number is.
-    ///
-    /// Cases are alphabetical because the linter asks for that; the order the
-    /// chips are actually *drawn* in is decided by the builders below, and is
-    /// most-useful-first so that truncating for a narrow family drops the
-    /// least useful one.
+    /// What the number is. The cases are in the linter's order; the builders
+    /// below decide the order the chips are drawn in.
     public enum Kind: String, Sendable, CaseIterable {
         case ascent = "ascent"
         case ascentLeft = "ascentLeft"
@@ -313,7 +237,6 @@ public struct TrailWidgetMetric: Sendable, Equatable, Identifiable {
     }
 
     public let kind: Kind
-    /// Already formatted for the locale in force when this was built.
     public let value: String
 
     public init(kind: Kind, value: String) {
@@ -323,9 +246,8 @@ public struct TrailWidgetMetric: Sendable, Equatable, Identifiable {
 
     public var id: String { kind.rawValue }
 
-    /// The SF Symbol drawn beside ``value``. Purely decorative: the widget is
-    /// a single accessibility element and speaks the target-owned label
-    /// and formatted value instead of the glyph.
+    /// The SF Symbol drawn beside ``value``. Decoration: the widget is one
+    /// accessibility element, and speaks the label instead.
     public var symbolName: String {
         switch kind {
         case .ascent, .ascentLeft: "arrow.up.forward"
@@ -345,17 +267,10 @@ public struct TrailWidgetMetric: Sendable, Equatable, Identifiable {
 
 }
 
-/// The one place each chip is built.
-///
-/// Every surface that draws these — the widget's trail and recording bands,
-/// and both halves of the Live Activity — comes through here, so a figure
-/// cannot be rounded one way on a home screen and another on a Lock Screen.
-/// Each returns `nil` for a figure there is nothing to say about, which is
-/// what implements the "omit the chip rather than draw a dash" rule the
-/// builders below rely on.
+/// The one place each chip is built. `nil` for a figure there is nothing to say
+/// about, which ``band(_:limit:)`` leaves out.
 extension TrailWidgetMetric {
-    /// Absent for a route with no elevations, and for a flat one: "Ascent 0 m"
-    /// is a chip's width spent saying nothing.
+    /// Absent for a route with no elevations, and for a flat one.
     public static func ascent(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
         return Self(
@@ -364,12 +279,8 @@ extension TrailWidgetMetric {
         )
     }
 
-    /// The whole route, end to end — the figure the status line used to carry
-    /// inside a sentence and now carries as a chip of its own.
-    ///
-    /// Absent for a zero-length route, which is a trail that failed to import
-    /// rather than a short walk: "0 m" beside a drawn line is the widget
-    /// contradicting itself.
+    /// The whole route, end to end. Absent for a zero length, which is a trail
+    /// that failed to import.
     static func length(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
         return Self(
@@ -378,14 +289,9 @@ extension TrailWidgetMetric {
         )
     }
 
-    /// How far a recording has come. The same formatting as ``length(meters:locale:)``
-    /// and a different name on purpose: the two occupy the same slot in their
-    /// respective bands and read identically, so the only place the difference
-    /// survives is what VoiceOver says — "Length 4.2 km" for a route, "Hiked
-    /// 1.4 km" for a walk.
-    ///
-    /// Absent before the walk has moved, when "0 m" says only that the first
-    /// two fixes have not landed yet.
+    /// How far a recording has come. Formatted as ``length(meters:locale:)`` is,
+    /// and a kind of its own because VoiceOver says "Hiked" and not "Length".
+    /// Absent before the walk has moved.
     public static func distance(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
         return Self(
@@ -394,8 +300,7 @@ extension TrailWidgetMetric {
         )
     }
 
-    /// Sea level is a real height, so this one is absent only when there is no
-    /// live fix to read a height from.
+    /// Sea level is a real height, so this is absent only with no live fix.
     public static func currentElevation(meters: Double?, locale: Locale) -> Self? {
         guard let meters else { return nil }
         return Self(
@@ -404,15 +309,14 @@ extension TrailWidgetMetric {
         )
     }
 
-    /// Absent with nothing honest to say — see
-    /// ``SharedTrailSnapshot/Walk/secondsLeft`` — and once the trail is done.
+    /// Absent where ``SharedTrailSnapshot/Walk/secondsLeft`` is, and once the
+    /// trail is done.
     public static func timeLeft(seconds: TimeInterval?) -> Self? {
         guard let seconds, seconds.isFinite, seconds > 0 else { return nil }
         return Self(kind: .timeLeft, value: WidgetFormat.timeLeft(seconds: seconds))
     }
 
-    /// Absent until the walk has covered ground: an average of zero, or none
-    /// before the second fix, is not a fact about the walk.
+    /// Absent until the walk has covered ground.
     public static func averageSpeed(metersPerSecond: Double?, locale: Locale) -> Self? {
         guard let metersPerSecond, metersPerSecond > 0 else { return nil }
         return Self(
@@ -424,8 +328,8 @@ extension TrailWidgetMetric {
         )
     }
 
-    /// Absent before the first fix lands, when "0 pts" would read as a broken
-    /// recording rather than as one that has just started.
+    /// Absent before the first fix, when "0 pts" would read as a recording that
+    /// is broken.
     public static func points(_ count: Int?, locale: Locale) -> Self? {
         guard let count, count > 0 else { return nil }
         return Self(
@@ -436,16 +340,10 @@ extension TrailWidgetMetric {
 }
 
 public extension TrailWidgetMetric {
-    /// The chips a snapshot offers, in order, cut to what the family has room
-    /// for.
+    /// The chips a snapshot offers, cut to what the family has room for.
     ///
-    /// Both snapshots and the Live Activity build their band this way and the
-    /// rule is the same for each: a figure that is missing is **omitted**
-    /// rather than drawn as a dash, so a route imported without elevations
-    /// shows fewer chips instead of a row of placeholders. That is what makes
-    /// `nil` the right thing for each factory to return, and what makes the order of `candidates` the
-    /// whole of the priority — the cut happens after the compact, so a
-    /// missing first chip promotes the second rather than costing the slot.
+    /// A missing figure is left out, never drawn as a dash, and the cut comes after
+    /// that, so a missing first chip promotes the second.
     ///
     /// - Parameter candidates: Most useful first.
     static func band(_ candidates: [TrailWidgetMetric?], limit: Int) -> [TrailWidgetMetric] {
@@ -456,37 +354,13 @@ public extension TrailWidgetMetric {
 }
 
 public extension SharedTrailSnapshot {
-    /// The stat chips for this trail, most useful first: one for each slot
-    /// below that this snapshot has a figure for, cut to the `limit` the
-    /// caller's widget family has width for, so a narrower family gives up
-    /// the last of them first.
+    /// The stat chips for this trail, most useful first.
     ///
-    /// A widget is a glance, not a report, so the band carries one fact about
-    /// height rather than four. Ascent is that fact — it is what separates a
-    /// stroll from a climb, and the one thing the map behind it cannot draw.
-    /// The high point and the descent were dropped for saying nearly the same
-    /// thing twice over: on a loop the descent *is* the ascent, and a summit
-    /// height is a number to read in the app rather than to glance at on a
-    /// home screen.
-    ///
-    /// ``TrailWidgetMetric/length(meters:locale:)`` takes the second slot, and
-    /// it is second rather than first because the two are asked in that order:
-    /// a hiker deciding whether to set off wants to know how hard it is before
-    /// how far it is, and the map behind the chips already shows the shape the
-    /// length describes. It is here at all because the drawn status line it
-    /// used to hide inside is gone — every family draws both of these, which
-    /// is why ``TrailWidgetLayout/metricLimit`` now starts at two.
-    ///
-    /// The hiker's own elevation is the third and is the one a narrow family
-    /// gives up, because it is the only one of the three the widget can do
-    /// without: the ribbon along the bottom, or the bar on a route with no
-    /// heights, already says how far along the trail they are, and a height is
-    /// the detail behind that rather than the fact.
-    /// It is present only while there is a live fix to read it from.
-    ///
-    /// A missing figure is omitted rather than drawn as a dash: a route
-    /// imported without elevations should show fewer chips, not a row of
-    /// placeholders.
+    /// One fact about height, the climb, because the map cannot draw it: on a loop
+    /// the descent is the same number, and a summit's height is for the app. Then
+    /// the length, because how hard a trail is comes before how far. The hiker's
+    /// own height is last, and the one a narrow family gives up, because the
+    /// ribbon or the bar already says how far along they are.
     func metrics(limit: Int, locale: Locale = .current) -> [TrailWidgetMetric] {
         TrailWidgetMetric.band(
             [
@@ -512,16 +386,9 @@ public extension SharedTrailSnapshot {
 public extension SharedRecordingSnapshot {
     /// The stat chips for a recording in progress, most useful first.
     ///
-    /// The same three slots a trail's band has, answered with the walk's own
-    /// figures: what has been climbed, how far it has come, and how fast it is
-    /// being walked. Climb and distance are deliberately in the trail's order
-    /// rather than the other way round, so the pair in the widget's top-right
-    /// corner does not swap places the moment a hiker starts recording along
-    /// the trail they were following.
-    ///
-    /// Distance is here because the status line that used to carry it is no
-    /// longer drawn; average speed is the one a narrow family gives up, which
-    /// is the trail band's rule applied to the same widths.
+    /// The climb comes before the distance, as in the trail's band, so that the
+    /// two do not swap places when a hiker starts recording along the trail they
+    /// were following. The average speed is the one a narrow family gives up.
     func metrics(limit: Int, locale: Locale = .current) -> [TrailWidgetMetric] {
         TrailWidgetMetric.band(
             [

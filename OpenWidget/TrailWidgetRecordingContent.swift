@@ -2,11 +2,8 @@
 //  TrailWidgetRecordingContent.swift
 //  OpenWidget
 //
-//  The Home Screen widget while a recording is in progress, which outranks
-//  the selected trail — see the precedence rule on `TrailWidgetEntry.init`.
-//  Nested in `TrailWidgetEntryView`, which chooses between this and
-//  `TrailWidgetContent` in its `systemContent`, and in a file of its own
-//  beside the trail half's, TrailWidgetTrailContent.swift.
+//  The Home Screen widget while a recording is in progress, which outranks the
+//  selected trail (`TrailWidgetEntry.init`).
 //
 
 import OpenHikesShared
@@ -14,29 +11,20 @@ import SwiftUI
 import WidgetKit
 
 extension TrailWidgetEntryView {
-    /// A recording in progress: the trace over a plain fill, with the same
-    /// top line a trail draws and its clock along the bottom.
+    /// A recording in progress: the trace over a plain fill, with the same top line
+    /// a trail draws and its clock along the bottom.
     ///
-    /// **No progress bar, because there is no progress to report.** A trail
-    /// has a length to be a fraction of; a recording is a walk of unknown
-    /// extent, and every bar that could be drawn for it would be inventing a
-    /// denominator — an elapsed-time stripe measures against nothing, and a
-    /// filled bar says "done" about a walk that is still happening. The line
-    /// on the map is the honest picture of how far it has come, and the
-    /// distance chip in the corner is the number.
+    /// **No progress bar**, because nothing knows how long the walk will be.
     ///
-    /// **The clock, because it is the one figure that can move.** The system
-    /// ticks it between two redraws, so a widget redrawn every twenty minutes
-    /// still shows a recording that is running — see `TrailWidgetFooter` —
-    /// and says one to VoiceOver (`WidgetSpokenValue`).
+    /// **The clock, because it is the one figure that can move** between two
+    /// redraws, which are twenty minutes apart (`TrailWidgetFooter`).
     struct RecordingWidgetContent: View {
         let snapshot: SharedRecordingSnapshot
         let weather: SharedWeatherReading?
         let family: WidgetFamily
 
-        /// The room the system keeps round the widget's content. The trace
-        /// is drawn in the background, which reaches the widget's edges, so
-        /// it is the one thing here that has to count the margin itself.
+        /// The trace is drawn in the background, which reaches the widget's edges,
+        /// so it has to count the system's margin itself.
         @Environment(\.widgetContentMargins) private var margins
 
         private static let glyphSpacing: Double = 5
@@ -53,12 +41,8 @@ extension TrailWidgetEntryView {
             TrailWidgetFooter(recording: snapshot, shown: layout.metricLimit)
         }
 
-        /// What is spoken after the trail's name: how the recording is going,
-        /// then the conditions it is going in.
-        ///
-        /// ``SharedRecordingSnapshot/pointCountText`` rather than
-        /// `statusText`, whose other half is the distance — which is a chip
-        /// here now and would otherwise be read out twice.
+        /// ``SharedRecordingSnapshot/pointCountText`` and not `statusText`, for the
+        /// reason ``TrailWidgetSpeech`` gives.
         private var accessibilityValue: WidgetSpokenValue {
             TrailWidgetSpeech.spoken(
                 status: snapshot.pointCountText,
@@ -68,15 +52,9 @@ extension TrailWidgetEntryView {
             )
         }
 
-        /// The one thing the removed title row still had to say: whether fixes
-        /// are still arriving. A different shape rather than only a different
-        /// colour, so a paused recording reads as paused without the reader
-        /// having to tell red from grey.
-        ///
-        /// It survives the status line it used to sit beside, and leads the
-        /// top row instead. The words are gone from the widget but not from
-        /// VoiceOver, which leads with the snapshot's `title`; this is the
-        /// only thing left that says "paused" to someone looking at it.
+        /// Whether fixes are still arriving, and the only thing drawn that says
+        /// "paused". By shape as well as by color, so that nobody has to tell red
+        /// from gray.
         private var stateGlyph: some View {
             Image(systemName: snapshot.isCapturingFixes ? "circle.fill" : "pause.fill")
                 .font(.caption2)
@@ -85,11 +63,8 @@ extension TrailWidgetEntryView {
         }
 
         var body: some View {
-            // Read as one thing: whether a recording is running, then how it
-            // is going. The title is no longer drawn, but VoiceOver still
-            // leads with it — it is the only place the paused state is put
-            // into words. See
-            // ``View/trailWidgetCanvas(padding:bottomPadding:label:value:background:)``.
+            // The title is spoken and never drawn. It is the only place the paused
+            // state is put into words.
             foreground
                 .trailWidgetCanvas(
                     padding: layout.padding,
@@ -101,7 +76,6 @@ extension TrailWidgetEntryView {
                 }
         }
 
-        /// What stands on the trace: the top line, and the clock's.
         var foreground: some View {
             VStack(alignment: .leading, spacing: 0) {
                 TrailWidgetHeaderRow(metrics: metrics, onMap: false) {
@@ -119,19 +93,16 @@ extension TrailWidgetEntryView {
             }
         }
 
-        /// Never a rendered basemap: the recording map is the raw trace over
-        /// a plain fill, so the text above is on a light surface, takes the
-        /// standard label colours, and needs no scrim — unlike a trail's.
-        ///
-        /// Where it began is marked. Where it ends is the hiker, who is
+        /// Never a rendered basemap, so the text above takes the standard label
+        /// colors and needs no scrim. Where the trace ends is the hiker, who is
         /// marked already.
         var backdrop: some View {
             Self.trace(of: snapshot, layout: layout, margin: margins.bottom)
         }
 
-        /// The trace, in a widget whose content the system holds `margin`
-        /// in from its bottom edge: stopped above the clock's line, and
-        /// with as much off its head to stay in the middle.
+        /// The trace, in a widget whose content the system holds `margin` in from its
+        /// bottom edge: stopped above the clock's line, and with as much off its head
+        /// to stay in the middle.
         static func trace(
             of snapshot: SharedRecordingSnapshot,
             layout: TrailWidgetLayout,
@@ -149,19 +120,17 @@ extension TrailWidgetEntryView {
             .padding(.vertical, tracePadding(layout: layout, margin: margin))
         }
 
-        /// How far up from the widget's bottom edge the clock's line
-        /// reaches: the system's margin under the content, the widget's own
-        /// padding, and the line. The margin is most of it on a Home
-        /// Screen, where a trace that counted only the line ran under the
-        /// clock.
+        /// How far up from the widget's bottom edge the clock's line reaches. The
+        /// system's margin is most of it on a Home Screen, and a trace that does not
+        /// count it runs under the clock.
         static func clockLineReach(padding: Double, margin: Double) -> Double {
             margin + padding + TrailWidgetLayout.footerHeight
         }
 
-        /// What comes off the trace's foot to stop it above the clock's
-        /// line: the line's reach, less the margin the trace keeps inside
-        /// whatever room it is given, which would otherwise be counted
-        /// twice and leave a small widget a trace a few points tall.
+        /// What comes off the trace's foot to stop it above the clock's line: the
+        /// line's reach, less the margin the trace keeps inside whatever room it is
+        /// given. Counted twice, that margin leaves a small widget a trace a few
+        /// points tall.
         static func tracePadding(layout: TrailWidgetLayout, margin: Double) -> Double {
             let kept = TrailMapView.plainLineMargin(lineWidth: layout.routeLineWidth)
             return max(0, clockLineReach(padding: layout.padding, margin: margin) - kept)

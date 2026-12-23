@@ -2,9 +2,8 @@
 //  TrailWidgetPlaceholder.swift
 //  OpenWidget
 //
-//  The stand-in trail the widget gallery and the redacted placeholder draw —
-//  never a real hike. Kept beside the provider rather than inside it so the
-//  timeline logic stays readable next to sixty lines of fixture coordinates.
+//  The stand-in trail the widget gallery and the redacted placeholder draw,
+//  never a real hike.
 //
 
 import Foundation
@@ -12,22 +11,13 @@ import OpenHikesShared
 import SwiftUI
 
 extension TrailWidgetProvider {
-    /// The stand-in route, above the Königssee in Berchtesgaden — the same
-    /// valley `Scripts/screenshots.sh` stages the App Store frames in, so a
-    /// hiker meets one place across the gallery, the store listing and the
-    /// widget they end up placing.
+    /// The stand-in route, above the Königssee in Berchtesgaden, the valley the
+    /// App Store frames are staged in (`Scripts/screenshots.sh`).
     ///
-    /// **It has to be somewhere that looks like a hike**, because the gallery
-    /// draws a real basemap under it now: this route used to run through a
-    /// Cupertino street grid, and rendered images of a suburb are a
-    /// hiking widget advertising itself with a map of parked cars. Forest,
-    /// streams and a lake edge are what the widget is for.
-    ///
-    /// The figures are the ones the real route would carry — a 2.6 km climb
-    /// out of the lake basin — rather than round numbers, so the chips in the
-    /// gallery are the chips a real trail draws. Moving any of these means
-    /// re-running `Scripts/placeholder-basemaps.sh`; the test named in its
-    /// header is what says so.
+    /// The gallery draws a real basemap under it, so it has to be somewhere that
+    /// looks like a hike, and its figures are the ones the real route has. Moving
+    /// any of these means running `Scripts/placeholder-basemaps.sh` again;
+    /// `TrailWidgetPlaceholderBasemapTests` fails until then.
     private enum Placeholder {
         static let totalDistanceMeters: Double = 2614
         static let elevationLowMeters: Double = 603
@@ -62,10 +52,8 @@ extension TrailWidgetProvider {
         // swiftlint:enable no_magic_numbers
     }
 
-    /// A stand-in climb shown in the widget gallery / as a redacted placeholder
-    /// — never real trail data. It carries elevations so the gallery shows the
-    /// stat chips a real trail would draw, and the shape of its climb along
-    /// the bottom, rather than an emptier widget than the one being chosen.
+    /// It carries heights, so that the gallery shows the chips and the ribbon a
+    /// real trail draws.
     static let placeholderSnapshot = SharedTrailSnapshot(
         hikeID: UUID(),
         title: String(localized: "Trail"),
@@ -85,9 +73,8 @@ extension TrailWidgetProvider {
         elevationProfileMeters: Placeholder.heights
     )
 
-    /// The same climb, part-walked. Only a preview draws it — the live states
-    /// come from the store — with the chips, the line of words and the ribbon
-    /// under it all on screen at once.
+    /// The same climb, part-walked. Only a preview draws it, with the chips, the
+    /// line of words and the ribbon on screen at once.
     static let followedPlaceholderSnapshot: SharedTrailSnapshot = {
         var snapshot = placeholderSnapshot
         snapshot.title = "Jenner Ridge"
@@ -101,9 +88,8 @@ extension TrailWidgetProvider {
         return snapshot
     }()
 
-    /// The followed trail with a walk along it: what the Trail Stats
-    /// widget's gallery draws, because most of its figures exist only while
-    /// somebody is walking.
+    /// The followed trail with a walk along it, for the Trail Stats widget's
+    /// gallery.
     static let walkedPlaceholderSnapshot: SharedTrailSnapshot = {
         var snapshot = followedPlaceholderSnapshot
         let left = 1 - Placeholder.walkedFraction

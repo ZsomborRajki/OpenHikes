@@ -2,10 +2,8 @@
 //  WalkWords.swift
 //  OpenWidget
 //
-//  The sentences about a walk that more than one surface says: how much is
-//  left, when it arrives, and how much of the trail is done. Written once, so
-//  the two Home Screen widgets and the Live Activity are one wording in every
-//  language, and one entry each in the catalog.
+//  The sentences about a walk that more than one surface says, written once, so
+//  that they are one entry each in the catalog.
 //
 
 import Foundation

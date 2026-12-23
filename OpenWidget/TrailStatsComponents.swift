@@ -171,11 +171,9 @@ struct TrailStatsLines: View {
     }
 }
 
-/// The large size's figures: each a number over what it is, three to a row.
-///
-/// Two to a row and set larger where there is no profile under them: the
-/// figures are then all the lower half holds, and at three to a row they
-/// would leave most of it empty.
+/// The large size's figures: each a number over what it is, three to a row. Two
+/// to a row and larger where there is no profile under them, because they are
+/// then all the lower half holds.
 struct TrailStatsGrid: View {
     let metrics: [TrailWidgetMetric]
     var isProminent = false
@@ -223,18 +221,15 @@ struct TrailStatsGrid: View {
 
 /// The shape of the route's climb, with the hiker's place on it.
 ///
-/// One `Canvas`, for the reason `TrailMapView` is one: the line, the fill
-/// under it and the mark have to agree on where a height is, and they do
-/// when one function places all three.
+/// One `Canvas`, so that the line, the fill and the mark are placed by one
+/// function and agree on where a height is.
 ///
-/// The ground behind the hiker is not shaded apart from the ground ahead.
-/// The bar above this chart already says how much of the trail is hiked, and
-/// a second shade here would say where, which is not the same figure: the
-/// Trail widget's ribbon is the place that is drawn (`TrailWidgetRibbon`).
+/// The ground behind the hiker is not shaded. The bar above says how much of the
+/// trail is hiked, and a shade here would say where, which is another figure and
+/// is `TrailWidgetRibbon`'s.
 ///
-/// Each walked piece of the route is a line of its own, with its own fill
-/// under it (``TrailStatsProfile/runs``). A lift or a drive between two of
-/// them is a gap, never a slope: the route counts no climb there.
+/// Each walked piece is a line of its own (``TrailStatsProfile/runs``). A lift
+/// or a drive between two of them is a gap: the route counts no climb there.
 struct TrailStatsProfileChart: View {
     let profile: TrailStatsProfile
     let tint: Color

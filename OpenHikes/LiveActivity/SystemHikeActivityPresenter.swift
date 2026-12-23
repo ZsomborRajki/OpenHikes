@@ -2,13 +2,10 @@
 //  SystemHikeActivityPresenter.swift
 //  OpenHikes
 //
-//  The real ActivityKit implementation of ``HikeActivityPresenting``.
-//
-//  Everything here is a call into the framework and a handle to hold onto;
-//  every decision about *whether* to make one of these calls is in
-//  `HikeLiveActivityController`. That split is what makes the policy testable,
-//  because this half cannot be exercised by a hosted unit test at all — see
-//  the header on the protocol.
+//  The ActivityKit half of ``HikeActivityPresenting``: calls into the
+//  framework, and the handle it gives back. Whether to make one is
+//  `HikeLiveActivityController`'s to decide, because no hosted test can run
+//  anything here.
 //
 
 import ActivityKit
@@ -31,11 +28,8 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
 
     var activeSubject: HikeActivityAttributes.Subject? {
         if let activity, Self.isLive(activity) { return activity.attributes.subject }
-        // Nothing held, which is not the same as nothing on screen: a Live
-        // Activity outlives its process, and after a relaunch the system's own
-        // list is the only place the truth is. Recordings first, so a process
-        // that somehow finds both is answered with the higher-ranked one and
-        // this property cannot disagree with the precedence rule.
+        // After a relaunch only the system's own list knows what is on screen.
+        // Recordings first, as everywhere: a recording outranks a follow.
         let running = Activity<HikeActivityAttributes>.activities.filter { candidate in
             Self.isLive(candidate)
         }
@@ -48,11 +42,9 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         state: HikeActivityAttributes.ContentState,
         staleAfter: TimeInterval
     ) async -> Bool {
-        // Adopting rather than requesting a second one. A Live Activity
-        // outlives the process that started it, so a relaunch — including the
-        // background significant-location-change relaunch this app already
-        // depends on — finds its own activity still running. Requesting again
-        // would leave two on the Lock Screen, one of them frozen and unowned.
+        // Adopted, because an activity outlives the process that started it. A
+        // second request would leave two on the Lock Screen, one of them frozen
+        // and unowned.
         if let existing = Activity<HikeActivityAttributes>.activities.first(
             where: { candidate in
                 candidate.attributes.describesSameWalk(as: attributes)
@@ -71,11 +63,9 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
             )
             return true
         } catch {
-            // Refused: for a reason the hiker owns (the Settings switch, or
-            // the system's per-app limit), or because the request came from
-            // the background. Logged, not surfaced: there is nothing to do
-            // about it mid-hike, and the recording itself is entirely
-            // unaffected. Reported, so the controller asks again later.
+            // By the Settings switch, the system's per-app limit, or because the
+            // request came from the background. Logged and reported, so that the
+            // controller asks again; the recording itself is unaffected.
             Self.logger.notice(
                 "Live Activity refused: \(error.localizedDescription, privacy: .public)"
             )
@@ -110,18 +100,12 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         await Self.finish(Handle(activity), content: content, policy: policy)
     }
 
-    /// Ends every live activity of `kind`, held or not.
+    /// Ends every live activity of `kind`, held or not. There can be two: a
+    /// relaunch that starts one walk while another's panel is still up has both,
+    /// since ``start(_:state:staleAfter:)`` adopts only the same walk.
     ///
-    /// Plural because the system's list is what is being read, not a handle:
-    /// two panels for one app is a state ActivityKit permits and this app has
-    /// one way to reach — a relaunch that requests a follow while an
-    /// unadopted recording is still up, since ``start`` adopts only a walk
-    /// that matches. Ending one of two and leaving the other would be the
-    /// worse half of the bug this method exists for.
-    ///
-    /// The held handle is dropped when it is one of them, so a later `update`
-    /// does not address an activity that has just been ended — which the
-    /// framework accepts silently and which looks exactly like a dead feed.
+    /// The held handle is dropped when it is one of them, because the framework
+    /// accepts an `update` to an ended activity in silence.
     func endUnowned(_ kind: HikeActivityKind) async {
         let doomed = Activity<HikeActivityAttributes>.activities.filter { candidate in
             Self.isLive(candidate) && kind.matches(candidate.attributes.subject)
@@ -137,17 +121,10 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
 
     /// Carries an `Activity` across an isolation boundary.
     ///
-    /// `Activity` is a handle to a system service — every call that changes
-    /// anything is `async` and goes out to `liveactivitiesd` — but ActivityKit
-    /// does not declare it `Sendable`. Under Swift 6's region isolation that
-    /// makes `await activity.update(...)` from a `@MainActor` type a sending
-    /// violation, because the handle belongs to the main actor's region and
-    /// `update` is `nonisolated`.
-    ///
-    /// The unchecked conformance is the narrow claim that Apple's own handle
-    /// is safe to call from more than one place, which is the only way its
-    /// `async` surface can be used at all. It is confined to the two functions
-    /// below so nothing else can quietly rely on it.
+    /// ActivityKit does not declare `Activity` `Sendable`, so calling its
+    /// `nonisolated` `async` methods from the main actor is a sending violation.
+    /// It is a handle to a system service, and safe to call from anywhere. Used
+    /// by the two functions below alone, so nothing else comes to rely on it.
     nonisolated private struct Handle: @unchecked Sendable {
         let activity: Activity<HikeActivityAttributes>
 
@@ -171,14 +148,10 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         await handle.activity.end(content, dismissalPolicy: policy)
     }
 
-    /// Wraps a state with the moment it stops being trustworthy.
-    ///
-    /// The stale date is not cosmetic. A walk goes through tunnels, valleys
-    /// and Low Power Mode, and a phone that has heard nothing for half an hour
-    /// is showing a distance that is simply wrong. Handing the system a stale
-    /// date lets it dim the activity and say so, which is the honest outcome —
-    /// the alternative is a Lock Screen confidently reporting a figure from
-    /// before the hiker went into the woods.
+    /// Wraps a state with the moment its figures stop being trustworthy. The
+    /// system then marks the activity `.stale` and sets `context.isStale`, and
+    /// dims nothing itself: showing it is for the views in `OpenWidget`, and none
+    /// of them does yet.
     private static func content(
         _ state: HikeActivityAttributes.ContentState,
         staleAfter: TimeInterval?
@@ -191,14 +164,12 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         )
     }
 
-    /// Whether an activity is still something the system will accept updates
-    /// for. `.dismissed` and `.ended` handles linger, and updating one is a
-    /// silent no-op that looks exactly like a broken feed.
+    /// Whether the system still accepts updates for an activity. Handles to
+    /// `.dismissed` and `.ended` ones linger, and updating one is a silent no-op.
     private static func isLive(_ activity: Activity<HikeActivityAttributes>) -> Bool {
         switch activity.activityState {
-        // `.pending` counts as live: the system has accepted the activity and
-        // is waiting to show it, so an update aimed at it is not lost — and
-        // treating it as dead would have the app request a second one.
+        // `.pending` is accepted and waiting to be shown. Read as dead, it would
+        // have the app request a second one.
         case .pending, .active, .stale: true
         case .ended, .dismissed: false
         @unknown default: false

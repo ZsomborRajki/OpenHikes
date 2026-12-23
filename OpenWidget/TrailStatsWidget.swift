@@ -2,27 +2,16 @@
 //  TrailStatsWidget.swift
 //  OpenWidget
 //
-//  The widget that leads with the figures. The Trail widget is a map with
-//  three chips on it; this one turns that round, for a hiker who wants to
-//  read how long is left more than to look at where the trail goes. The
-//  figures have the leading two thirds and the map a panel beside them.
+//  The widget that leads with the figures, with the map in a panel beside them.
+//  Medium and large only: the small size and the Lock Screen are the Trail
+//  widget's.
 //
-//  **Medium and large only.** A small widget has no room for a column of
-//  figures and a map, and the Trail widget already is the small answer. The
-//  Lock Screen families are its as well.
+//  **One provider, one entry and one configuration for both widgets.** So which
+//  subject this shows, what a pin means and a recording's location sample are
+//  settled where the Trail widget's are, and nothing here settles them again.
 //
-//  **One provider and one entry for both widgets.** This one reads the store
-//  through `TrailWidgetProvider` and draws a `TrailWidgetEntry`, so which
-//  subject it shows is decided where the Trail widget's is: a recording
-//  outranks the trail (`TrailWidgetEntry.init`), a pin holds a widget to its
-//  trail, and a recording's location sample is taken once for both, by the
-//  one sampler behind the one claim. Nothing here settles any of that again.
-//  The configuration is the Trail widget's too, so a trail pinned here is a
-//  pin the app already keeps a snapshot and a map for.
-//
-//  **Content margins are off**, because the map panel runs to the widget's
-//  edge. The figures put the system's margins back themselves; see
-//  `TrailStatsContent`.
+//  **Content margins are off**, because the map panel runs to the widget's edge.
+//  The figures put the system's margins back themselves (`TrailStatsContent`).
 //
 
 import OpenHikesShared
@@ -54,13 +43,11 @@ struct TrailStatsEntryView: View {
 
     var body: some View {
         content
-            // One tap target, as on the Trail widget: the live recording, or
-            // this trail's own screen.
             .widgetURL(entry.deepLinkURL)
     }
 
     /// The Trail widget's three states, in its order. Each branch declares a
-    /// container background of its own, for the reason given there.
+    /// container background, for the reason `TrailWidgetEntryView` gives.
     @ViewBuilder private var content: some View {
         if let recording = entry.recordingSnapshot {
             TrailStatsContent(
@@ -99,8 +86,8 @@ struct TrailStatsMap {
         tint = snapshot.tint
     }
 
-    /// Never a rendered map, as on the Trail widget: a recording's trace
-    /// moves, and a map is rendered for a line that stays where it is.
+    /// Never a rendered map: a recording's trace moves, and a map is rendered for
+    /// a line that stays where it is.
     init(recording snapshot: SharedRecordingSnapshot) {
         polyline = snapshot.polyline
         pauseIndices = snapshot.pauseIndices ?? []
@@ -109,15 +96,13 @@ struct TrailStatsMap {
         tint = .red
     }
 
-    /// The rendered maps a panel of `size` draws on, or `nil` where none of
-    /// them shows the whole line there, and the panel draws the line alone,
-    /// fitted to it.
+    /// The rendered maps a panel of `size` draws on, or `nil` where none of them
+    /// shows the whole line there, and the panel draws the line alone.
     ///
-    /// The panel is the shape `TrailBasemapVariant.tall` is rendered at, and
-    /// a set can be without that shape: one rendered before it existed,
-    /// until the app next refreshes it, or one a render left short. The
-    /// square or the wide map would then be cropped to the panel, and the
-    /// crop takes a trail's ends with it.
+    /// The panel is the shape `TrailBasemapVariant.tall` is rendered at. A set can
+    /// lack that shape, where a render was left short or an earlier build made it,
+    /// and the square or the wide map cropped to the panel would lose a trail's
+    /// ends.
     func basemaps(in size: CGSize, appearance: TrailBasemapAppearance) -> TrailBasemapSet? {
         guard polyline.count > 1, let basemaps,
               basemaps.image(showingAll: polyline, in: size, appearance: appearance) != nil else { return nil }
