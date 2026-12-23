@@ -2,11 +2,9 @@
 
 How code is written in this repository: the commands, the architecture, the
 conventions, and the decisions that are already settled. Read it before
-changing anything. [`README.md`](README.md) says what the app is,
-[`CONTRIBUTING.md`](CONTRIBUTING.md) is the short path to a first change,
-[`OPERATIONS.md`](OPERATIONS.md) has the procedures run by hand around the app
-(releasing, CloudKit promotes, the tile server) and what is deployed, and
-open work lives in [issues](https://github.com/ZsomborRajki/OpenHikes/issues).
+changing anything. The table in *Documentation* says what the other files own,
+and open work lives in
+[issues](https://github.com/ZsomborRajki/OpenHikes/issues).
 
 This file keeps what a change must not break and where to read on. When a rule
 below names a type, a file or a test, read that before changing what the rule
@@ -18,17 +16,16 @@ is in *Documentation*.
 - **Take a simulator from the pool, and give each checkout its own derived
   data.** Two runs cannot share either. See *A second session on this machine*.
 - **Scope the unit tests with `-only-testing:`.** The test plan also carries
-  `OpenHikesUITests`, so leaving it out turns a twenty-second gate into most of
-  an hour of simulator automation.
+  `OpenHikesUITests`, which turns a twenty-second gate into most of an hour.
 - **Do not edit `project.pbxproj` to add a file.** Target folders are
   file-system-synchronized groups, so a new file in the right folder is compiled.
 - **Never commit an API key**, or anything else personal to the machine.
 - **Render isolation is enforced.** High-frequency state lives in stable
-  `@Observable` reference types, and parent SwiftUI bodies must not read it.
-  That includes reads from helper `func`s, computed `var`s and `.toolbar` /
-  `.overlay` / `.safeAreaInset` closures, all of which are inlined into the
-  declaring body. A screen that is always on screen reads settings from
-  `StoredSettings`, never `@AppStorage`.
+  `@Observable` reference types, and parent SwiftUI bodies must not read it,
+  nor may a helper `func`, a computed `var` or a `.toolbar` / `.overlay` /
+  `.safeAreaInset` closure of theirs. A screen that is always on screen reads
+  settings from `StoredSettings`, never `@AppStorage`. See *Render isolation,
+  in practice*.
 - **One test class or `@Suite` per file.** Tests use Swift Testing everywhere
   except `OpenHikesUITests`. SwiftLint enforces the one-per-file half
   (`single_test_class` and `one_suite_per_file`); nothing enforces the other.
@@ -85,9 +82,6 @@ Scripts/run-ui-tests.sh --all --device "$udid" --derived-data DerivedData
 Scripts/sim-pool.sh release
 ```
 
-CI runs the lint, the unit tests on the same device, both packages and the
-script tests.
-
 ### Before trusting a run
 
 - **Boot before you test.** `acquire` waits on `simctl bootstatus -b`. A cold
@@ -125,59 +119,53 @@ tests` (with strict suite preconditions and the coverage floor),
   that pull request's.
 - **A pull request starts only the jobs it can affect**
   (`Scripts/ci-changed-code.sh`, read by the `changes` job), and `main` and a
-  dispatched run start them all. The script argues each path it spares a job
-  for, and a path it does not name starts everything. So spare a job only after
-  checking what it reads: hosted tests read files of the checkout, under
-  `Scripts/lib` too. It is a job-level `if:` rather than `paths-ignore:`,
-  because a skipped job reports success and so would not block a check made
-  required later.
+  dispatched run start them all. A path the script does not name starts
+  everything, so spare a job only after checking what it reads: hosted tests
+  read files of the checkout, under `Scripts/lib` too. It is a job-level `if:`
+  rather than `paths-ignore:`, because a skipped job reports success and so
+  would not block a check made required later.
 - **The app is built in Debug once.** `iOS Debug build` builds for testing and
   uploads the products, and the unit tests and the accessibility tests download
   them and only test. A setting their tests need goes on that build.
 - **`Thread sanitizer` compiles only the suites it runs**
   (`Scripts/sanitized-sources.sh`), from the one list, `SANITIZED_SUITES` in
-  `ci.yml`, through a scheme of its own, `OpenHikesSanitized`. A file of
-  another suite is compiled too when one of theirs names a type in it. What the
-  script cannot see is a member added to one of the app's types: where that
-  build fails on one, give it a file of its own.
-- **The toolchain is pinned.** CI uses the `xcode-27` image with Xcode 27.2
+  `ci.yml`, through a scheme of its own, `OpenHikesSanitized`. Where that build
+  fails on a member that another suite's file adds to one of the app's types,
+  give the member a file of its own.
+- **The toolchain is pinned.** CI uses the `xcode-27` image with Xcode 27.2,
   pinned by `DEVELOPER_DIR` at the top of `ci.yml`, and its Swift is 6.4. A
-  local Xcode 27.x matches only while `xcrun swift --version` says 6.4 too.
-  While CI ran Xcode 26.6, that version difference broke `main` three times
-  with errors no local build could show.
+  local Xcode 27.x matches only while `xcrun swift --version` says 6.4 too. Any
+  other Swift hides errors that only CI then shows.
 - **A release is built with the newest Xcode the image has**, 27.2, pinned in
   `testflight.yml`, and the tests run on the same one. Code behind a gate on
-  the SDK is compiled out of an archive from an older one, and ships to
-  nobody. `Unsigned iOS archive` pins it again, refuses to differ from
-  `testflight.yml`, and fails when the closed iPhone Duo's layout is not in
-  the binary.
+  the SDK is compiled out of an archive from an older one.
+  `Unsigned iOS archive` pins it again, refuses to differ from
+  `testflight.yml`, and fails when the closed iPhone Duo's layout is not in the
+  binary.
 - **CodeQL is the exception.** `codeql.yml` stays on `macos-26` with Xcode 26.6
-  until a CodeQL bundle supports Swift 6.4. That makes it the one job
-  compiling with the older Swift and SDK, so it catches what Xcode 27 accepts
-  and 26.6 rejects: a nested type in an unannotated extension (see
+  until a CodeQL bundle supports Swift 6.4. So it alone catches what Xcode 27
+  accepts and 26.6 rejects: a nested type in an unannotated extension (see
   *Concurrency*), a member of a type reached only through a transitive import,
   and a memberwise init hidden by a `private` stored property.
 - **An API newer than CodeQL's SDK needs a compile-time gate as well as
-  `#available`.** `reorderable()` and `reorderContainer(for:)`, the app's only
-  iOS 27.0 APIs, sit behind `#if compiler(>=6.4)`. The two iOS 27.1 APIs,
-  `toolbarVerticalBehavior(_:)` and UIKit's `bar(onEdge:extent:)` layout
-  region, sit behind `#if canImport(SwiftUI, _version: 8.0.85)`, because an
-  Xcode 27.0 is Swift 6.4 too and only its SDK's SwiftUI version (8.0.84)
-  tells it apart. Only CodeQL compiles the side of either gate without them.
+  `#available`.** The app's only iOS 27.0 APIs, `reorderable()` and
+  `reorderContainer(for:)`, sit behind `#if compiler(>=6.4)`. Its two iOS 27.1
+  APIs, `toolbarVerticalBehavior(_:)` and UIKit's `bar(onEdge:extent:)` layout
+  region, sit behind `#if canImport(SwiftUI, _version: 8.0.85)`, because Xcode
+  27.0 is Swift 6.4 too. Only CodeQL compiles the side of either gate without
+  them.
 - **The coverage floor.** `OpenHikes.app` line coverage must stay at or above
-  76% (`COVERAGE_FLOOR`), and the floor is never lowered. The measurement
-  leaves out the files in `Scripts/coverage-exclusions.txt`, which are
-  entirely SwiftUI body code that only UI suites evaluate. Put a new screen on
-  that list in the same change; anything containing logic stays off it. A
-  stale path in the list fails the gate.
+  76% (`COVERAGE_FLOOR`), and the floor is never lowered.
+  `Scripts/coverage-exclusions.txt` leaves out files that are entirely SwiftUI
+  body code. Put a new screen on that list in the same change; anything
+  containing logic stays off it. A stale path in the list fails the gate.
 - **Every `xcodebuild` in `ci.yml` that reads the project passes
   `-skipPackagePluginValidation`.** Add it to any new call too: SwiftLint
   plugin trust is stored per user, and a fresh runner has none.
 - **A program inside YAML is a program nothing checks.** Logic beyond a shell
   conditional goes in a script under `Scripts/`, where
   `Scripts/run-script-tests.sh` exercises it. The thresholds it enforces stay
-  in the workflow as environment variables, beside the comments that argue for
-  them.
+  in the workflow as environment variables.
 
 ### A second session on this machine
 
@@ -186,18 +174,16 @@ out mid-gesture, with no diagnostic. They cannot share a derived-data folder
 either: the second run waits silently on the first run's build lock.
 
 - **Get the device from the pool, never from `simctl create`.**
-  `Scripts/sim-pool.sh acquire` hands out the lowest-numbered free
-  `OpenHikes Pool <n>`, booted and with the photo library granted, and creates
-  one only when every existing one is held, up to `OPENHIKES_SIM_POOL_MAX` (5).
-  The same owner always gets its own device back, data intact, so it is safe
-  to call before every test command. Inside Claude Code the owner is the
-  session, and the claim ends with the session's process. The script's header
-  has the rest.
+  `Scripts/sim-pool.sh acquire` hands out a booted `OpenHikes Pool <n>` with
+  the photo library granted, and creates one only when every existing one is
+  held, up to `OPENHIKES_SIM_POOL_MAX` (5). The same owner always gets its own
+  device back, data intact, so it is safe to call before every test command.
+  Inside Claude Code the owner is the session, and the claim ends with the
+  session's process. The script's header has the rest.
 - **Never boot, erase or delete an `OpenHikes Template (…)`.** A device that
-  changes hands is replaced with a clone of a settled template, because an
-  erased iOS 27 simulator downloads about 1.4 GB of Siri and speech models on
-  its next boot. `Scripts/sim-pool.sh template` settles or refreshes one, with
-  that download.
+  changes hands is replaced with a clone of one, because an erased iOS 27
+  simulator downloads about 1.4 GB on its next boot.
+  `Scripts/sim-pool.sh template` settles or refreshes one, with that download.
 - **When the pool is full, do not make a device of your own**, and never delete
   a pool device or boot one by name. `status` shows who holds each device,
   `adopt <name|udid>` brings an idle leftover simulator in, `prune --keep <n>`
@@ -220,23 +206,20 @@ either: the second run waits silently on the first run's build lock.
   folds the only booted iPhone Duo, which on a shared machine can be another
   session's. Its runtime, its poses and how XCTest sees it are *The iPhone
   Duo* in `OPERATIONS.md`.
-- **A closed Duo keeps a column beyond the safe area, down its trailing
-  edge**, under the status bar it stands up there. The map's pill stands in
-  it, as the one in Maps does (`TrailingBarColumn`). A control that joins it
+- **A closed Duo keeps a column beyond the safe area, down its trailing edge.**
+  The map's pill stands in it (`TrailingBarColumn`). A control that joins it
   there is constrained to the pill, as the 2D button is, never to the safe
   area.
 
 ### The iPad
 
-- **It runs the iPhone's screens, laid out by the window.** Nothing in the app
-  asks which device it is on, except whether it is a Mac (*The Mac*). A
-  full-screen iPad either way up takes the map screen's side panel, and a
-  window narrowed beside another app gets the sheet a phone gets (*The map
-  screen*).
+- **It runs the iPhone's screens, laid out by the window** (*The map screen*).
+  Nothing in the app asks which device it is on, except whether it is a Mac
+  (*The Mac*).
 - **One window.** `UIApplicationSceneManifest~ipad` turns multiple scenes off,
-  because each window would build its own `OpenHikesView` and run its launch
-  sweeps again. `InfoPlistContractTests` pins it, with the four orientations
-  App Store Connect requires.
+  because each would build its own `OpenHikesView` and run its launch sweeps
+  again. `InfoPlistContractTests` pins it, with the four orientations App Store
+  Connect requires.
 - **It pairs with no watch** (`WCSession.isSupported()` is false), and a Wi-Fi
   model has no GPS.
 - **Take one from a pool of its own:** `OPENHIKES_SIM_POOL_PREFIX='OpenHikes
@@ -247,25 +230,23 @@ either: the second run waits silently on the first run's build lock.
 ### The Mac
 
 - **An Apple silicon Mac runs the iPad app as it is.** There is no Mac target
-  and no Catalyst build: Xcode's *My Mac (Designed for iPad)* destination runs
-  the device build. Xcode offers that destination only to a target whose
-  `SDKROOT` is `iphoneos`, so neither the app nor `OpenHikesTests` may go back
-  to the multiplatform template's `auto`.
-- **A symbol the Mac's libraries lack stops the launch.** dyld refuses a
-  binary that names a missing symbol strongly, before any code runs ("Symbol
-  not found" in the crash report), and the iOS SDK compiles such a reference
-  without a word. So after adding a framework or a newer API, run the app on
-  the Mac once, through the code that uses it.
+  and no Catalyst build. Xcode offers its *My Mac (Designed for iPad)*
+  destination only to a target whose `SDKROOT` is `iphoneos`, so neither the
+  app nor `OpenHikesTests` may go back to the multiplatform template's `auto`.
+- **A symbol the Mac's libraries lack stops the launch.** dyld refuses a binary
+  that names a missing symbol strongly ("Symbol not found" in the crash
+  report), and the iOS SDK compiles such a reference without a word. So after
+  adding a framework or a newer API, run the app on the Mac once, through the
+  code that uses it.
   - CoreLocation's overlay on the Mac lacks `CLBackgroundActivitySession`'s
     diagnostics, so the app target links it weakly
     (`OTHER_LDFLAGS = -weak-lswiftCoreLocation`, held by
     `MacLaunchContractTests`), and the recorder reads them only where
     `isiOSAppOnMac` is false.
   - **Ask in the caller, never in the function that uses the symbol.** A
-    function can look up the metadata of the types it uses as it is entered,
-    so a guard at its top comes too late. `@_weakLinked import` cannot do
-    this instead: the compiler wants it on every import of the module or
-    none.
+    function can look up the metadata of the types it uses as it is entered, so
+    a guard at its top comes too late. `@_weakLinked import` cannot do this
+    instead: the compiler wants it on every import of the module or none.
 - **No hardened runtime.** The app target leaves `ENABLE_HARDENED_RUNTIME`
   off: a Mac's location daemon will not show the location prompt to an app
   signed with it and without macOS's location entitlement. No hosted test can
@@ -280,30 +261,28 @@ either: the second run waits silently on the first run's build lock.
 ### UI automation
 
 `Scripts/run-ui-tests.sh` runs one test (`--test`), one class
-(`--suite <class> --all`) or every functional class (`--all`). `--list` and
+(`--suite <class> --all`) or every functional class (`--all`); `--list` and
 `--help` print what is available. **A bare `--all` is the line to run** before
-a change to recording, the map, the sheet or the render path; the PR template,
-`CONTRIBUTING.md` and this file all ask for it.
+a change to recording, the map, the sheet or the render path; the PR template
+and `CONTRIBUTING.md` ask for it too.
 
-- **A bare `--all`** spreads classes across four clones (under twenty minutes,
-  against about fifty serially), then runs the `serial_tests` list on one
-  simulator, and retries failures only. Anything narrower stays serial, which
-  keeps CI's `--suite` runs on one device. Neither `serial_tests` nor retries
-  is a place for a broken test.
+- **A bare `--all`** spreads classes across four clones, then runs the
+  `serial_tests` list on one simulator, and retries failures only. Anything
+  narrower stays serial, which keeps CI's `--suite` runs on one device. Neither
+  `serial_tests` nor retries is a place for a broken test.
 - **A new `XCTestCase` must join the script's class list**, or `--all` never
   runs it; `run-script-tests.sh` fails when a class is missing. The two
   exceptions are `ScreenshotUITests`, which belongs to the screenshot scripts
   (`Screenshots/README.md`), and `testLaunchPerformance`, kept out by
   `measurement_tests`.
 - **There is no sysdiagnose.** Runs pass `-collect-test-diagnostics never`,
-  because Xcode 27's end-of-session `simctl diagnose` hangs for 600 seconds.
-  The evidence is in the result bundle (`--result-bundle <path>`).
+  because Xcode 27's `simctl diagnose` hangs for 600 seconds. The evidence is
+  in the result bundle (`--result-bundle <path>`).
 - **UI launches pass `--ui-testing`**, which selects an in-memory store and
-  isolated `UserDefaults`. Further `DEBUG`-only `--ui-test-…` arguments seed
-  data, force failures or replace a network source; each takes effect only
-  alongside `--ui-testing`. `AppLaunchEnvironment` is the list, and a new
-  argument goes there. Three do the reverse and reach real services, for the
-  App Store frames alone: `--ui-test-live-maker`, `--ui-test-tile-server` and
+  isolated `UserDefaults`. The further `DEBUG`-only `--ui-test-…` arguments
+  take effect only alongside it. `AppLaunchEnvironment` is the list, and a new
+  argument goes there. Three reach real services, for the App Store frames
+  alone: `--ui-test-live-maker`, `--ui-test-tile-server` and
   `--ui-test-hiking-routes`.
 - **No UI launch shows a first-run tip unless it passes `--ui-test-tips`**
   (`TipLaunch`). Only `FirstRunTipsUITests` does.
@@ -316,9 +295,9 @@ a change to recording, the map, the sheet or the render path; the PR template,
   Wait on the `recording-point-count` element. For longer playback, use
   `Scripts/simulate-hike.sh`.
 - **A spoofed stop has to pace.** A simulator delivers no fix inside the
-  recording's distance filter and has no motion sensors, so standing still is
-  silence that Auto-Pause cannot call a stop. A scenario paces between two
-  spots inside the stop's area, with `--ui-test-auto-pause-seconds`
+  recording's distance filter and has no motion sensors, so Auto-Pause cannot
+  call standing still a stop. A scenario paces between two spots inside the
+  stop's area, with `--ui-test-auto-pause-seconds`
   (`RecordingUITests+AutoPause.swift`).
 - **The accessibility suites.** `AccessibilityUITests` audits each screen
   without `.contrast`, `.textClipped` and `.dynamicType` (each exclusion is
@@ -332,16 +311,17 @@ a change to recording, the map, the sheet or the render path; the PR template,
   `OpenHikesTests/General/TestSupport.swift`. `Fixture.hike(in:configure:)`
   inserts before it configures, because `Hike`'s device-local passthroughs do
   nothing on a row with no context. Give anything that has a clock, a
-  transport, defaults or a location an injected one. A suite that touches
-  tiles builds a `TileSandbox`, never `TileCache.shared`.
+  transport, defaults or a location an injected one. A suite that touches tiles
+  builds a `TileSandbox`, never `TileCache.shared`, and one that needs a view
+  run in a window a `HostedWindow`.
 - **Both unit bundles are hosted by the app and serialized**
   (`parallelizable: false` in `OpenHikes.xctestplan`).
   - The app's `.task`s run before any test, so startup work that writes shared
     state, or would mirror to iCloud, stays behind
     `AppLaunchEnvironment.isRunningTests`.
-  - Serialization is what makes a test's time limit mean anything. The bundle
-    is main-actor isolated, so running tests in parallel only interleaves them
-    and starves them. A bigger time budget is never the fix.
+  - Serialization is what makes a test's time limit mean anything: the bundle
+    is main-actor isolated, so tests in parallel only starve each other. A
+    bigger time budget is never the fix.
 - **Wait on effects with `settleDelegateHop(until:)`**
   (`OpenHikesTests/General/SettleSupport.swift`), naming the effect you expect.
   Never count `Task.yield()`s or sleep.
@@ -367,10 +347,9 @@ a change to recording, the map, the sheet or the render path; the PR template,
 - **`Scripts/lint.sh`** runs strict SwiftLint at the pinned version. It exits
   0 when clean, 2 on violations, 1 when it could not lint at all, and 64
   on a usage error.
-  - The version is the SwiftLintPlugins pin in the app's `Package.resolved`,
-    so Dependabot's bump of the plugin moves the CLI too. CI's install step
-    then fails until the `SwiftLint.pkg` checksum beside it in `ci.yml` is
-    updated for the new release.
+  - The version is the SwiftLintPlugins pin in the app's `Package.resolved`.
+    After Dependabot bumps it, CI's install step fails until the
+    `SwiftLint.pkg` checksum in `ci.yml` is updated for the new release.
   - Strict mode makes the *warning* thresholds fail. The ones a large change
     hits are `line_length` 120 (comments exempt), `file_length` 500,
     `type_body_length` 300, `function_body_length` 60, `closure_body_length` 40
@@ -394,15 +373,14 @@ a change to recording, the map, the sheet or the render path; the PR template,
   - `xcbeautify` prints nothing for output it cannot parse (crashes, hangs,
     TSan reports), so the UI scripts keep a raw log. In CI, every piped `run:`
     needs `set -o pipefail`.
-  - `Scripts/periphery.sh` requires the version it pins, or newer, because an
-    older Periphery ignores `.periphery.yml` and reports a clean scan. What it
+  - `Scripts/periphery.sh` requires the version it pins, or newer. What it
     lists are candidates, not verdicts. No CI job runs it; run it after a
-    feature lands. With `MemberImportVisibility` on, deleting an unused
-    import is safe, because the build fails at once if it was load-bearing.
+    feature lands. With `MemberImportVisibility` on, deleting an unused import
+    is safe, because the build fails at once if it was load-bearing.
   - `xcode-build-server config -project OpenHikes.xcodeproj -scheme OpenHikes`
     writes the gitignored `buildServer.json` that `sourcekit-lsp` uses.
-- **Hooks and formatting.** `Scripts/install-git-hooks.sh` installs an opt-in
-  pre-push lint hook. There is no formatter.
+- **`Scripts/install-git-hooks.sh`** installs an opt-in pre-push lint hook.
+  There is no formatter.
 
 ### Releasing
 
@@ -415,26 +393,25 @@ is promoted, and stamps the version at build time: the tags, not
 
 ### Layout and targets
 
-- **`OpenHikes/` is organized by product domain**, after Apple's Food Truck and
-  Backyard Birds samples. `App/` is the composition root. `Hikes/`,
-  `Recording/`, `Map/`, `Tiles/`, `Photos/`, `Weather/`, `Purchases/`, `Sync/`,
-  `Settings/`, `Health/`, `Reminders/`, `LiveActivity/`, `Intents/`, `Watch/`,
-  `Community/`, `Tips/` and `General/` each own their models, services and
-  views.
+- **`OpenHikes/` is organized by product domain.** `App/` is the composition
+  root. `Hikes/`, `Recording/`, `Map/`, `Tiles/`, `Photos/`, `Weather/`,
+  `Purchases/`, `Sync/`, `Settings/`, `Health/`, `Reminders/`, `LiveActivity/`,
+  `Intents/`, `Watch/`, `Community/`, `Tips/` and `General/` each own their
+  models, services and views.
   - A folder that outgrows one level nests by job (for example
     `Hikes/Maker/`), never into `Models/`, `Views/` or `Services/`.
   - A folder's root holds what all of its subfolders use.
   - Tests mirror the same folders.
-- **`OpenHikesData` is what a hike *is*.** This package holds the
-  `@Model` types, `OpenHikesSchema`, which lists them, `RouteProfile`, their
-  stored value types and the framework-free logic over them.
+- **`OpenHikesData` is what a hike *is*.** This package holds the `@Model`
+  types, `OpenHikesSchema`, which lists them, `RouteProfile`, their stored
+  value types and the framework-free logic over them. The container, the trail
+  graph, recording, GPX, Community and every view stay in the app.
   - It defaults to `MainActor`, like the app. An app extension on one of its
     types takes the app's isolation, so a pure static there needs
     `nonisolated`.
-  - The container, the trail graph, recording, GPX, Community and every view
-    stay in the app.
-  - So do the words: only an app target extracts `String(localized:)`, so a
-    label on a package type is an app extension (`…+Label.swift`).
+  - Its words stay in the app too: only an app target extracts
+    `String(localized:)`, so a label on a package type is an app extension
+    (`…+Label.swift`).
 - **`OpenHikesShared` is compiled by the app, the widget, the watch app and its
   complications.** It holds cross-target payloads, projections, deep links, the
   watch link and shared presentation logic.
@@ -452,12 +429,9 @@ is promoted, and stamps the version at build time: the tags, not
   shipping targets are `OpenHikes`, `OpenWidgetExtension` (the widget, the Live
   Activity views and the Control Center toggle), `OpenHikesWatch` (watchOS 11)
   and `OpenHikesWatchWidgets`. Every iOS target builds for
-  `TARGETED_DEVICE_FAMILY = "1,2"`; see *The iPad*. An Apple silicon Mac runs
-  the iPad app; see *The Mac*.
-  - The app embeds the watch app, so building `OpenHikes` builds the watch
-    too. Breaking the watch cannot leave CI green.
-  - `InfoPlistContractTests` holds the widget's device family equal to the
-    app's.
+  `TARGETED_DEVICE_FAMILY = "1,2"` (*The iPad*), and `InfoPlistContractTests`
+  holds the widget's equal to the app's. An Apple silicon Mac runs the iPad app
+  (*The Mac*).
 - **Synchronized folders compile everything in them**, and bundle their
   resources flat.
   - `OpenWidget/` feeds both the extension and `OpenWidgetTests`, minus
@@ -476,23 +450,23 @@ is promoted, and stamps the version at build time: the tags, not
   scrubbing and GPS matching share.
 - **A pause, or a GPX `<trkseg>` break, is not distance and not trail**
   (`RouteBoundary`). A route's length and every distance along it give the
-  paused leg none (`RouteCoordinate.legMeters(from:)`), nothing projects a
-  fix or a place onto it, the watch's tracker included, no surface,
-  difficulty or steepness stretch is measured across it, and Stop keeps no
-  stretch to check that holds it (`RouteReviewSection.sections(in:)`),
-  though a hike a 1.7 build saved keeps the checks that build made.
+  paused leg none (`RouteCoordinate.legMeters(from:)`), nothing projects a fix
+  or a place onto it, the watch's tracker included, no surface, difficulty or
+  steepness stretch is measured across it, and Stop keeps no stretch to check
+  that holds it (`RouteReviewSection.sections(in:)`). A hike a 1.7 build saved
+  keeps the checks that build made.
 - **Stop is where a recording ends, kept or not** (`RecordingStop.swift`).
   - A walk with a line is saved at once, wherever Stop is pressed, and never
     waits for a review. A stretch the matcher moved, bridged or could not
     decide is saved the way that needs no answer, and *Edit Route* asks later
     (`RouteAssembly`, `RecordingAssembly.swift`).
-  - A recording with no line is ended without being named. *No line* is no
-    leg walked, never a count of points: the save's own rule
+  - A recording with no line is ended without being named. *No line* is no leg
+    walked, never a count of points, by the save's own rule on phone and watch
     (`RecordingPreparation.hasWalkedLeg(_:)`,
     `WatchRecordedWalk.isWorthKeeping`, both through
     `TrailRuns.hasWalkedLeg(arrivingAcrossPause:)`). The journal answers it
-    once every pending fix has merged (`HikeRecorder.settledStopStep()`),
-    never the live figures.
+    once every pending fix has merged (`HikeRecorder.settledStopStep()`), never
+    the live figures.
   - **The offered name opens selected, and its parts and their order are
     the owner's decision** (`RecordingTitle`). A field left as it opened is
     not a typed name (`RecordingStopName`), and only `RouteShape` says what
@@ -501,59 +475,54 @@ is promoted, and stamps the version at build time: the tags, not
     `RecordingStopQuestion`. Siri, Control Center and the watch, which cannot
     ask, stop through `HikeIntentCoordinator.stopRecording()`: it ends an
     empty recording, but leaves one holding photographs or places running.
-- **A recording's or a walk's controls are on its own screen's bar, or on
-  the map's capsule, never both** (`MapActivityCapsule`), by the owner's
-  decision, with Stop or End beside Pause in each. Both Ends ask one
-  `WalkEndQuestion`, and how either ended reaches the sheet's path as an
-  `ActivityEnding`. The capsule stands at the foot of the leading column, and
-  the pills stand on it.
-- **The App Store's rating prompt is asked for at two moments only**, by
-  the owner's decision (`AppReviewPrompt`): a recording saved from Stop's
-  name alert, and a walk that finished its trail. Never from a button or at
-  launch, and never under `isRunningTests`. The system's limit is its only
-  pacing.
+- **A recording's or a walk's controls are on its own screen's bar, or on the
+  map's capsule, never both** (`MapActivityCapsule`), by the owner's decision,
+  with Stop or End beside Pause in each. Both Ends ask one `WalkEndQuestion`,
+  and a Stop or an End reaches the sheet's path as an `ActivityEnding`. The
+  capsule stands at the foot of the leading column, and the pills stand on it.
+- **The App Store's rating prompt is asked for at two moments only**, by the
+  owner's decision (`AppReviewPrompt`): a recording saved from Stop's name
+  alert, and a walk that finished its trail. Never from a button or at launch,
+  and never under `isRunningTests`. The system's limit is its only pacing.
 - **The map is imperative MapKit behind `MapView`.** `MapView.Coordinator`
   observes stable controllers and updates `MKMapView` directly. Tiles flow
-  through `CachingTileOverlayRenderer` into `TileCache`, auto-saves through
+  through `CachingTileOverlayRenderer` into `TileCache`, and auto-saves through
   `AutoSaveTileStore`.
 - **Every hike in the library is on the map** (`LibraryLines`), in one overlay
-  with one renderer (`LibraryLinesRenderer`). A line is read once, off the
-  main actor, and again only when its row is saved, never by observing
-  `route`. A hike's row asks for its own line (`LibraryLines.rowLine(of:)`),
-  fitted from the route with every pause cut (`HikeLineSketch`), never from
-  the map's outline, and never reads `lines` or a route. A shared hike's line
-  is read by its row's own leaf (`CommunityRowMark`, `CommunityOutline`),
-  never by the list.
+  with one renderer (`LibraryLinesRenderer`). A line is read once, off the main
+  actor, and again only when its row is saved, never by observing `route`. A
+  hike's row asks for its own line (`LibraryLines.rowLine(of:)`,
+  `HikeLineSketch`), and never reads `lines`, a route or the map's outline. A
+  shared hike's line is read by its row's own leaf (`CommunityRowMark`,
+  `CommunityOutline`), never by the list.
 - **The library's *History* lists what *Totals* counts** (`LibraryHistory`):
   `LibraryTotals.outings(hikes:walks:asOf:)` alone decides what counts as
-  walked. A recording whose line an edit left without stamps counts by its
-  own walk's clock (`LibraryTotalsSweep`), so *Edit Route* keeps that walk's
-  times. History is a switch on the library's list, by the owner's decision,
-  off at every launch (`MapSheetHistorySection.swift`). It is kept on
-  `SheetPresentation`, never in the list, and only the follow that began last
-  shows what it reads. Both screens follow the library through one class
-  (`ShownLibrary`).
+  walked. *Edit Route* keeps the times of a recording's own walk, which a line
+  left without stamps counts by (`LibraryTotalsSweep`). History is a switch on
+  the library's list, by the owner's decision, off at every launch
+  (`MapSheetHistorySection.swift`), and kept on `SheetPresentation`, never in
+  the list. Both screens follow the library through one class (`ShownLibrary`).
 - **A drawn trail is an ordinary `Hike`.** `TrailDraftSave` writes the row a
-  GPX import does: no stops, no chosen ways and no travel mode, by the
-  owner's decision. So a saved trail is edited in *Edit Route* like every
-  other line, and the maker only ever makes a new one.
+  GPX import does: no stops, no chosen ways and no travel mode, by the owner's
+  decision. So a saved trail is edited in *Edit Route* like every other line,
+  and the maker only ever makes a new one.
   - `Hike.drawnRouteData` stays only for 1.6 installs, which the owner keeps
     working: its shared-copy marker is read, and an *Edit Route* save clears
     it. A line another writer replaced since the last edit is edited afresh,
     never rebuilt from that edit's history (`RouteEdit.lineRevision`).
   - The draft, `TrailDraft`, persists as a `TrailDraftRecord` in the
-    **unmirrored** store, because a half-drawn line is one device's work.
-  - The maker routes legs one at a time through one worker, since nineteen
-    parallel Overpass requests earn a `429`, and nothing on that path may
-    block drawing. A leg the router settled is asked again once an area
-    holding its regions comes down or is replaced (`OverpassTrailLegRouter`).
-- **In the maker, a stop goes into the leg it is on, and otherwise onto the
-  end of the route** (`TrailStopPlacement.swift`), by the owner's decision:
-  the first rule, never onto the end, could not draw a loop. The card says
-  where before its button is pressed, from the same `TrailStopPlacement`.
-  - **Every pin carries its place in the route, and its row leads with the
-    same number** (`TrailStopRole`, `TrailStopLine`), by the owner's decision,
-    though Apple Maps numbers none.
+    **unmirrored** store.
+  - The maker routes legs one at a time through one worker
+    (`TrailDraftController`), or Overpass answers `429`, and nothing on that
+    path may block drawing. A leg the router settled is asked again once an
+    area holding its regions comes down or is replaced
+    (`OverpassTrailLegRouter`).
+- **In the maker, a stop goes into the leg it is on, and otherwise onto the end
+  of the route** (`TrailStopPlacement.swift`), by the owner's decision. The
+  card says where before its button is pressed, from the same
+  `TrailStopPlacement`.
+  - **Every pin carries its place in the route, and its row leads with the same
+    number** (`TrailStopRole`, `TrailStopLine`), by the owner's decision.
   - **A loop is a fact about the route, never a second point on its first**
     (`TrailDraft.returnsToStart`), and later stops go in before the leg back.
   - **A stop is named from the app's own squares before Apple's geocoder, and
@@ -562,44 +531,40 @@ is promoted, and stamps the version at build time: the tags, not
 - **A line drawn with a finger in the maker is put on the route as stops,
   with the way drawn between them** (`TrailStrokeTracer`, `TrailTracePlan`).
   - **A stretch on a path is a way the hiker chose** (`TrailLegChoice`): the
-    router is asked nothing for it, a restore begins on it, and it stays
-    drawn where the router has no way to offer
-    (`TrailDraft.apply(_:to:)`). No way is longer than
-    `TrailTracePlan.maximumLegMeters`, which stays under the router's own
-    limit, or a restored way is drawn under the router's refusal. One run on
-    to a pin past `TrailTracePlan.maximumJoinMeters` is written down with its
-    access unchecked, never as snapped.
+    router is asked nothing for it, a restore begins on it, and it stays drawn
+    where the router has no way to offer (`TrailDraft.apply(_:to:)`).
+    `TrailTracePlan.maximumLegMeters` stays under the router's own limit. A way
+    run on to a pin past `TrailTracePlan.maximumJoinMeters` is written down
+    with its access unchecked, never as snapped.
   - **The places a line passes are read from the place squares alone, never
     of Overpass** (`TrailLinePlaceReading`).
   - **A line is on the route from the moment the finger lifts**
-    (`TrailDraft.hold(_:)`), and what it came to is joined to the route as
-    the route is by then (`TrailDraft.settle(_:as:)`). So the tracer is told
-    nothing of the route, a line read under a mode or a switch that has
-    changed is read again, and one the hiker has changed is left theirs.
+    (`TrailDraft.hold(_:)`), and what it came to is joined to the route as the
+    route is by then (`TrailDraft.settle(_:as:)`), so the tracer is told
+    nothing of the route. A line read under a mode or a switch that has changed
+    is read again, and one the hiker has changed is left theirs.
   - **Nothing of the map's is switched off for a stroke.** MapKit's
     recognizers wait for the stroke's to fail, which is decided only as the
     finger lifts (`TrailStrokeRecognizer`, `MapTrailDraftTracing.swift`). A
     recognizer of the map's own that is added later takes the coordinator as
     its delegate, or it waits too.
-- **A line somebody walked is never changed without saying so**
-  (`RouteTrim`, `RouteStep`, `RouteEditSave`). *Edit Route* keeps every point
-  it does not touch as it was saved. A stretch drawn where nobody recorded
-  the hiker is `RouteProvenance.inferred` and carries no times, and a line
-  turned round or begun elsewhere loses its clock rather than run it
-  backwards. The first edit, and no later one, writes the line it had to
-  `Hike.originalRoute`, which *Revert to Original* puts back.
+- **A line somebody walked is never changed without saying so** (`RouteTrim`,
+  `RouteStep`, `RouteEditSave`). *Edit Route* keeps every point it does not
+  touch as it was saved. A stretch drawn where nobody recorded the hiker is
+  `RouteProvenance.inferred` and carries no times, and a line turned round or
+  begun elsewhere loses its clock. The first edit, and no later one, writes the
+  line it had to `Hike.originalRoute`, which *Revert to Original* puts back.
   - **The hike's line is derived, never patched**: the saved line under the
     answers that stand (`RouteAssembly.line(saved:raw:)`), then each step in
-    the order it was made (`RouteSteps`), then the cut (`RouteEdit.trim`).
-    Sections name points of the saved line and of `Hike.rawRoute` by index,
-    and a step its place in metres along the line before it, so no edit
-    trims or rewrites the saved line or the trace, and an answer stands while
-    a step is made on the line it drew.
+    the order it was made (`RouteSteps`), then the cut (`RouteEdit.trim`). No
+    edit trims or rewrites the saved line or `Hike.rawRoute`, because sections
+    name their points by index, and an answer stands while a step is made on
+    the line it drew.
   - **Where two stretches meet, their fix is written once, by one rule**
-    (`RouteAssembly.isSameFix(_:_:)`), at Stop, in the pieces it keeps and
-    in the rebuild. The fix a walk resumed at is drawn by the stretch after
-    the pause (`RouteAssembly.isResumedAt(_:_:)`), and an assembly a 1.7
-    build saved is rebuilt as that build joined it (`RouteAssembly.join`).
+    (`RouteAssembly.isSameFix(_:_:)`), at Stop, in the pieces it keeps and in
+    the rebuild. The fix a walk resumed at is drawn by the stretch after the
+    pause (`RouteAssembly.isResumedAt(_:_:)`), and an assembly a 1.7 build
+    saved is rebuilt as that build joined it (`RouteAssembly.join`).
 - **Places** (`Hikes/Places/`): `TrailPlace` is the value and `TrailPoint` the
   mirrored row. The owner's rule: a place from OpenStreetMap takes photographs
   and nothing else, and a place the hiker made can also be renamed, re-kinded
@@ -611,8 +576,8 @@ is promoted, and stamps the version at build time: the tags, not
 - **Following a trail is a walk, and the walk outlives the screen.**
   `TrailWalkSession` is the only place a walk starts. One walk runs at a time,
   and it pins `BackgroundTrailTracker`.
-  - With its hike's screen closed, the map's location moves a walk on
-    (`BackgroundTrailTracker.hikerMoved(to:)`), and often nothing else does.
+  - With its hike's screen closed, often only the map's location moves a walk
+    on (`BackgroundTrailTracker.hikerMoved(to:)`).
   - The walk in progress is device-local, on `HikeLocalState`, written at
     milestones and never per fix.
   - A walk is bound to its line: it ends when its route is edited, and its
@@ -623,15 +588,15 @@ is promoted, and stamps the version at build time: the tags, not
     never wall clock minus the pause list, which is incomplete. The watch
     measures the same way (`WatchWalkAccumulator`).
   - Off the trail, the hiker is asked whether to keep following or to record
-    instead (`OffTrailQuestion`, `OffTrailWatch`), which begins with what the
-    walk covered (`RecordingSeed`).
+    instead, beginning with what the walk covered (`OffTrailQuestion`,
+    `OffTrailWatch`, `RecordingSeed`).
   - Junction warnings (`JunctionGuide`) are spoken only while a walk is
-    *following*, and are off until the hiker turns them on from a button on
-    the map, by the owner's decision: never in Settings. `JunctionAnnouncer`
-    in `OpenHikesShared` decides when each is said, for phone and watch.
+    *following*, and are off until the hiker turns them on from a button on the
+    map, by the owner's decision: never in Settings. `JunctionAnnouncer` in
+    `OpenHikesShared` decides when, for phone and watch.
 - **A recording always outranks a followed trail**, on every surface, because
-  it is the one that would be *lost*. Four places hold the rule and must
-  agree: `TrailWidgetEntry.init`, `HikeLiveActivityController.accepts(_:)`,
+  it is the one that would be *lost*. Four places hold the rule and must agree:
+  `TrailWidgetEntry.init`, `HikeLiveActivityController.accepts(_:)`,
   `HikeRecordingControlState.init(snapshot:)` and the map's capsule,
   `MapActivityCapsule.activity(recordingLive:recordingOnTop:walkedHikeID:hikeOnTop:)`.
 - **App Intents perform through `HikeIntentCoordinator`**, because the system
@@ -646,8 +611,8 @@ is promoted, and stamps the version at build time: the tags, not
   `OpenHikesShared`**, because each extension that draws one must compile its
   action, and the app performs it through the same coordinator. The Live
   Activity offers Pause or Resume as intents, and Stop only as a link that
-  opens the app with Stop's question up, by the owner's decision: a Lock
-  Screen button can ask nothing (`HikeActivityControlIntents.swift`).
+  opens the app with Stop's question up, by the owner's decision
+  (`HikeActivityControlIntents.swift`).
 - **One controller makes the reminder decisions**,
   `MovementReminderController`, handed to both the recorder and the walk
   session. The thresholds live only in `MovementReminderPolicy`.
@@ -655,9 +620,9 @@ is promoted, and stamps the version at build time: the tags, not
   (`AutoPauseWatch` in `OpenHikesShared` decides; `HikeRecorder+AutoPause.swift`
   acts). The switch is *Auto-Pause*, on unless the hiker turns it off.
   - The journal is cut back to the fix the stop began at
-    (`TrackJournal.pause(backdatedTo:)`), so an auto-pause reads
-    on every surface as a pause by hand: the same `RouteBoundary`, no record
-    of a new kind and no new journal version.
+    (`TrackJournal.pause(backdatedTo:)`), so an auto-pause reads on every
+    surface as a pause by hand: the same `RouteBoundary`, no record of a new
+    kind and no new journal version.
   - Change a threshold (`AutoPausePolicy`) only from recorded stops, which a
     `DEBUG` build writes down (`AutoPauseEvidenceFile`) and
     `AutoPauseEvidence.replay(_:policy:)` runs again, and give
@@ -665,24 +630,21 @@ is promoted, and stamps the version at build time: the tags, not
   - The watch's own recordings take the same rule (`WatchAutoPause`), on
     position alone, by the phone's switch.
 - **A segment is a walked run** (`RouteSegments`), read off the pauses the
-  route already has, whoever or whatever made them. Nothing is stored for it.
+  route already has. Nothing is stored for it.
 
 ### First-run tips
 
 - **TipKit, in three ordered queues and one tip of its own** (`AppTips`). A
-  screen never shows two at once, and a tip goes for good once it is closed
-  or its control is used. The two about making a hike are for a new hiker
-  (`CreationTipsAudience`).
+  screen never shows two at once. The two about making a hike are for a new
+  hiker (`CreationTipsAudience`).
 - **Every tip is inline, never a popover.** A popover over the map would be
-  presented by the permanent sheet, and while it was up the sheet could
-  present nothing else (see *Present modals from inside the sheet's
-  contents*). And a `.popoverTip` on a toolbar button never presented at all,
-  measured on iOS 27. The map's tips are cards beside their controls
-  (`MapTipCards.swift`).
-- **A card on the map speaks for itself.** MapKit builds the map's
-  accessibility from its UIKit elements and walks straight past TipKit's
-  SwiftUI, so `MapTipCardView` is one element carrying the title, the message
-  and *Close* as an action.
+  presented by the permanent sheet, which could then present nothing else (see
+  *Present modals from inside the sheet's contents*), and a `.popoverTip` on a
+  toolbar button never presented at all, measured on iOS 27. The map's tips are
+  cards beside their controls (`MapTipCards.swift`).
+- **A card on the map speaks for itself.** MapKit's accessibility walks
+  straight past TipKit's SwiftUI, so `MapTipCardView` is one element carrying
+  the title, the message and *Close* as an action.
 - **Configured once, in `OpenHikesApp.init()`, and never for a hosted
   suite** (`TipLaunch`). The store is TipKit's default, in the app's own
   container rather than the App Group.
@@ -693,53 +655,48 @@ is promoted, and stamps the version at build time: the tags, not
   `SharedTrailSnapshot` atomically through `SharedStore` into the App Group,
   then reloads timelines. The widget never recomputes route matching.
 - **Two widgets draw one entry.** Trail and Trail Stats (`TrailStatsWidget`)
-  share `TrailWidgetProvider`, `TrailWidgetEntry` and the pin's
-  configuration, so which subject a widget shows is settled once. A redraw
-  names every kind (`WidgetCenter.reloadTrailWidgets()`), never one, and a
-  figure a widget shows is in the payload: neither works one out. Nor which
-  way a walk is going: the Trail widget draws the line behind the hiker apart
-  from the line ahead by `SharedTrailSnapshot.Walk.direction`, which the app
-  writes by the rule that measures the distance left (`TrailWayBehind`).
-- **The Trail widget's content is held in by the system's margins as well
-  as its own padding, and its background is not.** A hosted render has no
-  margins, so what is drawn in the background and has to meet or clear the
-  content counts `widgetContentMargins` itself (`TrailWidgetContent.Foot`,
+  share `TrailWidgetProvider`, `TrailWidgetEntry` and the pin's configuration.
+  A redraw names every kind (`WidgetCenter.reloadTrailWidgets()`), never one. A
+  figure a widget shows is in the payload, which way a walk is going included
+  (`SharedTrailSnapshot.Walk.direction`, `TrailWayBehind`): neither widget
+  works one out.
+- **The Trail widget's content is held in by the system's margins as well as
+  its own padding, and its background is not.** A hosted render has no margins,
+  so what is drawn in the background and has to meet or clear the content
+  counts `widgetContentMargins` itself (`TrailWidgetContent.Foot`,
   `RecordingWidgetContent.clockLineReach`), and is looked at in the system's
   widget gallery.
 - **The Trail widget's ribbon is drawn with the map, in the widget's
-  background**, on its bottom edge (`TrailWidgetRibbon`). It is as tall as
-  the line over it leaves room for, measured by the projection that draws
-  the line (`TrailMapView.lineRoom(in:appearance:)`), so whatever is newly
-  drawn on the line joins `TrailStroke.Reach`, or the ribbon stands in it.
+  background**, on its bottom edge (`TrailWidgetRibbon`), as tall as the line
+  over it leaves room for (`TrailMapView.lineRoom(in:appearance:)`). So
+  whatever is newly drawn on the line joins `TrailStroke.Reach`, or the ribbon
+  stands in it.
 - **The widget reads location, deliberately.** While a recording
   `isCapturingFixes`, `WidgetRecordingLocationSampler` appends sparse anchors
   to `pending-fixes.json`: at most one per 15 minutes, claimed with an App
-  Group lock file. The recorder merges and deduplicates them on its next
-  drain, and marks the first one after a pause as where the walk resumed,
-  as it marks a fix of its own (`TrackJournal.opensRunAfterPause`). One
-  mark a pause: the phone's next fix then walks on from it
-  (`RecordingResumeMark`). The widget's half is append-only: it never reads
-  the queue back, matches a route or computes a statistic.
+  Group lock file. The recorder merges them on its next drain and marks the
+  first after a pause as where the walk resumed
+  (`TrackJournal.opensRunAfterPause`), one mark a pause
+  (`RecordingResumeMark`). The widget's half is append-only: it never reads the
+  queue back, matches a route or computes a statistic.
 - **Basemaps are kept per trail**, so a pinned widget keeps its map whatever is
   selected. When WidgetKit cannot say what is pinned, nothing is pruned. A pin
-  whose hike the store no longer holds loses its snapshot and map at the
-  launch sweep; a read that failed is not a missing row, and keeps them.
+  whose hike the store no longer holds loses its snapshot and map at the launch
+  sweep; a read that failed is not a missing row, and keeps them.
 - **The Live Activity is split along the same seam.**
   - `OpenHikesShared/LiveActivity/` owns the payload (`HikeActivityAttributes`)
     and numeric projections and rounding. `OpenWidget/` owns the wording
-    (`HikeActivityPresentation`) and draws it, so its build extracts the words
-    into the widget’s String Catalog. `OpenHikes/LiveActivity/` decides when
-    one exists.
+    (`HikeActivityPresentation`) and draws it, so the words are in the widget’s
+    String Catalog. `OpenHikes/LiveActivity/` decides when one exists.
   - It renders `context.state` only, and its clock ticks by itself through
     `Text(timerInterval:)`.
   - The payload must fit 4 KB (`payloadFitsTheActivityBudget`), so it carries no
     polyline.
   - The attributes **type name** is a storage contract.
 - **`HikeLiveActivityController` owns every rate.** Updates come at most every
-  20 seconds, and status flips at most every 10. A recording goes stale after 10
-  minutes, a follow after 30. A finished recording lingers for 5 minutes. A
-  `nil` final state means "remove now", which is what makes a discard leave
-  nothing.
+  20 seconds, and status flips every 10. A recording goes stale after 10
+  minutes, a follow after 30, and a finished recording lingers for 5. A `nil`
+  final state means "remove now", which is what makes a discard leave nothing.
 - **A hike's name is bounded where it is entered.** `HikeTitle.bounded(_:)`
   caps it at 128 characters *and* 512 UTF-8 bytes. Every new way to name a hike
   goes through it.
@@ -754,11 +711,10 @@ is promoted, and stamps the version at build time: the tags, not
   - The types in `OpenHikesSchema.hikeModels` mirror to the hiker's private
     CloudKit database.
   - Those in `OpenHikesSchema.localStateModels` live in an unmirrored
-    configuration. They hold everything about *this* device: tile claims,
-    offline downloads, the walk in progress, recording ownership, a drawing in
-    progress, an unfinished community upload, the watch walks whose hikes were
-    deleted here, the links still to stop for hikes deleted here, and when
-    each link was first seen here.
+    configuration. They hold everything about *this* device: tile claims, the
+    walk in progress, recording ownership, a drawing in progress, what is still
+    owed to Health or to the review queue, what deleted hikes leave behind, and
+    when each link was first seen here.
   - The split matters. The tile sweep deletes what no hike claims, so mirrored
     claims would strip another device of its tiles.
 - **Build containers only through `ModelContainer.openHikes(…)`.**
@@ -770,34 +726,30 @@ is promoted, and stamps the version at build time: the tags, not
     deployment (*Schema and migration policy*).
   - The rows join on `hikeID`, so deleting a hike calls
     `hike.deleteLocalState()`, after the tile-deletion plan is built.
-  - **A hike's screen is drawn once more after its deletion is saved**, by
-    the pop. A column SwiftData decodes traps when read off the detached row
-    unless it was read since the hike's last save, so `HikeDeletion` reads
-    them just before the delete (`Hike.resolveDecodedColumns()`, which
-    `HikeDecodedColumnTests` holds to the schema). The lines are left out:
-    a reader of a hike's line asks `isAttached` first, or, where it reads a
-    hike with unsaved edits in place, `Hike.hasLeftItsStore` (`SelectedLine`,
-    `HikePhotoSearchPlan.SourceRead`).
+  - **A hike's screen is drawn once more after its deletion is saved**, by the
+    pop, and a column SwiftData decodes traps when read off the detached row.
+    So `HikeDeletion` reads them just before the delete
+    (`Hike.resolveDecodedColumns()`, which `HikeDecodedColumnTests` holds to
+    the schema). The lines are left out: a reader of a hike's line asks
+    `isAttached` first, or, where it reads a hike with unsaved edits in place,
+    `Hike.hasLeftItsStore` (`SelectedLine`, `HikePhotoSearchPlan.SourceRead`).
 - **A route is written only through `Hike.replaceRoute(with:)`**, which keeps
   `Hike.durationSeconds` describing it. That column is the synced clock Siri,
-  Spotlight and the widget's catalogue read instead of decoding every route at
-  launch. `route`'s setter is private, so the compiler holds every writer to
-  it.
-- **A saved hike's line is read off the main actor.** Reading `route` decodes
-  it whole, and under the list's `@Query` the next read after any save decodes
-  it again. A screen about a hike reads `ShownLine`, which
+  Spotlight and the widget's catalogue read instead of decoding every route.
+  `route`'s setter is private, so the compiler holds every writer to it.
+- **A saved hike's line is read off the main actor**, because reading `route`
+  decodes it whole. A screen about a hike reads `ShownLine`, which
   `HikeDetailInteraction` keeps for all of them. A reader with no screen hands
-  on a line it read anyway, or makes a `SelectedLine` for one read. A read
-  that fails is not a missing row: the readers keep the line they hold, and it
-  stays owed until a refresh reads it (`SelectedLine.Found`). A recording's
-  screens read the column, because a draft has no line until Stop.
+  on a line it read anyway, or makes a `SelectedLine` for one read. A read that
+  fails is not a missing row: the readers keep the line they hold, and it stays
+  owed until a refresh reads it (`SelectedLine.Found`). A recording's screens
+  read the column, because a draft has no line until Stop.
 - **`CloudSyncCoordinator` only reports and toggles; SwiftData owns sync.** That
   gives up four things, deliberately:
   - photo pixels on other devices (see *Settled decisions*)
   - small updates (a rename re-uploads the whole row)
-  - hiding unfinished work (a recording's draft is an ordinary row, so
-    another device shows it as a hike with no line; the route stays in the
-    device-local `TrackJournal` until Stop writes it)
+  - hiding unfinished work (another device shows a recording's draft as a hike
+    with no line until Stop)
   - any preference for unsent local edits
 
   The Simulator gets no CloudKit pushes, so two simulators cannot test sync.
@@ -810,9 +762,8 @@ is promoted, and stamps the version at build time: the tags, not
   set. A failed fetch sweeps nothing. A downloaded country's owner is an index
   of its own (*The offline countries*).
 - **A hike's Health workout is owed from the save that keeps the hike**
-  (`HikeWorkoutExport`), never from a save after it, and a refused save takes
-  it back with the hike. Stop stages it (`HikeWorkoutExport.FirstWrite`), a
-  walk from the watch files it in its import's save, and
+  (`HikeWorkoutExport`, `HikeWorkoutExport.FirstWrite`), never from a save
+  after it, and a refused save takes it back with the hike.
   `RouteEditWorkout.retryOwed(through:)` writes what is still owed. Only a
   failure that can pass stays owed (`HikeWorkoutExport.Outcome`), so a new
   `HikeWorkoutFailure` case is sorted there.
@@ -848,19 +799,16 @@ is promoted, and stamps the version at build time: the tags, not
 
 - **The floor is iOS 18.4 and watchOS 11.0.** The packages declare the same
   generation (macOS 15.4, visionOS 2.4), so that `swift test` refuses what the
-  iOS build refuses. Below 18 the app would lose `Mutex` and the Control
-  Center control. 18.4 is `DispatchQueue` as a `TaskExecutor` (`TileCache`,
-  `TrailBasemapRenderer`), and every iPhone and iPad that runs 18 can update
-  to it.
-- **A newer API is reached through one wrapper, with its fallback beside
-  it.** A screen asks for a shape or a behavior, never for a release. The
-  `if #available` lives in `RoleButton` (the role-only close, cancel and
-  confirm buttons), `LiquidGlass.swift`, `GlassButtonStyle.swift` and
-  `MapGlass` (glass), `observedValues(_:)` (`Observations`),
+  iOS build refuses. Below 18 the app would lose `Mutex` and the Control Center
+  control, and below 18.4 `DispatchQueue` as a `TaskExecutor` (`TileCache`,
+  `TrailBasemapRenderer`).
+- **A newer API is reached through one wrapper, with its fallback beside it.**
+  A screen asks for a shape or a behavior, never for a release. The
+  `if #available` lives in `RoleButton`, `LiquidGlass.swift`,
+  `GlassButtonStyle.swift`, `MapGlass`, `observedValues(_:)` (`Observations`),
   `LifecycleObservation`, `ReverseGeocode` and the `MKMapItem` readers beside
   it (`CLGeocoder` below 26), `askToContinueInForeground(_:)`,
-  `trailStopsReorderable(_:move:)` (`reorderable()` on 27, `onMove` below) and
-  `sectionIndexLetter(_:isShown:)`.
+  `trailStopsReorderable(_:move:)` and `sectionIndexLetter(_:isShown:)`.
 - **A fallback with logic in it is tested on the current simulator.** Each
   wrapper exposes its earlier form, so a suite can hold it to the same
   contract on a release that would never run it: `EarlierObservations`,
@@ -882,10 +830,10 @@ is promoted, and stamps the version at build time: the tags, not
     the `AccentColor` asset is the accent.
   - ImageIO writes no XMP into a PNG it copies, so only a JPEG, a HEIC or a
     TIFF takes a Commons credit there.
-- **The compile at 18.4 is the only gate on the floor.** CI's image has no
-  iOS 18 runtime, and nothing runs the suites there. A problem that exists
-  only on iOS 18 is fixed when it is a crash. `Scripts/sim-pool.sh`'s header
-  says how to pin a pool of its own to an older runtime.
+- **The compile at 18.4 is the only gate on the floor**, because CI's image has
+  no iOS 18 runtime. A problem that exists only on iOS 18 is fixed when it is a
+  crash. `Scripts/sim-pool.sh`'s header says how to pin a pool of its own to an
+  older runtime.
 
 ### Concurrency
 
@@ -893,7 +841,7 @@ is promoted, and stamps the version at build time: the tags, not
   `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, approachable concurrency and
   warnings as errors.
   - Delegate callbacks are `nonisolated`. They reduce what they received to a
-    `Sendable` value before hopping, then use `onMainActor { … }`
+    `Sendable` value, then use `onMainActor { … }`
     (`General/MainActorDelivery.swift`), which runs synchronously when it is
     already on the main thread. That keeps GPS batches in order;
     `RecordingFixPolicy` silently drops a reordered pair.
@@ -910,7 +858,7 @@ is promoted, and stamps the version at build time: the tags, not
   `@concurrent`, and put it on the protocol requirement when "off the main
   actor" is the contract.
   - `CloudSyncCoordinator.offMainThread(_:)` and `PhotoLibraryWriting.save` are
-    where this shipped as a bug, and are now guarded by tests.
+    where this shipped as a bug, and tests now guard them.
   - `lazy` changes when the work runs, not where.
 - **Spell `nonisolated` on the extension**, not only on the type. An
   unannotated extension of a `nonisolated` type is still a main-actor context,
@@ -949,36 +897,33 @@ is promoted, and stamps the version at build time: the tags, not
   - A change of path closes it. A question that a fix or a Lock Screen button
     can raise is put up with `photoGalleryGivesWay(while:)`, or it is asked
     underneath the photograph.
-  - *Show on Map* closes it and opens the photograph's pin: a screen or a
-    card that shows a hike's photographs claims their pins
-    (`photoMapPins(_:photos:onOpen:)`), and says which others its gallery
-    turns to (`PhotoMapPinPhotos`).
+  - *Show on Map* closes it and opens the photograph's pin: a screen or a card
+    that shows a hike's photographs claims their pins
+    (`photoMapPins(_:photos:onOpen:)`), and says which others its gallery turns
+    to (`PhotoMapPinPhotos`).
   - What a page says in place of a photograph wears
     `photoGalleryPlaceholder()`, or a tap there cannot bring the bars back.
 - **The map is chosen on the map.** *Map Modes* (`MapModesView`) is the only
-  place the map and *Hiking Routes* are chosen. Settings keeps only a
-  subscriber's subscription row.
+  place the map and *Hiking Routes* are chosen, never Settings.
 - **The map suits the phone, by the owner's decision, and the choice is never
   rewritten for it** (`MapChoice`). OpenHikes and OpenHikes Terrain are drawn
-  dark on a dark phone, before anything is chosen too, and a card picked in
-  the phone's other appearance is drawn as picked in both.
-  - The stored id travels through iCloud, so two devices in different
-    appearances would rewrite it for each other without end. A screen reads
-    the map drawn from `StoredSettings.tileProviderID`, never from the key.
+  dark on a dark phone, before anything is chosen too, and a card picked in the
+  phone's other appearance is drawn as picked in both. The stored id travels
+  through iCloud, so two devices would rewrite it for each other without end.
+  - A screen reads the map drawn from `StoredSettings.tileProviderID`, never
+    from the key.
   - The appearance is read in `PhoneAppearanceReader` alone, and not in the
     background, where the app switcher's snapshots are drawn in both.
 - **The primary surface has two shapes: a sheet in a narrow window, a panel
-  beside the map in a wide or a short one.**
-  `SheetLayout(windowSize:isCompactHeight:)` is the rule, and
-  `verticalSizeClass` and the window's size are read only in
-  `SheetLayoutReader`.
+  beside the map in a wide or a short one**
+  (`SheetLayout(windowSize:isCompactHeight:)`). `verticalSizeClass` and the
+  window's size are read only in `SheetLayoutReader`.
   - `MapSidePanel` draws the same `MapSheet`, because at a compact height a
     sheet left to adapt goes full-screen, its detents ignored.
   - A screen pushed into the sheet marks the scroll view it is built around
-    with `fitsSidePanel()` (`SidePanelFit`). Each figure a screen reports is
-    one that does not move when the panel does, because a measure that
-    follows the panel is chased by it.
-  - A window can change size and keep the panel. `MapView.update` does not
+    with `fitsSidePanel()` (`SidePanelFit`). No figure a screen reports may
+    move when the panel does, or the panel chases it.
+  - A window can change size and keep the panel, and `MapView.update` does not
     run then, so what the map measures from its own height hears of it from
     UIKit (`MapLayoutObserver`).
   - `SheetPresentation` keeps each pushed screen's state objects until the
@@ -999,12 +944,11 @@ is promoted, and stamps the version at build time: the tags, not
   bulk-downloaded: the OpenHikes map is kept by country (*The offline
   countries*), and the openstreetmap.org card by auto-save alone. The hiking
   routes are a `TileLayer`, and stay out of `TileProvider.all`.
-- **No map needs an API key or is sold**, by the owner's decision. The Stadia
-  and Thunderforest styles went after 1.8.1. A choice stored for a map that is
-  not in `TileProvider.all` reads as the default, and the launch deletes what
-  was saved of it and the hikes' claims on that
-  (`TileCache.removeTilesOfRetiredMaps()`), so a map taken off that list loses
-  its saved tiles.
+- **No map needs an API key or is sold**, by the owner's decision. A choice
+  stored for a map that is not in `TileProvider.all` reads as the default, and
+  the launch deletes what was saved of it
+  (`TileCache.removeTilesOfRetiredMaps()`) and the hikes' claims on that, so a
+  map taken off that list loses its saved tiles.
 - **Auto-save is one switch, off until the hiker turns it on**, by the
   owner's decision (`SettingsSwitch.autoSaveTiles`, `AutoSaveController`).
   It is for the maps with no download of their own: a tile a downloaded
@@ -1023,23 +967,22 @@ is promoted, and stamps the version at build time: the tags, not
   `VectorTileRasterizer`), off `tiles.openhikes.app`. The picture is filed
   under the raster style's id and keys, so saved coverage keeps answering.
 - **A drawn tile's key names neither its archives, its language nor its
-  style.** `VectorTileArchives` keeps all three, and since when, and every
-  drawing, the server's and a country's, takes its language from there, so
-  a copy drawn before any changed is drawn again. `VectorTileDrawing` reads
-  the palettes, the relief's light and the zoom and access rules for
-  early icons (`VectorTilePointStyle.trailIcons`), so a change to
-  any of them needs nothing more.
+  style.** `VectorTileArchives` keeps all three, and since when, so that a copy
+  drawn before any changed is drawn again, and every drawing, the server's and
+  a country's, takes its language from there. `VectorTileDrawing` reads the
+  palettes, the relief's light and the zoom and access rules for early icons
+  (`VectorTilePointStyle.trailIcons`), so a change to any of them needs nothing
+  more.
 - **The look is OpenStreetMap Carto's**, under `OpenHikes/Tiles/Vector/`.
   Points, icons and patterns are read out of Carto's style, never written by
   hand (`Scripts/carto-points.sh`). The archive's landcover is ESA
   WorldCover's, under CC BY 4.0, so the style credits it beside
   OpenStreetMap.
 - **OpenHikes Dark is the same drawing in other colors**
-  (`TileProvider.openHikesDark`, `osm_dark`). The style keeps Carto's colors,
-  and a color reaches the picture only through the tile's `VectorTilePalette`,
-  so a new draw site asks the palette too. The map draws from the OpenHikes
-  map's archives and downloaded countries, and files its pictures under its
-  own id. A color `VectorTileDarkPalette.swift` does not name is worked out.
+  (`TileProvider.openHikesDark`, `osm_dark`, `VectorTileDarkPalette.swift`). A
+  color reaches the picture only through the tile's `VectorTilePalette`, so a
+  new draw site asks the palette too. The map draws from the OpenHikes map's
+  archives and downloaded countries, and files its pictures under its own id.
 - **OpenHikes Terrain is the same drawing with its relief**
   (`TileProvider.openHikesTerrain`, `osm_terrain`): a palette whose ground
   is pale (`VectorTileTerrainPalette.swift`), and over it light and lines
@@ -1047,16 +990,14 @@ is promoted, and stamps the version at build time: the tags, not
   - **OpenHikes Terrain Dark is OpenHikes Dark with that relief**
     (`TileProvider.openHikesTerrainDark`, `osm_terrain_dark`). It has no
     palette of its own, so a color changed for one dark map is changed for
-    both. Its light
-    (`ReliefShading.Look.dark`) stops 1.2:1 under the water
-    (`ReliefShading.Look.ceiling`), so that neither water nor a street is
-    lost on a lit slope: `VectorTileDarkReadabilityTests` holds it to both.
-  - **The heights are a tile's own grid** (`ReliefHeights`), so the tile
-    beside it comes to the same ground along their edge. Whatever is read off
-    the heights keeps to that grid, and level ground takes no tint. How far a
-    row is smoothed is the row's own, by its latitude, never the tile's
-    (`ReliefHeights.smoothing(ofRow:in:)`), because tiles either side of a
-    Copernicus band's edge share rows.
+    both. Its light stops under the water (`ReliefShading.Look.ceiling`), so
+    that neither water nor a street is lost on a lit slope, which
+    `VectorTileDarkReadabilityTests` holds.
+  - **The heights are a tile's own grid** (`ReliefHeights`), so the tile beside
+    it comes to the same ground along their edge. Whatever is read off the
+    heights keeps to that grid, and level ground takes no tint. A row is
+    smoothed by its own latitude, never the tile's
+    (`ReliefHeights.smoothing(ofRow:in:)`).
   - **The heights are asked for on the extras' terms** (`ReliefSquares`): a
     tile whose squares could not all be had is drawn with the relief of those
     that could and is provisional, a downloaded area's edge included
@@ -1064,25 +1005,21 @@ is promoted, and stamps the version at build time: the tags, not
   - **A downloaded area's map never waits for heights.** Its tile is drawn
     at once, and fetching the squares the device lacks is the tile's refresh
     (`TileCache.countryTileAheadOfItsHeights(forKey:token:)`).
-  - **Never over a Low Data Mode connection.** The squares a tile is shaded
-    from are asked for in a session that refuses one, as the tile cache's
-    does (`ReliefSquares.sessionConfiguration`).
-  - **No tile wider than zoom 11 is shaded** (`ReliefHeights.minimumZoom`):
-    it would be drawn from more squares than a map should fetch.
+  - **Never over a Low Data Mode connection**: the squares' session refuses
+    one, as the tile cache's does (`ReliefSquares.sessionConfiguration`).
+  - **No tile wider than zoom 11 is shaded** (`ReliefHeights.minimumZoom`).
   - **A line's height is written last, and only on open ground**
-    (`VectorTileContourFigures`), whole inside its tile. A line or a mark
-    newly drawn over the ground joins `VectorTilePainter.groundCover()`, and
-    a layer of ways `paintWayCover()`, or a figure can stand on it; an area,
-    however tinted, is ground. The lines are traced in the unit a summit's
-    height is written in (`ReliefContours.Unit.reading(in:)`), so the figure
-    is a round number of it.
+    (`VectorTileContourFigures`), whole inside its tile. A line or a mark newly
+    drawn over the ground joins `VectorTilePainter.groundCover()`, and a layer
+    of ways `paintWayCover()`, or a figure can stand on it; an area, however
+    tinted, is ground. The lines are traced in the unit a summit's height is
+    written in (`ReliefContours.Unit.reading(in:)`).
 - **The extras fill in what the basemap leaves out**
-  (`VectorTileSource.Extras`): a second archive that
-  `Scripts/vector-extras.sh` builds, its layers named as the basemap's are.
-  They are never the map's reason to fall back. A tile drawn without extras
-  it failed to get is provisional
-  (`VectorTileClient.Drawing.provisional`): held in memory alone and drawn
-  again, never filed for a week.
+  (`VectorTileSource.Extras`): a second archive that `Scripts/vector-extras.sh`
+  builds, its layers named as the basemap's are. They are never the map's
+  reason to fall back. A tile drawn without extras it failed to get is
+  provisional (`VectorTileClient.Drawing.provisional`): held in memory alone
+  and drawn again, never filed.
 - **A tile is drawn so that the tile beside it agrees.** A name never crosses
   its tile's edge. Whatever repeats (a name along a line, a road number, a
   pattern) stands on marks worked out from the whole line or the whole world,
@@ -1097,33 +1034,28 @@ is promoted, and stamps the version at build time: the tags, not
   - every tile of a map not drawn in Carto's colors
     (`TileProvider.fallsBackToRasterTiles`)
 - **With no request allowed, the map's other colors stand in** for a missing
-  tile (`TileStandIns.swift`), because the map turns dark with the phone
-  wherever the hiker is. Only the draw pass reads one, and it stays filed under
-  its own map's key: under the missing tile's it would reach a *Map Modes* card
-  and outlast the reconnect.
-- **openstreetmap.org stands beside it while the style is new.**
-  `TileProvider.openStreetMapRaster` (`osm_raster`), the card after Apple's
-  on *Map Modes*, draws the OSMF's raster tiles alone, for comparison. It
-  goes once the transition is over, and a choice stored for it then reads as
-  the default.
-- **No suite reaches the tile server.** `TileCache.shared` has no vector
-  source under `isRunningTests`, UI tests included
+  tile (`TileStandIns.swift`). Only the draw pass reads one, and it stays filed
+  under its own map's key.
+- **openstreetmap.org stands beside it while the style is new**, for
+  comparison: `TileProvider.openStreetMapRaster` (`osm_raster`), the card after
+  Apple's on *Map Modes*, draws the OSMF's raster tiles alone. It goes once the
+  transition is over.
+- **No suite reaches the tile server.** `TileCache.shared` has no vector source
+  under `isRunningTests`, UI tests included
   (`VectorTileArchives.forThisLaunch()`), except a launch that passes
-  `--ui-test-tile-server`, which only the App Store frames do. The squares
-  have no server then at all (*The trail squares*), except the heights
-  OpenHikes Terrain is shaded from, which that one launch reads with the
-  map (`ReliefSquares.forThisLaunch()`).
-- **A new build gets a new archive name**, carrying its date, and the
-  extras the hour too: the server's cache holds a tile for a day, so a build
+  `--ui-test-tile-server`, which only the App Store frames do. That launch also
+  reads the heights a map is shaded from (`ReliefSquares.forThisLaunch()`), and
+  no other squares (*The trail squares*).
+- **A new build gets a new archive name**, carrying its date, and the extras
+  the hour too: the server's cache holds a tile for a day, so a build
   overwritten in place would mix two builds on screen.
 - **The server's manifest names the archives the app draws from**
   (`VectorTileArchiveManifest`): `manifest.json` at the server's root, a copy
   of the bundled `VectorTileArchiveManifest.json`. A build draws the first
-  basemap of the schema it reads and the first extras of a generation it
-  reads, so extras an installed app would draw wrong go up as the next
-  generation, and the last of the old one stays listed. The app reads the
-  manifest again when it comes to the front and when an archive answers 410,
-  so it moves without a release (`VectorTileArchives`).
+  basemap of the schema it reads and the first extras of a generation it reads,
+  so extras an installed app would draw wrong go up as the next generation, and
+  the last of the old one stays listed. The app reads the manifest again when
+  it comes to the front and when an archive answers 410 (`VectorTileArchives`).
 - **The server is not in this repository.** It is a Worker and an R2 bucket.
   Refreshing it, and what it holds now, are *The tile server* in
   `OPERATIONS.md`.
@@ -1141,9 +1073,8 @@ for one download, any of their states or provinces, from *Offline Maps*.
   Earth draws otherwise.
 - **An area is up to eight files, one a role** (`OfflineCountryManifest.Role`),
   each cut from the world's archive by `Scripts/offline-countries.sh`, never
-  rebuilt from an extract. The basemap and the extras go to zoom 14, and
-  *Extra Detail* adds zoom 15. How far past the outline the last four reach is
-  in `Trails.swift`, `Routing.swift`, `Places.swift` and `Elevation.swift`,
+  rebuilt from an extract. The basemap and the extras go to zoom 14, and *Extra
+  Detail* adds zoom 15. How far past the outline the last four reach is argued
   under `Scripts/lib/offline-countries/`.
 
   | Role | Taken by | Read through |
@@ -1155,15 +1086,14 @@ for one download, any of their states or provinces, from *Offline Maps*.
   | `places` | every download | `DownloadedSquares` |
   | `elevation` | *Elevation Data* | `DownloadedSquares` |
 
-  - The trail graph and the places have no switch, and the heights do, by
-    the owner's decision: the graph is a quarter of the map in a dense
-    country, and over ice or a vast area the heights outweigh the map many
-    times. An area's record says whether it has the heights
+  - The trail graph and the places have no switch, and the heights do, by the
+    owner's decision: over ice or a vast area the heights outweigh the map many
+    times. An area's record says whether it has them
     (`OfflineCountryStore.Record.hasElevation`).
-  - Every square one of those four covers is a tile of it, one with
-    nothing in it included (sea is posts at 0 m), so a square it lacks is one
-    it says nothing about. Each library reads the downloads first, square by
-    square, then its cache and the server.
+  - Every square one of those four covers is a tile of it, an empty one
+    included (sea is posts at 0 m), so a square it lacks is one it says nothing
+    about. Each library reads the downloads first, square by square, then its
+    cache and the server.
   - What a download holds, and when it came, are read from the file that
     holds the square, never from the area's bounds, which are the map's and
     narrower (`OfflineCountryArchives.trailGraphSquareArrival(named:)`).
@@ -1173,23 +1103,20 @@ for one download, any of their states or provinces, from *Offline Maps*.
     already down brings it at the next read of the list
     (`OfflineCountries.bringGainedFiles()`), never as an update. A file a
     switch decides is only ever offered.
-- **A switch changes no area already down**, by the owner's decision.
-  *Extra Detail* (`SettingsSwitch.offlineCountriesDetail`) and *Elevation Data*
+- **A switch changes no area already down**, by the owner's decision. *Extra
+  Detail* (`SettingsSwitch.offlineCountriesDetail`) and *Elevation Data*
   (`SettingsSwitch.offlineCountriesElevation`), both on by default, say what a
-  download takes as it starts. Flipping one brings, deletes and stops
-  nothing: the area's row offers the difference either way, at its size, and
-  only a tap on the offer downloads or deletes, with no alert between
-  (`OfflineCountries.extend(_:)` and `trim(_:)`,
-  `OfflineCountries+Extras.swift`). Nothing else may bring a switch's files
-  to an area: not a launch, not a read of the list, not the end of another
-  download.
-- **Cut on the server, read in place.** `Scripts/offline-countries.sh`'s
-  header is the procedure. A build is named for the later of its archives'
-  days. Its files go under `countries/`, never over a file of the same name,
-  and the manifest that promises them is written last
-  (`OfflineCountryManifest`). The app keeps each file as it arrived and reads
-  tiles out of it (`PMTilesArchive`). The tool compiles the app's files
-  (*The trail squares*).
+  download takes as it starts. The area's row then offers the difference either
+  way, at its size, and only a tap on the offer downloads or deletes, with no
+  alert between (`OfflineCountries.extend(_:)` and `trim(_:)`,
+  `OfflineCountries+Extras.swift`): never a launch, a read of the list or the
+  end of another download.
+- **Cut on the server, read in place.** `Scripts/offline-countries.sh`'s header
+  is the procedure. A build is named for the later of its archives' days. Its
+  files go under `countries/`, never over a file of the same name, and the
+  manifest that promises them is written last (`OfflineCountryManifest`). The
+  app keeps each file as it arrived and reads tiles out of it
+  (`PMTilesArchive`).
 - **An area is drawn before the network is asked.** `TileCache` asks the
   downloaded areas (`OfflineCountryArchives`) ahead of the network policy and
   the tile server, and files the picture in the cache as any tile.
@@ -1197,38 +1124,34 @@ for one download, any of their states or provinces, from *Offline Maps*.
   (`OfflineCountries.areDrawn(on:)`), each in its own palette, and the two
   Terrain maps' relief from the area's heights where it has them.
 - **A download is `.speculative`** (`TileNetworkPolicy`), in a background
-  `URLSession`, and nothing on its path checks a subscription. Trying again
-  goes by what the server offers now (`OfflineCountries.retry`), because the
-  server deletes a build it has moved past.
+  `URLSession`. Trying again goes by what the server offers now
+  (`OfflineCountries.retry`), because the server deletes a build it has moved
+  past.
 - **Checked before it is used.** Each file is staged and moved into place
   only once its size and SHA-256 match the manifest's
   (`OfflineCountryStore.isWhole`).
-- **Owned by an index, not a row**, because the tile cache reads the list from
-  MapKit's drawing threads, where a main-actor model cannot be read.
-  `OfflineCountryStore` keeps a JSON index beside the archives under
+- **Owned by an index, not a row**, because MapKit's drawing threads read the
+  list. `OfflineCountryStore` keeps a JSON index beside the archives under
   Application Support, out of the backup. The launch sweep deletes every
   archive the index does not hold, and never a file the index on disk names.
-- **A file the index names stays its owner's even when it will not open.** An
-  area keeps it, offers it again (`OfflineCountries.unopenable`), and counts
-  as drawn only if its basemap opened (`isDrawn`). Filtering the index
-  instead would let the sweep delete checked files over a read the device
-  refused for the moment.
-- **An index that cannot be read is not an empty one.** Before the device's
-  first unlock, a launch the system makes can list and delete files and read
-  none. So a launch that cannot read the index, or the list of downloads
-  under way, opens, resumes and sweeps nothing (`OfflineCountryStore.List`).
-  A change to `OfflineCountryStore.Record`, or to the manifest's `Country`
-  inside it, has to keep reading the index an installed build wrote, or that
-  build's downloads are lost to their owner.
+- **A file the index names stays its owner's even when it will not open**,
+  because the device can refuse a read for the moment. An area keeps it, offers
+  it again (`OfflineCountries.unopenable`), and counts as drawn only if its
+  basemap opened (`isDrawn`).
+- **An index that cannot be read is not an empty one**
+  (`OfflineCountryStore.List`). A launch that cannot read it, or the list of
+  downloads under way, opens, resumes and sweeps nothing. A change to
+  `OfflineCountryStore.Record`, or to the manifest's `Country` inside it, has
+  to keep reading the index an installed build wrote, or that build's downloads
+  are lost to their owner.
 - **A name off the network never reaches a path.** The manifest's file names
   are held to the shape the server's route serves
   (`OfflineCountryManifest.File.hasSafeName`), and an area listing one that
   is not is left off whole.
 - **The list is read to leave the server room to move**
-  (`OfflineCountryManifest.catalog(from:)`): a file of a role a build does
-  not know, and an area it would draw wrong, are left out. The index on the
-  device and the cutting tool refuse such a file instead, because one left
-  out of what owns it would be swept.
+  (`OfflineCountryManifest.catalog(from:)`): a file of a role a build does not
+  know, and an area it would draw wrong, are left out. The index on the device
+  and the cutting tool refuse such a file instead, or it would be swept.
 - **No suite reaches the server or the session.**
   `OfflineCountries.forThisLaunch()` has neither under `isRunningTests`. The
   one way past the server is
@@ -1255,16 +1178,15 @@ for one download, any of their states or provinces, from *Offline Maps*.
 - **`OpenHikes/PrivacyInfo.xcprivacy` ships with the app.** It declares five
   required-reason codes (`CA92.1`, `C617.1`, `3B52.1`, `35F9.1`, `E174.1`) and
   five collected types, all linked to the user and none used for tracking:
-  precise location, photos, other user content, user ID and fitness.
-  Publishing a hike sends all five. A new required-reason API adds its code
-  in the same change, and `PrivacyManifestTests` pins the collected set both
-  ways.
+  precise location, photos, other user content, user ID and fitness. Publishing
+  a hike sends all five. A new required-reason API adds its code in the same
+  change, and `PrivacyManifestTests` pins the collected set both ways.
 - **Background location is described in three places, and they must agree**,
-  translations included: the `Info.plist` purpose strings, the Background
-  Trail Tracking footer, and App Review's notes in App Store Connect. Always
-  access is for the widget and the Live Activity; the `location` background
-  mode is for the recorder and for a walk with junction warnings on, and the
-  `audio` mode is for those warnings alone (`JunctionVoice`).
+  translations included: the `Info.plist` purpose strings, the Background Trail
+  Tracking footer, and App Review's notes in App Store Connect. Always access
+  is for the widget and the Live Activity; the `location` background mode is
+  for the recorder and for a walk with junction warnings on, and the `audio`
+  mode is for those warnings alone (`JunctionVoice.swift`).
 - **Strings live in String Catalogs, in English, German, French, Spanish,
   Italian, Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish,
   Greek, Hungarian, Czech, Swedish, Japanese, and the Portuguese of Brazil
@@ -1284,10 +1206,10 @@ for one download, any of their states or provinces, from *Offline Maps*.
     address, its words for the app's things and its punctuation from the
     entries already there.
   - **Copy is a simple explanation.** A footer, alert or empty state says what
-    a control does, or what happened and what to do next, in a sentence or
-    two. The reasoning and the edge cases stay out of it, and go on the
-    support page when a hiker needs them. `StringCatalogTests` holds every
-    English value under a length ceiling.
+    a control does, or what happened and what to do next, in a sentence or two.
+    The reasoning and the edge cases go on the support page when a hiker needs
+    them. `StringCatalogTests` holds every English value under a length
+    ceiling.
   - A count is a plural variation, never `if count == 1`. Figures are
     formatted per locale and never catalogued.
   - **One English word that a translation splits takes a second key**:
@@ -1320,18 +1242,18 @@ for one download, any of their states or provinces, from *Offline Maps*.
     addresses.
   - The hosted tests and the UI suites assert English copy, so they assume a
     simulator whose language is English, as CI's is.
-- **Every map and hiking feature is free, and OpenHikes Pro unlocks extra app
-  icons alone** (`AppIconChoice`), by the owner's decision. Pro is one monthly
-  subscription that supports the app, and no feature, map or limit may read
-  `ProSubscriptionStore.isSubscribed`: it decides what Settings' *OpenHikes
-  Pro* row (`SettingsProRow`) says and opens, and which icons can be chosen
-  (`AppIconController`).
+- **Every map and hiking feature is free, publishing to the community included,
+  and OpenHikes Pro unlocks extra app icons alone** (`AppIconChoice`), by the
+  owner's decision. Pro is one monthly subscription that supports the app, and
+  no feature, map or limit may read `ProSubscriptionStore.isSubscribed`: it
+  decides what Settings' *OpenHikes Pro* row (`SettingsProRow`) says and opens,
+  and which icons can be chosen (`AppIconController`).
   - **`ProSubscriptionStore.productID` (`…pro.maps.monthly`) never changes.**
     It is recorded against every purchase.
   - **Every place that sells it says that it is optional and unlocks the
     icons**: `ProSupportView`, which shows each one, `OpenHikes.storekit`, the
-    terms and the support page in every language and the About page (all three
-    on openhikes.app), the README and App Store Connect. They change together.
+    terms, the support page and the About page on openhikes.app in every
+    language they have, the README and App Store Connect. They change together.
   - The screen is reached from that row and from a locked icon, both in
     Settings.
   - **The standard icon comes back when the subscription ends**, by the
@@ -1344,8 +1266,7 @@ for one download, any of their states or provinces, from *Offline Maps*.
 
 These rules are what keep an idle map at zero SwiftUI body evaluations, a chart
 scrub from re-running anything above the chart, and a backgrounded recording
-from rendering at all. Every one of them first produced a convincing wrong
-answer.
+from rendering at all.
 
 - **Only a `View` type is a boundary.** A helper `func`, a computed `var` and a
   `.toolbar`, `.overlay` or `.safeAreaInset` closure are all inlined into the
@@ -1356,18 +1277,17 @@ answer.
 - **A binding belongs to the body that creates it.** That body re-runs on every
   write, and `Binding(get:set:)` reads its getter during construction.
   - Fix shapes: `HikeTitleEditor`, which makes its own binding
-    (`HikeTitleEditorIsolationTests`), and `SheetPresentation.pathBinding`, which
-    is built once.
+    (`HikeTitleEditorIsolationTests`), and `SheetPresentation.pathBinding`,
+    which is built once.
   - A screen's `@FocusState` re-runs that screen whenever the keyboard comes or
     goes.
   - A view that stores one re-runs on every write through it too, equatable or
-    not, because a `Binding` is a `DynamicProperty` (next point).
+    not, because a `Binding` is a `DynamicProperty` (next point). So
     `ElevationChartPlot` holds none: the marks keep the selection
-    (`ElevationScrubSelection`) and the plot passes on closures.
+    (`ElevationScrubSelection`).
 - **Any `DynamicProperty` invalidates the view that declares it**, even if
   nothing reads it. `@Environment(\.dismiss)` is the worst offender: its value
-  is new on every presentation pass, and one backgrounding rebuilt a photo grid
-  eight times.
+  is new on every presentation pass.
   - Fix shapes: `SheetPresentation`, which keeps raw state
     `@ObservationIgnored` and publishes coarse flags, and `DismissButton` /
     `.dismiss(when:)` (`General/Dismissal.swift`).
@@ -1380,15 +1300,16 @@ answer.
   Compare what it draws from, by identity, and leave the closures out
   (`HikeDetailView+Equatable.swift`, `MapSheet`, `MapSheetHikes`).
 - **A `.safeAreaInset` on a screen pushed into the sheet costs the whole
-  sheet.** Each re-run of the body that applied it re-evaluated `MapSheet`
-  and everything under it a second time. Put such content in the screen's
-  own layout, as `RecordingPlaceTips` is.
+  sheet**: each re-run of the body that applied it re-evaluates `MapSheet` a
+  second time. Put such content in the screen's own layout, as
+  `RecordingPlaceTips` is.
 - **A computed property that sorts looks like a field access.** Read
   `Hike.orderedPhotos` once per pass.
 - **`@Observable` filters same-value writes only for `Equatable` properties, and
   `@Model` filters none.**
-  - A dedup guard on an `Equatable` observable property therefore cannot be
-    proven by a test, because the runtime has already filtered the write.
+  - So write an `Equatable` observable property without comparing first. A
+    guard there cannot be proven by a test, because the runtime has already
+    filtered the write.
   - A guard on a non-`Equatable` property is load-bearing
     (`RouteHighlight.move(to:)`, `LocationManager.publish`).
   - `RenderIsolationTests+Observation.swift` pins both behaviors.
@@ -1400,8 +1321,7 @@ answer.
 **Measuring.** `Scripts/render-trace.sh` runs a UI-test selection under
 Instruments and credits every body evaluation, with the property changes that
 caused it, to the test step it ran in. Give it the pool device and the
-checkout's own build, as `run-ui-tests.sh` takes them
-(`--device "$udid" --derived-data DerivedData`).
+checkout's own build (`--device "$udid" --derived-data DerivedData`).
 
 - `report.md` leads with hot spots (a view that ran three or more times in one
   step). `bodies.tsv` holds the counts.
@@ -1413,15 +1333,12 @@ checkout's own build, as `run-ui-tests.sh` takes them
   `Self._logChanges()` to it next.
 - The trace facility is one per machine, so the script refuses to start while
   another `xctrace record` runs.
-- **A recording says how busy the machine was.** A busy CPU moves counts as
-  well as times: until AttributeGraph has built a view type's comparison
-  layout, which load delays, `.equatable()` is not consulted and the body runs
-  on every pass (`MachineLoad`). Each test's *CPU* is in its heading, the hot
-  spots and the comparison. Trace a test that ran on a busy machine alone
-  before reading its change as the code's.
-- Durations come from a Debug build on a simulator. They are comparable between
-  runs but are not frame budgets; use device Instruments for frame time and
-  energy.
+- **A recording says how busy the machine was**, in each test's heading, the
+  hot spots and the comparison, because a busy CPU moves counts as well as
+  times (`MachineLoad`). Trace a test that ran on a busy machine alone before
+  reading its change as the code's.
+- Durations come from a Debug build on a simulator. Compare them between runs,
+  but use device Instruments for frame time and energy.
 
 ## Energy policies in force
 
@@ -1432,9 +1349,9 @@ type it names has the reason. Do not weaken one without a measurement.
   `desiredAccuracy` drops only for Low Power Mode or thermal `.serious` and
   above. `.fair` is excluded, because a phone in a sunny pocket sits there all
   summer. `distanceFilter` also widens when the hiker stands still.
-- **Tile fetching is split by purpose** (`Tiles/TileNetworkPolicy.swift`).
+- **Tile fetching is split by purpose** (`Tiles/TileNetworkPolicy.swift`):
   `.interactive` (someone is looking) and `.speculative` (bulk downloads and
-  prefetching ahead of need) are treated differently:
+  prefetching ahead of need).
 
   | Condition | `.interactive` | `.speculative` |
   |---|---|---|
@@ -1445,10 +1362,10 @@ type it names has the reason. Do not weaken one without a measurement.
   The policy has no setting. Every refusal logs a stable `reason` and serves
   saved coverage.
 - **A pause spends nothing unless something will read it**
-  (`Reminders/MovementReminderController.swift`). With reminders off, or
-  before the first fix, GPS stops. Otherwise the app uses the cheapest
-  delivery that still notices a departure: significant-change monitoring with
-  Always access, or a 100-meter feed with When In Use.
+  (`Reminders/MovementReminderController.swift`). With reminders off, or before
+  the first fix, GPS stops. Otherwise the app uses the cheapest delivery that
+  still notices a departure: significant-change monitoring with Always access,
+  or a 100-meter feed with When In Use.
 - **An auto-pause keeps its feed** (`HikeRecorder+AutoPause.swift`), because
   the first fixes of the walk away are the next segment's. Spending less on a
   long stop needs a device measurement first.
@@ -1461,13 +1378,13 @@ type it names has the reason. Do not weaken one without a measurement.
   `isIdleTimerDisabled`.
 - **A backgrounded recording draws nothing and ticks nothing.**
   `MapView.Coordinator` defers overlay work until the app returns, driven by
-  `UIApplication` notifications rather than SwiftUI. The 1 Hz `TimelineView`
-  exists only while the scene is `.active`. The location background mode keeps
-  the app running, so iOS will not stop those timers for you.
+  `UIApplication` notifications rather than SwiftUI, and the 1 Hz
+  `TimelineView` exists only while the scene is `.active`. The location
+  background mode keeps the app running, so iOS will not stop those timers for
+  you.
 - **Terrain goes under the tiles only while the map is tilted**
-  (`Map/MapCoordinator+TerrainUnderTiles.swift`). MapKit keeps fetching the
-  map a replacing tile overlay hides, so terrain under the tiles costs Apple's
-  satellite imagery on every view.
+  (`Map/MapCoordinator+TerrainUnderTiles.swift`), because MapKit keeps fetching
+  the satellite imagery a replacing tile overlay hides.
 
 ## Schema and migration policy
 
@@ -1488,12 +1405,11 @@ type it names has the reason. Do not weaken one without a measurement.
   and changed settings. Reset mirrored data together with local data, or the
   old records come back.
 - **Versioned payloads match exactly.** The shared snapshots (v1) and the
-  journal header refuse any other version, with a diagnostic; that is
-  validation, not migration. Derived caches carry no version and are
-  regenerated when they fail to decode. The trail graph's region cache is the
-  exception, because its older files still decode: it counts its format
-  (`OverpassTrailGraphProvider.cacheFormat`), and a region in another format
-  reads as expired.
+  journal header refuse any other version, with a diagnostic. Derived caches
+  carry no version and are regenerated when they fail to decode. The trail
+  graph's region cache is the exception, because its older files still decode:
+  it counts its format (`OverpassTrailGraphProvider.cacheFormat`), and a region
+  in another format reads as expired.
 - **Revisit this policy only when installs must survive upgrades.** Then
   freeze the actual model and every encoded type, write a real migration
   plan, and test previous-version stores from disk. Never put a new version
@@ -1514,10 +1430,9 @@ type it names has the reason. Do not weaken one without a measurement.
 - **Only a Console promote changes production.** SwiftData creates a column in
   development on the first non-nil save, but a save in production cannot add a
   field. So a new synced field must be promoted before any build that writes it
-  reaches the production environment, and an App Store Connect upload,
-  TestFlight included, does. The steps and the field shapes are *Promoting a
-  CloudKit field* in `OPERATIONS.md`, and what both environments hold now is
-  *CloudKit deployment state* there.
+  is uploaded to App Store Connect, TestFlight included. The steps and the
+  field shapes are *Promoting a CloudKit field* in `OPERATIONS.md`, and what
+  both environments hold now is *CloudKit deployment state* there.
 
 ## The community feature
 
@@ -1531,9 +1446,9 @@ read. `Community/` is separate from `Sync/` and never touches the
 ### The schema is the moderation gate
 
 CloudKit grants permissions per record type, never per field, so review is
-enforced by the schema rather than by a flag. `CommunitySchema` has the kind
-of each index and the reasons, and `SECURITY.md` what would be a hole. Every
-type except the queue is world-readable: browsing needs no account.
+enforced by the schema rather than by a flag. `CommunitySchema` has the
+reasons, and `SECURITY.md` what would be a hole. Every type except the queue is
+world-readable: browsing needs no account.
 
 | Record type | Created by / written by | Indexes |
 |---|---|---|
@@ -1549,8 +1464,8 @@ type except the queue is world-readable: browsing needs no account.
 - **A submission is write-once.** A listing points at its submission, so an
   author who could write would be able to swap an approved route. Amending a
   route means a removal request plus a fresh share, and a takedown is a
-  reviewer's delete. A reviewer may correct only the title (on the listing)
-  and which photographs go (`keepOnlyPhotos`, before the listing exists).
+  reviewer's delete. A reviewer may correct only the title (on the listing) and
+  which photographs go (`keepOnlyPhotos`, before the listing exists).
 - **The missing indexes are the security control.** A submission is fetched
   only by record ID, so any index on one, including the `___recordID` the
   Console adds by default, would list every unreviewed upload. `authorID` has
@@ -1558,9 +1473,8 @@ type except the queue is world-readable: browsing needs no account.
 - **A new field arrives indexed.** A field that a first save auto-creates
   arrives with every index, and an auto-created type also gets
   `GRANT WRITE TO "_creator"`. Change the schema by import (*Promoting a
-  CloudKit field* in `OPERATIONS.md`) and **re-read the index list after
-  every change**. A promote can also
-  drop indexes and downgrade grants.
+  CloudKit field* in `OPERATIONS.md`) and **re-read the index list after every
+  change**: a promote can also drop indexes and downgrade grants.
 - **No export shows the role membership.** `reviewer` membership is set per
   environment in the Console. Whether an account can add itself to `reviewer`
   (`Users` grants `WRITE TO "_creator"`) is unverified, so test it before
@@ -1578,10 +1492,6 @@ type except the queue is world-readable: browsing needs no account.
   which removes the share button and the list. The only way past that is
   `--ui-test-community=<scenario>`, which selects the `DEBUG`-only
   `SeededCommunityTransport`.
-- **The feature is free**, including publishing and photo contributions.
-  Nothing on the publish path checks a subscription. Do not add one back
-  without the decision being made again in the open; only the schema decides
-  what reaches other people.
 - **The server decides who reviews.** No role is stored. `reviewQueue()`
   reports a refusal as `.notPermitted`, not as an empty list, and
   `CommunityReviewQueue.isReviewer` only hints at what to draw.
@@ -1591,13 +1501,13 @@ type except the queue is world-readable: browsing needs no account.
   happens only through an explicit *Check Whether It's Still Live*, and
   `forgetPublication` clears both columns only after the listing is confirmed
   gone, because queries are eventually consistent.
-- **Reporting is an email; blocking is device-local.** Both follow from
-  account-free browsing. `CommunityBlockList` keeps blocks in unsynced
-  `UserDefaults`, keyed on `CommunityHike.authorID` (the CloudKit creator,
-  which the app copies at publication), never on a typed name. A listing
-  without an `authorID` is dropped, and blocked authors are excluded before a
-  page's `limit` is spent (`CommunityPageBudget`). Report and Block sit on
-  the content's screen, never on a row.
+- **Reporting is an email; blocking is device-local**, because browsing needs
+  no account. `CommunityBlockList` keeps blocks in unsynced `UserDefaults`,
+  keyed on `CommunityHike.authorID` (the CloudKit creator, which the app copies
+  at publication), never on a typed name. A listing without an `authorID` is
+  dropped, and blocked authors are excluded before a page's `limit` is spent
+  (`CommunityPageBudget`). Report and Block sit on the content's screen, never
+  on a row.
 - **A submission and its review notice are two saves, and a failed notice must
   not lose the upload** (`CommunityUploadQueueing`).
   - *Finish Sending* saves the notice and nothing else; it never re-uploads.
@@ -1620,12 +1530,12 @@ type except the queue is world-readable: browsing needs no account.
   list.
 - **What is sent is stated, and the statements move together.**
   `CommunityShareDisclosureTests` holds the share footer to the payload. The
-  privacy manifest, and the privacy policy and the terms on openhikes.app,
-  with their translations, change whenever what is sent changes, what a reviewer may do
-  changes, the removal, *Check Whether It's Still Live*, reset or *Finish
-  Sending* flows change, what the Commons requests ask for or keep changes,
-  or `CommunityPublisher.maximumPhotos` (36) changes. App Store Connect's own
-  privacy answers are separate, and the manifest does not update them.
+  privacy manifest, and the privacy policy and the terms on openhikes.app with
+  their translations, change whenever one of these does: what is sent, what a
+  reviewer may do, the removal, *Check Whether It's Still Live*, reset or
+  *Finish Sending* flows, what the Commons requests ask for or keep, or
+  `CommunityPublisher.maximumPhotos` (36). App Store Connect's own privacy
+  answers are separate, and the manifest does not update them.
 
 ### Links to a hike
 
@@ -1635,18 +1545,18 @@ stands between, and nothing lists links: the id is the gate.
 
 - **The document is the web's contract.** "openhikes.share" version 1 is
   specified in that repository's `src/lib/hikes/share-document.ts`, and
-  `HikeLinkDocumentTests` holds `HikeLinkDocument` to its golden documents,
-  copied into `OpenHikesTests/Hikes/Links/`. A change to what a key means is
-  the next version, made on both sides; copy the goldens again when the web
+  `HikeLinkDocumentTests` holds `HikeLinkDocument` to copies of its golden
+  documents. A change to what a key means is the next version, made on both
+  sides; copy the goldens into `OpenHikesTests/Hikes/Links/` again when the web
   writes new ones.
 - **An id is 22 random characters** of `[0-9A-Za-z]` from
   `SecRandomCopyBytes` (`HikeLink.makeID()`), never derived from anything.
   The type carries no index, `___recordID` included, and is made by
   `cktool import-schema`, never by a first save.
-- **A link is named before its record is saved**, as a mirrored
-  `HikeShareLink` row of its own, never a column on `Hike`: mirroring keeps
-  the last write to a column, and two devices sharing at once would lose one
-  id with its record live. Rows join on `hikeID` and outlive the hike.
+- **A link is named before its record is saved**, as a mirrored `HikeShareLink`
+  row of its own, never a column on `Hike`, where two devices sharing at once
+  would lose one id with its record live. Rows join on `hikeID` and outlive the
+  hike.
 - **A hike's shares and stops run in turn** (`HikeLinkSharing`, one per
   launch), so a stop never deletes a record whose save is still on its way.
 - **A name goes only once nothing can bring its record back:** confirmed,
@@ -1654,12 +1564,12 @@ stands between, and nothing lists links: the id is the gate.
   ago (`HikeLinkSighting`), by this device's clock and never another's. A
   failed save keeps its name. A stop that has to keep one says so
   (`HikeLinkFailure.stillSaving`), and the launch sweep lets it go later.
-- **The device that deletes a hike stops its links**, from a
-  `DeletedHikeLinks` written in the deletion's save, at once and at every
-  launch. Every deleted hike leaves one, kept until no link is left and
-  `HikeLinkSharing.lateRowSeconds` have passed, because a link's row can
-  arrive after the deletion. Never another device: a link's row can arrive
-  before its hike does.
+- **The device that deletes a hike stops its links**, from a `DeletedHikeLinks`
+  written in the deletion's save, at once and at every launch. Every deleted
+  hike leaves one, kept until no link is left and
+  `HikeLinkSharing.lateRowSeconds` have passed, because a link's row can arrive
+  after the deletion. Never another device: a link's row can arrive before its
+  hike does.
 - **A link is never edited.** The same document hands out the same link once
   the server says its record is still there; a changed hike gets a new one,
   and *Stop Sharing Link* deletes them all, in batches one request takes.
@@ -1671,16 +1581,15 @@ stands between, and nothing lists links: the id is the gate.
   which takes *Share Link* off the menu, and the one way past is
   `--ui-test-hike-link=<seeded|slow|unreachable>` (`SeededHikeLinkTransport`).
 - **What the link ends on is UIKit's** (`HikeLinkPresenter`): the share sheet,
-  or a failure, presented once the *Share* menu has closed. A SwiftUI alert
-  attached to a `Menu` is never presented, and one asked for while the menu
-  closes is lost.
+  or a failure, presented once the *Share* menu has closed. SwiftUI loses an
+  alert asked for while the menu closes, and never presents one attached to a
+  `Menu`.
 
 ### OpenStreetMap and Wikimedia Commons
 
 - **Two sources feed the list.** `MergedCommunityTransport` combines CloudKit
-  with `CuratedTrailSourcing`: OpenStreetMap's `route=hiking` relations, read
-  from the pre-built squares where they have an answer and from Overpass where
-  they do not (*The trail squares*).
+  with `CuratedTrailSourcing`: OpenStreetMap's `route=hiking` relations, from
+  the pre-built squares or else Overpass (*The trail squares*).
   - The `limit` is spent on CloudKit first, so a published hike never loses its
     place.
   - A curated failure comes back as a `CuratedTrailOutage` beside the rows,
@@ -1689,28 +1598,26 @@ stands between, and nothing lists links: the id is the gate.
     a curated ID never reaches CloudKit.
   - A curated route has no Report, Block or Take Down. It links to
     openstreetmap.org instead, which is also its ODbL attribution.
-- **Only a hiker's own request asks Overpass.** `overpass-api.de` allows a few
-  request slots per address, and has answered this app with a `429`.
-  A pan never asks anything; only the tab and the pill do, and
-  nothing is fetched until the *Community* tab opens. A name typed in the
-  map's search field is looked for around the map in the squares alone,
-  never of Overpass (`CuratedTrailSourcing.trails(matching:near:limit:)`).
-  A search asks through `OverpassConversation`'s gate and its single retry,
-  and a `429` stops every caller: the launch makes one
-  `OverpassRetryDeadline` and hands it to the Community search, the place
-  search and both trail graphs.
+- **Only a hiker's own request asks Overpass**, which allows a few request
+  slots per address and has answered this app with a `429`. A pan never asks
+  anything; only the tab and the pill do, and nothing is fetched until the
+  *Community* tab opens. A name typed in the map's search field is looked for
+  around the map in the squares alone, never of Overpass
+  (`CuratedTrailSourcing.trails(matching:near:limit:)`). A search asks through
+  `OverpassConversation`'s gate and its single retry, and a `429` stops every
+  caller: the launch makes one `OverpassRetryDeadline` and hands it to the
+  Community search, the place search and both trail graphs.
 - **A curated route's heights are read when it is opened, never for a
   list**, from the elevation squares (*The elevation squares*).
 - **Commons photographs** fill a curated route's strip, the area search and
   a hike that has none (`CommonsPhotoSourcing`, live only from the
   composition root).
   - **A hike in the library with no photographs is given Commons' along its
-    line the first time it is opened**, kept as *Add to My Hikes* keeps a
-    curated route's, by the owner's decision (`HikeCommonsPhotos`), while
-    *Add Photos from Wikimedia Commons* is on: on until the hiker turns it
-    off, and synced (`SettingsSwitch.commonsPhotos`). Once
-    across every device, because `Hike.commonsPhotosAsked` is mirrored, and
-    written only once Commons has answered: finding nothing where it could
+    line the first time it is opened**, by the owner's decision
+    (`HikeCommonsPhotos`), while *Add Photos from Wikimedia Commons* is on: on
+    until the hiker turns it off, and synced (`SettingsSwitch.commonsPhotos`).
+    Once across every device, because `Hike.commonsPhotosAsked` is mirrored,
+    and written only once Commons has answered: finding nothing where it could
     not ask is `CommonsRouteFailure.unanswered`, never an answer of none.
   - Keep only CC BY, CC0 or public-domain files, credited with
     `PhotoLicenseCredit` on a card and at the foot of a full-screen one
@@ -1724,31 +1631,29 @@ stands between, and nothing lists links: the id is the gate.
     is shown, never for a list, and only as the revision its credit
     describes (`HikePhotoLicense.fileSHA1`, `CommonsCopy`). It is reached
     only through `HikePhotoStore.shared` (`CommonsPhotoRefetch`).
-  - A curated route's photographs join its strip and the map's pins in
-    walking order as they land (`CommonsPhotoArrivals`), and until the pick
-    is made the strip says it is looking, never how many. A preview's
-    photographs move along when contributions land ahead of them, so pins,
-    pin taps, *Show on Map* and the gallery's pages name a photograph by its
-    downloaded file, never by its place (`CommunityPhotoPinSelection`,
-    `applyCommunityPhotoPins`), and a gallery over a preview reads the
-    visit's photographs as they land (`CommunityPhotoViewer.Live`).
+  - A curated route's photographs join its strip and the map's pins in walking
+    order as they land (`CommonsPhotoArrivals`), and until the pick is made the
+    strip says it is looking, never how many. Contributions that land ahead of
+    them move a preview's photographs along, so pins, pin taps, *Show on Map*
+    and the gallery's pages name one by its downloaded file, never by its place
+    (`CommunityPhotoPinSelection`, `applyCommunityPhotoPins`,
+    `CommunityPhotoViewer.Live`).
 - **Wikipedia on a place's card** (`Hikes/Places/Wikidata/`) is asked for when
-  a card opens, never for a list, and never in Low Data Mode. What comes back
-  is kept in memory only (`WikidataPlaceLookup`): the words are Wikipedia's,
-  under CC BY-SA, so they are shown with their credit and link and never
-  written to the device, copied into a hike or shared.
+  a card opens, never for a list, and never in Low Data Mode. The words are
+  Wikipedia's, under CC BY-SA, so they are shown with their credit and link,
+  kept in memory only (`WikidataPlaceLookup`), and never written to the device,
+  copied into a hike or shared.
 - **Shared hikes draw as lines and pins.** MapKit never hit-tests overlays, so
   the app does (`RouteHitTest`). Pins stay, because a polyline is not an
   accessibility element.
 
 ### The trail squares
 
-A question that used to wait in Overpass's queue is answered ahead of time:
-OpenStreetMap is filed by map square into PMTiles archives on the tile
-server, one tile a square, fetched by name (`SquareArchive`,
-`SquareArchiveServer`). There are five sets. The rules here hold for all of
-them, and the four sections after this one add their own. Each grid's file
-argues its size and has the measurements.
+OpenStreetMap is filed by map square into PMTiles archives on the tile server,
+one tile a square, fetched by name (`SquareArchive`, `SquareArchiveServer`).
+There are five sets. The rules here hold for all of them, and the four sections
+after this one add their own. Each grid's file argues its size and has the
+measurements.
 
 | Set | Holds | Grid | Read by | With no answer |
 |---|---|---|---|---|
@@ -1762,30 +1667,28 @@ argues its size and has the measurements.
   squares only when every square within its reach was read or has no tile, in
   an archive the server lists and this build reads. So an empty answer means
   *nothing here*, and anything less goes by the table's last column. Where
-  some day-hike squares were read, another could not be, or the server no
-  longer lists any, and Overpass cannot be asked or does not answer, the
-  routes of those read are offered as a part, and the caption says some may
-  be missing (`TrailCellAnswer.partial`).
+  Overpass cannot answer either, the day hikes of the squares that were read
+  are offered as a part, and the caption says some may be missing
+  (`TrailCellAnswer.partial`).
 - **A downloaded area's squares are read first** (*The offline countries*),
   in every set but `routes`, which no download holds.
 - **Only a build of the whole planet goes up.** A square with no tile is read
   as ground with nothing on it, so `pack` and `upload-archive` refuse a build
   without `--world`.
 - **Each set has a list of its own in the server's manifest**, under its name,
-  newest first (*Tiles*). A build reads the first archive of its set's
-  generation and zoom, and a new build is a new archive name, never one
-  replaced in place. A 410 has the manifest read again and every square of
-  that call asked again, so that a call's squares are one build's. A call is
-  held to its library's limit for a whole request, and keeps what arrived by
-  then.
+  newest first, and a new build is a new archive name, as in *Tiles*. A build
+  reads the first archive of its set's generation and zoom.
+- **A call's squares are one build's** (`SquareArchiveServer`): a 410 has the
+  manifest read again and every square of that call asked again. A call is held
+  to its library's limit for a whole request, and keeps what arrived by then.
 - **The file's generation is in its archive's entry in the manifest**, and in
   the squares' names (`trails1_…`). A file an installed build cannot read
   goes up as the next generation, beside the old one, which stays listed for
   the builds that read only that.
 - **A square is a tile at its row and column** (`SquareArchive`), at the
-  shallowest zoom that holds every square of its grid, one zoom a
-  hiking-routes level. The trail graph's tiles are its regions. The zooms
-  are a storage contract (`SquareArchiveTests`).
+  shallowest zoom that holds every square of its grid, one zoom a hiking-routes
+  level. The trail graph's tiles are its regions. The zooms are a storage
+  contract (`SquareArchiveTests`).
 - **The tools compile the app's grid, file and archive files as they stand**
   (`tool_sources` in `Scripts/trail-cells.sh` and
   `Scripts/offline-countries.sh`), so those import nothing of the app's.
@@ -1810,12 +1713,12 @@ argues its size and has the measurements.
   `OPERATIONS.md`.
 - **No suite reaches any of the squares.** Each set's source is `nil` under
   `isRunningTests`: `makeCommunityTransport(retryDeadline:)`,
-  `HikingRouteSquares.forThisLaunch()`, `makeTrailPointSource(squares:retryDeadline:)`,
-  `TrailGraphSquareLibrary.forThisLaunch()` and
-  `makeTrailElevationSource()`. The heights a map is shaded from are the
-  map's, and follow its rule instead (*Tiles*). The hiking routes have a
-  launch argument of their own, `--ui-test-hiking-routes`, which one App
-  Store frame passes.
+  `HikingRouteSquares.forThisLaunch()`,
+  `makeTrailPointSource(squares:retryDeadline:)`,
+  `TrailGraphSquareLibrary.forThisLaunch()` and `makeTrailElevationSource()`.
+  The hiking routes have a launch argument of their own,
+  `--ui-test-hiking-routes`, which one App Store frame passes, and the heights
+  a map is shaded from follow the map's rule (*Tiles*).
 
 ### The hiking-routes layer
 
@@ -1823,23 +1726,21 @@ argues its size and has the measurements.
 OpenStreetMap has over whichever map is selected, colored by its network. The
 app draws it (`HikingRoutesRenderer`) from the `routes` squares.
 
-- **On unless the hiker turns it off, and nothing of it is a tile.** Auto-save
+- **On unless the hiker turns it off, and nothing of it is a tile**: auto-save
   and downloads ask the selected map alone.
-- **Names of their own.** A routes square is `routes1_z<zoom>_<row>_<col>`.
-  The build writes `routes-manifest.json`, never `manifest.json`, because a
-  tool from before the layer reads only that name and would take the layer's
-  squares for the day hikes'.
+- **Names of their own.** A routes square is `routes1_z<zoom>_<row>_<col>`. The
+  build writes `routes-manifest.json`, never `manifest.json`, which an older
+  tool would take for the day hikes'.
 - **Drawn only from a set that is the whole world** (`HikingRouteSquares`).
 - **A tile waits for every square it overlaps**, so a line never stops at the
-  edge of a square that has not come. Nothing on MapKit's drawing threads
-  waits on the disk or the network, and the redraw is asked for on the main
-  thread.
+  edge of a square that has not come. Nothing on MapKit's drawing threads waits
+  on the disk or the network, and the redraw is asked for on the main thread.
 - **Ways are joined end to end when a square loads** (`DrawnRouteSquare`), or
   a zoomed-out tile stalls every overlay on the map.
 - **The look is Waymarked Trails', figure for figure** (`HikingRoutesStyle`),
-  read out of the map style that project publishes under the GPL, and the
-  caption on *Map Modes* credits it (`HikingRoutesPicker`) in every language,
-  by the owner's decision, for as long as the look stays.
+  from a style published under the GPL, and the caption on *Map Modes* credits
+  it (`HikingRoutesPicker`) in every language, by the owner's decision, for as
+  long as the look stays.
 - **Every size is in tile pixels** (`1 / zoomScale` map points), because
   MapKit hands a phone tiles one to two zooms deeper than its screen.
 - **Signs are placed once for a square and a zoom, never tile by tile**
@@ -1850,10 +1751,9 @@ app draws it (`HikingRoutesRenderer`) from the `routes` squares.
 
 What a place search offers (*Search this area*, *Places Around Trail*, *Add
 Place* and *Places Nearby*) is every element `TrailPointQuery` asks Overpass
-for, in squares named `places1_<row>_<col>`.
+for, in squares named `places1_<row>_<col>`. `TrailPointSource` asks them
+first, through `PlaceSquareLibrary`.
 
-- **The squares first, Overpass second** (`TrailPointSource`, through
-  `PlaceSquareLibrary`).
 - **The tool keeps the kinds and the tags in lists of its own**
   (`PlaceSquareFile.kinds` and `keptTagKeys`), because it cannot compile
   `TrailPointQuery`. `PlaceSquareFileTests` holds them to the query's kinds
@@ -1863,57 +1763,55 @@ for, in squares named `places1_<row>_<col>`.
 
 ### The trail graph
 
-What a recording is matched against, a hike's surface and difficulty are read
-from, a route is colored by, and the trail maker and *Edit Route*'s redrawn
-stretches route over is one graph: every trail and every road that joins
-trails (`TrailGraphHighway.all`), as an Overpass answer for a region holds
-it. Each tile is a `TrailGraphSquareFile`.
+One graph is what a recording is matched against, a hike's surface and
+difficulty are read from, a route is colored by, and the trail maker and *Edit
+Route*'s redrawn stretches route over: every trail and every road that joins
+trails (`TrailGraphHighway.all`), as an Overpass answer for a region holds it.
+Each tile is a `TrailGraphSquareFile`.
 
-- **One library, two providers** (`OpenHikesModel.makeTrailGraphProviders()`).
-  The recorder's provider and the maker's read the same tiles through one
-  `TrailGraphSquareLibrary`, and ask Overpass only for a region the server
-  cannot answer. Overpass's `429` stops only a region that would ask
-  Overpass, in both, which share its deadline (`OverpassRetryDeadline`).
-- **A download supersedes what was read before it.** A region a provider kept
-  or was still fetching from before the download came is no longer current
-  (`TrailGraphSquareLibrary.downloadSupersedes(_:readOver:)`), and a route's
-  regions past the network's budget are read from downloads alone
+- **One library, two providers** (`OpenHikesModel.makeTrailGraphProviders()`),
+  the recorder's and the maker's. Both read the tiles through one
+  `TrailGraphSquareLibrary` and ask Overpass only for a region the server
+  cannot answer. A `429` stops only a region that would ask Overpass, in both
+  (`OverpassRetryDeadline`).
+- **A download supersedes what was read before it**
+  (`TrailGraphSquareLibrary.downloadSupersedes(_:readOver:)`), a region still
+  being fetched as it came included, and a route's regions past the network's
+  budget are read from downloads alone
   (`TrailGraphProviding.maximumAssembledRegions`).
 - **A walk whose junctions are not found yet, or were found on a graph missing
   a region** (`AssembledTrailGraph.isPartial`), reads them again when the
   downloads open (`JunctionGuide.downloadsDidChange()`), keeping what it has
   said and what it found on ground the new read could not reach
   (`TrailJunctionFinder.find(along:from:keeping:)`).
-- **A line's graph is read over the regions its walked legs cross**, not
-  only the regions its points are in, one point a region, and only the
-  provider caps them: a cap before it leaves out a region a download holds
-  (`TrailGraphCorridor+Line.swift`). Its junctions are read over every region
-  a walked leg the finder searches crosses
-  (`TrailJunctionFinder.corridor(along:for:)`), and its surfaces and grades
-  over every region a walked leg crosses (`HikeTrailAnalysis`).
+- **A line's graph is read over the regions its walked legs cross**, not only
+  the regions its points are in, one point a region, and only the provider caps
+  them (`TrailGraphCorridor+Line.swift`): for its junctions
+  (`TrailJunctionFinder.corridor(along:for:)`) and for its surfaces and grades
+  (`HikeTrailAnalysis`).
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`): a square, like an Overpass answer, carries the
   roads too.
-- **Stop reads a lost stretch's downloaded regions with no signal**: ahead
-  of the network policy, and outside the cap and budget its requests spend
-  (`HikeRecorder+Persistence.swift`). A Stop the launch's recovery saves
-  waits a few seconds for the downloads to open first
-  (`HikeRecorder.downloadsOpened`, `OfflineCountries.launchOpening(within:)`).
+- **Stop reads a lost stretch's downloaded regions with no signal**: ahead of
+  the network policy, and outside the cap and budget its requests spend
+  (`HikeRecorder+Persistence.swift`). A Stop the launch's recovery saves waits
+  a few seconds for the downloads to open (`HikeRecorder.downloadsOpened`,
+  `OfflineCountries.launchOpening(within:)`).
 - **The providers keep their regions apart**: the recorder's in
   `TrailGraphTrails`, which builds v1.5-1 to v1.7-1 filled from the public
   database's trails-only squares (`graph1_z10_<x>_<y>`), and the maker's in
   `TrailGraphs`, which never held a region without its roads.
-- **A region read from a tile is the graph Overpass gives** for the same
-  ways, joined at the same node ids, so the two merge in the provider's cache
-  (`SquareArchiveServerTests`, `TrailGraphSquareLibraryTests`). The walking
-  and hiking-route rules are written once, in `TrailGraphSquareFile`, for the
+- **A region read from a tile is the graph Overpass gives** for the same ways,
+  joined at the same node ids, so the two merge in the provider's cache
+  (`SquareArchiveServerTests`, `TrailGraphSquareLibraryTests`). The walking and
+  hiking-route rules are written once, in `TrailGraphSquareFile`, for the
   decoder and the tool.
 - **The tile is the trail graph's file.** A change to
   `TrailGraphSquareFile`, `TrailGraphHighway` or the walking rules is a new
   archive.
-- **The build streams bands of longitude** (`build-routing`), because no
-  index of every such node's position in the planet fits in memory
-  (`Scripts/trail-cells.sh`).
+- **The build streams bands of longitude** (`build-routing` in
+  `Scripts/trail-cells.sh`), because an index of every node's position does not
+  fit in memory.
 
 ### The elevation squares
 
@@ -1933,9 +1831,9 @@ the two Terrain maps is drawn from the same squares, through the same library
 - **The credit is the licensor's words** (`ElevationCredit`): in *About*, in
   the archive's metadata, and in the terms in every language with the
   liability sentence the licence asks for. It is never translated.
-- **Built by `Scripts/trail-cells.sh build-elevation`**, which reads the
-  Copernicus tiles with a reader of its own (`CopernicusTile.swift`). The
-  archive is rebuilt only for a new Copernicus release or a new generation.
+- **Built by `Scripts/trail-cells.sh build-elevation`**, with a reader of its
+  own (`CopernicusTile.swift`), and rebuilt only for a new Copernicus release
+  or a new generation.
 
 ## The watch app
 
@@ -1948,60 +1846,60 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
     payload for one. The finished walk arrives as an import, like a GPX file
     (`WatchWalkImport`).
   - Phone to watch: the recording is mirrored, and the watch drives it through
-    `HikeIntentCoordinator`. That makes it a fourth surface beside the Live
-    Activity, Control Center and Siri, holding no state of its own
+    `HikeIntentCoordinator`, holding no state of its own
     (`WatchRecordingMirror`).
 - **A phone recording outranks the watch's own.** The watch refuses to start
   while the phone records. The reverse is unguarded: the phone never learns of
   a watch recording.
 - **Which `WCSession` door a payload uses is a decision.** The library goes as
   the application context (latest wins). The live recording mirror goes by
-  `sendMessage` with no reply and is dropped when the watch is out of reach,
-  because a late reading is a wrong one. Commands use `sendMessage` with a
-  reply handler and have no fallback: a button press delivered late is worse
-  than none. Everything else goes by `transferUserInfo`, because `sendMessage`
-  fails out of range. `WatchLink` is the only encoder, with one function pair
-  per `WatchMessageKind`.
+  `sendMessage` with no reply and is dropped when the watch is out of reach.
+  Commands use `sendMessage` with a reply handler and have no fallback, because
+  a button press delivered late is worse than none. Everything else goes by
+  `transferUserInfo`, because `sendMessage` fails out of range. `WatchLink` is
+  the only encoder, with one function pair per `WatchMessageKind`.
 - **A trail sent from the phone's hike screen is kept on the watch while the
   library lists it as sent** (`WatchSentHikes`, `WatchSentTrailShelf`). The
-  phone's list is the one authority and crosses whole on the library beside
-  the newest hikes; the trail crosses under its own kind, `sentTrail`, so the
-  watch never takes it for the answer a screen is waiting on. A send stays
-  owed on the list until `transferUserInfo` has taken its trail, and a launch
-  sends again what an earlier one owed (`WatchSentHikes.trailsOwed`). The
-  watch asks for each listed trail it keeps no copy of, and for all of them
-  when the junction warnings come on (`WatchSentTrailRequest`), and keeps
-  the latest read it has of one, an answer included. The phone answers only
-  for a trail not being read or queued, and a copy that fails on its way is
-  owed again (`WatchSentTrailCancellations`). A launch whose storage is not
-  durable sends the watch no library and takes no walk from it
-  (`WatchLibraryPublication`, `WatchSessionCoordinator.keep(_:)`).
+  phone's list is the one authority and crosses whole on the library; the trail
+  crosses under its own kind, `sentTrail`, so the watch never takes it for the
+  answer a screen is waiting on.
+  - A send stays owed on the list until `transferUserInfo` has taken its trail,
+    and a launch sends again what an earlier one owed
+    (`WatchSentHikes.trailsOwed`). A copy that fails on its way is owed again
+    (`WatchSentTrailCancellations`).
+  - The watch asks for each listed trail it keeps no copy of, and for all of
+    them when the junction warnings come on (`WatchSentTrailRequest`), and
+    keeps the latest read it has of one. The phone answers only for a trail not
+    being read or queued.
+  - A launch whose storage is not durable sends the watch no library and takes
+    no walk from it (`WatchLibraryPublication`,
+    `WatchSessionCoordinator.keep(_:)`).
 - **No transfer leaves before activation completes**, because
   `transferUserInfo` on a session that has not activated is a programmer
   error (`WatchLinkActivation` on the watch, `WatchSessionActivation` on the
   phone).
 - **A recorded walk is written before it is sent.** `WatchStore` queues it on
   disk and drops it only on a `WatchWalkReceipt`. The phone's import is
-  idempotent on `HikeLocalState.watchSessionID`, and deleting the hike leaves
-  a `DeletedWatchWalk` in the same save, so a retry still earns its receipt
-  and does not bring the hike back. Until Stop, `WatchRecorder` journals
-  fixes, pauses and resumes. The import keeps a session's first arrival, so
-  the drain never sends a walk the recorder may still replace: none while
-  the launch reads the journal or cannot, and never the session the
-  recorder holds (`WatchQueueHold`). A journal that cannot be read is not
-  a missing one, and holds Start until it reads or the hiker discards it.
+  idempotent on `HikeLocalState.watchSessionID`, and deleting the hike leaves a
+  `DeletedWatchWalk` in the same save, so a retry earns its receipt and does
+  not bring the hike back. Until Stop, `WatchRecorder` journals fixes, pauses
+  and resumes. The import keeps a session's first arrival, so the drain never
+  sends a walk the recorder may still replace: none until the launch has read
+  the journal, and never the session the recorder holds (`WatchQueueHold`). A
+  journal that cannot be read is not a missing one, and holds Start until it
+  reads or the hiker discards it.
 - **The watch matches against the trail itself.** `WatchRouteTracker` uses one
   polyline. It is not `TrailMatcher` and must not grow toward it. Its
   thresholds are `RouteProfile`'s (`WatchFixPolicyParityTests`).
 - **The workout session only keeps the app alive.** Its builder is always
   discarded, because the phone's `HealthKitWorkoutWriter` is the walk's only
-  Health writer. The session is read for heart rate alone, and its data
-  source collects nothing else (`WatchWorkoutCollection`).
+  Health writer. The session is read for heart rate alone, and collects nothing
+  else (`WatchWorkoutCollection`).
 - **There is no watch test bundle.** Decisions live in `OpenHikesShared` value
   types under `swift test` (`WatchRouteTracker`, `WatchWalkAccumulator`,
-  `WatchFixPolicy`, `WatchStoppedWalk`, `WatchLink`, `WatchGlanceDisplay`…). The
-  watch target keeps only Core Location, HealthKit and SwiftUI. The phone's half
-  is tested in `OpenHikesTests/Watch/`.
+  `WatchFixPolicy`, `WatchStoppedWalk`, `WatchLink`, `WatchGlanceDisplay`…).
+  The watch target keeps only Core Location, HealthKit and SwiftUI. The phone's
+  half is tested in `OpenHikesTests/Watch/`.
 - **Render isolation applies here too.** `WatchRecordingStats` and
   `WatchFollowState` are read only by leaf views, and `WatchRootView` reads
   nothing.
@@ -2021,7 +1919,7 @@ Reopening one needs new evidence, not a fresh reading of the same code.
 
 - **Types that should not become actors.**
   - `TileCache`: its `Mutex` makes bump-then-delete atomic, and an actor's
-    suspensions would reintroduce the interleaving it forbids.
+    suspensions would not.
   - `HikePhotoStore`: its state is a thread-safe `NSCache`, and an actor would
     serialize decodes.
   - `SerialAsyncQueue`: an actor gives no FIFO ordering across suspensions and
@@ -2031,13 +1929,13 @@ Reopening one needs new evidence, not a fresh reading of the same code.
     MapKit path.
   - `PendingRecordingFixStore.withExclusiveLock`: `flock()` is cross-process.
 - **Older API that is justified, not legacy.**
-  - `MKMapView` rather than SwiftUI `Map`: `Map` re-diffs on every observable
-    change, and it cannot host the tracking button or the custom renderers.
+  - `MKMapView` rather than SwiftUI `Map`, which re-diffs on every observable
+    change and cannot host the tracking button or the custom renderers.
   - `CLLocationManager` rather than `liveUpdates()`, which stalls under
     `simctl location`.
-  - The few GCD uses, each required by an API with no async form or by
-    synchronous blocking work that should not be awaited (`TileCache`'s
-    maintenance queue, `TrailBasemapRenderer`'s render executor).
+  - The few GCD uses, each required by an API with no async form or by blocking
+    work that should not be awaited (`TileCache`'s maintenance queue,
+    `TrailBasemapRenderer`'s render executor).
   - `UIImagePickerController` for the camera.
   - `CLGeocoder`, `MKPlacemark` and `ForegroundContinuableIntent` below iOS
     26, reached only through their wrappers (*Deployment floor*).
@@ -2045,22 +1943,19 @@ Reopening one needs new evidence, not a fresh reading of the same code.
     `TileAttribution`.
   - The `fatalError` when even the in-memory store fails.
 - **A store-open failure is reported without saying which store failed.** Both
-  stores belong to one container, so a corrupt sidecar fails exactly like a
-  corrupt primary, and telling them apart would take a second open
-  (`StoreFailureAttributionTests`).
+  stores belong to one container, so either corrupt fails the same way, and
+  telling them apart would take a second open (`StoreFailureAttributionTests`).
 - **The iCloud switch takes effect at the next launch.** Swapping the container
-  mid-session would detach the recorder, the tracker, every `@Query` and the
-  intent coordinator, and mid-recording it would cost the walk
-  (`CloudSyncRecordingTests`). Settings sync switches at once.
+  mid-session would detach everything that holds it, and mid-recording it would
+  cost the walk (`CloudSyncRecordingTests`). Settings sync switches at once.
 - **Deliberate test seams, not production indirection.** Transports, clocks,
-  defaults, location sources, render boundaries and containers are injectable so
-  that suites never touch singletons, the network or the wall clock. The bundle
-  is one process, and a live call fails no `#expect`, so nothing else would
-  report one.
+  defaults, location sources, render boundaries and containers are injectable
+  so that suites never touch singletons, the network or the wall clock. A live
+  call fails no `#expect`, so nothing else would report one.
 - **`StoreKitTest` cannot be used.** It needs a warnings-as-errors exemption,
   and even then `SKTestSession` never attaches under `xcodebuild test`, and
-  `AppStore.sync()` never returns in a hosted test, measured on Xcode 26.6
-  (`ProSubscriptionStoreLaunchTests`). Purchases are tested through the seams.
+  `AppStore.sync()` never returns in a hosted test, measured on Xcode 26.6.
+  Purchases are tested through the seams (`ProSubscriptionStoreLaunchTests`).
 - **ActivityKit is untestable in a hosted test.** Policy sits above
   `HikeActivityPresenting`, and the controller is `nil` under `isHostingTests`.
   `Activity` is boxed in a `nonisolated` `@unchecked Sendable` handle,
@@ -2078,39 +1973,36 @@ Reopening one needs new evidence, not a fresh reading of the same code.
     and what the Control Center button does are three different predicates on
     purpose.
   - Trail redraws go through `TrailWidgetReload.requestUnlessRecording()`.
-  - The takeover has **no staleness window**: a killed launch's recording keeps
-    sampling fixes, and that is the recovery path working.
-- **Photo pixels stay on the device the photo was added on.** A `CKAsset` column, an
-  app-owned zone and fetch-on-demand were each rejected, because the private
-  quota belongs to the hiker, and the community's public copies do not reopen
-  this. Another device shows the photo as unavailable
-  (`PhotoUnavailability`), with no retry, since there is no file to wait for.
-  Delete is still offered there: it removes the photograph from the hike on
-  every device, and says so first (`PhotoUITests+Deletion.swift`). A
-  Wikimedia Commons copy is the one exception: Commons still holds it, so a
-  device without its file downloads it again (`HikePhotoStore.restore(_:)`).
-- **The live average speed keeps its clock, and is spoken in full.** Every
-  *Avg Speed* that is not named for a clock divides by the walk's active
-  clock: the time between kept fixes, which leaves pauses out and counts a
-  rest taken without one. A saved hike's two averages are named for their own
-  clocks, *Overall* and *Moving*, so after a pause the live figure matches
-  neither. Moving time live would need a moving-time rule for the watch in
-  `OpenHikesShared` and a mirrored `HikeWalk` column for the share card to
-  agree.
+  - The takeover has **no staleness window**, because a killed launch's
+    recording keeps sampling fixes: that is the recovery path working.
+- **Photo pixels stay on the device the photo was added on.** A `CKAsset`
+  column, an app-owned zone and fetch-on-demand were each rejected, because the
+  private quota belongs to the hiker, and the community's public copies do not
+  reopen this.
+  - Another device shows the photo as unavailable (`PhotoUnavailability`), with
+    no retry. Delete is still offered there: it removes the photograph from the
+    hike on every device, and says so first (`PhotoUITests+Deletion.swift`).
+  - A Wikimedia Commons copy is the one exception: a device without its file
+    downloads it again (`HikePhotoStore.restore(_:)`).
+- **The live average speed keeps its clock, and is spoken in full.** Every *Avg
+  Speed* that is not named for a clock divides by the walk's active clock: the
+  time between kept fixes, which leaves pauses out and counts a rest taken
+  without one. A saved hike's two averages are named for their own clocks,
+  *Overall* and *Moving*, so after a pause the live figure matches neither.
+  Moving time live would need a rule for the watch in `OpenHikesShared` and a
+  mirrored `HikeWalk` column.
 - **Two foreground location managers, on purpose.** iOS coalesces demand to the
-  most demanding request, so the second manager costs dispatch, not power, and
-  keeps background semantics out of browsing. Revisit only with a device energy
-  trace.
+  most demanding request, so the second costs no power, and keeps background
+  semantics out of browsing. Revisit only with a device energy trace.
 - **Info.plists are written by hand** (`GENERATE_INFOPLIST_FILE = NO` on the
-  shipping targets). Xcode 27.0's target editor crashed on a generated plist
-  holding dictionaries. Re-test before flipping it back. Until then
-  `INFOPLIST_KEY_…` settings do nothing, which `InfoPlistContractTests` verifies.
+  shipping targets), because Xcode 27.0's target editor crashed on a generated
+  plist holding dictionaries. Re-test before flipping it back. Until then
+  `INFOPLIST_KEY_…` settings do nothing, which `InfoPlistContractTests`
+  verifies.
 - **Claims investigated and found false.**
   - The widget deep link needs no `CFBundleURLTypes`, because the system routes
     a `widgetURL` straight to the owning app.
   - A trim cannot delete a tile that was just promoted.
-  - A synced `tileProviderID` cannot blank a keyless device
-    (`TileProvider.renderable(id:)` falls back).
   - The two copies of `Color+Hex` are the widget's cost, and `ColorHexTests`
     holds them equal.
   - `.readWrite` photo access is required for reading and for limited access.
@@ -2118,10 +2010,10 @@ Reopening one needs new evidence, not a fresh reading of the same code.
   - `aps-environment = development` is correct, because signing substitutes
     `production` on archive.
 - **Load-bearing but never observed.**
-  - The overzoom path, and the redraw that puts a refreshed tile over the
-    saved copy drawn ahead of it, assume MapKit re-enters `draw` after
-    every `setNeedsDisplay(_ mapRect:)`. Watched on an iOS 27.2 simulator,
-    never on a device or on the floor.
+  - The overzoom path, and the redraw that puts a refreshed tile over the saved
+    copy, assume MapKit re-enters `draw` after every
+    `setNeedsDisplay(_ mapRect:)`. Watched on an iOS 27.2 simulator, never on a
+    device or on the floor.
   - Mirroring is assumed to carry `@Attribute(.externalStorage)` routes as
     `CKAsset`s. Nobody has watched a 20,000-point route cross a real container.
   - A tilted map's tiles assume MapKit drapes a replacing tile overlay, and
@@ -2129,9 +2021,8 @@ Reopening one needs new evidence, not a fresh reading of the same code.
     on iOS 18.6 and 27.2 simulators, never on a device.
   - No search in the app has been watched reading a square from the tile
     server, on a device or in a TestFlight build, nor the widest search on a
-    cellular connection. Every set has been read from the live server through
-    `SquareArchiveServer`, hosted in a simulator, each square identical to
-    its build.
+    cellular connection. `SquareArchiveServer` has read every set from the live
+    server only in a simulator.
 
 ## Documentation
 
@@ -2148,19 +2039,18 @@ Each fact lives in one file:
 | `docs/` | Pages that forward every address the old GitHub Pages site published to the same page on openhikes.app, because earlier builds and listings link them; `docs/404.html` says how. The About page, the privacy policy, the terms and the support page are the OpenHikes Web repository's. It is not a documentation folder; new prose goes at the repository root. |
 
 - **Open work is a GitHub issue, never a checked-in list.**
-- **This file takes rules, not descriptions.** A feature earns a line here
-  when a change somewhere else could break it, and the line names the type to
-  read. What the feature does is in its code, a reason that code needs is a
-  comment there, by the next rule, and a script's procedure is in the
-  script's header.
+- **This file takes rules, not descriptions.** A feature earns a line here when
+  a change somewhere else could break it, and the line names the type to read.
+  What the feature does is in its code, a reason that code needs is a comment
+  there, and a script's procedure is in the script's header.
 - **A comment says what the code cannot, once, and briefly.** It earns its
-  place when a later change could break something without it: a constraint
-  from a framework or a server, an order that matters, a value that was
-  measured, an obvious alternative that fails.
+  place when a later change could break something without it: a constraint from
+  a framework or a server, an order that matters, a value that was measured, an
+  obvious alternative that fails.
   - A Swift file's header is at most 25 lines, and most files need two or
-    three. A doc comment is a sentence or two. A header that has to be
-    longer says so on its first line, in a
-    `swiftlint:disable:this file_header_length` with its reason.
+    three. A doc comment is a sentence or two. A header that has to be longer
+    says so on its first line, in a `swiftlint:disable:this file_header_length`
+    with its reason.
   - Say what is true now. How it came to be, what it replaced and the issue
     it came from are in git.
   - Don't restate the signature, list the callers, or repeat a reason another
