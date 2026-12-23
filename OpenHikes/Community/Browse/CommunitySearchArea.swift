@@ -2,33 +2,19 @@
 //  CommunitySearchArea.swift
 //  OpenHikes
 //
-//  The piece of map a nearby answer is about: a circle, and — when the map
-//  asked — the rectangle of it the hiker could see.
+//  The piece of map a nearby answer is about: a circle and, when the map asked,
+//  the rectangle of it the hiker could see.
 //
-//  Its own value type rather than a loose coordinate-and-radius pair because
-//  three separate things now have to agree about one area: what the hiker asks
-//  about (*Search this area*), the request the transport sends, and the place
-//  name the list is headed with. While those were three arguments passed
-//  around separately, the question the hiker confirmed and the question that
-//  was asked could differ by a pan that landed in between.
+//  Two shapes, because there are two servers. CloudKit's `distanceToLocation:`
+//  takes a circle and tells nothing under about ten kilometers apart, so
+//  ``radiusMeters`` is floored there. Overpass answers a box exactly, so it is
+//  asked about ``visibleSpan``: the square around the floored circle was 4.8
+//  times the map above a half-height sheet, and the rows nearest its center
+//  were the trails under the sheet.
 //
-//  Stored as two `Double`s rather than as a `CLLocationCoordinate2D`, for the
-//  reason ``CommunityListing`` stores its own that way: the Core Location
-//  type is neither `Equatable` nor `Hashable`, and this value is compared,
-//  by ``CommunityBrowser``, to tell whether a name and a list of rows are about
-//  the same area.
-//
-//  ## Two shapes, because there are two servers
-//
-//  CloudKit's `distanceToLocation:` takes a circle and resolves at around ten
-//  kilometres, so the published half asks ``radiusMeters``, floored where the
-//  server stops telling distances apart. Overpass takes a box and answers it
-//  exactly, so the OpenStreetMap half asks about ``visibleSpan`` — the map
-//  above the sheet, as wide and as tall as it is. It used to be asked about
-//  the square around the circle instead, floored at twenty kilometres a side:
-//  measured on 2026-10-21, that was 4.8 times the map above a half-height
-//  sheet at any zoom and seventeen times it at a five-kilometre view, and the
-//  rows nearest its centre were the trails under the sheet.
+//  Numbers rather than Core Location's and MapKit's types, which are not
+//  `Equatable`: an area is compared to tell whether a name and a list of rows
+//  are about the same one.
 //
 
 import CoreLocation
@@ -39,22 +25,13 @@ import OpenHikesData
 nonisolated struct CommunitySearchArea: Equatable, Sendable {
     var latitude: Double
     var longitude: Double
-    /// How far out from the centre the question reaches, in metres. Clamped
-    /// by ``CommunityQueryPolicy`` before it ever gets here — see the
-    /// minimum and maximum there for why neither bound is the map's own.
+    /// How far out from the center the question reaches. Clamped by
+    /// ``CommunityQueryPolicy`` for an area the map handed over.
     var radiusMeters: Double
     /// The rectangle of map the hiker could see when the question was put,
-    /// centred on ``coordinate`` — or `nil` for an area that is only a circle.
-    ///
-    /// What OpenStreetMap is asked about — see this file's header and
-    /// ``CuratedTrailQuery/searchBoxes(for:)`` — by the *Community* tab and
-    /// by every place search a *Search this area* pill makes, which
-    /// ``TrailPointFinder`` builds from the same measurement of the map. The
-    /// photographs Wikimedia Commons answers with for either are kept inside
-    /// it too — see ``CommonsAreaPhotos``.
-    /// `nil` for every area the map did not hand over — a stretch of a route,
-    /// the reach around a fix, *Places Nearby*'s first question — and those
-    /// keep the square around the circle.
+    /// centered on ``coordinate``. `nil` for an area the map did not hand over,
+    /// such as a stretch of a route or the reach around a fix, which keeps the
+    /// square around the circle. See ``CuratedTrailQuery/searchBoxes(for:)``.
     var visibleSpan: Span?
 
     init(coordinate: CLLocationCoordinate2D, radiusMeters: Double, visibleSpan: Span? = nil) {
@@ -70,25 +47,18 @@ nonisolated struct CommunitySearchArea: Equatable, Sendable {
 }
 
 nonisolated extension CommunitySearchArea {
-    /// How tall and how wide a rectangle is, in degrees, edge to edge —
-    /// `MKCoordinateSpan`'s two numbers, held here because MapKit's type is not
-    /// `Equatable` and this one has to be. See this file's header.
+    /// How tall and how wide a rectangle is, in degrees, edge to edge.
     struct Span: Equatable, Sendable {
         var latitudeDelta: Double
         var longitudeDelta: Double
     }
 
-    /// Whether `point` stands in this area: inside ``visibleSpan`` when the
-    /// area carries one, and within ``radiusMeters`` of its centre when it
-    /// does not.
+    /// Whether `point` stands in this area: inside ``visibleSpan`` when it
+    /// carries one, and within ``radiusMeters`` of its center when it does not.
+    /// The floored circle reaches well past the screen at a valley's zoom.
     ///
-    /// The rectangle wins for the reason it is what OpenStreetMap is asked
-    /// about. What this answers is which of the things already on the device
-    /// a refused search draws — see ``OverpassFileStore`` — and those have to
-    /// be in the map the hiker could see, not in the circle floored for
-    /// CloudKit, which at a valley's zoom reaches well past the screen and
-    /// under the sheet. Longitude is compared the short way round, so a view
-    /// across the date line holds what stands on both sides of it.
+    /// Longitude is compared the short way round, so a view across the date
+    /// line holds what stands on both sides of it.
     func contains(_ point: CLLocationCoordinate2D) -> Bool {
         guard let visibleSpan else {
             return RouteGeometry.distanceMeters(from: coordinate, to: point) <= radiusMeters

@@ -2,34 +2,18 @@
 //  SeededCommonsPhotoSource.swift
 //  OpenHikes
 //
-//  Three photographs from Wikimedia Commons that nobody downloaded.
+//  Three photographs from Wikimedia Commons that nobody downloaded, for a
+//  launch that names `--ui-test-community=commons`. Only the network is faked:
+//  they are JPEGs written into the preview's own directory, and the merge, the
+//  pins, the credit and the import are the app's own.
 //
-//  The Commons half of `--ui-test-community=commons`, behind the same door as
-//  ``SeededCuratedTrailSource`` and for the same reason: a launch gets one only
-//  by naming that scenario, the whole file is `#if DEBUG`, and no suite reaches
-//  Wikimedia by falling into anything.
-//
-//  What is faked is only the network. The photographs are real JPEGs written
-//  into the preview's own directory, standing on the route they were asked
-//  about, and from there they go through the real gallery merge, the real map
-//  pins, the real viewer's credit and the real ``CommunityImport`` — so a test
-//  that opens one is testing the app.
-//
-//  Two of the three name an author and one does not, because a Commons file
-//  page that names nobody is an ordinary case and the credit has a shape for
-//  it: the licence and the link, with nobody in front of them.
-//
-//  The first along a route is a panorama, eight times as wide as it is tall,
-//  because Commons holds plenty and a strip draws each in a square: filled
-//  into its tile, one once took the taps of every tile drawn before it — see
-//  ``photoTileClip(cornerRadius:)``. Along a route only, where the strips
-//  are: an area's photographs stand as pins and in a grid.
-//
-//  An area search finds two more, taken a few metres from the third, because
-//  a spot photographed from every side is the ordinary shape of a summit or a
-//  hut on Commons, and the *Community* tab draws such a group as one pin —
-//  see `MapCommunityCommonsPhotos.swift`. Metres rather than shares of the
-//  area, so they stay one group at whatever zoom the area was searched at.
+//  - One of the three names no author, which is an ordinary Commons page.
+//  - The first along a route is a panorama, eight times as wide as it is tall,
+//    because one filled into a square tile can take its neighbors' taps: see
+//    ``photoTileClip(cornerRadius:)``.
+//  - An area search finds two more, meters from the third, which the
+//    *Community* tab draws as one pin. Meters and not shares of the area, so
+//    that they stay one group at any zoom.
 //
 
 import CoreLocation
@@ -40,24 +24,22 @@ import OpenHikesData
 
 /// A stand-in for Wikimedia Commons with three photographs on every route.
 nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
-    /// Who took the three, in walking order — the last names nobody — and
-    /// then the two an area search finds beside the third.
+    /// Who took them: the three in walking order, then the two an area search
+    /// finds beside the third.
     static let authors: [String?] = ["Anna Berger", "Lukas Moser", nil, "Marta Huber", "Jonas Leitner"]
     /// What all of them are shared under.
     static let licenseName = "CC BY-SA 4.0"
 
     /// Where along the route each stands, as a share of its length.
     private static let positions = [0.25, 0.5, 0.75]
-    /// Picked so the seeded frames draw in hues the community's own seeded
+    /// Picked so that the frames draw in hues the community's own seeded
     /// photographs do not.
     private static let firstFrame = 7
-    /// The frame the community's seeded photographs are drawn at: a real JPEG
-    /// the real decode reads, without twelve megapixels of it.
+    /// The frame the community's seeded photographs are drawn at.
     private static let frameWidth = 1008.0
     private static let frameHeight = 756.0
     private static let frameSize = CGSize(width: frameWidth, height: frameHeight)
-    /// The first along a route, eight times as wide as it is tall — see this
-    /// file's header.
+    /// The panorama.
     private static let panoramaWidth = 2048.0
     private static let panoramaHeight = 256.0
     private static let panoramaSize = CGSize(width: panoramaWidth, height: panoramaHeight)
@@ -66,9 +48,8 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     private static let filePage = URL(string: "https://commons.wikimedia.org/wiki/File:Seeded_trail_photo.jpg")!
     // swiftlint:enable force_unwrapping
 
-    /// Reported as the live source reports them — the pick, then each in its
-    /// slot — so the scenario's preview fills its strip the way a route from
-    /// Wikimedia does. See ``CommonsRouteProgress``.
+    /// Reported as the live source reports them: the pick, then each in its
+    /// slot.
     @concurrent
     func photos(
         along route: [RouteCoordinate],
@@ -89,22 +70,17 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
         return photos
     }
 
-    /// The same three, across the area on screen rather than along a route —
-    /// the trail maker's *Search this area* under
-    /// `--ui-test-trail-points=seeded` and the *Community* tab's — and the two
-    /// beside the third. Both pills hand over the rectangle they measured
-    /// above the sheet, so all of it is visible and the three go just south
-    /// of its middle, clear of the pill along the top. A second search over
-    /// the same area finds the five already shown and adds nothing, which is
-    /// what the real source does too.
+    /// The same three across the area on screen, and the two beside the third.
+    /// A second search over the same area adds nothing, as with the real
+    /// source.
     @concurrent
     func photos(
         in area: CommunitySearchArea,
         avoiding shown: Set<URL>,
         downloadingInto directory: URL
     ) async throws -> [CommonsPhoto] {
-        // Shares of the rectangle on screen, or of the circle for an area
-        // that carries none, which no pill hands over.
+        // Shares of the rectangle on screen, or of the circle for an area that
+        // carries none.
         let halfHeight = area.visibleSpan.map { $0.latitudeDelta / 2 }
             ?? area.radiusMeters / RouteGeometry.metersPerDegreeLatitude
         let halfWidth = area.visibleSpan.map { $0.longitudeDelta / 2 }
@@ -126,21 +102,20 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
             .filter { !shown.contains($0.credit.license.sourceURL) }
     }
 
-    /// Where an area's three stand, as shares of its half-height north and
-    /// its half-width east of its middle: a little south of the middle, below
-    /// the pill, and apart enough that no two thumbnails overlap.
+    /// Shares of the area's half-height north and half-width east of its
+    /// middle: below the pill along the top, and apart enough that no two
+    /// thumbnails overlap.
     private static let sideNorth = -0.2
     private static let middleNorth = -0.1
     private static let sideEast = 0.3
     private static let areaNorths = [sideNorth, middleNorth, sideNorth]
     private static let areaEasts = [-sideEast, 0, sideEast]
-    /// Where the two beside the third stand from it, in metres north and
-    /// east: close enough that no zoom a test searches at draws them apart.
+    /// In meters north and east: too close for any zoom a test searches at to
+    /// draw apart.
     private static let besideThird: [(north: Double, east: Double)] = [(12, 0), (0, 12)]
 
-    /// One photograph per spot that has one, each its own Commons page so
-    /// that a viewer and a save can tell them apart, and the one at
-    /// `panorama` drawn as one.
+    /// One photograph per spot that has one, each its own Commons page, and the
+    /// one at `panorama` drawn as one.
     private static func photos(
         at spots: [CLLocationCoordinate2D?],
         downloadingInto directory: URL,

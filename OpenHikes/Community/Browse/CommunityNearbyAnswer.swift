@@ -2,151 +2,56 @@
 //  CommunityNearbyAnswer.swift
 //  OpenHikes
 //
-//  What a nearby question is allowed to ask, and what the OpenStreetMap half
-//  of one came back with.
+//  Which sources a nearby question asks, and what the OpenStreetMap half of its
+//  answer came to.
 //
-//  Both halves of that exist for the same reason: Overpass is a volunteer-run
-//  API with a handful of slots per address, and this app is one of thousands
-//  asking. A `429` there is not an exotic condition — it is the ordinary
-//  weather — so the two things the community list has to be able to do about
-//  it are *ask only where a hiker is asking* and *say what came back*.
-//
-//  ## Who asks
-//
-//  ``CommunityNearbyScope`` is the question's own answer to "which sources".
-//  Before it, every nearby request reached both, refills and retries included,
-//  each costing two Overpass round trips on top of the CloudKit query for a
-//  question nobody had put. Now the rule is about *who asked*: a hiker
-//  arriving at the trails gets them — selecting the *Community* tab, tapping
-//  *Search this area*, tapping *Try Again* — and the requests the app makes on
-//  its own behalf, a refill after a block above all, run on the published
-//  hikes alone.
-//
-//  Opening the tab is on the asking side and was briefly on the other. The
-//  argument for making the tab published-only was that one selection should
-//  not spend two Overpass round trips on a question nobody typed; what it cost
-//  was the feature itself. The *Community* tab **is** the trails, so a list
-//  that opened without them opened looking empty in exactly the areas the
-//  trails would have filled, and the tap that fixed it spent a second CloudKit
-//  query to ask the same question again. One selection is one search.
-//
-//  The scope travels as a parameter rather than as a mode on the transport
-//  because the transport is a `Sendable` value shared by every caller, and a
-//  flag set on it would be a flag two in-flight requests could disagree about.
-//
-//  ## What comes back
-//
-//  ``CuratedTrailOutcome`` is what the curated half amounts to, carried back
-//  beside the rows rather than thrown. ``MergedCommunityTransport`` has always
-//  caught its failures — one source failing is not the answer failing, and a
-//  `429` from Overpass must never draw *These are the hikes from the last
-//  search that worked* over a perfectly good CloudKit list — and what this
-//  type adds is that catching them is no longer *all* it does.
-//
-//  There are four answers and they are four different sentences:
-//
-//  - **Nothing was asked.** A published-only question has nothing to say about
-//    OpenStreetMap, and must not be able to clear something a question that
-//    did ask put on screen.
-//  - **Trails, or none.** An area with no waymarked day hikes in it is a real
-//    answer and used to be a silent one: the list said *No community hikes
-//    here*, the caption under the button said nothing at all, and a hiker who
-//    had just spent a search could not tell that from a search that had not
-//    run. It now says so, which is also the sentence that tells them to try
-//    somewhere else.
-//  - **An outage.** ``CuratedTrailOutage``, which is a failure and reads like
-//    one. A hiker whose address is rate-limited is looking at a list missing
-//    half its sources, and the only place that used to be visible was
-//    Console.app.
-//  - **Part of the trails.** The pre-built squares this device could read
-//    answered for part of the area, and nothing could answer for the rest:
-//    the routes are in the list, and the caption says some may be missing.
-//
-//  The last three are *reported and not raised*: the request succeeded, the list
-//  is real, and what is being described is one of its two sources. That is a
-//  different sentence from ``CommunityFailure``'s, and it is drawn somewhere
-//  different — beside the control that spends the request rather than over the
-//  rows, which are not in doubt.
+//  That half's failure is reported beside the rows and never thrown: the
+//  published hikes that did arrive are a real list, and a `429` from Overpass
+//  must not disown it.
 //
 
 import Foundation
 
-/// Which sources a nearby question reaches.
+/// Which sources a nearby question reaches. The published hikes are always
+/// asked; this decides whether OpenStreetMap is asked beside them.
 ///
-/// The published hikes are always asked; what this decides is whether
-/// OpenStreetMap is asked alongside them. See this file's header for why the
-/// distinction is a parameter on the question rather than a setting anywhere.
+/// A parameter on the question rather than a setting on the transport, which
+/// every caller shares and two requests in flight could disagree about.
 nonisolated enum CommunityNearbyScope: Equatable, Sendable {
-    /// The app's own published hikes, and nothing else.
-    ///
-    /// What a request the hiker did not make costs: one CloudKit query. The
-    /// refill after a block is the one that matters — a block is not somebody
-    /// asking OpenStreetMap anything, and the curated rows in the list are
-    /// unaffected by one, since an OSM relation has no author to block.
+    /// The published hikes alone: what a request the hiker did not make asks,
+    /// the refill after a block above all.
     case publishedOnly
-    /// The published hikes and the curated OpenStreetMap routes beside them.
+    /// The published hikes and the OpenStreetMap routes beside them: what a
+    /// hiker looking for trails asks, by opening the *Community* tab, with
+    /// *Search this area* or with *Try Again*.
     ///
-    /// An Overpass request on top of the CloudKit query — two, a listing pass
-    /// and a geometry pass, for an area wider than the map above the sheet
-    /// usually is; see ``CuratedTrailQuery/areaRequest(in:)`` — so the things
-    /// that ask for it are the things a hiker does to look for trails: opening
-    /// the *Community* tab, *Search this area*, and the *Try Again* that
-    /// stands in for it when a search has failed.
+    /// Opening the tab asks both halves, or the list would open looking empty
+    /// wherever the routes are the answer.
     case withCuratedTrails
 }
 
-/// Why there are no OpenStreetMap trails in an answer that asked for them.
-///
-/// Deliberately not a ``CommunityFailure``. That type is the answer to *did
-/// the community list work*, and every case of it is drawn over the rows; this
-/// is the answer to *and did the other half arrive*, which is a smaller thing
-/// that must not disown a list the hiker can use.
+/// Why there are no OpenStreetMap trails in an answer that asked for them. Not
+/// a ``CommunityFailure``, which is drawn over the rows.
 nonisolated enum CuratedTrailOutage: Equatable, Sendable {
-    /// Overpass could not serve this *now*: every slot was taken when we
-    /// knocked, a gateway refused in front of it, or it abandoned the query
-    /// part-way through.
+    /// Overpass could not serve this now: no free slot, a gateway's refusal, or
+    /// a query it gave up part-way through.
     ///
-    /// Split out of ``unavailable`` because the two ask different things of
-    /// the hiker, and one of them is not even about them. *Unavailable* is the
-    /// sentence a person reads as *you are offline* — it is the one this app
-    /// says when it cannot reach a thing at all — and a busy public instance
-    /// is neither their fault nor their problem to fix: it is a shared server
-    /// with a queue, and the answer is to tap again in a moment. Saying that
-    /// costs one case here and saves a hiker checking their signal on a
-    /// mountain where there is none to check.
+    /// Apart from ``unavailable``, which a hiker reads as being offline. Here
+    /// the answer is to tap again in a moment.
     case busy
-    /// Overpass asked us to stop for a while, and for how long.
-    ///
-    /// The interval is what was left at the moment the answer landed rather
-    /// than a deadline, because nothing here holds a clock and the figure is
-    /// only ever read straight away — every later tap is refused by
-    /// ``CuratedTrailSource``'s own check, which recomputes it against a clock
-    /// it does hold.
+    /// Overpass asked us to stop for this long, counted from when the answer
+    /// landed. A later tap is refused with a figure worked out afresh.
     case rateLimited(retryAfter: TimeInterval)
-    /// Anything else: no network, a timeout, the HTML error page an
-    /// overloaded Overpass mirror serves with a `200`, or a search too wide
-    /// for Overpass that the pre-built squares could not answer — see
-    /// ``CuratedTrailSearchRefusal``.
+    /// Anything else: no network, a timeout, an answer that could not be read,
+    /// or a search too wide for Overpass that the pre-built squares could not
+    /// answer. See ``CuratedTrailSearchRefusal``.
     case unavailable
 
-    /// The outage `error` amounts to, or `nil` when it is not one to report.
+    /// The outage `error` amounts to, or `nil` for a cancellation: a search
+    /// that was replaced is not one to report.
     ///
-    /// A cancellation is the `nil`, and it is the case worth spelling out: a
-    /// superseded search cancels the curated half mid-flight, and reporting
-    /// that as an outage would put *rate-limited* under the button because the
-    /// hiker panned twice quickly.
-    ///
-    /// **Both spellings of it**, because a cancelled search has two. A request
-    /// stopped before it left is a `CancellationError`; one stopped on the
-    /// wire is `URLSession`'s own `URLError(.cancelled)`, which is what a pan
-    /// during a geometry pass actually produces. Reading only the first put
-    /// *OpenStreetMap trails unavailable* under the button for the commoner of
-    /// the two — see ``RequestCancellation``.
-    ///
-    /// Everything that is not Overpass speaking is ``unavailable``, and that
-    /// is the honest reading: a `URLError` is this device failing to reach a
-    /// server, and an answer that could not be decoded is one nobody here can
-    /// claim to know the meaning of.
+    /// A cancellation has two spellings, `CancellationError` and
+    /// `URLError(.cancelled)`. See ``RequestCancellation``.
     init?(_ error: any Error) {
         if RequestCancellation.covers(error) { return nil }
         guard let overpass = error as? TrailGraphProviderError else {
@@ -160,13 +65,9 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
         self = OverpassRequest.isMomentarilyBusy(overpass) ? .busy : .unavailable
     }
 
-    /// One short line for beside the *Search this area* button.
-    ///
-    /// Short because of where it is drawn — a caption under a pill, over map
-    /// imagery, at whatever text size the hiker has chosen — and it names
-    /// OpenStreetMap because naming the half that is missing is the whole
-    /// point. The community hikes are in the list underneath, and the sentence
-    /// has to be one that does not cast doubt on them.
+    /// The caption under *Search this area*. It names OpenStreetMap, so that it
+    /// casts no doubt on the community hikes in the list. Short, because it is
+    /// drawn over the map at any text size.
     var text: String {
         switch self {
         case .busy:
@@ -182,19 +83,12 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
     }
 
     /// `retryAfter` as "1 min", or `nil` once there is nothing left to wait.
-    ///
-    /// One unit rather than two: *1 min, 0 sec* is the formatter's honest
-    /// answer to a `Retry-After: 60` and is not a thing to put on a pill.
-    /// Rounded up, so a wait is never reported as already over.
-    ///
-    /// Internal rather than private because the trail maker's own caption says
-    /// the same number about the same server — see ``TrailPointNotice``. The
-    /// sentences around it differ and are each feature's own; the way a
-    /// `Retry-After` is read to a person does not.
+    /// One unit, rounded up, so that a wait is never reported as already over.
+    /// ``TrailPointNotice`` says the same figure.
     static func wait(_ retryAfter: TimeInterval) -> String? {
         guard retryAfter > 0 else { return nil }
         // `Int(.infinity)` traps, so the number is bounded before it is a
-        // `Duration`; nothing upstream asks for longer than this anyway.
+        // `Duration`.
         let seconds = min(retryAfter, TimeInterval(RetryAfterHeader.maximumDelay.components.seconds))
         return Duration.seconds(Int(seconds.rounded(.up)))
             .formatted(
@@ -204,17 +98,11 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
 }
 
 /// The caption under *Search this area*: what the last search that asked
-/// OpenStreetMap has to say for itself.
+/// OpenStreetMap has to say.
 ///
-/// More than one kind of sentence, because they ask different things of the
-/// hiker. An outage is a failure, whether it cost all of the area's trails or
-/// some of them, and is drawn as one, with the warning glyph the list's own
-/// failure rows use — the answer to it is to wait. An empty area is not a
-/// failure at all and must not wear that glyph: nothing is broken, the search
-/// worked, and the answer to it is to look somewhere else. Drawing both as
-/// warnings would be the same flattening this type exists to undo — it is what
-/// made *OpenStreetMap trails unavailable* the only thing a hiker ever saw
-/// under that button.
+/// An outage is a failure, whether it cost all of the area's trails or some of
+/// them, and wears the warning glyph. An empty area is an answer and must not:
+/// the hiker looks somewhere else.
 nonisolated enum CuratedTrailNotice: Equatable, Sendable {
     /// Some of the area's trails are in the list, and the rest could not be
     /// had, for this reason.
@@ -224,12 +112,9 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
     /// OpenStreetMap could not be reached, or asked us to wait.
     case outage(CuratedTrailOutage)
 
-    /// The line itself. See ``CuratedTrailOutage/text`` on why it is short and
-    /// why it names OpenStreetMap.
-    ///
-    /// A part says *some*, because the list under it has trails in it, which
-    /// *OpenStreetMap trails unavailable* would contradict. A busy or a
-    /// rate-limited Overpass keeps its own sentence, which says what to do.
+    /// The line itself. A part says *some*, because the list under it has
+    /// trails in it. A busy or a rate-limited Overpass keeps its own sentence,
+    /// which says what to do.
     var text: String {
         switch self {
         case .noTrailsHere:
@@ -243,8 +128,6 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
         }
     }
 
-    /// The glyph beside it, which is the whole of the difference on screen at
-    /// a glance.
     var symbolName: String {
         switch self {
         case .noTrailsHere: "mappin.slash"
@@ -252,8 +135,7 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
         }
     }
 
-    /// Whether this is something that went wrong, which is what decides the
-    /// glyph's colour: a warning is orange, an answer is not coloured at all.
+    /// Whether something went wrong, which is what colors the glyph.
     var isWarning: Bool {
         switch self {
         case .noTrailsHere: false
@@ -261,24 +143,18 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
         }
     }
 
-    /// The three of those together, which is what the control draws.
-    ///
-    /// The pill is shared with the trail maker, which raises its own notices
-    /// with its own words in them — see ``MapCaptionNotice``, and
-    /// ``TrailPointNotice`` for the other half of the pair.
+    /// The three together, as the pill draws them. See ``MapCaptionNotice``.
     var caption: MapCaptionNotice {
         MapCaptionNotice(text: text, symbolName: symbolName, isWarning: isWarning)
     }
 
-    /// What of this caption comes back with the rows when the hiker leaves
-    /// the tab and returns to them, which asks nothing again — see
+    /// What of this caption comes back with the rows when the hiker returns to
+    /// the tab, which asks nothing again. See
     /// ``CommunityBrowser/startBrowsing()``.
     ///
-    /// Only a part's, because only it is about the rows: without it, the
-    /// part reads as the area's whole answer. And only that it is a part,
-    /// since why the rest was missing, and how long to wait, was the moment
-    /// of the search's. An outage or an empty area is a sentence about the
-    /// last search, which the next tap says again.
+    /// Only that the rows are a part, or they would read as the area's whole
+    /// answer. Why the rest was missing, and for how long, was true at the
+    /// search.
     var keptWithRows: Self? {
         switch self {
         case .incomplete: .incomplete(.unavailable)
@@ -287,38 +163,27 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
     }
 }
 
-/// What the OpenStreetMap half of a nearby answer came to.
-///
-/// One value rather than an optional outage beside a count, because two fields
-/// would be two things a caller could read in disagreement — *rate-limited*
-/// and *nothing here* are not both true, and *not asked* is neither. See this
-/// file's header for what each one is a sentence about.
+/// What the OpenStreetMap half of a nearby answer came to. One value, so that
+/// no caller can read two fields in disagreement.
 nonisolated enum CuratedTrailOutcome: Equatable, Sendable {
     /// The question did not ask about OpenStreetMap, so there is nothing to
     /// report and nothing on screen to clear.
     case notAsked
     /// The listing pass, or the geometry pass behind it, could not be made.
     case outage(CuratedTrailOutage)
-    /// The listing pass answered for part of the area, from the pre-built
-    /// squares this device could read, and nothing could answer for the rest,
-    /// for this reason. See ``CuratedListing/gap``.
+    /// Part of the area answered from the pre-built squares, and nothing could
+    /// answer for the rest, for this reason. See ``CuratedListing/gap``.
     case partial(CuratedTrailOutage)
     /// The listing pass answered, with this many routes near the area.
     ///
-    /// The count is what **Overpass listed**, not how many rows the answer
-    /// ends up carrying: the merge spends the page on published hikes first
-    /// and drops whatever the limit has no room for — see
-    /// ``MergedCommunityTransport/merge(published:curated:limit:)``. Counting
-    /// the rows instead would report an area full of trails as empty on the
-    /// day twenty-five people published hikes in it.
+    /// What was listed, not how many rows the answer carries: the merge spends
+    /// the page on published hikes first, and counting rows would call an area
+    /// full of trails empty. See
+    /// ``MergedCommunityTransport/merge(published:curated:limit:)``.
     case trails(Int)
 
-    /// What to draw beside *Search this area*, or `nil` when the answer is one
-    /// nobody needs a sentence about.
-    ///
-    /// Trails that arrived are the `nil` worth naming: they are in the list,
-    /// which is where a hiker reads them, and a caption saying so would be a
-    /// label on a working screen.
+    /// What to draw beside *Search this area*, or `nil` when the answer needs
+    /// no sentence: trails that arrived are in the list.
     var notice: CuratedTrailNotice? {
         switch self {
         case .notAsked:
@@ -333,22 +198,13 @@ nonisolated enum CuratedTrailOutcome: Equatable, Sendable {
     }
 }
 
-/// A nearby answer: the rows, and what the curated half had to say for itself.
-///
-/// A type rather than a tuple because it crosses the transport seam, and
-/// because the second field is the one a reader has to be able to find: a
-/// caller that ignores it draws exactly what it drew before, which is the sort
-/// of omission a tuple's `.1` hides.
+/// A nearby answer: the rows, and what the OpenStreetMap half had to say.
 nonisolated struct CommunityNearbyAnswer: Equatable, Sendable {
     /// The published hikes and, when the question asked for them, the curated
-    /// routes — already merged, ordered and budgeted. See
-    /// ``MergedCommunityTransport``.
+    /// routes, already merged and in order. See ``MergedCommunityTransport``.
     var listings: [CommunityListing]
-    /// What the OpenStreetMap half of this answer amounts to.
-    ///
-    /// ``CuratedTrailOutcome/notAsked`` by default, which is the honest answer
-    /// for every conformance with one source behind it — see
-    /// ``CloudKitCommunityTransport``.
+    /// ``CuratedTrailOutcome/notAsked`` for a transport with one source behind
+    /// it.
     var curated: CuratedTrailOutcome
 
     init(listings: [CommunityListing], curated: CuratedTrailOutcome = .notAsked) {

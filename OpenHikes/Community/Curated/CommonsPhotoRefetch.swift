@@ -3,58 +3,24 @@
 //  OpenHikes
 //
 //  A saved hike's Wikimedia Commons photographs, downloaded again where this
-//  device does not hold their files.
+//  device does not hold their files. Mirroring carries a photograph's row and
+//  not its pixels, and a Commons copy is the one kind something else still
+//  holds.
 //
-//  A copy of a Commons photograph is saved with the trail it was shown on —
-//  see ``CommunityImport`` and ``TrailDraftPhotoCopy`` — and its file, like
-//  every photograph's, stays on the device that saved it: mirroring carries
-//  the row and not the pixels (*Settled decisions* in `AGENTS.md`). For the
-//  hiker's own photographs that is the end of it, because nothing else holds
-//  them. A Commons copy is the one photograph something else does hold, under
-//  the licence it was copied with. Before this, a reinstall or the hiker's
-//  other device showed its credit over a page saying the picture was on
-//  another device, with nothing to press but the trash.
+//  Asked where the picture is shown, never for a list, and not over Low Data
+//  Mode.
 //
-//  ## What is asked, and when
+//  **The same picture, or none.** A file on Commons can be overwritten under
+//  its name, and a copy's credit describes the revision the hiker saw. So a
+//  copy that kept its SHA-1 is downloaded as that revision or not at all, and
+//  one that kept none only while Commons credits the file exactly as the copy
+//  does. See ``CommonsCopy``. The credit is never rewritten: a Creative Commons
+//  license cannot be taken back from a copy already made.
 //
-//  The file's name, read from the page the copy keeps
-//  (``HikePhotoLicense/sourceURL``), and then the thumbnail Commons answers
-//  with, at the width the copy was saved at
-//  (``CommonsPhotoQuery/thumbnailWidth``). Asked when the picture is shown —
-//  a hike's strip, its gallery, a photo pin on the map — which is never for
-//  a list: no list draws a photograph. Over Low Data Mode nothing is sent.
-//
-//  ## The same picture, or none
-//
-//  A file on Commons can be overwritten under the same name, and the credit a
-//  copy keeps describes the revision the hiker saw. So a copy that kept that
-//  revision's SHA-1 (``HikePhotoLicense/fileSHA1``) is downloaded as that
-//  revision: the current one when it still is, an earlier one by its hash
-//  when the file has moved on, and nothing when no revision by that hash is
-//  left. A copy saved before the hash was kept is downloaded only while
-//  Commons credits the file exactly as the copy does — the same author, the
-//  same licence — because nothing else can say the credit still fits. See
-//  ``CommonsCopy``.
-//
-//  ## One question at a time
-//
-//  Every question goes through ``CommonsRequestGate``, which the rest of the
-//  app's Commons requests share. A hike's strip asks for every tile at once,
-//  so the names wait here, and each question takes every name waiting when it
-//  is sent, up to as many as fit one request
-//  (``CommonsPhotoQuery/imageInfoCount(fitting:)``): a strip of a dozen
-//  missing photographs is one question or two rather than twelve. The
-//  thumbnails come from Wikimedia's image servers, outside the gate, a few
-//  at a time, each once however many views asked for it. A copy Commons
-//  refused is not asked about again during the launch, whatever step
-//  refused it.
-//
-//  ## What is not done
-//
-//  The credit is not rewritten. A copy keeps the author and licence it was
-//  saved under, which is what it was shared under, and a Creative Commons
-//  licence cannot be taken back from a copy already made. A copy Commons can
-//  no longer give is said to be gone, and left for the hiker to remove.
+//  **One question at a time**, through ``CommonsRequestGate``. A strip asks for
+//  every tile at once, so each question takes every name waiting, as many as
+//  fit (``CommonsPhotoQuery/imageInfoCount(fitting:)``). A copy Commons refused
+//  is not asked about again in the launch.
 //
 
 import DequeModule
@@ -62,9 +28,8 @@ import Foundation
 import OpenHikesData
 import os
 
-/// What a saved copy of a Commons photograph says about the file it came
-/// from: the name it is asked for by, and what Commons has to say back for
-/// the picture to be this copy's.
+/// What a saved copy of a Commons photograph says about the file it came from:
+/// the name it is asked for by, and what tells its picture from a later one.
 nonisolated struct CommonsCopy: Hashable, Sendable {
     /// Which revision of a file is this copy's picture.
     enum Revision: Equatable {
@@ -72,8 +37,8 @@ nonisolated struct CommonsCopy: Hashable, Sendable {
         case current
         /// An earlier one, by its SHA-1.
         case earlier(String)
-        /// None that can be told to be: a copy that kept no hash, which
-        /// Commons no longer credits as the copy does.
+        /// None that can be told to be: a copy with no hash, which Commons no
+        /// longer credits as the copy does.
         case unlike
     }
 
@@ -90,7 +55,7 @@ nonisolated struct CommonsCopy: Hashable, Sendable {
     }
 
     /// The copy `photo` is, or `nil` for a photograph that is no copy of a
-    /// Commons file — the hiker's own, or a row whose page names no file.
+    /// Commons file.
     init?(_ photo: HikePhoto) {
         guard let license = photo.license,
               let name = CommonsPhotoQuery.fileTitle(of: license.sourceURL)
@@ -113,15 +78,10 @@ nonisolated struct CommonsCopy: Hashable, Sendable {
     }
 }
 
-/// Wikimedia Commons, asked for saved copies' pictures.
-///
-/// An actor because its whole job is the queue: every caller's name waits in
-/// it for the next question, and the actor is free while a question is out,
-/// so a name asked for meanwhile waits for the one after.
+/// Wikimedia Commons, asked for saved copies' pictures. An actor, because names
+/// wait in it for the next question while one is out.
 actor CommonsPhotoRefetch {
-    /// The seam a suite replaces — ``WikimediaSession/Transport``, kept
-    /// for the same reason: nothing here may reach the network
-    /// from a test.
+    /// The seam a suite replaces.
     typealias Transport = WikimediaSession.Transport
 
     /// Who is waiting for what Commons says about one name.
@@ -132,47 +92,37 @@ actor CommonsPhotoRefetch {
     private let transport: Transport
     private let gate: CommonsRequestGate
     /// The names the next question asks about, in the order they were asked
-    /// for, with who is waiting on each. A deque, so a question taken off the
-    /// front does not shift the names left for the next one.
+    /// for, with who is waiting on each.
     private var queued: Deque<String> = []
     private var waiting: [String: Waiters] = [:]
-    /// The names in the question that is out now, with who is waiting on each
-    /// — the ones who asked before it went and the ones who asked since.
+    /// The names in the question that is out now, with who is waiting on each,
+    /// those who asked since included.
     private var asking: [String: Waiters] = [:]
-    /// Names Commons said no to, this launch: a strip scrolled back does not
-    /// ask about them again.
+    /// Names Commons said no to in this launch.
     private var refused: Set<String> = []
-    /// Copies refused this launch for what the file is now rather than for
-    /// its name: a credit that no longer fits, or a revision Commons no
-    /// longer has. Each answer is as final as a missing file's, and costs a
-    /// question or two to learn again.
+    /// Copies refused in this launch for what the file is now rather than for
+    /// its name: a credit that no longer fits, or a revision that is gone.
     private var refusedCopies: Set<CommonsCopy> = []
     private var isAsking = false
-    /// Thumbnails on their way, so two views showing one picture fetch it
+    /// Thumbnails on their way, so that two views showing one picture fetch it
     /// once.
     private var downloading: [URL: Task<CommonsAnswer<Data>, Never>] = [:]
-    /// The turns thumbnails take to come down:
-    /// ``WikimediaCommonsSource/parallelDownloads`` at a time, the limit a
-    /// preview's downloads keep to on the same image servers. A strip flicked
-    /// past a few dozen missing copies would otherwise ask for all of them
-    /// at once, because no download stops when its tile scrolls away. The
-    /// image servers are not the Action API, so this is a gate of its own,
-    /// never ``gate``.
+    /// The turns thumbnails take to come down. A strip flicked past dozens of
+    /// missing copies would otherwise ask for all of them at once, because no
+    /// download stops when its tile scrolls away. Never ``gate``, which is the
+    /// Action API's.
     private let downloadTurns = CommonsRequestGate(permits: WikimediaCommonsSource.parallelDownloads)
 
-    /// - Parameter gate: The app's own when `nil` and this reaches the
-    ///   network, and one of its own for a suite's transport — see
-    ///   ``CommonsRequestGate``.
+    /// - Parameter gate: The app's own when `nil` and this reaches the network,
+    ///   and one of its own for a suite's transport.
     init(transport: Transport? = nil, gate: CommonsRequestGate? = nil) {
         self.gate = gate ?? .forSource(reachingNetwork: transport == nil)
         self.transport = transport ?? WikimediaSession.transport
     }
 
-    /// The picture of `copy`: the revision it was made from, or nothing.
-    ///
-    /// Waits for its turn, and is not cut short by a cancellation: the file it
-    /// fetches is kept, so a tile scrolled away before it arrived still finds
-    /// it there the next time.
+    /// The picture of `copy`: the revision it was made from, or nothing. Not
+    /// cut short by a cancellation, because the file is kept and a tile
+    /// scrolled away finds it there the next time.
     func picture(of copy: CommonsCopy) async -> CommonsAnswer<Data> {
         guard !refusedCopies.contains(copy) else { return .refused }
         let answer = await freshPicture(of: copy)
@@ -180,15 +130,12 @@ actor CommonsPhotoRefetch {
         return answer
     }
 
-    /// How many asks are waiting on `title`'s answer, whether for the next
-    /// question or the one out now: what a suite waits on before it lets the
-    /// question already out come back.
+    /// How many asks are waiting on `title`'s answer, for a suite to wait on.
     func waiterCount(for title: String) -> Int {
         (waiting[title]?.count ?? 0) + (asking[title]?.count ?? 0)
     }
 
-    /// How many thumbnails are waiting for a turn to come down: what a suite
-    /// waits on before it lets the ones coming down now arrive.
+    /// How many thumbnails are waiting for a turn, for a suite to wait on.
     var downloadsWaitingForTurn: Int {
         get async { await downloadTurns.waitingCount }
     }
@@ -197,7 +144,6 @@ actor CommonsPhotoRefetch {
 // MARK: - The questions
 
 private extension CommonsPhotoRefetch {
-    /// What Commons gives for `copy`, asked afresh.
     func freshPicture(of copy: CommonsCopy) async -> CommonsAnswer<Data> {
         await details(ofFileTitled: copy.title).then { file in
             switch copy.revision(in: file) {
@@ -229,14 +175,10 @@ private extension CommonsPhotoRefetch {
     }
 
     /// Asks about every name waiting, a batch at a time, until none is.
-    ///
-    /// A batch is as many names as fit one question
-    /// (``CommonsPhotoQuery/imageInfoCount(fitting:)``), and the rest wait
-    /// for the next.
     func askWhileAnyWait() async {
         while !queued.isEmpty {
             // No question holds more than a batch, so only that much of the
-            // backlog is copied out to be measured.
+            // backlog is measured.
             let front = Array(queued.prefix(CommonsPhotoQuery.imageInfoBatch))
             let titles = Array(front.prefix(CommonsPhotoQuery.imageInfoCount(fitting: front)))
             queued.removeFirst(titles.count)
@@ -254,9 +196,8 @@ private extension CommonsPhotoRefetch {
         isAsking = false
     }
 
-    /// What Commons said about each of `titles` — none of them, when it said
-    /// nothing at all: no connection, busy, a failure of its own. A name left
-    /// out is one to ask about again.
+    /// What Commons said about each of `titles`, and nothing for a name to ask
+    /// about again.
     func files(named titles: [String]) async -> [String: CommonsAnswer<CommonsFile>] {
         do {
             let data = try await asked(CommonsPhotoQuery.imageInfo(ofFilesTitled: titles))
@@ -269,8 +210,7 @@ private extension CommonsPhotoRefetch {
         }
     }
 
-    /// The thumbnail of the revision of `title` whose SHA-1 is `sha1`, for a
-    /// copy the file has moved past since it was saved.
+    /// The thumbnail of the revision of `title` whose SHA-1 is `sha1`.
     func thumbnail(ofFileTitled title: String, revision sha1: String) async -> CommonsAnswer<URL> {
         do {
             let data = try await asked(CommonsPhotoQuery.revisions(ofFileTitled: title))
@@ -301,7 +241,6 @@ private extension CommonsPhotoRefetch {
         return answer
     }
 
-    /// The thumbnail at `url`, once a turn is free — see ``downloadTurns``.
     func downloadInTurn(_ url: URL) async -> CommonsAnswer<Data> {
         await downloadTurns.run { [transport] in
             await Self.fetch(url, using: transport)
@@ -322,9 +261,7 @@ private extension CommonsPhotoRefetch {
 // MARK: - For this launch
 
 extension CommonsPhotoRefetch {
-    /// Commons, or `nil` for a launch under test — UI tests included — on the
-    /// terms ``OpenHikesModel/makeTrailPhotoSource()`` keeps: Wikimedia's API
-    /// is run for everybody on donations, and no suite may spend it.
+    /// Commons, or `nil` for a launch under test, UI tests included.
     static func forThisLaunch() -> CommonsPhotoRefetch? {
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
         return CommonsPhotoRefetch()

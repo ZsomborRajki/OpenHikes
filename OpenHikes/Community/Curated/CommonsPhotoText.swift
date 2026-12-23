@@ -2,40 +2,30 @@
 //  CommonsPhotoText.swift
 //  OpenHikes
 //
-//  Reading the three things a Commons file page says in words: its licence,
-//  who took it, and when.
-//
-//  None of the three is structured on Commons. The licence is a short name a
-//  template wrote, the author is whatever HTML the uploader typed — a user
-//  link, a name, a museum, a sentence — and the date is a string that is a
-//  camera's EXIF time on one file and "between 1900 and 1910" on the next. So
-//  each is read here, by a rule small enough to state and to test, and a field
-//  the rule cannot read is treated as absent rather than shown as it came.
+//  Reading the three things a Commons file page says in words: its license, who
+//  took it, and when. None is structured there: a template's short name,
+//  whatever HTML the uploader typed, and a string that is a camera's EXIF time
+//  on one file and "between 1900 and 1910" on the next. A field no rule here
+//  can read is treated as absent.
 //
 
 import Foundation
 import OpenHikesData
 
-/// Which licences a Commons photograph may be under for this app to show it.
+/// Which licenses a Commons photograph may be under for this app to show it.
 nonisolated enum CommonsLicense {
-    /// The short names kept, as the start of `LicenseShortName`.
-    ///
-    /// Every Creative Commons attribution licence in every version and port
-    /// (`CC BY 2.0`, `CC BY-SA 3.0 de`, `CC BY-SA 4.0`), CC0, and the public
-    /// domain: the licences whose terms are a credit and a link, which is what
-    /// every gallery page and saved copy gives. What is left out is everything
-    /// that asks for more than that — the GFDL wants its full text carried
-    /// with the copy — and anything this list does not recognise, which is
-    /// the safe direction to be wrong in.
+    /// The short names kept, as the start of `LicenseShortName`: every Creative
+    /// Commons attribution license, CC0 and the public domain, whose terms are
+    /// a credit and a link. What asks for more is left out, as the GFDL does
+    /// with its full text, and so is anything this list does not know.
     private static let acceptedPrefixes = ["CC BY", "CC0", "Public domain"]
 
-    /// The non-commercial and no-derivatives clauses, which Commons does not
-    /// accept and this app must not show, checked anyway: the answer is a
-    /// string somebody's template wrote.
+    /// The non-commercial and no-derivatives clauses. Commons accepts neither,
+    /// but the name is a string somebody's template wrote.
     private static let refusedClauses = ["-NC", "-ND"]
 
-    /// `name`, trimmed, when it is a licence this app may show photographs
-    /// under — or `nil`.
+    /// `name`, trimmed, when it is a license this app may show photographs
+    /// under, or `nil`.
     static func accepted(_ name: String) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard acceptedPrefixes.contains(where: { trimmed.hasPrefix($0) }),
@@ -47,29 +37,19 @@ nonisolated enum CommonsLicense {
 
 /// Plain text out of the HTML Commons puts in a metadata field.
 nonisolated enum CommonsText {
-    /// The namespaces a user link carries in its text. "User:Anna" is a page
-    /// title; the person is "Anna".
+    /// "User:Anna" is a page title; the person is "Anna".
     private static let userPrefixes = ["User:", "Benutzer:"]
 
-    /// The entities that turn up in author fields, and what each stands for.
-    /// Numeric ones are decoded separately.
-    ///
-    /// In order, with `&amp;` last: decoded first, it would turn an escaped
-    /// `&amp;lt;` into a `&lt;` the next pass reads as `<`. A dictionary has
-    /// no order of its own, so it decoded those twice on some launches and
-    /// once on others.
+    /// The entities that turn up in author fields. In order, with `&amp;` last:
+    /// decoded first, it would turn an escaped `&amp;lt;` into a `&lt;` that is
+    /// then read as `<`.
     private static let namedEntities = [
         ("&apos;", "'"), ("&gt;", ">"), ("&lt;", "<"), ("&nbsp;", " "), ("&quot;", "\""), ("&amp;", "&"),
     ]
 
-    /// The author an `Artist` field names, as a credit — or `nil` when it names
-    /// nobody that can be read.
-    ///
-    /// Tags are stripped and entities decoded, a user page's namespace is
-    /// dropped, whitespace is collapsed, and the result is bounded like any
-    /// other name that arrives unattended — see ``BoundedText``. A field that
-    /// is a whole paragraph is cut rather than refused: the first words of it
-    /// are still who took the picture.
+    /// The author an `Artist` field names, as a credit, or `nil` when it names
+    /// nobody that can be read. A whole paragraph is cut rather than refused:
+    /// its first words are still who took the picture.
     static func author(_ html: String?) -> String? {
         guard let html else { return nil }
         var text = plain(html)
@@ -79,7 +59,7 @@ nonisolated enum CommonsText {
         return BoundedText.bounded(text, to: .credit)
     }
 
-    /// A licence link as a URL, completing the scheme-relative `//host/path`
+    /// A license link as a URL, completing the scheme-relative `//host/path`
     /// form Commons writes some of them in.
     static func link(_ text: String) -> URL? {
         let trimmed = plain(text)
@@ -110,23 +90,16 @@ nonisolated enum CommonsText {
 
 /// When a Commons photograph was taken.
 nonisolated enum CommonsDate {
-    /// Nothing before the first photographs. Calendar, clock and offset
-    /// validity are shared with the camera through ``PhotoCaptureDate``.
+    /// Nothing before the first photographs.
     private static let earliestYear = 1826
 
-    /// The capture time `DateTimeOriginal` gives, or the upload time when it
-    /// gives none this can read.
+    /// The capture time `DateTimeOriginal` gives, or the upload time, by which
+    /// the picture existed. `nil` only when neither can be read, and such a
+    /// file is left out, because a ``HikePhoto`` has a date.
     ///
-    /// The upload is the honest fallback rather than a guess: the picture
-    /// existed by then, and a scan of an old postcard dated by its upload
-    /// says *no later than this* rather than inventing a day. `nil` only when
-    /// neither can be read, and such a file is left out — a photograph has to
-    /// be dated to be a ``HikePhoto``.
-    ///
-    /// - Parameter timeZone: The zone a reading with none is in. A camera's
-    ///   EXIF time carries no zone, and the photographs here were taken
-    ///   somewhere near the trail; the device's own zone is the reading
-    ///   ``CameraCaptureMetadata`` makes for the same reason.
+    /// - Parameter timeZone: The zone a reading with none is in, the device's
+    ///   own, as in ``CameraCaptureMetadata``: a camera's EXIF time carries no
+    ///   zone.
     static func capturedAt(_ original: String?, uploaded: String?, timeZone: TimeZone) -> Date? {
         original.flatMap { date(from: $0, in: timeZone) }
             ?? uploaded.flatMap { try? Date.ISO8601FormatStyle().parse($0) }
@@ -135,11 +108,8 @@ nonisolated enum CommonsDate {
     /// One of the shapes `DateTimeOriginal` takes: `2013-08-03 12:34:56`, its
     /// EXIF spelling with colons in the date, `2013-08-03T12:34:56`, a date
     /// alone, or any of those inside `<time datetime="…">`. The ISO form may
-    /// also end in `Z` or a `±HH:mm` offset, and is then read in that zone.
-    /// Anything else — another suffix, a fraction of a second, a missing or
-    /// broken field, a day the calendar does not have — refuses the whole
-    /// reading, and ``capturedAt(_:uploaded:timeZone:)`` falls back to the
-    /// upload.
+    /// also end in `Z` or a `±HH:mm` offset. Anything else refuses the whole
+    /// reading.
     static func date(from text: String, in timeZone: TimeZone) -> Date? {
         let reading = text.firstMatch(of: #/datetime="([^"]+)"/#).map { String($0.1) }
             ?? CommonsText.plain(text)

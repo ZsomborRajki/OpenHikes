@@ -4,39 +4,20 @@
 //
 //  What OpenStreetMap says about a waymarked route, beyond its line.
 //
-//  A curated route arrives with no author, no date and no photographs, so the
-//  screen showing one has three empty places where a published hike has
-//  something to say. These are what goes there — and they are not a
-//  consolation prize: a blaze colour, a number, where the path starts and
-//  where it ends are the things a hiker reads off a signpost at the trailhead,
-//  and no hiker's upload carries any of them.
+//  Measured coverage on named `route=hiking` relations: `osmc:symbol` about
+//  100%, `network` 99%, `operator` 65 to 70%, `from` and `to` 59% in the Alps
+//  and 88% in the UK. `distance` is on 2% in the Alps and never used: a length
+//  is always measured from the line.
 //
-//  Measured coverage on named `route=hiking` relations, which is why these
-//  four and not others: `osmc:symbol` ~100%, `network` ~99%, `operator`
-//  65-70%, `from`/`to` ~59% in the Alps and ~88% in the UK. `distance` is
-//  2% in the Alps and is therefore never trusted — the length on screen is
-//  always measured from the geometry, the same rule ``CommunityImport``
-//  already follows for a published hike's stated distance.
-//
-//  Everything here is optional and every consumer is total over `nil`. A
-//  region tagged by one mapper on one evening and a region tagged by a
-//  national walking association both have to render, and the difference
-//  between them is how many rows appear rather than whether the screen works.
+//  Everything here is optional, and a screen draws only the rows it has.
 //
 
 import Foundation
 import OpenHikesData
 
-/// The colours OpenStreetMap's `osmc:symbol` draws a waymark in.
-///
-/// A closed set rather than the raw string, because the value is named in the
-/// waymark's text and an unknown colour has to degrade to *no colour* rather
-/// than to a default one — a red blaze called grey is worse than one called
-/// by its number. The vocabulary is the one `osmc:symbol` documents. For a
-/// colour outside it, ``init(osmColor:)`` answers `nil`, and the waymark
-/// takes the `colour` tag's instead
-/// (``TrailWaymark/init(osmcSymbol:color:reference:)``); with neither, it is
-/// its number alone, *Waymark 411*, or no waymark.
+/// The colors `osmc:symbol` draws a waymark in. A closed set, because an
+/// unknown color has to become no color rather than a default: a red blaze
+/// called gray is worse than one called by its number.
 nonisolated enum WaymarkColor: String, CaseIterable, Hashable, Sendable {
     case black = "black"
     case blue = "blue"
@@ -50,11 +31,8 @@ nonisolated enum WaymarkColor: String, CaseIterable, Hashable, Sendable {
     case white = "white"
     case yellow = "yellow"
 
-    /// The colour `raw` names, or `nil` when it names none of them.
-    ///
-    /// Trimmed and lowercased before matching, because this is text off a
-    /// public database that people edit by hand — the same suspicion
-    /// ``TrailSurface/init(osmSurface:tracktype:)`` applies to its own tag.
+    /// The color `raw` names, or `nil`. Trimmed and lowercased first, because
+    /// it is text people edit by hand.
     init?(osmColor raw: String?) {
         guard let trimmed = raw?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -81,12 +59,7 @@ nonisolated enum WaymarkColor: String, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// The waymark a hiker follows on the ground: its colour and its number.
-///
-/// Two fields because a signpost carries two things and either can be absent.
-/// "Red 411" and "Red" and "411" are all real waymarks; "" is not, which is
-/// why ``init(osmcSymbol:color:reference:)`` fails rather than producing an
-/// empty one.
+/// The waymark a hiker follows on the ground: its color, its number, or both.
 nonisolated struct TrailWaymark: Hashable, Sendable {
     var color: WaymarkColor?
     /// The route number as it is painted, from OSM's `ref`.
@@ -95,14 +68,10 @@ nonisolated struct TrailWaymark: Hashable, Sendable {
     /// The waymark `osmc:symbol`, `colour` and `ref` describe, or `nil` when
     /// they describe nothing.
     ///
-    /// `osmc:symbol` is a colon-separated field whose **first** component is
-    /// the colour the route is drawn in — `red:red:white_bar:411:black` is a
-    /// red route. Only that component is read: the rest describes the shape
-    /// painted on the background (`white_bar`, `yellow_diamond`), which is a
-    /// vocabulary of some hundreds of values that would each need a glyph to
-    /// be worth rendering, and a name for a shape nobody can see is not worth
-    /// a row. The `colour` tag is the fallback for a route that carries one
-    /// without an `osmc:symbol`.
+    /// Only the first component of `osmc:symbol` is read, the color the route
+    /// is drawn in: `red:red:white_bar:411:black` is a red route. The rest
+    /// describes a painted shape, a vocabulary of hundreds. `colour` is the
+    /// fallback.
     init?(osmcSymbol: String?, color: String?, reference: String?) {
         let symbolColor = osmcSymbol?
             .split(separator: ":", omittingEmptySubsequences: false)
@@ -114,13 +83,8 @@ nonisolated struct TrailWaymark: Hashable, Sendable {
         guard self.color != nil || self.reference != nil else { return nil }
     }
 
-    /// "Red waymark 411", "Red waymark", "Waymark 411" — whichever halves
-    /// there are.
-    ///
-    /// The word *waymark* rather than the bare colour, because "Red" beside a
-    /// distance reads as a second measurement. It is also what makes the
-    /// number legible: "411" alone is a figure, and "waymark 411" is a thing
-    /// painted on a rock.
+    /// Whichever halves there are. With the word *waymark*, because "Red" or
+    /// "411" beside a distance reads as another measurement.
     var displayName: String {
         switch (color, reference) {
         case let (color?, reference?): String(localized: "\(color.displayName) waymark \(reference)")
@@ -131,16 +95,12 @@ nonisolated struct TrailWaymark: Hashable, Sendable {
     }
 }
 
-/// Whether a route brings the hiker back to where they parked.
-///
-/// The single most decision-relevant fact about a trail after its length, and
-/// the one this data set can always answer — `roundtrip=yes` where somebody
-/// tagged it, and the geometry itself where nobody did. See
+/// Whether a route brings the hiker back to where they parked. See
 /// ``CuratedTrailFacts/trailShape(roundtrip:route:)``.
 nonisolated enum TrailShape: Hashable, Sendable {
     /// Ends where it began.
     case loop
-    /// Ends somewhere else. The hiker walks back or arranges a lift.
+    /// Ends somewhere else.
     case pointToPoint
 
     var displayName: String {
@@ -163,31 +123,17 @@ nonisolated struct CuratedTrailFacts: Hashable, Sendable {
     var via: String?
     /// The body that maintains and signs it, in OSM's `operator`.
     var maintainer: String?
-    /// Where to read more, in OSM's `website`.
-    ///
-    /// A `URL` rather than a string so a malformed value is dropped here
-    /// rather than drawn as a link that goes nowhere. Only `http` and `https`
-    /// survive — see ``CuratedTrailFacts/link(_:)`` — because this is text off
-    /// a public database and a `javascript:` or `file:` value handed to
-    /// `openURL` is somebody else's decision about what this app opens.
+    /// Where to read more, in OSM's `website`: see
+    /// ``CuratedTrailFacts/link(_:)``.
     var website: URL?
 
-    /// Whether there is anything here at all.
-    ///
-    /// The section that draws these is absent rather than empty when this is
-    /// true, which is the rule every late-arriving section on the preview
-    /// screen already follows — see ``CommunityHikeView/surfaceSection``.
+    /// Whether there is nothing here at all, and so no section to draw.
     var isEmpty: Bool {
         waymark == nil && shape == nil && origin == nil && destination == nil
             && via == nil && maintainer == nil && website == nil
     }
 
-    /// "Mülenen to Rölleren", "From Mülenen", "To Rölleren" — whichever halves
-    /// there are, or `nil` when there are none.
-    ///
-    /// One row rather than two, because the pair is one fact: a hiker reading
-    /// *From* on its own line and *To* on the next has to put them back
-    /// together to learn the thing either was for.
+    /// "Mülenen to Rölleren", "From Mülenen", "To Rölleren", or `nil`.
     var journey: String? {
         switch (origin, destination) {
         case let (origin?, destination?): String(localized: "\(origin) to \(destination)")
@@ -199,8 +145,8 @@ nonisolated struct CuratedTrailFacts: Hashable, Sendable {
 }
 
 nonisolated extension CuratedTrailFacts {
-    /// The facts `tags` carries, with `route` deciding the shape where the
-    /// tags do not.
+    /// The facts `tags` carries, with `route` deciding the shape where the tags
+    /// do not.
     init(tags: [String: String], route: [RouteCoordinate]) {
         waymark = TrailWaymark(
             osmcSymbol: tags["osmc:symbol"],
@@ -215,28 +161,16 @@ nonisolated extension CuratedTrailFacts {
         website = Self.link(tags["website"])
     }
 
-    /// The shape `roundtrip` claims, or the one the geometry shows.
+    /// The shape `roundtrip` claims, or the one the line shows; `nil` when
+    /// there is neither a tag nor a line.
     ///
-    /// The tag first, because a mapper who wrote `roundtrip=yes` knows
-    /// something the endpoints may not show — a route whose two ends are a
-    /// street apart is still a loop to the person who walks it. Geometry
-    /// second, because the tag is on 15% of Alpine relations and the question
-    /// is worth answering for the other 85%. A line's two ends are wherever the
-    /// mapper stopped drawing, often opposite sides of one car park, so they
-    /// close within ``RouteShape/closingToleranceMeters``.
+    /// The tag first: a mapper who wrote `roundtrip=yes` knows what the two
+    /// ends may not show. It is on 15% of Alpine relations. A line's ends are
+    /// often opposite sides of one car park, so they close within
+    /// ``RouteShape/closingToleranceMeters``.
     ///
-    /// `nil` only when there is no tag *and* no route to measure, which is the
-    /// listing pass: a row in the list says nothing about shape until its line
-    /// has arrived.
-    ///
-    /// Two points is a route to measure, which is why the guard is `> 1` and
-    /// not `> 2`: a single unbroken way is a real relation and its two ends
-    /// are exactly the ends of the walk. ``CuratedTrailDecoding/assemble(_:)``
-    /// never answers with fewer, so there is no shorter case to exclude.
-    ///
-    /// Named `trailShape` rather than `shape` because the property it feeds is
-    /// called that, and a static member sharing a stored property's name is
-    /// unreachable through `Self.` from inside the initialiser that sets it.
+    /// Not named `shape`: a static member with a stored property's name cannot
+    /// be reached through `Self.` in the initializer that sets it.
     static func trailShape(roundtrip: String?, route: [RouteCoordinate]) -> TrailShape? {
         switch roundtrip?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "yes": return .loop
@@ -253,12 +187,9 @@ nonisolated extension CuratedTrailFacts {
         return gap <= RouteShape.closingToleranceMeters ? .loop : .pointToPoint
     }
 
-    /// The web address `raw` names, if it names one this app will open.
-    ///
-    /// Scheme-checked rather than merely parsed. `URL(string:)` accepts a
-    /// great deal that is not a web page, and what is being read here is a
-    /// free-text field on a public database — so the two schemes a *website*
-    /// tag can honestly mean are the two that are allowed through.
+    /// The web address `raw` names, if it is `http` or `https`. `URL(string:)`
+    /// accepts far more, and this is free text off a public database, handed to
+    /// `openURL`.
     static func link(_ raw: String?) -> URL? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty,

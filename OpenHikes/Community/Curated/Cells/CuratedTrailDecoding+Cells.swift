@@ -5,36 +5,18 @@
 //  Turning pre-built squares into the rows and lines an Overpass answer
 //  becomes.
 //
-//  A ``TrailCellFile`` carries what `out geom` carries — a relation's tags and
-//  its member ways, each with its role and its points — so it is read by
-//  putting it into the shape that answer decodes to and handing it to the same
-//  rules: ``CuratedTrailDecoding/offered(_:)`` decides whether it is a day
-//  hike, which of its ways are the route and whether enough of them join to
-//  draw. Nothing about a route differs for having come out of a square, and
+//  A ``TrailCellFile`` is put into the shape an `out geom` answer decodes to
+//  and handed to the same rules, ``CuratedTrailDecoding/offered(_:)``.
 //  `CuratedTrailSourceTests+Cells` holds the two to one answer.
 //
-//  What is decided here is the one thing Overpass decided on its own side:
-//  **which routes are in the area that was asked about.** A square is a
-//  quarter of a degree and a search is the map above the sheet, so most of
-//  what a square holds is somewhere else. A route is in the area when one of
-//  its ways has a point inside it, or passes through it between two points
-//  that are not — the second of which is what a zoomed-in map needs, where a
-//  forest road can cross the whole screen without a single vertex on it.
+//  What is decided here is which routes are in the area: those with a way that
+//  has a point inside it, or that passes through it between two points outside,
+//  as a forest road can on a zoomed-in map.
 //
-//  ## Measured first, and drawn only for the page
-//
-//  A search keeps a page of what its squares hold, and a wide one holds a
-//  great deal more than a page: measured on 2026-11-14, a map two hundred
-//  kilometres across over Zürich had 15,306 routes with a way in it. Drawing
-//  a route — copying its ways out and matching their ends into one line — is
-//  the expensive half of reading it, and drawing all of those to keep the
-//  nearest fifty took 2.6 seconds of a Debug build.
-//
-//  So a route in the area is first only *measured*: a ``CellCandidate`` is
-//  the relation, the extent of its points and how far its pin stands from the
-//  point the search is sorted outward from. ``trails(nearestOf:limit:)`` puts
-//  the candidates in that order and draws the nearest, then the next, and
-//  stops when the page is full.
+//  **Measured first, drawn only for the page.** Drawing a route is the
+//  expensive half: a map two hundred kilometers across over Zürich had 15,306
+//  routes, and drawing them all to keep fifty took 2.6 seconds of a Debug
+//  build.
 //
 
 import CoreLocation
@@ -43,26 +25,22 @@ import OpenHikesData
 
 nonisolated extension CuratedTrailDecoding {
     /// A route of a square that is in a search's area: measured, and not yet
-    /// drawn. See this file's header.
+    /// drawn.
     struct CellCandidate {
         let relation: TrailCellFile.Relation
         /// How many of the square's coordinate units make one degree.
         let scale: Double
-        /// The extent of the relation's ways, which is the box Overpass would
-        /// have answered with: what a square's reader measures a route by —
-        /// see ``TrailCellFile``.
+        /// The extent of the relation's ways, in place of the box Overpass
+        /// answers with.
         let bounds: Bounds
         /// How far the route's pin stands from the point the search is sorted
-        /// outward from, in meters: the measure
-        /// ``CuratedTrailSource/listings(near:limit:)`` orders its rows by.
+        /// outward from, in meters.
         let distanceMeters: Double
     }
 
-    /// The relations in `cell` that have a way in one of `boxes`, each
-    /// measured from `center` and none of them drawn.
-    ///
-    /// `boxes` are a search's own — see ``CuratedTrailQuery/searchBoxes(for:)``
-    /// — so there is one, or two where the search crosses the date line.
+    /// The relations in `cell` that have a way in one of `boxes`, each measured
+    /// from `center` and none of them drawn. `boxes` are
+    /// ``CuratedTrailQuery/searchBoxes(for:)``'s.
     static func candidates(
         in cell: TrailCellFile,
         touching boxes: [CuratedTrailQuery.BoundingBox],
@@ -87,25 +65,20 @@ nonisolated extension CuratedTrailDecoding {
         }
     }
 
-    /// The day hikes among `candidates` that stand nearest, each with its
-    /// line: nearest first, and no more than `limit` of them.
+    /// The day hikes among `candidates` that stand nearest, each with its line,
+    /// nearest first and no more than `limit` of them.
     static func trails(nearestOf candidates: [CellCandidate], limit: Int) -> [CuratedTrail] {
         drawn(candidates.sorted { $0.distanceMeters < $1.distanceMeters }, limit: limit)
     }
 
     /// The first `limit` of `candidates` that are day hikes with a line to
-    /// draw, in the order they come, each relation once.
+    /// draw, in the order they come, each relation once. Nothing past the one
+    /// that fills the page is asked for; a sequence, so that a suite can count
+    /// that.
     ///
-    /// A candidate past the one that fills the page is never asked for, which
-    /// is what keeps a wide search from drawing thousands of lines to keep a
-    /// page of them. A sequence rather than an array so that a suite can count
-    /// what was asked for.
-    ///
-    /// A route is filed under one square, but an upload replaces squares one
-    /// at a time, so for its duration a route whose box moved can be in the
-    /// old square and the new — two revisions, of which perhaps only one
-    /// draws. So a relation is passed over only once a copy of it has drawn,
-    /// never for having been measured.
+    /// A relation is passed over only once a copy of it has drawn: two squares
+    /// read from two builds can each hold a revision of it, of which perhaps
+    /// only one draws.
     static func drawn(_ candidates: some Sequence<CellCandidate>, limit: Int) -> [CuratedTrail] {
         var page: [CuratedTrail] = []
         guard limit > 0 else { return page }
@@ -123,8 +96,7 @@ nonisolated extension CuratedTrailDecoding {
 // MARK: - A relation, as Overpass would have answered it
 
 nonisolated extension CuratedTrailDecoding.Element {
-    /// `candidate`'s relation in the shape an `out geom` answer decodes to,
-    /// with the box it was measured by.
+    /// `candidate`'s relation in the shape an `out geom` answer decodes to.
     init(_ candidate: CuratedTrailDecoding.CellCandidate) {
         type = "relation"
         id = candidate.relation.id
@@ -148,13 +120,9 @@ nonisolated extension CuratedTrailDecoding.Member {
 }
 
 nonisolated private extension TrailCellFile.Relation {
-    /// The extent of the ways' points, in degrees, or `nil` for a relation
-    /// with no point.
-    ///
-    /// What the tool that wrote the square measured the route by — see
-    /// ``TrailCellFile``. Found in the square's own whole numbers and divided
-    /// once, which is the number each point becomes when its way is drawn, so
-    /// the box and the line cannot disagree by a rounding.
+    /// The extent of the ways' points, in degrees, or `nil` for a relation with
+    /// no point. Found in the square's own whole numbers and divided once, so
+    /// that the box and the line cannot disagree by a rounding.
     func bounds(scale: Double) -> CuratedTrailDecoding.Bounds? {
         var extent: CellExtent?
         for way in ways {
@@ -201,8 +169,8 @@ nonisolated private struct CellArea {
     let west: Double
     let north: Double
     let east: Double
-    /// Half the way round the world, in units: a step between two points
-    /// longer than this has crossed the date line rather than the map.
+    /// Half the way round the world, in units: a longer step between two points
+    /// has crossed the date line.
     let halfTurn: Double
 
     private static let halfTurnDegrees: Double = 180
@@ -215,8 +183,8 @@ nonisolated private struct CellArea {
         halfTurn = Self.halfTurnDegrees * scale
     }
 
-    /// Whether one of `relation`'s ways — in any role, as Overpass counts a
-    /// member — has a point in this box or passes through it.
+    /// Whether one of `relation`'s ways, in any role, has a point in this box
+    /// or passes through it.
     func holds(_ relation: TrailCellFile.Relation) -> Bool {
         relation.ways.contains { way in
             guard var previous = way.points.first else { return false }
@@ -236,8 +204,7 @@ nonisolated private struct CellArea {
     }
 
     /// Whether the straight step between two points outside the box passes
-    /// through it (``SquareStepClip``). A step longer than half a turn has
-    /// crossed the date line, and is refused.
+    /// through it (``SquareStepClip``).
     private func crosses(from start: TrailCellFile.Point, to end: TrailCellFile.Point) -> Bool {
         let startLatitude = Double(start.latitude)
         let startLongitude = Double(start.longitude)

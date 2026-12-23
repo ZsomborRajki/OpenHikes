@@ -2,29 +2,21 @@
 //  CommonsPhotoAnnotation.swift
 //  OpenHikes
 //
-//  A Wikimedia Commons photograph on the map, and the one way a surface puts
-//  its photographs there: the *Community* tab's (`MapCommunityCommonsPhotos.swift`)
-//  and the trail maker's (`MapTrailDraftPhotos.swift`). Each draws them as an
-//  annotation class of its own, because the map tells the two apart by class:
-//  a community photograph is grouped and opens its own screen, and the
-//  maker's opens the maker's card. What they share is the photograph, where
-//  it stands, and how a new answer replaces the pins of the last one.
+//  A Wikimedia Commons photograph on the map, for the *Community* tab
+//  (`MapCommunityCommonsPhotos.swift`) and the trail maker
+//  (`MapTrailDraftPhotos.swift`). Each draws a subclass of its own, because the
+//  map tells the two apart by class: a community photograph is grouped and
+//  opens its own screen, and the maker's opens the maker's card.
 //
 
 import MapKit
 
-/// One photograph, in the shape MapKit wants it.
-///
-/// Never drawn as itself: each surface draws a `final` subclass of its own,
-/// with its own reuse identifier, accessibility and tap — see this file's
-/// header.
+/// One photograph, in the shape MapKit wants it. Never drawn as itself.
 class CommonsPhotoAnnotation: NSObject, MKAnnotation {
     let photo: CommonsPhoto
     @objc dynamic let coordinate: CLLocationCoordinate2D
     /// Both keys, because MapKit reads them by key-value coding once a second
-    /// annotation is up — see `MapAnnotationKeyCodingTests`. Neither is drawn:
-    /// the thumbnail is the pin, and the screen or card it opens says the
-    /// rest.
+    /// annotation is up: see `MapAnnotationKeyCodingTests`.
     @objc let title: String? = nil
     @objc let subtitle: String? = nil
 
@@ -38,23 +30,13 @@ class CommonsPhotoAnnotation: NSObject, MKAnnotation {
 }
 
 extension MapView.Coordinator {
-    /// Rebuilds one surface's photograph pins wholesale rather than diffing
-    /// them.
+    /// Puts one surface's photographs on the map in place of the last answer's,
+    /// and does nothing when they are the same, or an unrelated pass would
+    /// re-drop every one.
     ///
-    /// Runs when a search lands, a chip is turned, or a surface opens or
-    /// closes — a few times a session, never per frame. The guard is what
-    /// keeps an unrelated pass from re-dropping every one.
-    ///
-    /// What is drawn is read back off the map rather than kept beside it: a
-    /// pass over a few hundred annotations a few times a session costs less
-    /// than another stored property on a coordinator at its length limit. It
-    /// comes back in no particular order, so the guard compares the two as
-    /// sets: compared as arrays, a pass that changed nothing re-dropped every
-    /// thumbnail whenever MapKit's order differed from the search's.
-    ///
-    /// Only `Pin`'s own are read back and taken down, so a pass over one
-    /// surface leaves the other's photographs where they are, the same
-    /// photograph included.
+    /// What is drawn is read back off the map, in no particular order, so the
+    /// two are compared as sets. Only `Pin`'s own are taken down, which leaves
+    /// the other surface's where they are.
     func applyCommonsPhotos<Pin: CommonsPhotoAnnotation>(
         _ photos: [CommonsPhoto],
         as pin: Pin.Type,

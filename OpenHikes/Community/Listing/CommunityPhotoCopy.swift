@@ -2,19 +2,12 @@
 //  CommunityPhotoCopy.swift
 //  OpenHikes
 //
-//  What copying a community hike's photographs into the saved copy came to.
+//  What copying a community hike's photographs into the saved copy came to:
+//  what landed, what did not, and what a second attempt needs from the first.
 //
-//  The import commits the route first and copies the photographs after, one
-//  at a time, and a photograph that will not copy costs itself rather than the
-//  walk — see ``CommunityImport``. That bargain is only fair if the hiker is
-//  told. A save that kept none of eight photographs used to come back as an
-//  ordinary success, and saving the trail again answered *already in your
-//  list* without trying the missing ones, so one transient failure became a
-//  permanent hole in the saved hike.
-//
-//  So the copy is a value the preview keeps: what landed, what did not, and
-//  the one thing a second attempt needs that the first had to itself — which
-//  of the saved hike's places each of the author's became.
+//  The hike is committed first, and a photograph that will not copy costs
+//  itself (``CommunityImport``). So the hiker has to be told and offered the
+//  rest: saving the trail again only answers that it is already in the library.
 //
 
 import Foundation
@@ -23,51 +16,37 @@ import Foundation
 /// ones that did not make it.
 nonisolated struct CommunityPhotoCopy: Equatable, Sendable {
     /// One photograph of a shared trail: which set it is in, and where in that
-    /// set.
-    ///
-    /// By position rather than by anything about the picture, because a
-    /// position is what cannot collide: a hiker photographs the same summit
-    /// twice, in the same minute, and a coordinate and a time cannot tell those
-    /// two apart. It is only ever compared against the same detail it was read
-    /// from — the preview holding both — so a set renumbered on the server
-    /// between the two attempts is not a case this has to meet.
+    /// set. By position, because a coordinate and a time cannot tell two
+    /// pictures of one summit apart. Only ever compared against the detail it
+    /// was read from.
     struct Source: Hashable, Sendable {
         /// `nil` for the author's own submission, a contribution's
-        /// ``CommunityPhotoContribution/id`` for somebody else's set, and
-        /// ``CommunityPhotoCopy/commonsSet`` for the Wikimedia Commons
-        /// photographs.
+        /// ``CommunityPhotoContribution/id``, or
+        /// ``CommunityPhotoCopy/commonsSet``.
         let contributionID: String?
         let index: Int
     }
 
     /// The set a curated route's Wikimedia Commons photographs are recorded
-    /// under. Not a record name, and cannot collide with one: every published
-    /// set's name ends in a UUID, and this does not.
+    /// under. It cannot collide with a published set's name, which ends in a
+    /// UUID.
     static let commonsSet = "wikimedia-commons"
 
-    /// On the saved hike, from this attempt or an earlier one.
-    ///
-    /// What makes a retry safe to offer: it tries only what is not in here, so
-    /// no photograph is copied twice, and one the hiker removed from the saved
-    /// hike in the meantime stays removed.
+    /// On the saved hike, from this attempt or an earlier one. A retry leaves
+    /// these out, so nothing is copied twice, and one the hiker has since
+    /// removed stays removed.
     private(set) var copied: Set<Source> = []
 
-    /// Tried, and not on the saved hike: a file that would not read, bytes that
-    /// were not an image, or a save the store refused.
+    /// Tried, and not on the saved hike.
     ///
-    /// Not a set whose pins and files disagree. That set is left out on
-    /// purpose — see ``CommunityHikeDetail/isConsistent`` — and would be left
-    /// out by every retry too, so counting it here would offer the hiker a
-    /// button that can never work.
+    /// Not a set whose pins and files disagree
+    /// (``CommunityHikeDetail/isConsistent``): a retry would leave it out too,
+    /// and the button could never work.
     private(set) var failed: Set<Source> = []
 
-    /// The author's place ids, to the ids the saved hike's copies of those
-    /// places were given.
-    ///
-    /// Carried because a retry cannot work it out again: the copies were made
-    /// under fresh ids — see ``CommunityImport`` — and a photograph filed
-    /// under the wrong place, or none, on the second attempt would be exactly
-    /// the kind of loss the retry exists to undo.
+    /// The author's place ids, to the ids of the saved hike's copies. Carried
+    /// because the copies were made under fresh ids, which a retry cannot work
+    /// out.
     let places: [UUID: UUID]
 
     init(places: [UUID: UUID]) {
@@ -76,8 +55,7 @@ nonisolated struct CommunityPhotoCopy: Equatable, Sendable {
 
     var isComplete: Bool { failed.isEmpty }
 
-    /// A fresh attempt at what is still missing: what is copied stays copied,
-    /// and every failure is tried again.
+    /// A fresh attempt at what is still missing.
     func retrying() -> Self {
         var next = self
         next.failed = []
@@ -88,11 +66,8 @@ nonisolated struct CommunityPhotoCopy: Equatable, Sendable {
     /// file.
     typealias Pending = (source: Source, pin: CommunityPhotoPin, url: URL)
 
-    /// The photographs of one set that are not on the hike yet, each under
-    /// the source it is recorded by.
-    ///
-    /// Numbered before anything is left out, so a photograph keeps its
-    /// position whichever of those before it have already landed.
+    /// The photographs of one set that are not on the hike yet. Numbered before
+    /// anything is left out, so a photograph keeps its position.
     ///
     /// - Parameter contributionID: `nil` for the author's own submission.
     func pending(

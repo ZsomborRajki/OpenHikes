@@ -5,53 +5,21 @@
 //  Wikimedia Commons photographs of the area the *Community* tab last asked
 //  about.
 //
-//  The tab answers *where could I walk around here* with published hikes and
-//  OpenStreetMap trails. A photograph is the other half of that question —
-//  whether the lake is worth the drive and which side of the ridge the view is
-//  on — and Commons has geotagged, openly licensed ones across most hiking
-//  country. The trail maker already shows them for the same reason; see
-//  ``TrailDraftPhotos``. Here a photo pin opens a screen of its own, and that
-//  screen's *Plan a Trail Here* opens the maker with the camera's position as
-//  the destination. See ``CommonsPhotoView``.
+//  Asked by the tab's own questions, about the part of the area the map is
+//  showing: ``CommunityBrowser/photoArea(of:showing:)``. A refill after a block
+//  and a pan ask nothing. Each answer replaces the last, as the rows do.
 //
-//  ## Asked by the question the tab already asks
+//  The trail maker's *Photos* chip decides here too
+//  (``TrailPlaceFilter/photosShown``): with it off, nothing is asked and
+//  nothing is drawn.
 //
-//  Every question the list asks a hiker to confirm — opening the tab, *Search
-//  this area*, *Try Again* — asks Commons about the part of the same area the
-//  map is showing. That is one tap and one geosearch, never wider than ten
-//  kilometres, which is as wide as a geosearch goes
-//  (``CommonsTrailPhotos/maximumRadiusMeters``) — see
-//  ``CommunityBrowser/photoArea(of:showing:)`` for why it is the visible part.
-//  The refill after a block does not ask, because it is not a hiker asking
-//  anything. Nothing runs on a pan.
+//  The files live under the temporary directory, a fresh directory per answer.
+//  The one before is kept until the next lands, because a photograph's screen
+//  may still be reading it. All of them are inside one directory of this
+//  launch's, the only one the sweep at launch keeps.
 //
-//  **The answer replaces the last one**, as the rows do. The maker adds each
-//  search to the one before because there the photographs are things to
-//  build a trail from. Here they are an answer about one area, and the
-//  previous valley's pictures beside this valley's rows would describe two
-//  places at once.
-//
-//  ## One switch for both
-//
-//  The maker's *Photos* chip decides here too (``TrailPlaceFilter/photosShown``,
-//  on by default): with it off, the tab asks Commons nothing and draws
-//  nothing. Two switches for one source of pictures would be one more thing
-//  to find when they first appear somewhere unwanted.
-//
-//  ## Not kept
-//
-//  Like the maker's, the downloads live in a directory under the temporary
-//  directory: a fresh one per answer, the one before kept until the next
-//  lands — a photograph's screen may still be reading it — and all of them
-//  swept at the next launch. Every answer's directory is inside one of this
-//  launch's own, because the sweep runs while the first search may already
-//  be writing, and it can only keep what it knows the name of.
-//
-//  A screen can outlive two answers, and its photograph's file with them. So
-//  it asks ``usable(_:)`` again as each lands: the same page in the newest
-//  answer if it is there, and otherwise the thumbnail downloaded again into a
-//  directory of its own — see ``CommonsPhotoSourcing/download(_:into:)``. What Commons *said* about the files is kept, for thirty days —
-//  see ``CommonsPhotoStore``.
+//  A screen can outlive two answers, and its file with them, so it asks
+//  ``usable(_:)`` again as each lands.
 //
 
 import Foundation
@@ -68,48 +36,40 @@ final class CommunityCommonsPhotos {
     /// first.
     private(set) var photos: [CommonsPhoto] = []
 
-    /// Counts the answers that landed and the clears, each of which can
-    /// delete a file an open screen is showing. What ``CommonsPhotoView``
-    /// keys its ``usable(_:)`` check on.
+    /// Counts the answers that landed and the clears, each of which can delete
+    /// a file an open screen is showing. ``CommonsPhotoView`` runs
+    /// ``usable(_:)`` again when it changes.
     private(set) var revision = 0
 
-    /// Where a search asks, or `nil` for a launch that must not — shared with
-    /// the maker's, see ``OpenHikesModel/makeTrailPhotoSource()``.
+    /// Where a search asks, or `nil` for a launch that must not. See
+    /// ``OpenHikesModel/makeTrailPhotoSource()``.
     @ObservationIgnored let source: (any CommonsPhotoSourcing)?
     /// The maker's chips, whose *Photos* is this feature's switch too.
     @ObservationIgnored let filter: TrailPlaceFilter
-    /// Whether the map is the maker's canvas, which draws its own photographs
-    /// and a destination on one of these. Read by ``shown`` so the pins step
-    /// aside while it is up — see `MapCommunityCommonsPhotos.swift`.
+    /// Whether the maker is up, which draws photographs of its own.
     @ObservationIgnored private let isHidden: () -> Bool
     @ObservationIgnored private var task: Task<Void, Never>?
-    /// This launch's directory, which every answer's goes inside — see the
-    /// file header for why.
+    /// This launch's directory, which every answer's goes inside.
     @ObservationIgnored private let launch: URL
     /// The directory ``photos`` are in.
     @ObservationIgnored private(set) var directory: URL
-    /// The answer before, kept until the next one lands: a photograph's
-    /// screen can be open while *Search this area* is tapped again, and its
-    /// full-screen viewer and *Plan a Trail Here* both read the file.
+    /// The answer before, kept until the next one lands.
     @ObservationIgnored private var retired: URL?
-    /// Where photographs downloaded again by ``usable(_:)`` go: deleted by
-    /// ``clear()`` and by the next launch's sweep, never by an answer
-    /// landing, so a copy fetched for a screen is not lost to the next tap.
+    /// Where ``usable(_:)`` downloads to. Deleted by ``clear()`` and by the
+    /// next launch's sweep, never by an answer landing.
     @ObservationIgnored private var restored: URL
-    /// The downloads ``usable(_:)`` has out, by Commons page, so a screen that
-    /// asks twice while one is out waits for the one file — and a group's
-    /// grid, whose tiles ask for several at once, waits for each.
+    /// The downloads ``usable(_:)`` has out, by Commons page, so that asking
+    /// twice makes one request.
     @ObservationIgnored private var restoring: [URL: Task<CommonsPhoto?, Never>] = [:]
-    /// What those downloads brought back, by Commons page, so a tile that
-    /// fetched a picture again and the screen it opens share the one copy.
-    /// Its files are in ``restored`` and go with it.
+    /// What those downloads brought back, by Commons page. The files are in
+    /// ``restored`` and go with it.
     @ObservationIgnored private var restoredCopies: [URL: CommonsPhoto] = [:]
 
     /// - Parameters:
-    ///   - isHidden: Observed through whatever it reads, so the map hears
-    ///     about the maker opening without this type knowing it exists.
-    ///   - root: Where the directories go. A suite passes one of its own, so
-    ///     two suites never sweep each other's.
+    /// - isHidden: Observed through whatever it reads, so the map hears about
+    ///   the maker opening.
+    /// - root: Where the directories go. A suite passes its own, so that two
+    ///   never sweep each other's.
     init(
         source: (any CommonsPhotoSourcing)? = nil,
         filter: TrailPlaceFilter = TrailPlaceFilter(defaults: nil),
@@ -123,8 +83,8 @@ final class CommunityCommonsPhotos {
         launch = StagedFiles.freshDirectory(in: root)
         directory = StagedFiles.freshDirectory(in: launch)
         restored = StagedFiles.freshDirectory(in: launch)
-        // One with nowhere to ask writes nothing, and every suite's browser
-        // is one of those, so it leaves the directory to the one that does.
+        // Not one with nowhere to ask, as every suite's browser is: it would
+        // sweep the live one's files.
         if source != nil { StagedFiles.sweep(root, keeping: launch) }
     }
 
@@ -137,10 +97,7 @@ final class CommunityCommonsPhotos {
     }
 
     /// Asks what was photographed in `area`, superseding a search still out.
-    ///
-    /// With the *Photos* chip off this asks nothing and forgets what was
-    /// found, because a chip turned off since the last search is a hiker who
-    /// no longer wants them.
+    /// With the *Photos* chip off it forgets what was found.
     func search(in area: CommunitySearchArea) {
         guard let source else { return }
         guard filter.photosShown else {
@@ -148,7 +105,7 @@ final class CommunityCommonsPhotos {
             return
         }
         task?.cancel()
-        // A directory per search, so a superseded one still writing cannot
+        // A directory per search, so that a superseded one still writing cannot
         // put a file beside the answer that replaced it.
         let target = StagedFiles.freshDirectory(in: launch)
         task = Task { [weak self] in
@@ -188,14 +145,13 @@ final class CommunityCommonsPhotos {
         revision += 1
     }
 
-    /// `photo` with a file that is still on disk, or `nil` when there is
-    /// none to be had.
-    ///
-    /// Whether its file is gone is read off which directories this holds,
-    /// not off the disk: the deletes run off the main actor, so a file can
-    /// still be there with its directory already let go. Then, cheapest
-    /// first: the same Commons page in the newest answer, a copy already
+    /// `photo` with a file that is still on disk, or `nil` when there is none
+    /// to be had: the same Commons page in the newest answer, a copy already
     /// downloaded again, or the thumbnail downloaded again.
+    ///
+    /// Which files are gone is read off the directories this holds, not off the
+    /// disk: the deletes run off the main actor, so a file can still be there
+    /// for a moment.
     func usable(_ photo: CommonsPhoto) async -> CommonsPhoto? {
         let folder = photo.fileURL.deletingLastPathComponent().path
         if [directory, retired, restored].contains(where: { $0?.path == folder }) { return photo }
@@ -215,15 +171,15 @@ final class CommunityCommonsPhotos {
         return fetched
     }
 
-    /// Waits for the search that is out, if any — the effect a suite waits on.
+    /// Waits for the search that is out, if any: what a suite waits on.
     func settle() async {
         await task?.value
     }
 
     private func receive(_ found: [CommonsPhoto], in target: URL) {
         task = nil
-        // An empty answer still replaces the last one: it is an answer about
-        // the new area, and the old pictures are of somewhere else.
+        // An empty answer replaces the last one too: the old pictures are of
+        // somewhere else.
         if let retired { StagedFiles.remove(retired) }
         retired = directory
         directory = target

@@ -2,12 +2,10 @@
 //  CommonsPhotoGallery.swift
 //  OpenHikes
 //
-//  Wikimedia Commons photographs, full screen, in the gallery a curated
-//  route's preview uses — with its credit, its paging and its *Show on Map*.
-//
-//  Opened from the picture at the head of a photograph's screen on the
-//  *Community* tab, and from the one at the head of the trail maker's place
-//  card — see ``TrailPlacePhotoHeader``.
+//  Wikimedia Commons photographs, full screen, in the gallery a curated route's
+//  preview uses. Opened from the picture at the head of a photograph's screen
+//  on the *Community* tab, and of the trail maker's place card
+//  (``TrailPlacePhotoHeader``).
 //
 
 import SwiftUI
@@ -17,8 +15,8 @@ struct CommonsPhotoGallery: View {
     /// The one tapped. Only the opening page.
     let opening: CommonsPhoto
     let mapController: MapController
-    /// Told as *Show on Map* is pressed, so whatever is under the gallery gets
-    /// out of the way of the spot too.
+    /// Called as *Show on Map* is pressed, so that whatever is under the
+    /// gallery makes way too.
     var onShowOnMap: () -> Void = { /* no-op default */ }
 
     var body: some View {
