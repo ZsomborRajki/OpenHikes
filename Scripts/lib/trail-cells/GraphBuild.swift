@@ -20,7 +20,6 @@
 //  changes exactly when OpenStreetMap's trails in it did.
 //
 
-import CryptoKit
 import Foundation
 
 enum TrailGraphSquareBuild {
@@ -306,32 +305,30 @@ enum SpoolRecord {
 
 private extension TrailGraphSquareBuild {
     static func write(_ spool: Spool, to directory: URL, summary: inout Summary) throws -> [BuildManifest.Cell] {
-        var cells: [BuildManifest.Cell] = []
+        var writer = SquareWriter(directory: directory)
         // Every square is written before one too large is refused, so a
         // build that has to move to a finer grid says how much finer at once.
         var tooLarge: [(name: String, bytes: Int)] = []
         for square in spool.squares {
-            let name = TrailGraphSquareGrid.recordName(for: square)
             let ways = try spool.ways(of: square)
-            let file = TrailGraphSquareFile(ways: ways)
-            let bytes = file.encoded()
-            guard bytes.count <= TrailCellBuild.maximumCellBytes else {
-                tooLarge.append((name: name, bytes: bytes.count))
-                continue
-            }
-            try bytes.write(to: BuildManifest.cellFile(named: name, in: directory), options: .atomic)
-            let digest = SHA256.hash(data: file.encodedBody()).map { String(format: "%02x", $0) }.joined()
-            cells.append(BuildManifest.Cell(name: name, digest: digest, bytes: bytes.count, routes: ways.count))
-            summary.bytes += bytes.count
-            if bytes.count > summary.largest?.bytes ?? 0 {
-                summary.largest = (name: name, bytes: bytes.count, ways: ways.count)
+            do {
+                try writer.write(
+                    TrailGraphSquareFile(ways: ways),
+                    named: TrailGraphSquareGrid.recordName(for: square),
+                    items: ways.count
+                )
+            } catch BuildError.cellTooLarge(let name, let bytes) {
+                tooLarge.append((name: name, bytes: bytes))
             }
         }
-        summary.squares = cells.count
         if let largest = tooLarge.max(by: { $0.bytes < $1.bytes }) {
             print("\(tooLarge.count) squares are past what one asset upload takes.")
             throw BuildError.cellTooLarge(name: largest.name, bytes: largest.bytes)
         }
-        return cells.sorted { $0.name < $1.name }
+        let cells = writer.cells
+        summary.squares = cells.count
+        summary.bytes = writer.bytes
+        summary.largest = writer.largest.map { (name: $0.name, bytes: $0.bytes, ways: $0.routes) }
+        return cells
     }
 }

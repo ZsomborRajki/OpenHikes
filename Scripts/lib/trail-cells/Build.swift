@@ -25,7 +25,6 @@
 //  sends only those.
 //
 
-import CryptoKit
 import Foundation
 
 struct BuildOptions {
@@ -416,23 +415,18 @@ private extension TrailCellBuild {
         to directory: URL,
         summary: inout Summary
     ) throws -> [BuildManifest.Cell] {
-        var cells: [BuildManifest.Cell] = []
+        var writer = SquareWriter(directory: directory)
         for (cell, relations) in filed {
-            let name = TrailCellGrid.recordName(for: cell)
-            let file = TrailCellFile(relations: relations.sorted { $0.id < $1.id })
-            let bytes = file.encoded()
-            guard bytes.count <= maximumCellBytes else {
-                throw BuildError.cellTooLarge(name: name, bytes: bytes.count)
-            }
-            try bytes.write(to: BuildManifest.cellFile(named: name, in: directory), options: .atomic)
-            let digest = SHA256.hash(data: file.encodedBody()).map { String(format: "%02x", $0) }.joined()
-            cells.append(BuildManifest.Cell(name: name, digest: digest, bytes: bytes.count, routes: relations.count))
-            summary.bytes += bytes.count
-            if bytes.count > summary.largest?.bytes ?? 0 {
-                summary.largest = (name: name, bytes: bytes.count)
-            }
+            try writer.write(
+                TrailCellFile(relations: relations.sorted { $0.id < $1.id }),
+                named: TrailCellGrid.recordName(for: cell),
+                items: relations.count
+            )
         }
+        let cells = writer.cells
         summary.cells = cells.count
-        return cells.sorted { $0.name < $1.name }
+        summary.bytes = writer.bytes
+        summary.largest = writer.largest.map { (name: $0.name, bytes: $0.bytes) }
+        return cells
     }
 }

@@ -150,9 +150,6 @@ enum Prune {
     }
 
     private static func check(_ refused: [String: String], while what: String) throws {
-        guard let first = refused.sorted(by: { $0.key < $1.key }).first else { return }
-        throw CloudKitError(description: "\(refused.count) records were refused while \(what); the first is "
-            + "\(first.key) — \(first.value). What was deleted before this stays deleted, and running the "
-            + "prune again carries on from there.")
+        try Upload.check(refused, while: what, done: "deleted", command: "prune")
     }
 }

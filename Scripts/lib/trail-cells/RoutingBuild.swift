@@ -52,7 +52,7 @@ enum RoutingGraphBuild {
     }
 
     /// What a build says of itself, beside its archive: what
-    /// `Scripts/trail-cells.sh upload-routing` reads before it sends one.
+    /// `Scripts/trail-cells.sh upload-archive` reads before it sends one.
     static let recordFileName = "routing-build.json"
 
     /// At most this many squares are read back and encoded at once, and no
@@ -67,7 +67,7 @@ enum RoutingGraphBuild {
         var zoom: Int
         /// Whether the archive is every tile there is, so the app may read a
         /// tile it does not hold as ground with no ways on it. A regional
-        /// build says no, and `upload-routing` refuses it.
+        /// build says no, and `upload-archive` refuses it.
         var complete: Bool
         var builtAt: Date
         var osmTimestamp: Date?
@@ -302,22 +302,16 @@ private extension RoutingGraphBuild {
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
-    /// The archive's metadata: what it is, under what licence, and from
-    /// when, for whoever reads the archive without this tool.
     static func metadata(_ options: RoutingBuildOptions) throws -> Data {
-        var metadata: [String: Any] = [
-            "name": "OpenHikes routing graph",
-            "description": "Trails and the roads that join them, one OpenHikes trail graph file a tile "
+        try TileArchiveMetadata(
+            name: "OpenHikes routing graph",
+            description: "Trails and the roads that join them, one OpenHikes trail graph file a tile "
                 + "(OHGS \(TrailGraphSquareFile.formatVersion))",
-            "attribution": "© OpenStreetMap contributors",
-            "generation": RoutingGraphArchive.generation,
-            "complete": options.coversTheWorld,
-            "vector_layers": [Any](),
-        ]
-        if let timestamp = options.osmTimestamp {
-            metadata["osm_timestamp"] = ISO8601DateFormatter().string(from: timestamp)
-        }
-        return try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
+            attribution: "© OpenStreetMap contributors",
+            generation: RoutingGraphArchive.generation,
+            complete: options.coversTheWorld,
+            osmTimestamp: options.osmTimestamp
+        ).encoded()
     }
 
     static func sizes(_ files: [(bytes: Int, ways: Int, name: String)]) -> Sizes {

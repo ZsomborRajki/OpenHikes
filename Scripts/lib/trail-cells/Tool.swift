@@ -169,14 +169,19 @@ enum TrailCellsTool {
 // MARK: - Commands
 
 private extension TrailCellsTool {
-    /// What `build` and `build-routes` both take.
-    static func buildOptions(_ options: inout Options) throws -> BuildOptions {
-        let timestamp = try options.value("--osm-timestamp").map { text -> Date in
+    /// When the extract was current, for a build that was told.
+    static func osmTimestamp(_ options: inout Options) throws -> Date? {
+        try options.value("--osm-timestamp").map { text in
             guard let date = ISO8601DateFormatter().date(from: text) else {
                 throw UsageError(description: "--osm-timestamp '\(text)' is not an ISO 8601 date.")
             }
             return date
         }
+    }
+
+    /// What `build` and `build-routes` both take.
+    static func buildOptions(_ options: inout Options) throws -> BuildOptions {
+        let timestamp = try osmTimestamp(&options)
         let build = BuildOptions(
             relationsPath: try options.required("--relations"),
             waysPath: try options.required("--ways"),
@@ -247,12 +252,7 @@ private extension TrailCellsTool {
     }
 
     static func buildRouting(_ options: inout Options) async throws {
-        let timestamp = try options.value("--osm-timestamp").map { text -> Date in
-            guard let date = ISO8601DateFormatter().date(from: text) else {
-                throw UsageError(description: "--osm-timestamp '\(text)' is not an ISO 8601 date.")
-            }
-            return date
-        }
+        let timestamp = try osmTimestamp(&options)
         let build = RoutingBuildOptions(
             relationsPath: try options.required("--relations"),
             waysPath: try options.required("--ways"),
@@ -281,7 +281,7 @@ private extension TrailCellsTool {
         }
         print(build.coversTheWorld
             ? "Marked complete: a tile the archive does not hold is ground with no ways on it."
-            : "Not marked complete: upload-routing refuses it. Pass --world for a build of the whole planet.")
+            : "Not marked complete: upload-archive refuses it. Pass --world for a build of the whole planet.")
     }
 
     static func routingTile(_ options: inout Options) throws {

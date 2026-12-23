@@ -24,7 +24,6 @@
 //  digest changes exactly when OpenStreetMap's places in it did.
 //
 
-import CryptoKit
 import Foundation
 
 enum PlaceSquareBuild {
@@ -219,23 +218,18 @@ private extension PlaceSquareBuild {
         to directory: URL,
         summary: inout Summary
     ) throws -> [BuildManifest.Cell] {
-        var squares: [BuildManifest.Cell] = []
+        var writer = SquareWriter(directory: directory)
         for (square, places) in filed {
-            let name = PlaceSquareGrid.recordName(for: square)
-            let file = PlaceSquareFile(places: places)
-            let bytes = file.encoded()
-            guard bytes.count <= TrailCellBuild.maximumCellBytes else {
-                throw BuildError.cellTooLarge(name: name, bytes: bytes.count)
-            }
-            try bytes.write(to: BuildManifest.cellFile(named: name, in: directory), options: .atomic)
-            let digest = SHA256.hash(data: file.encodedBody()).map { String(format: "%02x", $0) }.joined()
-            squares.append(BuildManifest.Cell(name: name, digest: digest, bytes: bytes.count, routes: places.count))
-            summary.bytes += bytes.count
-            if bytes.count > summary.largest?.bytes ?? 0 {
-                summary.largest = (name: name, bytes: bytes.count, places: places.count)
-            }
+            try writer.write(
+                PlaceSquareFile(places: places),
+                named: PlaceSquareGrid.recordName(for: square),
+                items: places.count
+            )
         }
+        let squares = writer.cells
         summary.squares = squares.count
-        return squares.sorted { $0.name < $1.name }
+        summary.bytes = writer.bytes
+        summary.largest = writer.largest.map { (name: $0.name, bytes: $0.bytes, places: $0.routes) }
+        return squares
     }
 }
