@@ -2,8 +2,8 @@
 //  TrailCellFile.swift
 //  OpenHikes
 //
-//  One square of OpenStreetMap's hiking routes, as the bytes its record's
-//  asset carries. ``TrailCellGrid`` says which square; this is what is in it.
+//  One square of OpenStreetMap's hiking routes, as the bytes its tile
+//  holds. ``TrailCellGrid`` says which square; this is what is in it.
 //
 //  ## What a square holds: the relations as OpenStreetMap has them
 //

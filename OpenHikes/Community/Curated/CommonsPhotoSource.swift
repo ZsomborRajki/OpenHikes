@@ -8,7 +8,7 @@
 //  ## Asked on open, never for a list
 //
 //  The rule the route's heights and its surface analysis already follow, and
-//  for the same reason: a nearby search offers twenty-five routes and a hiker
+//  for the same reason: a nearby search offers a page of routes and a hiker
 //  opens one. So nothing here runs until a curated hike's preview has its
 //  route, and the answer goes with the screen — see
 //  ``CommunityHikeView/loadCommonsPhotos(along:)``. A hiker who saves the

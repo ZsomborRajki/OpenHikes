@@ -206,14 +206,15 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
 /// The caption under *Search this area*: what the last search that asked
 /// OpenStreetMap has to say for itself.
 ///
-/// Two kinds of sentence rather than one, because they ask different things of
-/// the hiker. An outage is a failure and is drawn as one, with the warning
-/// glyph the list's own failure rows use — the answer to it is to wait. An
-/// empty area is not a failure at all and must not wear that glyph: nothing is
-/// broken, the search worked, and the answer to it is to look somewhere else.
-/// Drawing both as warnings would be the same flattening this type exists to
-/// undo — it is what made *OpenStreetMap trails unavailable* the only thing a
-/// hiker ever saw under that button.
+/// More than one kind of sentence, because they ask different things of the
+/// hiker. An outage is a failure, whether it cost all of the area's trails or
+/// some of them, and is drawn as one, with the warning glyph the list's own
+/// failure rows use — the answer to it is to wait. An empty area is not a
+/// failure at all and must not wear that glyph: nothing is broken, the search
+/// worked, and the answer to it is to look somewhere else. Drawing both as
+/// warnings would be the same flattening this type exists to undo — it is what
+/// made *OpenStreetMap trails unavailable* the only thing a hiker ever saw
+/// under that button.
 nonisolated enum CuratedTrailNotice: Equatable, Sendable {
     /// Some of the area's trails are in the list, and the rest could not be
     /// had, for this reason.
@@ -288,10 +289,10 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
 
 /// What the OpenStreetMap half of a nearby answer came to.
 ///
-/// One value with three cases rather than an optional outage beside a count,
-/// because two fields would be two things a caller could read in disagreement
-/// — *rate-limited* and *nothing here* are not both true, and *not asked* is
-/// neither. See this file's header for what each one is a sentence about.
+/// One value rather than an optional outage beside a count, because two fields
+/// would be two things a caller could read in disagreement — *rate-limited*
+/// and *nothing here* are not both true, and *not asked* is neither. See this
+/// file's header for what each one is a sentence about.
 nonisolated enum CuratedTrailOutcome: Equatable, Sendable {
     /// The question did not ask about OpenStreetMap, so there is nothing to
     /// report and nothing on screen to clear.
@@ -347,8 +348,7 @@ nonisolated struct CommunityNearbyAnswer: Equatable, Sendable {
     ///
     /// ``CuratedTrailOutcome/notAsked`` by default, which is the honest answer
     /// for every conformance with one source behind it — see
-    /// ``CloudKitCommunityTransport`` — and for a title search, which has no
-    /// curated half to ask.
+    /// ``CloudKitCommunityTransport``.
     var curated: CuratedTrailOutcome
 
     init(listings: [CommunityListing], curated: CuratedTrailOutcome = .notAsked) {

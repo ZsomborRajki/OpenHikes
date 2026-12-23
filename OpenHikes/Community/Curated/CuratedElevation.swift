@@ -21,13 +21,15 @@
 //  to our own server, so every hiker has them, and no request leaves for
 //  anyone else's.
 //
-//  Asked **once, when a curated hike is opened**, and never for a list. A
-//  nearby search offers up to a page of routes and a hiker opens one of them,
-//  so fetching on the list would read twenty-five routes' squares to draw
-//  one. It is the same rule the surface and difficulty analysis already
-//  follows, and for the same reason.
+//  Asked **when a curated hike is opened**, and never for a list. A nearby
+//  search offers up to a page of routes and a hiker opens one of them, so
+//  fetching on the list would read a whole page's squares to draw one. It is
+//  the same rule the surface and difficulty analysis already follows, and for
+//  the same reason. A hike in the library with no heights asks when it is
+//  opened too (``HikeElevationFill``), and each stop in the maker asks how
+//  high its own spot stands (``TrailStopGround``).
 //
-//  ## And once more, for a trail somebody is drawing
+//  ## For a trail somebody is drawing
 //
 //  The trail maker asks the same source the same question — see
 //  ``TrailDraftElevation`` — because a drawn line has exactly the problem a
@@ -81,7 +83,7 @@ import OpenHikesData
 import OpenHikesShared
 import os
 
-/// Where a curated route's heights come from.
+/// Where the heights come from, for a line or for a single spot.
 ///
 /// A protocol for the reason ``CuratedTrailSourcing`` is one: the conformance
 /// that answers, ``ElevationSquareLibrary``, reaches the tile server, and no

@@ -352,12 +352,13 @@ final class CommunityBrowser {
     /// square, which is what lets the field ask the same again.
     @ObservationIgnored private var requestedTitle: CommunityTitleRequest?
     @ObservationIgnored private var nameTask: Task<Void, Never>?
-    /// The outline fetch for whatever the nearby list currently holds.
+    /// The outline fetches for whatever the nearby list currently holds. More
+    /// than one, because the merged answer asks only for the rows its first
+    /// half did not bring.
     ///
-    /// Its own task rather than part of the nearby one, because it is a
-    /// second request that must not delay the first: the rows and the pins go
-    /// up as soon as they land, and the lines arrive under them. A failure
-    /// here costs the lines and nothing else.
+    /// Apart from the nearby task, because the lines must not delay the rows:
+    /// the rows and the pins go up as soon as they land, and the lines arrive
+    /// under them. A failure here costs the lines and nothing else.
     @ObservationIgnored private var outlineTasks: [Task<Void, Never>] = []
     /// The listings the held outline requests cover, landed or in flight.
     ///

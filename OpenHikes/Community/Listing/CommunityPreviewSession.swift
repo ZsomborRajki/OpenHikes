@@ -19,7 +19,7 @@
 //  in the new host draws the same answer and waits on the same work. What is
 //  here is what the screen held, moved and not reinterpreted: the fetch's
 //  phase, the walk of the route, what OpenStreetMap said about it, the chart's
-//  position, the import and what it came to, the five tasks writing all of
+//  position, the import and what it came to, the tasks writing all of
 //  that, and the visit's own name. The work itself stays on
 //  ``CommunityHikeView`` and writes in here, so a task a screen started lands
 //  on whichever screen is drawing the visit when it finishes.

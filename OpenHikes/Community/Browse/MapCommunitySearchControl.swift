@@ -37,15 +37,15 @@
 //
 //  This is the tap that spends an Overpass request — see
 //  ``CommunityNearbyScope`` for the other two that do — so it is where what
-//  OpenStreetMap had to say belongs. There are two such sentences and they are
-//  not the same kind of thing. Overpass runs a handful of slots per address and
-//  answers a busy one with a `429` and a `Retry-After`, which is a failure and
-//  wears the warning glyph; an area with no waymarked day hikes in it is an
-//  answer, wears a struck-through pin, and is here because without it the only
-//  thing a hiker ever saw under this button was *OpenStreetMap trails
-//  unavailable* — a list with no trails in it looked identical either way.
-//  ``CuratedTrailNotice`` is the pair, and the caption draws whichever one the
-//  last search came back with.
+//  OpenStreetMap had to say belongs. Its sentences are not all the same kind
+//  of thing. Overpass runs a handful of slots per address and answers a busy
+//  one with a `429` and a `Retry-After`, which is a failure and wears the
+//  warning glyph, as an answer for only part of the area does; an area with no
+//  waymarked day hikes in it is an answer, wears a struck-through pin, and is
+//  here because without it the only thing a hiker ever saw under this button
+//  was *OpenStreetMap trails unavailable* — a list with no trails in it looked
+//  identical either way. ``CuratedTrailNotice`` holds them, and the caption
+//  draws whichever one the last search came back with.
 //
 //  The caption is dropped clear of the weather badge rather than hung under
 //  the pill, and carries an *x*. Both are about the same thing: this is the one
@@ -58,14 +58,15 @@
 //  flag here, which is what makes the next refusal say so again: the caption
 //  describes the last search, and there is always a next search.
 //
-//  **The button is not disabled by either, and that is the point.** A rate
-//  limit is about one of the list's two sources. The hikes people published
-//  are in CloudKit and are unaffected, so the tap still has something to do
-//  and the caption says which half of the answer is missing rather than that
-//  the control is broken. An empty area leaves it even more clearly useful:
-//  moving the map and tapping again is the whole of what that caption is
-//  advising. The zoom ceiling is the only thing here that disables anything,
-//  because it is the only state where a tap would ask nothing at all.
+//  **The button is not disabled by any of them, and that is the point.** A
+//  rate limit is about one of the list's two sources. The hikes people
+//  published are in CloudKit and are unaffected, so the tap still has
+//  something to do and the caption says which half of the answer is missing
+//  rather than that the control is broken. An empty area leaves it even more
+//  clearly useful: moving the map and tapping again is the whole of what that
+//  caption is advising. The zoom ceiling is the only thing here that disables
+//  anything, because it is the only state where a tap would ask nothing at
+//  all.
 //
 //  UIKit rather than a SwiftUI overlay, for the reason ``MapPhotoControlsView``
 //  is: this is a control over the map whose visibility is driven by an
@@ -115,20 +116,20 @@ private final class MapNoticeDismissButton: UIButton {
 /// The pill itself. Owns its appearance and its action, and nothing else —
 /// where it sits is decided in `MapView.addAreaSearchControl`.
 ///
-/// **Two of these are built, and they belong to different features.** The
-/// *Community* tab's asks OpenStreetMap for waymarked routes; the trail
-/// maker's asks it what is on the ground near the line being drawn — see
-/// `MapTrailPointSearchControl.swift`. They are the same control because they
-/// are the same offer: one tap, one request, a spinner while it is out and a
-/// caption under it afterwards. What differs is who is asked, what the caption
-/// says and when the pill is on screen at all, and all three of those are the
-/// caller's.
+/// **Several features have one of these.** The *Community* tab's asks
+/// OpenStreetMap for waymarked routes; the trail maker's and *Places Around
+/// Trail*'s ask it what is on the ground near a line — see
+/// `MapTrailPointSearchControl.swift` and `TrailPlacesAround.swift`. They are
+/// the same control because they are the same offer: one tap, one request, a
+/// spinner while it is out and a caption under it afterwards. What differs is
+/// who is asked, what the caption says and when the pill is on screen at all,
+/// and all three of those are the caller's.
 final class MapAreaSearchView: UIView {
     /// What the automation calls the three things in here.
     ///
-    /// Carried rather than spelled inside, because there are two instances of
-    /// this control on one map and two views answering to one identifier is a
-    /// UI test that finds whichever MapKit happens to have added first.
+    /// Carried rather than spelled inside, because one map holds several of
+    /// this control and two views answering to one identifier is a UI test
+    /// that finds whichever MapKit happens to have added first.
     struct Identifiers: Equatable, Sendable {
         let button: String
         let notice: String
@@ -754,8 +755,9 @@ extension MapView {
     /// Puts a *Search this area* pill in the strip at the top of the map,
     /// withdrawn until its first visibility pass says otherwise.
     ///
-    /// Both pills — this one and the trail maker's, see
-    /// ``addTrailPointSearchControl(to:_:alignedTo:)`` — are placed here, because
+    /// Every pill is placed here — this one, the trail maker's in
+    /// ``addTrailPointSearchControl(to:_:alignedTo:)`` and *Places Around
+    /// Trail*'s in ``addPlacesAroundSearchControl(to:_:alignedTo:)`` — because
     /// they are the same control in the same strip. Two spellings of their
     /// geometry is two controls that drift a point apart and one screenshot
     /// nobody can explain. The top inset is the one every floating control on
