@@ -40,7 +40,7 @@ screenshot_output_directory() {
     fi
     if [[ "$root" == "$checkout/"* ]]; then
         case "${root#"$checkout/"}" in
-            Screenshots/Output|Screenshots/Output/*|Screenshots/Output-*|Screenshots/WatchOutput|Screenshots/WatchOutput/*|Screenshots/WatchOutput-*) ;;
+            Screenshots/Output|Screenshots/Output/*|Screenshots/Output-*) ;;
             *) echo "Choose a screenshot output directory under Screenshots/Output: $root" >&2; return 2 ;;
         esac
     fi
