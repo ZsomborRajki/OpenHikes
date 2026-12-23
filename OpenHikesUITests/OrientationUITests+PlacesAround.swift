@@ -26,9 +26,6 @@ extension OrientationUITests {
     /// summit off the line came back under *Nearby*.
     @MainActor
     func testPlacesAroundKeepsItsCardAndWithinThroughRotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-import-gpx=\(PlaceFixture.gpxName)",
             "--ui-test-trail-points=seeded",
@@ -54,12 +51,7 @@ extension OrientationUITests {
     /// what it had found as its own state too.
     @MainActor
     func testPlacesNearbyKeepsItsCardThroughRotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchWithLocation(arguments: ["--ui-test-trail-points=seeded"])
-        XCTAssertTrue(waitForPortrait(app), "the app should have started upright")
+        let app = startUpright { launchWithLocation(arguments: ["--ui-test-trail-points=seeded"]) }
 
         startRecording(in: app)
         walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
@@ -90,9 +82,8 @@ extension OrientationUITests {
     private func turnBothWays(keepingTheCardOn place: String, in app: XCUIApplication) {
         let title = element("places-around-card-title", in: app)
         for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(orientation == .portrait ? waitForPortrait(app) : waitForLandscape(app))
-            XCTAssertTrue(title.waitForExistence(timeout: UITestTimeout.navigation), "the card is still open")
+            turn(app, to: orientation)
+            XCTAssertTrue(waitForOneHost(of: "places-around-card-title", in: app), "the card is still open")
             XCTAssertEqual(title.label, place, "on the same place")
         }
     }

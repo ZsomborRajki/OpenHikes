@@ -21,9 +21,6 @@ extension OrientationUITests {
     /// see #795.
     @MainActor
     func testWalkShareCardSurvivesRotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-expanded-sheet",
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
@@ -47,16 +44,14 @@ extension OrientationUITests {
         let send = app.buttons["walk-share-send"]
         XCTAssertTrue(send.waitForExistence(timeout: UITestTimeout.navigation), "precondition: the editor is open")
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         XCTAssertTrue(
             send.waitForExistence(timeout: UITestTimeout.navigation),
             "turning to landscape keeps the card open"
         )
         XCTAssertTrue(waitUntilSelected(photo), "on the photograph that was chosen")
 
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(waitForPortrait(app))
+        turn(app, to: .portrait)
         XCTAssertTrue(
             send.waitForExistence(timeout: UITestTimeout.navigation),
             "and turning back does too"

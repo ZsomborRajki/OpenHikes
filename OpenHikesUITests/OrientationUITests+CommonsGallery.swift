@@ -21,12 +21,7 @@ extension OrientationUITests {
     /// the page it was left at, and still answering its buttons.
     @MainActor
     func testACommonsGalleryStaysOpenThroughARotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchCommunity(scenario: .commons)
-        XCTAssertTrue(waitForPortrait(app), "the app should have started upright")
+        let app = startUpright { launchCommunity(scenario: .commons) }
         selectCommunityTab(in: app)
         let pin = communityCommonsPhotoPin(in: app)
         XCTAssertTrue(
@@ -45,8 +40,7 @@ extension OrientationUITests {
             .firstMatch
         XCTAssertTrue(secondPage.waitForExistence(timeout: UITestTimeout.navigation))
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.navigation) {
                 gallery.exists && gallery.frame.width > app.frame.width * Self.minimumFilledWindowShare
@@ -55,8 +49,7 @@ extension OrientationUITests {
         )
         XCTAssertTrue(secondPage.exists, "on the page it was left at")
 
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(waitForPortrait(app))
+        turn(app, to: .portrait)
         XCTAssertTrue(
             secondPage.waitForExistence(timeout: UITestTimeout.navigation),
             "turned back upright, the gallery should still be on that page"
@@ -74,12 +67,7 @@ extension OrientationUITests {
     /// phone to see.
     @MainActor
     func testALandscapeGalleryCreditsAtTheFootUntilATapClearsIt() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchCommunity(scenario: .commons)
-        XCTAssertTrue(waitForPortrait(app), "the app should have started upright")
+        let app = startUpright { launchCommunity(scenario: .commons) }
         selectCommunityTab(in: app)
         // Tapped upright: the pins stand across the middle of the map above
         // the sheet, and in landscape the panel is over the leading third of it.
@@ -89,8 +77,7 @@ extension OrientationUITests {
         let header = element("commons-photo-header", in: app)
         XCTAssertTrue(header.waitForExistence(timeout: UITestTimeout.navigation))
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         tapWhenReady(header)
         let gallery = element("community-photo-viewer", in: app)
         XCTAssertTrue(

@@ -24,22 +24,17 @@ extension OrientationUITests {
     /// through the turn.
     @MainActor
     func testPlaceAdderKeepsWhatWasTypedThroughRotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: ["--ui-test-import-gpx=\(PlaceFixture.gpxName)"])
         openPlaceAdder(in: app)
         let name = app.textFields["hike-place-adder-name"]
         XCTAssertTrue(replaceText(of: name, with: Self.typedPlaceName), "precondition: a name is typed")
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
-        XCTAssertTrue(name.waitForExistence(timeout: UITestTimeout.navigation), "the form is still up in landscape")
+        turn(app, to: .landscapeLeft)
+        XCTAssertTrue(waitForOneHost(of: "hike-place-adder-name", in: app), "the form is still up in landscape")
         XCTAssertEqual(name.value as? String, Self.typedPlaceName, "turning to landscape keeps what was typed")
 
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(waitForPortrait(app))
-        XCTAssertTrue(name.waitForExistence(timeout: UITestTimeout.navigation), "and back in portrait")
+        turn(app, to: .portrait)
+        XCTAssertTrue(waitForOneHost(of: "hike-place-adder-name", in: app), "and back in portrait")
         XCTAssertEqual(name.value as? String, Self.typedPlaceName, "and turning back does too")
     }
 }

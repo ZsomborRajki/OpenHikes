@@ -17,9 +17,6 @@ extension OrientationUITests {
     /// under a button they had just turned on — see ``ShownHistory``.
     @MainActor
     func testLibraryHistorySurvivesRotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-expanded-sheet",
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
@@ -31,16 +28,14 @@ extension OrientationUITests {
         let walk = historyRow(saying: "50 percent hiked", in: app)
         XCTAssertTrue(walk.waitForExistence(timeout: UITestTimeout.existence))
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         XCTAssertTrue(
             walk.waitForExistence(timeout: UITestTimeout.navigation),
             "turning to landscape keeps the history"
         )
         XCTAssertTrue(waitUntilSelected(history))
 
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(waitForPortrait(app))
+        turn(app, to: .portrait)
         XCTAssertTrue(
             walk.waitForExistence(timeout: UITestTimeout.navigation),
             "and turning back does too"

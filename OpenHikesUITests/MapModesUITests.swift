@@ -211,11 +211,7 @@ nonisolated final class MapModesUITests: XCTestCase {
     @MainActor
     func testMapModesLeavesTheMapInViewInLandscape() {
         let app = launchApp()
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
 
         openMapModes(in: app)
         let window = windowFrame(of: app)
@@ -368,15 +364,10 @@ nonisolated final class MapModesUITests: XCTestCase {
     @MainActor
     func testMapModesOpensAfterACardWentThroughARotation() {
         let app = launchApp(arguments: PlaceFixture.aroundArguments)
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let card = openFoundPlaceCard(in: app)
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(waitForPortrait(app))
+        turn(app, to: .landscapeLeft)
+        turn(app, to: .portrait)
         XCTAssertTrue(card.waitForExistence(timeout: UITestTimeout.navigation), "the card should survive the turn")
         app.buttons["places-around-card-close"].tap()
         XCTAssertTrue(waitUntil { !card.exists })

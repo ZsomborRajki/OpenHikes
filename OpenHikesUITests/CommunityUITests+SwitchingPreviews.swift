@@ -36,16 +36,7 @@ extension CommunityUITests {
     /// the hike with no photographs at all — leaves it under it.
     @MainActor
     func testOpeningAnotherHikesPinOverAPreviewShowsThatHike() {
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchCommunity(scenario: .seeded)
-        let isPortrait = waitUntil(timeout: UITestTimeout.navigation) {
-            let window = app.windows.firstMatch
-            return window.exists && window.frame.height > window.frame.width
-        }
-        guard isPortrait else {
-            XCTFail("precondition: this above-sheet pin scenario needs a portrait window")
-            return
-        }
+        let app = startUpright { launchCommunity(scenario: .seeded) }
         selectCommunityTab(in: app)
         openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
         let lastLakePhoto = communityPhotoTile(at: SeededContribution.photoCount - 1, in: app)

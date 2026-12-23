@@ -24,9 +24,6 @@ extension OrientationUITests {
     /// sheet closed, and the hiker had to search and choose again (#1462).
     @MainActor
     func testPhotoDiscoveryKeepsItsSelectionThroughRotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-expanded-sheet",
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
@@ -40,14 +37,12 @@ extension OrientationUITests {
         let selection = element("photo-discovery-selection-count", in: app)
         XCTAssertEqual(selection.label, Self.reviewedSelection, "precondition: one photograph is taken out")
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
-        XCTAssertTrue(grid.waitForExistence(timeout: UITestTimeout.navigation), "a turn to landscape keeps it up")
+        turn(app, to: .landscapeLeft)
+        XCTAssertTrue(waitForOneHost(of: "photo-discovery-grid", in: app), "a turn to landscape keeps it up")
         XCTAssertEqual(selection.label, Self.reviewedSelection, "and the photograph taken out stays out")
 
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(waitForPortrait(app))
-        XCTAssertTrue(grid.waitForExistence(timeout: UITestTimeout.navigation), "and turning back does too")
+        turn(app, to: .portrait)
+        XCTAssertTrue(waitForOneHost(of: "photo-discovery-grid", in: app), "and turning back does too")
         XCTAssertEqual(selection.label, Self.reviewedSelection)
 
         tapWhenReady(element("photo-discovery-done-button", in: app))

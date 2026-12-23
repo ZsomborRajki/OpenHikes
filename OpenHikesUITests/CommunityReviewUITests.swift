@@ -326,12 +326,7 @@ nonisolated final class CommunityReviewUITests: XCTestCase {
     /// the side panel, and typing there dropped letters.
     @MainActor
     func testAReviewInProgressSurvivesATurnOfThePhone() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchCommunity(scenario: .reviewing)
-        XCTAssertTrue(waitForPortrait(app), "the app should have started upright")
+        let app = startUpright { launchCommunity(scenario: .reviewing) }
         selectCommunityTab(in: app)
         openQueuedSubmission(titled: SeededQueuedHike.photographedTitle, in: app)
 
@@ -363,8 +358,7 @@ nonisolated final class CommunityReviewUITests: XCTestCase {
     @MainActor
     private func turnThereAndBack(in app: XCUIApplication) {
         for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(orientation == .portrait ? waitForPortrait(app) : waitForLandscape(app))
+            turn(app, to: orientation)
             XCTAssertTrue(waitForOneReview(in: app), "the review is still open, in one host")
         }
     }

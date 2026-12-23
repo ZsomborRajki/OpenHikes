@@ -28,12 +28,7 @@ extension OrientationUITests {
     /// landscape both are up, and the one going still holds what it had.
     @MainActor
     func testACommunityPreviewKeepsItsChartThroughRotation() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchCommunity(scenario: .seeded)
-        XCTAssertTrue(waitForPortrait(app), "the app should have started upright")
+        let app = startUpright { launchCommunity(scenario: .seeded) }
         selectCommunityTab(in: app)
         openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
 
@@ -46,8 +41,7 @@ extension OrientationUITests {
 
         let charts = app.descendants(matching: .any).matching(identifier: "elevation-chart")
         for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(orientation == .portrait ? waitForPortrait(app) : waitForLandscape(app))
+            turn(app, to: orientation)
             XCTAssertTrue(
                 waitUntil(timeout: UITestTimeout.navigation) { charts.count == 1 },
                 "the preview is still open, in one host"

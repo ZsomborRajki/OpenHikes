@@ -3,9 +3,9 @@
 //  OpenHikesUITests
 //
 //  Where the app's window is, whether XCUITest's hit test can be believed in
-//  it, and when it has finished turning, for every class in this bundle. The
-//  first two have one answer on every iPhone and another on the iPhone Duo's
-//  inner display turned to landscape, which is the way up that display opens.
+//  it, and how it is turned, for every class in this bundle. The first two have
+//  one answer on every iPhone and another on the iPhone Duo's inner display
+//  turned to landscape, which is the way up that display opens.
 //
 
 import XCTest
@@ -51,30 +51,96 @@ extension XCTestCase {
             && abs(stale.height - window.width) < 1
     }
 
-    // MARK: - Waiting on the rotation
+    // MARK: - Turning the phone
 
-    /// Waits for the window itself to have turned.
+    /// Turns the phone and waits for the app's window to have turned with it
+    /// and come to rest.
     ///
-    /// The app's frame is the effect a rotation has — a duration is not, and
-    /// the accessibility tree answers with the old geometry until the system
-    /// has finished laying out the new one. Here rather than on
-    /// `OrientationUITests` because a turn of the phone is also how
-    /// `CommunityReviewUITests` holds a review to its route.
+    /// The phone is upright again when the test ends, however it ends: a
+    /// simulator keeps the way up it was left in, and every other class is
+    /// written for portrait.
+    ///
+    /// The window can be at rest while the screen in it is still moving
+    /// between the sheet and the side panel, so what a test reads next is
+    /// waited on.
+    ///
+    /// On an open iPhone Duo this fails: `XCUIDevice` does not turn the inner
+    /// display, and hinge does (`Scripts/duo-pose.sh`).
     @MainActor
-    func waitForLandscape(_ app: XCUIApplication) -> Bool {
-        wait(for: app) { $0.width > $0.height }
+    func turn(
+        _ app: XCUIApplication,
+        to orientation: UIDeviceOrientation,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        setOrientation(orientation)
+        assertWindow(of: app, is: orientation, "the app should have turned", file: file, line: line)
+    }
+
+    /// Launches with the phone upright, whatever was left behind: a run that
+    /// was killed never reached its teardown.
+    @MainActor
+    func startUpright(
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        _ launch: () -> XCUIApplication
+    ) -> XCUIApplication {
+        setOrientation(.portrait)
+        let app = launch()
+        assertWindow(of: app, is: .portrait, "the app should have started", file: file, line: line)
+        return app
     }
 
     @MainActor
-    func waitForPortrait(_ app: XCUIApplication) -> Bool {
-        wait(for: app) { $0.height > $0.width }
+    private func setOrientation(_ orientation: UIDeviceOrientation) {
+        // One block a turn, and only one finds the phone turned: setting the
+        // way up it already has still waits for the app to be idle.
+        addTeardownBlock { @MainActor in
+            if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait }
+        }
+        XCUIDevice.shared.orientation = orientation
     }
 
+    /// Asks for the same frame on two polls running: during a turn a window's
+    /// frame is the box around it as it rotates, 762 × 587 on the way to
+    /// 402 × 874. And asks for a window: until there is one,
+    /// ``windowFrame(of:)`` answers with `app.frame`, which can say portrait
+    /// whichever way up the phone is.
     @MainActor
-    private func wait(
-        for app: XCUIApplication,
-        until isSettled: (CGRect) -> Bool
-    ) -> Bool {
-        waitUntil { isSettled(app.frame) }
+    private func assertWindow(
+        of app: XCUIApplication,
+        is orientation: UIDeviceOrientation,
+        _ expectation: String,
+        file: StaticString,
+        line: UInt
+    ) {
+        let window = app.windows.firstMatch
+        var last: CGRect?
+        let isSettled = waitUntil {
+            guard window.exists else { return false }
+            let frame = windowFrame(of: app)
+            defer { last = frame }
+            let isTurned = orientation.isPortrait ? frame.height > frame.width : frame.width > frame.height
+            return isTurned && frame == last
+        }
+        XCTAssertTrue(
+            isSettled,
+            """
+            \(expectation) \(orientation.isPortrait ? "upright" : "on its side"), \
+            but its window measures \(windowFrame(of: app).size)
+            """,
+            file: file,
+            line: line
+        )
+    }
+
+    /// Waits for a turn to have left one element with `identifier`. The sheet
+    /// and the side panel are two hosts, both up for a moment, and the copy in
+    /// the one going still holds what it had, so a read before that passes
+    /// whether or not the new one kept it.
+    @MainActor
+    func waitForOneHost(of identifier: String, in app: XCUIApplication) -> Bool {
+        let copies = app.descendants(matching: .any).matching(identifier: identifier)
+        return waitUntil { copies.count == 1 }
     }
 }

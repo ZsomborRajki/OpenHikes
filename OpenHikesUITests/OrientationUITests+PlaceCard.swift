@@ -41,15 +41,11 @@ extension OrientationUITests {
 
     @MainActor
     func testALandscapePlaceCardScrollsToItsLastRow() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-import-gpx=\(PlaceFixture.gpxName)",
             "--ui-test-trail-points=seeded",
         ])
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         openHikeDetail(in: app, titled: PlaceFixture.hikeTitle)
         scrollToTap(element("hike-place-search", in: app), in: app)
 
