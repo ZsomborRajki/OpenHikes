@@ -2,8 +2,7 @@
 //  HikeDeletionPrompt.swift
 //  OpenHikes
 //
-//  The wording of the question asked before a hike is deleted. A value, so that
-//  a suite can hold what the hiker is told without driving a screen.
+//  The wording of the question asked before a hike is deleted.
 //
 
 import Foundation

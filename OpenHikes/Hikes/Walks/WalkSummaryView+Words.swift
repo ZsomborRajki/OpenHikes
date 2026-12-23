@@ -3,8 +3,7 @@
 //  OpenHikes
 //
 //  What a walk's summary says in words that are worked out: what the walk
-//  left of the trail, the hours it ran over, and a length. Apart from the
-//  screen, which is body code, so that suites can hold them.
+//  left of the trail, the hours it ran over, and a length.
 //
 
 import Foundation

@@ -67,7 +67,6 @@ final class MapActivityCapsule {
         )
     }
 
-    /// The rule, apart from the objects it reads, for the suite.
     nonisolated static func activity(
         recordingLive: Bool,
         recordingOnTop: Bool,

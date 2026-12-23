@@ -20,8 +20,7 @@
 
 import Foundation
 
-/// The memory tier's byte ceiling, fitted to the tiles the map is drawing. A
-/// value, so a suite drives it with instants of its own.
+/// The memory tier's byte ceiling, fitted to the tiles the map is drawing.
 nonisolated struct TileMemoryBudget: Sendable {
     /// How long one measure of the tiles drawn runs. MapKit draws a whole
     /// tilted view inside one.

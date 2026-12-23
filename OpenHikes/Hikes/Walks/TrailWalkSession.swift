@@ -106,7 +106,6 @@ final class TrailWalkSession {
     /// needed threw: see ``settleOwedLaunchRestore()``.
     @ObservationIgnored var owesLaunchRestore = false
 
-    /// - Parameter save: the seam a test refuses a commit through.
     init(
         context: ModelContext,
         tracker: BackgroundTrailTracker? = nil,

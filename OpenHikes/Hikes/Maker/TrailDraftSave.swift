@@ -76,7 +76,6 @@ enum TrailDraftSave {
     ///   (``RouteHeightSamples/describes(_:)``): a leg can snap while the name
     ///   alert is open.
     /// - Parameter keepingPlaces: the switch beside *Search This Area*.
-    /// - Parameter save: the seam a suite refuses the commit through.
     @discardableResult static func hike(
         from draft: TrailDraft,
         named name: String,

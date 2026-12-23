@@ -95,7 +95,6 @@ nonisolated enum HikeDeletion {
     ///
     /// - Parameter hikes: All from one store. A hike that was never inserted
     ///   needs no commit, and its files are free to go.
-    /// - Parameter save: The seam both commits go through.
     /// - Parameter workouts: Where the hikes' workouts are removed from; `nil`
     ///   deletes none.
     /// - Parameter deletedAt: The date each hike's ``DeletedHikeLinks`` keeps.

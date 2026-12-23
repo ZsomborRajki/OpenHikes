@@ -235,7 +235,6 @@ enum RouteEditSave {
     ///   it on the main actor.
     /// - Parameter replacingWorkout: see ``RouteEditWorkout/isOwed(for:in:)``.
     ///   A line already owed is replaced whatever this says.
-    /// - Parameter save: a seam, so a suite can refuse the commit.
     @discardableResult static func write(
         _ edited: EditedLine,
         to hike: Hike,

@@ -145,15 +145,13 @@ final class SelectedLine {
     /// The one observed property: bumped by a ``refresh()`` that found a new
     /// line. Read only inside the watches ``watch(_:onChange:)`` arms.
     private var refreshes = 0
-    /// The comparison a ``refresh()`` is making, if any. Readable so a suite can
-    /// wait on the effect.
+    /// The comparison a ``refresh()`` is making, if any.
     @ObservationIgnored private(set) var refreshing: Task<Void, Never>?
     @ObservationIgnored private var refreshesAgain = false
     /// Whether the last read of the line failed, so what its readers hold says
     /// nothing of the row.
     @ObservationIgnored private var owesLine = false
-    /// The look at whether the read started last failed. Readable so a suite can
-    /// wait on the effect.
+    /// The look at whether the read started last failed. For the suites.
     @ObservationIgnored private(set) var landing: Task<Void, Never>?
     /// How a saved row is fetched, as a seam so a suite can see which thread it
     /// ran on.

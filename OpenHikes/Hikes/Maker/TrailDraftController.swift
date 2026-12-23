@@ -149,9 +149,7 @@ final class TrailDraftController {
     var hikingRouter: (any TrailLegRouting)? { routers[.hiking] }
     /// Where legs waiting for an answer go, or `nil` when no reader is running.
     @ObservationIgnored private var routingRequests: AsyncStream<TrailLegEnds>.Continuation?
-    /// The one reader asking about them, in order. Readable so that a suite can
-    /// join a cancelled reader before asserting that its late answer changed
-    /// nothing.
+    /// The one reader asking about them, in order.
     @ObservationIgnored private(set) var routingReader: Task<Void, Never>?
 
     /// The legs a question is out about, so that a second pass does not ask

@@ -111,8 +111,7 @@ final class DisplayedRouteCoordinateCache {
     /// Raised by the first change to the line after it was read for the
     /// projection, so a projection of the old one is dropped.
     @ObservationIgnored private var routeWrite = SelectedLine.Write()
-    /// The projection in flight, if any. Readable so a suite can wait on the
-    /// effect.
+    /// The projection in flight, if any. For the suites.
     @ObservationIgnored private(set) var preparation: Task<Void, Never>?
     /// What a projection is, as a seam so a suite can see which thread made it.
     @ObservationIgnored private let build: Build

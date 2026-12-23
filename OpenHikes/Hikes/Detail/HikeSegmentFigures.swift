@@ -2,8 +2,7 @@
 //  HikeSegmentFigures.swift
 //  OpenHikes
 //
-//  One segment of a hike in the words its row draws and speaks. Apart from
-//  ``HikeSegmentList``, so that a suite can read the wording.
+//  One segment of a hike in the words its row draws and speaks.
 //
 
 import Foundation

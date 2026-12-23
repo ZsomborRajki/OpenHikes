@@ -53,7 +53,6 @@ nonisolated enum StoredTileDeletion {
     ///
     /// - Parameter fetch: Every hike in the library. A failure refuses the
     ///   deletion.
-    /// - Parameter save: The commit, which a suite can refuse.
     @MainActor
     static func delete(
         storedTilesOf hike: Hike,
