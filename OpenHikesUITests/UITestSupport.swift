@@ -765,3 +765,17 @@ extension XCTestCase {
         namePrompt.buttons["Save"].tap()
     }
 }
+
+// MARK: - Evidence
+
+extension XCTestCase {
+    /// Keeps a picture of the screen in the result bundle, pass or fail, so a
+    /// run can be looked at as well as read.
+    @MainActor
+    func keepScreenshot(_ name: String, of app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

@@ -38,7 +38,7 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
     /// The menu on a live hike, and the form behind its first item.
     @MainActor
     func testAPublishedHikeOffersPhotographsRatherThanASecondCopy() {
-        let app = shareTheImportedHike()
+        let app = shareTheImportedHike(scenario: .published)
 
         // Back out and in again, which is what asks the publication check a
         // second time: it runs from a `.task(id: hike.id)` on the share
@@ -85,38 +85,6 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
             somewhere else
             """
         )
-    }
-
-    /// Imports the bundled GPX, shares it, and leaves the hike's own screen on
-    /// top with a submission against it.
-    ///
-    /// The same four taps of setup ``AccessibilityUITests`` makes for the
-    /// withdrawal form, and made again here rather than shared: that copy is
-    /// private to an audit class whose launches carry different arguments, and
-    /// a helper reached across two classes to save four lines is how one
-    /// class's scenario quietly becomes another's.
-    @MainActor
-    private func shareTheImportedHike(
-        scenario: SeededCommunityScenario = .published,
-        extraArguments: [String] = []
-    ) -> XCUIApplication {
-        let app = launchCommunity(
-            scenario: scenario,
-            extraArguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)"] + extraArguments
-        )
-        openHikeDetail(in: app)
-
-        tapWhenReady(element("community-share-button", in: app))
-        element("community-author-field", in: app).tap()
-        element("community-author-field", in: app).typeText("Ada")
-        tapWhenReady(element("community-share-confirm", in: app))
-        XCTAssertTrue(
-            element("community-share-sent", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "the menu this class is about needs a submission to be about"
-        )
-        app.buttons["community-send-dismiss"].tap()
-        return app
     }
 
     /// The other half of dropping *Share Again*: a takedown has to be

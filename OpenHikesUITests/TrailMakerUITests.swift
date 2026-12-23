@@ -38,31 +38,11 @@ nonisolated final class TrailMakerUITests: XCTestCase {
     /// What the drawn trail is named, and what the library row is found by.
     private static let trailName = "Saturday Ridge"
 
-    /// Three presses well inside the map, spread far enough apart that no two
-    /// of them land on the same coordinate at any plausible zoom.
-    ///
-    /// Normalized rather than absolute: the map fills the window, and the
-    /// window is whatever device the runner resolved. The vertical range stays
-    /// in the top half, clear of the sheet at every detent it can rest at and
-    /// clear of the controls on the leading edge.
-    private static let drawnPoints: [CGVector] = [
-        CGVector(dx: 0.45, dy: 0.20),
-        CGVector(dx: 0.65, dy: 0.30),
-        CGVector(dx: 0.50, dy: 0.42),
-    ]
-
     /// The whole feature end to end: open the maker from the map, put three
     /// points down, save, and find the trail in the library.
     @MainActor
     func testDrawingATrailSavesItToTheLibrary() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(
-            map.waitForExistence(timeout: UITestTimeout.navigation),
-            "the map should be up before anything is drawn"
-        )
-
-        openTrailMaker(in: app)
+        let (app, map) = launchTrailMaker()
 
         // Nothing is down yet: two empty fields, as Apple Maps opens its
         // directions, and a sentence saying what to do about them.
@@ -85,7 +65,7 @@ nonisolated final class TrailMakerUITests: XCTestCase {
             "a trail with no points cannot be saved"
         )
 
-        drawTrailPoints(Self.drawnPoints, on: map, in: app)
+        drawTrailPoints(Self.trailSpots, on: map, in: app)
 
         // Three points, in the order they went down, with the running length
         // on the header beside them.
@@ -124,12 +104,8 @@ nonisolated final class TrailMakerUITests: XCTestCase {
     /// of the drawing, and *Discard Trail* throws it away.
     @MainActor
     func testClosingCanDiscardTheDrawing() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Array(Self.drawnPoints.prefix(2)), on: map, in: app)
+        let (app, map) = launchTrailMaker()
+        drawTrailPoints(Array(Self.trailSpots.prefix(2)), on: map, in: app)
 
         closeTrailMaker(choosing: "Discard Trail", in: app)
 
@@ -147,12 +123,8 @@ nonisolated final class TrailMakerUITests: XCTestCase {
     /// next visit picks it up where it was left.
     @MainActor
     func testBackKeepsTheDrawingForLaterWithoutConfirmation() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Array(Self.drawnPoints.prefix(2)), on: map, in: app)
+        let (app, map) = launchTrailMaker()
+        drawTrailPoints(Array(Self.trailSpots.prefix(2)), on: map, in: app)
         popScreen(in: app)
         XCTAssertFalse(
             app.buttons["Discard Trail"].exists,
@@ -256,14 +228,10 @@ nonisolated final class TrailMakerUITests: XCTestCase {
     /// points would be one nobody could risk touching.
     @MainActor
     func testTurningPathFollowingOffKeepsTheDrawing() {
-        let app = launchApp(
+        let (app, map) = launchTrailMaker(
             arguments: ["--ui-test-trail-graph=\(UITestFixture.trailGraphName)"]
         )
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Self.drawnPoints, on: map, in: app)
+        drawTrailPoints(Self.trailSpots, on: map, in: app)
 
         let snap = element("trail-draft-snap", in: app)
         XCTAssertTrue(
@@ -320,12 +288,8 @@ extension TrailMakerUITests {
     /// edit mode, so no delete circle occupies the leading edge.
     @MainActor
     func testRemovingAStop() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Self.drawnPoints, on: map, in: app)
+        let (app, map) = launchTrailMaker()
+        drawTrailPoints(Self.trailSpots, on: map, in: app)
 
         let third = element("trail-draft-point-3", in: app)
         XCTAssertFalse(app.buttons["Delete"].exists, "no leading delete control should be visible")
@@ -350,12 +314,8 @@ extension TrailMakerUITests {
     /// cannot be told apart from an append without a real map.
     @MainActor
     func testPressingALegAddsAPointInTheMiddle() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        let ends = Array(Self.drawnPoints.prefix(2))
+        let (app, map) = launchTrailMaker()
+        let ends = Array(Self.trailSpots.prefix(2))
         drawTrailPoints(ends, on: map, in: app)
         let length = element("trail-draft-length", in: app).label
 
@@ -395,12 +355,8 @@ extension TrailMakerUITests {
     /// rediscovered here.
     @MainActor
     func testReorderingThePoints() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Self.drawnPoints, on: map, in: app)
+        let (app, map) = launchTrailMaker()
+        drawTrailPoints(Self.trailSpots, on: map, in: app)
         let length = element("trail-draft-length", in: app).label
 
         let first = element("trail-draft-point-1", in: app)
@@ -458,11 +414,7 @@ extension TrailMakerUITests {
     /// waits until both are filled.
     @MainActor
     func testTheOpenFieldsOpenTheSearch() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
+        let (app, map) = launchTrailMaker()
         XCTAssertFalse(
             element("trail-draft-add-stop", in: app).exists,
             "the open fields are the way in, and Add Stop would be a second answer to one question"
@@ -491,7 +443,7 @@ extension TrailMakerUITests {
             "cancelling should put the search away"
         )
 
-        drawTrailPoints(Array(Self.drawnPoints.prefix(2)), on: map, in: app)
+        drawTrailPoints(Array(Self.trailSpots.prefix(2)), on: map, in: app)
         let add = element("trail-draft-add-stop", in: app)
         XCTAssertTrue(
             add.waitForExistence(timeout: UITestTimeout.navigation),
@@ -511,12 +463,8 @@ extension TrailMakerUITests {
     /// drag and trailing swipe gestures.
     @MainActor
     func testTappingAStopOpensTheSearchOnThatRow() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Self.drawnPoints, on: map, in: app)
+        let (app, map) = launchTrailMaker()
+        drawTrailPoints(Self.trailSpots, on: map, in: app)
 
         // The middle of three, so the sheet has a role to name that is neither
         // of the two ends — which is what says it opened on *this* row.
@@ -549,12 +497,8 @@ extension TrailMakerUITests {
     /// is what makes them assertable at all.
     @MainActor
     func testTheRouteReadsAsStartStopsAndDestination() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Self.drawnPoints, on: map, in: app)
+        let (app, map) = launchTrailMaker()
+        drawTrailPoints(Self.trailSpots, on: map, in: app)
 
         XCTAssertTrue(
             element("trail-draft-point-1", in: app).label.contains("Start"),
@@ -589,12 +533,8 @@ extension TrailMakerUITests {
     /// trail.
     @MainActor
     func testTheDroppedPinStaysUntilItIsRemoved() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        dropPin(at: Self.drawnPoints[0], on: map)
+        let (app, map) = launchTrailMaker()
+        dropPin(at: Self.trailSpots[0], on: map)
 
         let sheet = element("trail-place-sheet", in: app)
         XCTAssertTrue(

@@ -26,12 +26,8 @@ extension OrientationUITests {
     /// summit off the line came back under *Nearby*.
     @MainActor
     func testPlacesAroundKeepsItsCardAndWithinThroughRotation() {
-        let app = launchUpright(arguments: [
-            "--ui-test-import-gpx=\(PlaceFixture.gpxName)",
-            "--ui-test-trail-points=seeded",
-        ])
-        openHikeDetail(in: app, titled: PlaceFixture.hikeTitle)
-        scrollToTap(element("hike-place-search", in: app), in: app)
+        let app = launchUpright(arguments: PlaceFixture.aroundArguments)
+        openPlacesAround(in: app)
         let nearby = element("places-around-nearby", in: app)
         XCTAssertTrue(nearby.waitForExistence(timeout: UITestTimeout.navigation), "precondition: a place is Nearby")
         let onTrail = app.segmentedControls["places-around-reach"].buttons["On Trail"]

@@ -172,7 +172,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         let sized = austria.label
         let extraDetail = app.switches.matching(identifier: "offline-maps-extra-detail").firstMatch
         XCTAssertEqual(extraDetail.value as? String, "1", "Extra Detail is on until it is turned off")
-        extraDetail.coordinate(withNormalizedOffset: OfflineMapsFixture.switchKnob).tap()
+        flip(extraDetail)
         XCTAssertTrue(
             waitUntilLabelChanges(from: sized, on: austria),
             "without Extra Detail a download costs less, and the row says so: \(sized)"
@@ -209,7 +209,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         keepScreenshot("14 Slovenia downloaded, as the switches ask", of: app)
 
         let extraDetail = app.switches.matching(identifier: "offline-maps-extra-detail").firstMatch
-        extraDetail.coordinate(withNormalizedOffset: OfflineMapsFixture.switchKnob).tap()
+        flip(extraDetail)
         XCTAssertTrue(
             remove.waitForExistence(timeout: UITestTimeout.navigation),
             "with Extra Detail off, a country that has its zoom 15 offers to delete it"
@@ -227,7 +227,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         keepScreenshot("16 the zoom 15 deleted: \(slovenia.label), from \(whole)", of: app)
 
         let trimmed = slovenia.label
-        extraDetail.coordinate(withNormalizedOffset: OfflineMapsFixture.switchKnob).tap()
+        flip(extraDetail)
         XCTAssertTrue(
             add.waitForExistence(timeout: UITestTimeout.navigation),
             "with Extra Detail on again, the country offers its zoom 15 back"

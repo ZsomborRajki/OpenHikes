@@ -210,28 +210,7 @@ nonisolated final class AccessibilityUITests: XCTestCase {
     func testBlockedHikersSectionPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)
         selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
-        tapWhenReady(element("community-actions-menu", in: app))
-        tapWhenReady(element("community-block-button", in: app))
-        tapWhenReady(element("community-block-confirm", in: app))
-        // Bern's hike is half of this wait, and it is the half that makes the
-        // other half mean anything. A row's *absence* is also what the screen
-        // looks like from behind the detail sheet the block is taken from —
-        // the list is not in the hierarchy at all there — so waiting on the
-        // ridge alone passes the instant the sheet is tapped, before the block
-        // has landed and before the pop that would apply it. The rest of the
-        // test then audits a Settings screen with no Blocked section in it and
-        // reports a missing section, which is exactly what this failed as on a
-        // busy machine. The lake row is the one a block on Anna leaves behind:
-        // waiting for it says the list is back, and only then does the ridge
-        // being gone say a block was applied to it.
-        XCTAssertTrue(
-            waitUntil(timeout: UITestTimeout.existence) {
-                communityRow(titled: SeededHike.lakeTitle, in: app).exists
-                    && !communityRow(titled: SeededHike.ridgeTitle, in: app).exists
-            },
-            "the section is drawn from a block, so the block has to have landed"
-        )
+        blockAuthor(ofHikeTitled: SeededHike.ridgeTitle, leaving: SeededHike.lakeTitle, in: app)
 
         openSettings(in: app)
         XCTAssertTrue(
@@ -419,12 +398,8 @@ extension AccessibilityUITests {
     /// edit.
     @MainActor
     func testTrailMakerPassesAccessibilityAudit() throws {
-        let app = launchApp(arguments: ["--ui-test-expanded-sheet"])
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Self.drawnPoints, on: map, in: app)
+        let (app, map) = launchTrailMaker(arguments: ["--ui-test-expanded-sheet"])
+        drawTrailPoints(Self.trailSpots, on: map, in: app)
         XCTAssertTrue(
             element("trail-draft-length", in: app).exists,
             "the audit is worth nothing against a header with no figures on it"
@@ -437,13 +412,9 @@ extension AccessibilityUITests {
     /// the screen behind it never sees the card a press on the map opens.
     @MainActor
     func testTrailPlaceSheetPassesAccessibilityAudit() throws {
-        let app = launchApp(arguments: ["--ui-test-expanded-sheet"])
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-
-        openTrailMaker(in: app)
-        drawTrailPoints(Array(Self.drawnPoints.prefix(2)), on: map, in: app)
-        dropPin(at: Self.drawnPoints[2], on: map)
+        let (app, map) = launchTrailMaker(arguments: ["--ui-test-expanded-sheet"])
+        drawTrailPoints(Array(Self.trailSpots.prefix(2)), on: map, in: app)
+        dropPin(at: Self.trailSpots[2], on: map)
         XCTAssertTrue(
             element("trail-place-sheet", in: app).waitForExistence(
                 timeout: UITestTimeout.navigation
@@ -453,14 +424,4 @@ extension AccessibilityUITests {
 
         try audit(app)
     }
-
-    /// Three presses well inside the map, spread far enough apart that no two
-    /// of them land on the same coordinate at any plausible zoom, and high enough
-    /// to stay clear of the sheet at every detent — the same offsets
-    /// ``TrailMakerUITests`` draws with.
-    private static let drawnPoints: [CGVector] = [
-        CGVector(dx: 0.45, dy: 0.20),
-        CGVector(dx: 0.65, dy: 0.30),
-        CGVector(dx: 0.50, dy: 0.42),
-    ]
 }

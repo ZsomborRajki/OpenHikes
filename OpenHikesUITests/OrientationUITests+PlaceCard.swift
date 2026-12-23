@@ -41,13 +41,9 @@ extension OrientationUITests {
 
     @MainActor
     func testALandscapePlaceCardScrollsToItsLastRow() {
-        let app = launchUpright(arguments: [
-            "--ui-test-import-gpx=\(PlaceFixture.gpxName)",
-            "--ui-test-trail-points=seeded",
-        ])
+        let app = launchUpright(arguments: PlaceFixture.aroundArguments)
         turn(app, to: .landscapeLeft)
-        openHikeDetail(in: app, titled: PlaceFixture.hikeTitle)
-        scrollToTap(element("hike-place-search", in: app), in: app)
+        openPlacesAround(in: app)
 
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.placeWithFacts)).firstMatch
         scrollToTap(row, in: app)

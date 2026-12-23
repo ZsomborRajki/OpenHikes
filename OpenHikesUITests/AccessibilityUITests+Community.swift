@@ -112,35 +112,6 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// Imports the bundled GPX, shares it, and leaves the hike's own screen on
-    /// top with a submission against it.
-    ///
-    /// Shared by the two audits above because it is four taps of setup that
-    /// neither is about, and because the share is the only thing in the app
-    /// that writes ``Hike/communitySubmissionID``.
-    @MainActor
-    private func shareTheImportedHike(
-        scenario: SeededCommunityScenario
-    ) -> XCUIApplication {
-        let app = launchCommunity(
-            scenario: scenario,
-            extraArguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)"]
-        )
-        openHikeDetail(in: app)
-
-        tapWhenReady(element("community-share-button", in: app))
-        element("community-author-field", in: app).tap()
-        element("community-author-field", in: app).typeText("Ada")
-        tapWhenReady(element("community-share-confirm", in: app))
-        XCTAssertTrue(
-            element("community-share-sent", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "the withdrawal form needs a submission to be about"
-        )
-        app.buttons["community-send-dismiss"].tap()
-        return app
-    }
-
     /// The review screen, which is the *other* consequential one.
     ///
     /// Swept for the reason the share form is: this is where a decision is

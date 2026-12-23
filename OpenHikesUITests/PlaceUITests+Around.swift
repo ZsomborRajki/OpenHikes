@@ -28,7 +28,7 @@ extension PlaceUITests {
 
     @MainActor
     func testPlacesAroundAddsAPlaceOffTheTrail() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         let nearby = element("places-around-nearby", in: app)
         XCTAssertTrue(nearby.waitForExistence(timeout: UITestTimeout.navigation), "a place off the line is Nearby")
         XCTAssertTrue(element("hike-place-candidate", in: app).exists, "and stands on the map as a pale pin")
@@ -49,7 +49,7 @@ extension PlaceUITests {
 
     @MainActor
     func testPlacesAroundNarrowsToTheTrailWithoutAsking() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         let nearby = element("places-around-nearby", in: app)
         XCTAssertTrue(nearby.waitForExistence(timeout: UITestTimeout.navigation))
 
@@ -65,7 +65,7 @@ extension PlaceUITests {
     /// way too, because the kinds are kept.
     @MainActor
     func testPlacesAroundAsksForAKindWhenEveryKindIsOff() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         let onTrail = element("places-around-on-trail", in: app)
         XCTAssertTrue(element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation))
 
@@ -92,7 +92,7 @@ extension PlaceUITests {
 
     @MainActor
     func testPlacesAroundCardAddsThePlaceAndTakesItsPhotos() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         XCTAssertTrue(element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation))
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.nearbySummit)).firstMatch
         scrollToTap(row, in: app)
@@ -115,7 +115,7 @@ extension PlaceUITests {
     /// photograph with its credit, and the ways to the article and the licence.
     @MainActor
     func testAPlaceCardOpensWithWhatWikipediaSays() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         XCTAssertTrue(element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation))
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.nearbySummit)).firstMatch
         scrollToTap(row, in: app)
@@ -145,7 +145,7 @@ extension PlaceUITests {
 
     @MainActor
     func testAPlaceOnTheHikeOpensItsCardRatherThanAScreen() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         XCTAssertTrue(element("places-around-on-trail", in: app).waitForExistence(timeout: UITestTimeout.navigation))
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", PlaceFixture.ownPlace)).firstMatch
         scrollToTap(row, in: app)
@@ -166,7 +166,7 @@ extension PlaceUITests {
     /// card is the only sheet XCUITest can see.
     @MainActor
     func testAPalePinOpensItsCardWithTheSheetAtItsMiddle() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         XCTAssertTrue(element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation))
         dragSheet(to: .compact, in: app)
 
@@ -191,7 +191,7 @@ extension PlaceUITests {
 
     @MainActor
     func testPressingTheMapAddsAPlaceOfTheHikersOwn() {
-        let app = openPlacesAround()
+        let app = launchPlacesAround()
         XCTAssertTrue(element("places-around-screen", in: app).waitForExistence(timeout: UITestTimeout.navigation))
 
         // The maker's own press, held past the map's half second.
@@ -212,18 +212,5 @@ extension PlaceUITests {
             element("places-around-screen", in: app).waitForExistence(timeout: UITestTimeout.navigation),
             "back from the new place is Places Around Trail"
         )
-    }
-
-    @MainActor
-    private func openPlacesAround() -> XCUIApplication {
-        let app = launchApp(
-            arguments: [
-                "--ui-test-import-gpx=\(PlaceFixture.gpxName)",
-                "--ui-test-trail-points=seeded",
-            ]
-        )
-        openHikeDetail(in: app, titled: PlaceFixture.hikeTitle)
-        scrollToTap(element("hike-place-search", in: app), in: app)
-        return app
     }
 }

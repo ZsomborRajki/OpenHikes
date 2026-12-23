@@ -102,7 +102,7 @@ extension AccessibilityUITests {
     /// card a found place opens, before and after it is added.
     @MainActor
     func testPlacesAroundPassesAccessibilityAudit() throws {
-        let app = openPlacesAround(scenario: "seeded")
+        let app = launchPlacesAround()
         XCTAssertTrue(
             element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation),
             "the search should have answered before it is swept"
@@ -134,7 +134,7 @@ extension AccessibilityUITests {
     /// before ``SeededTrailPointSource``.
     @MainActor
     func testRefusedPlacesAroundPassesAccessibilityAudit() throws {
-        let app = openPlacesAround(scenario: "refused")
+        let app = launchPlacesAround(arguments: PlaceFixture.refusedAroundArguments)
         XCTAssertTrue(
             app.buttons["Try Again"].waitForExistence(timeout: UITestTimeout.navigation),
             "a refused search should say so and offer to ask again"
@@ -162,20 +162,5 @@ extension AccessibilityUITests {
         )
 
         try audit(app)
-    }
-
-    /// Opens the fixture hike's *Places Around Trail* against the named
-    /// stand-in.
-    @MainActor
-    private func openPlacesAround(scenario: String) -> XCUIApplication {
-        let app = launchApp(
-            arguments: [
-                "--ui-test-import-gpx=\(PlaceFixture.gpxName)",
-                "--ui-test-trail-points=\(scenario)",
-            ]
-        )
-        openHikeDetail(in: app, titled: PlaceFixture.hikeTitle)
-        scrollToTap(element("hike-place-search", in: app), in: app)
-        return app
     }
 }

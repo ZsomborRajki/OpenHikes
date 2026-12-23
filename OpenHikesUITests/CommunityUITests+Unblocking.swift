@@ -21,20 +21,7 @@ extension CommunityUITests {
     func testUnblockingEveryoneReturnsToTheMenuAndBringsTheHikesBack() {
         let app = launchCommunity(scenario: .seeded)
         selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
-        tapWhenReady(element("community-actions-menu", in: app))
-        tapWhenReady(element("community-block-button", in: app))
-        tapWhenReady(element("community-block-confirm", in: app))
-        // The lake row is the half that says the list is back on screen; see
-        // `testBlockedHikersSectionPassesAccessibilityAudit` for why the
-        // ridge being gone means nothing without it.
-        XCTAssertTrue(
-            waitUntil(timeout: UITestTimeout.existence) {
-                communityRow(titled: SeededHike.lakeTitle, in: app).exists
-                    && !communityRow(titled: SeededHike.ridgeTitle, in: app).exists
-            },
-            "the page is drawn from a block, so the block has to have landed"
-        )
+        blockAuthor(ofHikeTitled: SeededHike.ridgeTitle, leaving: SeededHike.lakeTitle, in: app)
 
         openSettingsPage(.blocked, in: app)
         XCTAssertTrue(

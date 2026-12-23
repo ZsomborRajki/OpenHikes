@@ -142,10 +142,7 @@ nonisolated final class OrientationUITests: XCTestCase {
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
             "--ui-test-seed-photos=3",
         ])
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: 3, in: app).tap()
-        XCTAssertTrue(app.navigationBars["1 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
+        openFirstPhoto(of: 3, in: app)
         swipeToPhoto(2, of: 3, in: app)
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
             turn(app, to: orientation)
@@ -164,10 +161,7 @@ nonisolated final class OrientationUITests: XCTestCase {
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
             "--ui-test-seed-photos=3",
         ])
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: 3, in: app).tap()
-        XCTAssertTrue(app.navigationBars["1 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
+        openFirstPhoto(of: 3, in: app)
 
         turn(app, to: .landscapeLeft)
         let gallery = photoGallery(in: app)

@@ -448,4 +448,66 @@ extension XCTestCase {
             "the preview for \"\(title)\" never finished loading"
         )
     }
+
+    /// Imports the bundled GPX, shares it, and leaves the hike's own screen on
+    /// top with a submission against it: the share is the only thing in the
+    /// app that writes ``Hike/communitySubmissionID``.
+    @MainActor
+    func shareTheImportedHike(
+        scenario: SeededCommunityScenario,
+        extraArguments: [String] = [],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> XCUIApplication {
+        let app = launchCommunity(
+            scenario: scenario,
+            extraArguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)"] + extraArguments
+        )
+        openHikeDetail(in: app)
+
+        tapWhenReady(element("community-share-button", in: app), file: file, line: line)
+        element("community-author-field", in: app).tap()
+        element("community-author-field", in: app).typeText("Ada")
+        tapWhenReady(element("community-share-confirm", in: app), file: file, line: line)
+        XCTAssertTrue(
+            element("community-share-sent", in: app)
+                .waitForExistence(timeout: UITestTimeout.existence),
+            "a submitted hike should say it is waiting for review",
+            file: file,
+            line: line
+        )
+        app.buttons["community-send-dismiss"].tap()
+        return app
+    }
+
+    /// Blocks the author of a listed hike from its preview, and waits for the
+    /// list to be back without it. `remaining` is a hike by somebody else.
+    ///
+    /// Waiting for `remaining` is what makes the other half of the wait mean
+    /// anything. While the preview is up the list is not in the hierarchy at
+    /// all, so waiting on the blocked hike's absence alone passes the instant
+    /// the block is confirmed, before it has landed and before the pop that
+    /// would apply it.
+    @MainActor
+    func blockAuthor(
+        ofHikeTitled title: String,
+        leaving remaining: String,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        openCommunityHike(titled: title, in: app)
+        tapWhenReady(element("community-actions-menu", in: app), file: file, line: line)
+        tapWhenReady(element("community-block-button", in: app), file: file, line: line)
+        tapWhenReady(element("community-block-confirm", in: app), file: file, line: line)
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.existence) {
+                communityRow(titled: remaining, in: app).exists
+                    && !communityRow(titled: title, in: app).exists
+            },
+            "blocking its author should take \"\(title)\" off the list and leave \"\(remaining)\"",
+            file: file,
+            line: line
+        )
+    }
 }

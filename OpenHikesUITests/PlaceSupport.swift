@@ -30,6 +30,11 @@ nonisolated enum PlaceFixture {
         "--ui-test-import-gpx=\(gpxName)",
         "--ui-test-trail-points=seeded",
     ]
+    /// The hike, with an OpenStreetMap that refuses to be searched.
+    static let refusedAroundArguments = [
+        "--ui-test-import-gpx=\(gpxName)",
+        "--ui-test-trail-points=refused",
+    ]
 }
 
 /// The chips on *Places Around Trail* and *Places Nearby*, and the line that
@@ -69,14 +74,29 @@ extension XCTestCase {
         XCTAssertEqual(title.label, name)
     }
 
+    /// Launches on the fixture hike and opens its *Places Around Trail*.
+    @MainActor
+    func launchPlacesAround(arguments: [String] = PlaceFixture.aroundArguments) -> XCUIApplication {
+        let app = launchApp(arguments: arguments)
+        openPlacesAround(in: app)
+        return app
+    }
+
+    /// Opens the fixture hike and its *Places Around Trail*, which begins to
+    /// search as it opens.
+    @MainActor
+    func openPlacesAround(in app: XCUIApplication) {
+        openHikeDetail(in: app, titled: PlaceFixture.hikeTitle)
+        scrollToTap(element("hike-place-search", in: app), in: app)
+    }
+
     /// Opens the fixture hike, searches around it, and opens a found place's
     /// card: a sheet over the map sheet that leaves the map live behind it,
     /// the map's own controls included. For a launch with
     /// ``PlaceFixture/aroundArguments``.
     @MainActor
     @discardableResult func openFoundPlaceCard(in app: XCUIApplication) -> XCUIElement {
-        openHikeDetail(in: app, titled: PlaceFixture.hikeTitle)
-        scrollToTap(element("hike-place-search", in: app), in: app)
+        openPlacesAround(in: app)
         XCTAssertTrue(
             element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation),
             "the search should have answered before a place is opened"

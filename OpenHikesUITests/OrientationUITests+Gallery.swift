@@ -32,10 +32,7 @@ extension OrientationUITests {
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
             "--ui-test-seed-photos=4",
         ])
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: 4, in: app).tap()
-        XCTAssertTrue(app.navigationBars["1 of 4"].waitForExistence(timeout: UITestTimeout.navigation))
+        openFirstPhoto(of: 4, in: app)
         turn(app, to: .landscapeLeft)
 
         let pager = app.scrollViews["photo-viewer"]
@@ -70,10 +67,7 @@ extension OrientationUITests {
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
             "--ui-test-seed-photos=2",
         ])
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: 2, in: app).tap()
-        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: UITestTimeout.navigation))
+        openFirstPhoto(of: 2, in: app)
         turn(app, to: .landscapeLeft)
 
         element("photo-show-on-map-button", in: app).tap()

@@ -65,10 +65,7 @@ extension PhotoUITests {
             "--ui-test-seed-photos=2",
             "--ui-test-last-photo-file=\(state)",
         ])
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: 2, in: app).tap()
-        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: UITestTimeout.navigation))
+        openFirstPhoto(of: 2, in: app)
         return app
     }
 }
