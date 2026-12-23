@@ -94,14 +94,11 @@ nonisolated enum SharedHikeCatalogPublisher {
         from coordinator: HikeIntentCoordinator,
         watch: WatchSessionCoordinator? = nil
     ) async {
-        let readAt = Date.now
-        do {
-            await saveCatalog(try await coordinator.finishedHikes(), readAt: readAt, watch: watch)
-        } catch {
-            Self.logger.debug(
-                "Hike catalog publish failed: \(error.localizedDescription, privacy: .public)"
-            )
-        }
+        let live = LibraryConsumers.live(watch: watch)
+        await publishLibrary(
+            from: coordinator,
+            to: LibraryConsumers(catalog: live.catalog, spotlight: { _ in /* no-op */ })
+        )
     }
 
     /// - Parameter readAt: when the read of `reports` began.
