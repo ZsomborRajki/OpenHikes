@@ -5,27 +5,21 @@
 //  What shows through a box's card backing: the picture's blurred copy where
 //  the box is, framed as the picture is, under a dark tint.
 //
-//  The tint under the figures is as dark as white text needs over the part
-//  of the picture it covers, and no darker. One tint for every picture left
-//  the figures grey on white, about 1.9:1 over snow or a pale sky, and one
-//  dark enough for those turns the frost into a dark slab on every other
-//  photograph, which is what the style is there to avoid. So the blurred
-//  copy, which is exactly what shows through the backing, is read for how
-//  bright it is (``WalkShareGround``), and the figures' tint darkens the
-//  brightest of it under them to ``WalkShareMetrics/legibleGround``. A dark
-//  or middling photograph keeps the light tint. The route and the profile
-//  are lines with a casing of their own, and keep the light tint on any.
+//  The tint under the figures is as dark as white text needs over the part of
+//  the picture it covers, and no darker. One tint for every picture would
+//  leave the figures at about 1.9:1 over snow, or be a dark slab over every
+//  other photograph. So the blurred copy is read for how bright it is
+//  (``WalkShareGround``), and darkened to ``WalkShareMetrics/legibleGround``.
+//  The route and the profile have a casing, and keep the light tint on any.
 //
-//  The tint is drawn here rather than by each box, because only the canvas
-//  knows where a box is at every moment of a drag, and the same layer draws
-//  the export, so the picture sent is darkened exactly as the editor shows.
+//  Drawn here rather than by each box, because only the canvas knows where a
+//  box is at every moment of a drag.
 //
 
 import CoreGraphics
 import SwiftUI
 import UIKit
 
-/// Where a box with a card backing is, for the frosted layer under it.
 struct WalkShareFrostPatch {
     let bounds: Anchor<CGRect>
     let cornerRadius: CGFloat
@@ -41,19 +35,18 @@ struct WalkShareFrostKey: PreferenceKey {
     }
 }
 
-/// A ``WalkShareFrostPatch`` on the card, in the card's points.
+/// In the card's points.
 struct WalkShareFrostPlacement: Equatable {
     let frame: CGRect
     let cornerRadius: CGFloat
     let isText: Bool
 }
 
-/// The frost under every card backing on the card: the blurred copy cut to
-/// each box, under its tint.
+/// The blurred copy cut to each box with a card backing, under its tint.
 struct WalkShareFrostLayer: View {
     let picture: WalkSharePicture?
     let frame: WalkSharePhotoFrame
-    /// The hike's tint, which a card with no picture yet is drawn on.
+    /// What a card with no picture yet is drawn on.
     let tint: Color
     let size: CGSize
     let patches: [WalkShareFrostPlacement]
@@ -81,9 +74,9 @@ struct WalkShareFrostLayer: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    /// How dark the tint over `patch` is: as dark as white text needs over
-    /// the picture under it, or ``WalkShareMetrics/backingOpacity`` for a
-    /// line, and over a card with no picture to read.
+    /// As dark as white text needs over the picture under `patch`, or
+    /// ``WalkShareMetrics/backingOpacity`` for a line, and for a card with no
+    /// picture to read.
     static func tintOpacity(
         of patch: WalkShareFrostPlacement,
         picture: WalkSharePicture?,
@@ -96,18 +89,16 @@ struct WalkShareFrostLayer: View {
     }
 }
 
-/// How bright a picture's blurred copy is, cell by cell: the ground a card
-/// backing's figures stand on, since the copy is what shows through it.
+/// How bright a picture's blurred copy is, cell by cell.
 nonisolated struct WalkShareGround: Equatable, Sendable {
     let columns: Int
     let rows: Int
-    /// Each cell's brightness, row by row from the top: the grey of the same
-    /// luminance, as sRGB writes it, from 0 for black to 1 for white.
+    /// Row by row from the top: the gray of the same luminance as sRGB writes
+    /// it, 0 for black and 1 for white.
     let cells: [Float]
 
-    /// The copy read cell by cell, a pixel a cell, or `nil` for an image
-    /// with no pixels to read. The copy is small (``WalkShareBlur/side``),
-    /// so this is a few thousand pixels.
+    /// A pixel a cell, or `nil` for an image with no pixels to read. The copy
+    /// is small (``WalkShareBlur/side``), so this is a few thousand.
     init?(_ image: PhotoImage) {
         guard let source = image.cgImage, source.width > 0, source.height > 0 else { return nil }
         let width = source.width
@@ -142,7 +133,7 @@ nonisolated struct WalkShareGround: Equatable, Sendable {
     }
 
     /// The brightest cell `rect` reaches, `rect` given as shares of the
-    /// picture's width and height, or 0 where it reaches none.
+    /// picture's size, or 0 where it reaches none.
     func brightest(in rect: CGRect) -> CGFloat {
         let edges = [rect.minX, rect.maxX, rect.minY, rect.maxY]
         guard edges.allSatisfy(\.isFinite) else { return 0 }
@@ -162,8 +153,7 @@ nonisolated struct WalkShareGround: Equatable, Sendable {
         return CGFloat(brightest)
     }
 
-    /// The sRGB standard's figures (IEC 61966-2-1), and the weights its
-    /// primaries carry in luminance.
+    /// IEC 61966-2-1, and the weights its primaries carry in luminance.
     private enum SRGB {
         static let red: Float = 0.2126
         static let green: Float = 0.7152

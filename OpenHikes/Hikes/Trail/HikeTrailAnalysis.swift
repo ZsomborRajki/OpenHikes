@@ -2,22 +2,17 @@
 //  HikeTrailAnalysis.swift
 //  OpenHikes
 //
-//  Gets what OpenStreetMap knows about a route — its surfaces and its SAC
-//  difficulty grades — from a single trail graph.
-//
-//  This runs unprompted the first time a hike is opened, which is why it is
-//  deliberately quiet: anything it cannot answer comes back as `nil`, and the
-//  sections that read it stay hidden rather than putting an Overpass outage,
-//  an aeroplane-mode failure, or an unmapped valley in front of someone who
-//  only wanted to look at their walk.
+//  Gets what OpenStreetMap knows about a route, its surfaces and its SAC
+//  grades, from a single trail graph. It runs unprompted when a hike is
+//  opened, so it is quiet: what it cannot answer is `nil`, and its section
+//  stays hidden.
 //
 
 import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// Everything one pass over the trail graph can say about a route. Either
-/// half is `nil` when it could not be measured.
+/// Either half is `nil` when it could not be measured.
 nonisolated struct HikeTrailBreakdowns: Equatable, Sendable {
     let surface: TrailSurfaceBreakdown?
     let difficulty: TrailDifficultyBreakdown?
@@ -28,18 +23,11 @@ nonisolated struct HikeTrailBreakdowns: Equatable, Sendable {
 }
 
 nonisolated enum HikeTrailAnalysis {
-    /// Both breakdowns for `route`, measured from one graph.
+    /// Both breakdowns for `route`, from one graph and one walk over it.
     ///
-    /// Surface and difficulty read different tags off the same ways, so they
-    /// share the fetch rather than each paying for their own — one round of
-    /// Overpass requests, and one decode of the cached regions behind them —
-    /// and the walk over it: one index of the graph, and one way picked per
-    /// sample, read for both tags.
-    ///
-    /// Never throws. A failed download, a region OpenStreetMap has nothing in,
-    /// and a view torn down mid-analysis all come back as
-    /// ``HikeTrailBreakdowns/empty``; the caller tells the last of those apart
-    /// with `Task.isCancelled` before writing anything to the store.
+    /// Never throws: a failed download, an unmapped region and a canceled task
+    /// all come back as ``HikeTrailBreakdowns/empty``. The caller tells the
+    /// last apart with `Task.isCancelled` before writing anything to the store.
     @concurrent
     static func breakdowns(
         route: [RouteCoordinate],
@@ -58,33 +46,17 @@ nonisolated enum HikeTrailAnalysis {
         )
     }
 
-    /// Every graded stretch of `route`, in order, for the map to colour the
-    /// line by — see ``RouteShading``.
+    /// Every graded stretch of `route`, in order, for the map to color the line
+    /// by. A stretch without a grade is left out: the map draws nothing over
+    /// the hike's own color there.
     ///
-    /// Only the surveyed grades: a stretch OSM has no grade for, or no way
-    /// under at all, is left out rather than returned as `unknown`, because
-    /// what the map does with one is draw nothing over the hike's own colour.
+    /// The colors are taken on every selection and the section's figures are
+    /// stored once (``Hike/surfaceMetersByCategory``), so newer tagging can set
+    /// the two apart.
     ///
-    /// The same graph, fetched the same way, as ``breakdowns(route:provider:)``,
-    /// so the colours on the line and the percentages under the Difficulty
-    /// heading are one measurement when both are taken from one graph. Only
-    /// the colours are taken on every selection, though: the section's
-    /// figures are stored once and kept (see ``Hike/surfaceMetersByCategory``),
-    /// so a change to the analyzer, or newer tagging once the cached graph
-    /// refreshes, can set the two apart. The provider shares an in-flight
-    /// fetch, so the detail screen asking for its breakdown at the same moment
-    /// costs one round of Overpass requests, not two. Quiet on failure for the
-    /// same reason that is: an empty answer draws the line as it always was.
-    ///
-    /// `downloading: false` measures against whatever the cache holds, and
-    /// never asks Overpass. The trail maker asks that way, after every leg
-    /// lands: a snapped line runs through regions its own routing has just
-    /// downloaded, and nothing on a line that is still being drawn is worth
-    /// another Overpass request. Part of the line can fall in a region nobody
-    /// downloaded — a leg Overpass refused, or one Apple's directions took
-    /// off the straight line between its ends — and that part is ungraded
-    /// rather than the whole line, which is honest here because an ungraded
-    /// stretch is dropped, not counted.
+    /// `downloading: false` measures against whatever the cache holds and never
+    /// asks Overpass. The trail maker asks that way after every leg, and a part
+    /// of the line in a region nobody downloaded is then ungraded.
     @concurrent
     static func difficultyRuns(
         route: [RouteCoordinate],
@@ -104,15 +76,10 @@ nonisolated enum HikeTrailAnalysis {
         return (runs ?? []).filter(\.category.isSurveyed)
     }
 
-    /// The route's graph, each region the cache lacks downloaded first — or,
-    /// when `downloading` is false, whatever of it is cached, which only
-    /// colouring may read, as ``difficultyRuns(route:provider:downloading:)``
-    /// explains.
-    ///
-    /// Over every region a walked leg runs through, not only those the
-    /// route's points are in, because the analyzer measures every walked leg
-    /// along its length, however long, and a sparse route's leg runs through
-    /// regions it keeps no point in (`TrailGraphCorridor+Line.swift`).
+    /// The route's graph, or, when `downloading` is false, whatever of it is
+    /// cached. Over every region a walked leg runs through, because the
+    /// analyzer measures each leg along its length
+    /// (`TrailGraphCorridor+Line.swift`).
     private static func graph(
         covering route: [RouteCoordinate],
         provider: any TrailGraphProviding,

@@ -3,13 +3,8 @@
 //  OpenHikes
 //
 //  The pictures a share card can be drawn on, in a strip beside the card: the
-//  trail's map, the hike's own photographs, and the photo library.
-//
-//  Beside the card rather than on a screen before it, because a picture can
-//  only be judged with the card on it. Choosing was a screen of thumbnails,
-//  and every second thought was Back, the grid, a load and the editor again;
-//  here it is one tap, and the card keeps the picture it has until the new
-//  one lands.
+//  trail's map, the hike's own photographs, and the photo library. Beside the
+//  card, because a picture can only be judged with the card on it.
 //
 
 import Algorithms
@@ -19,12 +14,10 @@ import SwiftUI
 
 struct WalkSharePhotoStrip: View {
     let model: WalkShareEditorModel
-    /// The hike's photographs worth offering, the walk's own first — see
-    /// ``WalkShareFlow/offered(_:walkedFrom:to:)``.
+    /// See ``WalkShareFlow/offered(_:walkedFrom:to:)``.
     let photos: [HikePhoto]
     let store: HikePhotoStore
-    /// Down the side of a wide window rather than along the bottom of a
-    /// tall one.
+    /// Down the side of a wide window.
     let isUpright: Bool
 
     @State private var pickedItem: PhotosPickerItem?
@@ -32,9 +25,8 @@ struct WalkSharePhotoStrip: View {
 
     static let tileSide: CGFloat = 56
     static let cornerRadius: CGFloat = 10
-    /// How bright the library's tile is on the black it stands on.
     static let plainTileOpacity: CGFloat = 0.16
-    /// How dark the veil over a tile is while its picture is on its way.
+    /// Over a tile while its picture is on its way.
     static let loadingVeilOpacity: CGFloat = 0.45
     static let chosenRingWidth: CGFloat = 2.5
     private static let spacing: CGFloat = 8
@@ -130,11 +122,8 @@ struct WalkSharePhotoStrip: View {
     }
 }
 
-/// One picture in the strip: ringed while the card is on it, and turning
-/// while it is on its way.
-///
-/// A view of its own so that a choice landing redraws the tiles and not the
-/// strip around them.
+/// One picture in the strip. A view of its own so that a choice landing
+/// redraws the tiles and not the strip around them.
 private struct WalkShareStripTile<Content: View>: View {
     let source: WalkSharePictureSource
     let model: WalkShareEditorModel
@@ -162,18 +151,16 @@ private struct WalkShareStripTile<Content: View>: View {
     }
 }
 
-/// How a chosen picture is read, for the strip and for the picture a card
-/// opens on.
 enum WalkSharePictureLoading {
-    /// One of the hike's own photographs at the size its screen shows it,
-    /// or `nil` for one this device has no file for.
+    /// At the size the hike's screen shows it, or `nil` for one this device has
+    /// no file for.
     static func image(of photo: HikePhoto, in store: HikePhotoStore) async -> PhotoImage? {
         guard case .ready(let loaded) = await HikePhotoLoader.display(for: photo, in: store) else { return nil }
         return loaded.image
     }
 
-    /// A picked photograph at the size the store keeps its own, upright. One
-    /// still in iCloud can take a long time to arrive.
+    /// At the size the store keeps its own, upright. One still in iCloud can
+    /// take a long time to arrive.
     static func image(from item: PhotosPickerItem) async -> PhotoImage? {
         guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
         return await decode(data)

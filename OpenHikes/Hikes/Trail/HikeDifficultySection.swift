@@ -2,23 +2,16 @@
 //  HikeDifficultySection.swift
 //  OpenHikes
 //
-//  The SAC-scale difficulty breakdown: how demanding each stretch of trail is.
-//
-//  Split exactly as ``TrailSurfaceSection`` is, and for its reasons — the
-//  drawing is ``TrailBreakdownSection``'s, shared with surface; what is here is
-//  the colours and the wording. What reads a breakdown off a ``Hike``, so the
-//  write filling it in redraws the section rather than the detail screen, is
-//  ``HikeTrailSection``, which draws the two in one card.
+//  The SAC-scale difficulty breakdown: how demanding each stretch of trail
+//  is. Split as ``TrailSurfaceSection`` is, and for its reasons.
 //
 
 import Foundation
 import SwiftUI
 
 nonisolated extension TrailDifficulty: TrailCategoryPresentation {
-    /// Where this grade sits on the scale the map colours a line on — one
-    /// step per SAC grade, so the six grades are the six shades. `nil` for
-    /// the two ways of not knowing, which have no place on a scale of how
-    /// hard something is.
+    /// One step per SAC grade on the scale the map colors a line on, and `nil`
+    /// for the two ways of not knowing, which have no place on it.
     var shade: RouteShade? {
         switch self {
         case .hiking: .easiest
@@ -37,8 +30,6 @@ nonisolated extension TrailDifficulty: TrailCategoryPresentation {
     }
 }
 
-/// The section itself, for anything holding a measured breakdown — see
-/// ``TrailSurfaceSection``, which it mirrors.
 struct TrailDifficultySection: View {
     let breakdown: TrailDifficultyBreakdown
     /// See ``TrailBreakdownSection/titleFont``.

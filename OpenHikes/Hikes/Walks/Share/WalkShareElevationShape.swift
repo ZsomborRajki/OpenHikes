@@ -3,12 +3,9 @@
 //  OpenHikes
 //
 //  The trail's heights as a drawing for the share card: the profile fitted
-//  into a unit box once, with the stretches the walk covered marked along it,
-//  as ``WalkShareRouteShape`` is the trail's line fitted into a unit square.
-//
-//  Drawn from the profile's plotted samples, which are already thinned to
-//  what a chart resolves and always keep the true high and low points (see
-//  ``RouteProfile/samples``), so the box's top and bottom are the trail's.
+//  into a unit box once, with the covered stretches marked along it. Drawn
+//  from the plotted samples, which always keep the true high and low points
+//  (``RouteProfile/samples``).
 //
 
 import CoreGraphics
@@ -16,21 +13,19 @@ import Foundation
 import OpenHikesData
 
 nonisolated struct WalkShareElevationShape: Equatable, Sendable {
-    /// The profile in a unit box: x the share of the trail's length, y 0 at
-    /// the highest point and 1 at the lowest, as a screen counts. One line
-    /// per walked run, each of two points or more; nothing across a pause.
+    /// In a unit box: x the share of the trail's length, y 0 at the highest
+    /// point and 1 at the lowest. One line per walked run, each of two points
+    /// or more; nothing across a pause.
     let profile: [[CGPoint]]
-    /// The covered stretches, as shares of the trail's length.
+    /// As shares of the trail's length.
     let walked: [ClosedRange<CGFloat>]
 
     static let empty = Self(profile: [], walked: [])
 
-    /// Nothing to draw: a trail with no heights, or with one.
     var isEmpty: Bool { profile.isEmpty }
 
-    /// A climb smaller than this is drawn as level ground rather than
-    /// stretched to the box's height, where a metre of GPS noise would read
-    /// as a mountain.
+    /// A climb smaller than this is not stretched to the box's height, where a
+    /// meter of GPS noise would read as a mountain.
     static let minimumReliefMeters = 10.0
 
     init(profile: [[CGPoint]], walked: [ClosedRange<CGFloat>]) {
@@ -39,11 +34,10 @@ nonisolated struct WalkShareElevationShape: Equatable, Sendable {
     }
 
     /// - Parameters:
-    ///   - samples: the trail's plotted heights, in order.
     ///   - lengthMeters: the trail's walked length, which the samples'
     ///     distances are along.
-    ///   - walked: the covered stretches, in metres along the same trail, or
-    ///     none for a trail that is no longer the one the walk was along.
+    ///   - walked: in meters along the same trail, or none for a trail changed
+    ///     since the walk.
     init(samples: [ElevationSample], lengthMeters: Double, walked: [ClosedRange<Double>]) {
         guard samples.count > 1, lengthMeters > 0,
               let low = samples.map(\.elevation).min(),

@@ -3,100 +3,59 @@
 //  OpenHikes
 //
 //  A hiker who has left the trail they are walking is asked what they mean by
-//  it: go on following the trail, or record their own hike instead. Split
-//  from the session for length, like its route edits.
+//  it: go on following the trail, or record their own hike instead.
 //
-//  ## When it is asked
+//  ``MovementReminderController`` decides when to ask, with the *Off the
+//  trail* banner. The question stands until it is answered, the hiker is back
+//  on the trail, or the walk is paused or over. It is asked once more when
+//  *Record Instead* could not be done, because nothing else would ask about a
+//  departure already asked about.
 //
-//  When the *Off the trail* banner is first tried, and for the same
-//  departure: ``MovementReminderController`` decides both from one rule, off
-//  the trail by ``MovementReminderPolicy/offTrailMeters`` for
-//  ``MovementReminderPolicy/offTrailDwell``, once until the hiker is back on
-//  it. So a hiker who answers *Keep Following* is not asked again while they
-//  stay off the trail, and one who rejoins it and leaves again is. The
-//  question stands until it is answered, the hiker is back on the trail, or
-//  the walk is paused or over: it is raised with the phone in a pocket as
-//  often as in a hand, and is what the app shows when it is next looked at.
-//  It is kept by this launch alone; a relaunch asks again with the banner.
-//  And it is asked once more, saying so, when *Record Instead* could not be
-//  done: the departure has already been asked about, so nothing else would
-//  ask, and the hiker who wanted the hike so far in a recording would be
-//  left with End, which carries nothing.
-//
-//  ## Recording instead
-//
-//  A walk and a recording never run together, so the walk ends first, as End
-//  ends it: kept in the trail's History when it covered enough. It ends where
-//  it was last on its trail, not at the tap, because the question can wait
-//  for hours and a walk along a trail is over where its hiker left the trail.
-//  What it covered goes to the recording as the points it begins with — see
-//  ``RecordingSeed/carrying(_:along:)`` — and those are clocked over the very
-//  time the History's row spans, which is what keeps the library's totals
-//  from counting that ground twice (`LibraryTotals`).
-//
-//  The points are built off the main actor, from the walk's line, which a
-//  walk adopted at launch has to read first. The walk goes on meanwhile: a
-//  fix can match, the walk can end, and another can begin. So the points and
-//  the row are made from one state of the walk, with nothing between the
-//  last look at it and its end, and the points are built again when a fix
-//  moved it on. A walk that ended meanwhile hands over nothing, and its
-//  recording begins where the hiker stands, as the record button's does; one
-//  that another walk replaced starts no recording, because nothing records
-//  beside a walk. A line that could not be read ends nothing: the walk is
-//  left under way to be tried again, rather than ended with its ground in
-//  the recording and, under the History's minimum, nowhere at all. Neither
-//  does an end the store refused, and both ask the question again.
+//  *Record Instead* ends the walk where it last matched, not at the tap,
+//  which can be hours later. The walk goes on while its points are built, so
+//  the points and the row are made from one state of it, with nothing between
+//  the last look and the end. A line that could not be read ends nothing, and
+//  neither does an end the store refused.
 //
 
 import Foundation
 import OpenHikesData
 
-/// What a hiker who has left the trail they are walking is asked about.
 struct OffTrailQuestion: Equatable {
     let hikeID: UUID
-    /// The trail's name when the question was raised, for the reason
-    /// ``TrailWalkStartNotice`` keeps one: the alert reads nothing of the
-    /// hike.
+    /// The trail's name when the question was raised, so the alert reads
+    /// nothing of the hike.
     let trailTitle: String
-    /// Whether this is the question asked again because *Record Instead*
-    /// could not be done, which the alert says: the walk is still under way.
+    /// Whether this is asked again because *Record Instead* could not be done.
     var handOffFailed = false
 }
 
-/// What handing the walk under way to a recording came to — see
-/// ``TrailWalkSession/handOffToRecording()``.
+/// What handing the walk under way to a recording came to.
 enum WalkHandOff {
-    /// The walk ended, as the ``TrailWalkEnd`` says, a refusal included, and
-    /// this is what a recording that takes over begins with: `nil` for a walk
-    /// that had covered nothing, and for one the store would not end — which
-    /// is still under way, and asked about again.
+    /// The walk ended, as the ``TrailWalkEnd`` says, or the store refused the
+    /// end and it is still under way. `seed` is `nil` then, and for a walk that
+    /// had covered nothing.
     case ended(TrailWalkEnd, seed: RecordingSeed?)
-    /// The walk's line could not be read, so nothing was ended: the walk is
-    /// still under way, and the question is asked again for the hiker to try
-    /// again.
+    /// The walk's line could not be read, so nothing was ended.
     case lineUnreadable
-    /// There was no walk to hand over: none was under way, or the one asked
-    /// about ended on its own while its line was read, and is in its trail's
-    /// History by that end. A recording begins with nothing.
+    /// There was no walk to hand over, or it ended on its own while its line
+    /// was read. A recording begins with nothing.
     case noWalk
-    /// Another walk took the place of the one asked about while its line was
-    /// read. Nothing may record beside it.
+    /// Another walk took this one's place meanwhile, and nothing may record
+    /// beside it.
     case overtaken
 }
 
 /// The line a walk is along, read for what it covered to be carried on.
 nonisolated enum CarriedLine: Sendable {
     case along(RouteProfile)
-    /// No line to carry along: the row is gone, or its line is no longer the
-    /// one the walk is along, and its distances are another line's.
+    /// The row is gone, or its line is no longer the one the walk is along.
     case nothing
     /// The fetch failed, which says nothing about the line.
     case unreadable
 }
 
 extension TrailWalkSession {
-    /// Has the reminders say when to ask, and when the question is over — see
-    /// ``MovementReminderController/offTrailQuestionDidChange``.
     func listenForOffTrailQuestion() {
         reminders?.offTrailQuestionDidChange = { [weak self] isAsked in
             if isAsked {
@@ -107,18 +66,15 @@ extension TrailWalkSession {
         }
     }
 
-    /// Asks the hiker about the trail they have left. Only of a walk that is
-    /// following: a paused walk's hiker is somewhere else on purpose.
+    /// Asks only of a walk that is following: a paused walk's hiker is
+    /// somewhere else on purpose.
     func askAboutLeavingTrail() {
         guard let record, record.phase == .following else { return }
         let question = OffTrailQuestion(hikeID: record.hikeID, trailTitle: walkedHikeTitle)
         if offTrailQuestion != question { offTrailQuestion = question }
     }
 
-    /// Takes the question back: the hiker is on the trail again, has turned
-    /// reminders off, or has answered. After *Keep Following* this is all
-    /// there is to do: the walk goes on as it was, and this departure is not
-    /// asked about again.
+    /// Takes the question back. This departure is not asked about again.
     func withdrawOffTrailQuestion() {
         if offTrailQuestion != nil { offTrailQuestion = nil }
     }
@@ -127,13 +83,9 @@ extension TrailWalkSession {
 // MARK: - Recording instead
 
 extension TrailWalkSession {
-    /// Ends the walk under way for a recording that takes over from it, and
-    /// hands back what that recording begins with — see ``WalkHandOff``.
-    ///
-    /// The walk is looked at again after every suspension, because it goes
-    /// on through them: see *Recording instead* in the file header. The loop
-    /// ends at the first build no fix overtook, which is the first, unless a
-    /// fix landed in the milliseconds the points took.
+    /// Ends the walk under way for a recording that takes over from it. The
+    /// walk is looked at again after every suspension, because it goes on
+    /// through them.
     func handOffToRecording() async -> WalkHandOff {
         guard let asked = record else { return .noWalk }
         let line = await carriedLine()
@@ -151,8 +103,8 @@ extension TrailWalkSession {
             case let .along(profile): seed = await Self.seed(carrying: walk, along: profile)
             }
         } while record != walk
-        // Nothing between the look above and the end: the points and the
-        // row describe one walk.
+        // Nothing between the look above and the end: the points and the row
+        // describe one walk.
         let end = finish(reason: .ended, at: min(walk.lastActivityAt, clock()))
         if case .refused = end {
             askAgainAfterFailedHandOff()
@@ -161,18 +113,13 @@ extension TrailWalkSession {
         return .ended(end, seed: seed)
     }
 
-    /// Asks again about the trail the hiker left, saying their *Record
-    /// Instead* could not be done: the walk is still under way, so they can
-    /// try again, and *Keep Following* still changes nothing. See *When it is
-    /// asked* in the file header.
     private func askAgainAfterFailedHandOff() {
         guard let record else { return }
         offTrailQuestion = OffTrailQuestion(hikeID: record.hikeID, trailTitle: walkedHikeTitle, handOffFailed: true)
     }
 
-    /// The line the walk under way is along: the profile in hand, or — for a
-    /// walk adopted at launch that its hike's screen has not fed yet — the
-    /// line read off the main actor, in a read of its own.
+    /// The profile in hand, or the line read off the main actor for a walk
+    /// adopted at launch that its hike's screen has not fed yet.
     func carriedLine() async -> CarriedLine {
         guard let record, let walkedHike, walkedHike.isAttached else { return .nothing }
         if let walkedProfile { return .along(walkedProfile) }
@@ -188,8 +135,7 @@ extension TrailWalkSession {
         return .along(RouteProfile(route: route))
     }
 
-    /// What `walk` covered, as the points a recording can begin with. Off the
-    /// main actor, because it walks the line.
+    /// Off the main actor, because it walks the line.
     @concurrent
     nonisolated private static func seed(
         carrying walk: TrailWalkRecord,

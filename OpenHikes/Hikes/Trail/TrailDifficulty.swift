@@ -2,20 +2,15 @@
 //  TrailDifficulty.swift
 //  OpenHikes
 //
-//  The handful of hiking difficulty grades a hiker actually plans around,
-//  derived from OpenStreetMap's `sac_scale` tag.
+//  The hiking grades a hiker plans around, from OpenStreetMap's `sac_scale`
+//  tag.
 //
 
 import Foundation
 
-/// How demanding a stretch of trail is, drawn from OSM's `sac_scale` key.
-///
-/// SAC stands for the Swiss Alpine Club, whose six-grade hiking scale is the
-/// most widely used difficulty system in OSM. The grades below map one-to-one
-/// onto the six SAC values, plus the two honest ways of not knowing.
-///
-/// The cases are declared alphabetically; the order they are *presented* in —
-/// easiest grade first — is ``displayOrdering``.
+/// How demanding a stretch of trail is: the Swiss Alpine Club's six grades,
+/// one to one, and two ways of not knowing. Presented in ``displayOrdering``,
+/// not in the order declared.
 nonisolated enum TrailDifficulty: String, CaseIterable, Codable, Hashable, Sendable, TrailCategory {
     /// Broken terrain; continuous use of hands required.
     case alpineHiking = "alpine_hiking"
@@ -25,16 +20,16 @@ nonisolated enum TrailDifficulty: String, CaseIterable, Codable, Hashable, Senda
     case demandingMountainHiking = "demanding_mountain_hiking"
     /// Glacier or high-alpine ground; full mountaineering equipment required.
     case difficultAlpineHiking = "difficult_alpine_hiking"
-    /// A well-marked path on a gentle gradient. No special equipment needed.
+    /// A well-marked path on a gentle gradient.
     case hiking = "hiking"
     /// Clear path on steeper terrain; surefootedness helpful.
     case mountainHiking = "mountain_hiking"
     /// Matched to a trail, but OSM records no `sac_scale` tag.
     case unknown = "unknown"
-    /// No OSM trail near this stretch — off-trail, or simply unmapped.
+    /// No OSM trail near this stretch.
     case unmapped = "unmapped"
 
-    /// The natural presentation order: easiest grade first, unsurveyed last.
+    /// Easiest first, with the two "no data" categories last.
     static let displayOrdering: [Self] = [
         .hiking, .mountainHiking, .demandingMountainHiking,
         .alpineHiking, .demandingAlpineHiking, .difficultAlpineHiking,
@@ -54,7 +49,6 @@ nonisolated enum TrailDifficulty: String, CaseIterable, Codable, Hashable, Senda
         }
     }
 
-    /// A short note on what this grade means in practice.
     var summary: String {
         switch self {
         case .hiking: String(localized: "Marked path, gentle terrain")

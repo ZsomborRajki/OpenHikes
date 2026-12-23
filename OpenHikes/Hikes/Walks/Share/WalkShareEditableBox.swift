@@ -3,17 +3,11 @@
 //  OpenHikes
 //
 //  A box on the share card that a finger can move and pinch, and VoiceOver
-//  can step about with named actions — see `WalkShareBoxActions`.
+//  can step about.
 //
 //  The gesture's progress is this view's own `@GestureState`, so a drag
-//  re-renders this box and nothing above it; the model hears once, when the
-//  finger lifts. The box fills the whole card so it can draw its guides
-//  across it, but only the box itself takes touches — the rest of the layer
-//  is empty, and a touch there reaches the box or the picture underneath.
-//
-//  A dragged box is pulled onto the lines it comes close to, and each one it
-//  lands on is drawn across the card and answered with a tick — see
-//  ``WalkShareLayout/target(center:translation:boxSize:canvas:others:)``.
+//  re-renders this box and nothing above it. The box fills the whole card so
+//  it can draw its guides across it, but only the box itself takes touches.
 //
 
 import OpenHikesShared
@@ -26,11 +20,10 @@ struct WalkShareEditableBox: View {
 
     @GestureState private var translation: CGSize = .zero
     @GestureState private var magnification: CGFloat = 1
-    /// The box's size as drawn, which is what keeps it on the card.
+    /// As drawn, which is what keeps it on the card.
     @State private var boxSize: CGSize = .zero
 
-    /// The selected box's dashed outline: a little rounder than the card
-    /// backing it surrounds, since it sits outside it.
+    /// A little rounder than the card backing, since it sits outside it.
     private static let outlineRadius: CGFloat = 22
     private static let outlineWidth: CGFloat = 1.5
     private static let outlineDash: [CGFloat] = [6, 4]
@@ -39,8 +32,7 @@ struct WalkShareEditableBox: View {
         let placement = model.layout[widget]
         let range = WalkShareWidgetPlacement.scaleRange
         let isSelected = model.selection == widget
-        // A pinch on the picture resizes the selected box, from the model;
-        // one on the box itself is this view's own.
+        // A pinch on the picture resizes the selected box, from the model.
         let pinch = magnification * (isSelected ? model.remotePinch ?? 1 : 1)
         let scale = min(max(placement.scale * pinch, range.lowerBound), range.upperBound)
         let isMoving = translation != .zero || magnification != 1
@@ -88,17 +80,15 @@ struct WalkShareEditableBox: View {
         .sensoryFeedback(trigger: target.guides) { old, new in
             new.isEmpty || new == old ? nil : HapticMoment.snapped.feedback
         }
-        // From the gesture's own state, which also ends when a gesture is
-        // taken away rather than finished.
+        // From the gesture's own state, which also ends when a gesture is taken
+        // away.
         .onChange(of: isMoving) { _, isMoving in model.noteArranging(isMoving) }
-        // A box taken away mid-gesture, as the route box is when a map lands
-        // under it, hears no end of it.
+        // A box taken away mid-gesture hears no end of it.
         .onDisappear { if isMoving { model.noteArranging(false) } }
     }
 
-    /// Measured in the window rather than in the box: the box follows the
-    /// finger, so a translation measured in its own coordinates chases itself
-    /// and the box lands about halfway to where it was dragged.
+    /// Measured in the window: the box follows the finger, so a translation
+    /// measured in its own coordinates chases itself.
     private var drag: some Gesture {
         DragGesture(coordinateSpace: .global)
             .updating($translation) { value, state, _ in state = value.translation }
@@ -122,15 +112,13 @@ struct WalkShareEditableBox: View {
                 model.selection = widget
                 model.resize(widget, to: model.layout[widget].scale * value.magnification)
                 // A box grown against an edge is drawn pulled back onto the
-                // card; this stores where it was drawn. `boxSize` is already
-                // the pinched size — it is measured every frame of the pinch —
-                // so it is not multiplied by the magnification again.
+                // card, and this stores where. `boxSize` is already the pinched
+                // size.
                 model.settleResize(of: widget, boxSize: boxSize)
             }
     }
 }
 
-/// The lines a dragged box is sitting on, drawn across the card.
 private struct WalkShareGuideLines: View {
     let guides: WalkShareGuides
     let size: CGSize
@@ -153,9 +141,8 @@ private struct WalkShareGuideLines: View {
     }
 }
 
-/// The drag and the pinch as actions VoiceOver can take, which has neither:
-/// each moves the box one step, selects it as a drag does, and says where it
-/// ended up — the box's own value is its figures, and is left to them.
+/// The drag and the pinch as actions for VoiceOver. Each announces where the
+/// box ended up, because the box's own value is its figures.
 private struct WalkShareBoxActions: ViewModifier {
     let widget: WalkShareWidget
     let model: WalkShareEditorModel

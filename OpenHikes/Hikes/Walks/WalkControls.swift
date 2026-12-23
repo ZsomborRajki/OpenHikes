@@ -3,27 +3,13 @@
 //  OpenHikes
 //
 //  The walk under way, under the progress bar of the hike being walked: its
-//  phase and clock.
+//  phase and clock. On any *other* trail's detail it draws a notice naming
+//  the walk instead.
 //
-//  Its controls are not here. Pause and Resume are the navigation bar's
-//  ``WalkToggleButton``, and End is the bar's ``WalkEndButton`` beside it,
-//  both on screen at every detent. End was a section's button here, under the
-//  progress row, out of reach with the sheet down; the owner's "mini player"
-//  (2026-11-20) put it beside Pause, on the bar and on the map's capsule —
-//  see ``MapActivityCapsule``.
-//
-//  The controls exist only once there is a walk to control: opening a trail
-//  is not walking it, and this draws nothing until the hiker moving along the
-//  route or the navigation bar's Start has started one. On any *other* trail's detail
-//  while a walk is under way, it draws the one-line notice naming the walk in
-//  progress instead.
-//
-//  Reads the session's coarse properties — which hike, which phase — and
-//  nothing that moves per fix, so a fix that extends coverage redraws the
-//  progress row beside this and not this. `walk-phase` and `walk-controls`
-//  are distinct from `recording-phase` on purpose, as are the button titles:
-//  the recording's *Stop* must never be found by a test looking for the
-//  walk's End, and vice versa.
+//  Reads the session's coarse properties and nothing that moves per fix.
+//  `walk-phase` and `walk-controls` are distinct from the recording's
+//  identifiers on purpose, as are the button titles: a test looking for the
+//  recording's *Stop* must never find the walk's End.
 //
 
 import Foundation
@@ -48,31 +34,22 @@ struct WalkControls: View {
                     .accessibilityIdentifier("walk-notice")
             }
         }
-        // A walk that reached the end on its own has no tap to push its
-        // summary from; this is what does it. A tapped End opens its own
-        // through ``ActivityEnding``, so only the automatic case is answered
-        // here.
+        // A walk that reached the end on its own has no tap to push its summary
+        // from. A tapped End opens its own through ``ActivityEnding``.
         .onChange(of: session.lastEndedWalk) { _, ended in
             guard let ended, ended.hikeID == hike.id, ended.endReason == .reachedEnd else { return }
-            // The one ending nobody asked for, and so the one most worth
-            // feeling: a hiker who walked the last of the route learns it
-            // without taking the phone out.
+            // The one ending nobody asked for, felt without taking the phone
+            // out.
             HapticMoment.walkSaved.play()
             onOpenWalk(ended)
         }
-        // The beginning and the middle are felt at the root, wherever the
-        // phase was moved from — see ``WalkPhaseHaptics``.
+        // The beginning and the middle are felt at the root: see
+        // ``WalkPhaseHaptics``.
     }
 }
 
-/// The phase word, its dot, and the walk's clock.
-///
-/// The same arrangement as the recording header, for the same reasons: the
-/// dot is a colour so the word beside it is spoken. The clock is the one the
-/// bar above it and the map's capsule draw (``ActivityClock``), ticking by
-/// itself with no body run for it, read off `session.activeSeconds()` when
-/// the phase moves. It was a 1 Hz `TimelineView`, a pass of this row every
-/// second of a walk.
+/// The dot is a color, so the word beside it is spoken. The clock ticks by
+/// itself with no body run for it (``ActivityClock``).
 private struct WalkPhaseRow: View {
     let session: TrailWalkSession
     let phase: TrailWalkPhase
@@ -96,11 +73,8 @@ private struct WalkPhaseRow: View {
     }
 }
 
-/// A trail's bar: Start, then Pause or Resume and End beside the walk's
-/// phase and clock — see ``WalkToggleButton``, ``WalkEndButton`` and
-/// ``WalkBarTitle``. Its own `ToolbarContent`, as the recording's
-/// ``RecordingBar`` is, so the hike's screen gains a line rather than three
-/// items.
+/// A trail's bar: Start, then Pause or Resume and End beside the walk's phase
+/// and clock.
 struct WalkBar: ToolbarContent {
     let hike: Hike
     let line: WalkableLine?
@@ -119,14 +93,12 @@ struct WalkBar: ToolbarContent {
     }
 }
 
-/// The middle of the trail's bar: its name, or, while it is the one being
-/// walked, the walk's phase and clock in its place, as the recording's bar
-/// shows its own (``RecordingBar``). The bar is all a hiker sees at the
-/// sheet's smallest detent, and Pause and End beside a walk nobody could see
-/// the state of were controls without their readout.
+/// The middle of the trail's bar: its name, or the walk's phase and clock
+/// while it is the one being walked. The bar is all a hiker sees at the
+/// sheet's smallest detent.
 ///
-/// A view of its own for the reason ``WalkToggleButton`` is one: a `.toolbar`
-/// closure is inlined into the screen's body, which reads no walk.
+/// A view of its own, because a `.toolbar` closure is inlined into the
+/// screen's body, which reads no walk.
 struct WalkBarTitle: View {
     let hike: Hike
     let session: TrailWalkSession
@@ -152,8 +124,7 @@ struct WalkBarTitle: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("walk-bar-status")
         } else {
-            // What the bar says without this item, in the system's words for
-            // an inline title.
+            // What the bar says without this item.
             Text(hike.displayTitle)
                 .font(.headline)
                 .lineLimit(1)
@@ -162,12 +133,8 @@ struct WalkBarTitle: View {
     }
 }
 
-/// End, in the walked trail's bar beside ``WalkToggleButton``, while that
-/// trail is the one being walked.
-///
-/// It asks what the map's capsule asks, through the one object both hold —
-/// see ``WalkEndQuestion``. Red, as a recording's Stop is, and found by
-/// `walk-controls`, which End has always carried.
+/// End, in the walked trail's bar. It asks through ``WalkEndQuestion``, as
+/// the map's capsule does.
 struct WalkEndButton: View {
     let hike: Hike
     let session: TrailWalkSession

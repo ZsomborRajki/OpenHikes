@@ -2,26 +2,19 @@
 //  WalkShareLayout+Placement.swift
 //  OpenHikes
 //
-//  The rules that keep a share card's boxes on the card and line them up:
-//  inside the margins, clear of the wordmark, and pulled onto the lines a
-//  dragged box comes close to: the card's two middles, its margins, and the
-//  edges and middles of the other boxes.
+//  The rules that keep a share card's boxes on the card and line them up.
 //
-//  A box held against a margin is stored as against it (0 or 1 on that
-//  axis) rather than as the centre it was drawn at, so it stays against the
-//  margin when its size changes: a longer name on the next trail, a figure
-//  switched on, the card backing. The clamp is what draws it there.
+//  A box held against a margin is stored as 0 or 1 on that axis rather than
+//  as the center it was drawn at, so it stays against the margin when its
+//  size changes. The clamp draws it there.
 //
 
 import CoreGraphics
 import Foundation
 
-/// The lines a dragged box is sitting on, which the editor draws while the
-/// finger is down.
+/// The lines a dragged box is sitting on, in the card's points.
 nonisolated struct WalkShareGuides: Equatable, Sendable {
-    /// Where an upright line stands, in the card's points.
     var vertical: CGFloat?
-    /// Where a level line lies.
     var horizontal: CGFloat?
 
     static let empty = Self(vertical: nil, horizontal: nil)
@@ -29,20 +22,17 @@ nonisolated struct WalkShareGuides: Equatable, Sendable {
     var isEmpty: Bool { vertical == nil && horizontal == nil }
 }
 
-/// Where a box is drawn, and what it would be stored as if let go there.
 nonisolated struct WalkShareTarget: Equatable, Sendable {
-    /// The box's centre as drawn, in the card's points.
+    /// As drawn, in the card's points.
     var center: CGPoint
     var guides: WalkShareGuides
-    /// The centre to store, as a fraction of the card: ``center`` over the
-    /// card's size, except 0 or 1 on an axis the box is held against a
-    /// margin on.
+    /// The center to store, as a fraction of the card, or 0 or 1 on an axis the
+    /// box is held against a margin on.
     var stored: CGPoint
 }
 
 nonisolated extension WalkShareLayout {
-    /// The part of a card of `canvas` points a box may be in: inside the
-    /// margins, and above the wordmark's band.
+    /// Inside the margins, and above the wordmark's band.
     static func safeFrame(on canvas: CGSize) -> CGRect {
         let margin = canvas.width * edgeMargin
         return CGRect(
@@ -53,9 +43,8 @@ nonisolated extension WalkShareLayout {
         )
     }
 
-    /// The centre a box of `boxSize` points may have on a card of `canvas`
-    /// points, nearest to `proposed`: inside the margins and clear of the
-    /// wordmark's band. A box too big to fit is centred on the room there is.
+    /// The center a box may have, nearest to `proposed`, in the card's points.
+    /// A box too big to fit is centered on the room there is.
     static func clampedCenter(_ proposed: CGPoint, boxSize: CGSize, canvas: CGSize) -> CGPoint {
         let safe = safeFrame(on: canvas)
         func clamp(_ value: CGFloat, half: CGFloat, from lower: CGFloat, to upper: CGFloat) -> CGFloat {
@@ -68,8 +57,8 @@ nonisolated extension WalkShareLayout {
         )
     }
 
-    /// Where a box of `boxSize` points whose stored centre is `center` (a
-    /// fraction of the card) is drawn, with nothing moving it.
+    /// Where a box whose stored center is `center`, a fraction of the card, is
+    /// drawn with nothing moving it.
     static func drawnCenter(of center: CGPoint, boxSize: CGSize, canvas: CGSize) -> CGPoint {
         clampedCenter(
             CGPoint(x: center.x * canvas.width, y: center.y * canvas.height),
@@ -78,19 +67,15 @@ nonisolated extension WalkShareLayout {
         )
     }
 
-    /// Where a box of `boxSize` points whose stored centre is `center` (a
-    /// fraction of the card) is drawn after a drag of `translation`: on the
-    /// card, clear of the wordmark, and on any line it came close to.
+    /// Where a box is drawn after a drag of `translation`: on the card, clear
+    /// of the wordmark, and on any line it came close to.
     ///
-    /// The drag starts from where the box is *drawn* — the stored centre
-    /// clamped at the box's size now — not from the stored centre itself,
-    /// which a box held against a margin never reaches. Starting from there
-    /// would leave the box stuck at the edge until the finger had covered
-    /// the gap. At rest nothing snaps, so the editor draws exactly what
-    /// ``WalkSharePlacedBox`` exports.
+    /// The drag starts from where the box is *drawn*, not from its stored
+    /// center: a box held against a margin never reaches that, and would stick
+    /// at the edge until the finger had covered the gap. At rest nothing snaps,
+    /// so the editor draws what ``WalkSharePlacedBox`` exports.
     ///
-    /// - Parameter others: the other boxes on the card, as drawn, which this
-    ///   one lines up with: edge to the same edge, middle to middle.
+    /// - Parameter others: the other boxes on the card, as drawn.
     static func target(
         center: CGPoint,
         translation: CGSize,
@@ -131,8 +116,8 @@ nonisolated extension WalkShareLayout {
 
     /// One axis of ``target(center:translation:boxSize:canvas:others:)``.
     ///
-    /// - Returns: the centre on this axis, the line it sits on if any, and
-    ///   0 or 1 when that line is a margin, which is what is stored for it.
+    /// - Returns: the center, the line it sits on if any, and 0 or 1 to store
+    ///   when that line is a margin.
     private static func snapped(
         _ proposed: CGFloat,
         half: CGFloat,
@@ -145,7 +130,7 @@ nonisolated extension WalkShareLayout {
         guard half * 2 < upper - lower else { return ((lower + upper) / 2, nil, nil) }
         let first = lower + half
         let last = upper - half
-        // Dragged to a margin or past it: stopped there, and held against it.
+        // Dragged to a margin or past it: held against it.
         if proposed <= first { return (first, lower, 0) }
         if proposed >= last { return (last, upper, 1) }
         var lines: [(center: CGFloat, guide: CGFloat, held: CGFloat?)] = [
@@ -159,8 +144,8 @@ nonisolated extension WalkShareLayout {
             lines.append((other.upper - half, other.upper, nil))
         }
         let reachable = lines.filter { $0.center >= first && $0.center <= last }
-        // The nearest line within reach; the first listed wins a tie, which
-        // puts the card's own lines ahead of another box's.
+        // The first listed wins a tie, which puts the card's own lines ahead of
+        // another box's.
         if let line = reachable.min(by: { abs($0.center - proposed) < abs($1.center - proposed) }),
            abs(line.center - proposed) <= snapDistance {
             return (line.center, line.guide, line.held)
@@ -168,14 +153,9 @@ nonisolated extension WalkShareLayout {
         return (proposed, nil, nil)
     }
 
-    /// Where the bar of a selected box's options goes: above the box, or
-    /// under it when there is no room above, and over it when there is room
-    /// for neither. Kept on the stage the card stands on, which is wider
-    /// than a narrow card, and a little in from the stage's edges.
-    ///
-    /// - Parameters:
-    ///   - box: the selected box as drawn, in the stage's points.
-    ///   - stage: the room the card is centred in.
+    /// Where the bar of a selected box's options goes, in the stage's points:
+    /// above the box, under it when there is no room above, and over it when
+    /// there is room for neither.
     static func controlsCenter(beside box: CGRect, barSize: CGSize, stage: CGSize) -> CGPoint {
         let gap = controlsGap
         let margin = controlsMargin
@@ -196,20 +176,18 @@ nonisolated extension WalkShareLayout {
         return CGPoint(x: x, y: y)
     }
 
-    /// The space between a selected box and the bar of its options.
     static let controlsGap: CGFloat = 12
-    /// The space the bar keeps from the stage's edges.
     static let controlsMargin: CGFloat = 8
 }
 
 // MARK: - Arranged without a finger
 
-/// One step of a box, or of the photograph, moved by an accessibility action
-/// rather than dragged — VoiceOver has no finger to drag with.
+/// One step of a box, or of the photograph, moved by an accessibility action:
+/// VoiceOver has no finger to drag with.
 nonisolated enum WalkShareStep: CaseIterable, Sendable {
     case down, left, right, up
 
-    /// The way the step goes, in the card's coordinates, where y grows down.
+    /// In the card's coordinates, where y grows down.
     var direction: CGVector {
         switch self {
         case .up: CGVector(dx: 0, dy: -1)
@@ -221,19 +199,14 @@ nonisolated enum WalkShareStep: CaseIterable, Sendable {
 }
 
 nonisolated extension WalkShareLayout {
-    /// How far one step carries a box, as a fraction of the card's shorter
-    /// side: twenty steps across a phone held upright.
+    /// As a fraction of the card's shorter side.
     static let stepFraction: CGFloat = 0.05
-    /// How much one *Larger* or *Smaller* changes a box's scale, so that four
-    /// of them cover most of ``WalkShareWidgetPlacement/scaleRange``.
+    /// How much one *Larger* or *Smaller* changes a box's scale: four of them
+    /// cover most of ``WalkShareWidgetPlacement/scaleRange``.
     static let scaleStep: Double = 1.25
 
-    /// Where a box of `boxSize` points whose stored centre is `center` (a
-    /// fraction of the card) goes one `step` on. From where it is drawn, for
-    /// the reason ``target(center:translation:boxSize:canvas:others:)`` drags
-    /// from there, and stopped at the margin the way a drag is. Never
-    /// snapped: a step smaller than the pull would leave the box stuck on a
-    /// line, and *Center* is the way to the middle.
+    /// Where a box goes one `step` on, from where it is drawn. Never snapped: a
+    /// step smaller than the pull would leave it stuck on a line.
     static func stepped(
         center: CGPoint,
         _ step: WalkShareStep,
@@ -249,16 +222,15 @@ nonisolated extension WalkShareLayout {
         return clampedCenter(moved, boxSize: boxSize, canvas: canvas)
     }
 
-    /// The same box put on the card's vertical middle — a line a drag snaps
-    /// to — at the height it is drawn at.
+    /// The same box put on the card's vertical middle, at the height it is
+    /// drawn at.
     static func centered(center: CGPoint, boxSize: CGSize, canvas: CGSize) -> CGPoint {
         let drawn = drawnCenter(of: center, boxSize: boxSize, canvas: canvas)
         return clampedCenter(CGPoint(x: canvas.width / 2, y: drawn.y), boxSize: boxSize, canvas: canvas)
     }
 
-    /// Which ninth of the card a box drawn at `center` points is in, which is
-    /// what VoiceOver reads back after a step: precise enough to arrange the
-    /// boxes by, and a figure in points would mean nothing to a listener.
+    /// Which ninth of the card a box drawn at `center` points is in, for
+    /// VoiceOver to read back after a step.
     static func region(of center: CGPoint, canvas: CGSize) -> WalkShareRegion {
         guard canvas.width > 0, canvas.height > 0 else { return .center }
         func third(_ value: CGFloat, of length: CGFloat) -> Int {
@@ -271,7 +243,6 @@ nonisolated extension WalkShareLayout {
     }
 }
 
-/// A ninth of the share card, as VoiceOver says where a box is.
 nonisolated enum WalkShareRegion: Sendable {
     case bottom, bottomLeft, bottomRight, center, left, right, top, topLeft, topRight
 

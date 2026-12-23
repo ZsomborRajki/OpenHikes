@@ -3,24 +3,16 @@
 //  OpenHikes
 //
 //  Start, and then Pause, on the trailing edge of a hike detail's navigation
-//  bar. In the bar rather than on the title row below it because the bar is
-//  what is still on screen with the sheet squashed to its smallest detent,
-//  which is where a hiker who has put the phone away and wants the map leaves
-//  it — and from there the title row is out of reach.
+//  bar: the bar is what is still on screen at the sheet's smallest detent.
 //
-//  A walk also starts on its own, once matched fixes on a trail with Follow
-//  This Trail on show the hiker moving along it — see ``PendingWalkStart``.
-//  This is the way to start one without waiting for that: before the hiker
-//  is on the route, with following off, or straight after an End or a saved
-//  recording. Once a walk is under way on this trail it is its Pause and
-//  Resume, as ``MapActivityCapsule`` is on every other screen, and End is
-//  ``WalkEndButton`` beside it.
+//  A walk also starts on its own (``PendingWalkStart``); this is the way to
+//  start one without waiting. End is ``WalkEndButton`` beside it.
 //
-//  Draws nothing while another trail holds the walk — ``WalkControls`` names
-//  that one instead — nor while a recording is under way, on any trail: a
-//  hiker walks or records, never both. Reads only the session's coarse properties, like ``WalkControls``,
-//  and is its own view rather than a `.toolbar` closure's contents, so a
-//  fix that extends coverage redraws neither this nor the detail around it.
+//  Draws nothing while another trail holds the walk, which ``WalkControls``
+//  names, nor while any recording is under way: a hiker walks or records,
+//  never both. A view of its own rather than a `.toolbar` closure's contents,
+//  reading only the session's coarse properties, so a fix redraws neither
+//  this nor the detail around it.
 //
 
 import Foundation
@@ -30,14 +22,12 @@ import SwiftUI
 
 struct WalkToggleButton: View {
     let hike: Hike
-    /// `nil` until the detail has built it: there is no route to walk until
-    /// then.
+    /// `nil` until the detail has built it.
     let line: WalkableLine?
     let session: TrailWalkSession
 
-    /// Whose ``OpenHikesModel/walkEnd`` moves the phase, as the map's capsule
-    /// does, so that a refusal has one alert. Optional so a preview without
-    /// the model draws no Pause.
+    /// Whose ``OpenHikesModel/walkEnd`` moves the phase, so that a refusal has
+    /// one alert. Optional so a preview without the model draws no Pause.
     @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
 
     var body: some View {
@@ -48,12 +38,9 @@ struct WalkToggleButton: View {
             } else if session.walkedHikeID == nil, let line, line.profile.totalDistanceMeters > 0,
                       session.canStartByHand(hike) {
                 Button("Start Hike", systemImage: "play.fill") {
-                    // The start's haptic is ``WalkPhaseHaptics``', which
-                    // answers the phase moving, so it is not played here too.
+                    // The start's haptic is ``WalkPhaseHaptics``'.
                     session.start(hike: hike, profile: line.profile, revision: line.revision)
                 }
-                // Tinted glass in the bar, as the call to action it is; once
-                // started the bar's own plain glass is enough.
                 .prominentGlassButtonStyle()
                 .accessibilityIdentifier("walk-toggle")
             }
@@ -63,7 +50,6 @@ struct WalkToggleButton: View {
 }
 
 extension TrailWalkPhase {
-    /// The phase itself, as every readout of a walk words it.
     var title: String {
         switch self {
         case .following: String(localized: "Hike Active")
@@ -71,7 +57,6 @@ extension TrailWalkPhase {
         }
     }
 
-    /// The Pause or Resume a walk in this phase offers.
     var toggleTitle: LocalizedStringKey {
         switch self {
         case .following: "Pause Hike"
@@ -88,13 +73,8 @@ extension TrailWalkPhase {
 }
 
 extension TrailWalkSession {
-    /// Pauses a following walk or resumes a paused one — the tap behind
-    /// ``WalkEndQuestion/togglePhase()``.
-    ///
     /// - Returns: the phase the tap asked for when the store refused it, for
     ///   ``WalkPhaseRefusalAlert`` to say so; `nil` when it was written down.
-    ///   A change that *was* written down says nothing here: the phase moved,
-    ///   and ``WalkPhaseHaptics`` has already answered it.
     func togglePhase(from phase: TrailWalkPhase) -> TrailWalkPhase? {
         let changed = switch phase {
         case .following: pause()
@@ -106,11 +86,8 @@ extension TrailWalkSession {
     }
 }
 
-/// Says so when a Pause or Resume was not written down.
-///
-/// Without it a refused Pause is a button that does nothing: the walk is
-/// deliberately left following, because that is what the sidecar still says,
-/// and the row above goes on reading Hike Active.
+/// Says so when a Pause or Resume was not written down. The walk is left as
+/// it was, so without this the button would seem to do nothing.
 private struct WalkPhaseRefusalAlert: ViewModifier {
     @Binding var refused: TrailWalkPhase?
 

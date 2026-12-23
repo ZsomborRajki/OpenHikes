@@ -3,13 +3,9 @@
 //  OpenHikes
 //
 //  A figure on the share card split into its numbers and its units, so the
-//  card can draw "11" large and "km" small beside it.
-//
-//  The figures arrive as the app formats them everywhere else ("11 km",
-//  "3h 50m", "2.8 km/h", "62%"), already in the reader's units and language,
-//  and nothing here formats again: it only says which characters of that
-//  text are the number. A unit drawn at the number's size was the widest
-//  thing in the box, and four figures could not stand in one row.
+//  card can draw "11" large and "km" small beside it: at one size, four
+//  figures do not fit in a row. The text arrives formatted ("3h 50m", "2.8
+//  km/h"), and this only says which characters of it are the number.
 //
 
 import Foundation

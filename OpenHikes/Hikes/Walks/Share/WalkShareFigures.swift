@@ -3,26 +3,17 @@
 //  OpenHikes
 //
 //  The numbers a walk's share card can print, worked out once when the card
-//  is opened rather than on every pass of the editor.
-//
-//  Every figure is the walk's own, never the trail's: the distance is what the
-//  walk covered, the climb is what the covered stretches climb the way they
-//  were walked, and the speed is the length walked, both ways counted, over
-//  the active clock — so a walk abandoned halfway does not advertise the whole
-//  trail's ascent, a walk down from the trail's stored end does not advertise
-//  its climb, and neither a pause nor turning back drags the speed down. The
-//  summary screen beside it shows the trail's figures for context; a card sent
-//  to somebody else has no such context to lean on.
+//  is opened. Every figure is the walk's own, never the trail's: a card sent
+//  to somebody else has nothing beside it to say otherwise.
 //
 
 import Foundation
 import OpenHikesData
 import OpenHikesShared
 
-/// One figure the stats box can carry.
-///
-/// The raw values are kept in the saved layout (`SettingsKey.walkShareLayout`),
-/// so they are a storage contract: a renamed case drops a hiker's choice.
+/// One figure the stats box can carry. The raw values are kept in the saved
+/// layout (`SettingsKey.walkShareLayout`): a renamed case drops a hiker's
+/// choice.
 nonisolated enum WalkShareStat: String, Codable, Sendable {
     case ascent = "ascent"
     case completion = "completion"
@@ -31,16 +22,10 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
     case speed = "speed"
     case time = "time"
 
-    /// The order the menu offers them in and the box prints them in, which
-    /// is how much a hiker is likely to want each rather than the alphabet.
-    ///
-    /// The walk's date is not one of them: it is printed under the trail's
-    /// name, where a date belongs, and costs none of the four places — see
-    /// ``WalkShareLayout/showsDate``.
+    /// The order the menu offers them in and the box prints them in.
     static let menuOrder: [Self] = [.distance, .ascent, .time, .speed, .descent, .completion]
 
-    /// How many the box holds. Past four it stops being a glance and the
-    /// photograph starts losing to the numbers.
+    /// Past four the photograph starts losing to the numbers.
     static let maximumShown = 4
     static let defaultShown: [Self] = [.distance, .ascent, .time, .speed]
 
@@ -55,13 +40,9 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
         }
     }
 
-    /// What the figure is called in full: what the *Figures* menu lists and
-    /// what VoiceOver reads the box by. The card's caption, ``label``, is the
-    /// same words except where the box has no room for them.
-    ///
-    /// The menu spells it out rather than speaking a name it does not show,
-    /// because its items are controls, and what a hiker reads on one is what
-    /// they would say to Voice Control to pick it.
+    /// What the figure is called in full, in the *Figures* menu and to
+    /// VoiceOver. The menu shows it, because what a hiker reads on a control is
+    /// what they say to Voice Control to pick it.
     var name: String {
         switch self {
         case .speed: String(localized: "Average Speed")
@@ -81,19 +62,15 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
     }
 }
 
-/// The walk's figures, as values the share card's renderer can carry off the
-/// main actor.
 nonisolated struct WalkShareFigures: Equatable, Sendable {
-    /// The trail's name, which the card prints over the figures.
     let title: String
     /// The ground the walk covered, a stretch walked there and back counted
-    /// once: what *Distance* prints.
+    /// once.
     let coveredMeters: Double
     /// The length walked, both ways counted: what the speed divides.
     let walkedMeters: Double
     let activeSeconds: Double
-    /// The covered stretches' climb, each the way it was walked — see
-    /// ``RouteProfile/climb(walking:)`` — or `nil` when it cannot be said: no
+    /// The covered stretches' climb, each the way it was walked. `nil` with no
     /// heights on the route, or a route changed since the walk.
     let ascentMeters: Double?
     let descentMeters: Double?
@@ -101,16 +78,14 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
     let completion: Double
     let startedAt: Date
 
-    /// The length walked over the active clock, or `nil` for a walk too short
-    /// to have a speed.
+    /// `nil` for a walk too short to have a speed.
     var averageMetersPerSecond: Double? {
         guard activeSeconds > 0, walkedMeters > 0 else { return nil }
         return walkedMeters / activeSeconds
     }
 
-    /// The text for `stat`, or `nil` when there is nothing true to print —
-    /// which is what takes the row off the card rather than printing a dash
-    /// on a picture somebody else will look at.
+    /// The text for `stat`, or `nil` when there is nothing true to print, which
+    /// takes the row off the card.
     func value(of stat: WalkShareStat, locale: Locale = .autoupdatingCurrent) -> String? {
         switch stat {
         case .distance:
@@ -128,14 +103,12 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
         }
     }
 
-    /// The day the walk began, as the card prints it under the trail's name.
     func dateText(locale: Locale = .autoupdatingCurrent) -> String {
         startedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale))
     }
 
-    /// What VoiceOver reads the stats box as: the date when the box prints
-    /// it, then each of `shown` the box prints, by its
-    /// ``WalkShareStat/name``, and none it leaves off.
+    /// What VoiceOver reads the stats box as: what the box prints, and nothing
+    /// it leaves off.
     func spokenSummary(
         of shown: [WalkShareStat],
         showsDate: Bool = false,
@@ -148,12 +121,8 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
 }
 
 extension WalkShareFigures {
-    /// The figures of `walk`, with its climb read along `profile` when the
-    /// route is still the one it was walked along.
-    ///
-    /// - Parameter profile: `nil` when the trail has changed since the walk —
-    ///   the stretches are metres along *that* route, so measuring their
-    ///   climb on another would be measuring somewhere else.
+    /// - Parameter profile: `nil` when the trail has changed since the walk:
+    ///   the stretches are meters along the line that was walked.
     init(walk: HikeWalk, title: String, profile: RouteProfile?) {
         let coverage = walk.coverage
         let climb = profile.flatMap { $0.climb(walking: coverage) }

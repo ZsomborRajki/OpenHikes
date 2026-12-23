@@ -2,32 +2,19 @@
 //  HikeSurfaceSection.swift
 //  OpenHikes
 //
-//  The surface breakdown: what a route runs on.
-//
-//  Everything about *drawing* a breakdown lives in
-//  ``TrailBreakdownSection``, which surface and difficulty share. What is left
-//  here is what is genuinely about surfaces: a colour per case, the heading,
-//  the sentence crediting OpenStreetMap, and the wrapper that reads a
-//  breakdown off a ``Hike``.
-//
-//  That wrapper is the second split and it matters as much as the first.
-//  ``TrailSurfaceSection`` draws a breakdown and knows nothing about where it
-//  came from; ``HikeTrailSection`` is what reads one off a `Hike`, with the
-//  difficulty beside it. That keeps the write that fills it in — see
-//  ``HikeTrailAnalysis`` — invalidating the wrapper rather than the whole
-//  detail screen, and it is what lets the community preview draw the identical
-//  section from a breakdown it measured for a stranger's route, with no `Hike`
-//  anywhere in sight. The same shape ``HikeElevationChart`` has around
-//  ``ElevationChartView``.
+//  The surface breakdown: what is genuinely about surfaces.
+//  ``TrailBreakdownSection`` draws it, and ``HikeTrailSection`` reads one off
+//  a `Hike`, so that the write that fills it in invalidates that wrapper
+//  rather than the detail screen, and so that a stranger's route, with no
+//  `Hike`, draws the same section.
 //
 
 import Foundation
 import SwiftUI
 
 nonisolated extension TrailSurface: TrailCategoryPresentation {
-    /// Paved is deliberately not grey: grey belongs to the two categories that
-    /// stand for missing data, and a hiker reading the bar should be able to
-    /// tell "asphalt" from "nobody tagged it".
+    /// Paved is not gray, because gray belongs to the two categories that stand
+    /// for missing data.
     var color: Color {
         switch self {
         case .paved: .blue
@@ -40,7 +27,6 @@ nonisolated extension TrailSurface: TrailCategoryPresentation {
     }
 }
 
-/// The section itself, for anything holding a measured breakdown.
 struct TrailSurfaceSection: View {
     let breakdown: TrailSurfaceBreakdown
     /// See ``TrailBreakdownSection/titleFont``.

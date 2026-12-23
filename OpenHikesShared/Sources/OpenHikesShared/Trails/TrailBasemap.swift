@@ -2,41 +2,26 @@
 //  TrailBasemap.swift
 //  OpenHikesShared
 //
-//  Describes the pre-rendered map images the main app ships to the iOS widget
-//  through the App Group, and pins each one to the patch of Earth it covers.
-//
-//  Why images at all: WidgetKit can't host a live Map/MKMapView at any OS
-//  version, so the only way to get a real basemap into a widget is for the
-//  app to rasterize one ahead of time (MKMapSnapshotter) and hand it over.
-//  See `TrailBasemapRenderer` in the app target for the producing side.
-//
-//  Why this metadata and not just the image: an image alone can't say *where*
-//  its pixels are, and the live fix moves between renders — so every image
-//  carries the exact geographic rectangle it ended up covering, which lets
-//  the widget project the trail line and the current position onto it without
-//  the app re-rendering anything.
+//  The map images the app renders for the widgets, which WidgetKit cannot
+//  host a live map in. Each carries the patch of Earth it covers, so a widget
+//  places the trail and a new fix on it without another render.
+//  `TrailBasemapRenderer` in the app makes them.
 //
 import CoreGraphics
 import Foundation
 
 /// A rectangle in unit Web Mercator space (see ``Mercator``): the whole world
-/// is `0...1` on both axes, y growing south.
-///
-/// Unit space rather than `MKMapRect` so this type — and everything that
-/// draws with it — stays free of MapKit, which the widget can't draw with
-/// anyway.
+/// is `0...1` on both axes, y growing south. Not an `MKMapRect`, so that the
+/// widget needs no MapKit.
 public struct UnitMercatorRect: Codable, Sendable, Equatable {
     public var originX: Double
     public var originY: Double
     public var width: Double
     public var height: Double
 
-    /// Takes the four fields as given. The only initializer that does not
-    /// check ``isFinite`` — it has no way to refuse — so it is the one place
-    /// a non-finite rect can enter. Outside this type only the widget's
-    /// gallery basemaps call it, with literals. Computed rects come through
-    /// the two failable initializers below, and decoded ones through
-    /// `JSONDecoder`, which rejects a non-finite `Double` itself.
+    /// Takes the four fields as given, the only initializer that does not check
+    /// ``isFinite``. For literals: a computed rect goes through the failable
+    /// ones below.
     public init(originX: Double, originY: Double, width: Double, height: Double) {
         self.originX = originX
         self.originY = originY
@@ -44,47 +29,25 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
         self.height = height
     }
 
-    /// Whether this rect is a real region: every field a number, so it can be
-    /// compared, framed and drawn.
+    /// Whether every field is a number.
     ///
-    /// The invariant both failable initializers below enforce, and the reason
-    /// they are failable rather than total. A rect carrying `.nan` compares
-    /// unequal to **itself**, so `==` and ``isEquivalent(to:)`` answer "no"
-    /// forever — which downstream reads as a basemap that is permanently out
-    /// of date and a render pass that cannot recognize its own in-flight
-    /// work, re-entered on every selection change. Worse, nothing reports it:
-    /// `JSONEncoder` refuses a non-finite `Double` by default, so a manifest
-    /// built from one would simply never reach disk.
-    ///
-    /// This is deliberately weaker than ``Mercator/isRepresentable(latitude:longitude:)``.
-    /// A latitude past Mercator's limit is a real place and gets clamped;
-    /// longitude past the antimeridian is cyclic and is left alone on purpose.
-    /// Only `±∞` and `.nan` describe no region at all.
+    /// A rect holding a `.nan` is not equal to itself, so its basemap would
+    /// read as out of date forever, and `JSONEncoder` refuses to write it.
+    /// Weaker than ``Mercator/isRepresentable(latitude:longitude:)`` on
+    /// purpose: a longitude past the antimeridian is a real place.
     public var isFinite: Bool {
         originX.isFinite && originY.isFinite && width.isFinite && height.isFinite
     }
 
-    /// Bounding box of `coordinates`, or `nil` if there are none — or if any
-    /// one of them is non-finite. A single coordinate yields a zero-sized
-    /// rect — callers pad it out.
+    /// Bounding box of `coordinates`, or `nil` if there are none or any one of
+    /// them is non-finite. A single coordinate yields a zero-sized rect.
     ///
-    /// The box may run past `x = 1`: x is cyclic, so a route crossing the
-    /// antimeridian is bounded the short way round, from a west edge inside
-    /// `0..<1` to an east edge beyond it. A plain min/max would answer the
-    /// long way instead — two points a kilometre apart either side of ±180°
-    /// come out as almost the entire world, which is then what the widget's
-    /// basemap gets rendered at.
+    /// x is cyclic, so the box may run past `x = 1`: a route crossing the
+    /// antimeridian is bounded the short way round, where a plain min/max would
+    /// answer with almost the entire world.
     ///
-    /// Latitude is not cyclic and takes the ordinary min/max.
-    ///
-    /// One bad coordinate refuses the whole box rather than being skipped.
-    /// Skipping is what used to happen, by accident and only sometimes:
-    /// `min`/`max` return their first argument when the comparison is false,
-    /// so a `.nan` past index 0 lost every comparison and vanished, leaving a
-    /// plausible finite box framing a line that still had a hole in it, while
-    /// the same value at index 0 seeded the extremes and poisoned the rect.
-    /// Two different wrong answers for one bad point. See ``isFinite`` for
-    /// why a rect is never allowed to carry the value instead.
+    /// A bad coordinate refuses the whole box: `min` and `max` can drop a
+    /// `.nan` silently, leaving a finite box round a line with a hole in it.
     public init?(bounding coordinates: [SharedTrailSnapshot.CodableCoordinate]) {
         guard let first = coordinates.first, first.latitude.isFinite, first.longitude.isFinite else { return nil }
         let start = Mercator.unitPoint(latitude: first.latitude, longitude: first.longitude)
@@ -93,35 +56,26 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
         unitXs.reserveCapacity(coordinates.count)
         unitXs.append(Mercator.wrappedUnitX(start.x))
         for coordinate in coordinates.dropFirst() {
-            // Checked per point rather than in a pass of its own: a route is
-            // tens of thousands of points, and this way a bad one at index 3
-            // stops there.
             guard coordinate.latitude.isFinite, coordinate.longitude.isFinite else { return nil }
             let point = Mercator.unitPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
             minY = min(minY, point.y); maxY = max(maxY, point.y)
             unitXs.append(Mercator.wrappedUnitX(point.x))
         }
-        // Sorts an array the length of the route, which a min/max pass does
-        // not. ``TrailGlyphView`` bounds a box on every draw, so what it hands
-        // over is a snapshot's already decimated polyline.
+        // This sorts, and ``TrailGlyphView`` bounds a box on every draw, so
+        // give it an already decimated line.
         guard let arc = CircularSpan(enclosing: unitXs, period: 1) else { return nil }
         self.init(originX: arc.start, originY: minY, width: arc.length, height: maxY - minY)
     }
 
-    /// A coordinate whose position within a rendered image is known — the
-    /// input to ``init(imageWidth:imageHeight:_:_:)``.
+    /// A coordinate whose position within a rendered image is known.
     public struct ImageReferencePoint: Sendable, Equatable {
         public var latitude: Double
         public var longitude: Double
         /// Position in the image, in whatever coordinate space the renderer
-        /// reported it: the origin corner and y direction are worked out
-        /// rather than assumed.
+        /// reported it.
         public var x: Double
         public var y: Double
 
-        /// Every field a number. A non-finite reference point describes no
-        /// mapping, so the initializer taking it refuses rather than
-        /// propagating the value — see ``UnitMercatorRect/isFinite``.
         public var isFinite: Bool {
             latitude.isFinite && longitude.isFinite && x.isFinite && y.isFinite
         }
@@ -135,27 +89,16 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
     }
 
     /// Derives the region an image of `imageWidth` × `imageHeight` covers,
-    /// given two coordinates and where they landed in it.
+    /// given two coordinates and where they landed in it. Web Mercator is
+    /// linear on both axes, so two points pin the mapping exactly.
     ///
-    /// Web Mercator is linear on both axes, so two points pin the mapping
-    /// exactly — which is what lets the app measure a finished map snapshot
-    /// instead of trusting it to have rendered the region it was asked for.
+    /// The axis directions are *measured*, because UIKit's origin is at the top
+    /// left and AppKit's at the bottom left. The rect that comes out is always
+    /// top-left-origin with a positive extent.
     ///
-    /// The axis directions are *measured*, not assumed: image coordinates
-    /// arrive top-left-origin from UIKit and bottom-left-origin from AppKit.
-    /// Whatever comes in, the rect that comes out is top-left-origin with a
-    /// positive extent — the one convention drawing code has to know.
-    ///
-    /// Returns `nil` if the two references are too close together on either
-    /// axis to derive a scale from, or if any input — or the rect they work
-    /// out to — is non-finite (see ``isFinite``).
-    ///
-    /// The result is checked as well as the inputs because finite inputs are
-    /// not sufficient here: the scale is a *ratio*, so an image dimension
-    /// multiplied by a steep enough per-point factor overflows to `±∞` with
-    /// every argument a perfectly ordinary number. Guarding only the way in
-    /// would leave the promise ``isFinite`` makes true by inspection rather
-    /// than by construction.
+    /// Returns `nil` if the references are too close together to derive a scale
+    /// from, or if an input or the result is non-finite: the scale is a ratio,
+    /// so finite inputs can overflow.
     public init?(
         imageWidth: Double,
         imageHeight: Double,
@@ -191,21 +134,15 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
     public var midX: Double { originX + width / 2 }
     public var midY: Double { originY + height / 2 }
 
-    /// The latitude at this rect's vertical center — the reference for
-    /// anything that has to convert between meters and unit space, since
-    /// Mercator's scale factor varies with latitude.
+    /// The latitude to convert between meters and unit space at, since
+    /// Mercator's scale varies with it.
     public var centerLatitude: Double { Mercator.latitude(unitY: midY) }
 
     /// Where a coordinate falls inside this rect, as a fraction of its size:
-    /// `(0, 0)` is the north-west corner, `(1, 1)` the south-east one.
-    /// Values outside `0...1` are simply off-image.
-    ///
-    /// x is measured from the rect's centre the short way round the world, so
-    /// a rect that runs past `x = 1` places a point on the far side of the
-    /// antimeridian right next to it rather than a whole world to its left.
-    /// Nothing changes for a rect that doesn't cross: a point more than half
-    /// the world from the centre is off-image either way, and everything
-    /// nearer is unaffected.
+    /// `(0, 0)` is the north-west corner, `(1, 1)` the south-east one, and
+    /// values outside `0...1` are off-image. x is measured from the center the
+    /// short way round, so a rect that runs past `x = 1` keeps both sides of
+    /// the antimeridian together.
     public func normalizedPoint(latitude: Double, longitude: Double) -> CGPoint {
         let unit = Mercator.unitPoint(latitude: latitude, longitude: longitude)
         let offsetX = Mercator.unitXOffset(from: midX, to: unit.x) + width / 2
@@ -215,19 +152,14 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
         )
     }
 
-    /// Expands a trail's bounding box into the region a basemap should
-    /// actually cover: padded, floored to a sane minimum size, and stretched
-    /// to `aspectRatio`.
+    /// Expands a trail's bounding box into the region a basemap should cover.
     ///
     /// - Parameters:
-    ///   - padding: breathing room on each side, as a fraction of the trail's
-    ///     own size. Doubles as the crop budget — the widget aspect-fills
-    ///     whichever rendered shape is closest to its own, and this is what
-    ///     that fill eats into instead of the trail. Keep it in step with
-    ///     ``TrailBasemapVariant``: the further apart the variants' shapes,
-    ///     the more padding the odd sizes between them need.
-    ///   - minimumSpanMeters: floor on how small an area gets rendered, so a
-    ///     200 m stroll doesn't come out at a zoom that's all driveway and no
+    ///   - padding: room on each side, as a fraction of the trail's own size. A
+    ///     widget aspect-fills the nearest rendered shape, and this is what the
+    ///     fill crops: the further apart the ``TrailBasemapVariant`` shapes,
+    ///     the more of it they need.
+    ///   - minimumSpanMeters: floor on the area, so a short stroll keeps some
     ///     context.
     public func framed(
         toAspectRatio aspectRatio: Double,
@@ -240,8 +172,7 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
 
         var newWidth = max(width, minimumSpan) * growth
         var newHeight = max(height, minimumSpan) * growth
-        // Grow the deficient axis rather than cropping the other one, so the
-        // trail keeps all the padding it was given.
+        // Grow the deficient axis, so the trail keeps all its padding.
         if newWidth / newHeight < aspectRatio {
             newWidth = newHeight * aspectRatio
         } else {
@@ -251,25 +182,20 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
         newHeight = min(newHeight, 1)
 
         return Self(
-            // Longitude wraps, so the west edge is brought back inside the
-            // world and the width is left to run past it — the shape MapKit
-            // reads as a region crossing the antimeridian, rather than one
-            // starting a lap short of it.
+            // Longitude wraps: the west edge is brought back inside the world
+            // and the width runs past it, which MapKit reads as a region
+            // crossing the antimeridian.
             originX: Mercator.wrappedUnitX(midX - newWidth / 2),
-            // Latitude doesn't wrap: a trail near the top or bottom of the
-            // projection gets a shifted window rather than one running off
-            // the edge of the world. `newHeight` is at most 1, so the top is
-            // never below 0, and the `max` keeps a NaN height, which a NaN
-            // padding would give, from building a range that traps.
+            // Latitude doesn't wrap, so the window is shifted. The `max` keeps
+            // a NaN height from building a range that traps.
             originY: (midY - newHeight / 2).clamped(to: 0...max(0, 1 - newHeight)),
             width: newWidth,
             height: newHeight
         )
     }
 
-    /// Whether `other` is the same rect to within `tolerance`, measured
-    /// relative to this rect's own size — the test for whether a trail has
-    /// moved or resized enough to be worth re-rendering its basemap.
+    /// Whether `other` is the same rect to within `tolerance`, relative to this
+    /// rect's own size.
     public func isEquivalent(to other: Self, tolerance: Double = 0.02) -> Bool {
         let slack = max(width, height) * tolerance
         guard slack > 0 else { return self == other }
@@ -280,18 +206,10 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
     }
 }
 
-/// The shapes a basemap gets rendered in.
-///
-/// The Trail widget's families cluster into roughly-square (small, large) and
-/// roughly-2:1 (medium, extra large). The view picks whichever is closer and
-/// aspect-*fills* it, so the leftover mismatch crops into the padding the
-/// renderer leaves around the trail rather than into the trail itself.
-///
-/// ``tall`` is the Trail Stats widget's map panel, which stands upright
-/// beside the figures at about 2:3. It is a shape of its own because neither
-/// of the other two can be cropped to it: a panel that narrow cuts a third
-/// off a square, which is more than the padding, and a trail running east to
-/// west would lose both its ends.
+/// The shapes a basemap gets rendered in. A widget picks the closest and
+/// fills it, so the mismatch crops into the padding and not into the trail.
+/// ``tall`` is the Trail Stats widget's panel, which would cut a third off a
+/// square: more than the padding.
 public enum TrailBasemapVariant: String, Codable, Sendable, CaseIterable {
     case square = "square"
     case tall = "tall"
@@ -305,8 +223,8 @@ public enum TrailBasemapVariant: String, Codable, Sendable, CaseIterable {
         static let wideHeight: CGFloat = 180
     }
 
-    /// Render size in points. Kept modest on purpose — a widget extension has
-    /// a hard memory ceiling and these get decoded inside it.
+    /// Render size in points. Kept small: a widget extension has a hard memory
+    /// ceiling, and these are decoded inside it.
     public var pointSize: CGSize {
         switch self {
         case .square: CGSize(width: PointSize.squareSide, height: PointSize.squareSide)
@@ -317,8 +235,8 @@ public enum TrailBasemapVariant: String, Codable, Sendable, CaseIterable {
 
     public var aspectRatio: Double { pointSize.width / pointSize.height }
 
-    /// The variant closest to `aspectRatio`, compared logarithmically so
-    /// "twice as wide" and "half as wide" count as equally far off.
+    /// The variant closest to `aspectRatio`, compared logarithmically so "twice
+    /// as wide" and "half as wide" are equally far off.
     public static func best(forAspectRatio aspectRatio: Double) -> Self {
         guard aspectRatio.isFinite, aspectRatio > 0 else { return .square }
         return allCases.min { lhs, rhs in
@@ -327,27 +245,22 @@ public enum TrailBasemapVariant: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// Which system appearance an image was rendered for. WidgetKit renders a
-/// single timeline entry in both appearances, so both are shipped and the
-/// view picks per render pass.
+/// WidgetKit renders one timeline entry in both appearances, so both are
+/// shipped.
 public enum TrailBasemapAppearance: String, Codable, Sendable, CaseIterable {
     case dark = "dark"
     case light = "light"
 }
 
-/// One rendered basemap image: what shape it is, and where on Earth it is.
 public struct TrailBasemap: Codable, Sendable, Equatable {
-    /// File name within the App Group's basemap directory — see
-    /// ``SharedStore/basemapImageData(named:)``.
+    /// File name within the App Group's basemap directory.
     public var fileName: String
     public var variant: TrailBasemapVariant
     public var appearance: TrailBasemapAppearance
     public var pixelWidth: Int
     public var pixelHeight: Int
-    /// The area the image actually covers — measured from the finished
-    /// snapshot rather than taken from the region requested of it, because
-    /// the snapshotter may adjust what it renders to fit the pixel size it
-    /// was asked for.
+    /// The area the image covers, measured from the finished snapshot: the
+    /// snapshotter may adjust the region it was asked for.
     public var visibleRect: UnitMercatorRect
 
     public init(
@@ -372,16 +285,13 @@ public struct TrailBasemap: Codable, Sendable, Equatable {
     }
 }
 
-/// Every basemap currently on disk, and what it was rendered for.
-///
-/// Stored beside the trail snapshot rather than inside it, on purpose: the
-/// snapshot is rewritten whenever a live fix lands (as often as every 45
-/// seconds), whereas this changes only when the selected trail's geometry does.
+/// Every basemap currently on disk. Beside the trail snapshot rather than
+/// inside it, because the snapshot is rewritten for a live fix and this only
+/// when the trail's geometry changes.
 public struct TrailBasemapSet: Codable, Sendable, Equatable {
     public var hikeID: UUID
-    /// The trail's own bounding box at render time — the staleness key. Once
-    /// the current trail's box no longer matches, these images are framing
-    /// the wrong piece of the world and get re-rendered.
+    /// The trail's own bounding box at render time: once the current one no
+    /// longer matches, the images are rendered again.
     public var coverage: UnitMercatorRect
     public var images: [TrailBasemap]
     public var generatedAt: Date
@@ -393,10 +303,8 @@ public struct TrailBasemapSet: Codable, Sendable, Equatable {
         self.generatedAt = generatedAt
     }
 
-    /// The best image for a view of `aspectRatio` in `appearance`, falling
-    /// back first across appearance (a light map under a dark widget still
-    /// beats no map) and then across variant, so a half-rendered set still
-    /// draws something sensible.
+    /// The best image for a view of `aspectRatio` in `appearance`, falling back
+    /// across appearance first and then across variant.
     public func image(forAspectRatio aspectRatio: Double, appearance: TrailBasemapAppearance) -> TrailBasemap? {
         let variant = TrailBasemapVariant.best(forAspectRatio: aspectRatio)
         return images.first { $0.variant == variant && $0.appearance == appearance }
