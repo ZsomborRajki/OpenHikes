@@ -280,8 +280,10 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// Without a rewrite that is what the record has and never what arrived, or
     /// the row would promise fewer photographs than the hike opens with.
     ///
-    /// The rewrite comes before the published record exists, never after: until
-    /// then only a reviewer can reach the submission.
+    /// The rewrite comes before the published record is saved, because until
+    /// there is one only a reviewer can reach the submission. A save whose
+    /// answer was lost may have left one, and the next publish corrects its
+    /// count.
     func publishedPhotoCount(
         of subject: Subject,
         rewritingWith keepOnly: ([CommunityKeptPhoto], URL) async throws -> Void
