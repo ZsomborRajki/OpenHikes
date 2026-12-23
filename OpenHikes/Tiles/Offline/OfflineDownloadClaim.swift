@@ -2,27 +2,17 @@
 //  OfflineDownloadClaim.swift
 //  OpenHikes
 //
-//  Recording which hike owns the tiles a bulk download just wrote, and
-//  committing that record before anything reports the map as saved.
+//  Recording which hike owns the tiles a download wrote, before anything
+//  reports the map as saved.
 //
-//  A downloaded map is two things in two places: bytes in Application
-//  Support, and a record in the hike's ``HikeLocalState`` sidecar saying whose
-//  they are. The bytes go first — there is nothing to claim until they are on
-//  disk — so the window between them is the dangerous one. A durable tile no
-//  hike claims is cache residue `TileCache.trimCache(claimedBy:limit:)` may
-//  evict, so a run whose tiles landed and whose record did not has spent a
-//  hiker's connection, battery, time and storage on a map no hike owns, which
-//  a later launch can quietly remove.
+//  The bytes land first, because there is nothing to claim until they are on
+//  disk. Until the claim is saved they are tiles no hike claims, which
+//  `TileCache.trimCache(claimedBy:limit:)` may delete at any launch: a map the
+//  hiker paid for and would lose.
 //
-//  Which is why the claim is not a screen's job. It used to be:
-//  `HikeDetailView` merged ``OfflineTileDownloader/completedRecord`` from an
-//  `onChange`, so walking back to the list mid-download removed the only
-//  observer that would ever have claimed the run — while the download itself
-//  carried on writing tiles, because dismissing that view cancels nothing —
-//  and the merge it did perform was left for whichever autosave happened to
-//  pick it up. A download now claims its own coverage through here, from the
-//  run's own task, and the phase the UI reads is published only once the
-//  store has accepted it.
+//  So the claim is made by the run's own task, never by a screen, which the run
+//  outlives. And the phase the UI reads is published only once the store has
+//  accepted it.
 //
 
 import Foundation
@@ -36,33 +26,25 @@ nonisolated enum OfflineDownloadClaim {
         category: "OfflineDownload"
     )
 
-    /// Why coverage that really reached disk could not be claimed. Both mean
-    /// the same thing on disk — tiles nothing points at — and the same thing
-    /// on screen: not "Saved for offline use."
+    /// Why coverage that reached disk could not be claimed.
     enum Failure: Equatable, Error, Sendable {
-        /// The hike left the store while its tiles were being fetched. Its
-        /// sidecar went with it, and a passthrough write to a detached
-        /// ``Hike`` is a no-op rather than an error, so this is checked here
-        /// rather than discovered by a manifest that stayed empty.
+        /// The hike left the store while its tiles were fetched. Checked,
+        /// because writing a manifest through a detached ``Hike`` does nothing
+        /// and reports nothing.
         case hikeIsGone
-        /// The store refused the commit, or would not say what the hike's
-        /// sidecar already holds. The merge is undone with the former and
-        /// never attempted on the latter, so the manifest still describes what
-        /// the store really holds either way.
+        /// The store refused the commit, or could not read what the hike's
+        /// sidecar already holds. The manifest is as it was either way.
         case notSaved
     }
 
     /// Merges `record` into the hike's manifest and commits it.
     ///
-    /// Restoring the manifest keeps a refusal honest: a merge left pending in
-    /// the context is a claim the hiker was told they don't have, waiting for
-    /// whichever autosave lands next to make it true without a word. Restore
-    /// only this operation's changes: the shared context also holds unrelated
-    /// edits, and rolling it back would discard those and detach any newly
-    /// inserted sidecars their hikes still remember.
+    /// A refusal puts the manifest back, or whichever autosave comes next would
+    /// make true a claim the hiker was told they don't have. Only this change
+    /// is undone: rolling the shared context back would discard every other
+    /// pending edit.
     ///
-    /// - Parameter save: The seam the commit goes through, so a suite can
-    ///   refuse one, the way ``HikeDeletion`` and ``HikeImport`` take theirs.
+    /// - Parameter save: The commit, which a suite can refuse.
     @MainActor
     static func commit(
         _ record: OfflineDownloadRecord,
@@ -70,16 +52,9 @@ nonisolated enum OfflineDownloadClaim {
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) throws(Failure) {
         guard hike.isAttached, let context = hike.modelContext else { throw .hikeIsGone }
-        // Resolved through the throwing spelling before a single passthrough is
-        // touched, which is the same order ``OfflineStorageActions`` clears
-        // manifests in and for the same reason. ``Hike/offlineDownloads`` reads
-        // through ``Hike/localState``, which turns a failed sidecar fetch into
-        // "this device has stored nothing", and writing through that answer
-        // materialises a *second* sidecar row holding only this record. The
-        // real one is then unreachable behind a `fetchLimit` of one, and every
-        // download it still claims is cache residue the launch trim may evict.
-        // Resolving here also warms the cache the merge reads, so the two
-        // cannot disagree a line apart.
+        // Read before anything is written, because the merge drops its write
+        // without an error when the sidecar cannot be read
+        // (``Hike/resolveLocalState()``).
         let previousState: HikeLocalState?
         do {
             previousState = try hike.resolveLocalState()

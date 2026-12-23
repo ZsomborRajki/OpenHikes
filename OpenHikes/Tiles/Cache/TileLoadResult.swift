@@ -2,10 +2,9 @@
 //  TileLoadResult.swift
 //  OpenHikes
 //
-//  Preserves the difference between a failed tile request and one suppressed
-//  by network policy as the load crosses from the cache to the renderer, and
-//  the difference between a current tile and saved coverage drawn ahead of
-//  its refresh.
+//  What a tile load came to. Tells a request that failed from one the network
+//  policy refused, and a current tile from saved coverage drawn ahead of its
+//  refresh.
 //
 
 import Foundation
@@ -14,20 +13,14 @@ import Foundation
 nonisolated enum TileLoadDisposition: Sendable {
     case failed
     case loaded
-    /// Saved coverage past its age, in the memory tier and drawn as it is,
-    /// with its refresh still to be asked for. Only the map's read outside
-    /// the load gate answers this; see
-    /// ``TileCache/loadStoredTileResult(forKey:)``.
+    /// Saved coverage past its age, drawn as it is, with its refresh still to
+    /// be asked for. Only ``TileCache/loadStoredTileResult(forKey:)`` answers
+    /// this.
     case stale
     case suppressed
 }
 
-/// The image returned by a tile load, plus the distinction the renderer needs
-/// between a request that failed and one network policy never allowed.
-///
-/// Conformance is declared below rather than here, because which form is
-/// honest depends on the platform — `UIImage` is declared `NS_SWIFT_SENDABLE`
-/// and `NSImage` is not.
+/// The image a tile load returned, if any, and why there is none.
 nonisolated enum TileLoadResult {
     case failed
     case loaded(TileImage)
@@ -53,17 +46,16 @@ nonisolated enum TileLoadResult {
 }
 
 #if canImport(UIKit)
-// Checked: the compiler reads the associated value rather than taking an
-// `@unchecked` at its word.
+// Checked, because `UIImage` is declared `NS_SWIFT_SENDABLE`.
 extension TileLoadResult: Sendable {}
 #elseif canImport(AppKit)
-// Unchecked on the argument the case has always rested on: the tile is decoded
-// before it is wrapped and never written to again. Nothing builds this today.
+// `NSImage` is not, so unchecked: the tile is never written to once decoded.
+// Nothing builds this today.
 extension TileLoadResult: @unchecked Sendable {}
 #endif
 
 nonisolated extension TileCache {
-    /// Loads a tile for display while hiding the renderer-only policy result.
+    /// Loads a tile for display, for a caller that needs only the image.
     @concurrent
     @discardableResult func loadTile(forKey key: String, url: URL) async -> TileImage? {
         await loadTileResult(forKey: key, url: url).image

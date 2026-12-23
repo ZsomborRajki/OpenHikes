@@ -3,13 +3,9 @@
 //  OpenHikes
 //
 //  Draws a tile source's credits with each credited party linked to its
-//  licence.
-//
-//  Built from one `AttributedString` rather than an `HStack` of `Link`s so the
-//  credits wrap like the sentence they are. Stadia's three parties do not fit
-//  one line at larger Dynamic Type sizes, and a row of links would either
-//  clip them or push them off-screen — which is the one thing every provider
-//  here forbids outright.
+//  license. One `AttributedString` rather than a row of `Link`s, which at
+//  larger text sizes would clip a credit that no provider here allows to be
+//  cut.
 //
 
 import SwiftUI
@@ -21,17 +17,12 @@ struct TileAttributionView: View {
 
     var body: some View {
         Text(attributedCredits)
-            // The links inherit this; without it they render in the notes'
-            // secondary grey and read as plain text.
+            // The links inherit this; without it they read as plain text.
             .tint(.accentColor)
             .fixedSize(horizontal: false, vertical: true)
-            // One element rather than a node per link. Each inline link is
-            // its own run of caption text — 16pt tall — and Switch Control and
-            // Voice Control aim at nodes, so a link node is a target nobody
-            // can hit; the audit says so. Combined, the line is one target of
-            // at least the minimum size, and each licence stays reachable as
-            // a named action. Centred along the foot of *Map Modes*, where
-            // Maps puts its own credits.
+            // One element rather than a node per link: a 16pt-tall link is a
+            // target Switch Control and Voice Control users cannot hit, and the
+            // audit says so. Each license stays reachable as a named action.
             .frame(maxWidth: .infinity, minHeight: AccessibilityMetrics.minimumTapTarget)
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
@@ -47,8 +38,7 @@ struct TileAttributionView: View {
     }
 
     /// The credits as one run of text, with each party's title carrying its
-    /// licence link. Tapping one hands the URL to the environment's
-    /// `openURL`, which sends an `https` link to the user's browser.
+    /// license link.
     private var attributedCredits: AttributedString {
         var result = AttributedString()
         for (index, credit) in attribution.credits.enumerated() {
@@ -60,9 +50,8 @@ struct TileAttributionView: View {
             var title = AttributedString(credit.title)
             if let url = credit.url {
                 title.link = url
-                // Underlined as well as tinted: colour alone is not an
-                // affordance for a user who cannot distinguish it, and these
-                // links are a term of use rather than a nicety.
+                // Underlined as well as tinted, for anyone who cannot tell the
+                // color.
                 title.underlineStyle = .single
             }
             result += title
