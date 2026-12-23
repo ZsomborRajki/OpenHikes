@@ -28,50 +28,6 @@ struct LibraryHistoryTests {
         calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? .distantPast
     }
 
-    private static func hike(
-        on date: Date,
-        meters: Double = 8000,
-        id: UUID = UUID(),
-        clock: Bool = true,
-        clockLasting: TimeInterval = 3 * 3600,
-        community: Bool = false
-    ) -> LibraryHikeFacts {
-        LibraryHikeFacts(
-            hikeID: id,
-            title: "Walk",
-            distanceMeters: meters,
-            climbMeters: 100,
-            highestMeters: 1000,
-            movingSeconds: clock ? 3600 : nil,
-            clock: clock ? DateInterval(start: date, duration: clockLasting) : nil,
-            isFromCommunity: community
-        )
-    }
-
-    private static func walk(
-        of hikeID: UUID,
-        on date: Date,
-        covered: Double = 2000,
-        fraction: Double = 0.5,
-        lasting: TimeInterval = 1800,
-        recordingsOwn: Bool = false,
-        id: UUID? = UUID()
-    ) -> LibraryWalkFacts {
-        LibraryWalkFacts(
-            hikeID: hikeID,
-            startedAt: date,
-            endedAt: date.addingTimeInterval(lasting),
-            coveredMeters: covered,
-            walkedMeters: covered,
-            activeSeconds: lasting,
-            climbMeters: 0,
-            isRecordingsOwn: recordingsOwn,
-            trailHasChanged: false,
-            walkID: id,
-            coveredFraction: fraction
-        )
-    }
-
     private static func history(
         hikes: [LibraryHikeFacts],
         walks: [LibraryWalkFacts] = [],
@@ -86,9 +42,9 @@ struct LibraryHistoryTests {
 
     @Test("a recording and a walk along a saved trail are a row each, newest first")
     func aHikeAndAWalkAreARowEach() {
-        let trail = Self.hike(on: Self.date(2026, 3), clock: false)
-        let recording = Self.hike(on: Self.date(2026, 5))
-        let followed = Self.walk(of: trail.hikeID, on: Self.date(2026, 8), covered: 2680, fraction: 0.67)
+        let trail = LibraryHikeFacts.hike(on: nil)
+        let recording = LibraryHikeFacts.hike(on: Self.date(2026, 5))
+        let followed = LibraryWalkFacts.walk(of: trail.hikeID, on: Self.date(2026, 8), covered: 2680, fraction: 0.67)
         let history = Self.history(hikes: [trail, recording], walks: [followed])
 
         let entries = Self.entries(of: history)
@@ -102,15 +58,15 @@ struct LibraryHistoryTests {
 
     @Test("a trail nobody has walked is not an activity")
     func anUnwalkedTrailIsNotListed() {
-        let drawn = Self.hike(on: Self.date(2026, 3), clock: false)
-        let saved = Self.hike(on: Self.date(2026, 4), community: true)
+        let drawn = LibraryHikeFacts.hike(on: nil)
+        let saved = LibraryHikeFacts.hike(on: Self.date(2026, 4), community: true)
         #expect(Self.history(hikes: [drawn, saved]).isEmpty)
     }
 
     @Test("the walk a recording wrote of itself is not a second row")
     func aRecordingsOwnWalkIsNotListed() {
-        let recording = Self.hike(on: Self.date(2026, 5))
-        let own = Self.walk(of: recording.hikeID, on: Self.date(2026, 5), recordingsOwn: true)
+        let recording = LibraryHikeFacts.hike(on: Self.date(2026, 5))
+        let own = LibraryWalkFacts.walk(of: recording.hikeID, on: Self.date(2026, 5), recordingsOwn: true)
         let entries = Self.entries(of: Self.history(hikes: [recording], walks: [own]))
         #expect(entries.count == 1)
         #expect(entries.first?.walk == nil)
@@ -120,9 +76,9 @@ struct LibraryHistoryTests {
     /// the recording that began with what it covered, over the same hours.
     @Test("a walk wholly inside the clock of a hike over it is that afternoon's second copy")
     func aWalkInsideAClockIsNotListed() {
-        let trail = Self.hike(on: Self.date(2026, 3), clock: false)
-        let recording = Self.hike(on: Self.date(2026, 6), clockLasting: 4 * 3600)
-        let inside = Self.walk(of: trail.hikeID, on: Self.date(2026, 6).addingTimeInterval(600))
+        let trail = LibraryHikeFacts.hike(on: nil)
+        let recording = LibraryHikeFacts.hike(on: Self.date(2026, 6), lasting: 4 * 3600)
+        let inside = LibraryWalkFacts.walk(of: trail.hikeID, on: Self.date(2026, 6).addingTimeInterval(600))
         let entries = Self.entries(of: Self.history(hikes: [trail, recording], walks: [inside]))
         #expect(entries.map(\.hikeID) == [recording.hikeID])
     }
@@ -131,10 +87,10 @@ struct LibraryHistoryTests {
     /// summary the row opens does.
     @Test("a walk a clock overlapped in part keeps its own figures")
     func aPartlyOverlappedWalkKeepsItsFigures() throws {
-        let trail = Self.hike(on: Self.date(2026, 3), clock: false)
+        let trail = LibraryHikeFacts.hike(on: nil)
         let start = Self.date(2026, 6)
-        let recording = Self.hike(on: start.addingTimeInterval(1800), clockLasting: 3600)
-        let walk = Self.walk(of: trail.hikeID, on: start, covered: 4000, lasting: 3600)
+        let recording = LibraryHikeFacts.hike(on: start.addingTimeInterval(1800), lasting: 3600)
+        let walk = LibraryWalkFacts.walk(of: trail.hikeID, on: start, covered: 4000, lasting: 3600)
         let hikes = [trail, recording]
 
         let entry = try #require(Self.entries(of: Self.history(hikes: hikes, walks: [walk])).first { $0.walk != nil })
@@ -149,27 +105,27 @@ struct LibraryHistoryTests {
 
     @Test("an activity that begins after now has not been made yet")
     func aFutureActivityIsNotListed() {
-        let made = Self.hike(on: Self.date(2026, 5))
-        let planned = Self.hike(on: Self.date(2027, 2))
+        let made = LibraryHikeFacts.hike(on: Self.date(2026, 5))
+        let planned = LibraryHikeFacts.hike(on: Self.date(2027, 2))
         let entries = Self.entries(of: Self.history(hikes: [made, planned]))
         #expect(entries.map(\.hikeID) == [made.hikeID])
     }
 
     @Test("a walk that names no row is left out, since nothing could open it")
     func aWalkWithNoRowIsNotListed() {
-        let trail = Self.hike(on: Self.date(2026, 3), clock: false)
-        let unnamed = Self.walk(of: trail.hikeID, on: Self.date(2026, 8), id: nil)
+        let trail = LibraryHikeFacts.hike(on: nil)
+        let unnamed = LibraryWalkFacts.walk(of: trail.hikeID, on: Self.date(2026, 8), id: nil)
         #expect(Self.history(hikes: [trail], walks: [unnamed]).isEmpty)
     }
 
     @Test("the list is as long as Totals says the hiker has activities")
     func theListIsAsLongAsTotalsCounts() {
-        let trail = Self.hike(on: Self.date(2025, 9), clock: false)
-        let hikes = [trail, Self.hike(on: Self.date(2025, 11)), Self.hike(on: Self.date(2026, 5))]
-        let walks = [
-            Self.walk(of: trail.hikeID, on: Self.date(2026, 2)),
-            Self.walk(of: trail.hikeID, on: Self.date(2026, 7)),
-            Self.walk(of: hikes[1].hikeID, on: Self.date(2025, 11), recordingsOwn: true),
+        let trail = LibraryHikeFacts.hike(on: nil)
+        let hikes = [trail, .hike(on: Self.date(2025, 11)), .hike(on: Self.date(2026, 5))]
+        let walks: [LibraryWalkFacts] = [
+            .walk(of: trail.hikeID, on: Self.date(2026, 2)),
+            .walk(of: trail.hikeID, on: Self.date(2026, 7)),
+            .walk(of: hikes[1].hikeID, on: Self.date(2025, 11), recordingsOwn: true),
         ]
         let history = Self.history(hikes: hikes, walks: walks)
         let totals = LibraryTotals(hikes: hikes, walks: walks, asOf: Self.endOf2026, calendar: Self.calendar)
@@ -179,11 +135,11 @@ struct LibraryHistoryTests {
 
     @Test("a month is a section, newest first, and a month nothing was walked in has none")
     func monthsAreSections() {
-        let trail = Self.hike(on: Self.date(2026, 1), clock: false)
-        let hikes = [trail, Self.hike(on: Self.date(2026, 5, 3)), Self.hike(on: Self.date(2025, 12, 31))]
-        let walks = [
-            Self.walk(of: trail.hikeID, on: Self.date(2026, 5, 20)),
-            Self.walk(of: trail.hikeID, on: Self.date(2026, 5, 1)),
+        let trail = LibraryHikeFacts.hike(on: nil)
+        let hikes = [trail, .hike(on: Self.date(2026, 5, 3)), .hike(on: Self.date(2025, 12, 31))]
+        let walks: [LibraryWalkFacts] = [
+            .walk(of: trail.hikeID, on: Self.date(2026, 5, 20)),
+            .walk(of: trail.hikeID, on: Self.date(2026, 5, 1)),
         ]
         let history = Self.history(hikes: hikes, walks: walks)
 
@@ -197,7 +153,7 @@ struct LibraryHistoryTests {
 
     @Test("a month is named with its year, in the hiker's own calendar")
     func aMonthIsNamedWithItsYear() throws {
-        let history = Self.history(hikes: [Self.hike(on: Self.date(2026, 5, 31))])
+        let history = Self.history(hikes: [.hike(on: Self.date(2026, 5, 31))])
         let month = try #require(history.months.first)
         #expect(history.name(of: month, locale: Locale(identifier: "en_US")) == "May 2026")
         #expect(history.name(of: month, locale: Locale(identifier: "de_DE")) == "Mai 2026")
@@ -214,9 +170,9 @@ struct LibraryHistoryTests {
     /// the walk from that moment.
     @Test("a walk whose trail the library does not hold is listed as Totals counts it, and says it has no trail")
     func aWalkWithoutItsTrailIsListed() throws {
-        let trail = Self.hike(on: Self.date(2026, 1), clock: false)
-        let held = Self.walk(of: trail.hikeID, on: Self.date(2026, 5))
-        let early = Self.walk(of: UUID(), on: Self.date(2026, 8), covered: 2680, fraction: 0.67)
+        let trail = LibraryHikeFacts.hike(on: nil)
+        let held = LibraryWalkFacts.walk(of: trail.hikeID, on: Self.date(2026, 5))
+        let early = LibraryWalkFacts.walk(of: UUID(), on: Self.date(2026, 8), covered: 2680, fraction: 0.67)
         let history = Self.history(hikes: [trail], walks: [held, early])
         let totals = LibraryTotals(hikes: [trail], walks: [held, early], asOf: Self.endOf2026, calendar: Self.calendar)
 
@@ -232,12 +188,12 @@ struct LibraryHistoryTests {
 
     @Test("a row whose hike has gone since the read is not drawn, and neither is a month it leaves empty")
     func onlyWhatCanBeDrawnIsDrawn() {
-        let trail = Self.hike(on: Self.date(2026, 1), clock: false)
-        let recording = Self.hike(on: Self.date(2026, 3))
+        let trail = LibraryHikeFacts.hike(on: nil)
+        let recording = LibraryHikeFacts.hike(on: Self.date(2026, 3))
         let hikes = [trail, recording]
-        let walks = [
-            Self.walk(of: trail.hikeID, on: Self.date(2026, 5)),
-            Self.walk(of: UUID(), on: Self.date(2026, 8)),
+        let walks: [LibraryWalkFacts] = [
+            .walk(of: trail.hikeID, on: Self.date(2026, 5)),
+            .walk(of: UUID(), on: Self.date(2026, 8)),
         ]
         let history = Self.history(hikes: hikes, walks: walks)
 

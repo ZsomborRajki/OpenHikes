@@ -119,11 +119,9 @@ struct TotalsDistanceReadoutTests {
     func chineseYearUnderAFinger() throws {
         let chinese = Calendar.fixed(.chinese)
         let now = try Calendar.fixed(.gregorian).day(2026, 11, 28)
-        let totals = try LibraryTotals(
-            hikes: [
-                .hike(on: now, meters: 3000),
-                .hike(on: #require(chinese.date(byAdding: .year, value: -1, to: now)), meters: 2000),
-            ],
+        let yearAgo = try #require(chinese.date(byAdding: .year, value: -1, to: now))
+        let totals = LibraryTotals(
+            hikes: [.hike(on: now, meters: 3000), .hike(on: yearAgo, meters: 2000)],
             walks: [],
             asOf: now,
             calendar: chinese
