@@ -4,8 +4,7 @@
 //
 //  What a section to check and its answers are called, on *Edit Route*
 //  (``RouteChecksCard``) and on the hike's own screen
-//  (``HikeRouteCheckNotice``). Apart from the views, so that a suite can read
-//  the words.
+//  (``HikeRouteCheckNotice``).
 //
 
 import Foundation

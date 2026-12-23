@@ -50,7 +50,6 @@ nonisolated enum CommunityImport {
     /// - Parameter alreadyImported: Handed in because nothing makes a
     ///   `ModelContext` throw on demand, and without it no test could reach the
     ///   refusal below.
-    /// - Parameter save: The commit, as in ``HikeImport``.
     @MainActor
     static func importHike(
         _ detail: CommunityHikeDetail,

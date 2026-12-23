@@ -2,8 +2,7 @@
 //  OfflineCountries+Listing.swift
 //  OpenHikes
 //
-//  What *Offline Maps* and the hike screen read off ``OfflineCountries``,
-//  worked out here rather than in the views so that a suite can hold it. The
+//  What *Offline Maps* and the hike screen read off ``OfflineCountries``. The
 //  order the list is in is ``OfflineCountryDirectory``'s, and the areas a line
 //  crosses are `OfflineCountries+Coverage.swift`'s.
 //

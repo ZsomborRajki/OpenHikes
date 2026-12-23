@@ -2,8 +2,7 @@
 //  HikeActivityPresentation.swift
 //  OpenWidget
 //
-//  What a Live Activity says: which figures lead, and the words. A value, so
-//  that a suite can read it without rendering an `ActivityConfiguration`.
+//  What a Live Activity says: which figures lead, and the words.
 //
 //  The payload and the number formats are `OpenHikesShared`'s. The words are
 //  here because this target's build is the one that extracts them into the

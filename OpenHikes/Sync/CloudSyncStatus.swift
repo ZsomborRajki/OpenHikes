@@ -3,8 +3,7 @@
 //  OpenHikes
 //
 //  What the settings screen says about sync, and the only place that decides
-//  how. Apart from ``CloudSyncCoordinator``, so that a suite can drive it
-//  without a container.
+//  how.
 //
 
 import CloudKit

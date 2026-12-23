@@ -73,9 +73,9 @@ final class SelectedLineStoreWatch {
     /// however many arrived.
     private var checksAgain = false
 
-    /// The check in flight, if any, and how many have landed. Readable so a suite
-    /// can wait on the effect.
+    /// The check in flight, if any.
     private(set) var check: Task<Void, Never>?
+    /// How many checks have landed. For the suites.
     private(set) var completedChecks = 0
     /// How many remote changes got past the posting thread's filter. A seam: the
     /// check behind it drops the same ones, so a filter that let every store

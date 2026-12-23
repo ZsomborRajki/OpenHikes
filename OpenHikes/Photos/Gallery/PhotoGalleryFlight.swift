@@ -5,10 +5,6 @@
 //  The arithmetic of a photograph flying between its tile and the full screen
 //  — see ``PhotoGalleryStageController``, which moves the views.
 //
-//  Apart from the views so a suite can ask it the questions a gesture cannot
-//  be made to ask: where a picture of these proportions comes to rest, how far
-//  a drag has taken it, and whether letting go there sends it home.
-//
 
 import CoreGraphics
 

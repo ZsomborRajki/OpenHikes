@@ -60,7 +60,6 @@ nonisolated enum CommunityPublisher {
     ///
     /// - Parameter authorName: What to publish it under, in the hiker's own
     ///   words.
-    /// - Parameter save: The commit seam, so that a suite can refuse it.
     /// - Parameter excludingPhotos: The photographs the hiker struck off, by
     ///   id.
     /// - Parameter line: `hike`'s line, as the form read it. `nil` decodes the

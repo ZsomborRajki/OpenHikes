@@ -80,9 +80,8 @@ nonisolated enum WatchWalkImport {
 
     /// Saves a walk from the watch, or says why it did not.
     ///
-    /// - Parameter save: the commit, a seam so a suite can refuse it.
     /// - Parameter ledger: the reads that decide whether this walk is already
-    ///   here, a seam for the same reason.
+    ///   here.
     /// - Parameter owingHealth: whether the walk is to be written to Health, so
     ///   its line is filed as owed in the save that keeps it.
     @concurrent

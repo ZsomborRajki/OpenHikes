@@ -51,7 +51,7 @@ final class ShownLine {
     /// The read whose line has landed, by its own landing or by
     /// ``land(_:from:)``, so it lands once.
     @ObservationIgnored private var landedRead: SelectedLine.Read?
-    /// Readable so a suite can wait on the effect.
+    /// For the suites.
     @ObservationIgnored private(set) var landing: Task<Void, Never>?
     @ObservationIgnored private weak var hike: Hike?
     @ObservationIgnored private var selection: SelectedLine?

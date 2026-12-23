@@ -4,7 +4,7 @@
 //
 //  What an intent hands back, and the sentence Siri says out of it. `Sendable`
 //  values, because the answer goes to a system process that cannot hold a
-//  SwiftData row, and a suite can read the wording off them.
+//  SwiftData row.
 //
 
 import Foundation

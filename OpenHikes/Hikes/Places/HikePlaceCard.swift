@@ -3,8 +3,7 @@
 //  OpenHikes
 //
 //  What a saved hike's place screen says about one place, worked out from the
-//  hike as it is now. A value apart from ``HikePlaceView``, so that a unit test
-//  can check it.
+//  hike as it is now.
 //
 
 import CoreLocation

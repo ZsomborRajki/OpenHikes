@@ -66,8 +66,7 @@ nonisolated enum CommunityReportReason: String, CaseIterable, Identifiable, Send
     }
 }
 
-/// One hiker's report of one published hike, and the mail it composes. A value,
-/// so that a suite can assert what a reviewer receives.
+/// One hiker's report of one published hike, and the mail it composes.
 nonisolated struct CommunityReport: Equatable, Sendable {
     /// Where reports go: the address the privacy policy publishes, so that
     /// there is one inbox to keep the 24 hours in.

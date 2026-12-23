@@ -104,8 +104,7 @@ final class TrailPointFinder {
     /// that all go through one ``OverpassConversation`` and its rate-limit
     /// gate.
     @ObservationIgnored let source: (any TrailPointSourcing)?
-    /// The search in flight. Readable so that a suite can wait for a dropped
-    /// search to end before saying it added nothing.
+    /// The search in flight.
     @ObservationIgnored private(set) var task: Task<Void, Never>?
     @ObservationIgnored private var deliver: (([TrailPlace]) -> Void)?
 

@@ -16,8 +16,6 @@
 //    ``CommunityRouteOutline/decoded(_:)``, and the hiker reads it as
 //    ``CommunityFailure/noLongerAvailable``.
 //
-//  Apart from the transport so that a suite can hand it bytes.
-//
 
 import Algorithms
 import CoreLocation

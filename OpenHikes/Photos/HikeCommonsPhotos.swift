@@ -80,7 +80,7 @@ final class HikeCommonsPhotos {
     /// Whether a question is out, which the photo section's heading shows.
     private(set) var isSearching = false
 
-    /// The question out, if any. Readable so a suite can wait on it.
+    /// The question out, if any.
     @ObservationIgnored private(set) var task: Task<Void, Never>?
     /// Withdraws the question the moment the hiker's switch reads off. Here
     /// rather than in the photo section, which a pushed screen can cover while

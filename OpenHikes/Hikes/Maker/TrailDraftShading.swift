@@ -42,8 +42,7 @@ final class TrailDraftShading {
     /// The line's stretches in each coloring that has some, in route order.
     @ObservationIgnored private var stretches: [RouteColoring: [RouteShading.Stretch]] = [:]
 
-    /// The measurement in flight, if any. Readable so that a suite can wait on
-    /// it.
+    /// The measurement in flight, if any.
     @ObservationIgnored private(set) var measurement: Task<Void, Never>?
 
     @ObservationIgnored private let draft: TrailDraft
