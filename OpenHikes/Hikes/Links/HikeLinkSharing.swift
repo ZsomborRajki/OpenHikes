@@ -14,9 +14,10 @@
 //    before it could be seen, whichever device sent it.
 //
 //  A stop that has to keep a name says so (``HikeLinkFailure/stillSaving``),
-//  and the launch sweep finishes it once its time is up. The sweep deletes no
-//  other record: an unconfirmed link may have been handed out, here or on
-//  another device, and only its confirmation be missing.
+//  and the launch sweep finishes it once its time is up. Any other unconfirmed
+//  link of a hike still here may have been handed out, on this device or
+//  another, with only its confirmation missing, so the sweep never deletes one
+//  whose record is there.
 //
 //  A hike's shares and stops run one after another, wherever they were asked
 //  from. Leaving a hike's screen leaves its save running, and a stop asked for
@@ -151,10 +152,11 @@ final class HikeLinkSharing {
         }
         landed.insert(linkID)
         // Read again rather than through `row`: the hike may have been deleted,
-        // or the row let go elsewhere, while the record saved. A record with
-        // nothing left to show is taken back.
+        // or the row let go or stopped elsewhere, while the record saved. A
+        // record with nothing left to show is taken back.
         guard hike.isAttached,
-              let confirmed = try rows(of: hikeID, in: context).first(where: { $0.linkID == linkID })
+              let confirmed = try rows(of: hikeID, in: context).first(where: { $0.linkID == linkID }),
+              !confirmed.digest.isEmpty
         else {
             let withdrawal = await publisher.withdraw([linkID])
             forget(withdrawal.gone, of: hikeID, in: context)
@@ -179,7 +181,11 @@ final class HikeLinkSharing {
     func stop(_ hike: Hike) async -> HikeLinkFailure? {
         let hikeID = hike.id
         return await inTurn(for: hikeID, .stopping) { [self] in
-            guard let context = hike.modelContext else { return .unavailable }
+            guard let context = hike.modelContext,
+                  let links = try? rows(of: hikeID, in: context) else { return .unavailable }
+            // Before the delete, so that the sweep also finishes one that fails.
+            for link in links where !link.isConfirmed { link.digest = "" }
+            try? save(context)
             return await withdrawAll(of: hikeID, in: context)
         }
     }
@@ -210,31 +216,49 @@ final class HikeLinkSharing {
     }
 
     /// Once a launch: stops the links of every hike deleted here that has some
-    /// by now, and settles every unconfirmed link whose save is over.
+    /// by now, and settles every other link that is unconfirmed or stopped and
+    /// whose save is over.
     func sweep(in context: ModelContext) async {
         let deleted = Set(((try? context.fetch(FetchDescriptor<DeletedHikeLinks>())) ?? []).map(\.hikeID))
         for hikeID in deleted {
             await stopLinks(ofDeletedHike: hikeID, in: context)
         }
-        let unconfirmed = (try? context.fetch(FetchDescriptor(predicate: #Predicate<HikeShareLink> { link in
-            !link.isConfirmed
-        }))) ?? []
-        for hikeID in Set(unconfirmed.map(\.hikeID)).subtracting(deleted) {
-            await inTurn(for: hikeID, .stopping) { [self] in
-                await settleUnconfirmed(of: hikeID, in: context)
-            }
+        let open = ((try? context.fetch(FetchDescriptor<HikeShareLink>())) ?? [])
+            .filter { (!$0.isConfirmed || $0.digest.isEmpty) && !deleted.contains($0.hikeID) }
+        let seen = sightings(of: open.map(\.linkID), in: context)
+        let settled = open.filter { isSettled($0, seen: seen) }.map { (linkID: $0.linkID, hikeID: $0.hikeID) }
+        for link in settled {
+            await settle(link.linkID, of: link.hikeID, in: context)
         }
         forgetStraySightings(in: context)
     }
 
+    /// Lets go of a link with no record, deletes one that was stopped, and
+    /// confirms any other. One the server cannot answer for waits for the next
+    /// launch. Only the delete takes a turn: *Share* is off while one runs.
+    private func settle(_ linkID: String, of hikeID: UUID, in context: ModelContext) async {
+        guard let isLive = try? await publisher.exists(linkID) else { return }
+        guard isLive else {
+            forget([linkID], of: hikeID, in: context)
+            return
+        }
+        // Read again after the wait, in which a stop can have come.
+        guard let link = try? rows(of: hikeID, in: context).first(where: { $0.linkID == linkID }) else { return }
+        guard link.digest.isEmpty else {
+            link.isConfirmed = true
+            try? save(context)
+            return
+        }
+        await inTurn(for: hikeID, .stopping) { [self] in
+            let withdrawal = await publisher.withdraw([linkID])
+            forget(withdrawal.gone, of: hikeID, in: context)
+        }
+    }
+
     /// Deletes every record `hikeID` names, then the names that can go.
     private func withdrawAll(of hikeID: UUID, in context: ModelContext) async -> HikeLinkFailure? {
-        guard let links = try? rows(of: hikeID, in: context) else { return .unavailable }
-        guard !links.isEmpty else { return nil }
-        // Marked before the delete, so that the sweep also finishes one that
-        // fails. Saved with the sightings.
-        for link in links where !link.isConfirmed { link.digest = "" }
-        let linkIDs = links.map(\.linkID)
+        guard let linkIDs = try? rows(of: hikeID, in: context).map(\.linkID) else { return .unavailable }
+        guard !linkIDs.isEmpty else { return nil }
         let seen = sightings(of: linkIDs, in: context)
         let withdrawal = await publisher.withdraw(linkIDs)
         let gone = (try? rows(of: hikeID, in: context))?.filter { withdrawal.gone.contains($0.linkID) } ?? []
@@ -242,31 +266,6 @@ final class HikeLinkSharing {
         forget(canGo.map(\.linkID), of: hikeID, in: context)
         if let failure = withdrawal.failure { return failure }
         return canGo.count < gone.count ? .stillSaving : nil
-    }
-
-    /// Lets go of the unconfirmed links that have no record, deletes the ones a
-    /// stop was asked for, and confirms the rest. One the server cannot answer
-    /// for waits for the next launch.
-    private func settleUnconfirmed(of hikeID: UUID, in context: ModelContext) async {
-        guard let unconfirmed = try? rows(of: hikeID, in: context).filter({ !$0.isConfirmed }) else { return }
-        let seen = sightings(of: unconfirmed.map(\.linkID), in: context)
-        for linkID in unconfirmed.filter({ isSettled($0, seen: seen) }).map(\.linkID) {
-            guard let isLive = try? await publisher.exists(linkID) else { continue }
-            guard isLive else {
-                forget([linkID], of: hikeID, in: context)
-                continue
-            }
-            // Read again after the wait, in which another device's stop can
-            // have arrived.
-            guard let link = try? rows(of: hikeID, in: context).first(where: { $0.linkID == linkID }) else { continue }
-            if link.digest.isEmpty {
-                let withdrawal = await publisher.withdraw([linkID])
-                forget(withdrawal.gone, of: hikeID, in: context)
-            } else {
-                link.isConfirmed = true
-                try? save(context)
-            }
-        }
     }
 
     private func isSettled(_ row: HikeShareLink, seen: [String: Date]) -> Bool {

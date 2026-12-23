@@ -4,7 +4,7 @@
 //
 //  A publisher that saves nothing anywhere: it keeps the records it holds
 //  in memory, says in what order it was asked to save and delete them, and
-//  can hold a save open until a suite lets it finish.
+//  can hold a save or a check open until a suite lets it finish.
 //
 
 import Foundation
@@ -30,19 +30,22 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
     private let existsFailure: HikeLinkFailure?
     private let withdrawFailure: HikeLinkFailure?
     private let gate: TestGate?
+    private let existsGate: TestGate?
 
     init(
         accountFailure: HikeLinkFailure? = nil,
         publishFailure: HikeLinkFailure? = nil,
         existsFailure: HikeLinkFailure? = nil,
         withdrawFailure: HikeLinkFailure? = nil,
-        gate: TestGate? = nil
+        gate: TestGate? = nil,
+        existsGate: TestGate? = nil
     ) {
         self.accountFailure = accountFailure
         self.publishFailure = publishFailure
         self.existsFailure = existsFailure
         self.withdrawFailure = withdrawFailure
         self.gate = gate
+        self.existsGate = existsGate
     }
 
     var events: [Event] { state.withLock(\.events) }
@@ -86,6 +89,7 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
 
     @concurrent
     func exists(_ linkID: String) async throws(HikeLinkFailure) -> Bool {
+        await existsGate?.wait()
         if let existsFailure { throw existsFailure }
         return state.withLock { $0.live.contains(linkID) }
     }
