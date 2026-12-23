@@ -145,8 +145,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// And back again when a provider of ours is selected, because the source
-    /// changes while the map is up — from Settings, on any launch.
+    /// A map is chosen while the map screen is up, so the line arrives over
+    /// controls already in place.
     @Test("selecting a credited source makes room for the line again")
     func cameraPillMakesRoomWhenACreditArrives() throws {
         #if os(iOS)

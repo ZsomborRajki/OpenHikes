@@ -2,10 +2,7 @@
 //  MapCoordinatorTests+CountryOutlines.swift
 //  OpenHikesTests
 //
-//  *Offline Maps*' half of the map: an outline round every country it
-//  lists while its screen holds the map, filled where the country is
-//  downloaded, bolder where its row is chosen, drawn over the map's own
-//  tiles, and gone with the screen.
+//  *Offline Maps*' outlines on the map, for as long as its screen holds it.
 //
 
 import Foundation
@@ -85,12 +82,8 @@ extension MapCoordinatorTests {
         #expect(sloveniaRenderer.lineWidth == plainWidth)
     }
 
-    /// The OpenHikes map draws a light page at every hour, so a dark-mode
-    /// phone forces it light, and an outline resolved against the phone came
-    /// out in the dark variant's bright green over it. The map's appearance is
-    /// set by hand, as `MapCoordinatorTests+TrailDraftTint.swift` argues, and
-    /// both variants are asked, so an outline resolved against the test
-    /// process instead fails under one of them whichever the simulator is in.
+    /// The map's appearance is set by hand, and both variants are asked, for the
+    /// reasons `MapCoordinatorTests+TrailDraftTint.swift` gives.
     @Test(
         "an outline is coloured for the map it is drawn over, not for the phone",
         arguments: [UIUserInterfaceStyle.light, .dark]
@@ -119,8 +112,8 @@ extension MapCoordinatorTests {
         #expect(austriaRenderer.strokeColor?.cgColor.components == plain.cgColor.components)
     }
 
-    /// Choosing another map moves the map's appearance under outlines that
-    /// are already drawn, and a renderer holds the colours it was given.
+    /// A renderer holds the colors it was given, so an outline already drawn has
+    /// to be told.
     @Test("an outline already drawn takes the new colours when the map turns over")
     func outlineColorsFollowAMapThatTurnsOver() async throws {
         let outlines = OfflineCountryOutlines()
@@ -151,9 +144,8 @@ extension MapCoordinatorTests {
         west: 14.9, south: 45.4, east: 17.0, north: 46.9 // swiftlint:disable:this no_magic_numbers
     )
 
-    /// A refreshed list can keep an area's id and place and correct its
-    /// outline. A tap is tested against the list's outline, so the map must
-    /// draw that one, or it chooses by a shape nobody can see.
+    /// A tap is tested against the list's outline, so the map must draw that
+    /// one, or it chooses by a shape nobody can see.
     @Test("a list that corrects an area's outline under the same id draws the new outline")
     func correctedOutlineIsDrawn() async throws {
         let outlines = OfflineCountryOutlines()
@@ -195,9 +187,7 @@ extension MapCoordinatorTests {
         #expect(polygons(on: map).map(\.countryID) == ["AT", "SI"], "in the list's order, and only once")
     }
 
-    /// A list read again, as a catalog refresh reads it, holds equal
-    /// outlines in new storage, and a new build changes nothing drawn: the
-    /// overlays stay, and choosing a row restyles the one it chose.
+    /// A refresh of the list brings equal outlines in new storage.
     @Test("a list read again with the same outlines keeps its overlays and only restyles")
     func unchangedOutlinesAreKept() async throws {
         let outlines = OfflineCountryOutlines()
@@ -243,9 +233,7 @@ extension MapCoordinatorTests {
         #expect(!coordinator.handleCountryOutlineTap(at: ljubljana, in: map))
     }
 
-    /// The camera move a row's tap makes, as MapKit reads it back: a frame
-    /// across the date line holding both of the area's islands, not the
-    /// world.
+    /// The camera move a row's tap makes, as MapKit reads it back.
     @Test("an area across the antimeridian is shown round itself")
     func showsAnAreaAcrossTheAntimeridian() {
         let coordinator = MapView.Coordinator()

@@ -96,9 +96,8 @@ extension MapCoordinatorTests {
     }
 
     /// MapKit hides the lower of two colliding annotations, and a stop's pin
-    /// and the hiker's dot are both `.required`. The route's time is the one
-    /// bubble that must not be the one hidden: losing it left an alternative's
-    /// time on the map alone, where it read as the route's.
+    /// and the hiker's dot are both `.required`. With the route's time hidden,
+    /// an alternative's stands alone and reads as the route's.
     @Test("the route's time never gives way to a pin, and an alternative's always can")
     func routeTimeIsNeverHidden() async throws {
         #if os(iOS)
@@ -192,10 +191,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The heights land about two seconds after the drawing settles, from a
-    /// task nobody is watching, and no leg or stop moves when they do — so
-    /// the only thing that can redraw the bubble is the map's registration
-    /// reading the climb. See ``TrailDraftDrawnState``.
+    /// No leg or stop moves when the heights land, so only the map's
+    /// registration on the climb can redraw the bubble: see
+    /// ``TrailDraftDrawnState``.
     @Test("a hiking route's bubble takes the climb when its heights land")
     func theRouteBubbleCountsTheClimb() async throws {
         #if os(iOS)
@@ -241,9 +239,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The dash alone read as a finished line — see
-    /// `MapTrailDraftRoutingBadge.swift`. The leg says it is waiting where its
-    /// time will land, and stops saying so when the answer does.
     @Test("a leg still being routed carries a spinner until its answer lands")
     func aRoutingLegCarriesASpinner() async throws {
         #if os(iOS)

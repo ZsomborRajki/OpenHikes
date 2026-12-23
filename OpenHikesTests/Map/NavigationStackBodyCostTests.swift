@@ -49,23 +49,13 @@ private struct PushedProbe: View {
 @MainActor
 @Suite("Navigation stack body cost")
 struct NavigationStackBodyCostTests {
-    /// What a push actually costs the view that holds the stack: nothing.
+    /// ``SheetPresentation/pathBinding`` says why its first read is untracked.
+    /// Tracked, a push and a pop cost this body one pass between them.
     ///
-    /// This expected one pass per push, put down to the stack reading the
-    /// binding it was handed while its enclosing body was being evaluated. It
-    /// was not the stack. `Binding(get:set:)` calls its getter as it is made,
-    /// and ``SheetPresentation/pathBinding`` was first made inside this body,
-    /// so that one read of the path made the body a reader of it. Made with
-    /// that read untracked, the body reads nothing the stack changes.
-    /// Measured against the old binding: a push and a pop cost this body one
-    /// pass between them.
-    ///
-    /// The pushed screen is counted as the precondition rather than as decor:
-    /// the path is written from outside the stack, the way a widget tap or a
-    /// saved recording writes it, and the screen appearing is the stack
-    /// hearing about it through a read of its own. Both directions, so a
-    /// reader that lasted past one change is caught as well as one that
-    /// does not.
+    /// The path is written from outside the stack, as a widget tap writes it, so
+    /// the pushed screen appearing is the precondition: the stack heard of it
+    /// through a read of its own. Both directions, to catch a body that hears of
+    /// one change as well as one that hears of every change.
     @Test("a push and a pop cost the view that holds the stack nothing")
     func pushingCostsTheEnclosingBodyNothing() async throws {
         let presentation = SheetPresentation(detent: .large)

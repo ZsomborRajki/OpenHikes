@@ -2,10 +2,8 @@
 //  RouteStyleTrackingTests.swift
 //  OpenHikesTests
 //
-//  `RouteStyle.follow(_:)` is the only thing that decides which hike's
-//  appearance the map line answers to. What it holds while following, what it
-//  lets go of when told to follow nothing, and what it refuses to hear from a
-//  hike it has already left, is the whole of its state.
+//  What ``RouteStyle`` holds while it follows a hike, what it lets go of when
+//  told to follow nothing, and what it no longer hears from a hike it has left.
 //
 
 @testable import OpenHikes
@@ -28,10 +26,8 @@ struct RouteStyleTrackingTests {
         #expect(style.width == 9)
     }
 
-    /// The defaults coming back is what a reader would notice; the reference
-    /// going away is what this is really asserting, because nothing else
-    /// distinguishes a cleared field from one still pointing at the hike the
-    /// user just deselected.
+    /// The reference is asked too, because the defaults look the same in a style
+    /// that still holds the deselected hike.
     @Test("following nil restores the defaults and lets go of the hike")
     func followingNilClearsTheTrackedHike() throws {
         let context = try Fixture.modelContext()
@@ -46,9 +42,6 @@ struct RouteStyleTrackingTests {
         #expect(style.width == RouteStyle.defaultWidth)
     }
 
-    /// A write arriving after the deselection must not reinstate the old
-    /// hike's appearance — the registration it was made under is dead, and
-    /// with the reference gone there is nothing left for it to read either.
     @Test("a deselected hike's later writes no longer reach the style")
     func writesAfterDeselectionAreIgnored() async throws {
         let context = try Fixture.modelContext()
@@ -80,26 +73,12 @@ struct RouteStyleTrackingTests {
         #expect(style.trackedHike === second)
     }
 
-    /// `generation` has two jobs and only one of them is covered by the
-    /// `trackedHike` re-read beside it. Keeping the deselected hike's colour
-    /// out is the shared one. The other is its own: a stale callback that is
-    /// allowed to run also calls `track(generation:)` again, arming a *second*
-    /// registration on the newly followed hike — after which every write to
-    /// that hike is applied once per hike ever followed.
+    /// Without `generation` a stale callback arms a second registration on the
+    /// hike now followed, and every later write to it is applied twice.
     ///
-    /// None of that is visible in `tint`, `width` or `pattern`, which is why
-    /// it went untested for so long. A duplicated apply always restates the
-    /// *current* hike's appearance, so it writes values that are already
-    /// there, and Observation drops an equal write to an `Equatable` property
-    /// (`Observation cost` in `RenderIsolationTests` pins that runtime
-    /// behaviour). An `ObservationCounter` on `style.width` reads 1 either
-    /// way. So this counts the work through `RouteStyle.appliedCount`, which
-    /// exists for this test and nothing else.
-    ///
-    /// Note what the deselected hike's write does *not* prove on its own: with
-    /// `generation` gone the stale callback finds a perfectly good
-    /// `trackedHike` and applies *its* values, so the visible appearance is
-    /// right in both worlds. Only the count separates them.
+    /// Only the count of applies shows it. The stale callback applies the
+    /// followed hike's own values, which are there already, and Observation drops
+    /// an equal write (`RenderIsolationTests+Observation.swift`).
     @Test("a stale callback neither applies nor arms a second registration")
     func staleCallbackDoesNotRearmASecondRegistration() async throws {
         let context = try Fixture.modelContext()
@@ -115,11 +94,8 @@ struct RouteStyleTrackingTests {
         #expect(appliesAfterFollowing == 2, "precondition: one apply per follow")
         #expect(style.width == 5)
 
-        // The write the first hike's registration is still armed on. It has to
-        // genuinely notify — a same-value write to a `@Model` does, but this
-        // test would be measuring nothing if the write were elided — so the
-        // wait is on a witness of that write rather than on a number of
-        // scheduler turns.
+        // The first hike's registration is still armed on this write. Waited on
+        // through a witness, or a write that notified nobody would pass.
         let staleWrite = ObservationCounter { _ = first.routeWidth }
         await staleWrite.settle()
         first.routeWidth = 40
@@ -130,11 +106,8 @@ struct RouteStyleTrackingTests {
         #expect(staleWrite.count == 1, "precondition: the stale write must notify somebody")
         #expect(style.appliedCount == appliesAfterFollowing, "the stale callback applied nothing")
 
-        // And now the followed hike, which is where a second registration
-        // shows: one write, one apply, however many hikes have been followed
-        // before it. Waited on the appearance actually arriving, which also
-        // orders this assertion after the stale callback's own hop — that one
-        // was enqueued first.
+        // A second registration would show here as two applies. The stale
+        // callback's hop was enqueued first, so it has run once this width is in.
         second.routeWidth = 50
         await settleDelegateHop(until: "the followed hike's new width to reach the style") {
             style.width == 50

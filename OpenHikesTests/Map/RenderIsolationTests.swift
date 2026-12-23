@@ -2,29 +2,12 @@
 //  RenderIsolationTests.swift
 //  OpenHikesTests
 //
-//  The app's central performance idea (the *Render isolation* rules in
-//  `AGENTS.md`) is that high-frequency
-//  state lives in `@Observable` reference types that the owning views never
-//  read in their own `body`, so a GPS fix or a sheet drag moves one
-//  annotation instead of re-diffing a view tree. That only holds if two
-//  things are true, and neither is checkable by reading the code:
+//  What Observation notifies, which the *Render isolation* rules in `AGENTS.md`
+//  rest on: once per write, and nobody who observes another property alone.
+//  Which equal writes it filters is `RenderIsolationTests+Observation.swift`'s.
 //
-//  * an observer really is notified per write — including writes that don't
-//    change the value, which is why the coordinate-typed publishers compare
-//    before assigning (`RouteHighlight.move(to:)`, `LocationManager.publish`);
-//    and
-//  * observing one property really doesn't wake observers of another.
-//
-//  Neither is true unconditionally, and the two halves point opposite ways:
-//  Observation *does* filter a write that compares equal on an `Equatable`
-//  property, and SwiftData's `@Model` does *not*. Several suites' zero
-//  assertions are really assertions about one or the other, so both are pinned
-//  in `ObservationCostTests`, one of the four files split out of this one.
-//
-//  So the tests here pin the *notification* behaviour these views are tuned
-//  against; `RouteHighlightTests` and `LocationPublishingTests` check the
-//  producers that feed them at high frequency, and share the
-//  `ObservationCounter` below.
+//  `RouteHighlightTests` and `LocationPublishingTests` check the producers that
+//  write at high frequency, and share the `ObservationCounter` below.
 //
 
 import CoreLocation

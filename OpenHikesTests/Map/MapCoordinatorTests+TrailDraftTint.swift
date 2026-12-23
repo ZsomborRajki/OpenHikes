@@ -80,10 +80,6 @@ extension MapCoordinatorTests {
         #expect((renderer as? BorderedPolylineRenderer)?.borderColor?.components == Self.mapOutline(on: style))
     }
 
-    /// A stop picked in the search sheet is put down while that sheet is over
-    /// the map, and UIKit dims every tint behind a presented sheet. A pin
-    /// resolved then kept the grey for good — its layer holds a `CGColor`,
-    /// which nothing un-dims when the sheet goes.
     /// The figures of WCAG 2's contrast ratio, and the ratio it asks of text.
     private enum Contrast {
         static let channels = 3
@@ -121,9 +117,7 @@ extension MapCoordinatorTests {
         return (lighter + Contrast.flare) / (darker + Contrast.flare)
     }
 
-    /// Every pin carries a number now, the start's included, so a number that
-    /// cannot be read is a pin that cannot be told from the next. White on
-    /// the dark map's bright green was 1.5 to 1.
+    /// See ``MapView/Coordinator/trailDraftInk(on:)``.
     @Test(
         "a pin's number stands off the pin, whichever accent the map is showing",
         arguments: [UIUserInterfaceStyle.light, .dark]
@@ -165,6 +159,8 @@ extension MapCoordinatorTests {
         #expect(Self.contrast(ink, fill) >= Contrast.forText)
     }
 
+    /// A stop picked in the search sheet is put down while that sheet is over
+    /// the map: see ``MapView/Coordinator/trailDraftTint(on:)``.
     @Test("a pin made while a sheet dims the map is still the accent colour")
     func draftTintIgnoresADimmedMap() async throws {
         let coordinator = MapView.Coordinator()
@@ -185,10 +181,9 @@ extension MapCoordinatorTests {
         #expect(view.layer.backgroundColor?.components == Self.accent(.light))
     }
 
-    /// A leg routed while the stop search is still over the map puts its
-    /// time up behind that sheet. `Color.accentColor` bridges to the tint,
-    /// which UIKit greys there, so the bubble came out grey beside a green
-    /// line.
+    /// A leg routed while the stop search is still over the map puts its time up
+    /// behind that sheet, where UIKit grays the tint `Color.accentColor` bridges
+    /// to.
     @Test(
         "the route's time bubble is the accent colour behind a sheet that dims the map",
         arguments: [UIUserInterfaceStyle.light, .dark]

@@ -2,31 +2,23 @@
 //  MapCoordinator+CountryOutlines.swift
 //  OpenHikes
 //
-//  *Offline Maps*' half of the map: an outline round every country it lists,
-//  filled where the country is downloaded and drawn bolder where its row is
-//  chosen. See ``OfflineCountryOutlines``.
+//  *Offline Maps*' half of the map (``OfflineCountryOutlines``): an outline
+//  round every area it lists, filled where the area is downloaded and bolder
+//  where its row is chosen.
 //
-//  Drawn under every line, so a hike stays readable over a country. The list
-//  is every country and region, some four hundred areas and two and a half
-//  thousand rings, an area of islands — Nunavut, Indonesia — hundreds on its
-//  own. So an area is one overlay and one renderer, not one a ring; the
-//  overlays are rebuilt only when the areas listed or their outlines change;
-//  and choosing a row draws again only the areas whose look it changed.
+//  The list is some four hundred areas and two and a half thousand rings, and
+//  an area of islands, such as Nunavut or Indonesia, has hundreds on its own.
+//  So an area is one overlay and one renderer, not one a ring, and choosing a
+//  row draws again only the areas whose look it changed.
 //
-//  Coloured by the map, not by the phone. The outline is the accent colour,
-//  whose dark variant is a bright green for a dark page, and a renderer's
-//  colours resolve against the app's appearance when it draws. A dark-mode
-//  phone over the OpenHikes map, which draws a light page at every hour, so
-//  outlined its countries in that bright green, and the outline of an area
-//  not chosen in a pale grey, on a page made for neither. So each colour is
-//  resolved against the map's own traits, as the trail maker's line is
-//  (`MapTrailDraftTint.swift`), and every outline is drawn again when they
-//  change.
+//  Colored for the map and not for the phone, as the trail maker's line is:
+//  `MapTrailDraftTint.swift` says why. So every outline is drawn again when the
+//  map's appearance changes.
 //
 
 import MapKit
 
-/// A country's outline, every ring of it, knowing whose it is.
+/// An area's outline, every ring of it.
 nonisolated final class OfflineCountryPolygon: MKMultiPolygon {
     private(set) var countryID = ""
 
@@ -45,19 +37,16 @@ nonisolated final class OfflineCountryPolygon: MKMultiPolygon {
 }
 
 struct CountryOutlineMapState {
-    /// How an area's outline is drawn.
     struct Look: Equatable {
         var isInstalled: Bool
         var isSelected: Bool
     }
 
     var polygons: [OfflineCountryPolygon] = []
-    /// The areas the polygons were last checked against, as the list held
-    /// them.
+    /// The areas the polygons were last checked against.
     var drawn: [OfflineCountryManifest.Country] = []
     var renderers: [ObjectIdentifier: MKMultiPolygonRenderer] = [:]
-    /// How each area was last drawn, so a change draws again only those whose
-    /// look it changed.
+    /// How each area was last drawn, by its id.
     var looks: [String: Look] = [:]
     weak var outlines: OfflineCountryOutlines?
 }
@@ -67,9 +56,7 @@ extension MapView.Coordinator {
         countryOutlineMap.outlines = outlines
         trackCountryOutlines(outlines, on: mapView)
         #if os(iOS)
-        // Both ways the map turns over: another map chosen, which moves its
-        // override, and the phone turning over under Apple's map, which it
-        // follows. See the file header.
+        // Another map drawn, or the phone turning over under Apple's.
         mapView.registerForTraitChanges(
             [UITraitUserInterfaceStyle.self]
         ) { [weak self] (map: MKMapView, _: UITraitCollection) in
@@ -97,9 +84,8 @@ extension MapView.Coordinator {
         let isReshaped = !countryOutlineMap.drawn.elementsEqual(shown) { drawn, listed in
             drawn.id == listed.id && drawn.outline == listed.outline
         }
-        // Kept as the list holds them, even when nothing moved, so the next
-        // pass compares outlines that share storage, which Swift answers
-        // without reading a point: choosing a row compares ids alone.
+        // Kept even when nothing moved. The next pass then compares outlines
+        // that share storage, which Swift does without reading a point.
         countryOutlineMap.drawn = shown
         if isReshaped {
             mapView.removeOverlays(countryOutlineMap.polygons)
@@ -108,8 +94,8 @@ extension MapView.Coordinator {
             countryOutlineMap.polygons = shown.map { country in
                 OfflineCountryPolygon.make(countryID: country.id, outline: country.outline)
             }
-            // Over the map's own tiles and hiking routes, and under every
-            // line, which all share their level.
+            // Over the map's own tiles and hiking routes and under every line,
+            // which all share one level.
             let ground = groundOverlayCount(on: mapView)
             for (index, polygon) in countryOutlineMap.polygons.enumerated() {
                 mapView.insertOverlay(polygon, at: ground + index, level: .aboveLabels)
@@ -125,8 +111,7 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Draws every outline again in the colours the map now calls for,
-    /// whatever its look was.
+    /// Draws every outline again in the colors the map now calls for.
     private func restyleCountryOutlines(on mapView: MKMapView) {
         guard let outlines = countryOutlineMap.outlines else { return }
         for polygon in countryOutlineMap.polygons {
@@ -137,13 +122,11 @@ extension MapView.Coordinator {
         }
     }
 
-    /// How many overlays at the bottom are the map itself: its tiles and the
-    /// hiking routes over them, which the outlines go above.
+    /// How many overlays at the bottom are the map itself.
     private func groundOverlayCount(on mapView: MKMapView) -> Int {
         mapView.overlays(in: .aboveLabels).prefix { $0 is TileOverlay || $0 is HikingRoutesOverlay }.count
     }
 
-    /// The renderer for one of the outlines, or `nil` for any other overlay.
     func countryOutlineRenderer(for overlay: MKOverlay, on mapView: MKMapView) -> MKOverlayRenderer? {
         guard let polygon = overlay as? OfflineCountryPolygon else { return nil }
         let renderer = MKMultiPolygonRenderer(multiPolygon: polygon)
@@ -184,7 +167,7 @@ extension MapView.Coordinator {
         renderer.lineWidth = look.isSelected ? Self.selectedOutlineWidth : Self.outlineWidth
     }
 
-    /// A tap on the map while *Offline Maps* is up: the country under it.
+    /// Answers whether the tap chose the country under it.
     func handleCountryOutlineTap(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let outlines = countryOutlineMap.outlines, outlines.isActive else { return false }
         // The hiker's own dot stands on the country they are most likely to want.

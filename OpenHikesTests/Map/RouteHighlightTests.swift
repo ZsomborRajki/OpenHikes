@@ -82,14 +82,8 @@ struct RouteHighlightTests {
         #expect(highlight.coordinate == nil)
     }
 
-    /// The hot path this type exists for. Scrubbing now interpolates continuously
-    /// along route segments, so each distinct distance should move the pin, while
-    /// repeated drag samples at the same distance must still be filtered before
-    /// they re-register the map coordinator's observation through a `Task` hop.
-    ///
-    /// Settling between events on purpose: drag events arrive in separate
-    /// runloop turns, so this counts them the way the map would see them
-    /// rather than letting a synchronous burst coalesce into one.
+    /// Settled between events, because drag events arrive in separate runloop
+    /// turns and a synchronous burst would coalesce into one.
     @Test("a drag moves the pin once per distinct interpolated position")
     func scrubbingWritesOncePerDistinctPosition() async throws {
         let profile = RouteProfile(route: Fixture.ridgeRoute)

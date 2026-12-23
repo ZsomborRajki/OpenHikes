@@ -3,15 +3,9 @@
 //  OpenHikesTests
 //
 //  Opening a Wikimedia Commons photograph the *Community* tab found, or a
-//  group of them: each screen is pushed through
-//  ``SheetPresentation/showCommonsPhoto(_:)`` or
-//  ``SheetPresentation/showCommonsPhotos(_:)`` on the terms a shared hike's
-//  preview is — never twice, and a jump rather than a step deeper — and a
-//  photograph is the same screen whatever search downloaded it. A photograph
-//  opened from a group's grid is the one step deeper, and goes over it; the
-//  gallery a photograph's screen opens is one step deeper again, and holds
-//  the page it is on for as long as it is pushed. A photograph's screen
-//  brings it into view once a push, whichever host draws it.
+//  group of them, on the terms a shared hike's preview is opened on: never
+//  twice, and a jump and not a step deeper. A photograph opened from a group's
+//  grid is the one step deeper, and goes over it.
 //
 
 import CoreLocation
@@ -86,9 +80,6 @@ struct SheetCommonsPhotoTests {
         #expect(presentation.path == [.communityHike(listing)])
     }
 
-    /// The three ways in keep one stack: a hike's preview, a group's grid
-    /// with the photograph it opened, and the next hike's preview each
-    /// replace what was there, and the hiker's own hike under them stays.
     @Test("a hike, a group and another hike replace each other over an owned hike")
     func hikeGroupHike() throws {
         let context = try Fixture.modelContext()
@@ -112,8 +103,6 @@ struct SheetCommonsPhotoTests {
         #expect(!presentation.isPresentingCommunityHike(first))
     }
 
-    /// The pin of the screen in front, tapped again: the stack, and the
-    /// sheet the hiker left it at, stay as they are, whichever kind it is.
     @Test("tapping the pin of the preview in front changes nothing, whichever kind it is")
     func repeatedTapInFront() throws {
         let context = try Fixture.modelContext()

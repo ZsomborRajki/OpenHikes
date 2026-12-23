@@ -2,14 +2,9 @@
 //  WalkSummaryPinTests.swift
 //  OpenHikesTests
 //
-//  The map's pin while a walk's summary has it: under the graph's tracker,
-//  and gone with the summary, unless another screen has asked for a pin of
-//  its own since.
-//
-//  The pin is one, shared by every screen that places it. A summary that
-//  left its own stood a tracker's dot on the map behind the library's
-//  history, and one that took off whatever was there would take the pin the
-//  hike's screen had just put back under its own tracker.
+//  The map's pin while a walk's summary has it. Every screen that places a pin
+//  shares the one, so a summary takes its own off as it goes, and never one
+//  another screen has asked for since.
 //
 
 import CoreLocation

@@ -2,19 +2,13 @@
 //  MapCoordinatorTests+TrailDraftEditing.swift
 //  OpenHikesTests
 //
-//  The two edits that can only be made on the map, against a real `MKMapView`.
+//  The two edits that can only be made on the map: a stop added from a pin
+//  dropped on a leg goes *into* that leg, and a press on a pin takes hold of it.
+//  Where a thumb lands relative to what MapKit draws decides both, so a real
+//  `MKMapView` is aimed at a fixture and a point converted through it.
 //
-//  Both are arithmetic in screen space and neither is reachable from the
-//  maker's screen: a stop added from a pin dropped on a leg goes *into* that
-//  leg, and a press on a pin takes hold of it. What decides either is where a thumb landed
-//  relative to something MapKit is drawing, so the only way to ask is to put a
-//  map on screen, aim it at a fixture and convert a point through it.
-//
-//  What is deliberately **not** here is the gesture recognizer. Its state and
-//  its location are set by the touch system and cannot be driven by a suite —
-//  the same split `MapCoordinatorTests+TrailDraft` already makes for the tap —
-//  so the handler is four lines that turn a gesture into the calls below, and
-//  these are the calls.
+//  The gesture recognizer's state and location are the touch system's, which no
+//  suite can drive. These are the calls its handler makes.
 //
 
 import CoreLocation
@@ -70,9 +64,6 @@ extension MapCoordinatorTests {
 
     // MARK: Pressing on a leg
 
-    /// The press that makes a drawn trail editable rather than merely
-    /// extendable: the point lands *in* the leg, between its two ends, rather
-    /// than on the end of the line.
     @Test("a press on a drawn leg puts a point into it")
     func pressOnALegInserts() async throws {
         #if os(iOS)
@@ -84,9 +75,8 @@ extension MapCoordinatorTests {
         let onTheLeg = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
         #expect(coordinator.trailDraftLegIndex(at: onTheLeg, in: map) == 0)
 
-        // The press drops a pin that *remembers* the leg, by its ends, and
-        // *Add Stop* is what puts the point into it — see
-        // ``TrailDraftDroppedPinSpot/leg``.
+        // The pin remembers the leg by its ends, and *Add Stop* puts the point
+        // into it: see ``TrailDraftDroppedPinSpot/leg``.
         #expect(coordinator.dropTrailDraftPin(at: onTheLeg, in: map))
         let spot = try #require(trailMaker.droppedPin)
         #expect(spot.leg == trailMaker.draft.legs.first?.ends, "the press did not remember the leg it landed on")
@@ -99,8 +89,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// And a press anywhere else remembers no leg, so *Add Stop* fills an open
-    /// field or puts the stop on the end of the route.
+    /// *Add Stop* then fills an open field, or puts the stop on the end of the
+    /// route.
     @Test("a press away from every leg carries no leg")
     func pressAwayFromALegCarriesNoLeg() throws {
         #if os(iOS)
@@ -164,9 +154,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The whole gesture, from the press to the drop, and the claim that makes
-    /// it worth doing this way rather than with `MKAnnotationView.isDraggable`:
-    /// the **line follows the finger**, not only the dot.
+    /// `MKAnnotationView.isDraggable` would move only the pin: here the line
+    /// follows the finger too.
     @Test("dragging a pin moves it and bends the leg it is an end of")
     func draggingMovesThePinAndTheLine() async throws {
         #if os(iOS)
@@ -234,9 +223,7 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Nothing about this gesture is felt unless a pin is under it: the press
-    /// that would take hold of one is refused everywhere else, so panning
-    /// and zooming are exactly what they were.
+    /// Or a press would take panning and zooming from the map.
     @Test("the drag recognizer refuses to begin away from a pin")
     func theRecognizerRefusesAwayFromAPin() async throws {
         #if os(iOS)
@@ -248,10 +235,8 @@ extension MapCoordinatorTests {
         // Its own tap recognizer is never refused, whatever is underneath it.
         let tap = try #require(coordinator.routeTapRecognizer)
         #expect(coordinator.gestureRecognizerShouldBegin(tap))
-        // And this one is refused, because a press is answered here only over
-        // a pin. A recognizer that has seen no touch reports the origin, which
-        // is the top corner of a map whose two pins are down its middle —
-        // which is exactly the ordinary case this refuses.
+        // A recognizer that has seen no touch reports the origin, the top corner
+        // of a map whose two pins are down its middle.
         #expect(!coordinator.gestureRecognizerShouldBegin(recognizer))
         #endif
     }
