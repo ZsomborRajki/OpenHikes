@@ -3,7 +3,7 @@
 //  OpenHikes
 //
 //  The squares the hiking-routes layer is filed in: four levels of detail,
-//  which zooms each one is drawn at, and what each square's record is called.
+//  which zooms each one is drawn at, and what each square is called.
 //
 //  The layer is every `route=hiking` relation OpenStreetMap has, drawn by the
 //  app over whichever map is selected. `Scripts/trail-cells.sh build-routes`
@@ -49,7 +49,7 @@
 //
 //  By the app and by the tool that writes the squares, for the reason
 //  ``TrailCellGrid`` is: the two cannot disagree about which square a line is
-//  in or what its record is called. So this file imports Foundation and
+//  in or what it is called. So this file imports Foundation and
 //  nothing else, and says `nonisolated` on every declaration.
 //
 
@@ -163,7 +163,7 @@ nonisolated enum RouteSquareLevel: Int, Sendable {
         }
     }
 
-    /// What this level's record names say it is.
+    /// What this level's square names say it is.
     var nameToken: String { "z\(firstZoom)" }
 
     private static let regionZoom = 10
@@ -181,7 +181,7 @@ nonisolated enum RouteSquareLevel: Int, Sendable {
 /// One square of one level.
 nonisolated struct RouteSquare: Hashable, Sendable {
     var level: RouteSquareLevel
-    /// Counted north from the south pole, so no record name carries a sign.
+    /// Counted north from the south pole, so no square's name carries a sign.
     var row: Int
     /// Counted east from the antimeridian.
     var column: Int
@@ -196,8 +196,8 @@ nonisolated struct RouteSquareBounds: Equatable, Sendable {
 }
 
 nonisolated enum RouteSquareGrid {
-    /// The generation of ``RouteSquareFile`` these records hold, and part of
-    /// every record's name, for the reason ``TrailCellGrid/generation`` is.
+    /// The generation of ``RouteSquareFile`` these squares hold, and part of
+    /// every square's name, for the reason ``TrailCellGrid/generation`` is.
     static let generation = 1
 
     /// The degree grid `level`'s squares are cut on.
@@ -251,22 +251,23 @@ nonisolated extension RouteSquareGrid {
     }
 }
 
-// MARK: - What a square's record is called
+// MARK: - What a square is called
 
 nonisolated extension RouteSquareGrid {
     private static var namePrefix: String { "routes\(generation)" }
 
-    /// The name of the record that says what this generation's squares cover,
-    /// as ``TrailCellGrid/manifestRecordName`` does for the day hikes'.
+    /// The name of the public database's record that says what this
+    /// generation's squares cover, as ``TrailCellGrid/manifestRecordName``
+    /// does for the day hikes'.
     static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
-    /// The name `square`'s record is saved under and fetched by — a storage
-    /// contract, like every record name this app derives.
+    /// The name `square` is filed under and asked for by — a storage contract,
+    /// like every square's name.
     static func recordName(for square: RouteSquare) -> String {
         DegreeGrid.name(prefix: namePrefix, tokens: [square.level.nameToken], square.row, square.column)
     }
 
-    /// The square a record name is for, or `nil` for a name that is not one of
+    /// The square a name is for, or `nil` for a name that is not one of
     /// this generation's squares.
     static func square(named name: String) -> RouteSquare? {
         RouteSquareLevel.shallowestFirst.lazy.compactMap { level in

@@ -6,8 +6,8 @@
 //
 //  A separate catalog from ``TileProvider`` on purpose. A provider is a choice
 //  of map — exactly one is drawn, it replaces Apple's base map, and it is what
-//  a bulk download fetches. A layer is none of those: it draws over all five
-//  maps, Apple's included, and it never replaces anything. Putting it in
+//  a bulk download fetches. A layer is none of those: it draws over every
+//  map, Apple's included, and it never replaces anything. Putting it in
 //  `TileProvider.all` would have made it selectable as a base map and given it
 //  the paywall, preview card and download flags every base map carries, each
 //  of which would then have had to be answered "not for this one".

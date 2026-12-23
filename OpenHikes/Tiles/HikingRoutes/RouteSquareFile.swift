@@ -2,8 +2,8 @@
 //  RouteSquareFile.swift
 //  OpenHikes
 //
-//  One square of the hiking-routes layer, as the bytes its record's asset
-//  carries. ``RouteSquareGrid`` says which square; this is what is in it.
+//  One square of the hiking-routes layer, as the bytes its tile of the
+//  archive carries. ``RouteSquareGrid`` says which square; this is what is in it.
 //
 //  ## Lines, not relations
 //

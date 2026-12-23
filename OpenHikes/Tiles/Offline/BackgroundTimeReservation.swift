@@ -29,9 +29,9 @@
 //  ## No background mode, and that is the point
 //
 //  `beginBackgroundTask` needs no `UIBackgroundModes` entry. `Info.plist`
-//  declares `location` and `remote-notification`, and a tile download that is
-//  not part of a recording can claim neither; this asks for none of them. It
-//  is the ordinary "let me finish what I started" grant, and the expiration
+//  declares `audio`, `location` and `remote-notification`, and a tile download
+//  that is not part of a recording can claim none of them; this asks for none.
+//  It is the ordinary "let me finish what I started" grant, and the expiration
 //  handler is the price: the system will reclaim the time, and an app that has
 //  not ended its task by then is killed rather than suspended.
 //

@@ -5,10 +5,10 @@
 //  One area's download in progress: the files it is for — the whole area,
 //  or only what the hiker asked to add to one already down — how far it
 //  has come, which are whole in the staging directory, and what the session
-//  handed back to resume the rest from. An object of its own, observed by its row alone,
-//  so a progress tick re-runs that row and nothing above it (*Render
-//  isolation, in practice* in AGENTS.md). ``OfflineCountries`` owns every one
-//  and is the only caller of what changes it.
+//  handed back to resume the rest from. An object of its own, observed by
+//  its row alone, so a progress tick re-runs that row and nothing above it
+//  (*Render isolation, in practice* in AGENTS.md). ``OfflineCountries`` owns
+//  every one and is the only caller of what changes it.
 //
 
 import Foundation

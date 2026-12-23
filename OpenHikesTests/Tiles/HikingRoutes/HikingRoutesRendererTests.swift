@@ -91,7 +91,7 @@ struct HikingRoutesRendererTests {
         let database = StubTrailCellDatabase(
             cells: [RouteSquareGrid.recordName(for: square): .found(Self.file.encoded())]
         )
-        let squares = HikingRouteSquares(database: database, directory: nil)
+        let squares = HikingRouteSquares(server: database, directory: nil)
         let renderer = HikingRoutesRenderer(overlay: HikingRoutesOverlay(squares: squares))
         let tile = Self.tile(at: 14, latitude: 47.55, longitude: 12.98)
         let scale = Self.zoomScale(14)
@@ -140,7 +140,7 @@ struct HikingRoutesRendererTests {
         let database = StubTrailCellDatabase(
             cells: [RouteSquareGrid.recordName(for: square): .found(straddling.encoded())]
         )
-        let squares = HikingRouteSquares(database: database, directory: nil)
+        let squares = HikingRouteSquares(server: database, directory: nil)
         let renderer = HikingRoutesRenderer(overlay: HikingRoutesOverlay(squares: squares))
         let scale = Self.zoomScale(14)
         // The east tile reaches into the next square, which has no record.

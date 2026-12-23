@@ -131,7 +131,7 @@ struct HikingRouteSquaresTests {
         allowsFetching: @escaping @Sendable () -> Bool = { true }
     ) -> HikingRouteSquares {
         HikingRouteSquares(
-            database: database,
+            server: database,
             directory: directory,
             clock: clock,
             allowsFetching: allowsFetching,
@@ -294,7 +294,7 @@ struct HikingRouteSquaresTests {
         let database = StubTrailCellDatabase(cells: [Self.name(Self.neighbor): .found(Self.file.encoded())])
         let backOff = HeldBackPause()
         let library = HikingRouteSquares(
-            database: database,
+            server: database,
             directory: nil,
             clock: clock.read,
             pause: { delay in await backOff.wait(delay) }
@@ -322,10 +322,10 @@ struct HikingRouteSquaresTests {
     /// Built, never asked: nothing here reaches the tile server, which only a
     /// fetch would.
     @Test("the layer reads its own archive, and waits longer for its squares than a search does")
-    func liveDatabase() {
-        let database = HikingRouteSquares.liveDatabase()
-        #expect(database.set == .routes)
-        #expect(database.requestTimeout > TrailCellLibrary.requestTimeout)
+    func liveServer() {
+        let server = HikingRouteSquares.liveServer()
+        #expect(server.set == .routes)
+        #expect(server.requestTimeout > TrailCellLibrary.requestTimeout)
         #expect(HikingRouteSquares.resourceTimeout > TrailCellLibrary.resourceTimeout)
     }
 

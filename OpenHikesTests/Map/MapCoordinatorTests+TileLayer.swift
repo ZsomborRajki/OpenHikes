@@ -20,7 +20,7 @@ extension MapCoordinatorTests {
     /// Squares from a stub and kept nowhere: a map under test may ask for
     /// them as it lays out, and must reach neither the public database nor
     /// the app's `Caches`.
-    static let routeSquares = HikingRouteSquares(database: StubTrailCellDatabase(), directory: nil)
+    static let routeSquares = HikingRouteSquares(server: StubTrailCellDatabase(), directory: nil)
 
     /// The map with the layer switched on, drawn from the stub's squares.
     func layeredMapView(route: DisplayedRoute? = nil, base: MapBase = .tiles(osm)) -> MapView {

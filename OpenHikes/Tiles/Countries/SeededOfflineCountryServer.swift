@@ -23,10 +23,9 @@
 //  Only the manifest's fetch. The manifest itself is a file in the server's
 //  own format among the UI-test fixtures, `OfflineCountriesSeed.json` or
 //  `OfflineCountriesShowcase.json`, read through the decoder the server's
-//  answer goes through, and everything
-//  downstream of it is the shipping code: ``OfflineCountryManifest``'s
-//  readability checks, the directory that names, files and orders the areas,
-//  the search, and the outlines on the map.
+//  answer goes through, and everything downstream of it is the shipping code:
+//  ``OfflineCountryManifest``'s readability checks, the directory that names,
+//  files and orders the areas, the search, and the outlines on the map.
 //
 //  **Nothing downloads.** The launch keeps no download session, so
 //  ``OfflineCountries/download(_:)`` turns away every area before it asks

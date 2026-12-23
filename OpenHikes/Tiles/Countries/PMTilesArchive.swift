@@ -4,9 +4,9 @@
 //
 //  One PMTiles archive on the device, read where it lies: the header and the
 //  root directory once, a leaf directory when a tile first needs it, and each
-//  tile's bytes straight out of the file. A downloaded country is one of
-//  these, or two with its extras, and nothing of it is unpacked into the tile
-//  cache. The format is in `PMTilesFile.swift`.
+//  tile's bytes straight out of the file. A downloaded country is up to eight
+//  of these, one a role (``OfflineCountryManifest/Role``), and nothing of it
+//  is unpacked into the tile cache. The format is in `PMTilesFile.swift`.
 //
 //  Safe from any thread, because MapKit draws on several. A read holds the
 //  lock that guards the file handle and the leaf directories kept only while

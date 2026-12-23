@@ -10,16 +10,17 @@
 //  takes, and the two at zoom 15, which *Extra Detail* adds. And every
 //  download takes the Community tab's day hikes around it, the squares of
 //  the trails archive (``SquareArchive/trails``) out to a wide margin, so a
-//  search there is answered with no signal (``Role/trails``), the heights
-//  of its ground, the squares of the elevation archive
-//  (``SquareArchive/elevation``), so a line there is given its climb with
-//  none (``Role/elevation``), its trail graph, the regions of the routing
-//  archive (``SquareArchive/routing``), so a line there is matched, routed
-//  and warned about at its junctions with none (``Role/routing``), and its
-//  places, the squares of the places archive (``SquareArchive/places``), so
-//  a place search there is answered with none (``Role/places``). It lives
-//  at `countries/manifest.json` on `tiles.openhikes.app`, beside the files,
-//  and `Scripts/offline-countries.sh` writes it.
+//  search there is answered with no signal (``Role/trails``), its trail
+//  graph, the regions of the routing archive (``SquareArchive/routing``), so
+//  a line there is matched, routed and warned about at its junctions with
+//  none (``Role/routing``), and its places, the squares of the places
+//  archive (``SquareArchive/places``), so a place search there is answered
+//  with none (``Role/places``). The heights of its ground, the squares of
+//  the elevation archive (``SquareArchive/elevation``), so a line there is
+//  given its climb with none (``Role/elevation``), are what *Elevation Data*
+//  adds. The list lives at `countries/manifest.json` on
+//  `tiles.openhikes.app`, beside the files, and
+//  `Scripts/offline-countries.sh` writes it.
 //
 //  The tool compiles this file as it stands, so it imports Foundation and
 //  nothing of the app's and says `nonisolated` on every declaration.

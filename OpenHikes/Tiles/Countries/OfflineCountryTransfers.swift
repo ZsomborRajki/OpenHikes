@@ -15,11 +15,10 @@
 //  launch's, whose tasks are taken as they come, unless a cancel has ended
 //  its area since, or ended that one file: then nothing of the area, or of
 //  the file, is taken until a task is started for it again. A background
-//  session gives a new task an
-//  identifier none of its tasks has, an earlier launch's included, even
-//  one that finished while the app was away and has yet to say so (watched
-//  on an iOS 27.2 simulator and on macOS), so an earlier launch's task is
-//  never taken for this launch's.
+//  session gives a new task an identifier none of its tasks has, an earlier
+//  launch's included, even one that finished while the app was away and has
+//  yet to say so (watched on an iOS 27.2 simulator and on macOS), so an
+//  earlier launch's task is never taken for this launch's.
 //
 //  A value, so the session's callbacks decide and record under one lock
 //  (``BackgroundCountryDownloader``), and a suite holds the rules without a
