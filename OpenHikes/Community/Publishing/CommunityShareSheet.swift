@@ -173,10 +173,10 @@ struct CommunityShareSheet: View {
     /// anyway: what this screen *is* and what it *does when it appears* are
     /// two different lists to read.
     ///
-    /// - Parameter offered: The strip's photographs, as `body` read them for
-    ///   this pass.
+    /// - Parameter choices: The strip's photographs and which of them go, as
+    ///   `body` worked them out for this pass.
     @ViewBuilder
-    private func formContent(offered: [HikePhoto]) -> some View {
+    private func formContent(choices: CommunitySharePhotoChoices) -> some View {
         switch phase {
         case .sent:
             sentSection
@@ -203,7 +203,7 @@ struct CommunityShareSheet: View {
                     contributeSection(target)
                 }
             } else {
-                contentsSection(offered: offered)
+                contentsSection(choices: choices)
                 nameSection
                 reviewSection
                 if case .failed(let failure) = phase {
@@ -215,15 +215,14 @@ struct CommunityShareSheet: View {
 
     /// The form, with the full-screen gallery its photo strip opens.
     ///
-    /// Out of `body` for the reason ``formContent(offered:)`` is: the closure
+    /// Out of `body` for the reason ``formContent(choices:)`` is: the closure
     /// around it is at the length the linter allows.
-    private func form(offered: [HikePhoto]) -> some View {
-        Form { formContent(offered: offered) }
+    private func form(choices: CommunitySharePhotoChoices) -> some View {
+        Form { formContent(choices: choices) }
             .communitySharePhotoGallery(
                 $viewedPhotoID,
-                photos: offered,
+                choices: choices,
                 excluded: $excludedPhotoIDs,
-                files: photoFiles,
                 store: store,
                 isSending: phase.isSending
             )
@@ -237,8 +236,13 @@ struct CommunityShareSheet: View {
         // was five sorts a pass, and the notes field makes a pass of every
         // keystroke. See ``CommunitySharePhotoTally``.
         let offered = CommunityPublisher.shareablePhotos(of: hike)
+        let choices = CommunitySharePhotoChoices(
+            photos: offered,
+            excluding: excludedPhotoIDs,
+            files: photoFiles
+        )
         NavigationStack {
-            form(offered: offered)
+            form(choices: choices)
             .navigationTitle("Share Hike")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -294,9 +298,9 @@ private extension CommunityShareSheet {
     /// own: the contribution form asks exactly the same question about exactly
     /// the same files, and the number under the strip has to be the number
     /// that goes on both.
-    func contentsSection(offered: [HikePhoto]) -> some View {
+    func contentsSection(choices: CommunitySharePhotoChoices) -> some View {
         let photos = CommunitySharePhotoTally(
-            offered: offered,
+            offered: choices.photos,
             excluding: excludedPhotoIDs,
             files: photoFiles
         )
@@ -341,7 +345,7 @@ private extension CommunityShareSheet {
                 count: photos.count,
                 identifier: "community-share-photo-count"
             )
-            photoPicker(offered: offered)
+            photoPicker(choices: choices)
             if photos.unsendableCount > 0 {
                 // Said here rather than left to the footer, because it is
                 // about the row directly above it: the number there is
@@ -389,11 +393,10 @@ private extension CommunityShareSheet {
     /// contribution form — see that file for the three rules the two screens
     /// have to agree about and why a second spelling of any of them would make
     /// the same tap mean two things.
-    func photoPicker(offered: [HikePhoto]) -> some View {
+    func photoPicker(choices: CommunitySharePhotoChoices) -> some View {
         CommunitySharePhotoStrip(
-            photos: offered,
+            choices: choices,
             excluded: $excludedPhotoIDs,
-            files: photoFiles,
             store: store,
             isSending: phase.isSending,
             onView: { viewedPhotoID = $0 }

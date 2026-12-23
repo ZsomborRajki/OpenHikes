@@ -169,6 +169,11 @@ struct CommunityPhotoShareSheet: View {
         // for its own copy was eight sorts a pass. See
         // ``CommunitySharePhotoTally``.
         let offered = CommunityPublisher.shareablePhotos(of: hike)
+        let choices = CommunitySharePhotoChoices(
+            photos: offered,
+            excluding: excludedPhotoIDs,
+            files: photoFiles
+        )
         // What this send would actually carry, and what it would leave behind.
         //
         // ``CommunitySharePhotoTally``, which ``CommunityShareSheet`` asks too:
@@ -181,7 +186,7 @@ struct CommunityPhotoShareSheet: View {
             files: photoFiles
         )
         NavigationStack {
-            Form { formContent(offered: offered, photos: photos) }
+            Form { formContent(choices: choices, photos: photos) }
                 .navigationTitle("Add Photos")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -190,9 +195,8 @@ struct CommunityPhotoShareSheet: View {
                 .interactiveDismissDisabled(phase.isSending)
                 .communitySharePhotoGallery(
                     $viewedPhotoID,
-                    photos: offered,
+                    choices: choices,
                     excluded: $excludedPhotoIDs,
-                    files: photoFiles,
                     store: store,
                     isSending: phase.isSending
                 )
@@ -202,7 +206,7 @@ struct CommunityPhotoShareSheet: View {
 
     @ViewBuilder
     private func formContent(
-        offered: [HikePhoto],
+        choices: CommunitySharePhotoChoices,
         photos: CommunitySharePhotoTally
     ) -> some View {
         switch phase {
@@ -212,7 +216,7 @@ struct CommunityPhotoShareSheet: View {
             finishSection
         default:
             targetSection
-            contentsSection(offered: offered, photos: photos)
+            contentsSection(choices: choices, photos: photos)
             if contribution.wouldDuplicate {
                 duplicateSection
             }
@@ -265,17 +269,16 @@ private extension CommunityPhotoShareSheet {
     }
 
     /// What is going, and what is not.
-    func contentsSection(offered: [HikePhoto], photos: CommunitySharePhotoTally) -> some View {
-        let alreadySent = alreadySentPhotoCount(of: offered)
+    func contentsSection(choices: CommunitySharePhotoChoices, photos: CommunitySharePhotoTally) -> some View {
+        let alreadySent = alreadySentPhotoCount(of: choices.photos)
         return Section {
             CommunitySendPhotoCountRow(
                 count: photos.count,
                 identifier: "community-photos-count"
             )
             CommunitySharePhotoStrip(
-                photos: offered,
+                choices: choices,
                 excluded: $excludedPhotoIDs,
-                files: photoFiles,
                 store: store,
                 isSending: phase.isSending,
                 onView: { viewedPhotoID = $0 }

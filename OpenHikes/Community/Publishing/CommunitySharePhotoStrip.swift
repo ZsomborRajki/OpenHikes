@@ -55,17 +55,12 @@ struct CommunitySharePhotoStrip: View {
     private static let excludedTileOpacity: Double = 0.4
 
     /// Every picture the form offers, including the ones struck off — which
-    /// still have to be drawn so they can be put back.
-    let photos: [HikePhoto]
+    /// still have to be drawn so they can be put back — and which of them go.
+    let choices: CommunitySharePhotoChoices
     /// Which of them are out, by id. Held by id rather than by index because
     /// the list is re-derived on every pass and an index would follow whatever
     /// moved into that slot.
     @Binding var excluded: Set<UUID>
-    /// Which of them this device holds the files of, once the disk has
-    /// answered — see ``CommunityPublisher/photosOnThisDevice(among:store:)``.
-    /// Decides which tiles the cap holds back, since a picture with no file
-    /// here holds no place under it.
-    var files: CommunityPhotoFiles = .unasked
     /// Where the photo files are.
     var store: HikePhotoStore = .shared
     /// Whether the form is mid-send, which is the one state the strip does not
@@ -76,13 +71,9 @@ struct CommunitySharePhotoStrip: View {
     var onView: ((UUID) -> Void)?
 
     var body: some View {
-        if !photos.isEmpty {
-            strip(CommunitySharePhotoChoices(
-                photos: photos,
-                excluding: excluded,
-                files: files
-            ))
-            if let onView, let first = photos.first {
+        if let first = choices.photos.first {
+            strip
+            if let onView {
                 // A row of its own under the strip rather than a header
                 // button, so it is where the eye already is after the tiles,
                 // and as wide as a row to tap.
@@ -96,13 +87,13 @@ struct CommunitySharePhotoStrip: View {
         }
     }
 
-    private func strip(_ choices: CommunitySharePhotoChoices) -> some View {
+    private var strip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             // Lazy for the reason ``HikePhotoSection/gallery(_:)`` is: an eager
             // stack starts a decode for every tile at once, for a row that shows
             // a handful.
             LazyHStack(spacing: PhotoTileMetrics.spacing) {
-                ForEach(photos) { photo in
+                ForEach(choices.photos) { photo in
                     tile(photo, choice: choices.choice(for: photo))
                 }
             }
@@ -121,7 +112,7 @@ struct CommunitySharePhotoStrip: View {
                 store: store,
                 size: PhotoTileMetrics.stripTileSize,
                 cornerRadius: PhotoTileMetrics.cornerRadius,
-                label: Self.label(for: photo, choice: choice, among: photos.count)
+                label: Self.label(for: photo, choice: choice, among: choices.photos.count)
             )
             .opacity(choice == .shared ? 1 : Self.excludedTileOpacity)
             .overlay(alignment: .topTrailing) {

@@ -148,7 +148,8 @@ extension CommunityUITests {
     ///
     /// The gallery writes the form's own set rather than a copy, so the count
     /// row the previous test watches is what proves it: a picture struck off
-    /// on its page is one fewer on the form the hiker goes back to.
+    /// on its page is one fewer on the form the hiker goes back to, and the
+    /// strip's own tile says which.
     @MainActor
     func testTheShareFormsGalleryChoosesWhatGetsShared() {
         let app = launchCommunity(
@@ -183,12 +184,34 @@ extension CommunityUITests {
             },
             "the page's own control should say the picture is now left out"
         )
+        let bar = app.navigationBars["2 of 3"]
+        XCTAssertTrue(
+            bar.staticTexts["2 of 3 shared"].waitForExistence(timeout: UITestTimeout.navigation),
+            "the bar's tally should drop, on the page the hiker is still on"
+        )
 
+        toggle.tap()
+        XCTAssertTrue(
+            bar.staticTexts["3 of 3 shared"].waitForExistence(timeout: UITestTimeout.navigation),
+            "putting the picture back should bring the tally back"
+        )
+        XCTAssertFalse((toggle.label as String).hasSuffix("not shared"))
+
+        toggle.tap()
+        XCTAssertTrue(bar.staticTexts["2 of 3 shared"].waitForExistence(timeout: UITestTimeout.navigation))
         app.navigationBars["2 of 3"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.trace) { count.value as? String == "2" },
             "the picture struck off in the gallery should be off the form too"
         )
+        let leftOut = app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "identifier BEGINSWITH %@ AND label ENDSWITH %@",
+                "community-share-photo-tile-",
+                "not shared"
+            )
+        )
+        XCTAssertEqual(leftOut.count, 1, "the strip should show that one picture, and no other, as left out")
     }
 
     /// A walk too short to share is told so, and asked for nothing.

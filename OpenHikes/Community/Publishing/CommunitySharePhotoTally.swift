@@ -158,6 +158,10 @@ nonisolated enum CommunityPhotoFiles: Equatable, Sendable {
 /// place under it. It reads as ``Choice/shared`` here and is drawn as the
 /// picture it cannot show, which says so itself
 /// (``PhotoUnavailability/notOnThisDevice``) — the form's footnote counts it.
+///
+/// A form builds it once in its own body and hands the one value to the strip
+/// and to the gallery. Built in the gallery's body it would be built again on
+/// every page turned, which moves none of what it is made from.
 nonisolated struct CommunitySharePhotoChoices: Sendable {
     /// What a tile's tick says.
     enum Choice: Equatable, Sendable {
@@ -169,7 +173,13 @@ nonisolated struct CommunitySharePhotoChoices: Sendable {
         case struckOff
     }
 
-    private let excluded: Set<UUID>
+    /// The strip's list, in its order, which is the gallery's pages too.
+    let photos: [HikePhoto]
+    /// Where each photograph stands in ``photos``, so that a page turned
+    /// looks its photograph up rather than searching for it.
+    private let positions: [UUID: Int]
+    /// The ones struck off, by id.
+    let excluded: Set<UUID>
     private let overTheLimit: Set<UUID>
     /// How many of the tiles go.
     let sharedCount: Int
@@ -191,6 +201,8 @@ nonisolated struct CommunitySharePhotoChoices: Sendable {
             onThisDevice: here
         )
         let goingIDs = Set(going.map(\.id))
+        self.photos = photos
+        positions = Dictionary(zip(photos.map(\.id), photos.indices)) { first, _ in first }
         self.excluded = excluded
         sharedCount = going.count
         overTheLimit = Set(
@@ -199,6 +211,10 @@ nonisolated struct CommunitySharePhotoChoices: Sendable {
                 .map(\.id)
         )
     }
+
+    /// Where the photograph `id` stands among ``photos``, or `nil` for one
+    /// not among them.
+    func index(of id: UUID) -> Int? { positions[id] }
 
     func choice(for photo: HikePhoto) -> Choice {
         if excluded.contains(photo.id) { return .struckOff }
