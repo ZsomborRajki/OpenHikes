@@ -2,21 +2,16 @@
 //  WalkStartedPill.swift
 //  OpenHikes
 //
-//  The pill at the top of the map that says a hike has started.
+//  The pill at the top of the map that says a hike has started. A walk begins
+//  on its own (``PendingWalkStart``), so the start is said where it is seen
+//  at every detent: which trail, a tap to open it, and an *x*.
 //
-//  A walk begins on its own, once matched fixes with Follow This Trail on
-//  show the hiker moving along the route — see ``PendingWalkStart``. Nobody
-//  tapped anything, so the start is said on the map, where it is seen at
-//  every detent: which trail, a tap to open it, and an *x*.
+//  It stands where the caption under *Search this area* does
+//  (``MapAreaSearchView``), dropped past the weather badge: the badge is
+//  another hierarchy's overlay, so there is nothing to anchor against.
 //
-//  The same place and the same glass as the caption *Search this area* hangs
-//  under — see ``MapAreaSearchView`` — centred and dropped past the weather
-//  badge rather than beside it, for the reason that caption is: the badge is
-//  another hierarchy's overlay and there is nothing to anchor against.
-//
-//  Reads ``TrailWalkSession/startNotice`` and nothing else, in a view of its
-//  own so the read is not charged to `OpenHikesView`'s body. The notice moves
-//  when a walk starts, when it ends and when the *x* is tapped.
+//  A view of its own so that reading ``TrailWalkSession/startNotice`` is not
+//  charged to `OpenHikesView`'s body.
 //
 
 import OpenHikesShared
@@ -24,26 +19,22 @@ import SwiftUI
 
 struct WalkStartedPill: View {
     /// The gap the caption under *Search this area* keeps from the weather
-    /// badge, so the two pills stand in the same place.
+    /// badge.
     private static let badgeSpacing: CGFloat = 6
-    /// Wide enough that a long title wraps rather than reaching the compass
-    /// or the badge's column.
+    /// So a long title wraps rather than reaching the compass or the badge.
     private static let sideMargin: CGFloat = 16
     private static let leadingPadding: CGFloat = 14
     private static let contentSpacing: CGFloat = 4
-    /// Half the tap target, so one line of text is a capsule and two are a
+    /// Half the tap target: one line of text is a capsule, and two are a
     /// rounded rectangle rather than a stadium.
     private static let cornerRadius = AccessibilityMetrics.minimumTapTarget / 2
 
     let session: TrailWalkSession
-    /// Landscape's side panel, which moves the badge — and so this — off the
-    /// map's leading edge to beside the panel.
+    /// The side panel moves the badge, and so this, off the map's leading edge.
     let usesSidePanel: Bool
-    /// The appearance the map under the pill keeps its chrome in —
-    /// ``MapBase/chrome`` — as the caption under *Search this area*, whose
-    /// glass this matches, does from inside the map view. Without it, dark
-    /// mode drew white text and the bright accent on dark glass over light
-    /// tiles, under a badge drawn light.
+    /// The appearance the map under the pill keeps its chrome in,
+    /// ``MapBase/chrome``. Without it, dark mode would draw dark glass over
+    /// light tiles.
     let chrome: MapChrome
     let onOpen: (UUID) -> Void
 

@@ -5,16 +5,8 @@
 //  *Share* from a walk's summary, and *Share Picture* from a hike's own
 //  screen: the walk as a picture, arranged in ``WalkShareEditor``.
 //
-//  It opens straight on the card. The picture under it is the first of the
-//  walk's own photographs, or the trail on a map for a hike with none, so
-//  there is always a card to look at, and a different picture is one tap on
-//  the editor's strip. Choosing used to be a screen before the editor, and a
-//  hike with no photographs met a single button on an empty page.
-//
-//  The hike's own photographs are offered first, the walk's before the rest,
-//  since those are the pictures of this walk; the library is the strip's last
-//  tile, for a picture the app never filed. The layout is remembered rather
-//  than held here, so it is there on the next card.
+//  It opens straight on the card, on the first of the walk's own photographs
+//  or, for a hike with none, the trail on a map.
 //
 
 import OpenHikesData
@@ -22,19 +14,18 @@ import OpenHikesShared
 import SwiftUI
 
 struct WalkShareFlow: View {
-    /// The hike's line as the screen that opened this read it. The walk's
-    /// figures and drawings are made from it here, off the main actor.
+    /// The hike's line as the screen that opened this read it.
     let line: ShownLine
     /// The trail as a walk's summary prepared it, when this was opened from
-    /// one, so the line is not walked a second time.
+    /// one.
     var prepared: WalkSummaryTrail?
-    /// The walk and its card, kept by the sheet so a turn of the phone does
-    /// not throw them away — see ``WalkShareSession``.
+    /// Kept by the sheet so a turn of the phone keeps the card: see
+    /// ``WalkShareSession``.
     let session: WalkShareSession
     var store: HikePhotoStore = .shared
 
-    /// For its `defaults`, where the layout is remembered: the app's own, so
-    /// a UI-testing launch's are fresh like every other setting it reads.
+    /// For its `defaults`, where the layout is remembered: a UI-testing
+    /// launch's are its own.
     @Environment(OpenHikesModel.self) private var appModel
 
     var body: some View {
@@ -47,8 +38,7 @@ struct WalkShareFlow: View {
                         store: store
                     )
                 } else {
-                    // The walk's drawings are being made: a moment, on a
-                    // line already read, or once the line has been.
+                    // The walk's drawings are being made.
                     ProgressView()
                         .controlSize(.large)
                         .tint(.white)
@@ -71,18 +61,15 @@ struct WalkShareFlow: View {
 
     /// Makes the card, then puts it on its first picture.
     ///
-    /// Both halves are safe to run again, which a turn of the phone does:
-    /// the flow is presented afresh by the new host, on the same session,
-    /// while the first one's work is cancelled wherever it had got to. The
-    /// first picture is the editor's own work, which no turn cancels — see
+    /// Both halves are safe to run again, because a turn of the phone presents
+    /// the flow afresh on the same session and cancels the first one's work.
+    /// The first picture is the editor's own work, which no turn cancels: see
     /// ``WalkShareEditorModel/openOnFirstPicture(_:load:)``.
     private func open() async {
         guard let walk = session.walk else { return }
         if session.editor == nil {
-            // The card is made once, so not from a line still being read: a
-            // walk ended from the map opens its hike and its summary at
-            // once, and a card made before the line landed would keep no
-            // trail and no climb for as long as it is open.
+            // The card is made once, so not from a line still being read: it
+            // would keep no trail and no climb for as long as it is open.
             guard await line.landedLine() != nil, let card = await makeCard(of: walk) else { return }
             session.editor = WalkShareEditorModel(
                 card: card,
@@ -91,8 +78,7 @@ struct WalkShareFlow: View {
             )
         }
         guard let editor = session.editor else { return }
-        // A flow presented again after a turn: a finger that was down on
-        // the one it replaced lifted with it.
+        // A finger that was down on a flow a turn replaced lifted with it.
         editor.endGestures()
         let first = Self.offered(for: walk).first
         editor.openOnFirstPicture(first.map { .photo($0.id) }) { [store] in
@@ -101,8 +87,7 @@ struct WalkShareFlow: View {
         }
     }
 
-    /// What the card says about `walk`, or `nil` when this flow was closed
-    /// or turned away while it was being worked out.
+    /// `nil` when this flow was closed or turned away meanwhile.
     private func makeCard(of walk: HikeWalk) async -> WalkShareCard? {
         let generation = session.generation
         let key = WalkSummaryRouteKey(walk: walk, line: line)
@@ -111,9 +96,8 @@ struct WalkShareFlow: View {
             trail = try? await WalkSummaryTrail.prepare(along: key)
         }
         guard !Task.isCancelled, session.generation == generation else { return nil }
-        // Whether the trail is still the one the walk was walked along. When
-        // it is not, the card draws the trail's outline without the covered
-        // stretches and leaves the climb off — see ``WalkShareFigures``.
+        // On a trail changed since the walk, the card draws the outline without
+        // the covered stretches and leaves the climb off.
         let matches = trail?.matches(walk, on: line) ?? false
         let ranges = walk.coverage.ranges
         let drawing = await Self.drawing(of: ranges, along: trail?.profile, walked: matches)

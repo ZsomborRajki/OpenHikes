@@ -2,31 +2,25 @@
 //  WalkShareMap.swift
 //  OpenHikes
 //
-//  The trail on a map, as a picture a share card can be drawn on: what a
-//  hike with no photographs is shared over, and what the editor's strip
-//  offers first.
+//  The trail on a map, as a picture a share card can be drawn on: Apple's
+//  satellite map with its labels, snapshotted to the card's own shape with
+//  the trail fitted into the part the figures leave free.
 //
-//  Apple's satellite map with its labels, snapshotted to the card's own
-//  shape, with the trail fitted into the part of the card the figures leave
-//  free and drawn on it here. The snapshot carries Apple's mark in its
-//  bottom-left corner, inside the band the card keeps for the wordmark,
-//  which is why a map is never moved or zoomed (``WalkSharePicture/isMap``):
-//  the mark has to stay on the picture.
+//  The snapshot carries Apple's mark in its bottom-left corner, inside the
+//  band the card keeps for the wordmark. The mark has to stay on the picture,
+//  so a map is never moved or zoomed (``WalkSharePicture/isMap``).
 //
-//  With no map to be had (no signal, or a test launch, which asks for none)
-//  the trail is drawn the same size on the hike's own color instead, so
-//  *Map* always gives a card. See ``poster(_:)``.
+//  With no map to be had, the trail is drawn on the hike's own color instead
+//  (``poster(_:)``), so *Map* always gives a card.
 //
 
 import CoreLocation
 import MapKit
 import UIKit
 
-/// The trail as coordinates: what a map is drawn from.
 nonisolated struct WalkShareTrack: Sendable {
-    /// One line per walked run of the trail; nothing across a pause.
+    /// One line per walked run; nothing across a pause.
     let lines: [[CLLocationCoordinate2D]]
-    /// The stretches the walk covered.
     let walked: [[CLLocationCoordinate2D]]
 
     static let empty = Self(lines: [], walked: [])
@@ -34,32 +28,27 @@ nonisolated struct WalkShareTrack: Sendable {
 
 nonisolated struct WalkShareMapRequest: Sendable {
     let track: WalkShareTrack
-    /// The same trail fitted into a unit square, for ``WalkShareMap/poster(_:)``.
+    /// Fitted into a unit square, for ``WalkShareMap/poster(_:)``.
     let shape: WalkShareRouteShape
     let format: WalkShareFormat
-    /// The hike's color, which the trail is drawn in.
     let tint: UIColor
 }
 
-/// The map for a request, or `nil` when none could be had.
-///
-/// A deliberate test seam (see *Deliberate test seams* in `AGENTS.md`): the
-/// one implementation asks Apple's map servers, which no suite may reach.
+/// The map for a request, or `nil` when none could be had. A test seam: the
+/// one implementation asks Apple's map servers.
 typealias WalkShareMapRendering = @Sendable (WalkShareMapRequest) async -> PhotoImage?
 
 nonisolated enum WalkShareMap {
-    /// The pixels per point a poster is drawn at, which makes it as wide as
-    /// the exported picture or wider.
+    /// Pixels per point, which makes a poster at least as wide as the export.
     static let posterScale: CGFloat = 3
 
     /// The part of the card the trail is fitted into, as shares of the card:
-    /// clear of the figures and the wordmark along the bottom, and of the
-    /// edges.
+    /// clear of the figures, the wordmark and the edges.
     static let trailTop: CGFloat = 0.1
     static let trailSide: CGFloat = 0.12
     static let trailBottom: CGFloat = 0.36
-    /// The least ground a map shows across the trail's frame, so a walk
-    /// round one field is not a picture of a hedge.
+    /// The least ground a map shows across the trail's frame, so a walk round
+    /// one field is not a picture of a hedge.
     static let minimumSpanMeters = 600.0
 
     private static let lineWidth: CGFloat = 4.5
@@ -68,11 +57,9 @@ nonisolated enum WalkShareMap {
     private static let faintOpacity: CGFloat = 0.55
     private static let dotRadiusShare: CGFloat = 1.25
     private static let dotRingShare: CGFloat = 1.5
-    /// Points closer than this to the last one drawn are left out.
     private static let minimumStep: CGFloat = 0.75
 
-    /// What this launch draws its maps with: Apple's, or nothing for a test
-    /// launch, which gets the poster.
+    /// Apple's map, or nothing for a test launch, which gets the poster.
     @MainActor
     static func forThisLaunch() -> WalkShareMapRendering? {
         // A guard rather than a conditional: Swift 6.3, which CodeQL compiles
@@ -81,15 +68,13 @@ nonisolated enum WalkShareMap {
         return { request in await snapshot(request) }
     }
 
-    /// The size a map is drawn at, in points: as wide as the card's boxes
-    /// were designed at, so a label on the map is the size beside them that
-    /// it is in Maps.
+    /// In points, as wide as the card's boxes were designed at, so a label on
+    /// the map is the size beside them that it is in Maps.
     static func pointSize(for format: WalkShareFormat) -> CGSize {
         let width = WalkShareMetrics.referenceWidth
         return CGSize(width: width, height: (width / format.aspect).rounded())
     }
 
-    /// Where on a card of `size` the trail is fitted.
     static func trailFrame(on size: CGSize) -> CGRect {
         CGRect(
             x: size.width * trailSide,
@@ -100,10 +85,8 @@ nonisolated enum WalkShareMap {
     }
 
     /// The ground a card of `size` shows so that `box` fills
-    /// ``trailFrame(on:)`` along its tighter side and is centered in it.
-    ///
-    /// Measured from the box's west edge by its eastward span, so a trail
-    /// across the antimeridian is the few kilometers it covers.
+    /// ``trailFrame(on:)`` along its tighter side, centered in it. Measured
+    /// eastward from the box's west edge, for a trail across the antimeridian.
     static func mapRect(around box: TileBoundingBox, on size: CGSize) -> MKMapRect {
         let world = MKMapSize.world.width
         let northWest = MKMapPoint(CLLocationCoordinate2D(latitude: box.northLat, longitude: box.westLon))
@@ -127,7 +110,6 @@ nonisolated enum WalkShareMap {
         )
     }
 
-    /// Apple's map under the trail, or `nil` when it could not be had.
     @concurrent
     static func snapshot(_ request: WalkShareMapRequest) async -> PhotoImage? {
         guard let box = TileBoundingBox(route: Array(request.track.lines.joined())) else { return nil }
@@ -166,17 +148,14 @@ nonisolated enum WalkShareMap {
     }
 
     /// The trail on the hike's own color, at the size and place a map would
-    /// have drawn it: what *Map* gives when there is no map to be had.
-    ///
-    /// Off the main actor, as the map is: it is a bitmap the export's width,
-    /// a few tens of milliseconds to draw.
+    /// have drawn it. Off the main actor: it takes a few tens of milliseconds
+    /// to draw.
     @concurrent
     static func poster(_ request: WalkShareMapRequest) async -> PhotoImage {
         assertOffMainThread("A share card's map poster must be drawn off the main thread")
         let size = pointSize(for: request.format)
         let frame = trailFrame(on: size)
-        // The unit square the trail was fitted into, as large as the frame
-        // takes and centered in it.
+        // The unit square the trail was fitted into, centered in the frame.
         let side = min(frame.width, frame.height)
         let square = CGRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side)
         func placed(_ lines: [[CGPoint]]) -> [[CGPoint]] {
@@ -221,10 +200,8 @@ nonisolated enum WalkShareMap {
         return UIColor(red: red * kept, green: green * kept, blue: blue * kept, alpha: 1)
     }
 
-    /// The trail, faint where the walk did not cover it, with the covered
-    /// stretches firm over it, a dot where it starts and a ring where it
-    /// ends. With nothing covered to draw, the whole trail is firm: a trail
-    /// edited since the walk, as ``WalkShareRouteBox`` draws it.
+    /// The trail as ``WalkShareRouteBox`` draws it: faint under the covered
+    /// stretches, and firm when there are none.
     private static func draw(
         trail: [[CGPoint]],
         walked: [[CGPoint]],
@@ -266,7 +243,6 @@ nonisolated enum WalkShareMap {
             context.strokeEllipse(in: rect)
         }
         guard let start = trail.first?.first, let finish = trail.last?.last else { return }
-        // A loop ends on its start, and one mark says both.
         if hypot(finish.x - start.x, finish.y - start.y) > radius * 2 {
             dot(at: finish, fill: casing.withAlphaComponent(1), ring: line)
         }

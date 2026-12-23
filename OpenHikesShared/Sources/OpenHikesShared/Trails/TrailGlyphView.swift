@@ -2,37 +2,16 @@
 //  TrailGlyphView.swift
 //  OpenHikesShared
 //
-//  Draws a trail as a stroked line fitted to the view's bounds, with an
-//  optional dot at the last-known position — no basemap, no image assets, no
-//  network. This is the iOS widget's fallback whenever a rendered basemap
-//  isn't available yet: the first seconds after a trail is selected, offline,
-//  or if a snapshot render failed. See ``TrailMapView``, which draws this
-//  instead of a map in exactly those cases.
-//
-//  The fit-to-bounds projection here is what makes it a good fallback rather
-//  than a degraded one: with no basemap to line up against, the trail is free
-//  to fill the whole frame at whatever scale shows it best.
+//  Draws a trail as a line fitted to the view's bounds, with a dot at the
+//  last-known position. ``TrailMapView`` draws it where there is no rendered
+//  basemap: just after a trail is selected, offline, or after a failed
+//  render.
 //
 
 import SwiftUI
 
-/// Internal, and it used to be public for a reason that stopped being true.
-///
-/// The watch app drew with this directly in its first version, because there
-/// was no basemap to render against — a rendered snapshot is hundreds of
-/// kilobytes crossing a Bluetooth link for a screen an inch wide, and a tile
-/// cache is not something that belongs on a watch. A line fitted to the bounds
-/// was what a watch had room to show.
-///
-/// It has a real map now: ``TrailMapScreen`` draws an Apple `Map` with a
-/// `MapPolyline` over it, tuned for hiking, and nothing on the wrist reaches
-/// for this any more. So the only caller left is ``TrailMapView``, one file
-/// over, which draws this instead of a map on iOS whenever a rendered basemap
-/// is not available — the first seconds after a trail is selected, offline, or
-/// after a render failed.
 struct TrailGlyphView: View {
     private let polyline: [SharedTrailSnapshot.CodableCoordinate]
-    /// ``SharedTrailSnapshot/pauseIndices``, into `polyline`.
     private let pauseIndices: [Int]
     private let liveFix: SharedTrailSnapshot.CodableCoordinate?
     private let tint: Color
@@ -71,11 +50,10 @@ struct TrailGlyphView: View {
         }
     }
 
-    // Minimum cos(latitude) to prevent degenerate near-polar bounding boxes from
-    // blowing up the projection scale.
+    // Keeps a near-polar route from blowing up the projection scale.
     static let minCosLat: Double = 0.15
-    // Near-zero floor for bounding-box extents, preventing division by zero on
-    // single-point or perfectly vertical/horizontal routes.
+    // Prevents a division by zero on a single-point or perfectly straight
+    // route.
     static let minBoundsExtent: Double = 1e-9
 
     struct Projected {
@@ -83,23 +61,14 @@ struct TrailGlyphView: View {
         let liveFixPoint: CGPoint?
     }
 
-    /// Projects lat/lon into a 2D shape fitted to `size`, using a simple
-    /// equirectangular approximation around the route's own center latitude —
-    /// indistinguishable from a true projection at trail scale, and the right
-    /// choice here precisely *because* nothing else has to agree with it.
-    /// (``TrailMapView``, which must line up with a rendered map, projects
-    /// through ``Mercator`` instead.)
+    /// Projects lat/lon into a 2D shape fitted to `size`, with an
+    /// equirectangular approximation around the route's own center latitude:
+    /// nothing else has to line up with it. Internal so
+    /// ``TrailGlyphProjectionTests`` can hold it to exact outputs.
     ///
-    /// Internal rather than private so ``TrailGlyphProjectionTests`` can hold
-    /// it to exact outputs: it is the only maths in the widget's fallback, it
-    /// divides by three separately-floored quantities, and a canvas cannot be
-    /// asked afterwards where it put the line.
-    ///
-    /// Longitude is unwrapped before anything is measured: every point, the
-    /// live fix included, is placed the short way round from the middle of the
-    /// narrowest arc holding the route — the one ``UnitMercatorRect`` bounds
-    /// the basemap with. Raw longitudes would read a step from 179.99° to
-    /// -179.99° as nearly a whole world westward, and fit that instead.
+    /// Every point is placed the short way round from the middle of the arc
+    /// ``UnitMercatorRect`` bounds the route with. Raw longitudes would read a
+    /// step across the antimeridian as nearly a whole world.
     static func project(
         polyline: [SharedTrailSnapshot.CodableCoordinate],
         liveFix: SharedTrailSnapshot.CodableCoordinate?,
@@ -114,15 +83,13 @@ struct TrailGlyphView: View {
         }
         let centerLat = (minLat + maxLat) / 2
         let cosLat = max(cos(centerLat * .pi / 180), Self.minCosLat)
-        // The box refuses a route with a non-finite coordinate in it. Any
-        // point of the route is a good enough reference for one of those,
-        // whose line is already broken where that coordinate falls.
+        // The box refuses a route with a non-finite coordinate in it, whose
+        // line is broken anyway: any point is a good enough reference.
         let centerLon = UnitMercatorRect(bounding: polyline)
             .map { Mercator.longitude(unitX: $0.originX + $0.width / 2) } ?? first.longitude
 
         func flat(_ c: SharedTrailSnapshot.CodableCoordinate) -> CGPoint {
             let longitude = centerLon + WatchGeodesy.normalizedLongitudeDelta(c.longitude - centerLon)
-            // Screen y grows downward; latitude grows north, so flip it.
             return CGPoint(x: longitude * cosLat, y: -c.latitude)
         }
 
@@ -138,12 +105,9 @@ struct TrailGlyphView: View {
         let availableWidth = max(size.width - inset * 2, 1)
         let availableHeight = max(size.height - inset * 2, 1)
         let scale = min(availableWidth / boundsWidth, availableHeight / boundsHeight)
-        // Centre on what is actually drawn, which for a route with no extent
-        // at all is a point. Centring on the *floored* extents instead would
-        // multiply the 1e-9 floor by the enormous scale that same floor
-        // produced and get back a full available width, putting a hiker who
-        // is standing still — every fix identical — in the top-left corner
-        // rather than in the middle of the glyph.
+        // Center on what is actually drawn, not on the *floored* extents: the
+        // floor times the scale it produced is a full width, and would put a
+        // hiker who stands still in the corner.
         let originX = (size.width - (maxX - minX) * scale) / 2
         let originY = (size.height - (maxY - minY) * scale) / 2
 
@@ -155,29 +119,23 @@ struct TrailGlyphView: View {
     }
 }
 
-/// The trail line and position dot themselves, once someone else has decided
-/// where the points go. Shared by ``TrailGlyphView`` (fit-to-bounds, no
-/// basemap) and ``TrailMapView`` (Mercator, registered to a rendered map) so
-/// the trail reads identically on every surface regardless of what's under it.
+/// The trail line and position dot themselves, shared by ``TrailGlyphView``
+/// and ``TrailMapView`` so the trail looks alike whatever is under it.
 enum TrailStroke {
-    /// How faint a paused stretch is: the phone's and the watch's paused
-    /// alpha, so the three surfaces say "not trail" alike.
+    /// The phone's and the watch's paused alpha.
     static let pausedOpacity: Double = 0.4
 
     /// The lines to stroke: each walked run as trail, and each paused stretch
-    /// between them as a pause — see ``TrailRuns``. A line with no pause is
-    /// one walked run of every point, which is what was drawn before pauses
-    /// were (#1034).
+    /// as a pause. See ``TrailRuns``.
     struct Pieces: Equatable {
         let walked: [[CGPoint]]
         let paused: [[CGPoint]]
-        /// Where the line starts and where it ends, whatever kind of leg
-        /// leaves the one and arrives at the other: where its end marks go.
+        /// Whatever kind of leg leaves the one and arrives at the other.
         let start: CGPoint?
         let end: CGPoint?
 
-        /// - Parameter pauseIndices: the indices into `points` of the points
-        ///   a pause arrives at — ``SharedTrailSnapshot/pauseIndices``.
+        /// - Parameter pauseIndices: ``SharedTrailSnapshot/pauseIndices``, into
+        ///   `points`.
         init(points: [CGPoint], pauseIndices: [Int]) {
             let runs = TrailRuns(pointCount: points.count, pauseIndices: pauseIndices)
             walked = runs.walkedRuns.map { Array(points[$0]) }
@@ -187,28 +145,23 @@ enum TrailStroke {
         }
     }
 
-    /// What is drawn on a line beside the line itself. Nothing, unless a
-    /// caller asks: the Trail Stats widget's panel and the previews draw the
-    /// line as they always did.
+    /// What is drawn on a line beside the line itself. Nothing, unless a caller
+    /// asks.
     struct Marks: Equatable {
         static let unmarked = Self()
 
-        /// Which of the line's ends are marked.
         var ends: TrailEndMarks = .neither
-        /// Where the hiker has got to, so the way behind them is drawn at
-        /// the line's width and the way ahead thinner. `nil` draws the whole
-        /// line alike.
+        /// The way behind the hiker is drawn at the line's width and the way
+        /// ahead thinner. `nil` draws the whole line alike.
         var wayBehind: TrailWayBehind?
     }
 
-    /// The border under a line and round its marks, which follows the map the
-    /// line is on as the app's own lines do: dark on a light map, where a
-    /// white one is lost against snow and pale meadow, and white on a dark
+    /// The border under a line and round its marks: dark on a light map, where
+    /// a white one is lost against snow and pale meadow, and white on a dark
     /// one.
     enum Casing: Equatable, CaseIterable {
-        /// Over a flat fill, where a border on the line would only add fuzz.
-        /// The marks keep a white ground of their own, to stand apart from
-        /// the line they are on.
+        /// Over a flat fill. The marks keep a white ground, to stand apart from
+        /// the line.
         case offMap
         case onDarkMap
         case onLightMap
@@ -217,7 +170,6 @@ enum TrailStroke {
             self = appearance == .dark ? .onDarkMap : .onLightMap
         }
 
-        /// The border under the line, or `nil` for none.
         var line: Color? {
             switch self {
             case .offMap: nil
@@ -226,7 +178,6 @@ enum TrailStroke {
             }
         }
 
-        /// The ground a mark stands on.
         var mark: Color {
             switch self {
             case .offMap, .onDarkMap: .white
@@ -235,36 +186,29 @@ enum TrailStroke {
         }
     }
 
-    /// How a line is stroked: its color, its width, and the border under it.
     struct Style {
         let tint: Color
         let lineWidth: CGFloat
-        /// None over a flat background where it would only add fuzz; one
-        /// over map imagery, where a bare stroke loses contrast the moment
-        /// it crosses a road or a patch of scrub, in the shade that stands
-        /// out on that map — see ``Casing``.
         let casing: Casing
     }
 
-    /// The sizes of what ``draw(_:liveFixPoint:style:marks:in:)`` puts on the
-    /// line, each as a share of the line's width so that every family draws
-    /// the same picture at its own scale. ``Reach`` reads them to say how
-    /// much room the picture takes.
+    /// Each a share of the line's width, so every family draws the same picture
+    /// at its own scale. ``Reach`` reads them to say how much room the picture
+    /// takes.
     enum Metrics {
         static let lightCasingOpacity: Double = 0.85
         static let darkCasingOpacity: Double = 0.8
         static let casingWidthBonus: CGFloat = 2.5
-        /// The way ahead beside the way behind: thin enough to read as not
-        /// yet walked, wide enough to stay a line over a busy map. Its
-        /// border is thinner too, or a dark one is all that is seen of it.
+        /// Thin enough to read as not yet walked, wide enough to stay a line
+        /// over a busy map. Its border is thinner too, or a dark one is all
+        /// that is seen of it.
         static let aheadWidthShare: CGFloat = 0.5
         static let aheadCasingWidthBonus: CGFloat = 1.6
         static let fixRingShare: CGFloat = 2.6
         static let fixDotShare: CGFloat = 1.6
         /// The dark rim round the hiker's white ring on a light map.
         static let fixRimBonus: CGFloat = 1.5
-        /// The start: a ring, white inside, so it is not taken for the
-        /// hiker's filled dot.
+        /// A ring, white inside, so it is not taken for the hiker's filled dot.
         static let startCasingShare: CGFloat = 2.5
         static let startRingShare: CGFloat = 1.9
         static let startHoleShare: CGFloat = 0.9
@@ -275,13 +219,8 @@ enum TrailStroke {
         static let loopShare: CGFloat = 3
     }
 
-    /// - Parameters:
-    ///   - pieces: the line, cut at its pauses. The paused stretches are
-    ///     drawn faded and dotted, under the trail and without its casing,
-    ///     because a drive between two walked pieces is not trail (#962) and
-    ///     must not look like it.
-    ///   - marks: the line's ends, and the way behind the hiker drawn apart
-    ///     from the way ahead — see ``Marks``.
+    /// The paused stretches are drawn faded and dotted, without the casing,
+    /// because a pause is not trail.
     static func draw(
         _ pieces: Pieces,
         liveFixPoint: CGPoint?,
@@ -292,11 +231,8 @@ enum TrailStroke {
         guard !pieces.walked.isEmpty || !pieces.paused.isEmpty else { return }
         let tint = style.tint, lineWidth = style.lineWidth, casing = style.casing
 
-        // One path a pass, holding every piece as a subpath of its own
-        // (`addLines` starts one), stroked once: one stroke paints where its
-        // pieces overlap once, as the single line did. Stroked piece by
-        // piece, an out-and-back paused at the top, two runs along the same
-        // trail, came out darker there than the tint the hiker chose.
+        // One path a pass, stroked once, so ground two pieces share is painted
+        // once: stroked piece by piece, an out-and-back came out darker there.
         func path(_ lines: [[CGPoint]]) -> Path {
             var drawn = Path()
             for line in lines { drawn.addLines(line) }
@@ -305,27 +241,23 @@ enum TrailStroke {
         func rounded(_ width: CGFloat) -> StrokeStyle {
             StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
         }
-        // With no hiker on it the whole line is drawn as the way behind is:
-        // at the line's own width.
         let split = marks.wayBehind.map { pieces.split(at: $0, near: liveFixPoint) }
         let behind = path(split?.behind ?? pieces.walked)
         let ahead = path(split?.ahead ?? [])
         let aheadWidth = lineWidth * Metrics.aheadWidthShare
 
-        // Dots a line's width across and two apart: a dash shorter than its
-        // round caps is drawn as a dot.
+        // A dash shorter than its round caps is drawn as a dot.
         let dotted = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round, dash: [0.5, lineWidth * 2])
         context.stroke(path(pieces.paused), with: .color(tint.opacity(pausedOpacity)), style: dotted)
-        // The casing under every run's line, so where two runs cross the
-        // casing does not cut through either line.
+        // Under every run's line, so where two runs cross the casing cuts
+        // through neither.
         if let border = casing.line {
             laidOnce(border, in: context) { layer, halo in
                 layer.stroke(ahead, with: halo, style: rounded(aheadWidth + Metrics.aheadCasingWidthBonus))
                 layer.stroke(behind, with: halo, style: rounded(lineWidth + Metrics.casingWidthBonus))
             }
         }
-        // The way ahead first, so the way behind runs over it where a route
-        // doubles back along its own ground.
+        // The way behind runs over the way ahead where a route doubles back.
         laidOnce(tint, in: context) { layer, color in
             layer.stroke(ahead, with: color, style: rounded(aheadWidth))
             layer.stroke(behind, with: color, style: rounded(lineWidth))
@@ -334,9 +266,8 @@ enum TrailStroke {
         drawEnds(marks.ends, of: pieces, tint: tint, lineWidth: lineWidth, ground: casing.mark, in: &context)
 
         guard let dot = liveFixPoint else { return }
-        // The hiker keeps a white ring on every map, as a position does. On
-        // a light one the ring gets the line's dark border, or it is lost
-        // wherever the hiker stands off the line.
+        // The hiker keeps a white ring on every map. On a light one it gets the
+        // dark border, or it is lost off the line.
         let ring = lineWidth * Metrics.fixRingShare
         if casing == .onLightMap {
             context.fill(disc(at: dot, diameter: ring + Metrics.fixRimBonus), with: .color(casing.mark))
@@ -345,14 +276,9 @@ enum TrailStroke {
         context.fill(disc(at: dot, diameter: lineWidth * Metrics.fixDotShare), with: .color(tint))
     }
 
-    /// Strokes that are one line, painted as one: drawn solid into a layer
-    /// of their own, which is then laid down at the color's opacity.
-    ///
-    /// The way behind and the way ahead are two strokes, and an out-and-back
-    /// runs the one over the other. Each stroked in a tint the hiker made
-    /// see-through, the shared ground took the tint twice and came out
-    /// darker than the rest of the line, as two runs stroked apart once did
-    /// (see `path` above).
+    /// Strokes that are one line, painted as one: drawn solid into a layer,
+    /// which is laid down at the color's opacity. Stroked apart in a
+    /// see-through tint, ground they share would take the tint twice.
     private static func laidOnce(
         _ color: Color,
         in context: GraphicsContext,
@@ -366,13 +292,8 @@ enum TrailStroke {
         group.drawLayer { layer in strokes(&layer, shading) }
     }
 
-    /// The start as a ring and the end as a square stood on its corner, each
-    /// on a ground of its own, in the line's border's shade, so that it
-    /// holds over a map and over the line it stands on.
-    ///
-    /// The ends are the route's, as it is stored, and not the walk's: a
-    /// hiker walking a route back to front arrives at the ring. The thin
-    /// line ahead of them says which way they are going.
+    /// The start as a ring and the end as a square stood on its corner. They
+    /// are the route's ends as it is stored, not the walk's.
     private static func drawEnds(
         _ ends: TrailEndMarks,
         of pieces: Pieces,

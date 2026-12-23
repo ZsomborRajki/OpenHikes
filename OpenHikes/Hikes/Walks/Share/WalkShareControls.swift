@@ -4,12 +4,7 @@
 //
 //  The share card editor's controls: the card's shape and what is on it, in
 //  the bar, and what the selected box can change, on a small bar beside it.
-//
-//  There is no settings screen. What a box can change appears beside that
-//  box when it is tapped, and goes when the picture is. Each choice is shown
-//  as what it gives, a swatch of the line's colour or of the box with and
-//  without its backing, because the words they replaced ("Card", "Trail")
-//  named the option and left the hiker to try it to find out.
+//  Each choice is shown as what it gives, a swatch rather than a word.
 //
 
 import OpenHikesShared
@@ -17,7 +12,6 @@ import SwiftUI
 
 // MARK: - In the bar
 
-/// The card's shape, as three ratios.
 struct WalkShareFormatPicker: View {
     let model: WalkShareEditorModel
 
@@ -53,8 +47,7 @@ struct WalkShareFormatPicker: View {
                 .frame(height: Self.trackHeight)
         }
         .sensoryFeedback(HapticMoment.choiceChanged.feedback, trigger: chosen)
-        // A map is drawn to the card's shape, so a card on one draws it
-        // again here — see ``WalkShareEditorModel/redrawMapIfShown()``.
+        // A map is drawn to the card's shape, so a card on one draws it again.
         .task(id: chosen) { await model.redrawMapIfShown() }
     }
 }
@@ -75,8 +68,8 @@ struct WalkShareLayoutMenu: View {
                             set: { model.setHidden(!$0, widget) }
                         )
                     )
-                    // A box with nothing to draw here: a trail with no
-                    // heights has no profile, and a map draws the route.
+                    // A trail with no heights has no profile, and a map draws
+                    // the route.
                     .disabled(!model.isAvailable(widget))
                 }
             }
@@ -93,7 +86,6 @@ struct WalkShareLayoutMenu: View {
 }
 
 extension WalkShareWidget {
-    /// What the box is called, in the layout menu and to VoiceOver.
     var name: String {
         switch self {
         case .stats: String(localized: "Figures")
@@ -110,16 +102,14 @@ extension WalkShareWidget {
         }
     }
 
-    /// The box in little, for the swatches of its two styles. The figures'
-    /// is plain letters: their menu symbol, drawn twice side by side at a
-    /// swatch's size, read as a number to be typed.
+    /// The figures' is plain letters: their menu symbol, twice side by side at
+    /// a swatch's size, reads as a number to be typed.
     var swatchSymbol: String {
         self == .stats ? "textformat" : symbol
     }
 }
 
-/// The share item, in a view of its own so a settled layout rebuilds this
-/// button and not the editor around it.
+/// In a view of its own so a settled layout does not rebuild the editor.
 struct WalkShareButton: View {
     let model: WalkShareEditorModel
 
@@ -141,7 +131,6 @@ struct WalkShareButton: View {
 
 // MARK: - Beside the selected box
 
-/// What the selected box can change.
 struct WalkShareBoxControls: View {
     let model: WalkShareEditorModel
     let widget: WalkShareWidget
@@ -171,9 +160,9 @@ struct WalkShareBoxControls: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 8)
         .glassSurface(.regular, in: .capsule)
-        // A container of its own, so the bar's identifier stays on the bar:
-        // on a plain stack SwiftUI pushes it down onto its controls, and the
-        // leaf identifiers under it are lost.
+        // A container of its own, so the bar's identifier stays on the bar: on
+        // a plain stack SwiftUI pushes it down onto its controls, whose own are
+        // lost.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("walk-share-controls")
     }
@@ -185,7 +174,6 @@ struct WalkShareBoxControls: View {
             .accessibilityHidden(true)
     }
 
-    /// The box straight on the picture, or on its frosted card.
     private var styleSwatches: some View {
         let style = model.layout.style(of: widget)
         return HStack(spacing: 0) {
@@ -219,7 +207,7 @@ struct WalkShareBoxControls: View {
         }
     }
 
-    /// The colour of the route's line and the profile's, which share one.
+    /// The route's line and the profile's share one.
     private var colorSwatches: some View {
         let chosen = model.layout.lineColor
         return HStack(spacing: 0) {
@@ -241,11 +229,9 @@ struct WalkShareBoxControls: View {
         .accessibilityIdentifier("walk-share-line-color")
     }
 
-    /// Which figures the box prints. At the limit the ones not shown are
-    /// disabled, and the last one shown cannot be switched off, which is the
-    /// rule ``WalkShareLayout/toggling(_:)`` keeps whatever the menu does.
-    /// The date is apart from them: it is printed under the name, and costs
-    /// none of the figures' places.
+    /// At the limit the figures not shown are disabled, and the last one shown
+    /// cannot be switched off: the rule ``WalkShareLayout/toggling(_:)`` keeps.
+    /// The date costs none of the figures' places.
     private var figuresMenu: some View {
         let shown = model.layout.shownStats
         return Menu {
@@ -301,7 +287,6 @@ private struct WalkShareStyleSwatch: View {
     }
 }
 
-/// A line colour as a dot of it, ringed when it is the one chosen.
 private struct WalkShareColorSwatch: View {
     let color: Color
     let isChosen: Bool

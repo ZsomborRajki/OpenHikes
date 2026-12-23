@@ -2,112 +2,46 @@
 //  WalkTimeLeft.swift
 //  OpenHikes
 //
-//  How long the rest of a followed trail takes, which is the half of "how far
-//  is left" a hiker late in the afternoon actually wants.
+//  How long the rest of a followed trail takes.
 //
-//  ## The signposts first, then the hiker
+//  The way ahead, its distance and its climb, is timed by the signposts' rule
+//  (DIN 33466, ``WalkingTimeEstimate``). Once the walk has covered enough to
+//  say, that is scaled by how the hiker's active time compares with the same
+//  rule over what they have walked, within ``paceFactorBounds``.
 //
-//  The rest of the route is estimated the way a planned one is — DIN 33466,
-//  ``WalkingTimeEstimate`` — over the distance from the hiker to the end they
-//  are going for, and what the line climbs and drops on the way there. Then,
-//  once the walk has covered enough to say, it is scaled by how this hiker
-//  compares with the signposts *today*: the active time they have spent over
-//  what the same rule says the covered stretches should have taken. The
-//  hiker's own pace beats any formula, and it beats it most on exactly the
-//  days — tired, heavily laden, in snow — when the time left matters.
-//
-//  The scale is bounded both ways. A hiker who sprinted the first kilometre,
-//  or stood at a viewpoint for twenty minutes of it, is not going to walk the
-//  rest at twice or half the signposts' pace, and an estimate that swung that
-//  far on the first stretch would be the least trustworthy figure on screen.
-//
-//  ## When there is no figure
-//
-//  With no heights on the route and no calibration yet there is nothing to
-//  say but the flat pace, which is out by a factor of two on an alpine route —
-//  so that case answers `nil` rather than a figure. Once the walk has
-//  calibrated itself the flat estimate is scaled by a pace that already
-//  includes whatever the hiker has been climbing, and is worth showing.
-//
-//  ## Which way the walk is going
-//
-//  A walk can cover the route from its stored end back to its start —
-//  ``TrailWalkRecord/reachesEnd(atMatch:)`` finishes either way — and a loop
-//  is walked backwards as often as not. Then what is ahead is the stretch from
-//  the start to the hiker, and its climbs are descents: DIN 33466 times the
-//  two differently, so both have to turn round. Which way is ahead is
-//  ``TrailWalkCoverage/direction``: the way the walk's matches last moved a
-//  turn's length, in the order they landed.
-//
-//  Not the stretches covered, which keep no order. A hiker who walked 8 km up
-//  and turned back has most of that ground on the side they are walking
-//  towards for kilometres, and it read as carrying on, with the summit still
-//  to climb (#1195). Only a walk that has not yet moved a turn's length has
-//  nothing better than the coverage, and there it is behind the hiker
-//  whichever way they set off.
-//
-//  The way ahead is the distance as well as the climb —
-//  ``metersAhead(position:coverage:routeMeters:)`` — and not the ground the
-//  walk has yet to cover. The same hiker, turned back at 8 km of 10 and now
-//  at 6.5 km, has 6.5 km to the start and none of the 2 km beyond the turn:
-//  timed over those 2 km, the signposts said 40 minutes for a walk of 107,
-//  and the after-dark warning, which reads this figure, could stay quiet for
-//  a hiker who will be out after dark (#1304). The readout beside the figure
-//  states the same distance, ``TrailWalkSession/metersLeft``, and leaves the
-//  coverage to the percentage hiked.
-//
-//  What is behind needs no guess. The coverage keeps which way each stretch
-//  was walked (#1012), so the calibration measures the signposts' time for
-//  each one the way the hiker climbed it — ``RouteProfile/climb(walking:)``,
-//  the share card's figure — over the length of those directed stretches.
-//  Turning the whole union round by the way ahead timed a walk that turned
-//  back against a climb it never made, and a stretch walked there and back
-//  counted once against twice the time (#1039).
-//
-//  ## Every line on foot
-//
-//  A walk is timed at a hiker's pace whatever the line it follows was made
-//  by: a recording, an import, or a trail drawn in the maker, which keeps
-//  nothing of what it was drawn for — not the stops, and not the travel
-//  mode (see ``TrailDraftSave``). A ride along a line drawn for cycling is
-//  timed as a walk until ``calibrationMeters`` and ``calibrationSeconds`` of
-//  it have calibrated the figure: the same calibration that brings a fast
-//  hiker's figure down, bounded by ``paceFactorBounds``.
-//
-//  ## On the map
-//
-//  The same figure stands on the line, halfway along the way ahead —
-//  ``midwayAhead(position:coverage:routeMeters:)`` — the way the maker puts a
-//  route's time on the route and Apple Maps puts one on each of its routes.
-//  Halfway, so it is on the ground it times, and as far from the hiker's dot
-//  and from the end's pin as that ground allows. See
-//  `MapCoordinator+WalkTimeLeft.swift`.
+//  - With no heights and no calibrated pace the answer is `nil`: the flat
+//    pace alone is out by a factor of two on an alpine route.
+//  - The way ahead runs from the hiker to the end the walk is going for,
+//    whichever way the line is stored. It is not the ground not yet covered:
+//    a hiker who turned back has the way back ahead, and nothing beyond the
+//    turn. Towards the stored start, the line's climbs are descents.
+//  - Which end that is comes from ``TrailWalkCoverage/direction``. Until the
+//    matches have said, the ground covered is taken to be behind the hiker.
+//  - The pace is measured over the stretches as they were walked, so one
+//    walked there and back counts twice, as its time does.
+//  - Every line is timed on foot, one drawn for cycling too: a saved line
+//    keeps no travel mode.
 //
 
 import Foundation
 import OpenHikesData
 
 nonisolated enum WalkTimeLeft {
-    /// How much of the route a walk has to have covered before its own pace
-    /// is trusted over the signposts'.
+    /// How much of the route a walk has to have covered before its own pace is
+    /// trusted.
     static let calibrationMeters = 1000.0
-    /// How long it has to have been walking, for the same reason: a kilometre
-    /// in four minutes is a downhill jog, not a pace.
+    /// How long it has to have been walking: a kilometer in four minutes is a
+    /// downhill jog, not a pace.
     static let calibrationSeconds: TimeInterval = 15 * 60
-    /// How far the hiker's own pace may move the estimate, as a factor on the
-    /// signposts'.
+    /// How far the hiker's own pace may move the estimate: a sprint or a rest
+    /// on the first stretch says little about the rest.
     static let paceFactorBounds = 0.5...2.0
 
-    /// Seconds to the end the walk is going for, or `nil` when there is
-    /// nothing honest to say — see the file header.
+    /// Seconds to the end the walk is going for, or `nil` when there is nothing
+    /// honest to say.
     ///
-    /// - Parameters:
-    ///   - position: where the hiker was last matched, in metres along the
-    ///     route. The distance and the climb still to come are both measured
-    ///     from here to the end the walk is going for.
-    ///   - coverage: the stretches this walk has actually spanned, each the
-    ///     way it was walked, and the way it is going now.
-    ///   - activeSeconds: the walk's clock with its pauses taken out.
+    /// - Parameter position: where the hiker was last matched, in meters along
+    ///   the route.
     static func seconds(
         profile: RouteProfile,
         position: Double,
@@ -122,15 +56,13 @@ nonisolated enum WalkTimeLeft {
         guard remainingMeters.isFinite, remainingMeters > 0 else { return nil }
         let ahead = climbAhead(profile: profile, position: position, coverage: coverage)
         let pace = paceFactor(profile: profile, coverage: coverage, activeSeconds: activeSeconds)
-        // Neither heights nor a calibrated pace: a flat figure is the error
-        // this exists to correct.
         guard ahead != nil || pace != nil else { return nil }
         let signposts = signpostSeconds(meters: remainingMeters, climb: ahead)
         return signposts * (pace ?? 1)
     }
 
-    /// Halfway along the way ahead, in metres along the route: where the map
-    /// stands the time left on the line — see the file header.
+    /// Halfway along the way ahead, in meters along the route: where the map
+    /// stands the time left, on the ground it times.
     static func midwayAhead(position: Double, coverage: TrailWalkCoverage, routeMeters: Double) -> Double {
         let ahead = metersAhead(position: position, coverage: coverage, routeMeters: routeMeters)
         return isGoingToStart(position: position, coverage: coverage, routeMeters: routeMeters)
@@ -138,10 +70,8 @@ nonisolated enum WalkTimeLeft {
             : position + ahead / 2
     }
 
-    /// What the line climbs and drops between `position` and the end the walk
-    /// is going for, as the hiker will meet it, or `nil` with no heights
-    /// there — see the file header. Towards the stored start, the line's
-    /// ascents are descents.
+    /// What the line climbs and drops over the way ahead, as the hiker will
+    /// meet it, or `nil` with no heights there.
     static func climbAhead(
         profile: RouteProfile,
         position: Double,
@@ -153,30 +83,21 @@ nonisolated enum WalkTimeLeft {
     }
 
     /// How far it is along the route from `position` to the end the walk is
-    /// going for: the distance the time left is for, and the one the readout
-    /// beside it states — see the file header.
+    /// going for.
     static func metersAhead(position: Double, coverage: TrailWalkCoverage, routeMeters: Double) -> Double {
         max(0, isGoingToStart(position: position, coverage: coverage, routeMeters: routeMeters)
             ? position
             : routeMeters - position)
     }
 
-    /// Whether the end the walk is going for is the route's stored start:
-    /// ``TrailWalkCoverage/direction`` once the matches have said, and
-    /// ``isReversed(position:covered:routeMeters:)``'s guess until then.
+    /// Whether the end the walk is going for is the route's stored start.
     static func isGoingToStart(position: Double, coverage: TrailWalkCoverage, routeMeters: Double) -> Bool {
         coverage.direction.map { $0 == .towardsStart }
             ?? isReversed(position: position, covered: coverage.ranges, routeMeters: routeMeters)
     }
 
     /// How this walk compares with the signposts so far, as a factor on their
-    /// time, or `nil` until it has walked ``calibrationMeters`` in
-    /// ``calibrationSeconds``.
-    ///
-    /// Against each stretch the way it was walked, over the stretches' own
-    /// lengths, ``TrailWalkCoverage/walkedMeters`` — see the file header. A
-    /// stretch walked there and back is walked twice, as the time spent on it
-    /// was.
+    /// time, or `nil` until it is calibrated.
     static func paceFactor(
         profile: RouteProfile,
         coverage: TrailWalkCoverage,
@@ -190,7 +111,6 @@ nonisolated enum WalkTimeLeft {
         return min(max(activeSeconds / expected, paceFactorBounds.lowerBound), paceFactorBounds.upperBound)
     }
 
-    /// The signposts' time over `meters` with `climb` to make: DIN 33466.
     private static func signpostSeconds(
         meters: Double,
         climb: (gainMeters: Double, lossMeters: Double)?
@@ -202,13 +122,9 @@ nonisolated enum WalkTimeLeft {
         )
     }
 
-    /// The best guess at whether a walk is heading for the route's stored
-    /// start, until ``TrailWalkCoverage/direction`` can say — see the file
-    /// header.
-    ///
-    /// More coverage beyond the hiker than before them means they came from
-    /// the far end. With none either side yet, the first fix of a walk, the
-    /// nearer end is where they set off from.
+    /// The guess until ``TrailWalkCoverage/direction`` can say. More coverage
+    /// beyond the hiker than before them means they came from the far end. With
+    /// none, the nearer end is where they set off from.
     static func isReversed(position: Double, covered: [ClosedRange<Double>], routeMeters: Double) -> Bool {
         var behind = 0.0
         var beyond = 0.0

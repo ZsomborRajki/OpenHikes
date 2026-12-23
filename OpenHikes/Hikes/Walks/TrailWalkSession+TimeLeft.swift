@@ -2,9 +2,8 @@
 //  TrailWalkSession+TimeLeft.swift
 //  OpenHikes
 //
-//  How far and how long the walk under way has left — see ``WalkTimeLeft``
-//  for the estimate itself. Split from the session for length, and because it
-//  is a question asked *of* the walk rather than a step in running it.
+//  How far and how long the walk under way has left: ``WalkTimeLeft`` has the
+//  estimate.
 //
 
 import CoreLocation
@@ -12,10 +11,8 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 
-/// The time left as the map draws it — see
-/// ``TrailWalkSession/timeLeftMark()``.
 nonisolated struct WalkTimeLeftMark: Sendable {
-    /// The hike being walked, so the map draws the mark only over its line.
+    /// So the map draws the mark only over this hike's line.
     let hikeID: UUID
     /// Halfway along the way ahead, on the walked line.
     let coordinate: CLLocationCoordinate2D
@@ -23,14 +20,9 @@ nonisolated struct WalkTimeLeftMark: Sendable {
 }
 
 extension TrailWalkSession {
-    /// Seconds to the end of the walked trail at `now`, or `nil` with no walk,
-    /// no route to measure against, or nothing honest to say.
-    ///
-    /// The distance and the climb are both the line's, from where the hiker
-    /// last matched to the end the walk is going for: ``metersLeft``, the
-    /// distance the readout beside it states.
-    /// Not observable, like ``activeSeconds()``: the leaves that draw it are
-    /// already redrawn by every matched fix, through ``metersLeft``.
+    /// Seconds left at `now`, over ``metersLeft``, or `nil` with nothing honest
+    /// to say. Not observable: the leaves that draw it are redrawn by every
+    /// matched fix, through ``metersLeft``.
     func secondsLeft(at now: Date) -> TimeInterval? {
         guard let record, let walkedProfile,
               let position = record.lastFollowedDistanceMeters else { return nil }
@@ -42,10 +34,8 @@ extension TrailWalkSession {
         )
     }
 
-    /// What the walked line still climbs between where the hiker last
-    /// matched and the end the walk is going for: the climb
-    /// ``secondsLeft(at:)`` times, as the hiker will meet it. `nil` with no
-    /// walk, before a first match, and with no heights on the way ahead.
+    /// The climb ``secondsLeft(at:)`` times. `nil` with no walk, before a first
+    /// match, and with no heights on the way ahead.
     func ascentLeftMeters() -> Double? {
         guard let record, let walkedProfile,
               let position = record.lastFollowedDistanceMeters else { return nil }
@@ -56,11 +46,8 @@ extension TrailWalkSession {
         )?.gainMeters
     }
 
-    /// Which end of the walked line the walk is going for: the end
-    /// ``metersLeft`` is measured to, by the rule that measures it
-    /// (``WalkTimeLeft/isGoingToStart(position:coverage:routeMeters:)``).
-    /// `nil` with no walk, and before a first match, when nothing says where
-    /// on the line the hiker is.
+    /// Which end ``metersLeft`` is measured to. `nil` with no walk, and before
+    /// a first match.
     func directionAhead() -> SharedTrailSnapshot.Walk.Direction? {
         guard let record, let position = record.lastFollowedDistanceMeters else { return nil }
         return WalkTimeLeft.isGoingToStart(
@@ -70,10 +57,8 @@ extension TrailWalkSession {
         ) ? .towardsStart : .towardsEnd
     }
 
-    /// A live walk's payload with the way ahead on it: ``ascentLeftMeters()``
-    /// and ``directionAhead()``. Beside the time left and not inside the
-    /// payload's builder, because a walk that has just ended is built there
-    /// too, and has nothing ahead of it.
+    /// A live walk's payload with the way ahead on it. Not inside the payload's
+    /// builder, because a walk that has just ended is built there too.
     func withWayAhead(_ walk: SharedTrailSnapshot.Walk) -> SharedTrailSnapshot.Walk {
         var walk = walk
         walk.ascentLeftMeters = ascentLeftMeters()
@@ -81,8 +66,6 @@ extension TrailWalkSession {
         return walk
     }
 
-    /// The time left where the map draws it: ``secondsLeft()``, halfway
-    /// along the way ahead — see ``WalkTimeLeft/midwayAhead(position:coverage:routeMeters:)``.
     /// `nil` whenever there is no time left to say.
     func timeLeftMark() -> WalkTimeLeftMark? {
         guard let walkedHikeID, let record, let walkedProfile,
@@ -97,14 +80,8 @@ extension TrailWalkSession {
         return WalkTimeLeftMark(hikeID: walkedHikeID, coordinate: coordinate, seconds: seconds)
     }
 
-    /// How far `walk` has left: from where the hiker last matched to the end
-    /// the walk is going for — see ``WalkTimeLeft/metersAhead(position:coverage:routeMeters:)``.
-    /// The whole route before a first match, when nothing says where on it
-    /// the hiker is.
-    ///
-    /// Not the ground the walk has yet to cover, which is the percentage
-    /// hiked: a hiker who turned back has the way back ahead of them, and
-    /// none of the ground beyond the turn (#1304).
+    /// From where the hiker last matched to the end the walk is going for, or
+    /// the whole route before a first match.
     static func metersLeft(of walk: TrailWalkRecord) -> Double {
         guard let position = walk.lastFollowedDistanceMeters else { return walk.routeDistanceMeters }
         return WalkTimeLeft.metersAhead(
@@ -114,9 +91,8 @@ extension TrailWalkSession {
         )
     }
 
-    /// Tells the reminders when this walk now looks like ending, against
-    /// when the light goes — see ``DuskWatch``. Per matched fix while
-    /// following, which is as often as the estimate can change.
+    /// Tells the reminders when this walk now looks like ending, for
+    /// ``DuskWatch``.
     func estimateFinish(at now: Date) {
         guard let reminders, let hikeID = walkedHikeID,
               let left = secondsLeft(at: now) else { return }

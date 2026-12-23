@@ -6,12 +6,8 @@
 //  sent in, the pictures it can be drawn on in a strip beside it, and its
 //  shape and its boxes in the bar.
 //
-//  The card is inset rather than the whole screen, so nothing the editor
-//  draws is on the picture: the bar stands above it and the strip below, and
-//  what the hiker sees inside the card's edge is exactly what is sent — the
-//  export draws the same canvas at the same size, only with more pixels (see
-//  ``WalkShareImage``). There is no settings screen: what a box can change
-//  is on a small bar that appears beside that box when it is tapped.
+//  The card is inset so that nothing the editor draws is on the picture: what
+//  is inside its edge is exactly what is sent (``WalkShareImage``).
 //
 
 import Foundation
@@ -20,15 +16,14 @@ import SwiftUI
 
 struct WalkShareEditor: View {
     let model: WalkShareEditorModel
-    /// The hike's photographs worth offering, the walk's own first.
+    /// The walk's own first.
     let photos: [HikePhoto]
     let store: HikePhotoStore
 
     var body: some View {
         GeometryReader { proxy in
-            // The strip takes the short side of the window: along the bottom
-            // of a tall one, down the side of a wide one, where a strip along
-            // the bottom would leave the card a sliver.
+            // The strip takes the short side of the window: along the bottom of
+            // a wide one it would leave the card a sliver.
             let isWide = proxy.size.width > proxy.size.height
             let stack = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             stack {
@@ -44,8 +39,6 @@ struct WalkShareEditor: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         #endif
         .toolbar {
-            // In place of the screen's title, which said nothing the card
-            // does not.
             ToolbarItem(placement: .principal) {
                 WalkShareFormatPicker(model: model)
             }
@@ -60,8 +53,7 @@ struct WalkShareEditor: View {
     }
 }
 
-/// Says that a chosen picture could not be opened. A modifier of its own, so
-/// the flag is this one's to read and the editor is not redrawn by it.
+/// A modifier of its own, so the flag does not redraw the editor.
 private struct WalkShareLoadFailure: ViewModifier {
     @Bindable var model: WalkShareEditorModel
 
@@ -72,12 +64,11 @@ private struct WalkShareLoadFailure: ViewModifier {
     }
 }
 
-/// The room the card stands in: the card centred on black, as large as its
-/// shape allows, with the selected box's options beside that box.
+/// The card centered on black, as large as its shape allows, with the
+/// selected box's options beside that box.
 private struct WalkShareStage: View {
     let model: WalkShareEditorModel
 
-    /// The black kept round the card, so its edge is seen as an edge.
     private static let inset: CGFloat = 12
     /// Editor only: the picture that is sent has square corners.
     private static let cornerRadius: CGFloat = 10
@@ -91,8 +82,7 @@ private struct WalkShareStage: View {
             let card = model.layout.format.cardSize(fitting: room)
             let origin = CGPoint(x: (proxy.size.width - card.width) / 2, y: (proxy.size.height - card.height) / 2)
             ZStack {
-                // A tap beside the card puts a box's options away, as one on
-                // the picture does.
+                // A tap beside the card puts a box's options away.
                 Color.black
                     .contentShape(.rect)
                     .onTapGesture { model.selection = nil }
@@ -116,9 +106,8 @@ private struct WalkShareStage: View {
     }
 }
 
-/// A box on the card, or nothing for one that is hidden or has nothing to
-/// draw. A view of its own so that the question is asked here, and a box
-/// coming or going redraws its slot and not the card.
+/// A box on the card, or nothing. A view of its own, so a box coming or going
+/// redraws its slot and not the card.
 private struct WalkShareBoxSlot: View {
     let widget: WalkShareWidget
     let model: WalkShareEditorModel
@@ -131,12 +120,12 @@ private struct WalkShareBoxSlot: View {
     }
 }
 
-/// The selected box's options, stood beside it — see
-/// ``WalkShareLayout/controlsCenter(beside:barSize:stage:)``. Put away while
-/// the box is being moved, since they would be left where it was.
+/// The selected box's options, beside it
+/// (``WalkShareLayout/controlsCenter(beside:barSize:stage:)``), and away
+/// while the box is being moved.
 private struct WalkShareControlsPlacement: View {
     let model: WalkShareEditorModel
-    /// Where the card's top left corner is in the stage.
+    /// In the stage.
     let cardOrigin: CGPoint
     let stage: CGSize
 
@@ -155,8 +144,8 @@ private struct WalkShareControlsPlacement: View {
                 WalkShareBoxControls(model: model, widget: widget)
                     .fixedSize()
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { barSize = $0 }
-                    // Not until it has been measured: a bar placed for no
-                    // size is half a bar away from where it belongs.
+                    // Not until it has been measured: a bar placed for no size
+                    // is half a bar away from where it belongs.
                     .opacity(barSize == .zero ? 0 : 1)
                     .position(center)
                     .transition(.opacity)

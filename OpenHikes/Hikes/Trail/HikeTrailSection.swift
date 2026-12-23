@@ -3,18 +3,12 @@
 //  OpenHikes
 //
 //  What the ground of a saved hike is like, in one card: what it runs on, and
-//  how hard it is.
+//  how hard it is. Each keeps its own sentence crediting OpenStreetMap,
+//  because that says how much of the route the measurement covers.
 //
-//  The two were sections of their own, each under its own heading and each
-//  on the bare sheet, between cards. They answer one question, so they share
-//  a heading and a card, as rows of a Maps place card's *Good to Know* do.
-//  Each keeps its bar, its legend and the sentence crediting OpenStreetMap,
-//  which says how much of the route that measurement covers and so is not
-//  the same sentence twice.
-//
-//  This is the view that reads the breakdowns off the `Hike`, for the reason
-//  ``TrailSurfaceSection``'s header gives: the write that fills them in — see
-//  ``HikeTrailAnalysis`` — redraws this card and nothing above it.
+//  The view that reads the breakdowns off the `Hike`, so that the write that
+//  fills them in (``HikeTrailAnalysis``) redraws this card and nothing above
+//  it.
 //
 
 import OpenHikesData

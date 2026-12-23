@@ -2,14 +2,10 @@
 //  WalkShareDrawing.swift
 //  OpenHikes
 //
-//  What a share card is made from before anything is drawn: which of the
-//  hike's photographs are worth offering, and the trail as the three drawings
-//  a card can carry, its outline, its heights and its coordinates for a map,
-//  each with the stretches the walk covered.
-//
-//  Apart from ``WalkShareFlow``'s screen, which is all body code, so that
-//  this stays measured by the suites that hold it: `WalkShareOfferedPhotosTests`
-//  and `WalkSharePausedTrailTests`.
+//  What a share card is made from before anything is drawn: which photographs
+//  are worth offering, and the trail as the drawings a card can carry. Apart
+//  from ``WalkShareFlow``'s screen, which is all body code, so that this
+//  stays in the coverage measurement.
 //
 
 import Algorithms
@@ -17,8 +13,7 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 
-/// What a card draws of the trail — see
-/// ``WalkShareFlow/drawing(of:along:walked:)``.
+/// What a card draws of the trail, each with the covered stretches.
 nonisolated struct WalkShareDrawing: Sendable {
     let shape: WalkShareRouteShape
     let elevation: WalkShareElevationShape
@@ -31,11 +26,9 @@ extension WalkShareFlow {
     /// The hike's photographs worth offering: the walk's own first, then the
     /// rest, and none that was only ever a place in a `.gpx`.
     ///
-    /// Nor a copy of a Wikimedia Commons photograph. The card is a new image
-    /// drawn over the picture and sent wherever the hiker shares it, and the
-    /// licence the picture came under asks for its author, the licence and a
-    /// link on anything made from it — none of which the card carries. See
-    /// ``HikePhoto/license``.
+    /// Nor a Wikimedia Commons copy (``HikePhoto/license``): its license asks
+    /// for the author, the license and a link on anything made from it, and the
+    /// card carries none of them.
     static func offered(_ photos: [HikePhoto], walkedFrom start: Date, to end: Date) -> [HikePhoto] {
         let walkedSpan = start...max(start, end)
         // `partitioned(by:)` answers (does not satisfy, satisfies), and each
@@ -46,19 +39,15 @@ extension WalkShareFlow {
         return walked + others
     }
 
-    /// The photographs a card of `walk` offers, as its hike has them now.
     static func offered(for walk: HikeWalk) -> [HikePhoto] {
         offered(walk.hike?.orderedPhotos ?? [], walkedFrom: walk.startedAt, to: walk.endedAt)
     }
 
-    /// Everything a card draws of the trail: its outline, its heights and
-    /// its coordinates for a map, each with the stretches the walk covered.
+    /// Off the main actor: a recorded trail is twenty thousand points, and the
+    /// stretches walk the covered part of them again.
     ///
-    /// Off the main actor: a recorded trail is twenty thousand points, and
-    /// the stretches walk the covered part of them again.
-    ///
-    /// - Parameter walked: whether `trail` is still the one `ranges` are
-    ///   metres along. When it is not, nothing is marked as covered.
+    /// - Parameter walked: whether `trail` is still the one `ranges` are meters
+    ///   along. When it is not, nothing is marked as covered.
     @concurrent
     static func drawing(
         of ranges: [ClosedRange<Double>],
