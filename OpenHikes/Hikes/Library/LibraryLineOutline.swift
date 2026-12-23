@@ -24,6 +24,7 @@
 //
 
 import Algorithms
+import CoreGraphics
 import CoreLocation
 import HeapModule
 import OpenHikesData
@@ -103,7 +104,13 @@ nonisolated enum LibraryLineOutline {
 
     static func fitted(_ runs: [[CLLocationCoordinate2D]], maximumPoints: Int) -> [[CLLocationCoordinate2D]] {
         guard runs.reduce(0, { $0 + $1.count }) > maximumPoints else { return runs }
-        let planes = runs.map { run in run.map { Plane.Point(RouteGeometry.localOffset(from: run[0], to: $0)) } }
+        // Metres east and north of each run's first point.
+        let planes = runs.map { run in
+            run.map { coordinate in
+                let offset = RouteGeometry.localOffset(from: run[0], to: coordinate)
+                return CGPoint(x: offset.x, y: offset.y)
+            }
+        }
         var keep = runs.map { run in run.indices.map { $0 == 0 || $0 == run.count - 1 } }
         var spent = runs.count * 2
         var spans = Heap<Span>()
@@ -130,29 +137,6 @@ nonisolated enum LibraryLineOutline {
 // MARK: - The search
 
 nonisolated private extension LibraryLineOutline {
-    /// Metres east and north of a run's first point.
-    enum Plane {
-        struct Point {
-            let east: Double
-            let north: Double
-
-            init(_ offset: (x: Double, y: Double)) {
-                east = offset.x
-                north = offset.y
-            }
-        }
-
-        /// From the nearest point *on* the segment, clamped to its ends.
-        static func distance(of point: Point, from start: Point, to end: Point) -> Double {
-            let east = end.east - start.east
-            let north = end.north - start.north
-            let lengthSquared = east * east + north * north
-            let projection = (point.east - start.east) * east + (point.north - start.north) * north
-            let along = lengthSquared > 0 ? min(max(projection / lengthSquared, 0), 1) : 0
-            return hypot(point.east - (start.east + along * east), point.north - (start.north + along * north))
-        }
-    }
-
     /// The points between two kept ones, and the one farthest from the segment
     /// that would replace them.
     struct Span: Comparable {
@@ -162,12 +146,13 @@ nonisolated private extension LibraryLineOutline {
         let last: Int
         let farthest: Int
 
-        init?(run: Int, first: Int, last: Int, in plane: [Plane.Point]) {
+        init?(run: Int, first: Int, last: Int, in plane: [CGPoint]) {
             guard last > first + 1 else { return nil }
+            let replacement = PlaneSegment(start: plane[first], end: plane[last])
             var farthestIndex = first + 1
             var largest = -1.0
             for index in (first + 1)..<last {
-                let distance = Plane.distance(of: plane[index], from: plane[first], to: plane[last])
+                let distance = replacement.distance(to: plane[index])
                 if distance > largest {
                     largest = distance
                     farthestIndex = index

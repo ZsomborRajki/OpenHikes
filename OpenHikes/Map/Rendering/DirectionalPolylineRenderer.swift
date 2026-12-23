@@ -422,23 +422,11 @@ nonisolated extension DirectionalPolylineRenderer {
             let bounds = polyline.boundingMapRect.insetBy(dx: -tolerance, dy: -tolerance)
             guard bounds.contains(point) else { return false }
             let squared = tolerance * tolerance
+            let center = CGPoint(x: point.x, y: point.y)
             return points.adjacentPairs().contains { a, b in
-                Self.squaredDistance(from: point, toSegmentFrom: a, to: b) <= squared
+                PlaneSegment(start: CGPoint(x: a.x, y: a.y), end: CGPoint(x: b.x, y: b.y))
+                    .squaredDistance(to: center) <= squared
             }
-        }
-
-        private static func squaredDistance(
-            from point: MKMapPoint,
-            toSegmentFrom a: MKMapPoint,
-            to b: MKMapPoint
-        ) -> Double {
-            let dx = b.x - a.x, dy = b.y - a.y
-            let lengthSquared = dx * dx + dy * dy
-            let t = lengthSquared > 0
-                ? min(max(((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared, 0), 1)
-                : 0
-            let x = a.x + t * dx - point.x, y = a.y + t * dy - point.y
-            return x * x + y * y
         }
     }
 

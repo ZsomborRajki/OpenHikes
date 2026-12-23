@@ -28,12 +28,7 @@ nonisolated struct VectorTileWaterwayStretches {
         var run: CGVector { CGVector(dx: end.x - start.x, dy: end.y - start.y) }
 
         func distance(to point: CGPoint) -> CGFloat {
-            let line = run
-            let length = line.dx * line.dx + line.dy * line.dy
-            let along = length > 0
-                ? min(max(((point.x - start.x) * line.dx + (point.y - start.y) * line.dy) / length, 0), 1)
-                : 0
-            return hypot(point.x - (start.x + along * line.dx), point.y - (start.y + along * line.dy))
+            PlaneSegment(start: start, end: end).distance(to: point)
         }
 
         /// Whether `other` runs within ``VectorTileWaterwayStretches/turn`` of
