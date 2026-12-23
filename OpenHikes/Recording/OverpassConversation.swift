@@ -51,10 +51,11 @@ import os
 /// The rate-limit gate and the one busy retry, in front of one Overpass
 /// endpoint.
 ///
-/// An actor so that ``fetch(_:awaiting:decoding:)`` runs its caller's decode
-/// off the main actor. It holds no mutable state: the deadline a `429` sets is
-/// ``OverpassRetryDeadline``'s, which has a lock of its own.
-actor OverpassConversation {
+/// A value that holds no mutable state: the deadline a `429` sets is
+/// ``OverpassRetryDeadline``'s, which has a lock of its own. Nothing here
+/// makes one request wait for another, so two callers can be on the wire, or
+/// decoding, at once.
+nonisolated struct OverpassConversation: Sendable {
     typealias Transport = @Sendable (URLRequest) async throws -> OverpassHTTPResponse
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "Overpass")
@@ -122,6 +123,9 @@ actor OverpassConversation {
     /// Runs one pass: the gate, the request, the caller's own decode, and one
     /// more attempt when the server answered *not this second*.
     ///
+    /// `@concurrent` because `decoding` parses a whole answer, which would
+    /// otherwise run on the actor of whoever asked, the main one included.
+    ///
     /// - Parameters:
     ///   - serverTimeout: The `[timeout:]` this query carries, which decides
     ///     how long the client waits on it — see
@@ -130,6 +134,7 @@ actor OverpassConversation {
     ///   - decoding: What turns the body into an answer, and what turns a
     ///     `200` carrying a `remark` into the failure it is. Inside the retry
     ///     deliberately; see this file's header.
+    @concurrent
     func fetch<T: Sendable>(
         _ query: String,
         awaiting serverTimeout: Int,
@@ -190,14 +195,9 @@ actor OverpassConversation {
                 // requests can be refused at once, and the later deadline is
                 // the one that holds, so it is also the one reported.
                 let held = retryDeadline.refuse(for: delay, at: clock())
-                // Read into a local first: an interpolation inside
-                // `Logger`'s autoclosure is a capture, so naming the property
-                // there needs an explicit `self` — which is the one thing
-                // `redundant_self` will not allow. The local satisfies both.
-                let asked = subject
                 Self.logger.error(
                     """
-                    Overpass rate-limited \(asked, privacy: .public) \
+                    Overpass rate-limited \(subject, privacy: .public) \
                     for \(delay, privacy: .public)s.
                     """
                 )

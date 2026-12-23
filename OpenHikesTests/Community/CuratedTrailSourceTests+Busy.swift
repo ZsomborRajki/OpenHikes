@@ -32,8 +32,8 @@ extension CuratedTrailSourceTests {
     /// What the source asked to wait for, so a case can assert on the pause
     /// without taking it.
     private final class PauseLog: Sendable {
-        // `nonisolated` throughout: the seam is called from the source's own
-        // actor, not from the main one this suite runs on.
+        // `nonisolated` throughout: the seam is called from the request, which
+        // runs on no actor, not from the main one this suite runs on.
         private let waits = Mutex<[TimeInterval]>([])
 
         nonisolated var recorded: [TimeInterval] { waits.withLock { $0 } }

@@ -736,7 +736,7 @@ extension CuratedTrailSource {
         }
         guard !missing.isEmpty else { return (found, nil) }
         do {
-            try await conversation.checkRateLimit()
+            try conversation.checkRateLimit()
         } catch {
             return (found, error)
         }
