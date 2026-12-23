@@ -2,18 +2,10 @@
 //  TileCacheTierTests.swift
 //  OpenHikesTests
 //
-//  `TileCache` keeps the same tile under the same file name in two
-//  directories — `Caches/OSMTiles` (browsing, OS-reclaimable) and
-//  `Application Support/OSMTilesSaved` (offline coverage). The rest of the
-//  suite treats those tiers as mutually exclusive, and the cache's job is to
-//  make that true: **one key, at most one file.**
-//
-//  It isn't automatic. The two writers reach the disk through different entry
-//  points — the map's renderer through `loadTile`, auto-save through
-//  `promoteCachedTile` — and file their bytes in different directories. These
-//  tests pin the invariant from both ends: that no write path leaves two
-//  files, and that no read path counts one key twice. Plus the one memory-tier
-//  behaviour the launch path depends on.
+//  One key, at most one file. `TileCache` keeps a tile under the same name in
+//  two directories, `OSMTiles` (browsing, reclaimable by the system) and
+//  `OSMTilesSaved` (offline coverage), and its two writers, `loadTile` and
+//  `promoteCachedTile`, file into different ones.
 //
 
 import Foundation
@@ -28,24 +20,19 @@ import AppKit
 
 @Suite("Tile cache tiers")
 struct TileCacheTierTests {
-    /// Its own directory pair: these write into — and, through
-    /// `removeExpiredTiles()`, delete across — both tiers wholesale, which is
-    /// exactly the operation that used to make them unsafe to run beside
-    /// anything else.
+    /// Its own directories: these tests delete across both tiers.
     private let sandbox = TileSandbox()
 
     private func makeKey(_ suffix: String = UUID().uuidString) -> String {
         "tiertest-\(suffix)/12/2200/1400@2.0"
     }
 
-    /// Puts the same bytes in both tiers — the state an install carries
-    /// forward from a build whose write paths didn't reconcile them.
+    /// As an older build could leave them.
     private func writeBothTiers(_ key: String) throws {
         try sandbox.browse(key: key)
         try sandbox.save(key: key)
     }
 
-    /// The cache operations, run off the main thread as the pipeline demands.
     private func promoteCachedTile(forKey key: String) async -> Bool {
         let cache = sandbox.cache
         return await offMain { cache.promoteCachedTile(forKey: key) }
@@ -85,12 +72,6 @@ struct TileCacheTierTests {
         )
     }
 
-    /// `promoteCachedTile` is where a tile found in both tiers is reconciled:
-    /// it notices the durable copy, returns `true`, and drops the redundant
-    /// ephemeral one instead of leaving the tile occupying two files for the
-    /// rest of its seven-day life. That was pure waste on the one axis this app
-    /// is careful about everywhere else, and it inflated the residue figure
-    /// that `trimCache` then worked to bring back down.
     @Test("promoting a tile that's already saved reclaims the redundant copy")
     func promotionReclaimsTheEphemeralDuplicate() async throws {
         let key = makeKey()
@@ -102,15 +83,10 @@ struct TileCacheTierTests {
         #expect(!sandbox.isBrowsed(key), "one tile should not sit in two directories")
     }
 
-    /// The same reconciliation one instruction later. Two threads drawing the
-    /// same tile both reach `promoteCachedTile`, and the loser can arrive
-    /// between the two tier checks: it saw no durable copy, and by the time it
-    /// looks for the cached one the winner's move has taken it. Answering
-    /// "not saved" there is a lie the caller acts on — ``AutoSaveTileStore``
-    /// hands back a claim whose bytes are on disk, so the hike stops owning a
-    /// tile that is saved, and nothing reconsiders it because the browsing
-    /// copy it would be re-saved from is the file that moved. A stochastic
-    /// concurrency test found this once in CI; the seam pins it every run.
+    /// Of two threads promoting the same tile, the loser can arrive between the
+    /// two tier checks: no durable copy yet, and the cached one already moved.
+    /// Told "not saved", ``AutoSaveTileStore`` hands back a claim whose bytes
+    /// are on disk. The closure stands that race up on every run.
     @Test("a promotion overtaken mid-check still reports the tile saved")
     func promotionOvertakenByAnotherWriterReportsSaved() async throws {
         let key = makeKey()
@@ -119,8 +95,7 @@ struct TileCacheTierTests {
 
         let promoted = await offMain {
             tiles.cache.promoteCachedTile(forKey: key) {
-                // Exactly what the winning writer's move leaves behind: the
-                // bytes durable, the browsing copy gone.
+                // What the winning writer's move leaves behind.
                 try? tiles.save(key: key)
                 try? FileManager.default.removeItem(at: tiles.browsedFile(for: key))
             }
@@ -131,9 +106,6 @@ struct TileCacheTierTests {
         #expect(!sandbox.isBrowsed(key))
     }
 
-    /// What that duplication did to the number the user reads. The hike sheet
-    /// measures its offline coverage with `bytes(forKeys:)`, which takes one
-    /// tier per key — summing both would bill a duplicated tile twice.
     @Test("a duplicated tile isn't reported as twice the coverage")
     func bytesDoesNotDoubleCountAcrossTiers() async throws {
         let key = makeKey()
@@ -143,10 +115,6 @@ struct TileCacheTierTests {
         #expect(measured == TileStore.tileByteCount)
     }
 
-    /// The same double-count, on the screen that reports it app-wide. Settings
-    /// enumerates both directories, so a duplicate showed up as two files there
-    /// too — inflating whichever of "Saved for offline" or "Map cache" the key
-    /// fell into.
     @Test("a duplicated tile is measured once by Settings")
     func diskUsageDoesNotDoubleCountAcrossTiers() async throws {
         let key = makeKey()
@@ -167,10 +135,8 @@ struct TileCacheTierTests {
         )
     }
 
-    /// An expired tile is deleted where it lies and refetched. If the refetch
-    /// always wrote to the browsing tier, a tile a hike is keeping offline
-    /// would come back as OS-reclaimable cache — still claimed by the manifest,
-    /// but no longer actually durable.
+    /// Refetched into the browsing tier, a tile the manifest claims would be
+    /// where the system can reclaim it.
     @Test("refetching an expired tile keeps it in the tier it was in")
     func refetchPreservesTheDurableTier() async throws {
         let key = makeKey()
@@ -183,13 +149,11 @@ struct TileCacheTierTests {
         let url = try #require(URL(string: "https://tile.invalid/never-fetched.png"))
         _ = await sandbox.cache.loadTile(forKey: key, url: url)
 
-        // The fetch fails (unreachable), so what's pinned here is that nothing
-        // was written to the browsing tier in the expired tile's place.
+        // The fetch fails (unreachable), so what this holds is that nothing was
+        // written to the browsing tier in the expired tile's place.
         #expect(!sandbox.isBrowsed(key), "an expired durable tile must not reappear as cache")
     }
 
-    /// Installs that already have duplicates from earlier builds heal at the
-    /// next launch rather than carrying them for another seven days.
     @Test("launch housekeeping reclaims duplicates left by earlier builds")
     func expiryPassReclaimsDuplicates() async throws {
         let key = makeKey()
@@ -201,21 +165,14 @@ struct TileCacheTierTests {
         #expect(!sandbox.isBrowsed(key))
     }
 
-    /// `OpenHikesApp.init` kicks off `removeExpiredTiles()` on the maintenance queue
-    /// at every launch. It used to empty the memory cache before it looked at a
-    /// single date — including tiles the map populated in the milliseconds
-    /// since launch, which are by definition the ones on screen — and every one
-    /// of them was then re-read from disk on the next draw pass, at exactly the
-    /// moment the app is busiest.
-    ///
-    /// Only *expired* tiles need to go, and `memoryImage(forKey:)` already
-    /// rejects those lazily on read.
+    /// The tiles in memory at launch are the ones on screen, and
+    /// `memoryImage(forKey:)` rejects the expired ones on read.
     @Test("launch housekeeping doesn't evict tiles that haven't expired")
     func expiryPassKeepsFreshMemoryTiles() async throws {
         let key = makeKey()
         try sandbox.browse(key: key)
 
-        // A disk read is what populates the memory tier — no network involved.
+        // A disk read is what fills the memory tier; no network is involved.
         let loaded = await sandbox.cache.loadTile(forKey: key, url: URL(string: "http://127.0.0.1:9/x.png")!)
         try #require(loaded != nil, "precondition: the tile is cached in memory")
         try #require(sandbox.cache.memoryImage(forKey: key) != nil)
@@ -238,12 +195,8 @@ struct TileCacheTierTests {
         #expect(ranOffMain)
     }
 
-    /// The other launch-time sweep, with the same reasoning: `trimCache` runs
-    /// from `OpenHikesModel` on every launch, and a tile it leaves on disk must
-    /// still be in memory afterwards. (An over-the-limit trim is what makes
-    /// this reachable at all — under the limit it returns before touching
-    /// anything, which is why there is a second, unclaimed tile here to put the
-    /// sweep over its limit.)
+    /// Under its limit a trim returns before it touches anything, so a second,
+    /// unclaimed tile puts this one over.
     @Test("a cache trim doesn't evict tiles it decided to keep")
     func trimKeepsFreshMemoryTiles() async throws {
         let kept = makeKey()
@@ -268,15 +221,9 @@ struct TileCacheTierTests {
         )
     }
 
-    /// What an empty claim set costs, which is why the caller must never
-    /// produce one by accident. `trimCache` distinguishes a claimed tile from
-    /// an unclaimed one by nothing but that set, so an empty one makes a
-    /// durably saved tile — a hike's offline map, the thing this app exists to
-    /// have when there is no signal — indistinguishable from browsing residue.
-    /// This is the consequence side of the rule
-    /// `OpenHikesModel.trimTileCache(in:)` keeps: a failed `Hike` fetch, or a
-    /// cancelled claim enumeration, returns without trimming rather than
-    /// trimming against an empty set.
+    /// Nothing but the claim set tells saved coverage from browsing residue,
+    /// which is why `OpenHikesModel.trimTileCache(in:)` returns without trimming
+    /// when the hikes could not be fetched.
     @Test("an empty claim set deletes saved offline tiles, not just residue")
     func trimWithNoClaimsEvictsDurableTiles() async throws {
         let saved = makeKey()
@@ -292,9 +239,6 @@ struct TileCacheTierTests {
         )
     }
 
-    /// The half of the same pass that must keep working: an expired tile is
-    /// gone from disk. Pinned alongside the above so a fix that narrows the
-    /// eviction can't accidentally stop evicting.
     @Test("launch housekeeping still drops tiles that have expired")
     func expiryPassRemovesStaleTiles() async throws {
         let key = makeKey()
@@ -309,16 +253,13 @@ struct TileCacheTierTests {
 
     // MARK: - What the memory tier is bounded by
 
-    /// The unit the bound is expressed in. A tile arrives as a compressed PNG
-    /// and is held as an uncompressed bitmap, so the file size says nothing
-    /// about what the cache is holding — and a count of tiles says less.
     @Test("a tile is charged what its decoded bitmap costs, not what its file does")
     func tileCostIsTheDecodedSize() throws {
         let image = try #require(Fixture.fullSizeTileImage(scale: 2))
         let cost = TileCache.decodedByteCost(of: image)
 
         // 256 pt at @2x is 512×512 pixels, four bytes each. `bytesPerRow` may
-        // be padded for alignment, so this is a floor rather than an equality.
+        // be padded for alignment, so this is a floor.
         let pixels = 512 * 512
         #expect(cost >= pixels * 4)
         #expect(cost < pixels * 8, "and not wildly more than the pixels justify")
@@ -328,9 +269,7 @@ struct TileCacheTierTests {
         )
     }
 
-    /// A cost of zero is free as far as `NSCache` is concerned, so an
-    /// unmeasurable image must still be charged something or it would be exempt
-    /// from the limit entirely.
+    /// A cost of zero is free to `NSCache`, and exempt from the limit.
     @Test("an image with no bitmap to measure still costs something")
     func unmeasurableImagesAreStillCharged() {
         #if canImport(UIKit)
@@ -341,9 +280,6 @@ struct TileCacheTierTests {
         #expect(TileCache.decodedByteCost(of: blank) >= 1)
     }
 
-    /// And that the cache is configured with it. The count limit is kept as a
-    /// backstop, but at any real tile size the byte limit is the one that
-    /// binds — which is the whole point of the change.
     @Test("the memory tier is bounded in bytes, and that's the bound that binds")
     func memoryTierIsBoundedInBytes() throws {
         let limits = sandbox.cache.memoryLimits
@@ -356,13 +292,9 @@ struct TileCacheTierTests {
         )
     }
 
-    /// And the guarantee the narrowed sweep now rests on entirely. With the
-    /// disk pass no longer clearing the memory tier, this lazy check is the
-    /// only thing standing between an expired tile and the screen — so it has
-    /// to reject one that's already cached, and evict it while it's there.
-    ///
-    /// Driven by a reference date rather than by aging a file: a memory entry's
-    /// age is when it was cached, which no amount of backdating on disk moves.
+    /// The launch sweep leaves the memory tier alone, so this check is all that
+    /// keeps an expired tile off the screen. By a reference date, because a
+    /// memory entry's age is when it was cached, not the file's.
     @Test("an expired tile is never served from memory")
     func memoryLookupRejectsExpiredTiles() async throws {
         let key = makeKey()

@@ -2,9 +2,6 @@
 //  LaunchSweepClaimTests.swift
 //  OpenHikesTests
 //
-//  "Launch sweep claims", split out of OpenHikesModelTests.swift so that a
-//  file declares one @Suite.
-//
 
 @testable import OpenHikes
 import OpenHikesData

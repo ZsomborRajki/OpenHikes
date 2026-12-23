@@ -2,17 +2,12 @@
 //  StringCatalogTests.swift
 //  OpenHikesTests
 //
-//  What the app's String Catalog changes at run time in English, the
-//  development language (#32). The German, French, Spanish, Italian, Russian,
-//  Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek, Hungarian,
-//  Czech, Swedish, Japanese and both Portuguese are held to the English in
-//  `StringCatalogTests+Translations.swift`.
+//  What the app's String Catalog holds in English, the development language.
+//  `StringCatalogTests+Translations.swift` holds the translations to it.
 //
-//  Not whether every string is *in* it. An English key with no English entry
-//  of its own is not compiled into the bundle at all — the key is the
-//  English, and the runtime falls back to it — so no lookup here can tell a
-//  catalogued string from a forgotten one. That question is asked of the
-//  source tree instead: `Scripts/sync-string-catalogs.sh --check`.
+//  Whether every string is *in* it cannot be asked here: an English key with no
+//  entry of its own is not compiled into the bundle, and the lookup falls back
+//  to the key. `Scripts/sync-string-catalogs.sh --check` asks the source tree.
 //
 
 import Foundation
@@ -25,9 +20,8 @@ struct StringCatalogTests {
         "OpenHikes", "OpenWidget", "OpenHikesWatch", "OpenHikesWatchWidgets"
     ]
 
-    /// The ceiling ``catalogsKeepCopyShort(folder:)`` holds copy under: a
-    /// little above the longest message the app needs, which is a
-    /// reviewer's alert about a take-down that only half finished.
+    /// A little above the longest message the app needs, a reviewer's alert
+    /// about a take-down that only half finished.
     nonisolated private static let longestCopy = 220
 
     @Test("the app is developed in English")
@@ -35,20 +29,14 @@ struct StringCatalogTests {
         #expect(Bundle.main.developmentLocalization == "en")
     }
 
-    /// A count is a plural variation in the catalog, never an `if count == 1`
-    /// at the call site: English has two forms and a translation may need
-    /// four. The place row's photo count is the first to use one, and it
-    /// used to say "1 photos" to VoiceOver.
     @Test("a count reads in the singular for one and the plural for more")
     func countsArePluralVariations() {
         #expect(String(localized: "\(1) photos") == "1 photo")
         #expect(String(localized: "\(3) photos") == "3 photos")
     }
 
-    /// The sentences that used to branch on `count == 1` and now carry their
-    /// singular as a variation, where no other suite already reads the
-    /// singular back. A key edited without its catalog entry falls back to
-    /// the plural wording, which is what these would catch.
+    /// The singulars no other suite reads back. A key edited without its catalog
+    /// entry falls back to the plural wording.
     @Test("a sentence that spells out one keeps its singular wording")
     func singularVariationsReadAsWritten() {
         // `CommunityPhotoShareSheet.alreadySent` is private to its view, so
@@ -67,8 +55,7 @@ struct StringCatalogTests {
         #expect(CommunityReviewPhotoWording.removalWarning(count: 2).hasPrefix("Publishing deletes the 2 faded photos"))
         #expect(CommunityReviewPhotoWording.incompleteDownload(missing: 1).hasPrefix("One of this submission’s photos"))
         #expect(CommunityReviewPhotoWording.incompleteDownload(missing: 2).hasPrefix("2 of this submission’s photos"))
-        // The hike detail's offline note, which `HikeMapCard` words
-        // privately, so this is read by key too.
+        // `HikeMapCard` words its offline note privately too.
         #expect(
             String(localized: "Auto-saved \(1) tiles near the trail — storage limit reached.")
                 == "Auto-saved 1 tile near the trail — storage limit reached."
@@ -88,9 +75,6 @@ struct StringCatalogTests {
         #expect(two.hasPrefix("2 photos go on Almbachklamm, each with the spot"))
     }
 
-    /// The catalog holds words, never figures: distances, heights and
-    /// durations are formatted per locale at the call site, and a catalog
-    /// must not freeze one locale's spelling of a unit into English.
     @Test("figures beside a catalogued label stay locale-aware")
     func figuresStayLocaleAware() {
         let meters = Measurement(value: 1500, unit: UnitLength.meters)
@@ -100,9 +84,6 @@ struct StringCatalogTests {
         #expect(german != american)
     }
 
-    /// One apostrophe, the typographic one (#848). The straight `'` is what a
-    /// string typed in a hurry gets, so the catalogs are read from the source
-    /// tree and every English value is held to the rule, and
     /// `.swiftlint.yml` holds the literals that never reach a catalog.
     @Test("no English value uses a straight apostrophe", arguments: Self.catalogFolders)
     func catalogsUseTypographicApostrophes(folder: String) throws {
@@ -110,44 +91,30 @@ struct StringCatalogTests {
         #expect(offenders.isEmpty, "straight apostrophes in \(folder): \(offenders.sorted())")
     }
 
-    /// American spelling, the convention #793 settled (#847): "Line Color",
-    /// "Center", "License". `.swiftlint.yml`'s `american_spelling_in_copy`
-    /// holds the literals; this holds what the catalogs say, which is where a
-    /// key edited by hand would keep the old word. The words are the lint
-    /// rules' own, read out of that file, so a word added there is checked
-    /// here too rather than in one place and not the other.
+    /// `.swiftlint.yml` holds the literals. The words are read out of that file,
+    /// so a word added there is checked here too.
     @Test("no English value uses a British spelling", arguments: Self.catalogFolders)
     func catalogsUseAmericanSpelling(folder: String) throws {
         let british = try Self.britishSpellings()
-        // A control, so a pattern misread out of the file fails here rather
-        // than passing every catalog.
+        // A control: a pattern misread out of the file would pass every catalog.
         #expect("Line Colour".contains(british))
         let offenders = try Self.englishStrings(in: folder).filter { $0.contains(british) }
         #expect(offenders.isEmpty, "British spellings in \(folder): \(offenders.sorted())")
     }
 
-    /// Copy is a simple explanation (*Platform contracts* in the repository
-    /// instructions): what a control does, or what happened and what to do
-    /// next. Settings once carried a reminders footer of over six hundred
-    /// characters, most of a phone's screen in footnote type, and a Health
-    /// footer of eight lines. A sentence or two fits under this ceiling; a
-    /// footer like either of those does not.
     @Test("no English value runs past a sentence or two", arguments: Self.catalogFolders)
     func catalogsKeepCopyShort(folder: String) throws {
         let long = try Self.englishStrings(in: folder).filter { $0.count > Self.longestCopy }
         #expect(long.isEmpty, "copy over \(Self.longestCopy) characters in \(folder): \(long.sorted())")
     }
 
-    /// The word `WatchRecordingFiguresTests` cannot reach (#1028). The watch
-    /// once drew its average speed under "Pace", a word for time per
-    /// distance. The shared package now picks only which caption a figure
-    /// takes; the words are the watch target's, in
-    /// `WatchRecordingFigures+Caption.swift`, and the watch has no test
-    /// bundle. A caption put back to "Pace" fails
-    /// `sync-string-catalogs.sh --check` only until the next sync, which adds
-    /// "Pace" and deletes "Avg Speed", or keeps it marked stale if it ever
-    /// carries a translated value. So this reads the catalog that sync leaves
-    /// behind, and fails either way.
+    /// The words are the watch target's, in
+    /// `WatchRecordingFigures+Caption.swift`, and the watch has no test bundle.
+    ///
+    /// A key no build extracts fails `sync-string-catalogs.sh --check` only
+    /// until the next sync deletes it or marks it stale, so this reads the
+    /// catalog that sync leaves behind. "Pace" is time per distance, and the
+    /// figure is a speed.
     @Test("the watch captions its average as a speed, as the phone does")
     func watchCaptionsTheAverageAsASpeed() throws {
         let strings = try Self.catalog(in: "OpenHikesWatch")
@@ -156,10 +123,7 @@ struct StringCatalogTests {
         #expect(strings["Pace"] == nil)
     }
 
-    /// What VoiceOver reads the watch's average by, which its tile shortens
-    /// to "Avg Speed" (*Settled decisions* in the repository instructions).
-    /// Read out of the catalog for the reason the test above gives: the words
-    /// are the watch target's, and a sync deletes a key no build extracts.
+    /// What VoiceOver reads, where the tile shortens it to "Avg Speed".
     @Test("the watch speaks its average in full, as the phone does")
     func watchSpeaksTheAverageInFull() throws {
         let strings = try Self.catalog(in: "OpenHikesWatch")
@@ -167,16 +131,9 @@ struct StringCatalogTests {
         #expect(spoken["extractionState"] as? String != "stale")
     }
 
-    /// Words Settings, iCloud sync and offline maps once handed through a
-    /// bare `String`, which drew them verbatim and listed them nowhere
-    /// (#1028). One for each way that happened: a footer joined with `+`, a
-    /// row named through a helper's `String` parameter, a value
-    /// `LabeledContent` drew as it was, a spoken hint, a status a model
-    /// words, a map style's name and its license holder's, and the messages
-    /// an offline download fails with. Put back as a bare literal, each fails
-    /// `sync-string-catalogs.sh --check` only until the next sync deletes its
-    /// key, so, as for the watch's caption above, this reads the catalog that
-    /// sync leaves behind.
+    /// One for each way a word reaches its view as a `String`, which draws a
+    /// bare literal verbatim and lists it nowhere. Read from the catalog for the
+    /// reason the watch's caption above is.
     @Test("the settings, sync and offline-map words are in the app's catalog", arguments: [
         "Support OpenHikes",
         """
@@ -199,14 +156,7 @@ struct StringCatalogTests {
         #expect(entry["extractionState"] as? String != "stale")
     }
 
-    /// Words the hike detail, the library's totals, a walk's summary and the
-    /// live recording once handed through a bare `String` (#1028). One for
-    /// each way that happened: a ``Stat`` caption and what it is spoken as, a
-    /// caption written straight into a ``StatRow``, ``StatList``'s own
-    /// heading, a metadata row's label, a heading and a record named through a
-    /// helper's `String` parameter, a word a value or an outcome hands back, a
-    /// clause of a spoken value, and a note joined with `+`. Read from the
-    /// catalog for the reason the settings words above are.
+    /// The same for the hiking screens.
     @Test("the hike detail, totals and walk words are in the app's catalog", arguments: [
         "Elevation Gain",
         "Moving Average Speed",
@@ -226,16 +176,14 @@ struct StringCatalogTests {
         #expect(entry["extractionState"] as? String != "stale")
     }
 
-    /// The checkout this file was compiled from, which the catalogs, the
-    /// lint configuration and the sources they translate are read out of.
+    /// The checkout this file was compiled from.
     static var sourceRoot: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    /// The word list the two spelling rules share, as the
-    /// `british_spellings` anchor in `.swiftlint.yml` writes it: one
-    /// single-quoted pattern on the anchor's line.
+    /// The word list the two spelling rules share: the one single-quoted pattern
+    /// on the `british_spellings` anchor's line in `.swiftlint.yml`.
     private static func britishSpellings() throws -> Regex<AnyRegexOutput> {
         let configuration = try String(contentsOf: sourceRoot.appending(path: ".swiftlint.yml"), encoding: .utf8)
         let line = try #require(configuration.split(separator: "\n").first { $0.contains("&british_spellings") })
@@ -244,16 +192,15 @@ struct StringCatalogTests {
         return try Regex(String(quoted[1]))
     }
 
-    /// `folder`'s catalog for `table` as the source tree has it: every key,
-    /// with its entry.
+    /// Every key with its entry, as the source tree has them.
     static func catalog(in folder: String, table: String = "Localizable") throws -> [String: Any] {
         let data = try Data(contentsOf: sourceRoot.appending(path: "\(folder)/\(table).xcstrings"))
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         return try #require(json["strings"] as? [String: Any])
     }
 
-    /// Every key of `folder`'s catalog, and every English value under it —
-    /// plural and device variations included — read from the source tree.
+    /// Every key, and every English value under it, plural and device variations
+    /// included.
     private static func englishStrings(in folder: String) throws -> [String] {
         let strings = try catalog(in: folder)
 

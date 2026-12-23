@@ -2,18 +2,11 @@
 //  TrailPointFinderTests.swift
 //  OpenHikesTests
 //
-//  What a search hands the trail, and what a refusal does.
-//
-//  The ranking is the half of this feature that nothing on screen explains. A
-//  search over one Alpine box answers with hundreds of places and forty are
-//  added, so *which* forty is the whole of what the feature is worth — and it
-//  is decided against the line the hiker is drawing rather than against the
-//  middle of the screen, which is the reason this lives in the maker at all.
-//
-//  The other half is what happens when the answer does not arrive. Overpass
-//  refuses ordinarily, so the rule is stated here rather than discovered: what
-//  this device already knows about the area stands in, and the refusal is a
-//  sentence beside it.
+//  What a search hands the trail, and what a refusal does. One Alpine box
+//  answers with hundreds of places and forty are added, so they are ranked
+//  against the line being drawn and not the middle of the screen. Overpass
+//  refuses ordinarily, so what this device already knows of the area stands in,
+//  with the refusal as a sentence beside it.
 //
 
 import CoreLocation
@@ -26,7 +19,6 @@ import Testing
 @MainActor
 @Suite("Trail point finder")
 struct TrailPointFinderTests {
-    /// A source that answers whatever it was built with, without a network.
     private struct StubPointSource: TrailPointSourcing {
         let answer: @Sendable () async throws -> [TrailPlace]
 
@@ -45,7 +37,7 @@ struct TrailPointFinderTests {
         TrailPointFinder(source: StubPointSource { throw error })
     }
 
-    /// A region small enough to be searchable, centred where the fixtures are.
+    /// A region small enough to be searchable, centered where the fixtures are.
     private static func settled(
         _ finder: TrailPointFinder,
         at coordinate: CLLocationCoordinate2D = center,
@@ -68,8 +60,7 @@ struct TrailPointFinderTests {
         TrailPlace(latitude: latitude, longitude: longitude, name: name, symbol: symbol)
     }
 
-    /// A short line running east along 47.60, which everything below is ranked
-    /// against.
+    /// Runs east along 47.60. Everything below is ranked against it.
     private static let line = [
         RouteCoordinate(latitude: 47.60, longitude: 12.90),
         RouteCoordinate(latitude: 47.60, longitude: 12.94),
@@ -98,8 +89,6 @@ struct TrailPointFinderTests {
 
     // MARK: - What a tap would ask
 
-    /// The ceiling is the one state the pill is disabled in rather than
-    /// withdrawn, and this is what it reads.
     @Test("a map zoomed past the ceiling has nothing to ask about")
     func aWideMapHasNothingToAsk() {
         let finder = Self.finder(answering: [])
@@ -113,9 +102,6 @@ struct TrailPointFinderTests {
         #expect(!finder.canSearch)
     }
 
-    /// A launch with no source withdraws the pill rather than offering a
-    /// button that cannot answer — the shape `canSnapToPaths` already takes
-    /// for a launch with no trail graph.
     @Test("a launch with no source is not available")
     func aLaunchWithNoSourceIsNotAvailable() async {
         let finder = TrailPointFinder()
@@ -130,12 +116,10 @@ struct TrailPointFinderTests {
 
     // MARK: - Which ones are added
 
-    /// **The claim the feature rests on**, asserted on the ranking itself
-    /// because it is only visible where there is more to offer than room: the
-    /// line runs east along 47.60, the near place sits fifty metres off it,
-    /// and the far one is two kilometres north — but the *map's centre* is
-    /// nearer the far one, so a ranking against the screen would keep exactly
-    /// the wrong one.
+    /// Asked of the ranking itself, because it only shows where there is more
+    /// to offer than room. The far place is two kilometers off the line and
+    /// nearer the map's center, so a ranking against the screen would keep
+    /// exactly the wrong one.
     @Test("what is added is what is nearest the line, not nearest the map")
     func placesAreRankedAgainstTheLine() {
         let near = Self.place(47.6005, 12.92, name: "Near the path")
@@ -151,8 +135,6 @@ struct TrailPointFinderTests {
         #expect(chosen.map(\.name) == ["Near the path"])
     }
 
-    /// 578 pins is not a map. What is kept is chosen once, when the answer
-    /// lands — see ``TrailPointRanking``.
     @Test("no more than the ceiling of results is ever added")
     func onlyTheNearestFewAreAdded() async {
         let many = (0..<(TrailPointQuery.maximumResults + 20)).map { index in
@@ -167,12 +149,10 @@ struct TrailPointFinderTests {
         #expect(delivered.batches.last?.count == TrailPointQuery.maximumResults)
     }
 
-    /// Without this a second search over the same valley would put a second
-    /// pin on the spring the first one found.
     @Test("a place already on the trail is not added again")
     func aPlaceAlreadyOnTheTrailIsNotAdded() async {
         let placed = Self.place(47.6005, 12.92, name: "The spring")
-        // The same spring a few metres off, as a second mapping has it.
+        // The same spring a few meters off, as a second mapping has it.
         let same = Self.place(47.6006, 12.9201)
         let elsewhere = Self.place(47.6005, 12.93, name: "Elsewhere")
         let finder = Self.finder(answering: [same, elsewhere])
@@ -184,9 +164,8 @@ struct TrailPointFinderTests {
         #expect(delivered.names == ["Elsewhere"])
     }
 
-    /// An answer holding only places the trail already has is not an empty
-    /// area: the caption must not send the hiker elsewhere for pins already on
-    /// the screen.
+    /// The caption must not send the hiker elsewhere for pins already on the
+    /// screen.
     @Test("an answer of places already on the trail does not say nothing is here")
     func anAnswerOfHeldPlacesIsNotNothingHere() async {
         let placed = Self.place(47.6005, 12.92, name: "The spring")
@@ -204,8 +183,6 @@ struct TrailPointFinderTests {
 
     // MARK: - The maker's switches
 
-    /// The switches reach the request: a source is told which kinds to ask
-    /// for, and a kind switched off is not among them.
     @Test("a search asks only for the kinds switched on")
     func aSearchAsksForTheKindsSwitchedOn() async {
         let source = StubRecordingSource()
@@ -220,9 +197,8 @@ struct TrailPointFinderTests {
         #expect(source.askedFor == [[.summit, .water, .viewpoint, .camp]])
     }
 
-    /// **The pin never goes on the map**, whichever way it arrives: from an
-    /// answer that carried it anyway — a mirror can answer with more than was
-    /// asked — or from what the disk kept from before the switch.
+    /// A mirror can answer with more than was asked, and the disk keeps what it
+    /// had from before the switch.
     @Test("a kind switched off is never added, from an answer or from the disk")
     func aSwitchedOffKindIsNeverAdded() async {
         let hut = Self.place(47.6005, 12.92, name: "Hut", symbol: .shelter)
@@ -244,8 +220,6 @@ struct TrailPointFinderTests {
         #expect(fromDisk.names == ["Spring"])
     }
 
-    /// A switch turned off takes its pins off the map at once; a search that
-    /// was already out and lands a moment later must not put them back.
     @Test("a kind switched off while a search is out is not added when it lands")
     func aKindSwitchedOffMidSearchIsNotAdded() async {
         let (gate, open) = AsyncStream<Void>.makeStream()
@@ -267,8 +241,6 @@ struct TrailPointFinderTests {
         #expect(delivered.names == ["Spring"])
     }
 
-    /// Every switch off leaves nothing to ask for, so the pill cannot be tapped
-    /// — the state it already takes for a map zoomed out too far.
     @Test("with every kind switched off the pill cannot be tapped")
     func everyKindOffDisablesThePill() {
         let finder = Self.finder(answering: [])
@@ -285,8 +257,6 @@ struct TrailPointFinderTests {
 
     // MARK: - What it says for itself
 
-    /// An area with nothing in it is an *answer* and must not wear the warning
-    /// glyph: nothing is broken, and looking somewhere else is what to do.
     @Test("an empty area says empty rather than unavailable")
     func anEmptyAreaSaysEmpty() async {
         let finder = Self.finder(answering: [])
@@ -298,8 +268,6 @@ struct TrailPointFinderTests {
         #expect(finder.notice?.caption.isWarning == false)
     }
 
-    /// Places arriving is the answer nobody needs a sentence about: they are
-    /// on the map, which is where a hiker reads them.
     @Test("places arriving say nothing at all")
     func placesArrivingSayNothing() async {
         let finder = Self.finder(answering: [Self.place(47.6005, 12.92)])
@@ -312,10 +280,8 @@ struct TrailPointFinderTests {
         #expect(delivered.batches.count == 1)
     }
 
-    /// **What a refusal adds instead of nothing.** Three of five first
-    /// attempts came back `504` the day this was measured, and the valley may
-    /// well have answered an hour ago — so the places already on this device
-    /// are added, and the caption still says the search failed.
+    /// Common: three of five first attempts came back `504` the day this was
+    /// measured.
     @Test("a refused search adds what is already on this device, and still says it failed")
     func aRefusalAddsWhatIsStored() async {
         let stored = Self.place(47.6005, 12.92, name: "Kalte Quelle")
@@ -330,8 +296,7 @@ struct TrailPointFinderTests {
         #expect(finder.notice?.caption.isWarning == true)
     }
 
-    /// **Nothing here may ever block drawing**: a refusal after an answer adds
-    /// nothing new and takes nothing away — what the first search added is on
+    /// Nothing here may ever block drawing: what the first search added is on
     /// the trail, not in the finder.
     @Test("a refusal after an answer only reports")
     func aRefusalAfterAnAnswerOnlyReports() async {
@@ -349,8 +314,6 @@ struct TrailPointFinderTests {
         #expect(finder.notice == .outage(.busy))
     }
 
-    /// A search that answered adds its answer and nothing else: the store is
-    /// the failure path and only the failure path.
     @Test("a search that answered never reads the disk")
     func anAnsweredSearchIgnoresTheDisk() async {
         let stored = Self.place(47.6005, 12.93, name: "From the disk")
@@ -366,8 +329,7 @@ struct TrailPointFinderTests {
         #expect(source.diskReads == 0)
     }
 
-    /// A superseded search is not a refusal. Reporting one would put a warning
-    /// under the pill because the hiker closed the maker.
+    /// As when the hiker closes the maker.
     @Test("a cancelled search reports and adds nothing")
     func aCancelledSearchReportsNothing() async {
         let finder = Self.finder(refusing: CancellationError())
@@ -395,15 +357,11 @@ struct TrailPointFinderTests {
     }
 }
 
-/// A source that refuses over the wire and has something on disk.
-///
-/// The two halves are what the fall-back is about, and they cannot be written
-/// as a closure over a constant: what is asserted is which of them the finder
-/// reached, and how often.
+/// Refuses over the wire with something on disk, and counts which of the two
+/// the finder reached.
 private struct StubStoringSource: TrailPointSourcing {
     let stored: [TrailPlace]
-    /// What the first search answers with, if anything. An empty list refuses
-    /// straight away, which is the case a cold valley meets.
+    /// What the first search answers with. An empty list refuses straight away.
     var answeringFirst: [TrailPlace] = []
     /// Whether every search answers, rather than only the first.
     var alwaysAnswers = false
@@ -413,12 +371,9 @@ private struct StubStoringSource: TrailPointSourcing {
     /// What a gateway in front of a busy Overpass answers with, measured.
     private static let gatewayTimeout = 504
 
-    /// How many times the disk was asked. `0` is the assertion in two of the
-    /// three cases.
     var diskReads: Int { calls.diskReads }
 
-    /// A reference box, because the conformance is `Sendable` and a count is
-    /// the point of the stub.
+    /// A reference box, because the stub is a `Sendable` struct.
     private final class Calls: @unchecked Sendable {
         private let lock = NSLock()
         private var searches = 0
@@ -448,15 +403,11 @@ private struct StubStoringSource: TrailPointSourcing {
     }
 }
 
-/// Answers once and refuses afterwards, which is the sequence the case about a
-/// refusal needs and the only one that cannot be written as a closure over a
-/// constant.
+/// Answers once and refuses afterwards.
 private struct StubRefusingAfterOneAnswer: TrailPointSourcing {
     let place: TrailPlace
     private let answered = Answered()
 
-    /// A reference box, because the conformance is `Sendable` and the sequence
-    /// is the point of the stub.
     private final class Answered: @unchecked Sendable {
         private let lock = NSLock()
         private var value = false
@@ -487,8 +438,6 @@ private struct StubRecordingSource: TrailPointSourcing {
 
     var askedFor: [[TrailPlaceSymbol]] { calls.asked }
 
-    /// A reference box, because the conformance is `Sendable` and the record
-    /// is the point of the stub.
     private final class Calls: @unchecked Sendable {
         private let lock = NSLock()
         private var value: [[TrailPlaceSymbol]] = []
