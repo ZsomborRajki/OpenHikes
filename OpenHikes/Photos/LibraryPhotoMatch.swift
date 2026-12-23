@@ -5,55 +5,37 @@
 //  Deciding which pictures in the system photo library are pictures of *this*
 //  walk, and where on it each one belongs.
 //
-//  Time is the primary evidence and the route is the authority. A photograph
-//  carries the second it was taken; the walk carries a position for very
-//  nearly every second it lasted; and the position the walk gives is by
-//  construction *on the trail*, which is the thing being pinned to. That is
-//  ``HikePhotoTimeline``'s whole job, and most matches are settled by it
-//  alone.
+//  Time is the evidence and the route is the authority: ``HikePhotoTimeline``
+//  gives the place on the trail for the second a photo was taken. The camera's
+//  own position is used for two things:
 //
-//  An asset's own recorded position is used for two things, and deliberately
-//  not for a third.
+//  - It corroborates. When it agrees with the walk, the match is as strong as
+//    this app can make one.
+//  - It disqualifies. A picture taken away from the route during the walk is
+//    not one of it, however well the clock lines up.
 //
-//  It corroborates. When it agrees with where the walk says the hiker was, the
-//  match is as strong as this app can make one, and the gallery says so.
+//  It never overrides a good time match: one reading under the trees is worth
+//  less than the walk's filtered fixes (``RecordingFixPolicy``). Within
+//  ``LibraryPhotoMatcher/separationToleranceMeters`` the walk wins. Past it,
+//  the photo is kept only where the camera is itself on the route.
 //
-//  It disqualifies. Someone can take a photograph indoors, of a receipt, in
-//  the middle of a hike — the clock says it belongs and the place says it
-//  plainly doesn't. Without this the scan would offer every screenshot and
-//  every picture of a parking meter taken between the trailhead and the
-//  summit.
-//
-//  What it is *not* allowed to do is override a good time match. The camera's
-//  own fix is a single reading taken through whatever the sky was doing under
-//  the trees; the walk's is a filtered series that ``RecordingFixPolicy``
-//  already refused the bad members of. When the two disagree by less than
-//  ``separationToleranceMeters`` the walk wins, and when they disagree by more
-//  the photo is only kept if the asset's position is itself on this route —
-//  in which case the walk had a gap there, and the reading is all there is.
-//
-//  All of which assumes the route has a clock on it, and an imported one does
-//  not. The second entry point below places a photograph within a ``HikeWalk``
-//  instead — the same rules with a weaker authority behind them, and
-//  ``HikePhotoSearchPlan`` decides which of the two an asset is put to.
+//  A route with no clock places a photo within a ``HikeWalk`` instead, the
+//  second entry point below. ``HikePhotoSearchPlan`` decides which one an asset
+//  is put to.
 //
 
 import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// Everything the matching below needs to know about one photo in the library.
-///
-/// A value type rather than a `PHAsset`, so the rules can be exercised without
-/// a photo library, an authorization prompt, or a device — see
-/// ``PhotoLibraryReading``.
+/// What the matching needs to know about one photo in the library. Not a
+/// `PHAsset`, so the rules can be tested without a photo library.
 nonisolated struct PhotoLibraryAsset: Equatable, Identifiable, Sendable {
-    /// The library's own identifier, carried into ``HikePhoto`` so a second
-    /// scan can skip what a first one already took.
+    /// The library's own identifier, so a second scan can skip what a first one
+    /// took.
     let localIdentifier: String
     let createdAt: Date
-    /// The position the camera recorded, or `nil` — which is every photo taken
-    /// with location services off for the camera, and every screenshot.
+    /// The position the camera recorded, if any. A screenshot has none.
     let latitude: Double?
     let longitude: Double?
 
@@ -89,8 +71,8 @@ nonisolated struct LibraryPhotoMatch: Equatable, Identifiable, Sendable {
     let longitude: Double
     let evidence: PhotoMatchEvidence
     /// How far the moment the photo was taken is from the nearest fix used to
-    /// place it. Zero for a photo taken on a fix, and the number the review
-    /// screen shows so a match can be judged rather than trusted.
+    /// place it, which the review screen shows. Zero for a photo taken on a
+    /// fix, and for one not placed by a fix at all.
     let secondsFromFix: TimeInterval
 
     var id: String { asset.localIdentifier }
@@ -102,30 +84,22 @@ nonisolated struct LibraryPhotoMatch: Equatable, Identifiable, Sendable {
 
 nonisolated enum LibraryPhotoMatcher {
     /// How far apart the walk's answer and the camera's own may be before they
-    /// are treated as describing different places.
-    ///
-    /// Generous on purpose. A phone fixes its position to a few metres in the
-    /// open and to a great deal worse under tree cover or against a rock face,
-    /// and the walk's own point is itself interpolated between two fixes taken
-    /// seconds apart. Disagreement at this scale is two imperfect measurements
-    /// of one place; disagreement past it is two places.
+    /// describe different places. Generous, because a phone's fix is much worse
+    /// under tree cover or against a rock face, and the walk's point is itself
+    /// interpolated.
     static let separationToleranceMeters: Double = 150
 
     /// How far off the route the camera's own position may be and still be
-    /// snapped onto it, when the walk has no fix close enough in time to
-    /// place the photo itself.
-    ///
-    /// Tighter than the tolerance above, because this is the case with no
-    /// corroboration at all: the only thing saying the picture belongs to this
-    /// walk is that it was taken during it, next to it.
+    /// snapped onto it. Tighter than ``separationToleranceMeters``, because
+    /// nothing corroborates it here: only that the picture was taken during the
+    /// walk, next to it.
     static let maximumOffRouteMeters: Double = 100
 
     /// The rules in the header, applied to one asset.
     ///
-    /// The window is re-tested here rather than left to the caller, because
-    /// the `.place` fallback below does not need the clock at all: a
-    /// photograph taken on this trail a year after the walk has a position on
-    /// the route and would be offered on the strength of it alone.
+    /// The window is tested again here, because the `.place` fallback below
+    /// needs no clock: a photograph taken on this trail a year later would be
+    /// offered on its position alone.
     static func match(
         _ asset: PhotoLibraryAsset,
         timeline: HikePhotoTimeline,
@@ -134,9 +108,8 @@ nonisolated enum LibraryPhotoMatcher {
         guard timeline.searchWindow.contains(asset.createdAt) else { return nil }
         let position = timeline.position(at: asset.createdAt)
         guard let camera = asset.coordinate else {
-            // Nothing to corroborate with, so the clock decides alone. A photo
-            // inside a GPS gap has no answer at all in this case, which is the
-            // correct one: neither source can place it.
+            // Nothing to corroborate with, so the clock decides alone. Inside a
+            // GPS gap neither source can place the photo.
             guard let position else { return nil }
             return LibraryPhotoMatch(
                 asset: asset,
@@ -163,14 +136,10 @@ nonisolated enum LibraryPhotoMatcher {
             }
         }
 
-        // Either the walk could not place the photo, or it placed it somewhere
-        // the camera flatly disagrees with. Both come down to the same
-        // question: is the camera's own position on this route? If it is, the
-        // photo was taken on the walk and the reading is better than nothing.
-        // If it isn't, the picture was taken somewhere this walk never went,
-        // and it is not a photo of it however well the clock lines up. "On"
-        // means on the line the walk measured, not merely near one of its
-        // fixes — see ``RecordedRouteLegs``.
+        // Either the walk could not place the photo, or the camera disagrees
+        // with where it did. The photo is kept only if the camera is on the
+        // line the walk measured, not merely near one of its fixes — see
+        // ``RecordedRouteLegs``.
         guard let nearest = legs.nearestPoint(to: camera),
               nearest.meters <= Self.maximumOffRouteMeters
         else { return nil }
@@ -179,33 +148,22 @@ nonisolated enum LibraryPhotoMatcher {
             latitude: nearest.coordinate.latitude,
             longitude: nearest.coordinate.longitude,
             evidence: .place,
-            // Placed by position rather than by clock, so there is no fix it
-            // is an offset from. Reported as zero rather than as the distance
-            // to the nearest one in time, which would read as a small number
-            // describing a match that did not use it.
+            // Placed by position, so there is no fix it is an offset from.
             secondsFromFix: 0
         )
     }
 
-    /// The rules above, restated for a walk that has a window and a covered
-    /// stretch instead of a clock — see ``HikeWalkPhotoTimeline``.
+    /// The rules above, for a walk that has a window and a covered stretch
+    /// instead of a clock — see ``HikeWalkPhotoTimeline``.
     ///
-    /// The shape is the same and the authority is not. A walk cannot say where
-    /// the hiker was at a moment to within a few seconds, so there is no
-    /// position for a camera fix to be corroborated *against*; what the walk
-    /// can do is say whether a place is part of what was walked, which is the
-    /// test that replaces it.
-    ///
-    /// The asset's own position therefore decides outright when it has one,
-    /// and is snapped onto the route exactly as ``PhotoMatchEvidence/place``
-    /// is elsewhere. A photograph with no position of its own falls back to
-    /// the walk's even progress, which is a guess offered as one.
+    /// A walk cannot say where the hiker was to within a few seconds, so there
+    /// is nothing for a camera's position to corroborate. It decides outright
+    /// instead, if it is on ground the walk covered. A photograph with no
+    /// position falls back to the walk's even progress.
     ///
     /// - Parameters:
     ///   - walk: The walk to place the photo within.
-    ///   - profile: The route indexed by distance — the same profile the live
-    ///     follow matches against, so a photo and a hiker standing in one
-    ///     place are said to be at one distance along the route.
+    ///   - profile: The route indexed by distance, as the live follow matches it.
     static func match(
         _ asset: PhotoLibraryAsset,
         walk: HikeWalkPhotoTimeline,
@@ -214,18 +172,13 @@ nonisolated enum LibraryPhotoMatcher {
         guard walk.searchWindow.contains(asset.createdAt) else { return nil }
 
         if let camera = asset.coordinate {
-            // Off the route, or on a stretch this walk never covered. The
-            // second half is the test a bare route cannot make: a picture
-            // taken at the summit on the day the hiker turned back at the col
-            // is a picture of the trail and not of this walk.
+            // Off the route, or on a stretch this walk never covered.
             //
-            // Where the route passes the same ground twice — an out-and-back's
-            // two legs, a junction crossed twice — the camera's position is
-            // equally near both, and the walk decides which: a hiker who
-            // covered only the way home photographed the way home (#1114).
-            // Equally near within this matcher's own radius, never the
-            // follow's narrower one: a camera 84 m from the covered leg is
-            // the walk's even with the other leg 69 m away (#1971).
+            // Where the route passes the same ground twice, the camera is near
+            // both legs, and the walk decides: a hiker who covered only the way
+            // home photographed the way home. Near means within this matcher's
+            // own radius, never the follow's narrower one, or a camera 84 m
+            // from the covered leg would go to the other leg 69 m away.
             guard let nearest = profile.nearestPoint(
                 to: camera,
                 matchRadius: Self.maximumOffRouteMeters,
@@ -239,9 +192,7 @@ nonisolated enum LibraryPhotoMatcher {
                 latitude: nearest.coordinate.latitude,
                 longitude: nearest.coordinate.longitude,
                 evidence: .place,
-                // Placed by position, so there is no fix it is an offset from
-                // — reported as zero for the reason the other `.place` match
-                // reports zero.
+                // Placed by position, so there is no fix it is an offset from.
                 secondsFromFix: 0
             )
         }
@@ -254,9 +205,8 @@ nonisolated enum LibraryPhotoMatcher {
             latitude: coordinate.latitude,
             longitude: coordinate.longitude,
             evidence: .walk,
-            // Nothing was measured at this moment or near it. A number here
-            // would read as the precision of a fix that does not exist, and
-            // the evidence is what the grid says about this match instead.
+            // Nothing was measured at this moment, and a number would read as
+            // the precision of a fix that does not exist.
             secondsFromFix: 0
         )
     }

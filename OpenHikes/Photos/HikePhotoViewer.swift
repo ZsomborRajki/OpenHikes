@@ -2,39 +2,17 @@
 //  HikePhotoViewer.swift
 //  OpenHikes
 //
-//  The hiker's own photographs, full screen, with a way to the next and the
-//  previous one.
+//  The hiker's own photographs, full screen, opened by ``PhotoGallery``. The
+//  pages are ``HikePhotoPager``'s and the bars ``PhotoGalleryScreen``'s.
 //
-//  Opened over everything by ``PhotoGallery``, out of the tile or the map pin
-//  that was touched, and put away back into it. The pages are
-//  ``HikePhotoPager``, which the share form's gallery pages through as well,
-//  and the bars around them are ``PhotoGalleryScreen``'s.
+//  *Show on map* puts the gallery away, frames the photograph's spot, opens its
+//  pin and drops the sheet to the middle detent. The callout is the way back
+//  in.
 //
-//  *Show on map* puts the gallery away. It frames the photograph's spot, opens
-//  its pin and drops the sheet to the middle detent, over the screen the
-//  photograph was opened from. That screen pins its photographs on the map,
-//  and the one asked for where the gallery turned past them — a place's pages
-//  through the whole hike. The callout is the way back in.
-//
-//  A page that cannot be drawn says so, and says which thing happened. The
-//  store answers "not decoded yet" and "there is no file" with the same `nil`,
-//  and a viewer that renders a spinner for both turns a missing photo into a
-//  screen that never resolves; ``PhotoDisplay`` is what separates them.
-//
-//  Why it cannot be drawn decides whether the page offers to ask again, to
-//  take the row out of the hike, both or neither — see ``HikePhotoNotice``. A
-//  file on another device has nothing to wait for: photo pixels stay on the
-//  device the photo was added on — see *Settled decisions* in the repository
-//  instructions — so that page explains itself and offers nothing, because
-//  either button would be a lie about what pressing it does.
-//
-//  The toolbar is held to that same rule, which it is easy not to be: it is
-//  drawn once for the screen rather than per page, so a button that suits the
-//  picture in front of the hiker is not thereby a button that suits the next
-//  one. *Share* is the one this bites — a page with no file behind it would
-//  otherwise raise the share sheet and then fail inside it, which is the
-//  failure arriving after the gesture rather than in place of it. Which pages
-//  have a file is ``HikePhotoViewer/shareablePhotos``.
+//  A page that cannot be drawn says which thing happened, and offers only what
+//  can help — see ``PhotoDisplay`` and ``HikePhotoNotice``. *Share* is held to
+//  the same rule: only a page with a file behind it offers it — see
+//  ``shareablePhotos``.
 //
 
 import CoreLocation
@@ -47,55 +25,38 @@ struct HikePhotoViewer: View {
     let startID: UUID
     var highlight: RouteHighlight
     var mapController: MapController
-    /// The sheet under the gallery, lowered by *Show on map* to bring the map
-    /// into view. `nil` in a preview or a test that has no sheet under it.
+    /// The sheet under the gallery, lowered by *Show on map*.
     var presentation: SheetPresentation?
     /// The pins on the map, the photograph's own opened by *Show on map*.
-    /// `nil` in a preview or a test that has no map behind it.
     var photoPins: PhotoMapPinController?
     var store: HikePhotoStore = .shared
 
     @Environment(\.photoGallery) private var gallery
 
     /// The page on screen, as the scroll view reports it and as the bars
-    /// describe it, which is not always the same — see
-    /// ``PhotoPagePosition``.
+    /// describe it — see ``PhotoPagePosition``.
     @State private var page = PhotoPagePosition<UUID>()
     @State private var didRestoreStart = false
-    /// Up while the trash button is waiting for an answer. The gallery entry
-    /// belongs to the synced hike, so deleting it affects every synced device
-    /// even when this one has no file. Any local OpenHikes copy goes with it.
+    /// Up while the trash button is waiting for an answer. The delete reaches
+    /// every synced device, even from one that has no file.
     @State private var showDeleteConfirmation = false
-    /// Up when the store refused that Delete. The photograph is back on
-    /// screen under it, so deleting again is the retry.
+    /// Up when the store refused that Delete, over the photograph, so deleting
+    /// again is the retry.
     @State private var isShowingDeletionRefusal = false
 
-    /// The photographs whose files are on this device, as the pages that drew
-    /// them found out.
+    /// The photographs whose files are on this device, which *Share* is offered
+    /// on. `ShareLink` reaches the file only once the hiker has chosen who to
+    /// send it to, when the only thing left is to throw
+    /// ``HikePhotoFile/NotOnThisDevice``.
     ///
-    /// What *Share* is offered on. `ShareLink` builds its item up front and
-    /// only reaches the file when the system asks the exporter for it — by
-    /// which time the sheet is up and the only thing left to do is throw
-    /// ``HikePhotoFile/NotOnThisDevice``, in front of a hiker who has already
-    /// chosen who they were sending it to. So the question is asked before the
-    /// button is offered rather than after it is pressed.
-    ///
-    /// Filled from the pages' own loads rather than by a check of its own, for
-    /// two reasons that agree: every page already learns this on the way to
-    /// drawing itself — a decode that returned a picture is a file that is
-    /// there — and ``HikePhotoStore/hasImage(for:)`` asserts it is off the
-    /// main thread, which is exactly where a toolbar's condition is evaluated.
+    /// Filled from the pages' own loads, because
+    /// ``HikePhotoStore/hasImage(for:)`` must be off the main thread, and a
+    /// toolbar's condition is not.
     @State private var shareablePhotos: Set<UUID> = []
 
-    /// The sorted gallery, read once per body pass and handed down, and
-    /// sorted only when the hike's photographs or their times have changed.
-    ///
-    /// It used to be a computed property, which made every use of it look free
-    /// — and there were six, so a swipe cost six full sorts of the hike's
-    /// photos, each one allocating a `uuidString` per comparison. Read once
-    /// per pass, it was still a sort per pass, and a page turned, a tap on
-    /// Delete that only asks, and a page finding its file are each a pass
-    /// that moves no photograph. See ``OrderedHikePhotos``.
+    /// The sorted gallery, sorted again only when the hike's photographs or
+    /// their times have changed: most passes of this body move no photograph.
+    /// See ``OrderedHikePhotos``.
     @State private var ordering = OrderedHikePhotos()
 
     var body: some View {
@@ -112,16 +73,16 @@ struct HikePhotoViewer: View {
             toolbarContent(current, position: currentIndex.map { $0 + 1 })
         }
         .onAppear {
-            // Assigning the scroll position before the scroll view exists is
-            // ignored, so the opening photo is set on the first appearance and
-            // never again: a re-entry after a delete keeps whatever the hiker
-            // was last looking at.
+            // A scroll position assigned before the scroll view exists is
+            // ignored, so the opening photo is set on the first appearance, and
+            // never again: a re-entry after a delete keeps what the hiker was
+            // looking at.
             guard !didRestoreStart else { return }
             didRestoreStart = true
             page.reported = ordering.index(of: startID) == nil ? photos.first?.id : startID
         }
         .onChange(of: page.reported) { _, id in
-            // A scroll view may report nil while its host is being removed.
+            // A scroll view may report `nil` while its host is being removed.
             guard let id else { return }
             gallery?.turn(to: .hike(id))
         }
@@ -129,8 +90,7 @@ struct HikePhotoViewer: View {
             guard let request else { return }
             step(by: request.offset)
         }
-        // A viewer with nothing left to view is a dead end; deleting the last
-        // photo returns to the hike.
+        // A viewer with nothing left to view is a dead end.
         .onChange(of: photos.isEmpty) { _, isEmpty in
             if isEmpty { gallery?.close(.withItsPhotograph) }
         }
@@ -182,16 +142,9 @@ struct HikePhotoViewer: View {
                 }
             }
         }
-        // Beside *show me where this was* rather than beyond the spacer below,
-        // because the two belong together: both take the photograph somewhere
-        // and neither destroys it. The capsule around the pair is what says so.
-        // Absent rather than disabled on a page with no file behind it. A
-        // disabled button is still an offer — it says *not now* about
-        // something that is never going to be available here — and the page
-        // underneath is already saying the whole of it. See
-        // ``shareablePhotos``, and note that it arrives with the picture: the
-        // button is not there for the moment a page is still loading, which is
-        // the same moment there is nothing on screen to share.
+        // Absent rather than disabled on a page with no file behind it: a
+        // disabled button says *not now* about something that is never going to
+        // be available here. See ``shareablePhotos``.
         ToolbarItem(placement: .topBarTrailing) {
             if let current, let position, shareablePhotos.contains(current.id) {
                 SharePhotoButton(
@@ -202,10 +155,8 @@ struct HikePhotoViewer: View {
                 )
             }
         }
-        // Two items, split rather than one group: *show me where this was* and
-        // *delete this* share a placement and nothing else, and a single glass
-        // capsule around both puts the destructive one a fingertip from the
-        // harmless one with no edge between them. See ``GlassToolbarSpacer``.
+        // Split rather than one group, so *Delete* is not a fingertip from a
+        // harmless button in one glass capsule. See ``GlassToolbarSpacer``.
         GlassToolbarSpacer(placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             if current != nil {
@@ -246,11 +197,8 @@ struct HikePhotoViewer: View {
         withAnimation { page.reported = photos[target].id }
     }
 
-    /// Remembers what a page's load found out about its file.
-    ///
-    /// By identifier rather than by index, because pages are recycled and the
-    /// answer belongs to the photograph rather than to the position it was
-    /// read at.
+    /// Remembers what a page's load found out about its file. By identifier,
+    /// because pages are recycled.
     private func noteFile(for id: UUID, found: Bool) {
         if found {
             shareablePhotos.insert(id)
@@ -259,9 +207,8 @@ struct HikePhotoViewer: View {
         }
     }
 
-    /// Takes the photograph out of the hike, and moves the gallery to where
-    /// the answer leaves it: beside it once it has gone, and on it still when
-    /// the store refused — see ``PhotoViewerDeletion``.
+    /// Takes the photograph out of the hike, and moves the gallery to where the
+    /// answer leaves it — see ``PhotoViewerDeletion``.
     private func delete(_ photo: HikePhoto) {
         let deletion = PhotoViewerDeletion.delete(
             photo,
@@ -275,16 +222,8 @@ struct HikePhotoViewer: View {
     }
 }
 
-/// Hands the photograph itself to the share sheet.
-///
-/// The stored file rather than a re-encode, and named after the hike and the
-/// page rather than after the store's own file — see ``HikePhotoFile``, which
-/// argues both.
-///
-/// Built here rather than inside ``HikePhotoFile`` because the two facts it
-/// needs are on this side of the main actor: the photograph is a `@Model` and
-/// the position is the viewer's own, and what crosses into the exporter is a
-/// path and a string.
+/// Hands the photograph itself to the share sheet: the stored file, named after
+/// the hike and the page — see ``HikePhotoFile``.
 private struct SharePhotoButton: View {
     let photo: HikePhoto
     let hikeTitle: String
@@ -304,8 +243,7 @@ private struct SharePhotoButton: View {
             ),
             message: attribution,
             preview: SharePreview(
-                // What the viewer's own title says, so the sheet's header and
-                // the screen behind it agree about which picture is going.
+                // What the viewer's own title says.
                 String(localized: "Photo \(position)"),
                 icon: Image(systemName: "photo")
             )
@@ -317,12 +255,9 @@ private struct SharePhotoButton: View {
     }
 
     /// The credit a copy of a Wikimedia Commons photograph goes out with, and
-    /// `nil` for every other photograph.
-    ///
-    /// The licence it came under asks for the author, the licence and a link
-    /// to the source wherever the picture is passed on. The file carries them
-    /// in its own metadata — see ``HikePhotoFile`` — and they go as the
-    /// message beside it too, where a receiver shows a message.
+    /// `nil` for every other photograph. Its license asks for one wherever the
+    /// picture is passed on. The file carries it in its metadata too — see
+    /// ``HikePhotoFile``.
     private var attribution: Text? {
         CommonsPhotoCredit(photo).map { Text(verbatim: $0.notice) }
     }

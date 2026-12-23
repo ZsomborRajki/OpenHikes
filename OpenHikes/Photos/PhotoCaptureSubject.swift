@@ -2,19 +2,12 @@
 //  PhotoCaptureSubject.swift
 //  OpenHikes
 //
-//  How a screen offers itself to the map's camera pill.
-//
-//  Every screen that can receive a photo needs the same three-line dance:
-//  claim on appear, hand the claim back on disappear, and re-claim when the
-//  hike underneath it changes. Doing it in each invites the copies to drift,
-//  and the failure they would drift into is a pill that files photos under the
+//  How a screen offers itself to the map's camera pill: claim on appear, hand
+//  the claim back on disappear, and claim again when the hike underneath it
+//  changes. Once here, because a copy that drifted would file photos under the
 //  previous screen's hike.
-//
-//  The token, not the hike, is what a release is checked against. SwiftUI
-//  presents the incoming screen before it tears the outgoing one down, so an
-//  `onDisappear` that simply cleared the subject would cancel the screen that
-//  had already replaced it — and the two can legitimately be the same hike,
-//  since stopping a recording lands on that recording's detail screen.
+//  ``PhotoCaptureController/attach(to:place:placeAnchor:placeRequest:depth:anchor:)``
+//  says why a release is checked against a token.
 //
 
 import CoreLocation

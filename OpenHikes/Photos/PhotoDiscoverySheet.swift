@@ -3,20 +3,16 @@
 //  OpenHikes
 //
 //  The review screen for photographs the app found but did not take: a grid of
-//  what a walk's own timestamps say belongs to it, each one shown before it is
-//  attached to anything.
+//  what a walk's own timestamps say belongs to it.
 //
-//  Everything is selected when the grid arrives, because the common answer is
-//  "yes, all of these" — but nothing is attached until the button is pressed,
-//  because the match is a good guess and a guess should be looked at. What
-//  each cell says about *how* it was placed is part of that: a photograph the
-//  camera's own position agrees with is a different claim from one worked out
-//  from a clock four minutes off the nearest fix, and a grid that drew them
-//  identically would be making the weaker claim silently.
+//  Everything is ticked when the grid arrives, and nothing is attached until
+//  the button is pressed, because the match is a guess. Each cell says *how* it
+//  was placed: the camera's own position is a stronger claim than a clock four
+//  minutes off the nearest fix.
 //
-//  Presented from inside the sheet, like the GPX importer and Settings. The
-//  app keeps its bottom sheet up permanently and a view can only have one
-//  modal at a time, so a `.sheet` attached beside it is simply never shown.
+//  The selection is read only by the cells, the bar and the Add button, each a
+//  view of its own. Read here, or in a `.toolbar` closure, which is inlined
+//  into this body, one tick would rebuild the whole grid.
 //
 
 import Algorithms
@@ -26,22 +22,14 @@ import SwiftUI
 
 struct PhotoDiscoverySheet: View {
     let hike: Hike
-    /// Handed to the Add button, which closes the sheet through its flag —
-    /// see ``PhotoDiscoverySession/importChosen(into:store:)``. Nothing here
-    /// reads the flag.
     let session: PhotoDiscoverySession
 
-    /// A `let` of the session's, so reading it subscribes this body to
-    /// nothing.
+    /// A `let` of the session's, so reading it subscribes this body to nothing.
     private var controller: PhotoDiscoveryController { session.controller }
 
     private static let badgeSize: CGFloat = 22
 
     var body: some View {
-        // This body re-running per ticked box would mean the selection is an
-        // input of the *sheet* rather than of the cell that owns it, which
-        // rebuilds every visible tile — and every tile's accessibility label —
-        // for one tap.
         NavigationStack {
             content
                 .navigationTitle("Photos of This Hike")
@@ -50,24 +38,16 @@ struct PhotoDiscoverySheet: View {
                 #endif
                 .toolbar { toolbarContent }
         }
-        // Unless this presentation has had its answer: a turn of the phone
-        // builds this sheet again in the other host, and a search there would
-        // put back every photograph the hiker had taken out — see
-        // ``PhotoDiscoverySession``.
+        // Unless this presentation has had its answer: a rotation builds this
+        // sheet again, and a search would put back every photograph the hiker
+        // had unticked — see ``PhotoDiscoverySession``.
         .task {
             await controller.searchUnlessAnswered(in: hike)
             await controller.followSaves(of: hike)
         }
-        // The search above is cancelled for us — a `.task` is tied to the view
-        // that declares it. An import is not: it starts in a button action, in
-        // a `Task` the sheet's disappearance does not reach. It is stopped by
-        // the session when the sheet is closed, and for more than tidiness —
-        // the controller is owned by the hike's screen rather than by the
-        // sheet, so an import left running would still be writing into the
-        // state that a reopened sheet's search is filling. Not here, as this
-        // sheet goes: a turn takes it away too, and puts the same
-        // presentation up again, where the import goes on — see
-        // ``PhotoDiscoverySession/closed()``.
+        // The search above is cancelled with the view. An import is not: it
+        // runs in a button's `Task`, and ``PhotoDiscoverySession/closed()``
+        // stops it, because this view cannot tell a close from a rotation.
     }
 
     @ViewBuilder private var content: some View {
@@ -86,29 +66,17 @@ struct PhotoDiscoverySheet: View {
 
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            // ``DismissButton`` rather than a `Button` closing over
-            // `dismiss`, and the same reason the Add button below is a view:
-            // a `.toolbar` closure is evaluated with the body around it, so
-            // reading the environment's dismiss action here would make it an
-            // input of the whole sheet. It is replaced on every pass through
-            // the presentation machinery, which is how backgrounding the app
-            // came to rebuild this grid eight times.
+            // Not a `Button` closing over `dismiss`: this closure is part of
+            // the sheet's body, and the environment's dismiss action is new on
+            // every presentation pass, a backgrounding included.
             DismissButton()
                 .accessibilityIdentifier("photo-discovery-done-button")
         }
         ToolbarItem(placement: .primaryAction) {
-            // Withdrawn rather than disabled when there is nothing to review:
-            // a permanently dimmed Add above an explanation of why nothing was
-            // found is an offer the screen cannot honour. It comes back the
-            // moment there is something in the grid, where `disabled` then
-            // means what it should — nothing is ticked.
+            // Withdrawn rather than disabled when there is nothing to review: a
+            // dimmed Add over an explanation of why nothing was found is an
+            // offer the screen cannot honor.
             if !controller.matches.isEmpty {
-                // A view of its own, and not because the toolbar is crowded.
-                // Its title counts the selection, so reading it here would put
-                // `selection` back into this sheet's inputs — which is the
-                // whole thing the cells were moved out for. A `.toolbar`
-                // closure is evaluated with the body around it, so a toolbar
-                // item is no more insulated than a row is.
                 DiscoveryAddButton(session: session, hike: hike)
             }
         }
@@ -144,15 +112,12 @@ struct PhotoDiscoverySheet: View {
                 .padding(.horizontal)
                 .padding(.bottom)
         }
-        // On the grid's scroll view rather than on a stack around it: SwiftUI
-        // pushes a container's identifier down onto every descendant, which
-        // would leave every cell answering to this name instead of its own.
+        // On the scroll view rather than on a stack around it, whose identifier
+        // would replace every cell's own.
         .accessibilityIdentifier("photo-discovery-grid")
-        // A glass bar rather than a `safeAreaInset`: the bar is chrome over a
-        // scrolling grid, so it takes the system's Liquid Glass background and
-        // the scroll-edge behaviour that goes with it, instead of the flat
-        // `.bar` material it used to paint on itself — which is what it keeps
-        // below iOS 26. See ``SwiftUI/View/glassBar(_:content:)``.
+        // A glass bar rather than a `safeAreaInset`, for the scroll-edge
+        // behavior that goes with it. See
+        // ``SwiftUI/View/glassBar(_:content:)``.
         .glassBar(.bottom) { selectionBar }
     }
 
@@ -217,15 +182,14 @@ struct PhotoDiscoverySheet: View {
         .accessibilityIdentifier("photo-discovery-restricted")
     }
 
-    /// A route with no clock on it. The offer is made on every hike, so this
-    /// is the screen that explains the one case it cannot be honoured on —
-    /// which is a better answer than a button that quietly isn't there.
+    /// Neither the route nor a walk along it has a clock: the one case the
+    /// offer cannot be honored on.
     private var unsupportedView: some View {
         ContentUnavailableView {
             Label("No Times on This Route", systemImage: "clock.badge.questionmark")
         } description: {
-            // The words of the hike's own photo caption for the same case
-            // (``HikePhotoSection``), so the two say it alike.
+            // The words of the photo caption for the same case
+            // (``HikePhotoSection``).
             Text(
                 """
                 This hike\u{2019}s route doesn\u{2019}t record when each point was \
@@ -238,16 +202,15 @@ struct PhotoDiscoverySheet: View {
     }
 
     /// A read of the hike that failed, which says nothing about its route, so
-    /// the screen says only that it could not search, and offers to ask
-    /// again. A save after which the hike can be read asks by itself.
+    /// the screen says only that it could not search. A save after which the
+    /// hike can be read asks again by itself.
     private var readFailedView: some View {
         ContentUnavailableView {
             Label("Couldn’t Search", systemImage: "exclamationmark.triangle")
         } description: {
             Text("This hike couldn’t be read just now.")
         } actions: {
-            // Glass, as the places searches' retry is: a bare text button is
-            // too small a target.
+            // Glass, because a bare text button is too small a target.
             Button("Try Again") {
                 Task { await controller.searchAgain(in: hike) }
             }
@@ -256,13 +219,8 @@ struct PhotoDiscoverySheet: View {
         }
     }
 
-    /// What a cell says to VoiceOver: when the picture was taken, whether it
-    /// is going to be added, and on what evidence it was placed.
-    ///
-    /// The time goes through ``HikeFormat`` rather than being formatted here
-    /// for the reason stated there: this label is attached to every square in
-    /// the grid, and a `Date.FormatStyle` written at the call site is rebuilt
-    /// for each of them on each pass.
+    /// What a cell says to VoiceOver: when the picture was taken, whether it is
+    /// going to be added, and on what evidence it was placed.
     static func label(for match: LibraryPhotoMatch) -> String {
         let taken = HikeFormat.timeOfDay(match.asset.createdAt)
         return String(
@@ -288,27 +246,16 @@ struct PhotoDiscoverySheet: View {
     }
 }
 
-/// The end of a search that found nothing — which is two different statements
-/// depending on how much of the library the app was allowed to look at.
+/// The end of a search that found nothing. Under limited access that is about
+/// the photos somebody chose to share, so the screen says so and offers to
+/// share more.
 ///
-/// Under full access "nothing was taken while you were out on this hike" is
-/// true, and it is the whole answer. Under limited access it is false: the app
-/// looked at a subset somebody chose for it, and the walk's photographs may be
-/// sitting just outside that subset. Saying the first thing in the second
-/// situation is a screen telling the user their pictures do not exist, on the
-/// one control whose entire job is finding them.
-///
-/// A view of its own rather than a `var` on the sheet, for the reason stated
-/// at the top of this file: a computed property is inlined into the body that
-/// reads it, so the access level and the presenter would both become inputs of
+/// A view of its own, so the access level and the presenter are not inputs of
 /// the whole sheet.
 private struct DiscoveryEmptyState: View {
     let hike: Hike
     let controller: PhotoDiscoveryController
 
-    /// Owned here, and only meaningful while this state is on screen — which
-    /// is exactly the anchor's lifetime. It holds no changing value SwiftUI
-    /// can observe, so declaring it as `@State` costs no invalidation.
     @State private var presenter = LimitedLibraryPresenter()
 
     private static let spacing: CGFloat = 16
@@ -327,10 +274,7 @@ private struct DiscoveryEmptyState: View {
                 Text(canSelectMore ? Self.limitedMessage : Self.fullMessage)
             }
             // The button is a sibling rather than a `ContentUnavailableView`
-            // action, so this identifier stays off it: SwiftUI pushes a
-            // container's identifier down onto every descendant, and the
-            // button underneath it would end up answering to this name
-            // instead of its own.
+            // action, so this identifier does not replace its own.
             .accessibilityIdentifier("photo-discovery-empty")
 
             if canSelectMore { selectMoreButton }
@@ -353,8 +297,7 @@ private struct DiscoveryEmptyState: View {
             """
     )
 
-    /// Says what was actually looked at, and stops short of a claim about the
-    /// library as a whole, because the app is in no position to make one.
+    /// Says what was looked at, and makes no claim about the whole library.
     private static let limitedMessage = String(
         localized: """
             OpenHikes can only see the photos you’ve shared with it, and none of \
@@ -364,13 +307,7 @@ private struct DiscoveryEmptyState: View {
 }
 
 /// One square of the review grid, and the only thing that reads whether it is
-/// ticked.
-///
-/// The read is the whole point of this type existing. `selection` is one
-/// property on one `@Observable`, so whoever reads it re-renders when it
-/// changes — and while that reader was the sheet, one tick mark rebuilt the
-/// navigation stack, the scroll view, the grid, the toolbar and every visible
-/// cell's accessibility label. Here it rebuilds a border and a glyph.
+/// ticked, so a tick rebuilds a border and a glyph.
 private struct DiscoveredPhotoCell: View {
     let match: LibraryPhotoMatch
     let controller: PhotoDiscoveryController
@@ -394,9 +331,7 @@ private struct DiscoveredPhotoCell: View {
             )
         }
         .buttonStyle(.plain)
-        // One element, not a picture plus a checkmark plus two captions. A
-        // cell is a single tap target, so four stops through it would say the
-        // same thing four times.
+        // One element, because a cell is a single tap target.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(PhotoDiscoverySheet.label(for: match))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -404,8 +339,7 @@ private struct DiscoveredPhotoCell: View {
     }
 }
 
-/// The count and the select-all switch, which are the other two readers of the
-/// selection — kept out of the sheet for the same reason the cell is.
+/// The count and the select-all switch.
 private struct DiscoverySelectionBar: View {
     let controller: PhotoDiscoveryController
 
@@ -436,12 +370,9 @@ private struct DiscoverySelectionBar: View {
         }
     }
 
-    /// What is left on screen when a copy did not go through.
-    ///
-    /// The photographs that failed are still in the list and still selected,
-    /// so the recovery is to tap Add again — which is worth saying, because a
-    /// grid that looked like it had been added and then still had things in it
-    /// would otherwise be a mystery.
+    /// What is left on screen when a copy did not go through. The photographs
+    /// that failed are still in the list and still ticked, so tapping Add again
+    /// retries them.
     private var failureNotice: some View {
         Label(
             "Some photos couldn\u{2019}t be added. Try adding them again.",
@@ -458,15 +389,8 @@ private struct DiscoverySelectionBar: View {
 
 /// The toolbar's Add button, which counts the selection in its own title.
 ///
-/// Drawn as *+ 3* rather than *Add 3*: a `+` and the count, both kept, because
-/// a toolbar shows a plain `Label` as its glyph alone and the count is the one
-/// thing on it worth reading. VoiceOver still hears "Add 3".
-///
-/// It closes the sheet through the session's flag rather than the
-/// environment's dismiss action, which would belong to this presentation: an
-/// import goes on through a turn of the phone, into the sheet the other host
-/// puts up again, and the dismiss action of the one the turn took away closed
-/// nothing — see ``PhotoDiscoverySession/importChosen(into:store:)``.
+/// Drawn as a `+` and the count, because a toolbar shows a plain `Label` as its
+/// glyph alone. VoiceOver still hears "Add 3".
 private struct DiscoveryAddButton: View {
     let session: PhotoDiscoverySession
     let hike: Hike
@@ -477,10 +401,9 @@ private struct DiscoveryAddButton: View {
         let count = controller.selectedCount
         let title = count > 0 ? String(localized: "Add \(count)") : String(localized: "Add")
         return Button {
-            // Through the session rather than straight to `importSelected`,
-            // so the work has an owner that outlives this button, is
-            // cancelled when the sheet is closed, and closes whichever sheet
-            // is up once it is done.
+            // Through the session, so the import has an owner that outlives
+            // this button and closes whichever sheet is up once it is done —
+            // see ``PhotoDiscoverySession/importChosen(into:store:)``.
             Task { await session.importChosen(into: hike) }
         } label: {
             if count > 0 {
@@ -500,14 +423,9 @@ private struct DiscoveryAddButton: View {
     }
 }
 
-/// One square of the review grid.
-///
-/// `.task(id:)` rather than `onAppear`, for the same reason
-/// ``HikePhotoThumbnail`` uses it: the grid recycles cells, and keying the
-/// load on the match is what stops a reused cell from showing the previous
-/// photo until its own image lands. A load cancelled on the way, by a cell
-/// scrolled away, writes nothing here — see
-/// ``PhotoDiscoveryController/thumbnail(for:show:)``.
+/// One square of the review grid. `.task(id:)` rather than `onAppear`, because
+/// the grid reuses cells, and a reused one must not show the previous photo
+/// until its own lands. See ``PhotoDiscoveryController/thumbnail(for:show:)``.
 private struct DiscoveredPhotoTile: View {
     let match: LibraryPhotoMatch
     let controller: PhotoDiscoveryController
@@ -544,9 +462,7 @@ private struct DiscoveredPhotoTile: View {
                 .resizable()
                 .scaledToFill()
                 .frame(width: size, height: size)
-                // The cell around it speaks for the photograph — when it was
-                // taken and how it was placed — which is more than its pixels
-                // could say. A second element here would only repeat it.
+                // The cell around it speaks for the photograph.
                 .accessibilityHidden(true)
         } else {
             Rectangle()
@@ -570,9 +486,7 @@ private struct DiscoveredPhotoTile: View {
                     : AnyShapeStyle(.black.opacity(Self.unselectedBadgeOpacity))
             )
             .shadow(radius: 1)
-            // The cell above is one element and carries the whole sentence;
-            // the tick is how that sentence is drawn, not a second thing to
-            // stop on.
+            // The cell above is one element and says this.
             .accessibilityHidden(true)
     }
 }

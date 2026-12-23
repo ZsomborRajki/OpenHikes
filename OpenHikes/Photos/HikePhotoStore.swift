@@ -2,20 +2,15 @@
 //  HikePhotoStore.swift
 //  OpenHikes
 //
-//  Where a hike's pictures actually live, and the only place that reads or
+//  Where a hike's pictures live on disk, and the only place that reads or
 //  writes them.
 //
-//  Application Support, alongside ``TileCache``'s durable tier and the
-//  recording journal — but *not* excluded from backup, which is the one way
-//  this differs from every other file the app keeps. A tile can be downloaded
-//  again and a journal describes a walk that is already over; a photograph of
-//  the walk cannot be re-derived from anything, so it is exactly the kind of
-//  file a device backup exists for.
+//  They are in Application Support and, unlike every other file the app keeps,
+//  *not* excluded from backup: a tile can be downloaded again, and a photograph
+//  of the walk cannot be made again from anything.
 //
-//  Every method here decodes, encodes, enumerates or deletes, so every method
-//  here is off-main by contract — the same rule the tile pipeline follows, and
-//  asserted the same way. Decoding a 12-megapixel capture on the main thread
-//  is a dropped frame per photo, and the gallery draws several at once.
+//  Every method decodes, encodes, enumerates or deletes, so every one is
+//  off-main by contract, as in the tile pipeline.
 //
 
 import CoreGraphics
@@ -36,21 +31,17 @@ typealias PhotoImage = NSImage
 #endif
 
 /// Reads and writes the photo files behind ``HikePhoto``, and keeps the
-/// gallery's thumbnails so a strip of ten pictures doesn't decode ten
-/// full-size images to draw ten small squares.
+/// gallery's thumbnails in memory.
 ///
-/// `@unchecked Sendable` for the same reason ``TileCache`` is: `NSCache` is
-/// thread-safe but not declared `Sendable` by the SDK. Every other stored
-/// property is immutable.
+/// `@unchecked Sendable` because `NSCache` is thread-safe and not declared
+/// `Sendable`. Every other stored property is immutable or behind a `Mutex`.
 nonisolated final class HikePhotoStore: @unchecked Sendable {
-    /// The two files one photo occupies, named rather than modelled, so the
-    /// work that spends them can outlive the model they were read from: a
-    /// measurement taken off the main actor, and an erase that runs only once
-    /// the row claiming them is gone from the store. See
-    /// `byteCount(of:)` and `remove(_:)`.
+    /// The two files one photo occupies, by name, so the work on them can run
+    /// off the main actor and outlive the model they were read from. See
+    /// ``byteCount(of:)`` and ``remove(_:)``.
     struct PhotoFiles: Equatable, Sendable {
-        /// Carried because the thumbnail tier is keyed by photo rather than by
-        /// file name, and a deleted photo's entry has to go with its files.
+        /// The thumbnail tier is keyed by photo, and a deleted photo's entry
+        /// goes with its files.
         let id: UUID
         let fileName: String
         let thumbnailFileName: String
@@ -62,70 +53,52 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         }
     }
 
-    /// The app's photographs, with Wikimedia Commons to download a saved
-    /// copy's picture again from — none in a suite. See
-    /// ``CommonsPhotoRefetch``.
+    /// The app's photographs, with Wikimedia Commons to download a saved copy's
+    /// picture again from — none in a suite. See ``CommonsPhotoRefetch``.
     static let shared = HikePhotoStore(commons: CommonsPhotoRefetch.forThisLaunch())
 
     static let logger = Logger(subsystem: "OpenHikes", category: "HikePhotos")
 
-    /// Longest edge of a stored gallery thumbnail, in pixels. Comfortably over
-    /// the strip's tile at 3× so it stays sharp, far under a capture so it
-    /// stays cheap.
+    /// Longest edge of a stored gallery thumbnail, in pixels: over the strip's
+    /// tile at 3×.
     static let thumbnailMaxPixelSize = 512
-    /// Longest edge the full-screen viewer decodes to. A capture is bigger
-    /// than any iPhone screen, and the difference is only memory.
+    /// Longest edge the full-screen viewer decodes to. A capture is bigger than
+    /// any iPhone screen, and the difference is only memory.
     static let displayMaxPixelSize = 2688
 
     private static let directoryName = "HikePhotos"
     private static let thumbnailDirectoryName = "Thumbnails"
     private static let thumbnailQuality = 0.8
-    /// Quality for a captured frame. Visually indistinguishable from the
-    /// original at roughly a third of the bytes, which on a long walk is the
-    /// difference between a hike costing megabytes and costing tens of them.
+    /// Visually indistinguishable from the original, at about a third of the
+    /// bytes.
     private static let captureQuality = 0.9
-    /// Ceiling on the decoded bytes the thumbnail tier holds.
-    ///
-    /// The number that binds. A thumbnail is decoded at
-    /// ``thumbnailMaxPixelSize`` with `kCGImageSourceShouldCacheImmediately`,
-    /// so it is held as an uncompressed bitmap of roughly 0.75 MB, not as the
-    /// JPEG it came from — and this tier used to be bounded only by a count of
-    /// 200, an effective ceiling near 150 MB sitting alongside `TileCache`'s
-    /// own memory tier. That is the same argument ``TileCache/memoryByteLimit``
-    /// makes: a limit expressed in images says nothing about the resource being
-    /// spent, and leaves the app relying on the system noticing.
-    ///
-    /// Sized for a long strip — about 42 thumbnails — rather than for a whole
-    /// gallery, because the strip is what scrolls and a re-decode off screen
-    /// costs 20 ms on a background executor rather than a dropped frame.
+    /// Ceiling on the decoded bytes the thumbnail tier holds, and the limit
+    /// that binds. A thumbnail is held as a bitmap of about 0.75 MB, so this is
+    /// about 42 of them, enough for a long strip. One decoded again costs 20 ms
+    /// off the main thread.
     private static let thumbnailByteLimit = 32 * 1024 * 1024
-    /// A secondary backstop for the pathological case of very small images.
-    /// The byte limit is what binds at any real thumbnail size.
+    /// A backstop for very small images.
     private static let thumbnailCountLimit = 200
 
-    /// Where the full-size files live. Internal so a test can point a store at
-    /// its own directory and inspect what landed there.
+    /// Where the full-size files live. Internal so a test can inspect its own.
     let directory: URL
     private let thumbnailDirectory: URL
     // swiftlint:disable:next legacy_objc_type
     private let thumbnails = NSCache<NSString, PhotoImage>()
-    /// Where a copy of a Wikimedia Commons photograph is downloaded again
-    /// from when its file is not here, or `nil` for nowhere — see
-    /// ``restore(_:)``.
+    /// Where a Wikimedia Commons copy whose file is not here is downloaded
+    /// again from, or `nil` for nowhere — see ``restore(_:)``.
     let commons: CommonsPhotoRefetch?
     /// The photographs ``remove(_:)`` has taken away this launch, which a
-    /// download still on its way must not write back. Held under the same
-    /// lock as that write, so a removal either comes after the file is there,
-    /// and deletes it, or before, and keeps it from landing.
+    /// download still on its way must not write back. Held under the same lock
+    /// as that write, so a removal either comes after the file is there, and
+    /// deletes it, or before, and keeps it from landing.
     private let removedIDs = Mutex<Set<UUID>>([])
 
     /// - Parameters:
     ///   - storageRoot: Overrides Application Support, so a suite gets its own
-    ///     photo directory rather than the host app's — the same arrangement
-    ///     ``TileCache`` offers.
-    ///   - commons: Where a saved Commons copy's picture is fetched again
-    ///     from. `nil`, the default, fetches nothing, which is what every
-    ///     suite but the one about fetching wants.
+    ///     photo directory.
+    ///   - commons: Where a saved Commons copy's picture is fetched again from.
+    ///     `nil`, the default, fetches nothing.
     init(storageRoot: URL? = nil, commons: CommonsPhotoRefetch? = nil) {
         self.commons = commons
         let root = storageRoot
@@ -147,12 +120,9 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
 
     // MARK: - Writing
 
-    /// Writes `data` as the photo's file and returns the metadata to attach to
-    /// the hike, or `nil` if the bytes are not an image or could not be
-    /// stored.
-    ///
-    /// Metadata is returned rather than attached: the caller owns the `Hike`,
-    /// and a `@Model` must not be written from the thread this runs on.
+    /// Writes `data` as the photo's file and returns the metadata, or `nil` if
+    /// the bytes are not an image or could not be stored. The caller attaches
+    /// it: a `@Model` must not be written from the thread this runs on.
     func store(
         _ data: Data,
         capturedAt: Date,
@@ -187,13 +157,8 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     }
 
     /// JPEG bytes for a captured frame, with the camera's orientation baked
-    /// into the pixels.
-    ///
-    /// Normalised rather than left as an orientation tag: the tag is honoured
-    /// by everything that reads through ImageIO and by nothing that reads the
-    /// raw buffer, and a photo that is upright in the gallery and on its side
-    /// in someone's photo library is the kind of bug that is only ever found
-    /// by a user.
+    /// into the pixels: the tag is honored by what reads through ImageIO and by
+    /// nothing that reads the raw buffer.
     func encode(_ image: PhotoImage) -> Data? {
         assertOffMainThread("Photo encoding must stay off the main thread")
         #if canImport(UIKit)
@@ -215,17 +180,10 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         #endif
     }
 
-    /// Whether this device holds this photo's pixels.
-    ///
-    /// The question a second device has to be able to ask. Mirroring carries
-    /// ``Hike/photos`` — a column of metadata — and carries no files, and
-    /// keeping it that way is a decision rather than a gap: see *Settled
-    /// decisions* in the repository instructions. So a photo row can be
-    /// perfectly good and have nothing behind it here.
-    ///
-    /// Asked by ``HikePhotoLoader`` once a decode has already come back
-    /// empty, to tell a file that is not here from one that is and cannot be
-    /// read. See ``PhotoUnavailability`` for what each comes to.
+    /// Whether this device holds this photo's pixels. Mirroring carries the row
+    /// and no file, so a good row can have nothing behind it here. Asked by
+    /// ``HikePhotoLoader`` once a decode has come back empty — see
+    /// ``PhotoUnavailability``.
     func hasImage(for photo: HikePhoto) -> Bool {
         assertOffMainThread("Photo file checks must stay off the main thread")
         return FileManager.default.fileExists(atPath: url(for: photo).path)
@@ -244,8 +202,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         )
     }
 
-    /// The same two paths from a snapshot of the names — what the measurement
-    /// and the erase below are handed.
+    /// The same two paths from a snapshot of the names.
     private func url(for file: PhotoFiles) -> URL {
         directory.appendingPathComponent(file.fileName, isDirectory: false)
     }
@@ -257,12 +214,9 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         )
     }
 
-    /// The gallery strip's image.
-    ///
-    /// Rendered once and kept: the strip is rebuilt every time the hike screen
-    /// appears, and re-downsampling a capture per appearance is the most
-    /// expensive thing this file could do. The memory tier on top of that is
-    /// what makes a scroll free rather than merely cheap.
+    /// The gallery strip's image, rendered once to disk and then kept in
+    /// memory: the strip is rebuilt every time the hike's screen appears, and
+    /// downsampling a capture is the most expensive thing this file does.
     func thumbnail(for photo: HikePhoto) -> PhotoImage? {
         assertOffMainThread("Thumbnail decoding must stay off the main thread")
         // swiftlint:disable:next legacy_objc_type
@@ -285,46 +239,27 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     }
 
     // swiftlint:disable legacy_objc_type
-    /// The single insertion point on purpose: `setObject(_:forKey:)` without a
-    /// cost is free as far as `NSCache` is concerned, so one call site that
-    /// forgot it would exempt its entries from ``thumbnailByteLimit`` entirely.
-    /// The measurement is ``TileCache/decodedByteCost(of:)`` rather than a
-    /// second copy of it — `PhotoImage` and `TileImage` are the same type, and
-    /// two hand-written versions of "how big is this bitmap" would agree until
-    /// one of them was tuned.
+    /// The single insertion point: `setObject(_:forKey:)` without a cost would
+    /// exempt an entry from ``thumbnailByteLimit``.
     private func cacheThumbnail(_ image: PhotoImage, forKey key: NSString) {
         thumbnails.setObject(image, forKey: key, cost: TileCache.decodedByteCost(of: image))
     }
     // swiftlint:enable legacy_objc_type
 
-    /// The viewer's image: the full picture, decoded no larger than a screen
-    /// can show.
+    /// The viewer's image, decoded no larger than a screen can show.
     func displayImage(for photo: HikePhoto) -> PhotoImage? {
         assertOffMainThread("Photo decoding must stay off the main thread")
         return Self.decode(url(for: photo), maxPixelSize: Self.displayMaxPixelSize)
     }
 
-    /// A bounded JPEG copy of `photo`, written into `directory`, for a
-    /// destination that is not this device.
+    /// A bounded JPEG copy of `photo`, written into `directory`, to publish.
     ///
-    /// Here rather than in the community code because this file is the only
-    /// one that reads or writes photo pixels, and that rule is what keeps the
-    /// paths on disk in one place. Only the *destination* is new.
-    ///
-    /// A re-encoded copy rather than the original, because the original is
-    /// wrong for publication in two ways. It is several megabytes, and the
-    /// public database's asset storage is a shared quota this app pays for
-    /// rather than the hiker's own — up to
-    /// ``CommunityPublisher/maximumPhotos`` originals per hike is the
-    /// difference between a feature that fits in the free tier and one that
-    /// does not. And it carries the whole EXIF block, which for a photograph
-    /// taken on a walk includes the camera's own GPS fix: a hiker sharing a
-    /// trail has agreed to publish where the *trail* is, and
-    /// ``CommunityPhotoPin`` already says that, deliberately and visibly.
-    /// Publishing the original would additionally hand over the device model,
-    /// the serial-numbered lens, and a position more precise than anything the
-    /// app itself shows. `CGImageDestination` writes only the properties it is
-    /// given, and it is given none.
+    /// Re-encoded rather than copied, for two reasons. The public database's
+    /// storage is one quota this app pays for, and an original is several
+    /// megabytes. And an original's EXIF would hand over the device, the lens
+    /// and the camera's own GPS fix, when the hiker agreed to publish where the
+    /// *trail* is. `CGImageDestination` writes only the properties it is given,
+    /// and it is given none.
     ///
     /// - Returns: The file written, or `nil` if the photo could not be read or
     ///   encoded. The caller owns the directory and deletes it.
@@ -336,11 +271,8 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         into directory: URL
     ) -> URL? {
         assertOffMainThread("Photo export must stay off the main thread")
-        // The orientation is baked into the pixels by the downsample, which is
-        // what this copy needs for the same reason ``encode(_:)`` bakes it in:
-        // the tag is honoured by everything reading through ImageIO and by
-        // nothing reading the raw buffer, and this copy is going to a reader
-        // this app will never see.
+        // The downsample bakes the orientation in, which a copy with no tags
+        // needs — see ``encode(_:)``.
         guard let image = PhotoDownsampling.image(at: url(for: photo), maxPixelSize: maxPixelSize) else {
             Self.logger.error("Could not read a photo to share it.")
             return nil
@@ -368,25 +300,11 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// The stored file itself, copied into `directory` under `name`, for an
     /// archive the hiker is taking away with them.
     ///
-    /// Here rather than in the export code for the same reason
-    /// ``exportCopy(of:maxPixelSize:quality:named:into:)`` is: this file is
-    /// the only one that knows where a photo's pixels are, and only the
-    /// *destination* is new.
-    ///
-    /// **A byte-for-byte copy, which is the opposite of what `exportCopy`
-    /// does, and deliberately so.** That one re-encodes because it publishes
-    /// to strangers on a quota this app pays for, where a bounded JPEG with no
-    /// EXIF is both cheaper and safer. This one exists because the pixels
-    /// otherwise live in exactly one place — see ``PhotoUnavailability`` for
-    /// what a second device gets — so it is the hiker's way of taking their
-    /// own photographs out. A re-encode would hand them something lossier than
-    /// the file it was rescuing, which is not a rescue. The full EXIF block
-    /// travels with it, camera GPS included; the archive is the hiker's own,
-    /// and ``HikeArchive`` is where that is said out loud.
-    ///
-    /// Takes ``PhotoFiles`` rather than a ``HikePhoto`` because an archive is
-    /// built off the main actor from a snapshot of the names, exactly as the
-    /// measurement and the erase are.
+    /// **Byte for byte, the opposite of
+    /// ``exportCopy(of:maxPixelSize:quality:named:into:)``.** This is the
+    /// hiker's way of taking out photographs that otherwise live in one place,
+    /// so nothing may be lost, and the EXIF travels with it, camera GPS
+    /// included. ``HikeArchive`` is where that is said.
     ///
     /// - Returns: The file written, or `nil` when the photo is not on this
     ///   device or could not be copied. The caller owns the directory.
@@ -401,9 +319,8 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
             try FileManager.default.copyItem(at: url(for: file), to: destination)
             return destination
         } catch {
-            // Not an error the archive fails over: a photo added on another
-            // device has a row here and no file, which is an ordinary state
-            // rather than a fault — see ``PhotoUnavailability/notOnThisDevice``.
+            // Not an error: a photo added on another device has a row here and
+            // no file — see ``PhotoUnavailability/notOnThisDevice``.
             Self.logger.notice(
                 "Could not copy a photo into an archive: \(error.localizedDescription, privacy: .public)"
             )
@@ -411,13 +328,8 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         }
     }
 
-    /// What these photos cost on disk, thumbnails included.
-    ///
-    /// Measured from a snapshot of the file names (``PhotoFiles``) rather than
-    /// from the hikes: the one screen that shows this number reads the photos
-    /// off its rows on the main actor and stats the files off it, so only the
-    /// names cross, and the measurement owes nothing to the rows it read them
-    /// from — what ``TileOwnership`` does for a hike's tiles.
+    /// What these photos cost on disk, thumbnails included. From names, because
+    /// the caller's rows are read on the main actor and the files off it.
     func byteCount(of files: [PhotoFiles]) -> Int64 {
         assertOffMainThread("Photo measurement must stay off the main thread")
         return files.reduce(into: Int64(0)) { total, file in
@@ -428,14 +340,12 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
 
     // MARK: - Deleting
 
-    /// Removes these photos' files. Safe to call for a photo whose file is
-    /// already gone, which is what a partly-failed import leaves behind.
+    /// Removes these photos' files. Safe for a photo whose file is already
+    /// gone.
     ///
-    /// Named rather than modelled, because an erase is the *last* step of a
-    /// removal and by then the model it would have read is on its way out of
-    /// the store — deleted, and after the save that commits it, detached.
-    /// ``HikeDeletion/delete(_:store:save:)`` takes the snapshot on the way
-    /// past, while the photos are still attached and can still be enumerated.
+    /// By name, because an erase comes after the save that takes the rows out
+    /// of the store — see
+    /// ``HikeDeletion/delete(_:store:workouts:deletedAt:save:)``.
     func remove(_ files: [PhotoFiles]) {
         assertOffMainThread("Photo deletion must stay off the main thread")
         removedIDs.withLock { $0.formUnion(files.map(\.id)) }
@@ -448,24 +358,14 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     }
 
     /// Deletes files no ``HikePhoto`` claims any more, and returns how many
-    /// went.
-    ///
-    /// The deletes this backstops are fire-and-forget by design — there is no
-    /// screen where waiting on one would tell the user anything — so a hike
-    /// deleted moments before the app was killed leaves its pictures behind
-    /// with nothing left in the store pointing at them. That is exactly the
-    /// job ``TileOwnership`` does for tiles, and it is done the same way: the
-    /// caller assembles the complete claim set, and anything unclaimed goes.
+    /// went. Photo deletes are fire-and-forget, so one the app was killed under
+    /// leaves its files behind.
     ///
     /// - Parameters:
     ///   - claimed: Every file name still spoken for, full-size and thumbnail
-    ///     alike. Must be complete — an under-reported claim set is
-    ///     indistinguishable from an orphan and would delete a real photo.
-    ///   - youngerThan: Files newer than this are left alone regardless. A
-    ///     photo is written before it is attached, so a file with no claim is
-    ///     also what an import in flight looks like; the grace period is what
-    ///     keeps a sweep from deleting a picture that is a fraction of a
-    ///     second away from being claimed.
+    ///     alike. Must be complete: an under-reported claim deletes a real photo.
+    ///   - youngerThan: Files newer than this are left alone. A photo is written
+    ///     before it is attached, so an import in flight has no claim yet.
     @discardableResult func reclaimOrphans(
         claimedBy claimed: Set<String>,
         youngerThan grace: TimeInterval = 300,
@@ -527,7 +427,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     }
 
     /// Decodes at most `maxPixelSize` on the longest edge, with the file's
-    /// orientation applied — see ``PhotoDownsampling/image(at:maxPixelSize:)``.
+    /// orientation applied.
     private static func decode(_ url: URL, maxPixelSize: Int) -> PhotoImage? {
         guard let image = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }
         #if canImport(UIKit)
@@ -543,8 +443,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
 
 // MARK: - Downloading again
 
-/// What asking again for a photograph's file came to — see
-/// ``HikePhotoStore/restore(_:)``.
+/// What asking again for a photograph's file came to.
 nonisolated enum PhotoRestore: Equatable, Sendable {
     /// Where the picture came from no longer offers it.
     case refused
@@ -552,28 +451,21 @@ nonisolated enum PhotoRestore: Equatable, Sendable {
     case restored
     /// It could not be had just now, and may be later.
     case unanswered
-    /// Nothing can fetch this one: the hiker's own photograph, whose only copy
-    /// is on the device it was added on, a launch that may not ask, or a
-    /// photograph removed while its download was on its way.
+    /// Nothing can fetch this one: the hiker's own photograph, a launch that
+    /// may not ask, or a photograph removed while its download was on its way.
     case unrestorable
 }
 
 nonisolated extension HikePhotoStore {
     /// Downloads a copy of a Wikimedia Commons photograph again, for a row
-    /// whose file is not on this device, and keeps it under the row's own
-    /// name.
+    /// whose file is not on this device, and keeps it under the row's own name.
     ///
-    /// The one photograph that can come back. A file stays on the device it
-    /// was added on — see *Settled decisions* in the repository instructions
-    /// — and for the hiker's own pictures that is final. A Commons copy is
-    /// somebody else's picture that Commons still holds, under the licence
-    /// the row carries, so a reinstall or a second device fetches it from
-    /// there. See ``CommonsPhotoRefetch``.
+    /// The one photograph that can come back: Commons still holds it, under the
+    /// license the row carries. See ``CommonsPhotoRefetch``.
     @concurrent
     func restore(_ photo: HikePhoto) async -> PhotoRestore {
         guard photo.license != nil, let commons else { return .unrestorable }
-        // A page that names no file on Commons is one nothing can ask about,
-        // which is the hiker's to remove rather than to retry.
+        // A page that names no file on Commons is one nothing can ask about.
         guard let copy = CommonsCopy(photo) else { return .refused }
         switch await commons.picture(of: copy) {
         case .picture(let data):
@@ -587,10 +479,8 @@ nonisolated extension HikePhotoStore {
 
     /// Writes a downloaded picture under the name `photo` claims, unless the
     /// photograph was removed while it was on its way — see ``removedIDs``.
-    ///
     /// Only bytes of the format that name says, because every reader goes by
-    /// the name: a copy is saved as the JPEG Commons served, and its thumbnail
-    /// is served as one again.
+    /// the name.
     private func write(_ data: Data, restoring photo: HikePhoto) -> PhotoRestore {
         assertOffMainThread("Photo storage must stay off the main thread")
         guard ImageDataFormat.detect(in: data)?.pathExtension == photo.pathExtension else {

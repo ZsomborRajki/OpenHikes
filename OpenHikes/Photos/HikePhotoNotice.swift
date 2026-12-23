@@ -44,14 +44,10 @@ struct HikePhotoNotice: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// The words, with their buttons right under them. At its own height: a
-    /// `ContentUnavailableView` takes all there is, which put the buttons at
-    /// the foot of the screen.
-    ///
-    /// The buttons are siblings rather than `actions:` for the reason
-    /// `DiscoveryEmptyState` keeps them there: SwiftUI pushes a container's
-    /// identifier onto every descendant, so a button inside this one would
-    /// answer to this name instead of its own.
+    /// The words, with their buttons right under them. At its own height,
+    /// because a `ContentUnavailableView` takes all there is and would put the
+    /// buttons at the foot of the screen. The buttons are siblings rather than
+    /// `actions:`, so this one's identifier does not replace theirs.
     private var notice: some View {
         VStack(spacing: Self.spacing) {
             words
@@ -101,14 +97,8 @@ struct HikePhotoNotice: View {
     }
 
     /// A place a photograph was taken, read out of an imported file that could
-    /// not carry the photograph.
-    ///
-    /// Nothing to press, and for a firmer reason than ``notOnThisDevice`` has.
-    /// That state withholds the removal because some *other* device has the
-    /// picture; here there is no picture anywhere, so "Try Again" would retry
-    /// a read of a file that was never written. What the row is worth is on
-    /// the map, where it is a pin on the trail, and saying so is the whole job
-    /// of this page.
+    /// not carry the photograph. Nothing to press: there is no file anywhere to
+    /// ask for, and the row is still worth its pin on the map.
     private var placeOnly: some View {
         ContentUnavailableView {
             Label("No Photo in the File", systemImage: reason.symbolName)
@@ -123,16 +113,13 @@ struct HikePhotoNotice: View {
         .accessibilityIdentifier("photo-place-only")
     }
 
-    /// A photo whose file is not here and is not coming.
+    /// A photo whose file is not here and is not coming — see
+    /// ``PhotoUnavailability/notOnThisDevice``.
     ///
-    /// Nothing to press, on purpose. "Try Again" would be a placebo — photo
-    /// files do not travel between devices and nothing is fetching this one,
-    /// which is a decision rather than an omission; see *Settled decisions* in
-    /// the repository instructions. And *Remove Photo* would take the row out
-    /// of the hike on *every* device, including the one whose copy of the
-    /// picture is perfectly fine. The toolbar's trash is still there for
-    /// somebody who means exactly that; it is not what this page suggests they
-    /// meant.
+    /// Nothing to press, on purpose. Nothing is fetching the file, so *Try
+    /// Again* would be a placebo, and *Remove Photo* would take the row out of
+    /// the hike on *every* device, including the one whose copy is fine. The
+    /// toolbar's trash is there for somebody who means that.
     private var notOnThisDevice: some View {
         ContentUnavailableView {
             Label("Not on This Device", systemImage: reason.symbolName)
@@ -142,12 +129,9 @@ struct HikePhotoNotice: View {
         .accessibilityIdentifier("photo-not-on-this-device")
     }
 
-    /// A copy of a Wikimedia Commons photograph whose file is not here yet:
-    /// the download it was just asked for did not arrive.
-    ///
-    /// *Try Again*, which ``notOnThisDevice`` withholds, because here it is no
-    /// placebo: the picture is on Commons and comes down the moment it can be
-    /// reached. No removal, because nothing is wrong with the row.
+    /// A copy of a Wikimedia Commons photograph that could not be downloaded
+    /// just now. *Try Again*, because Commons still has it, and no removal,
+    /// because nothing is wrong with the row.
     private var notDownloaded: some View {
         ContentUnavailableView {
             Label("Not Downloaded", systemImage: reason.symbolName)
@@ -163,10 +147,7 @@ struct HikePhotoNotice: View {
     }
 
     /// A copy of a Wikimedia Commons photograph that Commons no longer offers.
-    ///
-    /// The removal, and nothing to retry: no device will be able to fetch
-    /// the picture again, so the row is what is left to decide about. The
-    /// credit stays under it, with its link to the page on Commons.
+    /// The removal, and nothing to retry. The credit stays under it.
     private var goneFromCommons: some View {
         ContentUnavailableView {
             Label("No Longer on Wikimedia Commons", systemImage: reason.symbolName)
@@ -176,15 +157,9 @@ struct HikePhotoNotice: View {
         .accessibilityIdentifier("photo-gone-from-commons")
     }
 
-    /// A file that is here and could not be read.
-    ///
-    /// Both ways out are here because neither one is always right. The file
-    /// may yet be readable — bytes still arriving from a restore, a volume
-    /// that wasn't mounted — so the load can be asked for again; and when it
-    /// never will be, the row claiming it is the thing to remove. That exit is
-    /// what this state had none of, since it was indistinguishable from a load
-    /// in progress and the toolbar's own delete was the only thing that could
-    /// end it.
+    /// A file that is here and could not be read. Both ways out, because the
+    /// file may yet be readable, and when it never will be the row is the thing
+    /// to remove.
     private var unreadable: some View {
         ContentUnavailableView {
             Label("Photo Unavailable", systemImage: reason.symbolName)
