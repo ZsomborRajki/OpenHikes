@@ -138,7 +138,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         #expect(timeline.policy == .after(reload))
         #expect(
             reload.timeIntervalSince(now)
-                == Double(TrailWidgetProvider.recordingRefreshMinutes * 60)
+                == TrailWidgetProvider.recordingRefreshInterval
         )
     }
 
@@ -156,5 +156,38 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
             timeline.policy
                 == .after(TrailWidgetProvider.nextReload(after: now))
         )
+    }
+
+    /// `WidgetRelevance` has no way to read its attributes, so an answer is
+    /// told from an empty one by how each prints.
+    @Test("the Smart Stack is given a reason only by a recording that is capturing fixes")
+    func relevanceFollowsTheRecording() async throws {
+        defer { try? SharedStore.clearRecording() }
+        let container = try #require(SharedStore.appGroupContainerURL())
+        let file = container.appendingPathComponent("recording-snapshot.json")
+        SharedStore.save(Self.snapshot(title: "Selected Trail"))
+        #expect(await !Self.isPromoted(), "a selected trail alone")
+
+        try SharedStore.saveRecording(Self.recordingSnapshot(isCapturingFixes: false))
+        #expect(await !Self.isPromoted(), "a paused recording, which still has the widget")
+
+        try SharedStore.saveRecording(Self.recordingSnapshot())
+        #expect(await Self.isPromoted(), "a recording under way")
+
+        var payload = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+        )
+        payload["schemaVersion"] = 99
+        try JSONSerialization.data(withJSONObject: payload).write(to: file)
+        #expect(await !Self.isPromoted(), "a recording of another version")
+
+        try Data("not a recording".utf8).write(to: file)
+        #expect(await !Self.isPromoted(), "an unreadable recording")
+    }
+
+    private static func isPromoted() async -> Bool {
+        let relevance = await TrailWidgetProvider().relevance()
+        return String(reflecting: relevance)
+            != String(reflecting: WidgetRelevance<TrailWidgetConfiguration>([]))
     }
 }

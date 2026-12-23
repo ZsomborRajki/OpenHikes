@@ -108,14 +108,11 @@ struct TrailWidgetEntry: TimelineEntry {
     /// its reading has expired by then, and dated so that whatever a view
     /// reads against the entry's date, a walk's arrival, is read at `date`.
     ///
-    /// The second half of how a reading stops being drawn. The first is the
-    /// refresh date — see ``TrailWidgetProvider/nextReload(after:recording:weatherExpiresAt:)``
-    /// — and on its own it is a *request*: WidgetKit defers a reload for a
-    /// widget that has overrun its budget, or a device in Low Power Mode, and
-    /// a single-entry timeline then keeps rendering the expired number for as
-    /// long as the deferral lasts. An entry already in the timeline needs no
-    /// permission to be shown, so this is what actually empties the corner on
-    /// time. It costs no reload: the entries of one timeline are built once.
+    /// This is what empties the corner on time. A reload is only a request,
+    /// which WidgetKit defers for a widget over its budget or a device in Low
+    /// Power Mode, and an entry already in the timeline needs no permission
+    /// to be shown. The timeline's reload at that moment is for a newer
+    /// reading: see ``TrailWidgetProvider/nextReload(after:recording:weatherExpiresAt:)``.
     func advanced(to date: Date) -> Self {
         var later = self
         later.date = date
@@ -170,8 +167,8 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     /// distant `.after` is only a safety net in case a reload call is ever
     /// missed (e.g. the app is killed mid-write); it costs four extra reloads
     /// a day against the system's daily budget.
-    static let safetyNetHours = 6
-    static let recordingRefreshMinutes = 20
+    static let safetyNetInterval: TimeInterval = 6 * 3600
+    static let recordingRefreshInterval: TimeInterval = 20 * 60
 
     /// Which stand-in the gallery and the redacted placeholder draw.
     ///
@@ -210,14 +207,8 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
             : Self.currentEntry(pinnedTo: configuration.hike?.id)
     }
 
-    /// An `async` requirement rather than the completion-handler pair
-    /// `TimelineProvider` declares. That protocol has no async form, which is
-    /// most of why this widget is `AppIntentTimelineProvider`: the recording
-    /// branch below has to reach a `@MainActor` sampler and wait for a fix, so
-    /// under the old shape the escaping completion was handed into a
-    /// `Task { @MainActor in … }` and had to be `@Sendable` to survive
-    /// crossing the isolation boundary — a constraint the code carried a
-    /// comment to explain. Awaiting is the same thing without the boundary.
+    /// Hands the store and the sampler to ``timeline(reading:sampling:)``,
+    /// which makes every decision.
     func timeline(
         for configuration: TrailWidgetConfiguration,
         in context: Context
@@ -279,7 +270,7 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     /// `async` for the protocol's sake; reading the shared store is a file
     /// read on the calling thread, as everywhere else in this provider.
     func relevance() async -> WidgetRelevance<TrailWidgetConfiguration> { // swiftlint:disable:this async_without_await
-        guard Self.currentEntry().recordingSnapshot?.isCapturingFixes == true else {
+        guard SharedStore.loadRecording()?.isCapturingFixes == true else {
             return WidgetRelevance([])
         }
         return WidgetRelevance([
@@ -394,43 +385,18 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     /// When this timeline asks to be rebuilt.
     ///
     /// - Parameter weatherExpiresAt: when the drawn temperature stops counting
-    ///   as current. Brought forward to here rather than left to whichever
-    ///   reload happens next, because the two cadences above are wrong for it
-    ///   in opposite directions: the safety net would leave a three-hour-old
-    ///   reading on screen for another three, and nothing at all would leave
-    ///   it there until the hiker next opened the app. One reload, at the
-    ///   moment the number goes off, draws the corner empty instead. It can
-    ///   only ever move the date *earlier* — a reading that expires next week
-    ///   does not buy the widget a week of silence.
+    ///   as current. The reload then picks up a newer reading: the app saves
+    ///   one that shows the same number without asking for a redraw, so
+    ///   without it a temperature that still holds would be missing until the
+    ///   safety net, up to six hours. It only ever moves the date *earlier*.
     static func nextReload(
         after date: Date,
         recording: Bool = false,
         weatherExpiresAt: Date? = nil
     ) -> Date {
-        let scheduled = scheduledReload(after: date, recording: recording)
+        let scheduled = date.addingTimeInterval(recording ? recordingRefreshInterval : safetyNetInterval)
         guard let weatherExpiresAt, weatherExpiresAt > date else { return scheduled }
         return min(scheduled, weatherExpiresAt)
-    }
-
-    private static func scheduledReload(
-        after date: Date,
-        recording: Bool
-    ) -> Date {
-        if recording {
-            return Calendar.current.date(
-                byAdding: .minute,
-                value: recordingRefreshMinutes,
-                to: date
-            ) ?? date.addingTimeInterval(
-                Double(recordingRefreshMinutes) * 60
-            )
-        }
-        return Calendar.current.date(
-            byAdding: .hour,
-            value: safetyNetHours,
-            to: date
-        )
-            ?? date.addingTimeInterval(Double(safetyNetHours) * 3600)
     }
 
     @MainActor

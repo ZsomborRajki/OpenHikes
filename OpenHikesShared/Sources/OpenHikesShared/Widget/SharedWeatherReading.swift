@@ -62,7 +62,7 @@ public struct SharedWeatherReading: SharedPayload, Equatable {
     /// is on a screen the hiker is looking at, beside an app that is polling;
     /// the widget is a picture WidgetKit re-renders on its own schedule, which
     /// for a trail nobody is walking is once every
-    /// ``TrailWidgetProvider/safetyNetHours``. Dimming at the badge's
+    /// ``TrailWidgetProvider/safetyNetInterval``. Dimming at the badge's
     /// threshold would mean a widget with no temperature on it almost all of
     /// the time, which is not a more honest widget — it is an emptier one.
     ///
@@ -70,10 +70,10 @@ public struct SharedWeatherReading: SharedPayload, Equatable {
     /// Air temperature moves a few degrees across an afternoon and a good deal
     /// more across a dawn or a dusk, and on a hike a temperature is safety
     /// information, so past this the widget says nothing rather than
-    /// something stale. The widget does not wait for a reload to find out:
-    /// ``expiresAt`` is folded into the timeline's refresh date, so the entry
-    /// that drops the reading is scheduled at the moment it goes off rather
-    /// than whenever the next redraw happens to land.
+    /// something stale. The widget's timeline holds an entry that drops the
+    /// reading at ``expiresAt``, and asks for a reload then too, for the reason
+    /// ``TrailWidgetProvider/nextReload(after:recording:weatherExpiresAt:)``
+    /// gives.
     public static let maximumAge: TimeInterval = 3 * 60 * 60
 
     public let schemaVersion: Int
