@@ -91,41 +91,22 @@ struct HikeOfflineCountryTile: View {
     private func tile(download: OfflineCountryDownload?, saving: OfflineRouteSaving, canDownload: Bool)
         -> some View {
         if let download, !download.hasFailed {
-            ActionTile {
-                ProgressView().controlSize(.small)
-                    .accessibilityHidden(true)
-                Text(download.fraction.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
+            ActionTile(
+                title: Text(download.fraction.formatted(.percent.precision(.fractionLength(0)))),
+                mark: .progress
+            )
         } else if saving == .whole {
-            ActionTile(tint: .green) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text("Saved").font(.caption2.weight(.medium))
-            }
+            ActionTile(title: Text("Saved"), mark: .icon("checkmark.circle.fill"), tint: .green)
         } else if download?.hasFailed == true {
-            ActionTile(tint: .red) {
-                Image(systemName: "exclamationmark.circle")
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text("Offline").font(.caption2.weight(.medium))
-            }
+            ActionTile(title: Text("Offline"), mark: .icon("exclamationmark.circle"), tint: .red)
         } else if saving == .part, !canDownload {
-            ActionTile(tint: .orange) {
-                Image(systemName: "circle.lefthalf.filled")
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text("Partly Saved").font(.caption2.weight(.medium))
-            }
+            ActionTile(title: Text("Partly Saved"), mark: .icon("circle.lefthalf.filled"), tint: .orange)
         } else {
-            ActionTile(tint: coverage.crossed.isEmpty ? .secondary : .accentColor) {
-                Image(systemName: "arrow.down.circle")
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text("Offline").font(.caption2.weight(.medium))
-            }
+            ActionTile(
+                title: Text("Offline"),
+                mark: .icon("arrow.down.circle"),
+                tint: coverage.crossed.isEmpty ? .secondary : .accentColor
+            )
         }
     }
 
