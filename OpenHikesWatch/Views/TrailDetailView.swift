@@ -3,19 +3,10 @@
 //  OpenHikesWatch
 //
 //  The four figures a hiker looks at their wrist for, and the button that
-//  records the trail they are standing on.
-//
-//  Presented as a sheet from ``TrailMapScreen``, which is what a trail opens
-//  as. This is the answer to "how much is left"; the map is the answer to
-//  "which way now", and that is the one asked at a fork with a watch already
-//  raised — so it gets the screen and this gets a button.
-//
-//  ## What each part may read
+//  records the trail they are on. A sheet over ``TrailMapScreen``.
 //
 //  ``FollowFigures`` is the only view here that reads ``WatchFollowState``, so
-//  a fix redraws four `Text`s rather than this sheet and the button under it.
-//  The trail is handed in already resolved: nothing can open this without one,
-//  because the map screen is where a hiker waits for the package to arrive.
+//  a fix redraws it and nothing else.
 //
 
 import OpenHikesShared
@@ -37,7 +28,6 @@ struct TrailDetailView: View {
     }
 }
 
-/// The figures, and the only view that reads the live position.
 private struct FollowFigures: View {
     let trail: WatchTrailPackage
 
@@ -53,9 +43,8 @@ private struct FollowFigures: View {
                 Grid(horizontalSpacing: 8, verticalSpacing: 4) {
                     GridRow {
                         WatchFigure(title: "Left", value: WidgetFormat.length(meters: position.remainingMeters))
-                        // A key of its own for the "Done" that a close button
-                        // also reads, because Spanish names this figure
-                        // «Completado» and that button «OK».
+                        // A key of its own, apart from the "Done" on a close
+                        // button: Spanish has «Completado» here and «OK» there.
                         WatchFigure(
                             caption: String(localized: "follow.done", defaultValue: "Done"),
                             value: WidgetFormat.percent(position.fractionComplete)
@@ -79,17 +68,11 @@ private struct FollowFigures: View {
     }
 
     /// The trail's own climb and descent, which the phone measures over the
-    /// *whole* route before it decimates it — see `WatchTrailPackaging`.
+    /// whole route: see `WatchTrailPackaging`. Beneath the grid, because they
+    /// do not move with the hiker.
     ///
-    /// Beneath the grid rather than in it, because every figure up there moves
-    /// with the hiker and these two do not: they are facts about the trail,
-    /// the same for the whole walk, and they are what a hiker checks before
-    /// setting off rather than while walking.
-    ///
-    /// Both or neither: the phone fills them from one pass that reports
-    /// nothing at all for a route whose points carry no heights, and an
-    /// imported GPX without elevation is the ordinary way that happens. A
-    /// "0 m" drawn for it would read as flat rather than as unknown.
+    /// Both or neither: a route whose points carry no heights has none, and "0
+    /// m" would read as flat.
     @ViewBuilder private var climb: some View {
         if let gain = trail.elevationGainMeters, let loss = trail.elevationLossMeters {
             let up = WidgetFormat.elevation(meters: gain)
@@ -97,8 +80,8 @@ private struct FollowFigures: View {
             Text("\(Image(systemName: "arrow.up.right")) \(up)   \(Image(systemName: "arrow.down.right")) \(down)")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                // Spelled out, because two arrows and two numbers read aloud
-                // as four figures with nothing to tell them apart.
+                // Two arrows and two numbers read aloud do not tell themselves
+                // apart.
                 .accessibilityLabel("\(up) of climb, \(down) of descent")
         }
     }
@@ -108,9 +91,8 @@ private struct FollowFigures: View {
         return WidgetFormat.elevation(meters: elevation)
     }
 
-    /// Said for the off-trail case too, which is the reading that matters
-    /// most: a hiker who has walked off a trail is better served by "180 m"
-    /// than by a screen that quietly stops saying anything.
+    /// Said off the trail too: see
+    /// ``WatchRouteTracker/Position/offRouteMeters``.
     private func offTrailText(_ position: WatchRouteTracker.Position) -> String {
         position.isOnTrail
             ? String(localized: "On", comment: "The Off figure for a hiker who is on the trail")
@@ -119,10 +101,6 @@ private struct FollowFigures: View {
 }
 
 /// Starts a recording named after the trail, from the trail's own screen.
-///
-/// Here as well as on the Record tab because this is where a hiker is standing
-/// when they decide to: they have opened the trail, they are at the trailhead,
-/// and the walk they are about to record is this one.
 private struct RecordAlongTrailButton: View {
     @Environment(WatchModel.self) private var model
 
@@ -130,13 +108,9 @@ private struct RecordAlongTrailButton: View {
         switch model.recorder.phase {
         case .idle, .failed, .saved:
             if model.isPhoneRecording {
-                // Said rather than offered. ``WatchModel/startRecording(alongTrail:)``
-                // refuses while the phone is recording — two hikes for one
-                // walk is the failure a hiker finds afterwards in their
-                // library — so a button here was one that could be pressed
-                // and did nothing at all. The Record screen is where the
-                // phone's own recording can be seen and driven, which is the
-                // same rule it applies to its own Start.
+                // Said, not offered: ``WatchModel/startRecording(alongTrail:)``
+                // refuses while the phone records, and a button would do
+                // nothing.
                 Label("Your iPhone is recording", systemImage: "iphone.radiowaves.left.and.right")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -149,18 +123,16 @@ private struct RecordAlongTrailButton: View {
                 .tint(.red)
             }
         case .unsaved:
-            // Said rather than offered, like the phone's recording above: a
-            // start from here would begin over a walk the watch has not
-            // written yet, and ``WatchRecorder/start(trailHikeID:title:)``
-            // refuses it. The Record screen is where it can be retried.
+            // Said, not offered: ``WatchRecorder/start(trailHikeID:title:)``
+            // refuses to begin over a walk not written yet. The Record screen
+            // retries it.
             Label("Last hike not saved", systemImage: "exclamationmark.triangle")
                 .font(.footnote)
                 .foregroundStyle(.orange)
         case .preparing, .saving, .checkingJournal:
             ProgressView()
         case .interrupted, .unreadableJournal:
-            // Not a second Start. The interrupted walk is on the Record
-            // screen, and a recording begun here would be begun over it.
+            // Not a second Start, which would begin over the interrupted walk.
             Label("A hike was interrupted — see Record", systemImage: "exclamationmark.arrow.circlepath")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

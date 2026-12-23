@@ -2,17 +2,11 @@
 //  WatchGlanceWidget.swift
 //  OpenHikesWatchWidgets
 //
-//  The watch's complication and Smart Stack widget: a way into the app that
-//  does not need the app opened first, and — while the watch's own recording
-//  runs — its distance and clock.
+//  The watch's complication and Smart Stack widget: a way into the app, and the
+//  distance and clock of the watch's own recording while one runs.
 //
-//  It draws ``WatchGlanceDisplay`` and decides nothing: what to show, when a
-//  glance is too old to believe and when to redraw all live in the shared
-//  package, where they are tested — see *The watch app* in the repository
-//  instructions. A running clock is a `Text(timerInterval:)`, which the
-//  system ticks without an entry a second; the app asks for a reload when
-//  something the hiker would notice has changed, and ``WatchGlanceTimeline``
-//  adds the one entry nobody would ask for — the moment a glance goes stale.
+//  It draws ``WatchGlanceDisplay`` and decides nothing. The app asks for a
+//  reload when something the hiker would notice has changed.
 //
 
 import OpenHikesShared
@@ -73,8 +67,6 @@ struct WatchGlanceWidget: Widget {
 struct WatchGlanceView: View {
     @Environment(\.widgetFamily) private var family
 
-    /// How far a distance may shrink to fit the circular face before it is
-    /// cut instead.
     private static let distanceMinimumScale = 0.6
 
     let display: WatchGlanceDisplay
