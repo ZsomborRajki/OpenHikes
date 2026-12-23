@@ -3,37 +3,20 @@
 //  OpenHikes
 //
 //  What a link holds: the document openhikes.app reads, "openhikes.share"
-//  version 1.
+//  version 1. Its specification is the header of
+//  `src/lib/hikes/share-document.ts` in the OpenHikes Web repository, and
+//  `HikeLinkDocumentTests` holds this encoder to that repository's golden
+//  documents. What follows is only what the app decides inside the rules.
 //
-//  The specification is not here. It is the header of
-//  `src/lib/hikes/share-document.ts` in the OpenHikes Web repository, which
-//  reads every document a link leads to and refuses one that breaks a rule,
-//  so this encoder follows that text and the golden documents beside it
-//  (`HikeLinkDocumentTests` holds the two to the same bytes). What follows is
-//  only what the app decides inside the rules.
-//
-//  ## What goes, and what stays
-//
-//  The line, its heights, its clock as seconds from its first point, its
-//  pauses, the app's own figures for it, its places and its colour. The day
-//  goes without its time, so a recipient learns which day a hike was walked
-//  and how long it took, never when the hiker left home. No identifier goes:
-//  not the hike's, not the account's (CloudKit stamps the record's creator,
-//  and the Worker that serves the page asks only for the document). Nor do
-//  the GPX file's author and keywords, the photographs, the raw and original
-//  lines or the edit history.
-//
-//  `sharedBy` and `notes` are always `null`. The contract lets a hiker add a
-//  name and their notes when they choose to, and this flow asks nothing: a
-//  tap makes the link. A form that offers both is a later change, and until
-//  it exists nothing the hiker typed for themselves leaves.
-//
-//  ## Built off the main actor
-//
-//  ``Source`` is read on the main actor, where a `Hike` lives, and holds
-//  values only. Everything route-sized (the figures, the streams, the
-//  encoding and the thinning) happens in ``make(from:)``, which a caller runs
-//  off it.
+//  - The hike's day goes without its time, so a recipient never learns when the
+//    hiker left home.
+//  - No identifier goes, neither the hike's nor the account's. CloudKit stamps
+//    the record's creator, and the Worker that serves the page asks only for
+//    the document.
+//  - Nor do the GPX file's author and keywords, the photographs, the raw and
+//    original lines or the edit history.
+//  - `sharedBy` and `notes` are always `null`: the app asks for neither, so
+//    nothing the hiker typed for them could leave.
 //
 
 import CryptoKit
@@ -55,19 +38,15 @@ nonisolated struct WritesNull<Value: Encodable & Equatable & Sendable>: Encodabl
     }
 }
 
-/// The document a link holds, as the app writes it. A property's name is its
-/// key, and every optional, in the parts and the line too, is ``WritesNull``.
+/// A property's name is its key, and every optional, in the parts and the line
+/// too, is ``WritesNull``.
 nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
-    /// The format and version the reader checks first: anything else is a
-    /// document it refuses.
+    /// What the reader checks first: it refuses anything else.
     static let format = "openhikes.share"
     static let version = 1
-    /// The most a document may weigh in UTF-8, past which the reader refuses
-    /// it, and which a line is thinned to fit.
+    /// In UTF-8. The reader refuses more, so a line is thinned to fit.
     static let maximumBytes = 524_288
-    /// The most points a line may hold.
     static let maximumPoints = 150_000
-    /// The most places a document may list.
     static let maximumPlaces = 500
 
     enum Kind: String, Encodable, Sendable {
@@ -77,7 +56,7 @@ nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
         case trail = "trail"
     }
 
-    /// The app's own figures for the line, each `nil` where it has none.
+    /// Each `nil` where the app has none for the line.
     struct Figures: Encodable, Equatable, Sendable {
         @WritesNull var distanceMeters: Double?
         @WritesNull var ascentMeters: Double?
@@ -89,17 +68,15 @@ nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
         @WritesNull var estimatedSeconds: Double?
     }
 
-    /// One of the hike's places.
     struct Place: Encodable, Equatable, Sendable {
         var latitude: Double
         var longitude: Double
         var name: String
-        /// The place's symbol, lowercased, or ``unmarkedKind`` for one with
-        /// none. The reader draws a plain pin for a kind it does not know.
+        /// The place's symbol, lowercased, or ``unmarkedKind``. The reader
+        /// draws a plain pin for a kind it does not know.
         var kind: String
         @WritesNull var note: String?
 
-        /// The kind a place with no symbol is sent as.
         static let unmarkedKind = "place"
     }
 
@@ -114,25 +91,21 @@ nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
     var recorded: Bool
     @WritesNull var sharedBy: String?
     @WritesNull var notes: String?
-    /// The line's colour, `#RRGGBB`.
+    /// `#RRGGBB`.
     var tint: String
     var line: HikeLinkLine
     var figures: Figures
     var places: [Place]
 
-    /// The document as the record holds it.
-    ///
-    /// Sorted keys, so one hike always encodes to the same bytes and its
-    /// digest says whether it changed. Slashes unescaped, because nothing
-    /// here is read as HTML and `\/` only costs bytes.
+    /// Sorted keys, so one hike always encodes to the same bytes and its digest
+    /// says whether it changed.
     func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
     }
 
-    /// SHA-256 of `data`, in lowercase hex: what ``HikeShareLink/digest``
-    /// holds.
+    /// SHA-256 in lowercase hex: what ``HikeShareLink/digest`` holds.
     static func digest(of data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
@@ -141,27 +114,23 @@ nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
 // MARK: - Making one from a hike
 
 nonisolated extension HikeLinkDocument {
-    /// What a document is made from, read off a hike on the main actor:
-    /// values only, so the rest can happen anywhere.
+    /// What a document is made from, read off a hike on the main actor: values
+    /// only, so that everything route-sized can happen off it.
     struct Source: Sendable {
         var title: String
         var date: Date
         var recorded: Bool
         var tintHex: String
-        /// The line as the hike's screen read it — see ``ShownLine``.
+        /// The line as the hike's screen read it: see ``ShownLine``.
         var route: [RouteCoordinate]
         var distanceMeters: Double
-        /// The places in the order the hike's screen lists them.
+        /// In the order the hike's screen lists them.
         var places: [TrailPlace]
-        /// Where the hike's day is read. The phone's, in Gregorian years: a
-        /// Buddhist or Japanese calendar numbers the year differently, and
-        /// the document's is Gregorian.
+        /// Where the hike's day is read: the phone's.
         var timeZone: TimeZone = .autoupdatingCurrent
     }
 
-    /// The document for `source`, encoded and thinned to fit, with the
-    /// digest a ``HikeShareLink`` keeps.
-    ///
+    /// The document for `source`, encoded and thinned to fit, with its digest.
     /// Throws ``HikeLinkFailure/nothingToShare`` for a line of fewer than two
     /// points, which the reader would refuse.
     static func make(from source: Source) throws(HikeLinkFailure) -> (data: Data, digest: String) {
@@ -185,19 +154,13 @@ nonisolated extension HikeLinkDocument {
         return (data, digest(of: data))
     }
 
-    /// The document's bytes, with its line thinned until they fit: points,
-    /// heights, seconds and breaks together, and every walked run kept a
-    /// line whenever a document of the points that draw every run fits
-    /// (``HikeLinkLine/thinned(_:toAtMost:)`` says which points stay). The
-    /// figures stay the whole line's.
+    /// The document's bytes, with its line thinned until they fit. The figures
+    /// stay the whole line's.
     ///
-    /// Each try asks for fewer points by how far over the budget the last
-    /// one was, so a long recording fits in a few encodings rather than one
-    /// per point dropped. A try that would ask for fewer than those points
-    /// (``HikeLinkLine/anchorCount(of:)``) asks for exactly them first: a
-    /// shrink by the overshoot and its margin passes below them whenever
-    /// they alone come within the margin of the budget, and runs would give
-    /// way that all fit.
+    /// Each try asks for fewer points by how far over the budget the last one
+    /// was, so a long recording fits in a few encodings. One that would pass
+    /// below the points that draw every run (``HikeLinkLine/anchorCount(of:)``)
+    /// asks for exactly those first, or runs would give way that all fit.
     private static func fitted(_ document: inout Self, route: [RouteCoordinate]) throws(HikeLinkFailure) -> Data {
         var budget = min(route.count, maximumPoints)
         // Read only once a try is over, since a line that fits needs none.
@@ -223,17 +186,17 @@ nonisolated extension HikeLinkDocument {
         }
     }
 
-    /// How much further than the overshoot each thinning goes, so the next
-    /// try fits rather than landing a byte over.
+    /// How much further than the overshoot each thinning goes, so the next try
+    /// does not land a byte over.
     private static let thinningMargin = 1.05
 
-    /// The hike's name as the reader takes it: trimmed, 1 to 128
-    /// characters, and the word *Hike* for one with no name at all.
+    /// As the reader takes it: trimmed, 1 to 128 characters, and the word
+    /// *Hike* for one with no name.
     static func title(_ raw: String) -> String {
         HikeTitle.bounded(raw) ?? String(localized: "Hike")
     }
 
-    /// `date`'s calendar day in `timeZone`, `YYYY-MM-DD`.
+    /// In Gregorian years, whatever calendar the phone uses.
     static func day(of date: Date, in timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -241,8 +204,8 @@ nonisolated extension HikeLinkDocument {
         return String(format: "%04d-%02d-%02d", parts.year ?? 1, parts.month ?? 1, parts.day ?? 1)
     }
 
-    /// The tint without the alpha the map line keeps, `#RRGGBB` in capitals,
-    /// or the default green for a stored value that is not a colour.
+    /// Without the alpha the map line keeps, or the default for a stored value
+    /// that is not a color.
     static func tint(_ hex: String) -> String {
         let digits = hex.dropFirst().prefix(6)
         guard hex.hasPrefix("#"), digits.count == 6, digits.allSatisfy(\.isHexDigit) else {
@@ -251,13 +214,13 @@ nonisolated extension HikeLinkDocument {
         return "#" + digits.uppercased()
     }
 
-    /// `Hike.defaultTintHex`, spelled here because that one is the main
-    /// actor's and this runs off it.
+    /// `Hike.defaultTintHex`, spelled here because that one is the main actor's
+    /// and this runs off it.
     static let defaultTint = "#1B7F3B"
 
-    /// The whole line's figures, in whole metres and seconds, as the hike's
-    /// screen shows them: a duration and a moving time for a walk, and for a
-    /// trail with heights the walking time ``WalkingTimeEstimate`` gives it.
+    /// In whole metres and seconds, as the hike's screen shows them: a duration
+    /// and a moving time for a walk, and for a trail with heights the time
+    /// ``WalkingTimeEstimate`` gives it.
     static func figures(distanceMeters: Double, statistics: HikeRouteStatistics, kind: Kind) -> Figures {
         let ascent = statistics.elevation.gainMeters?.rounded()
         let descent = statistics.elevation.lossMeters?.rounded()
@@ -283,8 +246,8 @@ nonisolated extension HikeLinkDocument {
     }
 
     /// The places as the reader takes them: on the map, at most
-    /// ``maximumPlaces``, each named (its own name, or the word for what it
-    /// is), with a note only where it has one.
+    /// ``maximumPlaces``, and each named, by the word for what it is where it
+    /// has no name.
     static func places(_ places: [TrailPlace]) -> [Place] {
         let onTheMap = places.filter { Mercator.isRepresentable(latitude: $0.latitude, longitude: $0.longitude) }
         return onTheMap.prefix(maximumPlaces).map { place in
@@ -298,22 +261,19 @@ nonisolated extension HikeLinkDocument {
         }
     }
 
-    /// The longest note the reader takes on a place.
+    /// What the reader takes on a place.
     static let maximumNoteCharacters = 1024
 
-    /// The most the places may weigh: half the document, so however many
-    /// there are and however long their notes, the line keeps the other half
-    /// to be thinned into.
+    /// Half the document, so the line keeps the other half to be thinned into.
     static let maximumPlaceBytes = maximumBytes / 2
 
-    /// The note lengths tried, longest first, while the places weigh more
-    /// than ``maximumPlaceBytes``: every note cut to the same length, so no
-    /// place loses its note to make room for another's.
+    /// Tried longest first, while the places weigh too much: every note is cut
+    /// to the same length, so no place loses its note to another's.
     private static let noteSteps = [maximumNoteCharacters, maximumNoteCharacters / 4, maximumNoteCharacters / 16, 0]
 
     /// `places` within ``maximumPlaceBytes``: their notes cut shorter until
-    /// they fit, and, where even names alone do not, the most places that
-    /// fit, in the order they come along the line.
+    /// they fit, and, where names alone do not, the first places along the line
+    /// that do.
     static func fitted(_ places: [Place]) -> [Place] {
         for length in noteSteps {
             let cut = places.map { $0.withNote(cutTo: length) }
@@ -333,16 +293,14 @@ nonisolated extension HikeLinkDocument {
         return Array(bare.prefix(fitting))
     }
 
-    /// What `places` weigh as the document writes them, or more: slashes
-    /// escaped here, as the document does not escape them.
+    /// Or more: slashes are escaped here, as the document does not escape them.
     private static func weight(of places: [Place]) -> Int {
         (try? JSONEncoder().encode(places).count) ?? .max
     }
 }
 
 nonisolated extension HikeLinkDocument.Place {
-    /// The place with its note cut to `length` characters, or with none for
-    /// a length of zero.
+    /// With no note for a length of zero.
     func withNote(cutTo length: Int) -> Self {
         Self(
             latitude: latitude,

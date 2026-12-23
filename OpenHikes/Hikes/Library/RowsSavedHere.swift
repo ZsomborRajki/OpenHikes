@@ -2,20 +2,16 @@
 //  RowsSavedHere.swift
 //  OpenHikes
 //
-//  The rows the main context saved since a task last asked, which a look at
-//  the store's history leaves out until it holds a token (see
-//  `StoreSaves.swift`). Each such save wakes the task, as a save by any other
-//  context does. Two tasks ask: the library's lines on the map, about hikes
-//  (`LibraryLines.swift`), and *Totals* and *History*, about hikes and their
-//  walks (`ShownLibrary.swift`). Only the models a task names are kept, so a save
-//  of anything else neither wakes it nor names a row.
+//  The rows the main context saved since a task last asked, which a look at the
+//  store's history leaves out until it holds a token (see `StoreSaves.swift`).
+//  Only the models the task names are kept, so a save of anything else neither
+//  wakes it nor names a row.
 //
 
 import Foundation
 import SwiftData
 
-/// The rows of some models that the main context saved since the task last
-/// asked. Made when the task starts and gone when it ends, observer and all.
+/// Made when the task starts and gone when it ends, observer and all.
 @MainActor
 final class RowsSavedHere {
     private let saves: StoreSaves
@@ -39,7 +35,7 @@ final class RowsSavedHere {
         }
     }
 
-    /// Hands over the rows saved since the last call.
+    /// The rows saved since the last call.
     func take() -> Set<PersistentIdentifier> {
         defer { rows = [] }
         return rows
@@ -50,8 +46,8 @@ final class RowsSavedHere {
         saves.wake()
     }
 
-    /// The rows of `entities` a save inserted, updated or deleted. Read on
-    /// the thread that posted it, and reduced to values before anything hops.
+    /// Read on the thread that posted the save, and reduced to values before
+    /// anything hops.
     nonisolated private static func rows(
         of entities: Set<String>,
         savedIn note: Notification

@@ -3,24 +3,8 @@
 //  OpenHikes
 //
 //  The year's distance, the first card of *Totals*: the figure, last year's
-//  beside it, and the months under both.
-//
-//  It is laid out the way Health lays out a year of anything. The figure
-//  stands over the chart, each year's with a dot in the color its bars are
-//  drawn in, so the figures are the chart's legend as well. A finger on the
-//  chart turns them into the month under it, names the month beside the
-//  card's heading and dims every other month — see
-//  ``TotalsDistanceReadout`` — and lifting it brings the year back.
-//
-//  The months are the hiker's calendar's, as many as the two years have —
-//  see ``LibraryTotals`` — and each is named from its own span, so a Hebrew
-//  leap year's seventh month reads Adar II and a common year's Adar.
-//
-//  A finger changes which month is read out and which is dimmed, and
-//  nothing else. So what the chart plots is made here, from the figures and
-//  the language alone (``TotalsMonthPlot``), and the month under the finger
-//  is kept a view below, where its every move re-runs the readout and the
-//  chart's marks and never the making of the plot (#1723).
+//  beside it, and the months under both. Each figure's dot is the color its
+//  bars are drawn in, so the figures are the chart's legend.
 //
 
 import Charts
@@ -36,18 +20,17 @@ struct TotalsDistanceCard: View {
     }
 }
 
-/// The card, with the month under the finger. Its own view so that a move
-/// of the finger re-runs this body, which only reads out, and not the one
-/// above that makes the plot.
+/// The card, with the month under the finger. Apart from the view that makes
+/// the plot, so that a move of the finger never makes it again: see
+/// ``TotalsMonthPlot``.
 private struct TotalsDistanceCardContents: View {
     private static let figureSpacing: CGFloat = 14
 
     let totals: LibraryTotals
     let plot: TotalsMonthPlot
 
-    /// The month under the finger, by its ``LibraryTotals/Month/chartKey``.
-    /// Kept here and not by the screen: every move of the finger writes it,
-    /// and nothing outside this card reads it.
+    /// A ``LibraryTotals/Month/chartKey``. Kept here and not by the screen,
+    /// because every move of the finger writes it.
     @State private var selection: String?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -69,9 +52,8 @@ private struct TotalsDistanceCardContents: View {
         .totalsCard()
     }
 
-    /// Side by side, each in its own half so that neither moves as the
-    /// other's digits change under a finger. One over the other at an
-    /// accessibility text size, where half a card is not room for a figure.
+    /// Side by side, each in its own half so that neither moves as the other's
+    /// digits change. One over the other at an accessibility text size.
     private var figures: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: TotalsMetrics.headingSpacing))
@@ -79,30 +61,21 @@ private struct TotalsDistanceCardContents: View {
     }
 }
 
-/// Which year a figure or a bar is.
-///
-/// This year is the point and wears the tint; last year is context and is
-/// gray. Neither is carried by color alone: each figure names its year, and
-/// every bar speaks its month, its year and its distance.
+/// Which year a figure or a bar is. Never told by color alone: each figure
+/// names its year, and every bar speaks its own.
 enum TotalsSeries {
     case lastYear
     case thisYear
 
-    /// How much of the text color last year's gray is.
+    /// How much of the text color last year's gray is: enough to stand 3:1 off
+    /// the card, the least WCAG 2.2 allows a bar that carries a comparison.
+    /// Measured on iOS 27.2, a bar stands 4.2:1 off its card on a light sheet
+    /// pulled up, 4.0:1 at half height, and 3.6:1 on a dark sheet pulled up.
     ///
-    /// Enough to stand 3:1 off the card, the least a bar that carries a
-    /// comparison may (WCAG 2.2, non-text contrast). Measured off the
-    /// screen on iOS 27.2, a bar against the card beside it: 4.2:1 on a
-    /// light sheet pulled up and 4.0:1 at half height, and 3.6:1 on a dark
-    /// sheet pulled up. At 0.28, the first value this had for both, a light
-    /// bar stood 1.7:1 off its card. Light takes more of the text color
-    /// than dark to get there: at half of it a light bar measured 3.06:1.
-    ///
-    /// A dark sheet at half height over a pale map is the one place it
-    /// does not reach: the glass is itself mid-gray there, a bar measures
-    /// 1.6:1 against its card, and so do this year's. No lighter gray can
-    /// stand 3:1 off a mid-gray card, and a darker one would be lost on
-    /// the same sheet pulled up.
+    /// A dark sheet at half height over a pale map is the one place it does not
+    /// reach. The glass is itself mid-gray there, a bar measures 1.6:1, and so
+    /// do this year's. A lighter gray cannot stand 3:1 off that card, and a
+    /// darker one would be lost with the sheet pulled up.
     static func lastYearOpacity(in scheme: ColorScheme) -> Double {
         scheme == .dark ? darkLastYearOpacity : lightLastYearOpacity
     }
@@ -110,10 +83,9 @@ enum TotalsSeries {
     private static let lightLastYearOpacity = 0.6
     private static let darkLastYearOpacity = 0.5
 
-    /// Last year's gray is the text color thinned, not a gray of its own.
-    /// The sheet is glass until it is pulled up, and over a pale map a dark
-    /// sheet's glass is itself mid-gray: bars in `Color.gray` could not be
-    /// told from the card they stood on.
+    /// Last year's gray is the text color thinned. Bars in `Color.gray` cannot
+    /// be told from the mid-gray card a dark sheet's glass makes over a pale
+    /// map.
     func color(in scheme: ColorScheme) -> Color {
         switch self {
         case .lastYear: .primary.opacity(Self.lastYearOpacity(in: scheme))
@@ -122,8 +94,6 @@ enum TotalsSeries {
     }
 }
 
-/// One year's figure over the chart: the distance, and under it the year
-/// beside a dot in the color of its bars.
 private struct TotalsYearFigure: View {
     private static let dotSize: CGFloat = 8
     private static let labelSpacing: CGFloat = 5
@@ -134,8 +104,7 @@ private struct TotalsYearFigure: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var figure: String {
-        // A dash for a month the year does not have, as every formatter in
-        // the app writes a figure there is none of.
+        // A month the year does not have.
         side.meters.map { TotalsFormat.distance($0) } ?? "—"
     }
 
@@ -166,24 +135,19 @@ private struct TotalsYearFigure: View {
     }
 }
 
-/// Distance by month, this year beside last — the one comparison the screen
-/// draws rather than states.
-///
-/// Its body runs for every month the finger passes over, so it draws what
-/// ``TotalsMonthPlot`` worked out and works nothing out itself: the
-/// selection only dims the other months.
+/// Distance by month, this year beside last. Its body runs for every month the
+/// finger passes over, so it works nothing out: the selection only dims the
+/// other months.
 private struct TotalsMonthChart: View {
-    /// A month's pair of bars fills this much of its column, and a month
-    /// drawn alone a little less, so a year without a last year is not a row
-    /// of slabs.
+    /// A month drawn alone fills less of its column than a pair, so a year
+    /// without a last year is not a row of slabs.
     private static let pairedWidth = 0.8
     private static let singleWidth = 0.56
     private static let cornerRadius: CGFloat = 3
     private static let height: CGFloat = 180
     /// Every month but the one under the finger.
     private static let unselectedOpacity = 0.3
-    /// The axis under a chart with nothing in it, in the chart's unit: an
-    /// axis from nothing to nothing draws no lines at all.
+    /// An axis from nothing to nothing would draw no lines at all.
     private static let emptyAxisTop = 10.0
     private static let axisLineCount = 4
 
@@ -241,8 +205,7 @@ private struct TotalsMonthChart: View {
 }
 
 private extension View {
-    /// Gives a chart with nothing to plot an axis up to `top`. A chart with
-    /// bars keeps the axis Swift Charts rounds for them.
+    /// A chart with bars keeps the axis Swift Charts rounds for them.
     @ViewBuilder
     func emptyChartAxis(_ top: Double?) -> some View {
         if let top {

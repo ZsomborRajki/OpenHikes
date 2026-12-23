@@ -2,15 +2,9 @@
 //  TotalsHighlightCard.swift
 //  OpenHikes
 //
-//  *Highlights*: this year so far against last year by this day, said in a
-//  sentence and drawn as two bars — see ``TotalsDistanceHighlight`` for
-//  what is compared and when there is nothing to say.
-//
-//  The card is Health's highlight: the sentence first, in the weight of a
-//  finding, then each year's figure over a bar as long as its share of the
-//  longer year. The bars are the colors the month chart draws the two years
-//  in, and each is named for its year beside its figure and not inside the
-//  bar, where the name would be small text on a tint.
+//  *Highlights*: this year so far against last year by this day, in a sentence
+//  and as two bars (``TotalsDistanceHighlight``). Each year is named beside its
+//  figure and not inside its bar, where the name would be small text on a tint.
 //
 
 import SwiftUI
@@ -19,8 +13,6 @@ struct TotalsHighlightCard: View {
     private static let barSpacing: CGFloat = 14
 
     let highlight: TotalsDistanceHighlight
-    /// The two years as the rest of the screen names them —
-    /// ``LibraryTotals/yearName``.
     let yearName: String
     let previousYearName: String
 
@@ -30,7 +22,7 @@ struct TotalsHighlightCard: View {
                 TotalsCardHeading(title: "Distance", systemImage: TotalsGlyph.distance)
                 sentence
                     .font(.headline)
-                    // The whole sentence, on as many lines as it takes.
+                    // On as many lines as it takes.
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("library-totals-highlight")
             }
@@ -50,9 +42,8 @@ struct TotalsHighlightCard: View {
         .totalsCard()
     }
 
-    /// Three sentences and not one with a word swapped in: "farther" and
-    /// "not as far" are not one word's two forms in most of the languages
-    /// the app speaks.
+    /// Three sentences and not one with a word swapped in: "farther" and "not
+    /// as far" are not two forms of one word in most of the app's languages.
     private var sentence: Text {
         switch highlight.standing {
         case .ahead: Text("So far this year, you’ve hiked farther than by this day last year.")
@@ -62,8 +53,6 @@ struct TotalsHighlightCard: View {
     }
 }
 
-/// One year of the highlight: its figure, its name, and a bar as long as
-/// its share of the longer year's.
 private struct TotalsHighlightBar: View {
     private static let height: CGFloat = 14
     private static let cornerRadius: CGFloat = 4
@@ -97,8 +86,8 @@ private struct TotalsHighlightBar: View {
             .frame(height: Self.height)
             .accessibilityHidden(true)
         }
-        // A year and its distance are one fact, not two stops, and the
-        // bar's length is the figure again.
+        // A year and its distance are one fact, not two stops, and the bar's
+        // length is the figure again.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityValue(figure)

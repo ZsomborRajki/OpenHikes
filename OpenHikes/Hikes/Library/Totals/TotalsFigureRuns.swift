@@ -2,22 +2,15 @@
 //  TotalsFigureRuns.swift
 //  OpenHikes
 //
-//  A formatted figure cut into its numbers and its units, so *Totals* can
-//  draw "614 km" the way Health and Fitness draw a figure: the number large,
-//  the unit small beside it.
+//  A formatted figure cut into its numbers and its units, so *Totals* can draw
+//  the number large and the unit small. Cut from the text the formatter wrote,
+//  so that no second spelling can drift from the rest of the app's.
 //
-//  Cut from the text the formatter wrote, and not formatted a second time
-//  with attributes: the figure drawn is then the very string the rest of the
-//  app writes for it, whichever formatter that was (a distance, a height
-//  through `HikeFormat`, a duration), and no second spelling can drift from
-//  the first.
-//
-//  The rule is the one a reader applies. A digit is the number. So is the
-//  one character between two digits that is not a letter, which is how
-//  every locale groups thousands and marks a decimal: "27 224", "9,3",
-//  "1.058". Everything else is the unit, the space ahead of it included:
-//  " km", "h ", "時間". A figure with no digit in it, the dash a formatter
-//  writes for a figure that is not a number, is all number.
+//  A digit is the number. So is the one character between two digits that is
+//  not a letter, which is how locales group thousands and mark a decimal: "27
+//  224", "9,3", "1.058". Everything else is the unit, the space ahead of it
+//  included. A figure with no digit in it, such as a formatter's dash, is all
+//  number.
 //
 
 import Foundation

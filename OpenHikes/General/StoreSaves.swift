@@ -2,16 +2,10 @@
 //  StoreSaves.swift
 //  OpenHikes
 //
-//  What wakes a task that keeps something true to the Hikes store, and which
-//  of its rows the store's history says were saved since the task last
-//  looked. Two tasks keep such a thing: the Hilliest list's figures
-//  (`HikeListMetrics+Observation.swift`, #1253) and the library's lines on the
-//  map (`LibraryLines.swift`). Each reads every line once, then only the lines
-//  whose rows may have been saved since, and this is the part of that they
-//  share. *Totals* and *History* ask the same of their hikes and walks, and
-//  read the whole library again when one was saved (`ShownLibrary.swift`,
-//  #1704). Find Photos' sheet takes the wakes alone: it has one hike to look
-//  at, for as long as a sheet is up (`PhotoDiscoveryController.swift`).
+//  What wakes a task that keeps something true to the Hikes store, and which of
+//  its rows the store's history says were saved since the task last looked.
+//  Such a task reads what it shows once, then again only when a row it was read
+//  from may have been saved since.
 //
 //  ## Waking
 //

@@ -2,32 +2,18 @@
 //  LibraryFootprint.swift
 //  OpenHikes
 //
-//  Where a stretch of ground lies, as the box around it: enough for *Totals*
-//  to tell a clocked hike that could have been over a followed walk's ground
-//  from one somewhere else that only shares its hours (`LibraryTotals`).
+//  Where a stretch of ground lies, as the box around it: enough for
+//  ``LibraryTotals`` to tell a clocked hike that could have been over a walk's
+//  ground from one that only shares its hours.
 //
-//  Each side is the ground of the hours weighed, not of the whole line. A
-//  walk's is the stretches of its trail it covered, along the line it was
-//  walked on (``init(of:along:)``): a walk over the first kilometre of a long
-//  trail did not go where the trail's far end lies. A clocked hike's is its
-//  line from its first stamped point to its last (``init(clockedPartOf:)``),
-//  the part its clock is the time of: a GPX whose untimed start lies on a
-//  trail and whose stamped part is a valley away was somewhere else in those
-//  hours.
+//  A box, because the sweep keeps one per hike and per walk. It answers "could
+//  be the same ground", never "is": two trails in one valley share one. What it
+//  rules out is a friend's file from another trail, imported for the same
+//  afternoon.
 //
-//  A box rather than the line, because the sweep keeps one per hike and per
-//  walk for the whole library and meets two only when their hours overlap.
-//  It answers "could be the same ground", never "is": two trails in one
-//  valley share a box, and a long recording that met the trail anywhere is
-//  near it. What it rules out is the case that matters, a friend's file from
-//  another trail imported for the same afternoon.
-//
-//  The longitudes are bounded in one pass, without sorting them, twice: as
-//  they are, from -180° to 180°, and from 0° to 360°, which is how a line
-//  across the antimeridian is narrow. The narrower of the two arcs is kept.
-//  Either holds every point, which is all ``meets(_:within:)`` asks; a line
-//  so long that both are wide meets nearly everything, which is the side a
-//  box may err on.
+//  The longitudes are bounded twice in one pass, from -180° to 180° and from 0°
+//  to 360°, in which a line across the antimeridian is narrow. The narrower of
+//  the two arcs is kept.
 //
 
 import Algorithms
@@ -51,8 +37,8 @@ nonisolated struct LibraryFootprint: Equatable, Sendable {
     }
 
     /// Where `route` lies from its first stamped point to its last, the part
-    /// its clock is the time of — see ``HikeRouteStatistics/duration(of:)``.
-    /// `nil` for a line with no stamp.
+    /// its clock is the time of. A GPX whose untimed start lies on a trail can
+    /// have its stamped part a valley away. `nil` for a line with no stamp.
     init?(clockedPartOf route: [RouteCoordinate]) {
         guard let first = route.firstIndex(where: { $0.timestamp != nil }),
               let last = route.lastIndex(where: { $0.timestamp != nil })
@@ -70,10 +56,10 @@ nonisolated struct LibraryFootprint: Equatable, Sendable {
         self = footprint
     }
 
-    /// Where `stretches`, in metres along `profile`, lie; `nil` when they
-    /// cover nothing of it. At a pause the point the line stops on and the
-    /// one it resumes on stand at the same distance, and both are on the
-    /// ground covered.
+    /// Where `stretches` lie, in metres along `profile`; `nil` when they cover
+    /// nothing of it. A walk over the first kilometre of a long trail did not
+    /// go where its far end lies. At a pause, the points on both sides of it
+    /// stand at one distance and both are counted.
     init?(of stretches: [ClosedRange<Double>], along profile: RouteProfile) {
         var bounds = Bounds()
         for stretch in stretches {
@@ -90,14 +76,13 @@ nonisolated struct LibraryFootprint: Equatable, Sendable {
         self = footprint
     }
 
-    /// Whether this box and `other` come within `margin` metres of each
-    /// other. The margin is what lets a line recorded a few metres beside a
-    /// trail drawn along a meridian, whose box has no width, still meet it.
+    /// Whether the two boxes come within `margin` metres of each other. The
+    /// margin lets a line recorded beside a trail drawn along a meridian, whose
+    /// box has no width, still meet it.
     ///
-    /// The same answer either way round: a degree of longitude is measured
-    /// where it is shortest, at the poleward edge of the band the two boxes
-    /// could meet in, which is the most generous reading of the margin for
-    /// both.
+    /// A degree of longitude is measured at the poleward edge of the band the
+    /// two could meet in, where it is shortest, so the answer is the same
+    /// either way round.
     func meets(_ other: Self, within margin: Double) -> Bool {
         let latitudePad = margin / RouteGeometry.metersPerDegreeLatitude
         // Where the two overlap in latitude, or the gap between them.
@@ -109,16 +94,15 @@ nonisolated struct LibraryFootprint: Equatable, Sendable {
         let longitudePad = cosine > 0 ? latitudePad / cosine : .infinity
         let span = lonSpan + 2 * longitudePad
         guard span < 360, other.lonSpan < 360 else { return true }
-        // Where the other box begins, measured east from this one's padded
-        // west edge: inside this arc, or far enough round to wrap onto it.
+        // Measured east from this box's padded west edge: inside this arc, or
+        // far enough round to wrap onto it.
         var offset = (other.westLon - (westLon - longitudePad)).truncatingRemainder(dividingBy: 360)
         if offset < 0 { offset += 360 }
         return offset <= span || offset + other.lonSpan >= 360
     }
 }
 
-/// The extremes of the points seen so far, both ways round the globe — see
-/// the file header.
+/// The extremes of the points seen so far, both ways round the globe.
 nonisolated private struct Bounds {
     private var south = Double.infinity
     private var north = -Double.infinity
@@ -129,8 +113,7 @@ nonisolated private struct Bounds {
     private var westFromZero = Double.infinity
     private var eastFromZero = -Double.infinity
 
-    /// A point with a latitude past a pole, or a coordinate that is not a
-    /// number, says nothing about where a line lies and is passed over.
+    /// Passes over a coordinate that is not a place.
     mutating func add(_ point: CLLocationCoordinate2D) {
         guard point.latitude.isFinite, abs(point.latitude) <= 90, point.longitude.isFinite else { return }
         south = min(south, point.latitude)

@@ -2,36 +2,13 @@
 //  LibraryHistoryList.swift
 //  OpenHikes
 //
-//  The library's list while *History* is on: the hiker's activities, newest
-//  first, under a header a month — see `LibraryHistory.swift` for what is
-//  listed and `ShownLibrary.swift` for when it is read.
+//  The library's list while *History* is on. A view of its own, so that the
+//  history landing, its failure and the hiker's calendar are read here and not
+//  by ``MapSheetHikes``, the costliest body in the app.
 //
-//  A view of its own, and not more of ``MapSheetHikes``, so that the history
-//  landing, its failure and the hiker's calendar are read here: the library's
-//  body is the costliest in the app, and it reads only whether the switch is
-//  on.
-//
-//  ## What a row opens
-//
-//  The screen the activity already has. A walk along a saved trail opens its
-//  summary, with the trail selected under it so *Show on Map* has a line to
-//  draw on, and a recording or a timed file opens the hike. Both are pushed
-//  over this list, so *Back* returns to it.
-//
-//  ## What is drawn
-//
-//  The rows the list can draw (``LibraryHistory/months(drawing:)``): a walk
-//  whose trail the library does not hold yet is drawn from its own figures,
-//  and opens its summary, which says what it can of a walk with no line. A
-//  row whose hike has gone since the read is left out, and if that leaves
-//  nothing, the list says what an empty history says, never a month with no
-//  rows under it.
-//
-//  ## What is not here
-//
-//  No order to pick and none to drag, since a history is by date, and no
-//  swipe: deleting a row here would delete a hike from a list that does not
-//  look like the library.
+//  No order to pick and none to drag, since a history is by date. And no swipe:
+//  deleting a row would delete a hike from a list that does not look like the
+//  library.
 //
 
 import OpenHikesData
@@ -39,20 +16,16 @@ import SwiftData
 import SwiftUI
 
 struct LibraryHistoryList<Pinned: View>: View {
-    /// Above whatever stands in the rows' place: the wait, a failed read or
-    /// a library nothing counts in yet.
+    /// Above whatever stands in the rows' place.
     private static var noticeTopPadding: CGFloat { 8 }
 
     let shown: ShownLibrary<LibraryHistory>
-    /// The library as the list above read it, for each row's hike as it is
-    /// now: its name, its colour and its line.
+    /// Each row's hike as it is now: its name, its color and its line.
     let hikes: [Hike]
     let onOpenHike: (Hike) -> Void
-    /// A walk's row tapped, with the trail it was along, or `nil` for a
-    /// walk whose trail the library does not hold.
+    /// The trail is `nil` for a walk whose trail the library does not hold.
     let onOpenWalk: (HikeWalk, Hike?) -> Void
-    /// What stands above the months: the hike under way, as the library's
-    /// own list and the community's pin it.
+    /// What stands above the months: the hike under way.
     let pinned: Pinned
 
     @Environment(\.modelContext) private var modelContext
@@ -94,16 +67,13 @@ struct LibraryHistoryList<Pinned: View>: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel(clearance: MapSidePanelLayout.listClearance)
         .task(id: request) {
             await shown.follow(in: modelContext.container, calendar: request.calendar, reading: LibraryHistory.read)
         }
     }
 
-    /// A month a section, of the rows the list can draw, or what an empty
-    /// history says when there are none. Each row's hike is looked up once
-    /// a pass.
+    /// Each row's hike is looked up once a pass.
     @ViewBuilder
     private func months(of history: LibraryHistory) -> some View {
         let byID = [UUID: Hike](hikes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -137,8 +107,7 @@ struct LibraryHistoryList<Pinned: View>: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        // Clear rows, as the library's other two lists have them: on
-        // ``MapSidePanel``, which is no presentation, a plain list's rows
+        // On ``MapSidePanel``, which is no presentation, a plain list's rows
         // are otherwise white cards beside the map.
         .listRowBackground(Color.clear)
     }
@@ -150,9 +119,8 @@ struct LibraryHistoryList<Pinned: View>: View {
             .listRowSeparator(.hidden)
     }
 
-    /// Opens what the row is: the hike, or the walk's summary. The walk is
-    /// fetched here, where the context is, and a walk deleted since the read
-    /// opens nothing.
+    /// Fetched here, where the context is. A walk deleted since the read opens
+    /// nothing.
     private func open(_ entry: LibraryHistory.Entry, of hike: Hike?) {
         guard let walkID = entry.walk?.id else {
             if let hike { onOpenHike(hike) }
@@ -164,8 +132,7 @@ struct LibraryHistoryList<Pinned: View>: View {
     }
 }
 
-/// A library in which nothing counts as walked yet, in *Totals*' own words
-/// for it.
+/// A library in which nothing counts as walked yet.
 private struct LibraryHistoryEmpty: View {
     var body: some View {
         VStack(spacing: 8) {

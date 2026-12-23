@@ -4,9 +4,8 @@ import Foundation
 import OpenHikesData
 
 nonisolated extension HikeListSort {
-    /// What the menu says, phrased as the answer rather than the field: a
-    /// hiker picking an order is asking "show me the long ones", not naming a
-    /// column.
+    /// Phrased as the answer to "show me the long ones", not as a column's
+    /// name.
     var title: String {
         switch self {
         case .newest: String(localized: "Newest First")

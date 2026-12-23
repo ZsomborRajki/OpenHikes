@@ -2,27 +2,17 @@
 //  HikeListMetrics.swift
 //  OpenHikes
 //
-//  Working out the figures a library can be sorted by, once, off the screen.
+//  The climb and descent a library is sorted by, measured once per line, off
+//  the main actor, and cached beside each hike with a fingerprint of the line
+//  they are of. A body must never measure: that walks every point of a route.
 //
-//  Climb and descent are not stored on a hike. ``HikeRouteStatistics`` derives
-//  them by walking every point of a route, which is work for no SwiftUI body —
-//  and sorting a library by climb would do it there, for every hike, on every
-//  redraw.
+//  They are published through the main context, where the sidecar's other
+//  writers live. A second writing context cannot see a first tile claim still
+//  pending there, and would insert a second sidecar whose empty claims hide the
+//  real ones.
 //
-//  So the first time a hiker asks for an elevation order, this reads and
-//  measures routes in its own context, off the main actor. It publishes the
-//  resulting figures through the main context, where the sidecar's other
-//  writers live.
-//  A second writing context cannot see a first tile claim still pending there,
-//  and would insert a second sidecar whose empty claims hide the real ones.
-//  A route fingerprint kept beside the figures includes heights and pauses,
-//  so an edit arriving from another device cannot keep its old local relief.
-//  Afterwards the sort reads two `Double`s. Noticing a new line belongs to
-//  the list's task, never its body: see `HikeListMetrics+Observation.swift`.
-//
-//  It runs against a background context rather than the main one for the reason
-//  every other sweep here does: it may touch every hike in the library, and a
-//  library is as long as a hiker's walking life.
+//  Noticing a new line is the list's task's:
+//  `HikeListMetrics+Observation.swift`.
 //
 
 import Foundation
@@ -41,21 +31,18 @@ nonisolated enum HikeListMetrics {
         let revision: String
     }
 
-    /// What measuring listed lines found: the figures to publish, and the
-    /// hikes whose fetch failed. A fetch that failed says nothing about the
-    /// line, so the list's task keeps that hike due: see
-    /// `HikeListMetrics+Observation.swift`.
+    /// What measuring listed lines found. A fetch that failed says nothing
+    /// about the line, so the list's task keeps that hike due.
     struct ElevationMeasurements: Sendable {
         /// One for each hike whose cached figures are not its line's.
         var figures: [ElevationMeasurement] = []
-        /// The hikes a fetch failed for: of the row, or of the figures cached
-        /// beside it when the line needed them.
+        /// The hikes a fetch failed for: the row's, or its cached figures' when
+        /// the line needed them.
         var failed: Set<UUID> = []
 
-        /// Keeps what `measuring` found of `hikeID`'s line: figures to
-        /// publish, nothing to publish (the row gone, or its figures already
-        /// its line's), or a fetch that threw. Apart from the fetches so that
-        /// a suite can fail one, which a real store does not do on demand.
+        /// `measuring` answers `nil` when there is nothing to publish. Apart
+        /// from the fetches so that a suite can fail one, which a real store
+        /// does not do on demand.
         mutating func record(_ hikeID: UUID, measuring: () throws -> ElevationMeasurement?) {
             do {
                 if let measurement = try measuring() { figures.append(measurement) }
@@ -68,10 +55,8 @@ nonisolated enum HikeListMetrics {
         }
     }
 
-    /// Reads and walks routes away from the UI, without creating or writing
-    /// any sidecar. Only the figures travel back, and the hikes a fetch
-    /// failed for: publication must not read a route on the main actor. A
-    /// cancelled measurement leaves the rest out.
+    /// Reads and measures routes without writing any sidecar. A cancelled
+    /// measurement leaves the rest out.
     @concurrent
     static func measureElevation(
         for hikeIDs: [UUID],
@@ -92,13 +77,10 @@ nonisolated enum HikeListMetrics {
         return measured
     }
 
-    /// What `route`, the line of `hikeID`, measures, against the figures
-    /// `cached` fetches beside it: `nil` when those are already its own. A
-    /// line with usable heights is measured even when that fetch fails, since
-    /// publication compares the figures with its own copy; only a line without
-    /// them throws the failure, because only the cached figures say whether
-    /// old ones must be cleared. Apart from the fetch so that a suite can fail
-    /// it.
+    /// What `route` measures, or `nil` when the figures `cached` fetches are
+    /// already its own. A line with usable heights is measured even when that
+    /// fetch fails. Only a line without them throws the failure, because only
+    /// the cached figures say whether old ones must be cleared.
     static func measurement(
         for hikeID: UUID,
         route: [RouteCoordinate],
@@ -112,9 +94,8 @@ nonisolated enum HikeListMetrics {
         }
         let totals = elevationTotals(of: route)
         if !totals.hasChange {
-            // A missing height is not a flat route. An existing obsolete
-            // figure must still be cleared; an unmeasured route needs no new
-            // sidecar.
+            // A missing height is not a flat route. An obsolete figure must
+            // still be cleared; an unmeasured route needs no new sidecar.
             let cachedState = try fetched.get()
             guard cachedState?.climbMeters != nil || cachedState?.descentMeters != nil else { return nil }
         }
@@ -126,8 +107,9 @@ nonisolated enum HikeListMetrics {
         )
     }
 
-    /// Stable across launches, unlike Swift's randomized `Hasher`. The
-    /// presence tag distinguishes a missing height from a measured zero.
+    /// Stable across launches, unlike Swift's randomized `Hasher`. Heights and
+    /// pauses are in it, because both change the climb, and a missing height is
+    /// not a measured zero.
     private static func elevationRevision(of route: [RouteCoordinate]) -> String {
         var hasher = StableHasher()
         for point in route {
@@ -144,18 +126,12 @@ nonisolated enum HikeListMetrics {
         return String(hasher.value, radix: 16)
     }
 
-    /// The one publication boundary, on the same context as pending tile
-    /// claims and the rest of the UI's local state. Answers whether anything
-    /// was written, so a caller knows whether a redraw is worth asking for.
+    /// Writes the figures beside their hikes, and answers whether any changed.
     ///
-    /// It reads no route. Comparing each measured line with this context's
-    /// copy would decode the library on the main actor, and a decoded route
-    /// stays resident in this context afterwards. An edit that lands while
-    /// the routes are being measured can publish figures for the line before
-    /// it, but they carry that line's revision, so the next validation
-    /// measures again. The list's task asks what was written or saved while
-    /// it measured before it publishes, and drops those figures: see
-    /// `HikeListMetrics+Observation.swift`.
+    /// It reads no route: comparing each line with this context's copy would
+    /// decode the library on the main actor, and keep it there. Figures of a
+    /// line already replaced carry that line's fingerprint, so the next
+    /// validation measures again.
     @MainActor
     @discardableResult static func cacheElevation(
         _ measurements: [ElevationMeasurement],
@@ -230,22 +206,9 @@ nonisolated enum HikeListMetrics {
         return try context.fetch(descriptor).first
     }
 
-    /// Climb and descent over a whole route, measured the way the rest of the
-    /// app measures them.
-    ///
-    /// ``ElevationAccumulator`` rather than a fold of its own, and the
-    /// difference is not cosmetic. It counts a climb in *runs*, behind a three
-    /// metre reversal deadband, because summing `max(delta, 0)` integrates
-    /// sensor noise in one direction forever: a raw GPX wandering a metre or
-    /// two either side of level piles up hundreds of metres of climb it never
-    /// had, and the longer the route the more wrong the figure. A library
-    /// sorted on that would put a flat, noisy track above a mountain day, and
-    /// the cached number would disagree with the one the hike's own detail
-    /// screen draws — which is the whole reason that deadband lives in the
-    /// accumulator and not at a call site. Non-finite heights are skipped
-    /// there too, so one `nan` cannot poison a total, and a pause ends the
-    /// run — the hiker may have been carried a thousand metres up between the
-    /// two points either side of it, and that is not a climb.
+    /// ``ElevationAccumulator``, and never a sum of `max(delta, 0)`, which adds
+    /// up sensor noise forever and would sort a flat, noisy track above a
+    /// mountain day. The figure is then the one the hike's own screen draws.
     private static func elevationTotals(of route: [RouteCoordinate]) -> ElevationAccumulator {
         var accumulator = ElevationAccumulator()
         for coordinate in route { accumulator.record(coordinate) }

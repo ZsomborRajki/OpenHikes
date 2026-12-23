@@ -2,19 +2,12 @@
 //  TotalsRowCards.swift
 //  OpenHikes
 //
-//  The two cards of *Totals* that are rows: everything walked in all, and
-//  the records.
-//
-//  *All Time* is the year's five measurements again without a chart or a
-//  year to stand beside, so it is five rows, each led by the glyph its tile
-//  wears. A record is a hike, and its row opens it, the way a row of the
-//  library does: a badge, the record and the hike it belongs to, the figure
-//  and a chevron.
+//  The two cards of *Totals* that are rows: everything walked in all, and the
+//  records.
 //
 
 import SwiftUI
 
-/// Every measurement of everything walked, a row each.
 struct TotalsAllTimeCard: View {
     let figures: LibraryTotals.Figures
 
@@ -41,8 +34,6 @@ struct TotalsAllTimeCard: View {
     }
 }
 
-/// A measurement's glyph and name, with its figure at the trailing edge, or
-/// under the name at an accessibility text size.
 private struct TotalsFigureRow: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -77,12 +68,9 @@ private struct TotalsFigureRow: View {
     }
 }
 
-/// The longest, the highest and the steepest hike, each a row that opens
-/// it. A record nothing holds has no row — see ``LibraryTotals`` for what
-/// can hold one.
+/// Each record is a row that opens its hike. One nothing holds has no row.
 struct TotalsRecordsCard: View {
     let totals: LibraryTotals
-    /// Opens the record's hike.
     let onOpenHike: (UUID) -> Void
 
     var body: some View {
@@ -99,8 +87,7 @@ struct TotalsRecordsCard: View {
         }
     }
 
-    /// `label` is a key, so the String Catalog lists it. A key cannot be
-    /// lowercased into the identifier, so that is passed beside it.
+    /// `label` is a key, as `title` is in ``TotalsAllTimeCard``.
     @ViewBuilder
     private func record(
         _ label: LocalizedStringKey,
@@ -124,8 +111,6 @@ struct TotalsRecordsCard: View {
     }
 }
 
-/// One record: a badge, what the record is over the hike that holds it, the
-/// figure, and the chevron of a row that goes somewhere.
 private struct TotalsRecordRow: View {
     private static let badgeSize: CGFloat = 28
     private static let badgeOpacity = 0.16
@@ -182,11 +167,8 @@ private struct TotalsRecordRow: View {
 }
 
 private extension View {
-    /// A row's glyph, in the column every row's glyph stands in.
-    ///
-    /// The column is as wide at every text size, so the glyph stops growing
-    /// where it would outgrow it: it is decoration, and the words beside it
-    /// are what the reader asked to be bigger.
+    /// A row's glyph, in a column as wide at every text size. So the glyph
+    /// stops growing where it would outgrow it: it is decoration.
     func totalsRowGlyph(largest: DynamicTypeSize = .xxxLarge) -> some View {
         dynamicTypeSize(...largest)
             .frame(width: TotalsMetrics.glyphWidth)

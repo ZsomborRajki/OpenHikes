@@ -2,21 +2,16 @@
 //  TotalsTiles.swift
 //  OpenHikes
 //
-//  The year's other four figures, a tile each under the distance: the climb,
-//  the time on the move, the activities and the trails they were on. Each
-//  says what last year's was under it, where there was a last year.
-//
-//  Two to a row, as Fitness lays out its summary, and one to a row at an
-//  accessibility text size, where half the screen is not room for a figure.
+//  The year's other four figures, a tile each, with last year's under it. Two
+//  to a row, and one to a row at an accessibility text size, where half the
+//  screen is not room for a figure.
 //
 
 import SwiftUI
 
-/// The glyph each of the screen's measurements is drawn beside, in one
-/// place so a measurement wears the same one in a tile and in a row.
-///
-/// Every name is in SF Symbols at the app's floor (*Deployment floor* in
-/// the repository instructions): the compiler does not check one.
+/// One place, so a measurement wears the same glyph in a tile and in a row.
+/// Every name is in SF Symbols at the app's floor, which the compiler does not
+/// check.
 nonisolated enum TotalsGlyph {
     static let distance = "point.topleft.down.to.point.bottomright.curvepath"
     static let climb = "arrow.up.right"
@@ -35,8 +30,8 @@ struct TotalsYearTiles: View {
 
     var body: some View {
         let year = totals.thisYear
-        // `nil` in a hiker's first year: a tile then has nothing under its
-        // figure, rather than a year of zeroes.
+        // `nil` in a hiker's first year: nothing under the figure, rather than
+        // a year of zeroes.
         let last = totals.hasLastYear ? totals.lastYear : nil
         let lastYear = totals.previousYearName
         let climb = TotalsTile(
@@ -93,7 +88,6 @@ struct TotalsYearTiles: View {
     }
 }
 
-/// One measurement of the year: its name, its figure, and last year's.
 private struct TotalsTile: View {
     /// What a test finds the tile by: a key cannot be read back for one.
     let id: String
@@ -121,8 +115,7 @@ private struct TotalsTile: View {
         // As tall as the tile beside it, whichever holds more.
         .frame(maxHeight: .infinity, alignment: .top)
         .totalsCard()
-        // One fact, spoken from the name and not from the small capitals
-        // drawn, which VoiceOver would spell out.
+        // VoiceOver would spell the small capitals out.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(spokenValue)

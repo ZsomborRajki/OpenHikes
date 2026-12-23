@@ -3,18 +3,12 @@
 //  OpenHikes
 //
 //  A link's record in the public database: saved by the hiker who shares it,
-//  read by openhikes.app's Worker through CloudKit Web Services, and deleted
-//  by *Stop Sharing Link*.
+//  and read by openhikes.app's Worker. ``CommunitySchema/linkType`` has its
+//  grants and why no field is indexed.
 //
-//  The record type and its one field are ``CommunitySchema/linkType``, beside
-//  the other public types. The short of its grants and indexes: anybody may
-//  read one they can name, its creator may delete it, and no field has an
-//  index, so nothing lists links.
-//
-//  The container is built inside each call, for the reason
-//  ``CloudKitCommunityTransport`` builds its own: the first
-//  `CKContainer(identifier:)` in a process shakes hands with CloudKit's
-//  daemon synchronously.
+//  The container is built inside each call: the first
+//  `CKContainer(identifier:)` in a process shakes hands with CloudKit's daemon
+//  synchronously.
 //
 
 import CloudKit
@@ -26,10 +20,9 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
 
     let containerIdentifier: String
 
-    /// How long a save may take before it is given up, so a save that was
-    /// sent is either answered or abandoned within this, and the window
-    /// ``HikeLinkSharing/settleSeconds`` waits for is a bound rather than a
-    /// guess. CloudKit's own default lets an operation run for days.
+    /// What makes ``HikeLinkSharing/settleSeconds`` a bound rather than a
+    /// guess: a save that was sent is answered or abandoned within this.
+    /// CloudKit's own default lets an operation run for days.
     static let publishTimeout: TimeInterval = 60
 
     init(containerIdentifier: String = CloudSyncCoordinator.containerIdentifier) {
@@ -47,10 +40,9 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
         if let failure = Self.failure(for: status) { throw failure }
     }
 
-    /// What `status` keeps a link from being saved for, or `nil` for an
-    /// account that may save one. Only no account, or one the device
-    /// restricts, is the hiker's to sign in to: an account iCloud cannot
-    /// answer for this moment is not a signed-out one.
+    /// `nil` for an account that may save a link. Only no account, or a
+    /// restricted one, is the hiker's to sign in to: one iCloud cannot answer
+    /// for this moment is not a signed-out one.
     static func failure(for status: CKAccountStatus) -> HikeLinkFailure? {
         switch status {
         case .available: nil
@@ -68,8 +60,7 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
                 recordType: CommunitySchema.linkType,
                 recordID: CKRecord.ID(recordName: linkID)
             )
-            // A string field, as the reader asks for it. The document is
-            // UTF-8 JSON by construction.
+            // A string field, as the reader asks for it.
             guard let text = String(bytes: document, encoding: .utf8) else { throw HikeLinkFailure.unavailable }
             record[CommunitySchema.Link.document] = text
             let configuration = CKOperation.Configuration()
@@ -80,10 +71,9 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
         } catch let failure as HikeLinkFailure {
             throw failure
         } catch {
-            // The name is taken, and only this app takes names from this
-            // space: an earlier save of the same link landed and its answer
-            // did not. Assumed from the error a re-save without a change tag
-            // gets, and not yet observed against a container.
+            // An earlier save of the same link landed and its answer did not.
+            // Assumed from the error a re-save without a change tag gets, and
+            // not yet observed against a container.
             if Self.isAlreadySaved(error, linkID: linkID) { return }
             throw Self.failure(from: error, while: "publishing a link")
         }
@@ -94,7 +84,6 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
         let database = CKContainer(identifier: containerIdentifier).publicCloudDatabase
         let recordID = CKRecord.ID(recordName: linkID)
         do {
-            // The name and nothing else: whether it is there is the question.
             let results = try await database.records(for: [recordID], desiredKeys: [])
             switch results[recordID] {
             case .success: return true
