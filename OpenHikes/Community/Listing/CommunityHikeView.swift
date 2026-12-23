@@ -606,7 +606,6 @@ private extension CommunityHikeView {
             publishPhotoPins(detail)
             // Everything below is started and not awaited, so that no request
             // holds back the route, the numbers and the author's own pictures.
-            // A retry asks all of it again.
             analyze(detail.route)
             loadContributions()
             loadCommonsPhotos(along: detail.route)
@@ -636,8 +635,9 @@ private extension CommunityHikeView {
     /// next opened: see ``HikeElevationFill``.
     func loadHeights(along route: [RouteCoordinate]) {
         guard listing.isCurated else { return }
-        // A retry's request replaces the first one's, whose answer is about a
-        // detail no longer on screen.
+        // Only two loads at once leave one to cancel, when *Try Again* was
+        // tapped twice before it went: ``CommunityPreviewSession/reload(_:)``
+        // does not refuse the second.
         session.heightsTask?.cancel()
         session.heightsTask = Task {
             // The detail on screen *now*: contributions and Commons photographs

@@ -281,8 +281,7 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         // Zoomed out past the ceiling, where the policy refuses to ask
-        // anything — see ``CommunityQueryPolicy/maximumRadiusMeters``, which
-        // is OpenStreetMap's 40 km rather than CloudKit's old 150.
+        // anything: see ``CommunityQueryPolicy/maximumRadiusMeters``.
         browser.regionDidSettle(communityRegion(spanMeters: 600_000))
         await settleRequests(of: browser)
         browser.search(matching: "")

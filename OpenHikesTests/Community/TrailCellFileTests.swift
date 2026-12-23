@@ -6,12 +6,12 @@
 //  a file written yesterday still reads, and that bytes which are not a square
 //  are refused rather than drawn.
 //
-//  The format has two writers of record — this app's encoder, compiled into
-//  the tool behind `Scripts/trail-cells.sh` — and every installed build is a
-//  reader of whatever is in the public database. So the case that matters
-//  most here is the one with bytes spelled out: a file the tool wrote from a
-//  three-node extract, which has to go on decoding to the same route however
-//  the encoder beside it is tidied.
+//  The format is written by this app's encoder, compiled into the tool behind
+//  `Scripts/trail-cells.sh`, and every installed build reads what that wrote:
+//  off the tile server, or, in builds v1.5-1 to v1.7-1, out of the public
+//  database. So the case that matters most here is the one with bytes spelled
+//  out: a file the tool wrote from a three-node extract, which has to go on
+//  decoding to the same route however the encoder beside it is tidied.
 //
 
 import Foundation

@@ -2,12 +2,13 @@
 //  CommonsPhoto.swift
 //  OpenHikes
 //
-//  A photograph from Wikimedia Commons, standing on a curated route, which has
-//  none of its own: zero `image` tags on 106 hiking relations.
-//  ``CommonsPhotoQuery`` is what is asked and ``CommonsTrailPhotos`` which of
-//  the answers are kept.
+//  A photograph from Wikimedia Commons: along a curated route, which has none
+//  of its own (zero `image` tags on 106 hiking relations), along a hike in the
+//  library that has none, or in an area the *Community* tab or the trail maker
+//  searched. ``CommonsPhotoQuery`` is what is asked, and ``CommonsTrailPhotos``
+//  and ``CommonsAreaPhotos`` which of the answers are kept.
 //
-//  It goes after everything people published on this app, in one gallery
+//  On a curated route it goes after everything people published, in one gallery
 //  numbered as ``CommunityHikeDetail/galleryPhotos`` numbers the rest, so that
 //  a pin, a tile and a page agree about which picture is which.
 //
@@ -16,12 +17,13 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// One Wikimedia Commons photograph, downloaded and placed on a curated route.
+/// One Wikimedia Commons photograph, downloaded.
 nonisolated struct CommonsPhoto: Hashable, Sendable {
-    /// Where the camera stood, snapped onto the route, and when the picture was
-    /// taken.
+    /// Where the camera stood, snapped onto the route when one was asked about,
+    /// and when the picture was taken.
     var pin: CommunityPhotoPin
-    /// The downloaded copy, in the directory the preview owns and deletes.
+    /// The downloaded copy, in a directory whoever asked for it owns and
+    /// deletes.
     var fileURL: URL
     var credit: CommonsPhotoCredit
     /// Where the copy at ``fileURL`` was downloaded from, so that one deleted

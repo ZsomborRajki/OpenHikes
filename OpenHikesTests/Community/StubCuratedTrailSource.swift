@@ -47,13 +47,13 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         /// supposed to have already spent the limit on.
         var completionSizes: [Int] = []
 
-        /// Whether this source was asked nothing at all — the assertion every
-        /// published-only path in this file ends on.
         /// The areas a refused search fell back to this device's own routes
         /// about. Not part of ``isQuiet``: reading what is already here is not
         /// reaching Overpass, which is what that flag is about.
         var cacheReads: [CommunitySearchArea] = []
 
+        /// Whether this source was asked nothing but its own cache, which a
+        /// published-only path has to leave true.
         var isQuiet: Bool {
             areaRequests.isEmpty && titleQueries.isEmpty && trailRequests.isEmpty
                 && completionSizes.isEmpty

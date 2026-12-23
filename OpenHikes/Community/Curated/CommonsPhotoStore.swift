@@ -30,7 +30,7 @@
 //
 //  ## What is not kept, and why
 //
-//  **The thumbnails.** They are where the bytes are, about 65 KB each against
+//  **The thumbnails.** They are where the bytes are, about 220 KB each against
 //  a few hundred bytes for a page here, and keeping them would make this a
 //  photo library of other people's pictures inside the app. They are
 //  downloaded again, from the URL kept here, every time one is shown. A file

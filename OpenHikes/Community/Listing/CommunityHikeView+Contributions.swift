@@ -44,7 +44,8 @@ extension CommunityHikeView {
                 return
             }
             guard !Task.isCancelled, !contributions.isEmpty else { return }
-            // The detail on screen *now*: a retry replaces `phase`.
+            // The detail on screen *now*: a curated route's Commons photographs
+            // and heights may have landed on it.
             guard case .loaded(var detail) = session.phase else { return }
             detail.contributions = contributions
             withAnimation { session.phase = .loaded(detail) }
