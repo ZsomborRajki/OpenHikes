@@ -20,8 +20,9 @@ import SwiftData
 final class RowsSavedHere {
     private let saves: StoreSaves
     private var rows: Set<PersistentIdentifier> = []
-    /// Removed by the `isolated deinit` below, on the main actor.
-    private var observer: (any NSObjectProtocol)?
+    // periphery:ignore - held and never read: releasing it is what ends the
+    // observation.
+    private var observation: NotificationObservation?
 
     /// - Parameters:
     ///   - models: The models whose rows are kept. A save of no row of
@@ -30,20 +31,12 @@ final class RowsSavedHere {
     init(by mainContext: ModelContext, of models: [any PersistentModel.Type], waking saves: StoreSaves) {
         self.saves = saves
         let entities = Set(models.map { Schema.entityName(for: $0) })
-        observer = NotificationCenter.default.addObserver(
-            forName: ModelContext.didSave,
-            object: mainContext,
-            queue: nil
-        ) { [weak self] note in
+        observation = NotificationObservation(ModelContext.didSave, from: mainContext) { [weak self] note in
             let saved = Self.rows(of: entities, savedIn: note)
             guard !saved.isEmpty else { return }
             let owner = self
             onMainActor { owner?.didSave(saved) }
         }
-    }
-
-    isolated deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
     /// Hands over the rows saved since the last call.

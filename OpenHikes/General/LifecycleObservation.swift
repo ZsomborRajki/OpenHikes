@@ -17,12 +17,11 @@
 //  `UIApplication.DidBecomeActiveMessage` observer is main-actor isolated, and
 //  the `NotificationCenter.ObservationToken` it returns ends the observation
 //  when it goes out of scope. Neither exists below 26, so there they are built
-//  on the block-based observer: registered with no queue, so it runs on the
-//  posting thread — UIKit posts these on the main thread, where
-//  ``onMainActor(_:)`` runs synchronously — and removed in this type's
-//  `deinit`, because a block-based observer is otherwise retained by the
-//  centre until somebody removes it. `LifecycleObservationTests` holds both
-//  forms to the same contract on the current simulator.
+//  on ``NotificationObservation``, which runs on the posting thread — UIKit
+//  posts these on the main thread, where ``onMainActor(_:)`` runs
+//  synchronously — and ends when it is released too.
+//  `LifecycleObservationTests` holds both forms to the same contract on the
+//  current simulator.
 //
 //  Registered with no subject either way, so an untyped post carrying no
 //  object reaches it. That is how every suite driving a lifecycle gate posts,
@@ -41,53 +40,41 @@ final class LifecycleObservation {
     }
 
     // periphery:ignore - held and never read: releasing it is what ends the
-    // observation, as the deinit says.
-    /// The typed message's token, which ends the observation itself.
-    private let typedToken: Any?
-    /// The block-based observer's token, which ``center`` keeps until it is
-    /// removed.
-    private let earlierToken: (any NSObjectProtocol)?
-    private let center: NotificationCenter
+    // observation.
+    /// The typed message's token, or the ``NotificationObservation`` below
+    /// iOS 26. Either ends its observation by being released.
+    private let token: Any
 
     /// Observes `moment` on `center` with the typed message where there is
     /// one, and the block-based observer below iOS 26.
-    convenience init(
+    init(
         _ moment: Moment,
         on center: NotificationCenter,
         perform: @escaping @MainActor @Sendable () -> Void
     ) {
         if #available(iOS 26.0, *) {
-            self.init(
-                typedToken: Self.typedToken(for: moment, on: center, perform: perform),
-                earlierToken: nil,
-                center: center
-            )
+            token = Self.typedToken(for: moment, on: center, perform: perform)
         } else {
-            self.init(earlier: moment, on: center, perform: perform)
+            token = Self.earlierToken(for: moment, on: center, perform: perform)
         }
     }
 
     /// The block-based form on any release: what the app observes with below
     /// iOS 26, and what a suite holds to the same contract above it.
-    convenience init(
+    init(
         earlier moment: Moment,
         on center: NotificationCenter,
         perform: @escaping @MainActor @Sendable () -> Void
     ) {
-        let token = center.addObserver(forName: moment.name, object: nil, queue: nil) { _ in
-            onMainActor(perform)
-        }
-        self.init(typedToken: nil, earlierToken: token, center: center)
+        token = Self.earlierToken(for: moment, on: center, perform: perform)
     }
 
-    private init(
-        typedToken: Any?,
-        earlierToken: (any NSObjectProtocol)?,
-        center: NotificationCenter
-    ) {
-        self.typedToken = typedToken
-        self.earlierToken = earlierToken
-        self.center = center
+    private static func earlierToken(
+        for moment: Moment,
+        on center: NotificationCenter,
+        perform: @escaping @MainActor @Sendable () -> Void
+    ) -> NotificationObservation {
+        NotificationObservation(moment.name, on: center) { _ in onMainActor(perform) }
     }
 
     @available(iOS 26.0, *)
@@ -103,15 +90,6 @@ final class LifecycleObservation {
             center.addObserver(for: UIApplication.DidEnterBackgroundMessage.self) { _ in perform() }
         case .willEnterForeground:
             center.addObserver(for: UIApplication.WillEnterForegroundMessage.self) { _ in perform() }
-        }
-    }
-
-    /// A typed token deregisters by being released along with this. The
-    /// block-based one has to be removed, which is why this is isolated:
-    /// SE-0371 hops it back to the main actor that owns the token.
-    isolated deinit {
-        if let earlierToken {
-            center.removeObserver(earlierToken)
         }
     }
 }

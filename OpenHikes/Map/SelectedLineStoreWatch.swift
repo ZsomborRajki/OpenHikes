@@ -64,8 +64,7 @@ final class SelectedLineStoreWatch {
     private let making: StoreHistoryCheck.Making
     private let lineMayHaveChanged: () -> Void
     private let filter = StoreFilter()
-    /// Removed by the `isolated deinit` below, which hops back to the main actor.
-    private var observer: (any NSObjectProtocol)?
+    private var observation: NotificationObservation?
     private var followed: Followed?
     /// Identifies the current follow, so a check in flight for the one before is
     /// dropped when it lands.
@@ -96,10 +95,6 @@ final class SelectedLineStoreWatch {
     ) {
         self.making = making
         self.lineMayHaveChanged = lineMayHaveChanged
-    }
-
-    isolated deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
     /// Follows `hike`, whose readers hold a line from a read that began at
@@ -140,13 +135,9 @@ final class SelectedLineStoreWatch {
     }
 
     private func observeIfNeeded() {
-        guard observer == nil else { return }
+        guard observation == nil else { return }
         let admitted = filter
-        observer = NotificationCenter.default.addObserver(
-            forName: .NSPersistentStoreRemoteChange,
-            object: nil,
-            queue: nil
-        ) { [weak self] notification in
+        observation = NotificationObservation(.NSPersistentStoreRemoteChange) { [weak self] notification in
             // Any thread may post it, and `onMainActor` copes either way.
             guard let storeID = StoreHistoryCheck.storeID(of: notification) else { return }
             guard admitted.admits(storeID) else {

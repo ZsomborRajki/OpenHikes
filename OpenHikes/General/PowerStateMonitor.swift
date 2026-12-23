@@ -78,12 +78,7 @@ final class PowerStateMonitor {
     /// device, and a Low Power Mode transition without Settings — neither of
     /// which a simulator can produce on demand.
     @ObservationIgnored private let read: @Sendable () -> PowerState
-    @ObservationIgnored nonisolated private let center: NotificationCenter
-    /// Unregistered by the `isolated deinit` below, which is what lets this be
-    /// a plain isolated property: the last release may happen anywhere, but
-    /// SE-0371 hops the deinit back to this object's actor before it runs, so
-    /// `tokens` is only ever touched from the actor that wrote it.
-    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
+    @ObservationIgnored private var observations: [NotificationObservation] = []
 
     init(
         read: @escaping @Sendable () -> PowerState = { PowerState.reported() },
@@ -91,17 +86,12 @@ final class PowerStateMonitor {
         observesNotifications: Bool = true
     ) {
         self.read = read
-        center = notificationCenter
         let initial = read()
         state = initial
         PowerState.publish(initial)
         guard observesNotifications else { return }
-        observe(.NSProcessInfoPowerStateDidChange)
-        observe(ProcessInfo.thermalStateDidChangeNotification)
-    }
-
-    isolated deinit {
-        for token in tokens { center.removeObserver(token) }
+        observe(.NSProcessInfoPowerStateDidChange, on: notificationCenter)
+        observe(ProcessInfo.thermalStateDidChangeNotification, on: notificationCenter)
     }
 
     /// Re-reads the system and republishes if anything moved. Public because
@@ -115,20 +105,13 @@ final class PowerStateMonitor {
         return true
     }
 
-    private func observe(_ name: Notification.Name) {
+    private func observe(_ name: Notification.Name, on center: NotificationCenter) {
         // Both notifications are posted on an arbitrary queue, so the hop to
-        // the main actor is explicit rather than relying on `queue:` — which
-        // would silently deliver on whichever thread posted if `nil` were
-        // ever passed.
-        let token = center.addObserver(
-            forName: name,
-            object: nil,
-            queue: nil
-        ) { [weak self] _ in
+        // the main actor is explicit.
+        observations.append(NotificationObservation(name, on: center) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.refresh()
             }
-        }
-        tokens.append(token)
+        })
     }
 }

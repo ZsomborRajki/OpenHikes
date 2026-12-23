@@ -47,6 +47,26 @@ struct PowerStateMonitorTests {
         monitor.refresh()
     }
 
+    @Test("each of the system's two notifications has the reading taken again", arguments: [
+        Notification.Name.NSProcessInfoPowerStateDidChange,
+        ProcessInfo.thermalStateDidChangeNotification,
+    ])
+    @MainActor
+    func followsTheNotifications(_ name: Notification.Name) async {
+        let reading = Mutex(PowerState())
+        let center = NotificationCenter()
+        let monitor = PowerStateMonitor(read: { reading.withLock { $0 } }, notificationCenter: center)
+
+        reading.withLock { $0 = PowerState(thermalState: .serious) }
+        center.post(name: name, object: nil)
+        await settleDelegateHop { monitor.state.thermalState == .serious }
+        #expect(monitor.state.thermalState == .serious)
+
+        // Reset, as above.
+        reading.withLock { $0 = PowerState() }
+        monitor.refresh()
+    }
+
     @Test("isConserving follows both signals")
     func conservingFollowsBothSignals() {
         #expect(PowerState().isConserving == false)
