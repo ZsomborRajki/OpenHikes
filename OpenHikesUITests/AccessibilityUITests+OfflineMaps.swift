@@ -47,7 +47,7 @@ extension AccessibilityUITests {
         // Flipped while the list is at its head: scrolled, the switch
         // slides under the search field.
         let extraDetail = app.switches.matching(identifier: "offline-maps-extra-detail").firstMatch
-        extraDetail.coordinate(withNormalizedOffset: OfflineMapsFixture.switchKnob).tap()
+        flip(extraDetail)
         let order = element("offline-maps-order-button", in: app)
         tapWhenReady(order)
         tapWhenReady(app.buttons["Largest"])

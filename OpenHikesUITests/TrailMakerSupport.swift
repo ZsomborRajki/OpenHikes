@@ -52,21 +52,63 @@ extension XCTestCase {
     /// still counts.
     private static let pinDropPressDuration: TimeInterval = 0.8
 
+    // Spots on the map, as fractions of it.
+    // swiftlint:disable no_magic_numbers
+
+    /// Three spots high on the map, clear of the sheet at every detent and of
+    /// the controls on the leading edge, far enough apart to be three places
+    /// at any zoom, and not on one line: a way back from the last to the first
+    /// is ground the way out did not cover.
+    static let trailSpots = [
+        CGVector(dx: 0.45, dy: 0.20),
+        CGVector(dx: 0.65, dy: 0.30),
+        CGVector(dx: 0.50, dy: 0.42),
+    ]
+
+    // swiftlint:enable no_magic_numbers
+
+    /// Launches the app, waits for its map, and opens the trail maker over it.
+    @MainActor
+    func launchTrailMaker(
+        arguments: [String] = [],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> (app: XCUIApplication, map: XCUIElement) {
+        let app = launchApp(arguments: arguments)
+        let map = element("trail-map", in: app)
+        XCTAssertTrue(
+            map.waitForExistence(timeout: UITestTimeout.navigation),
+            "the map should be up before anything is drawn",
+            file: file,
+            line: line
+        )
+        openTrailMaker(in: app, file: file, line: line)
+        return (app, map)
+    }
+
     /// Opens the trail maker from the map's own pill, which is the only way
     /// in.
     @MainActor
-    func openTrailMaker(in app: XCUIApplication) {
+    func openTrailMaker(
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         let pill = element("map-trail-maker-button", in: app)
         XCTAssertTrue(
             pill.waitForExistence(timeout: UITestTimeout.existence),
-            "the search screen should offer to make a trail"
+            "the search screen should offer to make a trail",
+            file: file,
+            line: line
         )
         pill.tap()
         XCTAssertTrue(
             element("trail-draft-save", in: app).waitForExistence(
                 timeout: UITestTimeout.navigation
             ),
-            "tapping the pill should open the maker"
+            "tapping the pill should open the maker",
+            file: file,
+            line: line
         )
     }
 

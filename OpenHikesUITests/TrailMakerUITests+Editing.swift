@@ -11,20 +11,11 @@ import XCTest
 
 extension TrailMakerUITests {
     private static let drawnTrailName = "Drawn Ridge"
-    private static let firstStopX = 0.45
-    private static let firstStopY = 0.20
-    private static let secondStopX = 0.65
-    private static let secondStopY = 0.30
-    private static let firstStop = CGVector(dx: firstStopX, dy: firstStopY)
-    private static let secondStop = CGVector(dx: secondStopX, dy: secondStopY)
 
     @MainActor
     func testASavedTrailIsEditedLikeAnyLine() {
-        let app = launchApp()
-        let map = element("trail-map", in: app)
-        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
-        openTrailMaker(in: app)
-        drawTrailPoints([Self.firstStop, Self.secondStop], on: map, in: app)
+        let (app, map) = launchTrailMaker()
+        drawTrailPoints(Array(Self.trailSpots.prefix(2)), on: map, in: app)
         element("trail-draft-save", in: app).tap()
         nameTheTrail(Self.drawnTrailName, in: app)
         XCTAssertTrue(

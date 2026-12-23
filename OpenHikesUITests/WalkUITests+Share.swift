@@ -18,7 +18,7 @@ extension WalkUITests {
         let stats = openWalkShare(in: app)
         XCTAssertTrue(app.buttons["walk-share-library"].exists, "and the library beside the hike's photos")
         XCTAssertTrue(walkShareBox(.route, in: app).exists)
-        attachScreenshot(of: app, named: "Share card, as opened")
+        keepScreenshot("Share card, as opened", of: app)
 
         // A first card opens with its figures selected, which is how a hiker
         // learns the boxes are theirs to change.
@@ -43,7 +43,7 @@ extension WalkUITests {
             "a dragged box stays where it was let go"
         )
         XCTAssertTrue(controls.waitForExistence(timeout: UITestTimeout.existence), "and shows its options again")
-        attachScreenshot(of: app, named: "Share card, figures moved and selected")
+        keepScreenshot("Share card, figures moved and selected", of: app)
         stats.tap()
         XCTAssertTrue(controls.waitForNonExistence(timeout: UITestTimeout.existence), "a tap puts them away")
         stats.tap()
@@ -69,7 +69,7 @@ extension WalkUITests {
         map.tap()
         XCTAssertTrue(waitUntilSelected(map), "Map always gives a card")
         XCTAssertTrue(route.waitForNonExistence(timeout: UITestTimeout.existence), "and draws the route itself")
-        attachScreenshot(of: app, named: "Share card, on the map")
+        keepScreenshot("Share card, on the map", of: app)
         second.tap()
         XCTAssertTrue(route.waitForExistence(timeout: UITestTimeout.existence), "back on a photo, so is the route box")
 
@@ -82,7 +82,7 @@ extension WalkUITests {
             "the card takes the shape chosen"
         )
         XCTAssertTrue(square.isSelected)
-        attachScreenshot(of: app, named: "Share card, square")
+        keepScreenshot("Share card, square", of: app)
 
         // Hidden from the box's own options, and back from the layout menu.
         if !element("walk-share-controls", in: app).exists { stats.tap() }
@@ -151,12 +151,4 @@ extension WalkUITests {
     /// A little more than ``WalkShareLayout/snapDistance``, which the test
     /// bundle cannot read.
     private static let sharePull: CGFloat = 10
-
-    @MainActor
-    private func attachScreenshot(of app: XCUIApplication, named name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
 }

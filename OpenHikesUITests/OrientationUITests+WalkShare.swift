@@ -21,21 +21,8 @@ extension OrientationUITests {
     /// see #795.
     @MainActor
     func testWalkShareCardSurvivesRotation() {
-        let app = launchUpright(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-            "--ui-test-seed-walks=HalfLoop",
-            "--ui-test-seed-photos=2",
-        ])
-        openHikeDetail(in: app)
-        app.segmentedControls["walk-segment"].buttons["History"].tap()
-        let row = element("walk-row", in: app)
-        XCTAssertTrue(row.waitForExistence(timeout: UITestTimeout.existence))
-        row.tap()
-        let share = app.buttons["walk-share"]
-        XCTAssertTrue(share.waitForExistence(timeout: UITestTimeout.navigation))
-        share.tap()
-        waitForWalkShareCard(in: app)
+        let app = startUpright { launchWalkShare() }
+        openWalkShare(in: app)
         // A different photograph from the one the card opens on, so that
         // what survives the turn is the hiker's choice.
         let photo = app.buttons["walk-share-photo-1"]

@@ -18,11 +18,6 @@ nonisolated enum OfflineMapsFixture {
     static let downloadedArguments = ["--ui-test-offline-countries=downloaded"]
     /// A list that cannot be loaded.
     static let refusedArguments = ["--ui-test-offline-countries=refused"]
-    /// Where a switch's knob is in its row, which is the whole of its
-    /// element: a tap at the row's middle lands on its title.
-    static let switchKnob = CGVector(dx: knobAcross, dy: knobDown)
-    private static let knobAcross = 0.9
-    private static let knobDown = 0.5
 }
 
 extension XCTestCase {
@@ -42,15 +37,5 @@ extension XCTestCase {
             file: file,
             line: line
         )
-    }
-
-    /// Keeps a picture of the screen in the result bundle, pass or fail, so a
-    /// run can be looked at as well as read.
-    @MainActor
-    func keepScreenshot(_ name: String, of app: XCUIApplication) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

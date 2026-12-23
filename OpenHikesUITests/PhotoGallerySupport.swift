@@ -23,6 +23,31 @@ extension XCTestCase {
             .firstMatch
     }
 
+    /// Opens the fixture hike, and the first of its `count` photographs full
+    /// screen from the strip.
+    @MainActor
+    func openFirstPhoto(
+        of count: Int,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        openHikeDetail(in: app)
+        XCTAssertTrue(
+            scrollIntoView(element("hike-photo-strip", in: app), in: app),
+            "a hike with photos should show the strip they live on",
+            file: file,
+            line: line
+        )
+        photoTile(at: 1, of: count, in: app).tap()
+        XCTAssertTrue(
+            app.navigationBars["1 of \(count)"].waitForExistence(timeout: UITestTimeout.navigation),
+            "a tap on the first tile should open the gallery on it",
+            file: file,
+            line: line
+        )
+    }
+
     /// Swipes the gallery on to its next photograph, and waits for it to say
     /// that it is on it.
     @MainActor

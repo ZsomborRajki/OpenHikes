@@ -34,7 +34,7 @@ nonisolated final class RecordingUITests: XCTestCase {
         XCTAssertTrue(
             phase.waitForExistence(timeout: UITestTimeout.navigation)
         )
-        expectPhase(phase, contains: "Recording")
+        expectLabel(phase, contains: "Recording")
         let discard = app.buttons["Discard Recording"]
         XCTAssertFalse(
             discard.exists,
@@ -42,12 +42,12 @@ nonisolated final class RecordingUITests: XCTestCase {
         )
 
         tapWhenReady(app.buttons["Pause"])
-        expectPhase(phase, contains: "Paused")
+        expectLabel(phase, contains: "Paused")
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: UITestTimeout.navigation))
         XCTAssertFalse(discard.exists, "nor a paused one: Stop's question is where a recording is thrown away")
 
         tapWhenReady(app.buttons["Resume"])
-        expectPhase(phase, contains: "Recording")
+        expectLabel(phase, contains: "Recording")
     }
 
     /// Discarding leaves nothing behind: not a hike, not the draft row the
@@ -255,18 +255,6 @@ nonisolated final class RecordingUITests: XCTestCase {
     /// simulator, and saving writes the route plus its widget payload.
     private static let saveTimeout: TimeInterval = 20
     private static let checkedHikeName = "Checked Route"
-
-    /// `file` and `line` are forwarded, or every phase that never arrived is
-    /// reported against this line rather than the step that was waiting.
-    @MainActor
-    private func expectPhase(
-        _ phase: XCUIElement,
-        contains text: String,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        expectLabel(phase, contains: text, file: file, line: line)
-    }
 }
 
 // The two discard tests' steps, apart from the class's body for its length.

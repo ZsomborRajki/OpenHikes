@@ -35,7 +35,7 @@ nonisolated final class WalkUITests: XCTestCase {
         )
 
         let phase = walkOntoTheTrail(in: app)
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
 
         // The start is said on the map, and putting that away is not an end.
         let pill = element("walk-started-pill", in: app)
@@ -43,18 +43,18 @@ nonisolated final class WalkUITests: XCTestCase {
         XCTAssertTrue(pill.label.contains(UITestFixture.importedHikeTitle), "the pill names the trail: \(pill.label)")
         element("walk-started-pill-dismiss", in: app).tap()
         XCTAssertTrue(pill.waitForNonExistence(timeout: UITestTimeout.existence))
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
 
         let toggle = app.buttons["walk-toggle"]
         toggle.tap()
-        expectPhase(phase, contains: "Paused")
+        expectLabel(phase, contains: "Paused")
         XCTAssertFalse(
             app.buttons["Pause"].exists,
             "the recording's own Pause must not appear on a hike screen"
         )
 
         toggle.tap()
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
     }
 
     /// The navigation bar's Start begins a walk off the route, where no fix could,
@@ -76,7 +76,7 @@ nonisolated final class WalkUITests: XCTestCase {
         toggle.tap()
         let phase = element("walk-phase", in: app)
         XCTAssertTrue(phase.waitForExistence(timeout: UITestTimeout.existence))
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
         expectLabel(toggle, contains: "Pause Hike")
         XCTAssertTrue(element("walk-controls", in: app).exists, "End is beside it in the bar")
         XCTAssertEqual(
@@ -87,10 +87,10 @@ nonisolated final class WalkUITests: XCTestCase {
         XCTAssertFalse(element("walk-started-pill", in: app).exists)
 
         toggle.tap()
-        expectPhase(phase, contains: "Paused")
+        expectLabel(phase, contains: "Paused")
         expectLabel(toggle, contains: "Resume Hike")
         toggle.tap()
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
     }
 
     /// A walk under way is not one tab away from its controls: History draws
@@ -232,7 +232,7 @@ nonisolated final class WalkUITests: XCTestCase {
         let follow = app.switches["Follow This Trail"]
         scrollToTap(follow, in: app)
         XCTAssertEqual(follow.value as? String, "0")
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
         let progress = element("trail-progress", in: app)
         XCTAssertTrue(scrollUntilVisible(progress, in: app))
         let chart = element("elevation-chart", in: app)
@@ -252,7 +252,7 @@ nonisolated final class WalkUITests: XCTestCase {
             "remaining distance must advance with the walk while the chart is parked"
         )
         XCTAssertEqual(chart.value as? String, parked, "coverage moves, the manual tracker stays put")
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
 
         popScreen(in: app)
         openHikeDetail(in: app)
@@ -265,12 +265,12 @@ nonisolated final class WalkUITests: XCTestCase {
 
         let toggle = app.buttons["walk-toggle"]
         toggle.tap()
-        expectPhase(phase, contains: "Paused")
+        expectLabel(phase, contains: "Paused")
         scrollToTap(follow, in: app)
-        expectPhase(phase, contains: "Paused")
+        expectLabel(phase, contains: "Paused")
         scrollToTap(follow, in: app)
         toggle.tap()
-        expectPhase(phase, contains: "Active")
+        expectLabel(phase, contains: "Active")
         XCTAssertEqual(follow.value as? String, "0", "Resume must preserve the display preference")
     }
 
@@ -300,22 +300,10 @@ nonisolated final class WalkUITests: XCTestCase {
         // the switch re-read was still fresh enough to propose from: from the
         // trailhead it is the second way out, from the fourth point the way
         // back.
-        expectPhase(walkOntoTheTrail(in: app, along: [3, 2, 1, 0, 1, 2, 3]), contains: "Active")
+        expectLabel(walkOntoTheTrail(in: app, along: [3, 2, 1, 0, 1, 2, 3]), contains: "Active")
     }
 
     // MARK: - Helpers
-
-    /// `file` and `line` are forwarded, or every phase that never arrived is
-    /// reported against this line rather than the step that was waiting.
-    @MainActor
-    private func expectPhase(
-        _ phase: XCUIElement,
-        contains text: String,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        expectLabel(phase, contains: text, file: file, line: line)
-    }
 
     /// Taps the bar's End and confirms the question it asks. The confirming
     /// button shares its title with the one that raised it, so it is found

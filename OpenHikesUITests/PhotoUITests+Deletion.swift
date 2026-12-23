@@ -37,10 +37,7 @@ extension PhotoUITests {
                 "--ui-test-refuse-photo-deletion",
             ]
         )
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: 2, in: app).tap()
-        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: UITestTimeout.navigation))
+        openFirstPhoto(of: 2, in: app)
 
         element("photo-delete-button", in: app).tap()
         confirmDestructive("Delete Photo", in: app, failureMessage: "photo deletion should ask for consent")
@@ -74,9 +71,7 @@ extension PhotoUITests {
         ]
         if omitsFiles { arguments.append("--ui-test-omit-photo-files") }
         let app = launchApp(arguments: arguments)
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: 1, in: app).tap()
+        openFirstPhoto(of: 1, in: app)
         XCTAssertTrue(element("photo-viewer", in: app).waitForExistence(timeout: UITestTimeout.navigation))
 
         if omitsFiles {

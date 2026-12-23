@@ -303,11 +303,7 @@ nonisolated final class CommunityUITests: XCTestCase {
     func testBlockingAnAuthorHidesEveryHikeTheyPublished() {
         let app = launchCommunity(scenario: .seeded)
         selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
-
-        tapWhenReady(element("community-actions-menu", in: app))
-        tapWhenReady(element("community-block-button", in: app))
-        tapWhenReady(element("community-block-confirm", in: app))
+        blockAuthor(ofHikeTitled: SeededHike.ridgeTitle, leaving: SeededHike.lakeTitle, in: app)
 
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.existence) {
@@ -381,22 +377,7 @@ nonisolated final class CommunityUITests: XCTestCase {
     /// this way the test asserts the transition and not a fixture.
     @MainActor
     func testAWaitingHikeCanAskToBeWithdrawn() {
-        let app = launchCommunity(
-            scenario: .seeded,
-            extraArguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)"]
-        )
-        openHikeDetail(in: app)
-
-        tapWhenReady(element("community-share-button", in: app))
-        element("community-author-field", in: app).tap()
-        element("community-author-field", in: app).typeText("Ada")
-        tapWhenReady(element("community-share-confirm", in: app))
-        XCTAssertTrue(
-            element("community-share-sent", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "a submitted hike should say it is waiting for review"
-        )
-        app.buttons["community-send-dismiss"].tap()
+        let app = shareTheImportedHike(scenario: .seeded)
 
         tapWhenReady(element("community-share-button", in: app))
         XCTAssertTrue(

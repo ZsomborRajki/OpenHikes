@@ -172,9 +172,7 @@ private extension FirstRunTipsUITests {
         line: UInt = #line
     ) {
         guard !tip.waitForExistence(timeout: timeout) else { return }
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        keepScreenshot(message, of: app)
         XCTFail(message, file: file, line: line)
     }
 

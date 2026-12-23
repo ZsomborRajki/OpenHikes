@@ -60,10 +60,7 @@ extension PhotoUITests {
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
             "--ui-test-seed-photos=\(count)",
         ])
-        openHikeDetail(in: app)
-        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
-        photoTile(at: 1, of: count, in: app).tap()
-        XCTAssertTrue(app.navigationBars["1 of \(count)"].waitForExistence(timeout: UITestTimeout.navigation))
+        openFirstPhoto(of: count, in: app)
         return app
     }
 }
