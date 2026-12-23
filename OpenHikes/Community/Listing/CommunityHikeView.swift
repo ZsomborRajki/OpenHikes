@@ -102,21 +102,21 @@
 //  own tasks; it says nothing about another visit holding the same name. See
 //  ``CommunityPreviewSession/visit``.
 //
-//  *The last thing using it* is two tasks and not one, and the second half is
-//  a fix. The import reads out of the directory, so deleting underneath it
-//  costs the hiker the pictures of a hike they asked for. The download
-//  **writes** into it, so deleting underneath that leaves files behind
-//  instead: the writer re-creates the directory after the remove, and nothing
-//  ever comes back for it. So the load is held in
-//  ``CommunityPreviewSession/loadTask`` like the import, cancelled when the
-//  hiker leaves, and waited for before anything is removed — and
-//  ``CloudKitCommunityTransport/detail(for:downloadingInto:)``
-//  checks that cancellation before it writes, since a cancelled task that
-//  never looks is a task that carries on. The check it cannot make is the one
-//  *after* it returns, and that is ``detail(of:from:downloadingInto:)``: a
-//  copy that finished before the cancellation arrived hands back a detail
-//  rather than throwing, and everything ``load()`` does next would then be
-//  done for a screen that has gone.
+//  *The last thing using it* is the import or any of the downloads. The import
+//  reads out of the directory, so deleting underneath it costs the hiker the
+//  pictures of a hike they asked for. A download **writes** into it, so
+//  deleting underneath that leaves files behind instead: the writer re-creates
+//  the directory after the remove, and nothing ever comes back for it. So the
+//  visit holds each download like the import, and
+//  ``CommunityPreviewSession/end()`` cancels them when the hiker leaves and
+//  waits for them before anything is removed — and
+//  ``CloudKitCommunityTransport/detail(for:downloadingInto:)`` checks that
+//  cancellation before it writes, since a cancelled task that never looks is a
+//  task that carries on. The check it cannot make is the one *after* it
+//  returns, and that is ``detail(of:from:downloadingInto:)``: a copy that
+//  finished before the cancellation arrived hands back a detail rather than
+//  throwing, and everything ``load()`` does next would then be done for a
+//  screen that has gone.
 //
 //  ## Why reporting and blocking are here and not on the row
 //

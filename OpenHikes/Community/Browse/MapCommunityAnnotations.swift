@@ -12,10 +12,10 @@
 //  the one input the feature takes had no output anywhere near it.
 //
 //  A marker per listing closes that loop. It also makes the two halves of the
-//  section point at each other: the rows and the pins are the same twenty-five
-//  listings, a tap on either opens the same preview, and a hiker who pans
-//  away can see the pins leave the screen — which is the most direct possible
-//  statement of what *Search this area* is for.
+//  section point at each other: the rows and the pins are the same listings, a
+//  tap on either opens the same preview, and a hiker who pans away can see the
+//  pins leave the screen — which is the most direct possible statement of what
+//  *Search this area* is for.
 //
 //  Built out of MapKit's own pieces for the reason ``PhotoMapAnnotation`` is:
 //  `MKMarkerAnnotationView` already draws the balloon, the shadow, the drop,

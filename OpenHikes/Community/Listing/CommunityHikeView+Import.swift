@@ -174,8 +174,8 @@ extension CommunityHikeView {
     /// `detail` once the contributed sets and the Commons photographs have had
     /// their chance to land.
     ///
-    /// The trail is three requests, and the last two are deliberately not
-    /// awaited by the first — see ``loadContributions()`` and
+    /// Both are requests of their own, which the trail's load deliberately
+    /// does not await — see ``loadContributions()`` and
     /// ``loadCommonsPhotos(along:)`` — so this screen is tappable while those
     /// photographs are still in flight. Importing on that tap used to be
     /// harmless, because the import ignored them. Now that it copies them, a

@@ -5,7 +5,7 @@
 //  A published route small enough to travel with the list that found it.
 //
 //  ``CommunityListing`` deliberately carries no geometry: a nearby query comes
-//  back with twenty-five of them, and twenty-five recorded routes is tens of
+//  back with a page of them, and a page of recorded routes is tens of
 //  megabytes of transfer for a list the hiker may scroll straight past. That
 //  is why the browse path never fetched a route at all — and why the map could
 //  only ever say *where* a shared hike starts, as a pin, rather than *where it
@@ -14,8 +14,8 @@
 //  An outline is the middle term the feature was missing. It is the same line
 //  thinned until it is a kilobyte: at most ``maximumPoints`` points, chosen by
 //  Ramer–Douglas–Peucker so what survives is the shape rather than every
-//  hundredth sample, encoded as text. Twenty-five of them are about twenty-five
-//  kilobytes, which is a thing a browse can afford on a phone in a valley.
+//  hundredth sample, encoded as text. A page of them is tens of kilobytes,
+//  which is a thing a browse can afford on a phone in a valley.
 //
 //  **It is a drawing and never a hike.** Elevation, timestamps, provenance and
 //  pause boundaries are all dropped, and the points that remain have moved by

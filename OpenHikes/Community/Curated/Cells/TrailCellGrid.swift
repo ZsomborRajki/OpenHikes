@@ -3,7 +3,7 @@
 //  OpenHikes
 //
 //  The squares OpenStreetMap's hiking routes are filed in ahead of time, what
-//  each one's record is called, and which of them a search has to read.
+//  each one is called, and which of them a search has to read.
 //
 //  A curated search used to be a question put to Overpass, and the wait for
 //  the answer was the public server's queue rather than the query: measured on
@@ -43,8 +43,8 @@
 //
 //  By the app, which reads the squares, and by `Scripts/trail-cells.sh` into
 //  the tool that writes them — the same source, so the two cannot disagree
-//  about which square a route is in or what its record is called. That is why
-//  this file imports Foundation and nothing else, says `nonisolated` on every
+//  about which square a route is in or what it is called. That is why this
+//  file imports Foundation and nothing else, says `nonisolated` on every
 //  declaration, and carries a great-circle distance of its own beside the one
 //  in `RouteGeometry`: the tool links none of the app's packages.
 //  `TrailCellGridTests` holds the two distances to one answer.
@@ -54,7 +54,7 @@ import Foundation
 
 /// One square of the grid: a quarter of a degree each way.
 nonisolated struct TrailCell: Hashable, Sendable {
-    /// Counted north from the south pole, so that no record name carries a
+    /// Counted north from the south pole, so that no square's name carries a
     /// sign.
     var row: Int
     /// Counted east from the antimeridian.
@@ -74,13 +74,12 @@ nonisolated struct TrailCellBounds: Equatable, Sendable {
 
 /// Where the squares are, and what they are called.
 nonisolated enum TrailCellGrid {
-    /// The generation of ``TrailCellFile`` these records hold, and part of
-    /// every record's name.
+    /// The generation of ``TrailCellFile`` the squares hold, which every
+    /// square's name carries and the tile server lists an archive with.
     ///
-    /// In the name rather than in a field, because a build already installed
-    /// keeps asking for the names it knows. A file it could not read has to
-    /// go under a new name, beside the old ones, for as long as that build is
-    /// in anybody's pocket.
+    /// A build reads only the generation it knows. So a file an installed
+    /// build could not read has to go up as the next generation, beside the
+    /// old one, for as long as that build is in anybody's pocket.
     static let generation = 1
 
     /// How many squares a degree is cut into, each way.
@@ -174,27 +173,27 @@ nonisolated extension TrailCellGrid {
     }
 }
 
-// MARK: - What a square's record is called
+// MARK: - What a square is called
 
 nonisolated extension TrailCellGrid {
     private static var namePrefix: String { "trails\(generation)" }
 
-    /// The name of the record that says what this generation's squares cover.
-    /// See ``TrailCellFetch/Manifest``.
+    /// The name of the public database's record that says what this
+    /// generation's squares cover. The tool writes it for the installed builds
+    /// that read the squares there; this one never asks for it.
     static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
-    /// The name `cell`'s record is saved under and fetched by.
+    /// The square's name, which ``SquareArchive/tile(named:)`` turns into the
+    /// tile that holds it.
     ///
-    /// A storage contract, like every record name this app derives: the tool
-    /// writes a square under it and every installed build asks for it. ASCII,
-    /// far inside the 255 characters a record name may have, and it does not
-    /// start with the underscore CloudKit keeps for itself.
+    /// A storage contract: the tool files a square under it, and installed
+    /// builds that read the squares from the public database ask for it there.
     static func recordName(for cell: TrailCell) -> String {
         DegreeGrid.name(prefix: namePrefix, cell.row, cell.column)
     }
 
-    /// The square a record name is for, or `nil` for a name that is not one
-    /// of this generation's squares.
+    /// The square a name is for, or `nil` for a name that is not one of this
+    /// generation's squares.
     static func cell(named name: String) -> TrailCell? {
         grid.square(named: name, prefix: namePrefix).map { TrailCell(row: $0.row, column: $0.column) }
     }
