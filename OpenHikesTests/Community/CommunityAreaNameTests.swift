@@ -169,6 +169,27 @@ struct CommunityAreaNameTests {
         #expect(names.asked.count == 1, "the return asks for nothing")
     }
 
+    @Test("a name that cannot be had again leaves the same rows their heading")
+    func aFailedNameKeepsTheHeadingOfTheSameArea() async {
+        let names = StubAreaNames(answer: "Esztergom")
+        let browser = CommunityBrowser(
+            transport: StubCommunityTransport(),
+            blockList: .scratch(),
+            areaNames: names
+        )
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settle(browser, naming: names)
+
+        names.answer = nil
+        browser.searchVisibleArea()
+        browser.stopBrowsing()
+        await settle(browser, naming: names, times: 2)
+        browser.startBrowsing()
+
+        #expect(browser.areaName == "Esztergom")
+    }
+
     /// The refill asks for no name, so the heading has only the one it wears.
     ///
     /// - Parameter searchingElsewhere: Whether the hiker left with a search of

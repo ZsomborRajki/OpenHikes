@@ -3,8 +3,8 @@
 //  OpenHikes
 //
 //  A nearby listing's line, as the map draws it and as the listing's row does
-//  (``TrailLineTile``). The row's drawing is worked out once, as the outline
-//  lands: in a row's body it would be paid for each time the list is drawn.
+//  (``TrailLineTile``). The row's drawing is worked out once, with the outline:
+//  in a row's body it would be paid for each time the list is drawn.
 //
 
 import OpenHikesData

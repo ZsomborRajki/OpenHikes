@@ -204,7 +204,7 @@ final class CommunityBrowser {
     @ObservationIgnored private var outlinedIDs: Set<String> = []
     /// Whether the rows on screen are the first half of a nearby answer whose
     /// other half has not landed. They have a ``resultsArea``, and must not be
-    /// mistaken for the whole answer by ``stopBrowsing()`` or
+    /// mistaken for the whole answer by ``startBrowsing()`` or
     /// ``refreshAfterBlock()``.
     @ObservationIgnored private var awaitingOtherHalf = false
     /// Where a tapped map pin goes. Set by ``OpenHikesView``, which owns the
@@ -303,9 +303,9 @@ final class CommunityBrowser {
             keepOutlines(of: awayRoutes)
             awayRoutes = [:]
         }
-        if resultsArea != nil {
+        if resultsArea != nil, !awaitingOtherHalf {
             // Not `nearbyResults.isEmpty`: an area with no hikes in it is an
-            // answer too.
+            // answer too. Half of one is not, and is asked for again.
             curatedNotice = heldNotice
             state = .loaded
         } else {
@@ -330,12 +330,6 @@ final class CommunityBrowser {
         isBrowsing = false
         nearbyTask?.cancel()
         nearbyTask = nil
-        // Half an answer is not one to come back to: without its area, the next
-        // ``startBrowsing()`` asks again.
-        if awaitingOtherHalf {
-            awaitingOtherHalf = false
-            resultsArea = nil
-        }
         wantsFirstRegion = false
         isTooFarOut = false
         // Kept for the rows that are held. An outage still running says so
@@ -358,7 +352,8 @@ final class CommunityBrowser {
     /// now, because a block must not replace the list with another area's.
     func refreshAfterBlock() {
         guard isBrowsing, !nearbyResults.isEmpty, nearbyListings.isEmpty else { return }
-        guard let resultsArea else { return }
+        // Nor while opening the tab still owes a search, which fills the list.
+        guard let resultsArea, !wantsFirstRegion else { return }
         // Published only: a curated row has no author to block, and Overpass
         // would send back the same trails.
         //
@@ -500,8 +495,8 @@ final class CommunityBrowser {
             guard pendingArea == area else { return }
             pendingName = name
             // The rows this names are already up. Otherwise they publish it
-            // when they land.
-            if resultsArea == area { areaName = name }
+            // when they land. A failure leaves them the name they may have.
+            if resultsArea == area, let name { areaName = name }
         }
     }
 
