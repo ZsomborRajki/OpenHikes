@@ -989,9 +989,11 @@ is promoted, and stamps the version at build time: the tags, not
   countries*), and the openstreetmap.org card by auto-save alone. The hiking
   routes are a `TileLayer`, and stay out of `TileProvider.all`.
 - **No map needs an API key or is sold**, by the owner's decision. The Stadia
-  and Thunderforest styles went after 1.8.1; a choice stored for one reads as
-  the default, and `TileCache.removeTilesOfRetiredMaps()` frees at launch what
-  an earlier build saved of them. A map taken out joins its list.
+  and Thunderforest styles went after 1.8.1. A choice stored for a map that is
+  not in `TileProvider.all` reads as the default, and the launch deletes what
+  was saved of it and the hikes' claims on that
+  (`TileCache.removeTilesOfRetiredMaps()`), so a map taken off that list loses
+  its saved tiles.
 - **Auto-save is one switch, off until the hiker turns it on**, by the
   owner's decision (`SettingsSwitch.autoSaveTiles`, `AutoSaveController`).
   It is for the maps with no download of their own: a tile a downloaded

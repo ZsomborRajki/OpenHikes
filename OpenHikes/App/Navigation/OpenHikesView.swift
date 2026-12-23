@@ -315,6 +315,11 @@ struct OpenHikesView: View {
             // edge agrees with the panel and the map's attribution guide.
             .ignoresSafeArea()
             .onAppear {
+                // Under the guard the sweeps below explain, and ahead of the
+                // selection, which hands a hike's keys to auto-save.
+                if !AppLaunchEnvironment.isRunningTests, appModel.startupIssue == nil {
+                    appModel.releaseClaimsOnRetiredMaps(in: modelContext)
+                }
                 restoreLastSelectedHike()
                 claimMapTaps(mapModes: mapControls.mapModes)
                 photoPins.gallerySources = sheet.photoGallery.sources

@@ -153,8 +153,8 @@ nonisolated extension TileCache {
 
     /// Removes the saved tiles of a map the app no longer has: nothing draws
     /// them, and ``trimCache(claimedBy:limit:)`` leaves them for as long as a
-    /// hike claims them. Runs at launch. The claim is left, as it is on a phone
-    /// restored without its tiles.
+    /// hike claims them. Runs at launch, beside
+    /// ``OpenHikesModel/releaseClaimsOnRetiredMaps(in:)``.
     ///
     /// Durable tiles only. A browsing one goes by its age
     /// (``removeExpiredTiles(referenceDate:)``).
@@ -163,8 +163,12 @@ nonisolated extension TileCache {
             "removeTilesOfRetiredMaps() enumerates and deletes tile files synchronously — call it off the main thread"
         )
         let prefixes = TileProvider.all.map { diskName(for: $0.id + "/") }
-        for file in allTileFiles(in: durableDirectory)
-        where !prefixes.contains(where: file.lastPathComponent.hasPrefix) {
+        for file in allTileFiles(in: durableDirectory) {
+            let name = file.lastPathComponent
+            // The zoom follows the id, or `osm` would answer for a tile of
+            // `osm_raster` once that map is gone.
+            let isDrawn = prefixes.contains { name.hasPrefix($0) && name.dropFirst($0.count).first?.isNumber == true }
+            guard !isDrawn else { continue }
             _ = removeTileInvalidatingToken(at: file, operation: "remove a retired map's tile")
         }
     }

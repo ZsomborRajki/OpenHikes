@@ -15,9 +15,10 @@ import Testing
 struct RetiredMapTileTests {
     private let sandbox = TileSandbox()
 
-    /// The three commercial maps earlier builds drew.
+    /// The three commercial maps earlier builds drew, and one whose name on
+    /// disk begins as a current map's does.
     @Test("a retired map's saved tiles are removed", arguments: [
-        "stadia_outdoors", "stadia_stamen_terrain", "thunderforest_outdoors",
+        "stadia_outdoors", "stadia_stamen_terrain", "thunderforest_outdoors", "osm_retired",
     ])
     func retiredTilesAreRemoved(id: String) async throws {
         let key = "\(id)/14/8723/5685"
