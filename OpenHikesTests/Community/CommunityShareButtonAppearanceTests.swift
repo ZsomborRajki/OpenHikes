@@ -2,17 +2,11 @@
 //  CommunityShareButtonAppearanceTests.swift
 //  OpenHikesTests
 //
-//  The things the community button on a hike's toolbar can be, and the
-//  precedence that picks between them.
-//
-//  ``CommunityShareButtonAppearance`` exists because a glyph, a spoken label
-//  and a spoken hint used to be three functions walking the same precedence in
-//  parallel, and its header argues that the walk is not obvious enough to be
-//  safely written three times. A walk worth folding into one place is a walk
-//  worth pinning: what is asserted here is the *shape* of each answer — which
-//  glyph, whether there is a hint, and which of the two journeys wins when a
-//  hike is on both at once — rather than the sentences, which are copy and
-//  will be rewritten without the button changing.
+//  What the community button on a hike's screen says in each state. What is
+//  asserted is the *shape* of each answer — which glyph, whether there is a
+//  hint, and which upload wins when a hike has two — rather than the
+//  sentences, which are copy. What a tap does, and every combination's state,
+//  is ``CommunityShareStateTests``.
 //
 //  The one string compared literally is the refusal's label, and it is
 //  compared to ``CommunityPublishingEligibility/Reason/shortLabel`` rather
@@ -44,12 +38,12 @@ struct CommunityShareButtonAppearanceTests {
         _ contribution: CommunityContributionState = .notShared,
         unfinished: CommunityUploadKind? = nil
     ) -> CommunityShareButtonAppearance {
-        CommunityShareButtonAppearance(
+        CommunityShareButtonAppearance(CommunityShareState(
             publication: publication,
             eligibility: eligibility,
             contribution: contribution,
             unfinished: unfinished
-        )
+        ))
     }
 
     @Test("an eligible hike offers to go, and says nothing the glyph has not")

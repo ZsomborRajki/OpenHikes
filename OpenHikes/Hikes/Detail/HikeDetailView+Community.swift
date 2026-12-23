@@ -2,82 +2,13 @@
 //  HikeDetailView+Community.swift
 //  OpenHikes
 //
-//  The community share control on the hike detail screen.
+//  The community share control on the hike detail screen: one button, whose
+//  look and whose tap both follow from the hike's ``CommunityShareState``,
+//  with the forms and alerts a tap leads to.
 //
-//  Split out for the reason the offline-storage helpers next door are: the
-//  detail view is the largest screen in the app and the linter holds it to a
-//  file length, so a subject that can stand on its own does.
-//
-//  The subject here is one button and the two things it has to answer before
-//  it opens anything: where this hike is on the trip from private to published
-//  (``CommunityPublicationState``), and whether there is a transport at all.
-//
-//  The button is not a single control with a badge on it. Its three states do
-//  three different things, and until recently the middle one did nothing at
-//  all: a hike waiting for review was a disabled glyph, because this app
-//  cannot amend a submission or hurry anybody along, and leaving the tap live
-//  so it opened a form that would send a *second* copy is the duplicate that
-//  state exists to prevent.
-//
-//  What it *can* do is ask for the submission back. The privacy policy and
-//  the terms both promise a hiker can have a shared hike taken down by
-//  email, and both say in the same breath that deleting it from the device
-//  does not withdraw it — and the two record names such a request needs live
-//  only on the `Hike` row, so a deletion is what destroys them. See
-//  ``CommunityWithdrawal``. So the two already-shared states now lead
-//  somewhere:
-//
-//  - *waiting for review* has exactly one thing to do, and opens the request
-//    form directly.
-//  - *published* is a `Menu`, which is the shape for a control that genuinely
-//    offers a choice. What it offers is **not** a second copy of the hike: it
-//    used to lead with *Share Again*, and since a submission cannot be
-//    amended, that made a second listing of the same walk and left the first
-//    one live. The hiker who comes back to a published hike is almost always
-//    carrying photographs they did not have on the day, so the item is now
-//    *Add Photos to This Trail* — a contribution onto the listing that already
-//    exists — beside the two ways to ask for something back, and beside the
-//    one item that is about the listing rather than about anything sent to it:
-//    *Check Whether It's Still Live*, which is how a hike that was taken down
-//    finds its way back to being shareable at all. See
-//    ``publishedMenuItems(_:_:)``.
-//
-//  ## And the state that used to be a dead end
-//
-//  A hike the app refused to publish drew a slashed glyph and opened a form
-//  whose whole content was an explanation. For three of the four refusals that
-//  explanation was really about the *route*: the trail is already in the list,
-//  from OpenStreetMap or from somebody's upload or from this hiker's own
-//  earlier walk. What was never already in the list is the photographs, and
-//  those the hiker owns outright.
-//
-//  So the slashed glyph now splits in two, decided by
-//  ``CommunityPublishingEligibility/photographsOnly(_:because:)``:
-//
-//  - a hike with somewhere for its pictures to go gets its own three states,
-//    the same three the route has, read off the *other* pair of columns —
-//    ``Hike/communityPhotoSubmissionID`` and
-//    ``Hike/communityPhotoContributionID``. An offer, an hourglass, and a
-//    menu once they are live.
-//  - a hike with nowhere — a short walk that retraces nothing, or one
-//    retracing a hike still waiting for review — keeps `person.2.slash` and
-//    keeps opening the explanation, because that is still all there is to say.
-//
-//  The glyphs stay distinguishable from the route's three on purpose. *Sent a
-//  hike* and *sent some photographs* are different things a hiker did, and a
-//  toolbar that spelled both with `hourglass` would make the one question the
-//  control exists to answer — what have I already done with this walk? —
-//  unanswerable at a glance.
-//
-//  **An upload the review queue was never told about outranks all of it.** A
-//  hike, or a set of photographs, is two saves, and when the second fails the
-//  first is still on the server with nobody to show it to. The mirrored
-//  columns read *waiting for review* about it, which is the opposite of the
-//  truth, so ``CommunityUploadKind/unfinished(of:)`` is asked before any of the
-//  states above and gets a menu of its own: *Finish Sending*, which sends the
-//  queue entry and nothing else, and the removal request the other states
-//  already have. It is never disabled by the route floor below — what is owed
-//  is owed whether or not the hike could be shared again today.
+//  A hike already sent leads to a removal request, because the two record
+//  names such a request needs live only on the `Hike` row: deleting the hike
+//  destroys them, and does not withdraw it. See ``CommunityWithdrawal``.
 //
 
 import Foundation
@@ -132,34 +63,20 @@ extension HikeDetailView {
                 submissionID: hike.communityPhotoSubmissionID,
                 contributionID: hike.communityPhotoContributionID
             )
-            let unfinished = CommunityUploadKind.unfinished(of: hike)
-            let appearance = CommunityShareButtonAppearance(
+            let state = CommunityShareState(
                 publication: publication,
                 eligibility: eligibility,
                 contribution: contribution,
-                unfinished: unfinished
+                unfinished: CommunityUploadKind.unfinished(of: hike)
             )
-            communityControl(
-                appearance,
-                publication,
-                eligibility,
-                contribution,
-                transport,
-                unfinished: unfinished
-            )
+            let appearance = CommunityShareButtonAppearance(state)
+            communityControl(state.tap, appearance, transport)
                 .accessibilityLabel(appearance.label)
                 // A state's name says where the hike is, not what a tap will
                 // do, so the hint is where that is explained.
                 .accessibilityHint(appearance.hint)
                 .accessibilityIdentifier("community-share-button")
-                // A hike with no route can still carry photographs, and the
-                // contribution path does not send one — so the floor that
-                // holds the share button applies only where a route is what
-                // is being sent. And never to an upload that already left:
-                // finishing it or asking for it back must stay reachable.
-                .disabled(
-                    unfinished == nil && line.pointCount < 2 && !eligibility.offersPhotographs
-                )
+                .disabled(state.needsLine && line.pointCount < 2)
                 // Asks once per appearance, and only for a hike that has been
                 // sent and not yet seen live — see
                 // ``CommunityPublicationCheck``. Here rather than on the detail
@@ -249,107 +166,85 @@ extension HikeDetailView {
         }
     }
 
-    /// A button where there is one thing to do, a menu where there are two.
-    ///
-    /// Eligibility reaches only the *not shared* state. A hike that has
-    /// already been sent is past the gate by definition, and the menu it gets
-    /// is about the submission rather than about a new one — an import cannot
-    /// be in either of those states, since ``CommunityImport`` writes no
-    /// submission id.
-    ///
-    /// Inside *not shared* the question splits again, and the split is the
-    /// eligibility's rather than this view's: a hike with somewhere for its
-    /// photographs to go gets the contribution control, and one with nowhere
-    /// gets the form that explains why. See this file's header.
-    ///
-    /// An upload the review queue was never told about is decided before any
-    /// of that, and is not a case of the switch: its submission's name is
-    /// already on the hike, so `publication` reads *waiting for review* for
-    /// it — the one state it must be told apart from. See
-    /// ``unfinishedControl(_:_:_:)``.
+    /// A button where there is one thing to do, a menu where there is a
+    /// choice.
     @ViewBuilder
     private func communityControl(
+        _ tap: CommunityShareTap,
         _ appearance: CommunityShareButtonAppearance,
-        _ publication: CommunityPublicationState,
-        _ eligibility: CommunityPublishingEligibility,
-        _ contribution: CommunityContributionState,
-        _ transport: any CommunityTransporting,
-        unfinished: CommunityUploadKind?
+        _ transport: any CommunityTransporting
     ) -> some View {
-        if let unfinished {
-            unfinishedControl(unfinished, appearance, eligibility)
-        } else {
-            switch publication {
-            case .notShared:
-                if let target = eligibility.photoTarget {
-                    contributionControl(appearance, target, contribution)
-                } else {
-                    Button { isSharingToCommunity = true } label: {
-                        Self.shareButtonRow(appearance)
-                    }
-                    .buttonStyle(.plain)
-                }
-            case .awaitingReview:
-                Button { isWithdrawingFromCommunity = true } label: {
-                    Self.shareButtonRow(appearance)
-                }
-                .buttonStyle(.plain)
-            case .published:
-                Menu {
-                    publishedMenuItems(contribution, transport)
-                } label: {
-                    Self.shareButtonRow(appearance)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-            }
+        switch tap {
+        case .shareForm:
+            communityButton(appearance) { isSharingToCommunity = true }
+        case .withdrawalForm:
+            communityButton(appearance) { isWithdrawingFromCommunity = true }
+        case .photoForm(let target):
+            communityButton(appearance) { contributionTarget = target }
+        case .photoWithdrawalForm:
+            communityButton(appearance) { isWithdrawingPhotosFromCommunity = true }
+        case .publishedMenu(let contribution):
+            communityMenu(appearance) { publishedMenuItems(contribution, transport) }
+        case .photographsMenu(let target):
+            communityMenu(appearance) { photographsMenuItems(target) }
+        case .finishMenu:
+            communityMenu(appearance) { finishMenuItems }
+        case .finishPhotosMenu(let target):
+            communityMenu(appearance) { finishPhotosMenuItems(target) }
         }
     }
 
-    /// What a hike offers when its upload is in the public database and the
-    /// review queue was never told.
-    ///
-    /// Always a menu, because there are always two true things to do with an
-    /// upload nobody is going to look at: send the notice that is missing, or
-    /// ask for the upload back. A lone *Finish Sending* would leave a hiker who
-    /// no longer wants it published with no way out that does not go through
-    /// sending it.
-    ///
-    /// Neither item uploads anything. *Finish Sending* opens the form that
-    /// sent it, which opens on ``CommunityFinishSendingSection`` because the
-    /// hike remembers — see ``Hike/pendingCommunityQueueing``.
-    @ViewBuilder
-    private func unfinishedControl(
-        _ kind: CommunityUploadKind,
+    private func communityButton(
         _ appearance: CommunityShareButtonAppearance,
-        _ eligibility: CommunityPublishingEligibility
+        action: @escaping () -> Void
     ) -> some View {
-        Menu {
-            switch kind {
-            case .route:
-                Button("Finish Sending", systemImage: "paperplane") {
-                    isSharingToCommunity = true
-                }
-                .accessibilityIdentifier("community-finish-button")
-                Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
-                    isWithdrawingFromCommunity = true
-                }
-                .accessibilityIdentifier("community-withdraw-button")
-            case .photos:
-                Button("Finish Sending Photos", systemImage: "paperplane") {
-                    finishSendingPhotos(eligibility)
-                }
-                .accessibilityIdentifier("community-finish-photos-button")
-                Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark") {
-                    isWithdrawingPhotosFromCommunity = true
-                }
-                .accessibilityIdentifier("community-photo-withdraw-button")
-            }
-        } label: {
+        Button(action: action) {
+            Self.shareButtonRow(appearance)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func communityMenu(
+        _ appearance: CommunityShareButtonAppearance,
+        @ViewBuilder items: () -> some View
+    ) -> some View {
+        Menu(content: items) {
             Self.shareButtonRow(appearance)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
+    }
+
+    /// What a hike offers when its upload is in the public database and the
+    /// review queue was never told: send the notice that is missing, or ask
+    /// for the upload back. *Finish Sending* alone would leave a hiker who no
+    /// longer wants it published no way out but through sending it.
+    ///
+    /// Neither item uploads anything. *Finish Sending* opens the form that
+    /// sent it, which opens on ``CommunityFinishSendingSection`` because the
+    /// hike remembers — see ``Hike/pendingCommunityQueueing``.
+    @ViewBuilder private var finishMenuItems: some View {
+        Button("Finish Sending", systemImage: "paperplane") {
+            isSharingToCommunity = true
+        }
+        .accessibilityIdentifier("community-finish-button")
+        Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
+            isWithdrawingFromCommunity = true
+        }
+        .accessibilityIdentifier("community-withdraw-button")
+    }
+
+    /// ``finishMenuItems`` about the photographs.
+    @ViewBuilder
+    private func finishPhotosMenuItems(_ target: CommunityPhotoTarget?) -> some View {
+        Button("Finish Sending Photos", systemImage: "paperplane") {
+            finishSendingPhotos(to: target)
+        }
+        .accessibilityIdentifier("community-finish-photos-button")
+        Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark") {
+            isWithdrawingPhotosFromCommunity = true
+        }
+        .accessibilityIdentifier("community-photo-withdraw-button")
     }
 
     /// Opens the form that sent the photographs, which opens on finishing them.
@@ -363,8 +258,8 @@ extension HikeDetailView {
     /// ``CommunityPublishingCheck`` can find. Failing that, or when the check
     /// could not be made, the share form, which asks again and says why the
     /// photographs have nowhere to go.
-    private func finishSendingPhotos(_ eligibility: CommunityPublishingEligibility) {
-        let known = eligibility.photoTarget ?? CommunityPhotoTarget.published(
+    private func finishSendingPhotos(to savedTrail: CommunityPhotoTarget?) {
+        let known = savedTrail ?? CommunityPhotoTarget.published(
             listingID: hike.communityListingID,
             title: hike.displayTitle
         )
@@ -399,12 +294,10 @@ extension HikeDetailView {
     /// anything to a published hike. See
     /// ``CommunityPhotoTarget/published(listingID:title:)``.
     ///
-    /// The three photo states are the same three
-    /// ``contributionControl(_:_:_:)`` draws, and the middle one is missing on
-    /// purpose rather than by oversight: a set waiting for review must not be
-    /// joined by a second set, because neither can be withdrawn from here and
-    /// the reviewer would be looking at the same photographs twice. What that
-    /// state offers instead is the way to ask for them back.
+    /// It is missing on purpose while a set is waiting for review: a second set
+    /// must not join it, because the reviewer would be looking at the same
+    /// photographs twice. What that state offers instead is the way to ask for
+    /// them back.
     ///
     /// An amended *route* has no item any more, and that is a real loss stated
     /// plainly: the walk that is live is the walk that was sent. Sending a
@@ -471,46 +364,17 @@ extension HikeDetailView {
         }
     }
 
-    /// The same three-state shape, about the photographs rather than the
-    /// route.
-    ///
-    /// The middle state is a button and not a dimmed glyph, for the reason the
-    /// route's middle state stopped being one: *asking for them back* is an
-    /// action, and it is the only one a set waiting in the queue has. What it
-    /// still refuses to do is open the send form — a second tap must not be
-    /// able to put a second copy of the same pictures on a stranger's trail.
+    /// What a trail that is not this hiker's own upload offers once their
+    /// photographs are on it.
     @ViewBuilder
-    private func contributionControl(
-        _ appearance: CommunityShareButtonAppearance,
-        _ target: CommunityPhotoTarget,
-        _ contribution: CommunityContributionState
-    ) -> some View {
-        switch contribution {
-        case .notShared:
-            Button { contributionTarget = target } label: {
-                Self.shareButtonRow(appearance)
-            }
-            .buttonStyle(.plain)
-        case .awaitingReview:
-            Button { isWithdrawingPhotosFromCommunity = true } label: {
-                Self.shareButtonRow(appearance)
-            }
-            .buttonStyle(.plain)
-        case .published:
-            Menu {
-                Button("Add More Photos", systemImage: "photo.badge.plus") {
-                    contributionTarget = target
-                }
-                Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
-                    isWithdrawingPhotosFromCommunity = true
-                }
-                .accessibilityIdentifier("community-photo-withdraw-button")
-            } label: {
-                Self.shareButtonRow(appearance)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
+    private func photographsMenuItems(_ target: CommunityPhotoTarget) -> some View {
+        Button("Add More Photos", systemImage: "photo.badge.plus") {
+            contributionTarget = target
         }
+        Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
+            isWithdrawingPhotosFromCommunity = true
+        }
+        .accessibilityIdentifier("community-photo-withdraw-button")
     }
 
     /// A row in the place card's closing list of actions, named for the

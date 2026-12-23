@@ -59,10 +59,10 @@
 # files that turned up in the same sweep are deliberately *not* here:
 #
 #   * `CommunityShareButtonAppearance` is a value type with `import Foundation`
-#     and no view in it, working out one toolbar button's glyph, label and hint
-#     from three states. It is the precedence its own header calls too subtle
-#     to write three times, so it is exactly what the floor should be
-#     measuring; `CommunityShareButtonAppearanceTests` now covers it.
+#     and no view in it: one button's glyph, label and hint for each
+#     `CommunityShareState`, which is logic too and stays off this list for the
+#     same reason. `CommunityShareButtonAppearanceTests` and
+#     `CommunityShareStateTests` cover them.
 #   * `CameraPicker` is a `UIViewControllerRepresentable` and its coordinator —
 #     UIKit glue, the same kind of code as PhotoCalloutPreviewControl above,
 #     and reachable in principle by the unit suites.

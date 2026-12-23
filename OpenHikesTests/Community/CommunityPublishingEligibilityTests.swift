@@ -165,7 +165,6 @@ struct CommunityPublishingEligibilityTests {
         let eligibility = Self.of(meters: 10)
         #expect(eligibility == .refused(.tooShort(meters: 10)))
         #expect(eligibility.photoTarget == nil)
-        #expect(!eligibility.offersPhotographs)
     }
 
     /// Every reason has to name the thing the hiker can still do. A dead end
