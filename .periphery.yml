@@ -1,99 +1,57 @@
-# Periphery — unused-code analysis. Run with `Scripts/periphery.sh`, not a
-# bare `periphery scan`, which would build without the two arguments the
-# script passes and share its index with every other checkout.
+# Periphery, the unused-code analysis. Run it with `Scripts/periphery.sh`, not a
+# bare `periphery scan`: the script builds the index in the checkout's own
+# folder and checks that this file was read.
 #
-# Not part of the build or of CI: a scan compiles the whole project with
-# indexing enabled and takes minutes, and its output is a list of candidates to
-# read rather than a pass/fail signal. It exists because the class of finding it
-# produces — a declaration nothing references any more — is otherwise found only
-# by a person noticing, one at a time.
+# Periphery 2.x cannot read this file, and it is not an error there: the
+# `retain_*_properties` keys below are reported as invalid, and a scan given its
+# targets by hand indexes no Swift file, because every target here is a
+# synchronized folder group, and reports "No unused code detected". So the
+# script refuses a version below the one it pins.
 #
-# The version is pinned in Scripts/periphery.sh, which refuses to scan below
-# it. Periphery 2.x cannot read this file: `--targets`
-# was still required for an .xcodeproj, the two `retain_*_properties` keys
-# below did not exist and are reported as `invalid key`, and — because every
-# target here is an Xcode synchronized folder group rather than a list of file
-# references — a 2.x scan with `--targets` supplied by hand indexes no Swift
-# file at all and reports "No unused code detected" having read none of the
-# code. That last one is why the pin is checked as an error.
-#
-# Read a result before acting on it. Periphery reasons about references, not
-# intent, so a declaration kept deliberately is indistinguishable to it from
-# dead weight — the `canImport(UIKit)` platform guards are the standing example.
+# Read a finding before acting on it. Periphery reasons about references, not
+# intent, so a declaration kept on purpose, such as one behind a
+# `canImport(UIKit)` guard, looks like dead weight to it.
 
 project: OpenHikes.xcodeproj
 schemes:
   - OpenHikes
 
-# No `build_arguments`: Scripts/periphery.sh builds the index itself, into a
-# folder of the checkout's own, and scans it with `--index-store-path`, which
-# skips Periphery's build — so arguments here would never be read. The script
-# says why Periphery's own build could not be used: every checkout on the
-# machine shared its derived data, and the scan read all of them. It also
-# carries the two build arguments this file used to, and the reasons for them.
+# No `build_arguments`: Scripts/periphery.sh builds the index itself and hands
+# it over with `--index-store-path`, which skips Periphery's own build, so
+# arguments here would never be read.
 
-# `#Preview` bodies reference views nothing else does and are not compiled into
-# a Release build, so without this every preview-only view is reported and the
-# real findings are buried underneath them.
+# Without this every view that only a `#Preview` uses is reported.
 retain_swift_ui_previews: true
 
-# Synthesised Codable conformances are invisible to the index: a property that
-# only ever crosses the App Group boundary inside SharedTrailSnapshot or
-# SharedRecordingSnapshot is written by code Periphery cannot see. There are
-# dozens of Codable types here, so without this the report is mostly them.
+# A property that only crosses the App Group inside a Codable snapshot is read
+# and written by synthesized code the index does not see.
 retain_encodable_properties: true
 
-# SwiftData and the few remaining selector-based call sites reach their
-# declarations dynamically rather than through a reference the index records.
+# SwiftData and the selector-based call sites reach their declarations without a
+# reference the index records.
 retain_objc_annotated: true
 
-# A synthesised `==` or `hash(into:)` reads every stored property, but does so
-# in code the index never sees, so without these Periphery reports the members
-# of an Equatable or Hashable struct as assigned-but-never-read. That was 11 of
-# the first run's 20 assign-only findings and all of them were wrong:
-# SelectedHikeState, RenderRequest, MutationToken and StorageStartupIssue are
-# compared with `==`, and Traversal and NodePair are used as dictionary keys.
-#
-# Both options landed in Periphery 3.8.0, which is what Scripts/periphery.sh
-# pins.
+# A synthesized `==` or `hash(into:)` reads every stored property in code the
+# index does not see, so without these the members of an Equatable or Hashable
+# struct are reported as assigned and never read.
 retain_equatable_properties: true
 retain_hashable_properties: true
 
-# Deliberately absent: `exclude_tests`.
-#
-# The OpenHikes scheme builds the app's test bundles, so a reference from a
-# test counts as a use and a declaration exercised only by tests is not
-# reported — `RouteMotion`, written by `RecordingPoint.routeCoordinate` and
-# read by nothing but tests, is the known example of what that hides.
-#
-# `Scripts/periphery.sh --exclude-tests` is how to go looking for that class of
-# finding, but it is an explicit choice rather than the default because it also
-# reports every deliberate test seam: the injectable transports, clocks,
-# defaults, location sources and containers on OverpassTrailGraphProvider,
-# BackgroundTrailTracker, OfflineCountries, CloudSyncCoordinator,
-# LocationManager, ProSubscriptionStore and TileSandbox. Those are settled
-# decisions rather than findings, and a report that lists them on every run is
-# a report that invites re-raising them.
+# Deliberately absent: `exclude_tests`. A reference from a test counts as a use,
+# which hides a declaration only the tests reach. `Scripts/periphery.sh
+# --exclude-tests` looks for those, and is not the default because it also lists
+# every deliberate test seam (*Settled decisions* in `AGENTS.md`).
 
-# Known blind spot, and the one that has already caused a wrong deletion:
-# this scan builds the *Xcode* scheme, which contains the OpenHikesShared
-# library but not `OpenHikesShared/Tests`. That test target is SwiftPM's and is
-# reached by `swift test --package-path OpenHikesShared`, so Periphery never
-# indexes it. Every declaration under `OpenHikesShared/Sources` that only its
-# own suite exercises is therefore reported as unused when it is not —
-# `PendingRecordingFixStore.append(_:)` is one such declaration.
-# Check a shared-package finding against `OpenHikesShared/Tests` before acting
-# on it. `OpenHikesData` is the same: the scheme builds its library into the
-# app, so its sources are scanned, but `OpenHikesData/Tests` is SwiftPM's and
-# never indexed, so check a finding there against that suite too.
-# `redundantPublicAccessibility` is unaffected: both packages' tests use
-# `@testable import`, which reaches internal declarations anyway.
+# Known blind spot: the scan builds the Xcode scheme, which has the two
+# packages' libraries but not `OpenHikesShared/Tests` or `OpenHikesData/Tests`.
+# So a declaration that only a package's own suite uses is reported as unused,
+# such as `PendingRecordingFixStore.append(_:)`. Check a finding in a package
+# against its tests before acting on it. `redundantPublicAccessibility` is not
+# affected, because those tests use `@testable import`.
 
-# Writing a `// periphery:ignore`, two rules that are easy to get wrong and
-# both fail quietly:
-#   - Put it *above* any `///` doc comment. Between the doc comment and the
-#     declaration it separates the two, and `Scripts/lint.sh` fails the file
-#     with `orphaned_doc_comment`.
-#   - Separate the reason with a plain `-`, never an em-dash. Periphery stops
-#     recognising the annotation after an em-dash, so the finding survives and
-#     the comment silently does nothing.
+# Two rules for writing a `// periphery:ignore`:
+#   - Put it above any `///` doc comment. Between the comment and the
+#     declaration it separates the two, and the lint fails with
+#     `orphaned_doc_comment`.
+#   - Separate the reason with a plain `-`. After an em-dash Periphery does not
+#     recognize the annotation, and the finding stays without a word.

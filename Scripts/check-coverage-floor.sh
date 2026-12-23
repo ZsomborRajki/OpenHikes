@@ -63,8 +63,7 @@ publish() {
     printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
 }
 
-# The paths left out of the measurement, if any, without the comments the list
-# argues them in.
+# The paths left out of the measurement, if any, without the list's comments.
 patterns=""
 if [[ -n "${COVERAGE_EXCLUSIONS:-}" ]]; then
     if [[ ! -f "$COVERAGE_EXCLUSIONS" ]]; then

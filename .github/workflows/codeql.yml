@@ -1,10 +1,8 @@
 name: CodeQL
 
-# Swift is the only language in this repository that CodeQL can analyse, and
-# CodeQL's Swift support runs on macOS only — it traces an Xcode build, so
-# there is no Linux path and no `build-mode: none` for it. It is not folded
-# into ci.yml because it costs a full extra build of the app and does not gate
-# a merge.
+# Swift is the only language here that CodeQL can analyze, and for Swift it
+# traces an Xcode build, so it runs on macOS only. It is not in ci.yml because
+# it is a whole extra build of the app and does not gate a merge.
 on:
   pull_request:
     paths:
@@ -29,17 +27,9 @@ concurrency:
 permissions:
   contents: read
 
-# Deliberately still Xcode 26.6 on `macos-26`, where `ci.yml` has moved to
-# Xcode 27.2 on the `xcode-27` image. This is not drift: CodeQL's Swift
-# extractor analyses up to Swift 6.3.3 (`codeql/swift-all` 6.8.0, in bundle
-# 2.27.0, which is what the pinned action downloads) and Xcode 27 ships Swift
-# 6.4, so an extractor on the newer image has nothing to extract with. Xcode
-# 26.6 is the newest Swift the analysis can actually read, which makes it the
-# right pin for *this* job and the wrong one for every job in `ci.yml`.
-#
-# Move this to `xcode-27` and drop these lines once a bundle announces Swift
-# 6.4 in `swift/ql/lib/CHANGELOG.md`; until then the two workflows disagree on
-# purpose, and only this file's build compiles the app on 26.6.
+# Xcode 26.6 on `macos-26`, because CodeQL's extractor reads no Swift newer than
+# 6.3 and Xcode 27 ships 6.4 (*CI* in `AGENTS.md`). Move this to `xcode-27` once
+# a bundle announces Swift 6.4 in `swift/ql/lib/CHANGELOG.md`.
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 
@@ -47,28 +37,11 @@ jobs:
   analyze:
     name: Analyze Swift
     runs-on: macos-26
-    # Not a guess: this job has measured 47, 52, 53, 54, 55, 57 and 58 minutes
-    # across recent runs, so a 60-minute ceiling left it 2 minutes of margin on
-    # a bad day and it was duly killed mid-analysis on #214 — a red run that
-    # said nothing about the code that triggered it. Raised well clear of the
-    # spread rather than to just above the worst case, since the number this is
-    # protecting against is a runner having a slow hour, not the analysis
-    # growing.
-    #
-    # The two halves are nothing like equal, and the split is where to look
-    # first when this drifts. Measured on the green run 35511502709
-    # (2026-09-20): 52s to initialise, **51m44s** in `Build for analysis`, and
-    # 3m17s for the whole of `analyze` — finalize 1m37s, queries 1m04s,
-    # interpretation and upload the rest. So this is a build job with a query
-    # step stapled to it, and every lever that has ever moved the number is a
-    # flag on that one `xcodebuild` call below.
+    # 120: green runs take 40 to 110 minutes (December 2026), nearly all of it
+    # the build, so what shortens one is a flag on that `xcodebuild` call.
     timeout-minutes: 120
-    # Reporting, not gating. CodeQL's Swift extractor tracks specific Swift
-    # versions (2.26.2 added 6.3.3, which is what Xcode 26.6 ships), so a
-    # runner-image Xcode bump can outrun the bundle and produce a red run that
-    # says nothing about this code — which is exactly why the pin above did not
-    # follow ci.yml onto Xcode 27. Keep this line while that gap is open: it is
-    # what makes the pin a considered lag rather than a bet.
+    # Reporting, not gating: a bump of the image's Xcode can outrun the Swift
+    # the extractor reads, and a red run then says nothing about this code.
     continue-on-error: true
     permissions:
       contents: read
@@ -83,78 +56,31 @@ jobs:
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
-          # Manual rather than autobuild: autobuild guesses at the largest
-          # Xcode target, and this project already has one known-good build
-          # command. It also has to carry -skipPackagePluginValidation, which
-          # autobuild would not add — see the same flag on every xcodebuild
-          # call in ci.yml.
+          # Manual, because autobuild guesses at the largest Xcode target and
+          # would not pass -skipPackagePluginValidation.
           build-mode: manual
           queries: security-and-quality
 
-      # No signing identity exists on a runner, and CodeQL only needs the
-      # compilation to happen — not a runnable product — so signing is turned
-      # off outright rather than worked around. A simulator destination for the
-      # same reason: it needs no device SDK and no provisioning profile.
+      # Unsigned and for the simulator: CodeQL needs the compilation and not a
+      # product that runs, and a runner has no signing identity.
       #
-      # Everything after that is about one thing: keeping this build inside a
-      # 3-core, 7 GB `macos-26-arm64` runner that the action sizes itself to
-      # with `CODEQL_RAM: 6144`, `CODEQL_THREADS: 3`. Eight jobs
-      # between 2026-09-20 and 2026-09-21 ended with "The hosted runner lost
-      # communication with the server", each after 80 to 117 minutes against a
-      # 41-to-62-minute green run. A runner that dies that way uploads no logs
-      # at all, so the annotation and the duration are the entire diagnostic.
-      # The 120-minute timeout was never reached and was never the problem.
+      # The other flags keep the build inside a runner with 3 cores and 7 GB.
+      # One that runs out of memory loses its connection to GitHub and uploads
+      # no logs.
       #
-      # `ARCHS=arm64` cut the *volume* of work in half. A generic simulator
-      # destination has no active architecture to narrow to, so Xcode falls
-      # back to the target's full `ARCHS` and `ONLY_ACTIVE_ARCH` reports `NO`
-      # whatever the configuration says — `xcodebuild -showBuildSettings` for
-      # the destination above prints `ARCHS = arm64 x86_64`. That compiled
-      # every Swift file in the app, the widget, the watch app and the shared
-      # package twice, and because the extractor is traced onto the compiler it
-      # extracted each file twice too, into one database that is the same size
-      # and yields the same alerts. `ONLY_ACTIVE_ARCH=NO` is stated rather than
-      # left implied, so the pair reads the same way it would on a named
-      # destination. The x86_64 simulator slice is not lost coverage: the
-      # two simulator builds in `ci.yml` still compile it, on jobs with no
-      # extractor attached and no history of this failure.
+      #   - ARCHS=arm64: a generic destination has no active architecture, so
+      #     every file would be compiled and extracted twice, for x86_64 too.
+      #     ONLY_ACTIVE_ARCH=NO says what holds for such a destination anyway.
+      #     `ci.yml` still compiles the x86_64 slice.
+      #   - -jobs 2: three compilers, each with an extractor beside it, exhaust
+      #     the memory.
+      #   - COMPILER_INDEX_STORE_ENABLE=NO: nothing here reads the index.
       #
-      # It was not enough on its own. Run 35566694058 carried that flag and
-      # died the same way, 91 minutes into this step — so what kills the runner
-      # is not how much work there is but how much of it is alive at once, and
-      # halving the total left the peak untouched. The same peak is visible in
-      # the last green run, 35511502709: inside its 51m44s build are single
-      # stalls of 582s, 468s and 185s between consecutive compile lines, which
-      # is a 7 GB machine swapping, not a 3-core machine computing.
+      # If a runner is lost again, the next step is a larger runner, not a
+      # longer limit.
       #
-      # `-jobs 2` is the lever for that peak. Three concurrent `swiftc`
-      # processes, each with an extractor writing TRAP files beside it, is the
-      # whole of this box before the operating system takes its share; two
-      # leaves headroom, and wall clock is the thing this job has to spare.
-      # `COMPILER_INDEX_STORE_ENABLE=NO` drops index-while-building, which
-      # costs memory and a pass over every file to produce an index store that
-      # nothing here reads — the extractor builds its own database.
-      #
-      # If a run dies here again, the next lever is the runner, not the
-      # timeout, which never had anything to do with it: this job is alone on
-      # `macos-26` and a 6-core, 14 GB `macos-26-xlarge` would end the question
-      # — at a price, where everything above is free. Measure before paying:
-      # the build step's duration in a green run is the number that says
-      # whether the headroom arrived.
-      #
-      # At the project's own deployment floor, iOS 18.4, like every job in
-      # `ci.yml`: an older SDK is no reason to analyse a different build. The
-      # app's two iOS 27.0 APIs, the maker's `reorderable()` and
-      # `reorderContainer(for:)`, sit behind `#if compiler(>=6.4)` in
-      # `TrailStopReordering.swift`, so this build compiles the `onMove` rows
-      # that run below iOS 27 instead. Its two iOS 27.1 APIs, behind
-      # `#if canImport(SwiftUI, _version: 8.0.85)` in `MapTrailingBarColumn.swift`
-      # and `HorizontalSheetToolbar.swift`, are compiled out here too, leaving
-      # the paths that run below 27.1 (*CI* in AGENTS.md lists all four).
-      #
-      # Not piped through xcbeautify: this build is an input to the extractor
-      # rather than a report for a human, and when extraction goes wrong the
-      # raw compiler invocations are what says why.
+      # Raw output on purpose: when extraction goes wrong, the compiler
+      # invocations are what says why.
       - name: Build for analysis
         run: |
           set -o pipefail
