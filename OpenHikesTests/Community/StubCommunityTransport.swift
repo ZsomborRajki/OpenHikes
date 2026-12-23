@@ -33,6 +33,8 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         var detailRequests: [String] = []
         /// The submission ids publication checks asked about.
         var publicationChecks: [String] = []
+        /// The submissions asked after by name.
+        var submissionChecks: [String] = []
         /// The exclusion set each listing request carried.
         var exclusions: [Set<String>] = []
         /// The scope each nearby request carried. The rows are the same either
@@ -90,6 +92,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// What a publication check answers. `nil`, the default, is not published
     /// yet.
     var publicationResult: Result<CommunityListing?, CommunityFailure> = .success(nil)
+    /// Whether a submission is still there. An `any Error`, so that a suite can
+    /// script a cancellation.
+    var holdsSubmissionResult: Result<Bool, any Error> = .success(true)
     /// The map's lines, by listing. None by default.
     var outlinesResult: Result<[String: [RouteCoordinate]], CommunityFailure> = .success([:])
     /// What the review queue answers. Empty by default.
@@ -148,6 +153,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// Holds a publication check, so that the hike can be shared again while
     /// it waits.
     var beforePublicationReturns: (@Sendable () async -> Void)?
+    /// Holds the answer about a submission, so that the hike can change while
+    /// it waits.
+    var beforeHoldsSubmissionReturns: (@Sendable () async -> Void)?
     /// Holds the review queue.
     var beforeQueueReturns: (@Sendable () async -> Void)?
     /// Holds a hike's contributed photographs, so that they land after a

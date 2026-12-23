@@ -26,6 +26,13 @@ nonisolated extension StubCommunityTransport {
     }
 
     @concurrent
+    func holdsSubmission(_ submissionID: String) async throws -> Bool {
+        state.withLock { $0.submissionChecks.append(submissionID) }
+        await beforeHoldsSubmissionReturns?()
+        return try holdsSubmissionResult.get()
+    }
+
+    @concurrent
     func queuePhotosForReview(submissionID: String) async throws {
         state.withLock { $0.photoQueueAttempts.append(submissionID) }
         if let failure = nextQueueingFailure() { throw failure }

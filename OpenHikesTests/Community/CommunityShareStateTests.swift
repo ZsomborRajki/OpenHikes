@@ -107,7 +107,7 @@ struct CommunityShareStateTests {
             publications: [.notShared],
             eligibilities: photographsOnly,
             contributions: [.awaitingReview],
-            tap: .photoWithdrawalForm,
+            tap: .waitingPhotosMenu,
             symbol: "hourglass",
             needsLine: false
         ),
@@ -123,7 +123,7 @@ struct CommunityShareStateTests {
         Row(
             testDescription: "the hike is waiting",
             publications: [.awaitingReview],
-            tap: .withdrawalForm,
+            tap: .waitingMenu,
             symbol: "hourglass",
             needsLine: true
         ),

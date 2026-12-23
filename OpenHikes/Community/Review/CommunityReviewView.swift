@@ -76,7 +76,7 @@ struct CommunityReviewView: View {
                 declineWarning: """
                 The route and photographs are deleted for good. \
                 The hiker is not told, and their app goes on reading \
-                “waiting for review”.
+                “waiting for review” until they check.
                 """,
                 isConfirmingDecline: Bindable(decisions).isConfirmingDecline,
                 decisionFailure: Bindable(decisions).decisionFailure,

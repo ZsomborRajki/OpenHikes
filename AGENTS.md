@@ -1303,6 +1303,11 @@ world-readable: browsing needs no account.
   happens only through an explicit *Check Whether It's Still Live*, and
   `forgetPublication` clears both columns only after the listing is confirmed
   gone, because queries are eventually consistent.
+- **A waiting upload can be found gone, never declined**
+  (`CommunityWaitingCheck`), a hike's or photographs', and only when the hiker
+  taps. The submission is fetched by record name, because publishing leaves it
+  in place while a query can miss a new listing. Only the server's own
+  *unknown item* for that record may offer *Reset*; any failure clears nothing.
 - **Reporting is an email; blocking is device-local**, because browsing needs
   no account. `CommunityBlockList` keeps blocks in unsynced `UserDefaults`,
   keyed on `CommunityHike.authorID` (the CloudKit creator, which the app copies
@@ -1334,10 +1339,10 @@ world-readable: browsing needs no account.
   `CommunityShareDisclosureTests` holds the share footer to the payload. The
   privacy manifest, and the privacy policy and the terms on openhikes.app with
   their translations, change whenever one of these does: what is sent, what a
-  reviewer may do, the removal, *Check Whether It's Still Live*, reset or
-  *Finish Sending* flows, what the Commons requests ask for or keep, or
-  `CommunityPublisher.maximumPhotos` (36). App Store Connect's own privacy
-  answers are separate, and the manifest does not update them.
+  reviewer may do, the removal, *Check Whether It's Still Live*, *Still
+  Waiting*, reset or *Finish Sending* flows, what the Commons requests ask for
+  or keep, or `CommunityPublisher.maximumPhotos` (36). App Store Connect's own
+  privacy answers are separate, and the manifest does not update them.
 
 ### Links to a hike
 

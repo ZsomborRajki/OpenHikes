@@ -2,7 +2,8 @@
 //  SeededCommunityTransport+Queueing.swift
 //  OpenHikes
 //
-//  The queueing half of an upload, for the stand-in database.
+//  The queueing half of an upload, and whether it is still there, for the
+//  stand-in database.
 //
 
 #if DEBUG
@@ -19,6 +20,12 @@ nonisolated extension SeededCommunityTransport {
     @concurrent
     func queueForReview(submissionID: String) async throws {
         guard scenario != .failing else { throw CommunityFailure.notSignedIn }
+    }
+
+    @concurrent
+    func holdsSubmission(_ submissionID: String) async throws -> Bool {
+        guard scenario != .failing else { throw CommunityFailure.unreachable }
+        return scenario != .declined
     }
 
     @concurrent

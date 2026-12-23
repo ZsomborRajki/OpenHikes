@@ -22,8 +22,8 @@ enum CommunityShareState: Equatable {
     /// Uploaded, and the review queue was never told. `photoTarget` is where
     /// the photographs were going, when this hike alone can say.
     case unfinished(CommunityUploadKind, photoTarget: CommunityPhotoTarget?)
-    /// Sent, with no listing seen. Never *rejected*: a decline leaves the same
-    /// absence as a review still to come. See ``Hike/communityListingID``.
+    /// Sent, with no listing seen. Never *rejected*
+    /// (``CommunityWaitingCheck``).
     case waiting
 
     /// The order is the precedence. An unfinished upload comes first, because
@@ -67,12 +67,12 @@ enum CommunityShareState: Equatable {
         switch self {
         // A refused hike opens the same form, which says why it cannot go.
         case .refused, .shareable: .shareForm
-        case .waiting: .withdrawalForm
+        case .waiting: .waitingMenu
         case .published(let contribution): .publishedMenu(contribution)
         case .photographs(let target, .notShared): .photoForm(target)
         // Never the send form: a second set would be a second copy of the
         // same pictures.
-        case .photographs(_, .awaitingReview): .photoWithdrawalForm
+        case .photographs(_, .awaitingReview): .waitingPhotosMenu
         case .photographs(let target, .published): .photographsMenu(target)
         case .unfinished(.route, _): .finishMenu
         case .unfinished(.photos, let target): .finishPhotosMenu(target)
@@ -91,8 +91,10 @@ enum CommunityShareTap: Equatable {
     case photoForm(CommunityPhotoTarget)
     /// Add more photographs, or ask for the ones that are live back.
     case photographsMenu(CommunityPhotoTarget)
-    case photoWithdrawalForm
     case publishedMenu(CommunityContributionState)
     case shareForm
-    case withdrawalForm
+    /// Check whether the hike is still waiting, or ask for it back.
+    case waitingMenu
+    /// ``waitingMenu`` about the photographs.
+    case waitingPhotosMenu
 }

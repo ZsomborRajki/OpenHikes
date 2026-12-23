@@ -301,6 +301,7 @@ nonisolated final class CommunityUITests: XCTestCase {
         let app = shareTheImportedHike(scenario: .seeded)
 
         tapWhenReady(element("community-share-button", in: app))
+        tapWhenReady(element("community-withdraw-button", in: app))
         XCTAssertTrue(
             element("community-withdrawal-note", in: app)
                 .waitForExistence(timeout: UITestTimeout.existence),
@@ -315,6 +316,29 @@ nonisolated final class CommunityUITests: XCTestCase {
             (message.label + (message.value as? String ?? ""))
                 .contains("CommunityHikeSubmission:"),
             "the request has to name the submission a reviewer would delete"
+        )
+    }
+
+    /// Nothing tells this device that its submission is gone, so a declined
+    /// hike goes on reading *waiting for review*. The way back: ask, be told,
+    /// reset, share.
+    @MainActor
+    func testAWaitingHikeWhoseSubmissionIsGoneCanBeSharedAgain() {
+        let app = shareTheImportedHike(scenario: .declined)
+
+        tapWhenReady(element("community-share-button", in: app))
+        tapWhenReady(element("community-waiting-check-button", in: app))
+        XCTAssertTrue(
+            app.alerts["No longer waiting for review"].waitForExistence(timeout: UITestTimeout.existence),
+            "a hike whose submission is gone should say so, and never why"
+        )
+        tapWhenReady(element("community-liveness-reset-button", in: app))
+
+        tapWhenReady(element("community-share-button", in: app))
+        XCTAssertTrue(
+            element("community-author-field", in: app)
+                .waitForExistence(timeout: UITestTimeout.existence),
+            "a reset hike should open the share form again"
         )
     }
 }
