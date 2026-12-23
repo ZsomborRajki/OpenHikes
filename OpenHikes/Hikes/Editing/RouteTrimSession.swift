@@ -27,6 +27,10 @@ import RealModule
 
 @Observable
 final class RouteTrimSession: SheetSession {
+    typealias Measuring = @concurrent @Sendable (RouteEditSources, RouteAssembly?, [RouteStep]) async throws
+        -> RouteTrimLine
+    typealias Editing = @concurrent @Sendable (@Sendable () -> EditedLine?) async -> EditedLine?
+
     /// The least a trim may leave.
     static let minimumKeptMeters = 50.0
     /// How near its end of the line a cut counts as standing on it.
@@ -42,8 +46,11 @@ final class RouteTrimSession: SheetSession {
     /// Tells the same hike from a new one, and is what a save compares
     /// against.
     @ObservationIgnored private(set) var sources: RouteEditSources?
-    /// Moves each time the visit starts over on new ``sources``. *Looks Good*
-    /// names the one it was drawn over: see ``confirmChecks(in:tappedOn:)``.
+    /// Moves each time the visit starts over on new ``sources``, once they are
+    /// in place. Whatever waits for something worked out from them compares
+    /// this, and not ``loads``, which moves while the old ones still stand.
+    /// *Looks Good* names the one it was drawn over: see
+    /// ``confirmChecks(in:tappedOn:)``.
     private(set) var sourcesRevision = 0
 
     /// In metres along ``line``.
@@ -56,7 +63,10 @@ final class RouteTrimSession: SheetSession {
 
     /// What has been done to the whole line beyond its cuts, in order: see
     /// ``RouteStep``. The hike's own when the visit opens.
-    private(set) var steps: [RouteStep] = []
+    var steps: [RouteStep] {
+        _ = lineRevision
+        return line?.steps ?? []
+    }
     /// Whether the handles pick a stretch out. The cuts are a step by then, so
     /// nothing reads the handles as cuts.
     private(set) var isSelectingStretch = false
@@ -110,6 +120,12 @@ final class RouteTrimSession: SheetSession {
     /// The Health replacement the last save started, kept for a suite to wait
     /// on.
     @ObservationIgnored var workoutReplacement: Task<Void, Never>?
+
+    /// How a line is measured. A suite can hold the answer back.
+    @ObservationIgnored var measure: Measuring = RouteTrimLine.measuring(_:under:steps:)
+    /// Works out what a save writes, off the main actor. A suite can hold it
+    /// back.
+    @ObservationIgnored var edit: Editing = { work in work() }
 
     @ObservationIgnored private weak var preview: RouteTrimPreview?
     @ObservationIgnored private(set) var isEnded = false
@@ -209,8 +225,7 @@ final class RouteTrimSession: SheetSession {
         loads += 1
         let mine = loads
         let saved = sources.edit?.assembly
-        let made = sources.edit?.routeSteps ?? []
-        guard let measured = try? await RouteTrimLine.measuring(sources, under: saved, steps: made),
+        guard let measured = try? await measure(sources, saved, sources.edit?.routeSteps ?? []),
               !Task.isCancelled, mine == loads
         else { return }
         // Before anything is shown: the list draws each answer's length as
@@ -221,7 +236,6 @@ final class RouteTrimSession: SheetSession {
         self.sources = sources
         sourcesRevision += 1
         checks = saved?.checks ?? []
-        steps = made
         isSelectingStretch = false
         trimStepIsOnlyForTheStretch = false
         junctionMeters = []
@@ -415,8 +429,8 @@ extension RouteTrimSession {
         pieces.checks = checks
         let wanted = RouteTrimLine.choices(of: pieces.checks)
         guard wanted != before.choices else { return }
-        let loaded = loads
-        guard let after = try? await RouteTrimLine.measuring(sources, under: pieces), loaded == loads else { return }
+        let shown = sourcesRevision
+        guard let after = try? await measure(sources, pieces, []), shown == sourcesRevision else { return }
         staleStretches = Self.staleStretches(of: pieces, in: sources)
         line = after
         let start = anchors[.start].map { $0.line.meters(matching: $0.meters, on: after, for: .start) } ?? 0
@@ -486,20 +500,24 @@ extension RouteTrimSession {
         // A line drawn under other answers than it would be saved with is not
         // kept.
         guard let line, let sources, hasChanges, line.choices == RouteTrimLine.choices(of: checks),
-              line.steps == steps, !isSelectingStretch
+              !isSelectingStretch
         else { return nil }
         var pieces = assembly
         // A save is a look at every stretch.
         for index in (pieces?.checks ?? []).indices { pieces?.checks[index].isChecked = true }
         let cuts = EditedLine.Cuts(range: trim, takingOff: pausesTakenOff)
-        return await Self.edited(
-            line,
-            cuts: cuts,
-            assembly: pieces,
-            replacing: sources.current,
-            cutBefore: cutWhenLoaded,
-            recordedBefore: currentRecordedSeconds
-        )
+        return await edit { [pieces, cutWhenLoaded, currentRecordedSeconds] in
+            EditedLine(
+                line.applied,
+                steps: line.steps,
+                distances: line.distances,
+                cuts: cuts,
+                replacing: sources.current,
+                cutBefore: cutWhenLoaded,
+                assembly: pieces,
+                recordedBefore: currentRecordedSeconds
+            )
+        }
     }
 
     // MARK: Steps
@@ -520,14 +538,13 @@ extension RouteTrimSession {
         trimStepIsOnlyForTheStretch onlyForTheStretch: Bool = false,
         isNewStep: Bool = false
     ) async -> Bool {
+        // Before the wait: `next` was worked out on the line shown now.
+        let shown = sourcesRevision
         await settled()
         guard let sources, let before = line else { return false }
         var pieces = sources.edit?.assembly
         pieces?.checks = checks
-        let loaded = loads
-        guard let after = try? await RouteTrimLine.measuring(sources, under: pieces, steps: next),
-              loaded == loads
-        else { return false }
+        guard let after = try? await measure(sources, pieces, next), shown == sourcesRevision else { return false }
         if isNewStep, !after.applied.lastStepChangedLine { return false }
         guard after.route != before.route || next.count < steps.count || selectingStretch != isSelectingStretch else {
             return false
@@ -538,8 +555,7 @@ extension RouteTrimSession {
         let stale = next == (sources.edit?.routeSteps ?? [])
             ? Self.staleStretches(of: pieces, in: sources)
             : await Self.groundLeft(of: sources.current, by: after.route)
-        guard loaded == loads else { return false }
-        steps = next
+        guard shown == sourcesRevision else { return false }
         isSelectingStretch = selectingStretch
         trimStepIsOnlyForTheStretch = onlyForTheStretch
         line = after
@@ -615,27 +631,6 @@ extension RouteTrimSession {
         endMeters = min(max(stretch.upperBound, startMeters), line.totalMeters)
         anchors = [.start: (line, startMeters), .end: (line, endMeters)]
         noteCuts()
-    }
-
-    @concurrent
-    nonisolated private static func edited(
-        _ line: RouteTrimLine,
-        cuts: EditedLine.Cuts,
-        assembly: RouteAssembly?,
-        replacing current: [RouteCoordinate],
-        cutBefore: Set<RouteTrimHandle>,
-        recordedBefore: TimeInterval
-    ) async -> EditedLine? {
-        EditedLine(
-            line.applied,
-            steps: line.steps,
-            distances: line.distances,
-            cuts: cuts,
-            replacing: current,
-            cutBefore: cutBefore,
-            assembly: assembly,
-            recordedBefore: recordedBefore
-        )
     }
 
     /// On the map, or `nil` with no line.

@@ -72,8 +72,11 @@ extension RouteTrimSession {
     /// - Parameter ground: what the step was worked out on, for one that
     ///   waited for a path: it is made only on the same.
     @discardableResult private func make(_ step: RouteStep, on ground: StepGround? = nil) async -> Bool {
+        let shown = sourcesRevision
         await settled()
-        guard line != nil, !isSaving, ground == nil || ground == stepGround else { return false }
+        guard line != nil, !isSaving, shown == sourcesRevision, ground == nil || ground == stepGround else {
+            return false
+        }
         var next = steps
         if let range = trim { next.append(.trim(range, endPauses: pausesTakenOff)) }
         next.append(step)
