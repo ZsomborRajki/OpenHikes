@@ -49,8 +49,8 @@ struct VectorTileTrailIconTests {
         let far = try draw([bench], at: wider)
         let near = try draw([bench], at: path)
 
-        #expect(!VectorTileFixture.image(far, has: "#666666"))
-        #expect(VectorTileFixture.image(near, has: "#666666"))
+        #expect(try !VectorTileFixture.image(far, has: "#666666"))
+        #expect(try VectorTileFixture.image(near, has: "#666666"))
     }
 
     /// The bin nine grid units west of this bench would claim the space
@@ -100,7 +100,7 @@ struct VectorTileTrailIconTests {
         )
         let alone = try draw([cross], at: target)
         let together = try draw([cross, bench], at: target)
-        #expect(VectorTileFixture.image(alone, has: "#333333"))
+        #expect(try VectorTileFixture.image(alone, has: "#333333"))
         let before = try #require(alone.dataProvider?.data as Data?)
         let after = try #require(together.dataProvider?.data as Data?)
         #expect(before == after)

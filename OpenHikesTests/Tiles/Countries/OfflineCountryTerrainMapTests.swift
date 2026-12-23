@@ -26,40 +26,14 @@ struct OfflineCountryTerrainMapTests {
     private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5826)
     private static let key = "\(TileProvider.openHikesTerrain.id)/\(inside.z)/\(inside.x)/\(inside.y)"
     private static let ownLand = "#F4F3EC"
-    // swiftlint:disable force_unwrapping
-    private let rasterURL = URL(string: "https://raster.example.invalid/tile.png")!
-    private var source: VectorTileSource {
-        VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)
-    }
-    // swiftlint:enable force_unwrapping
-
-    private var landTile: Data {
-        VectorTileFixture.data([
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
-        ])
-    }
-
-    private func slovenia(in directory: URL) throws -> OfflineCountryArchives.Country {
-        let bytes = OfflineCountryFixture.archive([Self.inside: landTile], maximumZoom: 14)
-        let country = OfflineCountryFixture.country(bytes: bytes)
-        return try OfflineCountryFixture.opened(country, holding: [.basemap: bytes], in: directory)
-    }
+    private let rasterURL = VectorTileServerFixture.rasterURL("tile.png")
+    private let source = VectorTileServerFixture.source
 
     /// A hillside in shadow all over, under the tile.
     private static var ground: [ElevationSquare: ElevationSquareFile?] {
         ReliefFixture.squares(under: inside) { latitude, longitude in
             1200 + (latitude - 46.05) * 20_000 - (longitude - 14.5) * 14_000
         }
-    }
-
-    private func has(_ image: TileImage?, _ hex: String) -> Bool {
-        image?.cgImage.map { VectorTileFixture.image($0, has: hex) } ?? false
     }
 
     /// Whether `rgb`, as the fixture packs a color, is the terrain map's
@@ -89,7 +63,7 @@ struct OfflineCountryTerrainMapTests {
             )
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .status(503) }
-            archives.replace(with: [try slovenia(in: directory)])
+            archives.replace(with: [try OfflineCountryFixture.slovenia(in: directory, tile: Self.inside)])
             try await body(stub)
         }
     }
@@ -103,10 +77,13 @@ struct OfflineCountryTerrainMapTests {
         database.fail(with: URLError(.notConnectedToInternet))
         let library = ElevationSquareLibrary(database: database, downloads: downloaded, directory: nil)
 
-        try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub in
+        try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub async throws in
             let shaded = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
 
-            #expect(shaded != nil && !has(shaded, Self.ownLand), "drawn, and in shadow all over")
+            #expect(
+                try shaded != nil && !VectorTileFixture.image(shaded, has: Self.ownLand),
+                "drawn, and in shadow all over"
+            )
             #expect(stub.isBrowsed(Self.key), "filed as the tile")
             #expect(StubTileProtocol.requests.isEmpty && database.requests.isEmpty)
         }
@@ -116,10 +93,10 @@ struct OfflineCountryTerrainMapTests {
     func missingHeightsAreFetched() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
 
-        try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
+        try await withSlovenia(relief: ReliefSquares(library: library)) { stub async throws in
             let shaded = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
 
-            #expect(shaded != nil && !has(shaded, Self.ownLand))
+            #expect(try shaded != nil && !VectorTileFixture.image(shaded, has: Self.ownLand))
             #expect(stub.isBrowsed(Self.key))
             #expect(!database.requests.isEmpty, "the heights were asked for")
             #expect(StubTileProtocol.requests.isEmpty, "and the map was not: the country has it")
@@ -130,10 +107,10 @@ struct OfflineCountryTerrainMapTests {
     func noSignalDrawsTheMapWithoutRelief() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
 
-        try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub in
+        try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub async throws in
             let flat = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
 
-            #expect(has(flat, Self.ownLand), "the terrain map's own land, unshaded")
+            #expect(try VectorTileFixture.image(flat, has: Self.ownLand), "the terrain map's own land, unshaded")
             #expect(!stub.isBrowsed(Self.key) && !stub.isSaved(Self.key))
             #expect(database.requests.isEmpty && StubTileProtocol.requests.isEmpty)
         }
@@ -144,10 +121,10 @@ struct OfflineCountryTerrainMapTests {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
         database.fail(with: URLError(.timedOut))
 
-        try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
+        try await withSlovenia(relief: ReliefSquares(library: library)) { stub async throws in
             let flat = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
 
-            #expect(has(flat, Self.ownLand))
+            #expect(try VectorTileFixture.image(flat, has: Self.ownLand))
             #expect(!stub.isBrowsed(Self.key))
             #expect(StubTileProtocol.requests.isEmpty, "the map still came from the country")
         }
@@ -163,12 +140,12 @@ struct OfflineCountryTerrainMapTests {
     func countryTileIsDrawnAheadOfItsHeights() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
 
-        try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
+        try await withSlovenia(relief: ReliefSquares(library: library)) { stub async throws in
             guard case let .stale(flat) = await stub.cache.loadStoredTileResult(forKey: Self.key) else {
                 Issue.record("the country's map is drawn before its heights are asked for")
                 return
             }
-            #expect(has(flat, Self.ownLand), "the country's map, without relief yet")
+            #expect(try VectorTileFixture.image(flat, has: Self.ownLand), "the country's map, without relief yet")
             #expect(database.requests.isEmpty, "drawn before anything was asked of the network")
             #expect(stub.cache.memoryImage(forKey: Self.key) != nil, "and in the memory tier, where a draw finds it")
             #expect(!stub.isBrowsed(Self.key), "but not kept as the tile")
@@ -178,7 +155,7 @@ struct OfflineCountryTerrainMapTests {
                 Issue.record("the refresh fetches the heights and draws the tile")
                 return
             }
-            #expect(!has(shaded, Self.ownLand), "in shadow all over, now")
+            #expect(try !VectorTileFixture.image(shaded, has: Self.ownLand), "in shadow all over, now")
             #expect(!database.requests.isEmpty)
             #expect(stub.isBrowsed(Self.key), "and this one is the tile")
             #expect(StubTileProtocol.requests.isEmpty, "the map itself never left the country's file")
@@ -214,11 +191,14 @@ struct OfflineCountryTerrainMapTests {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
         let conserving = PowerState(isLowPowerModeEnabled: true)
 
-        try await withSlovenia(relief: ReliefSquares(library: library), power: conserving) { stub in
+        try await withSlovenia(relief: ReliefSquares(library: library), power: conserving) { stub async throws in
             stub.cache.setNetworkConditions(TileNetworkConditions(isOnline: true, isConstrained: true))
             let refused = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL)
 
-            #expect(has(refused.image, Self.ownLand), "the country's map, flat, rather than nothing")
+            #expect(
+                try VectorTileFixture.image(refused.image, has: Self.ownLand),
+                "the country's map, flat, rather than nothing"
+            )
             #expect(refused.disposition == .loaded)
             #expect(database.requests.isEmpty && StubTileProtocol.requests.isEmpty, "and nothing was asked")
             #expect(!stub.isBrowsed(Self.key), "not kept: its heights are still owed")
@@ -227,7 +207,7 @@ struct OfflineCountryTerrainMapTests {
             stub.cache.setNetworkConditions(TileNetworkConditions(isOnline: true))
             let allowed = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL)
             #expect(allowed.image != nil)
-            #expect(!has(allowed.image, Self.ownLand), "in shadow all over, now")
+            #expect(try !VectorTileFixture.image(allowed.image, has: Self.ownLand), "in shadow all over, now")
             #expect(!database.requests.isEmpty, "the heights were asked for")
         }
     }
@@ -254,8 +234,8 @@ struct OfflineCountryTerrainMapTests {
         try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub in
             let drawn = try #require(await stub.cache.loadTile(forKey: Self.key, url: rasterURL))
             let image = try #require(drawn.cgImage)
-            let west = VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
-            let far = VectorTileFixture.colors(of: image, in: CGRect(x: 480, y: 200, width: 24, height: 60))
+            let west = try VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
+            let far = try VectorTileFixture.colors(of: image, in: CGRect(x: 480, y: 200, width: 24, height: 60))
 
             #expect(!west.contains(where: Self.isBareLand), "the country's side is shaded")
             #expect(far.allSatisfy(Self.isBareLand), "the ground past its heights is not")
@@ -276,10 +256,10 @@ struct OfflineCountryTerrainMapTests {
         try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
             let drawn = try #require(await stub.cache.loadTile(forKey: Self.key, url: rasterURL))
             let image = try #require(drawn.cgImage)
-            let west = VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
+            let west = try VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
 
             #expect(!west.contains(where: Self.isBareLand))
-            #expect(has(drawn, Self.ownLand), "flat where the square is missing")
+            #expect(try VectorTileFixture.image(drawn, has: Self.ownLand), "flat where the square is missing")
             #expect(!stub.isBrowsed(Self.key))
         }
     }
@@ -289,10 +269,10 @@ struct OfflineCountryTerrainMapTests {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
         let light = "\(TileProvider.openStreetMap.id)/\(Self.inside.z)/\(Self.inside.x)/\(Self.inside.y)"
 
-        try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
+        try await withSlovenia(relief: ReliefSquares(library: library)) { stub async throws in
             let plain = await stub.cache.loadTile(forKey: light, url: rasterURL)
 
-            #expect(has(plain, "#F2EFE9"))
+            #expect(try VectorTileFixture.image(plain, has: "#F2EFE9"))
             #expect(database.requests.isEmpty && StubTileProtocol.requests.isEmpty)
         }
     }
@@ -301,7 +281,7 @@ struct OfflineCountryTerrainMapTests {
     func answersByWhatIsHeld() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            archives.replace(with: [try slovenia(in: directory)])
+            archives.replace(with: [try OfflineCountryFixture.slovenia(in: directory, tile: Self.inside)])
             let (library, _) = ReliefFixture.library(holding: Self.ground)
             let relief = ReliefSquares(library: library)
             let drawing = OfflineCountryDrawing(

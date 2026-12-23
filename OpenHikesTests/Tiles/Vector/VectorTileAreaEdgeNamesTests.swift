@@ -158,9 +158,9 @@ struct VectorTileAreaEdgeNamesTests {
         let unnamed = try image(area("Triglavski narodni park", size: size(100_000, atZ: 13)))
         let lands = try image(area("Kakadu", size: size(250_000, atZ: 13), kind: "aboriginal_lands"))
 
-        #expect(VectorTileFixture.image(named, has: "#008000"))
-        #expect(!VectorTileFixture.image(unnamed, has: "#008000"), "the border alone is fainter than a letter")
-        #expect(VectorTileFixture.image(lands, has: "#82643A"))
+        #expect(try VectorTileFixture.image(named, has: "#008000"))
+        #expect(try !VectorTileFixture.image(unnamed, has: "#008000"), "the border alone is fainter than a letter")
+        #expect(try VectorTileFixture.image(lands, has: "#82643A"))
     }
 
     // MARK: Helpers
@@ -196,14 +196,8 @@ struct VectorTileAreaEdgeNamesTests {
 
     private func image(_ feature: VectorTileFixture.Feature) throws -> CGImage {
         let address = VectorTileAddress(z: 13, x: 4400, y: 2900)
-        let land = VectorTileFixture.Layer(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-        let layers = [land, .init(name: VectorTileRasterizer.protectedAreasLayer, features: [feature])]
+        let area = VectorTileFixture.Layer(name: VectorTileRasterizer.protectedAreasLayer, features: [feature])
+        let layers = [VectorTileFixture.land, area]
         return try #require(try VectorTileFixture.image(layers, from: address, drawing: address))
     }
 }

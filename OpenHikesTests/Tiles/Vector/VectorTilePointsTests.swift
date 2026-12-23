@@ -231,7 +231,7 @@ struct VectorTilePointsTests {
     @Test("a point's icon is drawn on the map, in its fill")
     func iconIsDrawn() throws {
         let fuel = poi(["kind": .string("fuel")])
-        let decoded = try VectorTileFixture.decoded([land, .init(name: "pois", features: [fuel])])
+        let decoded = try VectorTileFixture.decoded([VectorTileFixture.land, .init(name: "pois", features: [fuel])])
 
         let image = try #require(VectorTileRasterizer.image(
             of: decoded,
@@ -242,7 +242,7 @@ struct VectorTilePointsTests {
             points: VectorTilePointSet(style: try Self.style(), icons: SquareIcons())
         ))
 
-        #expect(pixel(image, x: Int(side / 2), y: Int(side / 2)) == [0xFF, 0, 0])
+        #expect(try pixel(image, x: Int(side / 2), y: Int(side / 2)) == [0xFF, 0, 0])
     }
 
     /// Carto's stations come right after the names of places, ahead of every
@@ -253,7 +253,7 @@ struct VectorTilePointsTests {
             poi(["kind": .string("fuel"), "min_zoom": .double(14)]),
             poi(["kind": .string("station"), "min_zoom": .double(16)]),
         ])
-        let decoded = try VectorTileFixture.decoded([land, pois])
+        let decoded = try VectorTileFixture.decoded([VectorTileFixture.land, pois])
 
         let image = try #require(VectorTileRasterizer.image(
             of: decoded,
@@ -264,7 +264,7 @@ struct VectorTilePointsTests {
             points: VectorTilePointSet(style: try Self.style(), icons: SquareIcons())
         ))
 
-        #expect(pixel(image, x: Int(side / 2), y: Int(side / 2)) == [0, 0xFF, 0])
+        #expect(try pixel(image, x: Int(side / 2), y: Int(side / 2)) == [0, 0xFF, 0])
     }
 
     // MARK: Helpers
@@ -333,16 +333,6 @@ struct VectorTilePointsTests {
         }
     }
 
-    private var land: VectorTileFixture.Layer {
-        .init(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-    }
-
     private func poi(
         _ properties: [String: VectorTileFixture.Value],
         at position: (Int, Int)? = nil,
@@ -362,24 +352,9 @@ struct VectorTilePointsTests {
         )
     }
 
-    private func pixel(_ image: CGImage, x: Int, y: Int) -> [Int] {
-        let width = image.width
-        var bytes = [UInt8](repeating: 0, count: width * image.height * 4)
-        bytes.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: width,
-                      height: image.height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: image.height))
-        }
-        let index = (y * width + x) * 4
+    private func pixel(_ image: CGImage, x: Int, y: Int) throws -> [Int] {
+        let bytes = try VectorTileFixture.rgba(of: image)
+        let index = (y * image.width + x) * 4
         return [Int(bytes[index]), Int(bytes[index + 1]), Int(bytes[index + 2])]
     }
 }

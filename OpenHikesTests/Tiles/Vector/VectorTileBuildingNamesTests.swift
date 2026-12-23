@@ -159,13 +159,7 @@ struct VectorTileBuildingNamesTests {
     @Test("a building's name is drawn on the map, and gives way to a point's name on its spot")
     func drawnAfterThePoints() throws {
         let ink = "#444444"
-        let earth = VectorTileFixture.Layer(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
+        let land = VectorTileFixture.land
         let hall = VectorTileFixture.Layer(
             name: VectorTileBuildingNames.layerName,
             features: [building("Messehalle", pixels: 4000)]
@@ -179,10 +173,10 @@ struct VectorTileBuildingNamesTests {
         ])
         let address = tile(z: 15)
 
-        let alone = try #require(try VectorTileFixture.image([earth, hall], from: address, drawing: address))
-        let crowded = try #require(try VectorTileFixture.image([earth, hall, summit], from: address, drawing: address))
+        let alone = try #require(try VectorTileFixture.image([land, hall], from: address, drawing: address))
+        let crowded = try #require(try VectorTileFixture.image([land, hall, summit], from: address, drawing: address))
 
-        #expect(VectorTileFixture.image(alone, has: ink, tolerance: 24))
-        #expect(!VectorTileFixture.image(crowded, has: ink, tolerance: 24))
+        #expect(try VectorTileFixture.image(alone, has: ink, tolerance: 24))
+        #expect(try !VectorTileFixture.image(crowded, has: ink, tolerance: 24))
     }
 }

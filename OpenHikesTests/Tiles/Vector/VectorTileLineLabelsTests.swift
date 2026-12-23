@@ -265,24 +265,14 @@ struct VectorTileLineLabelsTests {
     func streetNameIsDrawn() throws {
         let street = road("minor_road", "Király utca", from: (0, 2048), to: (4096, 2048))
         let nameless = road("minor_road", nil, from: (0, 2048), to: (4096, 2048))
-        let named = [land, .init(name: "roads", features: [street])]
-        let unnamed = [land, .init(name: "roads", features: [nameless])]
+        let named = [VectorTileFixture.land, .init(name: "roads", features: [street])]
+        let unnamed = [VectorTileFixture.land, .init(name: "roads", features: [nameless])]
 
         #expect(try darkPixels(named) > 0)
         #expect(try darkPixels(unnamed) == 0)
     }
 
     // MARK: Helpers
-
-    private var land: VectorTileFixture.Layer {
-        .init(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-    }
 
     private func road(
         _ kind: String,
@@ -309,21 +299,7 @@ struct VectorTileLineLabelsTests {
             height: VectorTileFixture.height
         ))
         let width = image.width
-        var pixels = [UInt8](repeating: 0, count: width * image.height * 4)
-        pixels.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: width,
-                      height: image.height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: image.height))
-        }
+        let pixels = try VectorTileFixture.rgba(of: image)
         let middle = image.height / 2
         let ink = 100
         var count = 0

@@ -161,21 +161,8 @@ struct VectorTileDarkPaletteTests {
 
     // MARK: What it promises
 
-    /// A color's relative luminance, as WCAG works it out.
-    private func luminance(_ color: CGColor) -> Double {
-        guard let rgb = VectorTilePalette.components(of: color)?.rgb else { return .nan }
-        let channel = { (shift: UInt32) -> Double in
-            let encoded = Double((rgb >> shift) & 0xFF) / 255
-            return encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-    }
-
-    /// WCAG's contrast ratio between two colors, 1 for none to 21.
-    private func contrast(_ lhs: CGColor, _ rhs: CGColor) -> Double {
-        let (light, dim) = (max(luminance(lhs), luminance(rhs)), min(luminance(lhs), luminance(rhs)))
-        return (light + 0.05) / (dim + 0.05)
-    }
+    private let luminance = VectorTileFixture.luminance
+    private let contrast = VectorTileFixture.contrast
 
     private func fill(_ kind: String) throws -> CGColor {
         dark.color(try #require(VectorTileStyle.landuseFills[kind]), as: .fill)
@@ -258,13 +245,7 @@ struct VectorTileDarkPaletteTests {
 
     private var layers: [VectorTileFixture.Layer] {
         [
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: whole, y: whole)
-                ),
-            ]),
+            VectorTileFixture.land,
             .init(name: "roads", features: [
                 .init(
                     type: .line,
@@ -280,15 +261,15 @@ struct VectorTileDarkPaletteTests {
         let light = try #require(try VectorTileFixture.image(layers, from: tile, drawing: tile))
         let night = try #require(try VectorTileFixture.image(layers, from: tile, drawing: tile, palette: .dark))
 
-        #expect(VectorTileFixture.image(light, has: "#F2EFE9"))
-        #expect(VectorTileFixture.image(light, has: "#FFFFFF"), "the street")
-        #expect(!VectorTileFixture.image(light, has: "#1C1E20"))
+        #expect(try VectorTileFixture.image(light, has: "#F2EFE9"))
+        #expect(try VectorTileFixture.image(light, has: "#FFFFFF"), "the street")
+        #expect(try !VectorTileFixture.image(light, has: "#1C1E20"))
 
-        #expect(VectorTileFixture.image(night, has: "#1C1E20"))
-        #expect(VectorTileFixture.image(night, has: "#4D5157"), "the street's surface")
-        #expect(VectorTileFixture.image(night, has: "#0E0F11"), "and its casing")
-        #expect(!VectorTileFixture.image(night, has: "#F2EFE9"))
-        #expect(!VectorTileFixture.image(night, has: "#FFFFFF"))
+        #expect(try VectorTileFixture.image(night, has: "#1C1E20"))
+        #expect(try VectorTileFixture.image(night, has: "#4D5157"), "the street's surface")
+        #expect(try VectorTileFixture.image(night, has: "#0E0F11"), "and its casing")
+        #expect(try !VectorTileFixture.image(night, has: "#F2EFE9"))
+        #expect(try !VectorTileFixture.image(night, has: "#FFFFFF"))
     }
 
     /// Carto gives a cave entrance no fill, and its picture names no color,
@@ -311,10 +292,10 @@ struct VectorTileDarkPaletteTests {
             try VectorTileFixture.image(drawn, from: pointTile, drawing: pointTile, palette: .dark)
         )
 
-        #expect(VectorTileFixture.image(light, has: "#000000"))
+        #expect(try VectorTileFixture.image(light, has: "#000000"))
         let icon = dark.color(VectorTileStyle.color("#000000"), as: .icon)
         let iconRGB = try #require(VectorTilePalette.components(of: icon)).rgb
-        #expect(VectorTileFixture.image(night, has: String(format: "#%06X", iconRGB)))
-        #expect(!VectorTileFixture.image(night, has: "#000000"))
+        #expect(try VectorTileFixture.image(night, has: String(format: "#%06X", iconRGB)))
+        #expect(try !VectorTileFixture.image(night, has: "#000000"))
     }
 }

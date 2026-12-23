@@ -275,13 +275,7 @@ struct VectorTileLabelsTests {
     @Test("a name is drawn in ink over the map")
     func nameIsDrawn() throws {
         let layers: [VectorTileFixture.Layer] = [
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-                ),
-            ]),
+            VectorTileFixture.land,
             .init(name: "places", features: [
                 point(["kind": .string("locality"), "kind_detail": .string("town"), "name": .string("Hallstatt")]),
             ]),
@@ -340,21 +334,7 @@ struct VectorTileLabelsTests {
             height: VectorTileFixture.height
         ))
         let width = image.width
-        var pixels = [UInt8](repeating: 0, count: width * image.height * 4)
-        pixels.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: width,
-                      height: image.height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: image.height))
-        }
+        let pixels = try VectorTileFixture.rgba(of: image)
         let middle = width / 2
         let reach = width / 8
         let ink = 100

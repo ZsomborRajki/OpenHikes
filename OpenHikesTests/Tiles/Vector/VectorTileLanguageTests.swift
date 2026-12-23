@@ -26,11 +26,9 @@ struct VectorTileLanguageTests {
     /// Zoom 14's tile over Ljubljana, inside the fixture's Slovenia.
     private static let tile = VectorTileAddress(z: 14, x: 8851, y: 5825)
     private static let key = "osm/14/8851/5825"
-    private let vectorHost = "vector.example.invalid"
-    // swiftlint:disable force_unwrapping
-    private var server: URL { URL(string: "https://\(vectorHost)/")! }
-    private let rasterURL = URL(string: "https://raster.example.invalid/14/8851/5825.png")!
-    // swiftlint:enable force_unwrapping
+    private let vectorHost = VectorTileServerFixture.vectorHost
+    private let server = VectorTileServerFixture.server
+    private let rasterURL = VectorTileServerFixture.rasterURL("14/8851/5825.png")
     /// The same archives at every launch.
     private let manifest = VectorTileArchiveManifest.fixture(revision: 1, basemap: "planet-a")
 
@@ -39,13 +37,7 @@ struct VectorTileLanguageTests {
     private var layers: [VectorTileFixture.Layer] {
         let middle = VectorTileFixture.grid / 2
         return [
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
+            VectorTileFixture.land,
             .init(name: "places", features: [
                 .init(
                     type: .point,
@@ -76,31 +68,11 @@ struct VectorTileLanguageTests {
         ))
     }
 
-    /// `image`'s pixels, as sRGB bytes, or none where there is no image.
-    private func pixels(of image: CGImage?) -> [UInt8] {
-        guard let image, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return [] }
-        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let drew = bytes.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(
-                data: buffer.baseAddress,
-                width: image.width,
-                height: image.height,
-                bitsPerComponent: 8,
-                bytesPerRow: image.width * 4,
-                space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-            return true
-        }
-        return drew ? bytes : []
-    }
-
     /// Whether `image` is the tile drawn in `language`, pixel for pixel.
     private func isDrawn(_ image: TileImage?, in language: String) throws -> Bool {
-        let expected = pixels(of: TileImage(data: try drawn(in: language))?.cgImage)
-        try #require(!expected.isEmpty)
-        return pixels(of: image?.cgImage) == expected
+        let expected = try #require(TileImage(data: try drawn(in: language))?.cgImage)
+        guard let image else { return false }
+        return try VectorTileFixture.rgba(of: try #require(image.cgImage)) == VectorTileFixture.rgba(of: expected)
     }
 
     /// The tile drawn in German three hours ago, as the launch before left
@@ -146,9 +118,7 @@ struct VectorTileLanguageTests {
     /// The tile server answers `vector` (the tile, by default); the raster
     /// template answers with the fixture's raster tile.
     private func serve(vector: StubTileProtocol.Response? = nil) {
-        let host = vectorHost
-        let answer = vector ?? StubTileProtocol.Response(data: VectorTileFixture.data(layers))
-        StubTileProtocol.respond { url in url.host() == host ? answer : .tile() }
+        VectorTileServerFixture.script(vector: vector ?? .init(data: VectorTileFixture.data(layers)))
     }
 
     private var paths: [String] { StubTileProtocol.requests.compactMap { $0.url?.path } }

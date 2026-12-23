@@ -30,14 +30,6 @@ struct VectorTileTerrainDarkMapTests {
     /// The dark map's land, as its palette has it.
     private static let land = "#1C1E20"
 
-    private static let earth = VectorTileFixture.Layer(name: "earth", features: [
-        .init(
-            type: .polygon,
-            properties: ["kind": .string("earth")],
-            geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-        ),
-    ])
-
     /// Ground rising `rise` metres a sample to the south-east, on the grid
     /// `tile` samples its ground on: facing the light where it rises, away
     /// from it where it falls, and level at none.
@@ -50,7 +42,7 @@ struct VectorTileTerrainDarkMapTests {
 
     private static func picture(relief: VectorTileRelief?) throws -> CGImage {
         try #require(VectorTileRasterizer.image(
-            of: try VectorTileFixture.decoded([earth]),
+            of: try VectorTileFixture.decoded([VectorTileFixture.land]),
             from: tile,
             drawing: tile,
             language: "en",
@@ -146,11 +138,11 @@ struct VectorTileTerrainDarkMapTests {
         )
         let middle = CGRect(x: 200, y: 200, width: 100, height: 100)
 
-        let shaded = VectorTileFixture.colors(of: shadow, in: middle)
-        let lighted = VectorTileFixture.colors(of: lit, in: middle)
+        let shaded = try VectorTileFixture.colors(of: shadow, in: middle)
+        let lighted = try VectorTileFixture.colors(of: lit, in: middle)
         #expect(!shaded.isEmpty && shaded.allSatisfy { Self.isDarker($0, than: Self.land) })
         #expect(!lighted.isEmpty && lighted.allSatisfy { Self.isLighter($0, than: Self.land) })
-        #expect(!VectorTileFixture.image(shadow, has: Self.land) && !VectorTileFixture.image(lit, has: Self.land))
+        #expect(try !VectorTileFixture.image(shadow, has: Self.land) && !VectorTileFixture.image(lit, has: Self.land))
     }
 
     /// A lit slope takes the light's warmth and no more of it than leaves a
@@ -164,7 +156,7 @@ struct VectorTileTerrainDarkMapTests {
         let surface = try #require(
             VectorTilePalette.components(of: VectorTilePalette.dark.color(street, as: .surface))
         ).rgb
-        let colors = VectorTileFixture.colors(of: lit, in: CGRect(x: 200, y: 200, width: 100, height: 100))
+        let colors = try VectorTileFixture.colors(of: lit, in: CGRect(x: 200, y: 200, width: 100, height: 100))
 
         #expect(colors.allSatisfy { Self.isDarker($0, than: String(format: "#%06X", surface)) })
     }
@@ -175,11 +167,11 @@ struct VectorTileTerrainDarkMapTests {
         let plain = try Self.picture(relief: nil)
 
         let (drawn, expected) = (
-            VectorTileFixture.colors(of: level, in: Self.whole),
-            VectorTileFixture.colors(of: plain, in: Self.whole)
+            try VectorTileFixture.colors(of: level, in: Self.whole),
+            try VectorTileFixture.colors(of: plain, in: Self.whole)
         )
         #expect(drawn == expected, "no tint and no line where nothing rises")
-        #expect(VectorTileFixture.image(level, has: Self.land))
+        #expect(try VectorTileFixture.image(level, has: Self.land))
     }
 
     /// The light map's lines are a dark brown on pale ground. Drawn so on
@@ -190,28 +182,19 @@ struct VectorTileTerrainDarkMapTests {
         let bare = try Self.picture(relief: VectorTileRelief(heights: heights, shading: .dark, contours: nil))
         let lined = try Self.picture(relief: VectorTileRelief(heights: heights, style: .dark))
 
-        let ground = VectorTileFixture.colors(of: bare, in: Self.whole)
-        let withLines = VectorTileFixture.colors(of: lined, in: Self.whole)
+        let ground = try VectorTileFixture.colors(of: bare, in: Self.whole)
+        let withLines = try VectorTileFixture.colors(of: lined, in: Self.whole)
         #expect(ground.allSatisfy { !Self.isLighter($0, than: Self.land) }, "all of it in shadow")
         #expect(withLines.contains { Self.isLighter($0, than: Self.land) }, "and the lines stand out of it")
     }
 
     // MARK: Through the cache
 
-    private let vectorHost = "vector.example.invalid"
-    // swiftlint:disable force_unwrapping
-    private let rasterURL = URL(string: "https://raster.example.invalid/11/1100/712.png")!
-    private var source: VectorTileSource {
-        VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
-    }
-    // swiftlint:enable force_unwrapping
+    private let rasterURL = VectorTileServerFixture.rasterURL("11/1100/712.png")
+    private let source = VectorTileServerFixture.source
 
     private static func key(_ providerID: String) -> String {
         "\(providerID)/\(wide.z)/\(wide.x)/\(wide.y)"
-    }
-
-    private func has(_ image: TileImage?, _ hex: String) -> Bool {
-        image?.cgImage.map { VectorTileFixture.image($0, has: hex) } ?? false
     }
 
     /// The responses are `StubTileProtocol`'s, which is process-wide, so
@@ -222,19 +205,17 @@ struct VectorTileTerrainDarkMapTests {
         let (library, database) = ReliefFixture.library(holding: ground)
         let stub = TileSandbox(scripted: true, vectorSource: source, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
-        let host = vectorHost
-        let tileBytes = VectorTileFixture.data([Self.earth])
-        StubTileProtocol.respond { url in url.host() == host ? .init(data: tileBytes) : .tile() }
+        VectorTileServerFixture.script(vector: .init(data: VectorTileFixture.landTile))
 
         let shaded = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrainDark), url: rasterURL))
         let asked = database.requests.count
         let plain = try #require(await stub.cache.loadTile(forKey: Self.key(Self.dark), url: rasterURL))
 
-        #expect(!has(shaded, Self.land), "no pixel is left the land's own color")
+        #expect(try !VectorTileFixture.image(shaded, has: Self.land), "no pixel is left the land's own color")
         let middle = CGRect(x: 200, y: 200, width: 100, height: 100)
-        let colors = try #require(shaded.cgImage.map { VectorTileFixture.colors(of: $0, in: middle) })
+        let colors = try VectorTileFixture.colors(of: try #require(shaded.cgImage), in: middle)
         #expect(colors.allSatisfy { Self.isDarker($0, than: Self.land) }, "the hillside faces away from the light")
-        #expect(has(plain, Self.land), "and OpenHikes Dark is drawn as it always was")
+        #expect(try VectorTileFixture.image(plain, has: Self.land), "and OpenHikes Dark is drawn as it always was")
         #expect(stub.isBrowsed(Self.key(Self.terrainDark)) && stub.isBrowsed(Self.key(Self.dark)))
         #expect(asked > 0 && database.requests.count == asked, "only the map with relief asks for heights")
     }

@@ -23,16 +23,6 @@ struct VectorTileNameOrderTests {
     /// How far a letter's edge may be from its ink and still be the ink.
     private let inkTolerance = 24
 
-    private var earth: VectorTileFixture.Layer {
-        .init(name: "earth", features: [
-            .init(
-                type: .polygon,
-                properties: ["kind": .string("earth")],
-                geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-            ),
-        ])
-    }
-
     /// A lake's name, a little below the middle of the tile, where a name
     /// under a point at the middle stands.
     private var lake: VectorTileFixture.Layer {
@@ -68,12 +58,12 @@ struct VectorTileNameOrderTests {
 
     private func draw(_ layers: [VectorTileFixture.Layer], at address: VectorTileAddress? = nil) throws -> CGImage {
         let drawn = address ?? tile
-        return try #require(try VectorTileFixture.image([earth] + layers, from: drawn, drawing: drawn))
+        return try #require(try VectorTileFixture.image([VectorTileFixture.land] + layers, from: drawn, drawing: drawn))
     }
 
     @Test("a lake is named where nothing has its room")
     func lakeAlone() throws {
-        #expect(VectorTileFixture.image(try draw([lake]), has: lakeInk, tolerance: inkTolerance))
+        #expect(try VectorTileFixture.image(try draw([lake]), has: lakeInk, tolerance: inkTolerance))
     }
 
     /// Triglav's glacier took the room of the hut beside it, and a tarn's
@@ -84,7 +74,7 @@ struct VectorTileNameOrderTests {
 
         let image = try draw([lake, summit])
 
-        #expect(!VectorTileFixture.image(image, has: lakeInk, tolerance: inkTolerance))
+        #expect(try !VectorTileFixture.image(image, has: lakeInk, tolerance: inkTolerance))
     }
 
     /// Only the summit's icon claims its room before the street's name.
@@ -96,9 +86,9 @@ struct VectorTileNameOrderTests {
         let nameless = try draw([street(named: nil), summit], at: address)
         let named = try draw([street(named: "Kammweg"), summit], at: address)
 
-        #expect(VectorTileFixture.image(nameless, has: summitInk, tolerance: inkTolerance))
-        #expect(!VectorTileFixture.image(named, has: summitInk, tolerance: inkTolerance))
-        #expect(VectorTileFixture.image(named, has: streetInk, tolerance: inkTolerance))
+        #expect(try VectorTileFixture.image(nameless, has: summitInk, tolerance: inkTolerance))
+        #expect(try !VectorTileFixture.image(named, has: summitInk, tolerance: inkTolerance))
+        #expect(try VectorTileFixture.image(named, has: streetInk, tolerance: inkTolerance))
     }
 
     /// Carto orders the areas by size ahead of every point without a
@@ -111,6 +101,6 @@ struct VectorTileNameOrderTests {
 
         let image = try draw([lake, station], at: street)
 
-        #expect(VectorTileFixture.image(image, has: lakeInk, tolerance: inkTolerance))
+        #expect(try VectorTileFixture.image(image, has: lakeInk, tolerance: inkTolerance))
     }
 }

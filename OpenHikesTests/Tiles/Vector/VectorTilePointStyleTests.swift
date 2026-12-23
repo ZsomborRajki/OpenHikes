@@ -35,7 +35,7 @@ struct VectorTilePointStyleTests {
             size: iconSize
         ))
 
-        let inked = try #require(opaquePixels(of: image).first)
+        let inked = try #require(try opaquePixels(of: image).first)
         #expect(abs(inked.red - 0x00) <= 3 && abs(inked.green - 0x92) <= 3 && abs(inked.blue - 0xDA) <= 3)
         #expect(CatalogIcons.shared.image(asset: "carto-no-such-icon", fill: nil, size: iconSize) == nil)
     }
@@ -231,24 +231,8 @@ struct VectorTilePointStyleTests {
     }
 
     /// The pixels of `image` the icon covers, unpremultiplied.
-    private func opaquePixels(of image: CGImage) -> [Pixel] {
-        let width = image.width
-        let height = image.height
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        bytes.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: width,
-                      height: height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
+    private func opaquePixels(of image: CGImage) throws -> [Pixel] {
+        let bytes = try VectorTileFixture.rgba(of: image)
         return stride(from: 0, to: bytes.count, by: 4).compactMap { index in
             guard bytes[index + 3] == UInt8.max else { return nil }
             return Pixel(red: Int(bytes[index]), green: Int(bytes[index + 1]), blue: Int(bytes[index + 2]))

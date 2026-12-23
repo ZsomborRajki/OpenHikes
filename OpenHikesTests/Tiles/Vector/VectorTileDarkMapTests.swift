@@ -25,40 +25,13 @@ struct VectorTileDarkMapTests {
     private static let drawnMaps: Set = [
         light, dark, TileProvider.openHikesTerrain.id, TileProvider.openHikesTerrainDark.id,
     ]
-    private let vectorHost = "vector.example.invalid"
-    // swiftlint:disable force_unwrapping
-    private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5700.png")!
-    private var source: VectorTileSource {
-        VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
-    }
-    // swiftlint:enable force_unwrapping
+    private let vectorHost = VectorTileServerFixture.vectorHost
+    private let rasterURL = VectorTileServerFixture.rasterURL("14/8800/5700.png")
+    private let source = VectorTileServerFixture.source
 
     private static func key(_ providerID: String, x: Int = 8800) -> String { "\(providerID)/14/\(x)/5700" }
 
-    private var landTile: Data {
-        VectorTileFixture.data([
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
-        ])
-    }
-
-    private func script(vector: StubTileProtocol.Response) {
-        let host = vectorHost
-        StubTileProtocol.respond { url in
-            url.host() == host ? vector : .tile()
-        }
-    }
-
     private var hosts: [String?] { StubTileProtocol.requests.map { $0.url?.host() } }
-
-    private func has(_ image: TileImage?, _ hex: String) -> Bool {
-        image?.cgImage.map { VectorTileFixture.image($0, has: hex) } ?? false
-    }
 
     @Test("the catalog's two OpenHikes maps are drawn from the same archive, each in its own colors")
     func catalog() {
@@ -77,13 +50,13 @@ struct VectorTileDarkMapTests {
     func oneTileTwoPictures() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .init(data: landTile))
+        VectorTileServerFixture.script(vector: .init(data: VectorTileFixture.landTile))
 
         let day = try #require(await stub.cache.loadTile(forKey: Self.key(Self.light), url: rasterURL))
         let night = try #require(await stub.cache.loadTile(forKey: Self.key(Self.dark), url: rasterURL))
 
-        #expect(has(day, "#F2EFE9") && !has(day, "#1C1E20"))
-        #expect(has(night, "#1C1E20") && !has(night, "#F2EFE9"))
+        #expect(try VectorTileFixture.image(day, has: "#F2EFE9") && !VectorTileFixture.image(day, has: "#1C1E20"))
+        #expect(try VectorTileFixture.image(night, has: "#1C1E20") && !VectorTileFixture.image(night, has: "#F2EFE9"))
         #expect(hosts.allSatisfy { $0 == vectorHost }, "neither asked the raster template")
         #expect(stub.isBrowsed(Self.key(Self.light)) && stub.isBrowsed(Self.key(Self.dark)), "each filed as its own")
         #expect(stub.cache.isDrawnFromVectorTiles(Self.key(Self.dark)))
@@ -95,7 +68,7 @@ struct VectorTileDarkMapTests {
     func noRasterBehindTheDarkMap(status: Int) async {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .status(status))
+        VectorTileServerFixture.script(vector: .status(status))
 
         let night = await stub.cache.loadTile(forKey: Self.key(Self.dark), url: rasterURL)
 
@@ -110,7 +83,7 @@ struct VectorTileDarkMapTests {
     func lightMapStillFallsBack() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .status(503))
+        VectorTileServerFixture.script(vector: .status(503))
 
         let day = try #require(await stub.cache.loadTile(forKey: Self.key(Self.light), url: rasterURL))
 
@@ -135,7 +108,7 @@ struct VectorTileDarkMapTests {
     func savedDarkTileOutlastsAFailingServer() async throws {
         let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
-        script(vector: .status(503))
+        VectorTileServerFixture.script(vector: .status(503))
         try stub.place(in: stub.savedFile(for: Self.key(Self.dark)), agedByDays: 8)
 
         #expect(await stub.cache.loadTile(forKey: Self.key(Self.dark), url: rasterURL) != nil, "the saved copy")

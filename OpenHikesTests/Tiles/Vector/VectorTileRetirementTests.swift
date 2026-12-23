@@ -19,23 +19,9 @@ import UIKit
 @Suite("Vector tiles: a retired archive", .serialized)
 struct VectorTileRetirementTests {
     private let key = "osm/14/8800/5700"
-    private let vectorHost = "vector.example.invalid"
-    // swiftlint:disable force_unwrapping
-    private var server: URL { URL(string: "https://\(vectorHost)/")! }
-    private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5700.png")!
-    // swiftlint:enable force_unwrapping
-
-    private var landTile: Data {
-        VectorTileFixture.data([
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
-        ])
-    }
+    private let vectorHost = VectorTileServerFixture.vectorHost
+    private let server = VectorTileServerFixture.server
+    private let rasterURL = VectorTileServerFixture.rasterURL("14/8800/5700.png")
 
     /// Archives drawn from `planet-old`, with `extras-old` where `extras`,
     /// whose manifest reads answer `answer`.
@@ -60,7 +46,7 @@ struct VectorTileRetirementTests {
     /// 410 for any other; the raster template answers with a raster tile.
     private func serve(_ live: Set<String>) {
         let host = vectorHost
-        let land = StubTileProtocol.Response(data: landTile)
+        let land = StubTileProtocol.Response(data: VectorTileFixture.landTile)
         StubTileProtocol.respond { url in
             guard url.host() == host else { return .tile() }
             let archive = url.pathComponents.dropFirst().first ?? ""

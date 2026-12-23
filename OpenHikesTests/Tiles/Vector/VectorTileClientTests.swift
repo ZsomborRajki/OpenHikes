@@ -20,17 +20,7 @@ struct VectorTileClientTests {
     private let source = VectorTileSource(archiveURL: URL(string: "https://tiles.example.invalid/planet")!, maximumZ: 15)
     private let clock = SteppingClock()
 
-    private var landTile: Data {
-        VectorTileFixture.data([
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
-        ])
-    }
+    private let landTile = VectorTileFixture.landTile
 
     /// The basemap with extras beside it, from zoom 14.
     private var sourceWithExtras: VectorTileSource {

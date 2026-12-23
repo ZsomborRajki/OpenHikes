@@ -28,45 +28,21 @@ struct VectorTileTerrainMapTests {
     /// The terrain map's land, as its palette has it, and Carto's.
     private static let ownLand = "#F4F3EC"
     private static let cartoLand = "#F2EFE9"
-    private let vectorHost = "vector.example.invalid"
-    // swiftlint:disable force_unwrapping
-    private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5701.png")!
-    private var source: VectorTileSource {
-        VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
-    }
-    // swiftlint:enable force_unwrapping
+    private let vectorHost = VectorTileServerFixture.vectorHost
+    private let rasterURL = VectorTileServerFixture.rasterURL("14/8800/5701.png")
+    private let source = VectorTileServerFixture.source
 
     private static func key(_ providerID: String, _ tile: VectorTileAddress = tile) -> String {
         "\(providerID)/\(tile.z)/\(tile.x)/\(tile.y)"
     }
 
-    private var landTile: Data {
-        VectorTileFixture.data([
-            .init(name: "earth", features: [
-                .init(
-                    type: .polygon,
-                    properties: ["kind": .string("earth")],
-                    geometry: VectorTileFixture.rectangle(x: 0...VectorTileFixture.grid, y: 0...VectorTileFixture.grid)
-                ),
-            ]),
-        ])
-    }
-
     private func serveLand() {
-        let host = vectorHost
-        let land = landTile
-        StubTileProtocol.respond { url in
-            url.host() == host ? .init(data: land) : .tile()
-        }
+        VectorTileServerFixture.script(vector: .init(data: VectorTileFixture.landTile))
     }
 
     /// The tile's ground: a hillside in shadow all over.
     private static func hillside(under tile: VectorTileAddress = tile) -> [ElevationSquare: ElevationSquareFile?] {
         ReliefFixture.squares(under: tile, height: ReliefFixture.hillside)
-    }
-
-    private func has(_ image: TileImage?, _ hex: String) -> Bool {
-        image?.cgImage.map { VectorTileFixture.image($0, has: hex) } ?? false
     }
 
     @Test("the catalog's terrain map is the OpenHikes map's archive in its own colors, with its relief")
@@ -120,12 +96,15 @@ struct VectorTileTerrainMapTests {
         let shaded = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrain), url: rasterURL))
         let plain = try #require(await stub.cache.loadTile(forKey: Self.key(Self.light), url: rasterURL))
 
-        #expect(!has(shaded, Self.ownLand), "no pixel is left the land's own color")
-        #expect(!has(shaded, Self.cartoLand))
+        #expect(try !VectorTileFixture.image(shaded, has: Self.ownLand), "no pixel is left the land's own color")
+        #expect(try !VectorTileFixture.image(shaded, has: Self.cartoLand))
         let middle = CGRect(x: 200, y: 200, width: 100, height: 100)
-        let colors = try #require(shaded.cgImage.map { VectorTileFixture.colors(of: $0, in: middle) })
+        let colors = try VectorTileFixture.colors(of: try #require(shaded.cgImage), in: middle)
         #expect(colors.allSatisfy { Self.isDarker($0, than: Self.ownLand) }, "the hillside faces away from the light")
-        #expect(has(plain, Self.cartoLand), "and the OpenHikes map is drawn as it always was")
+        #expect(
+            try VectorTileFixture.image(plain, has: Self.cartoLand),
+            "and the OpenHikes map is drawn as it always was"
+        )
         #expect(stub.isBrowsed(Self.key(Self.terrain)) && stub.isBrowsed(Self.key(Self.light)))
         #expect(!database.requests.isEmpty)
     }
@@ -147,7 +126,7 @@ struct VectorTileTerrainMapTests {
 
         let flat = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrain), url: rasterURL))
 
-        #expect(has(flat, Self.ownLand), "the map, in its own colors, without relief")
+        #expect(try VectorTileFixture.image(flat, has: Self.ownLand), "the map, in its own colors, without relief")
         #expect(!stub.isBrowsed(Self.key(Self.terrain)), "not filed: it is drawn again once the heights can be had")
         #expect(!stub.isSaved(Self.key(Self.terrain)))
     }
@@ -170,10 +149,10 @@ struct VectorTileTerrainMapTests {
 
         let drawn = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrain), url: rasterURL))
         let image = try #require(drawn.cgImage)
-        let west = VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
+        let west = try VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
 
         #expect(west.allSatisfy { Self.isDarker($0, than: Self.ownLand) }, "shaded where its square came")
-        #expect(has(drawn, Self.ownLand), "and flat where it did not")
+        #expect(try VectorTileFixture.image(drawn, has: Self.ownLand), "and flat where it did not")
         #expect(!stub.isBrowsed(Self.key(Self.terrain)))
     }
 
@@ -187,7 +166,7 @@ struct VectorTileTerrainMapTests {
 
         let flat = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrain, wide), url: rasterURL))
 
-        #expect(has(flat, Self.ownLand))
+        #expect(try VectorTileFixture.image(flat, has: Self.ownLand))
         #expect(stub.isBrowsed(Self.key(Self.terrain, wide)))
         #expect(database.requests.isEmpty)
     }
@@ -200,7 +179,7 @@ struct VectorTileTerrainMapTests {
 
         let flat = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrain), url: rasterURL))
 
-        #expect(has(flat, Self.ownLand))
+        #expect(try VectorTileFixture.image(flat, has: Self.ownLand))
         #expect(stub.isBrowsed(Self.key(Self.terrain)))
     }
 
@@ -228,11 +207,10 @@ struct VectorTileTerrainMapTests {
         let (library, database) = ReliefFixture.library(holding: Self.hillside())
         let stub = TileSandbox(scripted: true, vectorSource: source, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
-        let host = vectorHost
-        StubTileProtocol.respond { url in url.host() == host ? .status(status) : .tile() }
+        VectorTileServerFixture.script(vector: .status(status))
 
         #expect(await stub.cache.loadTile(forKey: Self.key(Self.terrain), url: rasterURL) == nil)
-        #expect(StubTileProtocol.requests.allSatisfy { $0.url?.host() == host })
+        #expect(StubTileProtocol.requests.allSatisfy { $0.url?.host() == vectorHost })
         #expect(!stub.isBrowsed(Self.key(Self.terrain)))
         // The heights were never begun, so there is no request to wait out.
         #expect(database.requests.isEmpty, "no square was asked for")

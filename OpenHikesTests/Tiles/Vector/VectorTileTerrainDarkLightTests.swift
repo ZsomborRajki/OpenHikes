@@ -82,20 +82,12 @@ struct VectorTileTerrainDarkLightTests {
         ])
     }
 
-    private static let earth = VectorTileFixture.Layer(name: "earth", features: [
-        .init(
-            type: .polygon,
-            properties: ["kind": .string("earth")],
-            geometry: VectorTileFixture.rectangle(x: 0...grid, y: 0...grid)
-        ),
-    ])
-
     /// `layers` drawn on the dark map with ``ground``'s light and shade in
     /// `look`, no lines over it, or level where `look` is `nil`: each
     /// pixel's red, green and blue and a fourth byte, rows down the tile.
     private static func pixels(_ layers: [VectorTileFixture.Layer], look: ReliefShading.Look?) throws -> [UInt8] {
         let image = try #require(VectorTileRasterizer.image(
-            of: try VectorTileFixture.decoded([earth] + layers),
+            of: try VectorTileFixture.decoded([VectorTileFixture.land] + layers),
             from: tile,
             drawing: tile,
             language: "en",
@@ -103,24 +95,7 @@ struct VectorTileTerrainDarkLightTests {
             palette: .dark,
             relief: look.map { VectorTileRelief(heights: ground, shading: $0, contours: nil) }
         ))
-        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let drawn = pixels.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: image.width,
-                      height: image.height,
-                      bitsPerComponent: 8,
-                      bytesPerRow: image.width * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-                  )
-            else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-            return true
-        }
-        try #require(drawn)
-        return pixels
+        return try VectorTileFixture.rgba(of: image)
     }
 
     private static func luminance(_ pixels: [UInt8], x: Int, y: Int) -> Double {
