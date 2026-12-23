@@ -74,7 +74,8 @@ nonisolated final class TileCache: @unchecked Sendable {
         let image: TileImage
         let storedAt: Date
         /// When this entry was admitted as stale: saved coverage past its age,
-        /// or a tile drawn without all it needs, which is on no disk.
+        /// or a tile drawn without all it needs, which is on no disk and counts
+        /// from when what it was drawn from was read.
         ///
         /// It then answers reads for ``TileCache/staleCoverageRecheckInterval``
         /// instead of being turned away by the TTL. Kept out of this tier it
@@ -135,8 +136,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// asks before it opens a connection.
     let conditions = Mutex(TileNetworkConditions())
 
-    /// Stale saved coverage admitted to the memory tier before this moment no
-    /// longer answers for it.
+    /// An entry whose ``MemoryTile/servedStaleAt`` is not after this moment no
+    /// longer answers for the memory tier.
     ///
     /// Moved forward when interactive fetching is allowed again. Renderers
     /// answer that with a redraw, which reads the memory tier first, so an
@@ -272,6 +273,8 @@ struct FetchedTile {
     /// Drawn without all it needs, so filed in neither tier. See
     /// ``VectorTileClient/Drawing``.
     var isProvisional = false
+    /// See ``TileCache/publishStaleCoverage(_:forKey:token:readAt:)``.
+    var readAt = Date()
 }
 
 #if canImport(UIKit)
@@ -446,7 +449,9 @@ nonisolated extension TileCache {
         // entry lapses rather than filed for a week as it is. A saved copy
         // stays on disk.
         if fetched.isProvisional {
-            return publishStaleCoverage(fetched.image, forKey: key, token: token) ? .loaded(fetched.image) : .failed
+            return publishStaleCoverage(fetched.image, forKey: key, token: token, readAt: fetched.readAt)
+                ? .loaded(fetched.image)
+                : .failed
         }
         // Back into the tier it came from. A refreshed durable tile filed in
         // the browsing tier would leave a hike claiming bytes the OS may

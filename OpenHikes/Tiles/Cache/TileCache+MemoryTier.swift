@@ -115,15 +115,20 @@ nonisolated extension TileCache {
 
     /// Admits a stale or provisional tile to the memory tier, marked as such
     /// (``MemoryTile/servedStaleAt``). It goes to no disk.
+    ///
+    /// - Parameter readAt: When what the tile was drawn from was read, so that
+    ///   a ``staleCoverageInvalidatedAt`` that came while it was drawn turns it
+    ///   away.
     func publishStaleCoverage(
         _ image: TileImage,
         forKey key: String,
-        token: MutationToken
+        token: MutationToken,
+        readAt: Date = Date()
     ) -> Bool {
         let name = diskName(for: key)
         return mutationVersions.withLock { versions in
             guard token == Self.mutationToken(forName: name, in: versions) else { return false }
-            cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: Date())
+            cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: readAt)
             return true
         }
     }
