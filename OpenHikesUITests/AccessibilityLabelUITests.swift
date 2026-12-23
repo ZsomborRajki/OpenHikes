@@ -117,7 +117,7 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
             row.label.contains("50 percent"),
             "the label carries the percentage, got \"\(row.label)\""
         )
-        XCTAssertTrue(row.label.contains("ended"), "and how the walk ended, got \"\(row.label)\"")
+        XCTAssertTrue(row.label.contains("Ended"), "and how the walk ended, got \"\(row.label)\"")
 
         row.tap()
         XCTAssertTrue(
