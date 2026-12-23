@@ -286,9 +286,6 @@ extension MapView.Coordinator {
 
 #if os(iOS)
 extension MapView {
-    /// The refused glyph's size, matched to the camera pill's.
-    private static let refusedSymbolPointSize: CGFloat = 17
-
     /// How tall the pill stands: one control for each of its two buttons.
     static let trackingPillHeight = MapGlassPill.controlSize * 2
 
@@ -366,13 +363,7 @@ extension MapView {
     /// tap goes to the map view, which spins an indicator and gives up.
     private func makeRefusedTrackingButton(_ coordinator: Coordinator) -> UIButton {
         var configuration = UIButton.Configuration.plain()
-        configuration.image = UIImage(
-            systemName: "location.slash",
-            withConfiguration: UIImage.SymbolConfiguration(
-                pointSize: Self.refusedSymbolPointSize,
-                weight: .medium
-            )
-        )
+        configuration.image = MapGlassPill.symbol("location.slash")
         configuration.baseForegroundColor = .secondaryLabel
 
         let button = UIButton(

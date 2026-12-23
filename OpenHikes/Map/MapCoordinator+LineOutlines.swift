@@ -65,7 +65,7 @@ extension MapView.Coordinator {
         }
         libraryMap.renderer?.setBorderColor(color)
         // The selected hike's line, unless its owner picked a border.
-        guard routeBorder == nil, let selected = routeRenderer as? DirectionalPolylineRenderer,
+        guard routeBorder == nil, let selected = routeRenderer,
               selected.borderColor != color
         else { return }
         selected.borderColor = color

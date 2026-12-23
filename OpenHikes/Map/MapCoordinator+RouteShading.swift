@@ -38,7 +38,7 @@ extension MapView.Coordinator {
     /// Hands the live line the stretches that belong to it, each in its step's color
     /// at the line's alpha, or none when they were measured along another hike.
     func applyRouteShades() {
-        guard let renderer = routeRenderer as? DirectionalPolylineRenderer else { return }
+        guard let renderer = routeRenderer else { return }
         let belongs = shadedHikeID != nil && shadedHikeID == routeID
         let alpha = Self.alpha(of: routeTint)
         let shades = belongs

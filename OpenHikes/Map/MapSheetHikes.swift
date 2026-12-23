@@ -182,7 +182,7 @@ private extension MapSheetHikes {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 listHeading
-                hikeActions
+                importButton
             }
             .padding(.horizontal)
 
@@ -227,14 +227,6 @@ private extension MapSheetHikes {
         } else {
             hikesList(positions: positions)
         }
-    }
-
-    /// GPX import, whether or not there are hikes. Recording and making a trail
-    /// are on the map: see ``MapTrailDraftControlsView``.
-    var hikeActions: some View {
-        importButton
-            .font(.title3)
-            .buttonStyle(.plain)
     }
 
     /// Says how the list is ordered and offers the others, with *History* at the
@@ -306,6 +298,8 @@ private extension MapSheetHikes {
 
     var sort: HikeListSort { HikeListSort(rawValue: sortID) ?? .newest }
 
+    /// GPX import, whether or not there are hikes. Recording and making a trail
+    /// are on the map: see ``MapTrailDraftControlsView``.
     var importButton: some View {
         Button {
             onImport()
@@ -318,6 +312,8 @@ private extension MapSheetHikes {
         }
         .accessibilityLabel("Import GPX file")
         .accessibilityIdentifier("import-gpx-button")
+        .font(.title3)
+        .buttonStyle(.plain)
     }
 
     /// The hiker's own hikes. The published ones are ``communityList``.
@@ -327,10 +323,9 @@ private extension MapSheetHikes {
     func hikesList(positions: [UUID: Int]) -> some View {
         // Once per pass: inside the `ForEach` it would be asked per row.
         let activeID = activeHikeID
-        // `orderRevision` is read for its effect rather than its value.
-        let arranged = orderRevision >= 0
-            ? HikeListOrder.arrange(hikes, activeHikeID: activeID, sort: sort, positions: positions)
-            : hikes
+        // Read so that a change to it arranges the list again.
+        _ = orderRevision
+        let arranged = HikeListOrder.arrange(hikes, activeHikeID: activeID, sort: sort, positions: positions)
 
         return List {
             if hikes.isEmpty {

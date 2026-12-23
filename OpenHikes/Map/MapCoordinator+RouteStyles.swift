@@ -56,7 +56,7 @@ extension MapView.Coordinator {
 
     /// Applies the current tint, width, line pattern and border to the route line.
     /// The chevrons and the border are the renderer's own to draw.
-    func applyStyle(to renderer: MKPolylineRenderer, on mapView: MKMapView) {
+    func applyStyle(to renderer: DirectionalPolylineRenderer, on mapView: MKMapView) {
         #if os(macOS)
         renderer.strokeColor = NSColor(routeTint)
         #else
@@ -70,9 +70,8 @@ extension MapView.Coordinator {
         // documented way to say "unbroken", so a solid line clears it.
         // swiftlint:disable:next legacy_objc_type
         renderer.lineDashPattern = dashes.isEmpty ? nil : dashes.map { NSNumber(value: $0) }
-        guard let directional = renderer as? DirectionalPolylineRenderer else { return }
-        directional.pattern = routePattern
-        directional.borderColor = routeBorder.map(Self.borderColor) ?? Self.mapBorderColor(on: mapView)
+        renderer.pattern = routePattern
+        renderer.borderColor = routeBorder.map(Self.borderColor) ?? Self.mapBorderColor(on: mapView)
     }
 
     /// The route's own tint, dashed and faded. The same color and not a warning
