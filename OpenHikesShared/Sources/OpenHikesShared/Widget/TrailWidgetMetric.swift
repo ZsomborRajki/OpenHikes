@@ -12,8 +12,13 @@ import Synchronization
 
 /// One spelling for each kind of figure, on every surface. `HikeFormat` in the
 /// app and the watch call these, so no two surfaces can round one figure two
-/// ways, and `ElevationFormatTests` holds the app to it.
+/// ways.
 public enum WidgetFormat {
+    /// For a figure there is nothing to say about, where a zero would be a claim.
+    /// A length, a height, a speed or a time left that is not a number reads as
+    /// this.
+    public static let missing = "—"
+
     /// Trail-length style, rounded as a road sign rounds: "4.2 km", "2.6 mi".
     ///
     /// `width` is `.wide` for a sentence read aloud.
@@ -22,7 +27,8 @@ public enum WidgetFormat {
         locale: Locale = .current,
         width: Measurement<UnitLength>.FormatStyle.UnitWidth = .abbreviated
     ) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
+        guard meters.isFinite else { return missing }
+        return Measurement(value: meters, unit: UnitLength.meters)
             .formatted(
                 .measurement(width: width, usage: .road)
                     .locale(locale)
@@ -41,6 +47,7 @@ public enum WidgetFormat {
         locale: Locale = .current,
         width: Measurement<UnitLength>.FormatStyle.UnitWidth = .abbreviated
     ) -> String {
+        guard meters.isFinite else { return missing }
         let measurement = Measurement(value: meters, unit: UnitLength.meters)
         let converted = prefersImperialRoadUnits(in: locale)
             ? measurement.converted(to: .feet)
@@ -65,11 +72,12 @@ public enum WidgetFormat {
 
     /// A time still to come, as a planned route writes one: "1 hr, 10 min".
     /// Rounded up to the minute and never "0 min", because a leg too short to time
-    /// still takes a minute to walk. The app's `HikeFormat.travelTime` is this.
+    /// still takes a minute to walk. `Duration.seconds` would trap on an infinity.
     public static func timeLeft(
         seconds: TimeInterval,
         width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated
     ) -> String {
+        guard seconds.isFinite else { return missing }
         let minutes = max(1, (max(0, seconds) / 60).rounded(.up))
         return Duration.seconds(minutes * 60).formatted(
             Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: width)
@@ -101,7 +109,8 @@ public enum WidgetFormat {
         metersPerSecond: Double,
         locale: Locale = .current
     ) -> String {
-        Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond)
+        guard metersPerSecond.isFinite else { return missing }
+        return Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond)
             .formatted(
                 .measurement(
                     width: .abbreviated,

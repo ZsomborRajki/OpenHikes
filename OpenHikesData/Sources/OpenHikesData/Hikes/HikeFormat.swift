@@ -23,7 +23,7 @@ nonisolated public enum HikeFormat {
     /// The units are picked on the interval as it will be rounded, so the last
     /// half second of an hour reads as the hour and never as "60m".
     private static func units(_ interval: TimeInterval, width: Duration.UnitsFormatStyle.UnitWidth) -> String {
-        guard interval.isFinite else { return "—" }
+        guard interval.isFinite else { return WidgetFormat.missing }
         let units: Set<Duration.UnitsFormatStyle.Unit> = interval.rounded() >= 3600
             ? [.hours, .minutes]
             : [.minutes, .seconds]
@@ -33,13 +33,11 @@ nonisolated public enum HikeFormat {
     /// How long a planned route takes, as Apple Maps writes it on a route ("1
     /// hr, 5 min"): rounded up to the minute, and never "0 min".
     public static func travelTime(_ interval: TimeInterval) -> String {
-        guard interval.isFinite else { return "—" }
-        return WidgetFormat.timeLeft(seconds: interval)
+        WidgetFormat.timeLeft(seconds: interval)
     }
 
     public static func spokenTravelTime(_ interval: TimeInterval) -> String {
-        guard interval.isFinite else { return "—" }
-        return WidgetFormat.timeLeft(seconds: interval, width: .wide)
+        WidgetFormat.timeLeft(seconds: interval, width: .wide)
     }
 
     /// The date and the time to the minute.
@@ -60,8 +58,7 @@ nonisolated public enum HikeFormat {
     }
 
     /// A height in whole metres, or whole feet where that is the local unit,
-    /// never promoted to kilometres. A dash for a figure that is not a number,
-    /// as every figure here gets. For a distance use ``length(_:locale:)``.
+    /// never promoted to kilometres. For a distance use ``length(_:locale:)``.
     ///
     /// The unit follows `locale`, a parameter here and below so that a suite
     /// can name the region it asks about.
@@ -69,8 +66,7 @@ nonisolated public enum HikeFormat {
         _ meters: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard meters.isFinite else { return "—" }
-        return WidgetFormat.elevation(meters: meters, locale: locale)
+        WidgetFormat.elevation(meters: meters, locale: locale)
     }
 
     /// The same height in words, for a sentence that is read aloud.
@@ -78,8 +74,7 @@ nonisolated public enum HikeFormat {
         _ meters: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard meters.isFinite else { return "—" }
-        return WidgetFormat.elevation(meters: meters, locale: locale, width: .wide)
+        WidgetFormat.elevation(meters: meters, locale: locale, width: .wide)
     }
 
     /// How far something is, rounded as a road sign rounds: "850 m", "4.2 km",
@@ -88,8 +83,7 @@ nonisolated public enum HikeFormat {
         _ meters: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard meters.isFinite else { return "—" }
-        return WidgetFormat.length(meters: meters, locale: locale)
+        WidgetFormat.length(meters: meters, locale: locale)
     }
 
     /// The same distance in words, for a sentence that is read aloud.
@@ -97,8 +91,7 @@ nonisolated public enum HikeFormat {
         _ meters: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard meters.isFinite else { return "—" }
-        return WidgetFormat.length(meters: meters, locale: locale, width: .wide)
+        WidgetFormat.length(meters: meters, locale: locale, width: .wide)
     }
 
     /// One decimal, in the unit the reader's region measures speed in.
@@ -106,7 +99,6 @@ nonisolated public enum HikeFormat {
         _ metersPerSecond: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard metersPerSecond.isFinite else { return "—" }
-        return WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale)
+        WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale)
     }
 }

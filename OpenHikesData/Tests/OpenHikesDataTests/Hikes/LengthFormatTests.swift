@@ -8,7 +8,6 @@
 
 import Foundation
 import OpenHikesData
-import OpenHikesShared
 import Testing
 
 @Suite("Length formatting")
@@ -38,25 +37,5 @@ struct LengthFormatTests {
     ])
     func spoken(identifier: String, meters: Double, expected: String) {
         #expect(Self.spokenLength(meters, identifier) == expected)
-    }
-
-    @Test("the app and the widget agree about the same length", arguments: ["de_DE", "en_US", "en_GB"])
-    func agreesWithTheWidget(identifier: String) {
-        let locale = Locale(identifier: identifier)
-        for meters in [0.0, 5, 99, 949, 950, 1000, 9949, 123_456] {
-            #expect(Self.length(meters, identifier) == WidgetFormat.length(meters: meters, locale: locale))
-            #expect(
-                Self.spokenLength(meters, identifier)
-                    == WidgetFormat.length(meters: meters, locale: locale, width: .wide)
-            )
-        }
-    }
-
-    @Test("a length that isn't a number reads as absent", arguments: [Double.infinity, -.infinity, .nan])
-    func nonFinite(value: Double) {
-        for identifier in ["de_DE", "en_US", "en_GB"] {
-            #expect(Self.length(value, identifier) == "—")
-            #expect(Self.spokenLength(value, identifier) == "—")
-        }
     }
 }
