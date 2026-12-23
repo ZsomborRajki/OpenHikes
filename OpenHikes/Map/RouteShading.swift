@@ -99,16 +99,9 @@ final class RouteShading {
         coloring = Self.storedColoring(in: defaults)
     }
 
-    /// The remembered position, or `off` where the older on/off switch was turned
-    /// off, or the default.
+    /// The remembered position, or the default.
     private static func storedColoring(in defaults: UserDefaults) -> RouteColoring {
-        if let stored = defaults.string(forKey: SettingsKey.routeColoring).flatMap(RouteColoring.init(rawValue:)) {
-            return stored
-        }
-        if defaults.object(forKey: SettingsKey.legacyRouteDifficultyColors) as? Bool == false {
-            return .off
-        }
-        return .initial
+        defaults.string(forKey: SettingsKey.routeColoring).flatMap(RouteColoring.init(rawValue:)) ?? .initial
     }
 
     /// Measures `hike`'s route, or clears the map with `nil`. Another hike clears
