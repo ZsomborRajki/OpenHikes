@@ -2,26 +2,17 @@
 //  VectorTileLineLabels.swift
 //  OpenHikes
 //
-//  Names along lines: streets, paths, tracks, lifts, rivers, ridges and
-//  cliffs, set letter by letter along the line they name, or beside it where
-//  the name would hide the line: a stream's, a ridge's. A protected area's
-//  name goes along the inside of its edge (`VectorTileLineLabels+Areas.swift`).
+//  Names along lines: streets, paths, lifts, rivers, ridges and cliffs, set
+//  letter by letter along the line they name or beside it. A protected area's
+//  goes along the inside of its edge (`VectorTileLineLabels+Areas.swift`).
 //
-//  The archive splits a street wherever its tags change, so a street arrives
-//  as many short ways. Pieces with the same name that meet end to end are
-//  joined first, which is what leaves room for the name. A name reads left to
-//  right whichever way the line was drawn, follows bends up to its look's
-//  ``VectorTileLabelStyle/LineLook/bend`` from one letter to the next, and is
-//  moved along the line, or left out, where it would bend more, cross the
-//  tile's edge or touch another name. A long line repeats its name, never
-//  nearer itself than its look's repeat distance, at marks
-//  measured from the line's middle, and a tile names only the marks inside
-//  it, so the tiles cut from one archive tile agree on where the repeats go.
+//  The archive splits a street wherever its tags change, so pieces with the
+//  same name that meet end to end are joined first. Repeats stand at marks
+//  measured from the whole line's middle
+//  (``marks(length:width:spacing:step:)``), and a tile names only the marks
+//  inside it, so the tiles cut from one archive tile agree on where they go.
 //
-//  A right-to-left name, Hebrew or Arabic, is laid out letter by letter in
-//  the order its letters stand on the page. Each letter is still set on its
-//  own, so Arabic's letters stand in their separate forms rather than
-//  joined.
+//  Each letter is set on its own, so Arabic's stand in their separate forms.
 //
 
 import Algorithms
@@ -39,8 +30,7 @@ nonisolated enum VectorTileLineLabels {
         let points: [CGPoint]
         /// Measured once, because placing and ordering both read it.
         let length: CGFloat
-        /// The box around the line: a line whose box misses a tile cannot
-        /// carry a name on it.
+        /// A line whose box misses a tile cannot carry a name on it.
         let box: CGRect
 
         init(category: VectorTileLabelStyle.LineCategory, name: String, points: [CGPoint]) {
@@ -100,8 +90,7 @@ nonisolated enum VectorTileLineLabels {
         return first?.isEmpty == false ? first : nil
     }
 
-    /// `parts` joined wherever one ends where another begins or ends, which
-    /// is how a street the archive split comes back whole.
+    /// `parts` joined wherever one ends where another begins or ends.
     static func joined(_ parts: [[CGPoint]]) -> [[CGPoint]] {
         var remaining = parts.filter { $0.count > 1 }
         var lines: [[CGPoint]] = []
@@ -182,19 +171,17 @@ nonisolated enum VectorTileLineLabels {
         let distance: CGFloat
         let spots: [CGFloat]
         /// Where the line crosses the world's grid, for a mark that stands
-        /// there: the grid line, not the point worked out along the line,
-        /// says which tile holds it
+        /// there: the grid line, not the point, says which tile holds it
         /// (``VectorTileShields/GridCrossing/isHeld(at:origin:in:)``).
         var crossing: VectorTileShields.GridCrossing?
     }
 
     /// Where along a line `length` long a name `width` wide is tried: at its
-    /// middle and every one and a half `spacing` either side, the middle
-    /// first. Each mark may slide by `step` either way, no further than a
-    /// quarter of `spacing`, so two names at neighbouring marks stand at
-    /// least `spacing` apart however each slid. Measured from the whole
-    /// line's middle, the marks fall in the same places on every tile cut
-    /// from one archive tile, so that holds across the edge between two.
+    /// middle and every one and a half `spacing` either side, the middle first.
+    /// Each mark may slide by `step` either way, no further than a quarter of
+    /// `spacing`, so names at neighbouring marks stand at least `spacing` apart
+    /// however each slid. Measured from the whole line's middle, that holds
+    /// across the edge between two tiles cut from one archive tile.
     static func marks(length: CGFloat, width: CGFloat, spacing: CGFloat, step: CGFloat) -> [Mark] {
         guard width <= length, spacing > 0, step > 0 else { return [] }
         let middle = length / 2
@@ -267,12 +254,9 @@ nonisolated enum VectorTileLineLabels {
         return position.x
     }
 
-    /// Whether two ends are one node, to ``joinTolerance`` on each axis.
-    ///
-    /// Never for an end that is not finite, even beside an equal one:
-    /// `isApproximatelyEqual` calls two equal infinities equal, and an
-    /// infinite end is no node. The subtraction this replaced refused them
-    /// by giving a NaN.
+    /// Whether two ends are one node, to ``joinTolerance`` on each axis. Never
+    /// for one that is not finite: `isApproximatelyEqual` calls two equal
+    /// infinities equal.
     private static func close(_ lhs: CGPoint?, _ rhs: CGPoint?) -> Bool {
         guard let lhs, let rhs,
               lhs.x.isFinite, lhs.y.isFinite, rhs.x.isFinite, rhs.y.isFinite else { return false }
@@ -308,17 +292,15 @@ nonisolated extension VectorTileLineLabels {
     struct Layout {
         private var names: [SetName] = []
 
-        /// How many names were placed, repeats included.
         var count: Int { names.count }
 
         /// A letter's width as a share of its size, at its narrowest: no name
         /// is narrower than this many sizes per character.
         private static let narrowestLetter: CGFloat = 0.25
 
-        /// `lines`, in order, each at as many of its marks inside the tile as
-        /// fit: inside the tile, clear of what has taken `room` and of each
-        /// other, and no nearer the same name than its look's
-        /// ``VectorTileLabelStyle/LineLook/repeatDistance``.
+        /// `lines`, in order, each at as many of its marks as fit: inside the
+        /// tile, clear of what has taken `room`, and no nearer the same name
+        /// than its look's ``VectorTileLabelStyle/LineLook/repeatDistance``.
         init(
             _ lines: [NamedLine],
             target: VectorTileAddress,
@@ -339,10 +321,9 @@ nonisolated extension VectorTileLineLabels {
             for line in lines {
                 let look = VectorTileLabelStyle.look(of: line.category)
                 let offset = look.offset(at: z) * unit
-                // A tile deeper than the archive holds the whole archive
-                // tile's lines, most of them nowhere near it. A name set
-                // beside its line can stand inside the tile when the line
-                // runs just outside it.
+                // A tile deeper than the archive holds the whole archive tile's
+                // lines, most of them nowhere near it. A name beside its line
+                // can stand inside the tile when the line runs just outside.
                 guard line.box.insetBy(dx: -abs(offset), dy: -abs(offset)).intersects(bounds) else { continue }
                 let size = look.size.value(at: z) * unit
                 // A name about as long as its line will not fit it, so it is
@@ -354,9 +335,8 @@ nonisolated extension VectorTileLineLabels {
                     ?? SetText(line.name, font: font, color: look.color, unit: unit, palette: fonts.palette)
                 texts[key] = text
                 let repeatDistance = look.repeatDistance * unit
-                // A name written beside its line is set along the line that
-                // runs beside it, on the side below the name whichever way it
-                // reads, or an area's on the area's side however it reads.
+                // A name beside its line is set along the line that runs below
+                // it however it reads, or an area's on the area's side.
                 let beside = MeasuredPath.offset(line.points, by: offset)
                 let forward = MeasuredPath(beside)
                 let backward = MeasuredPath(
@@ -398,10 +378,10 @@ nonisolated extension VectorTileLineLabels {
             }
         }
 
-        /// Where along `path` the tile, `bounds` on its picture, tries a
-        /// name `width` wide in `look`: where the path crosses the world's
-        /// grid, for a look that has one, and otherwise from the path's
-        /// middle. A mark outside the tile is the neighbouring tile's.
+        /// Where along `path` the tile tries a name `width` wide: where the
+        /// path crosses the world's grid, for a look that has one, and
+        /// otherwise from its middle. A mark outside the tile is the
+        /// neighbouring tile's.
         private static func marks(
             of look: VectorTileLabelStyle.LineLook,
             along path: MeasuredPath,
@@ -443,9 +423,9 @@ nonisolated extension VectorTileLineLabels {
 }
 
 nonisolated extension VectorTileLineLabels {
-    /// A name broken into its characters, in the order they stand on the
-    /// page, each set on its own so it can be turned to the line under it.
-    /// Kerning is given up for that; at a map's sizes it does not show.
+    /// A name broken into its characters, in the order they stand on the page,
+    /// so each can be turned to the line under it. Kerning is given up for
+    /// that.
     struct SetText {
         let characters: [InkedText]
         let height: CGFloat
@@ -456,10 +436,8 @@ nonisolated extension VectorTileLineLabels {
         var advances: [CGFloat] { characters.map(\.width) }
         var width: CGFloat { advances.reduce(0, +) }
 
-        /// - Parameters:
-        ///   - color: the letters' color, as the style has it.
-        ///   - haloWidth: how far the halo reaches past the letters, in the
-        ///     pixels of the style's 256-pixel tile.
+        /// - Parameter haloWidth: how far the halo reaches past the letters, in
+        ///   the pixels of the style's 256-pixel tile.
         init(
             _ text: String,
             font: CTFont,

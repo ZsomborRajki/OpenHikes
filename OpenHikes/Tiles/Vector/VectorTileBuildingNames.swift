@@ -3,20 +3,9 @@
 //  OpenHikes
 //
 //  The names of buildings, as OpenStreetMap Carto writes them
-//  (`addressing.mss`): small and dark gray, at a point inside the building,
-//  from zoom 14 once the building covers 3,000 square pixels and for every
-//  building from zoom 17. A castle, a station hall, a barn with a name.
-//
-//  The basemap names a building only as what is in it, a shop or a church,
-//  so the names come from the vector extras' `building_names` layer: a point
-//  inside each named building, with the building's size (`area`, as an
-//  area's point has it in ``VectorTilePoints``).
-//
-//  They claim room after the points' names, where Carto's layer comes, and
-//  are placed as those are (``VectorTilePoints/Names``). Most named
-//  buildings are named for what is in them, and the point for that carries
-//  the same name: where one stands by, the building's is left out, as
-//  Carto's would mostly find its room taken.
+//  (`addressing.mss`), from the vector extras' `building_names` layer, because
+//  the basemap names a building only as what is in it. Where a point of the
+//  same name stands near by, the building's is left out.
 //
 
 import CoreGraphics
@@ -31,11 +20,10 @@ nonisolated enum VectorTileBuildingNames {
     static let everyZ = 17
     static let minimumPixels: Double = 3000
 
-    /// The buildings' names `reading` offers at its zoom whose points lie
-    /// on the picture of it, the larger building first. A point beyond is
-    /// the neighbouring tile's to name.
-    /// - Parameter points: the tile's points, a building of whose name and
-    ///   place is left out.
+    /// The buildings' names `reading` offers at its zoom whose points lie on
+    /// the picture, the larger building first.
+    /// - Parameter points: the tile's points. A building is left out where one
+    ///   of its name stands within ``reach``.
     static func candidates(
         in reading: VectorTileReading,
         language: String,

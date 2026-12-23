@@ -3,15 +3,12 @@
 //  OpenHikes
 //
 //  A reader for Mapbox Vector Tiles, version 2.1 of the spec
-//  (github.com/mapbox/vector-tile-spec), the format the tile server serves:
-//  a tile is layers, a layer is features, and a feature is a point, a line or
-//  a polygon in the tile's own grid, with properties.
+//  (github.com/mapbox/vector-tile-spec). Written out rather than generated from
+//  the spec's .proto, because the app links no protobuf runtime.
 //
-//  Written out rather than generated from the spec's .proto, because it reads
-//  four messages and the app links no protobuf runtime. Only what the
-//  rasterizer asks for is kept: the layers it draws and, of their
-//  properties, the keys it reads. A street-level tile carries a thousand
-//  points of interest with a dozen tags each that nothing here draws.
+//  Only the layers and the properties asked for are kept: a street-level tile
+//  carries a thousand points of interest with a dozen tags each that nothing
+//  here draws.
 //
 
 import Foundation
@@ -33,17 +30,14 @@ nonisolated struct MapboxVectorTile: Sendable {
     struct Feature: Sendable {
         let type: GeometryType
         let properties: [String: Value]
-        /// The geometry's command integers as encoded; ``VectorTileGeometry``
-        /// reads them.
+        /// The geometry's command integers as encoded (``VectorTileGeometry``).
         let geometry: [UInt32]
-        /// The id the tile gives it, where it gives one. The basemap's is
-        /// the feature's own in OpenStreetMap, which the vector extras name
-        /// an area by to say more of it (``VectorTileAreaDetails``).
+        /// The id the tile gives it, where it gives one, which the vector
+        /// extras name one of the basemap's areas by
+        /// (``VectorTileAreaDetails``).
         var id: UInt64?
-        /// Whether the vector extras gave it, rather than the basemap: the
-        /// two name their layers and kinds alike, and where both have a
-        /// point for one thing the extras' is the one filed as Carto files
-        /// it (``VectorTilePoints``).
+        /// Whether the vector extras gave it, rather than the basemap: the two
+        /// name their layers and kinds alike.
         var isFromExtras = false
 
         func string(_ key: String) -> String? {
@@ -80,13 +74,11 @@ nonisolated struct MapboxVectorTile: Sendable {
 
     let layers: [String: Layer]
 
-    /// The side of a layer's grid when the layer does not say.
     static let defaultExtent = 4096
 
-    /// This tile, the basemap's, with the vector extras' tile `other` added
-    /// to it, each of its features marked as the extras': a layer both hold
-    /// keeps this tile's features and then `other`'s, where the two lay them
-    /// on the same grid, and a layer only `other` holds is taken whole.
+    /// This tile, the basemap's, with the vector extras' tile `other` added to
+    /// it, its features marked as the extras' and after this tile's own. A
+    /// layer both hold on different grids stays this tile's.
     func merging(_ other: Self) -> Self {
         let extras = other.layers.mapValues { layer in
             Layer(name: layer.name, extent: layer.extent, features: layer.features.map { feature in
@@ -105,10 +97,8 @@ nonisolated struct MapboxVectorTile: Sendable {
         self.layers = layers
     }
 
-    /// - Parameters:
-    ///   - layerNames: the layers to keep. Every other layer is passed over
-    ///     without its features being read.
-    ///   - propertyKeys: the property keys to keep on each feature.
+    /// - Parameter layerNames: the layers to keep. Every other layer is passed
+    ///   over without its features being read.
     init(data: Data, layerNames: Set<String>, propertyKeys: Set<String>) throws {
         var reader = ProtobufReader(bytes: [UInt8](data))
         var decoded: [String: Layer] = [:]
@@ -125,9 +115,9 @@ nonisolated struct MapboxVectorTile: Sendable {
         layers = decoded
     }
 
-    /// One layer, or `nil` for a layer not in `layerNames`. Its features come
-    /// before the keys and values their tags index in the usual encoding, so
-    /// they are read once the whole message has been walked.
+    /// One layer, or `nil` for a layer not in `layerNames`. Its features
+    /// usually come before the keys and values their tags index, so they are
+    /// read once the whole message has been walked.
     private static func layer(
         _ message: ProtobufReader,
         layerNames: Set<String>,
@@ -192,7 +182,6 @@ nonisolated struct MapboxVectorTile: Sendable {
         return Feature(type: type, properties: properties, geometry: geometry, id: id)
     }
 
-    /// A value message, or `nil` for one of a kind this reader does not keep.
     private static func value(_ message: ProtobufReader) throws -> Value? {
         var reader = message
         var value: Value?
@@ -235,10 +224,8 @@ nonisolated struct ProtobufReader {
         end = range.upperBound
     }
 
-    /// A field key's low bits name its wire type, and the rest its number.
     private static let wireTypeBits: UInt64 = 3
 
-    /// A reader over a nested message, sharing these bytes.
     func reader(for range: Range<Int>) -> Self {
         Self(bytes: bytes, range: range)
     }
@@ -251,9 +238,8 @@ nonisolated struct ProtobufReader {
         return (key >> Self.wireTypeBits, wireType)
     }
 
-    /// A varint, read by the squares' checked decoder: one that stops short
-    /// is truncated, and one whose groups spell a number past `UInt64.max`
-    /// is malformed, never read as the smaller number the shift would leave.
+    /// A varint. One whose groups spell a number past `UInt64.max` is
+    /// malformed, never read as the smaller number the shift would leave.
     mutating func varint() throws -> UInt64 {
         do {
             return try PackedVarint.decode(bytes, at: &position, end: end)

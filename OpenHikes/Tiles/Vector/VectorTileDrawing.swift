@@ -2,16 +2,11 @@
 //  VectorTileDrawing.swift
 //  OpenHikes
 //
-//  A drawn tile's key says nothing of its colors or which trail icons were
-//  visible at its zoom. For up to a week, a lake could change color at the
-//  edge of an older tile, or a bench stay missing on a familiar path.
-//  ``VectorTileArchives`` keeps this digest alongside the archives and the
-//  language, so a change to any of them draws the tile again. A saved copy
-//  stays the tile until its redraw lands, and with no signal stays the tile.
-//
-//  The inputs are the palette tables, the relief's lighting and the zoom
-//  and access rules for early icons. Changes to calculated colors, widths
-//  and drawing order still take effect as the archives next move.
+//  A digest of what a drawn tile looks like that its key says nothing of, kept
+//  by ``VectorTileArchives`` so that a change draws every tile again. It covers
+//  the palette tables, the relief's light and the zoom and access rules for
+//  early icons. A change to calculated colors, widths or drawing order takes
+//  effect only as the archives next move.
 //
 
 import CryptoKit

@@ -2,36 +2,15 @@
 //  VectorTilePoints.swift
 //  OpenHikes
 //
-//  The points on a drawn tile — car parks and fuel, summits and huts, shops,
-//  stops, benches and gates — each with OpenStreetMap Carto's icon and, where
-//  Carto writes one, its name under it (``VectorTilePointStyle``).
+//  The points on a drawn tile: car parks, summits, huts, shops, stops, benches
+//  and gates, each with OpenStreetMap Carto's icon and, where Carto writes one,
+//  its name (``VectorTilePointStyle``). An icon and its name are placed apart,
+//  as Carto's two layers place them, so a name can stand where its icon found
+//  no room; a station's are placed together.
 //
-//  An icon and its name are placed apart, as Carto's two layers place them,
-//  so a name can stand where its icon found no room. A station's are placed
-//  together, its icon and then its name, because one layer draws both. When
-//  each claims its room is ``VectorTilePainter/paintLabels(contours:)``'s.
-//  Within one turn the higher summit goes first, as Carto orders points by
-//  height, then the larger area, then the point the archive offers from a
-//  wider zoom; a station goes before a halt or a tram stop, and those before
-//  a subway entrance.
-//
-//  An area — a forest, a park, a car park — is a point inside it. The vector
-//  extras give one with the area's size, which Carto draws it by: named from
-//  a wider zoom and larger the larger the area. The basemap gives most of the
-//  same areas' points, without a size, at the same spot, both being cut from
-//  one OpenStreetMap area by Planetiler; where the extras give an area's
-//  point, the basemap's is left out.
-//
-//  The extras also give the points the basemap files unlike Carto, or later:
-//  a hut the basemap takes for a restaurant, a castle it takes for an
-//  attraction, a station it keeps without the tag that says it is a
-//  subway's. There too the basemap's point of the same name at the same spot
-//  is left out (``Superseded``).
-//
-//  As with every name, a point belongs to the tile its point lies in, and
-//  what is drawn for it, a name's halo included, never crosses the tile's
-//  edge: near the edge it is moved inward, by no more than it would have
-//  crossed.
+//  An area is a point inside it. The vector extras give one with the area's
+//  size, which Carto draws it by, and give the points the basemap files unlike
+//  Carto; the basemap's copy is then left out (``Superseded``).
 //
 
 import CoreGraphics
@@ -51,32 +30,28 @@ nonisolated enum VectorTilePoints {
     struct Candidate {
         /// Where the point is, in the picture's pixels.
         let anchor: CGPoint
-        /// The label's lines as written: the name, and a height under it
-        /// where Carto writes one, which stands alone under a point with no
-        /// name, as in Carto. Empty for a point drawn without either.
+        /// The label's lines as written: the name, and a height under it where
+        /// Carto writes one. Empty for neither.
         let lines: [String]
         let look: VectorTilePointStyle.Look
         let rank: Rank
     }
 
-    /// Carto's order: a station before a halt or a tram stop and those
-    /// before a subway entrance, the highest summit first, then the larger
-    /// area, and the rest settled the same way on every tile.
+    /// Carto's order within one turn, settled the same way on every tile.
     struct Rank: Comparable {
-        /// Stations have their own order, as do the trail icons in the
-        /// last layer. Every other point takes its turn before those icons.
+        /// A station before a halt or a tram stop, and those before a subway
+        /// entrance; the trail icons' order in the last layer; 0 for every
+        /// other point.
         let order: Int
         let height: Double
-        /// The area's size on the picture, Carto's `way_pixels`; 0 for a
-        /// point, which Carto counts as no size.
+        /// The area's size on the picture, Carto's `way_pixels`; 0 for a point.
         var pixels: Double = 0
         let minimumZoom: Double
         let name: String
         let x: CGFloat
         let y: CGFloat
 
-        /// Whether the point is one Carto orders by height, and has one: a
-        /// summit, a volcano, a saddle or a pass.
+        /// Whether the point is one Carto orders by height, and has one.
         var isByHeight: Bool { height > -.infinity }
 
         static func < (lhs: Self, rhs: Self) -> Bool {
@@ -89,14 +64,11 @@ nonisolated enum VectorTilePoints {
     /// The kinds Carto orders by height.
     private static let rankedByHeight: Set<String> = ["peak", "volcano", "saddle", "mountain_pass"]
 
-    /// The kinds of point the vector extras file as Carto files them where
-    /// the basemap's own point for the same thing may say otherwise, so the
-    /// extras' stands in its place: a mountain hut, which the basemap files
-    /// by its `amenity` where it has one; Carto's stops, which the basemap
-    /// keeps without their `station` tag; and the historic kinds the basemap
-    /// files as an attraction where they are tagged as one too. The extras
-    /// also restore the access the basemap drops from trail amenities.
-    /// Otherwise an unmarked copy could still show beside a restricted one.
+    /// Kinds the extras file as Carto does where the basemap may not: huts it
+    /// files by their `amenity`, stops it keeps without their `station` tag,
+    /// historic kinds it files as attractions, and trail amenities whose
+    /// `access` it drops, or an unmarked copy would show beside a restricted
+    /// one.
     static let supersedingKinds: Set<String> = [
         "alpine_hut", "wilderness_hut", "station", "halt", "tram_stop",
         "castle", "fort", "manor", "monument", "memorial", "archaeological_site", "city_gate", "wayside_cross",
@@ -113,9 +85,9 @@ nonisolated enum VectorTilePoints {
 
     // MARK: Choosing
 
-    /// The points `reading` offers at its zoom whose positions lie on
-    /// the picture of it, in the order they claim room. A point beyond is
-    /// the neighbouring tile's to draw.
+    /// The points `reading` offers at its zoom whose positions lie on the
+    /// picture, in the order they claim room. One beyond is the neighbouring
+    /// tile's.
     /// - Parameter height: a height in meters as the reader reads one.
     static func candidates(
         in reading: VectorTileReading,
@@ -169,13 +141,10 @@ nonisolated enum VectorTilePoints {
     /// 4 to the power of a zoom times it at that zoom.
     static let sizeKey = "area"
 
-    /// The points of the vector extras that stand in the basemap's place,
-    /// to tell the basemap's point for the same thing: an area the extras
-    /// give with its size, and a point of one of the ``supersedingKinds``.
-    /// The same OpenStreetMap element is the same thing, named or not; the
-    /// same name at the same spot is too, which on the live tiles has only
-    /// ever paired a point with its own element, and holds for a point
-    /// either archive gives without its id.
+    /// The extras' points that stand in the basemap's place: an area given with
+    /// its size, and a point of one of the ``supersedingKinds``. The basemap's
+    /// point goes by the same element id, or by the same name at the same spot,
+    /// for a point either archive gives without its id.
     private struct Superseded {
         private let elements: Set<UInt64>
         private let spots: [String: [CGPoint]]
@@ -201,8 +170,7 @@ nonisolated enum VectorTilePoints {
         }
 
         /// Whether `feature` is the basemap's point for a thing the extras
-        /// give in its place: the same element, or the same name at the same
-        /// spot, and itself neither sized nor the extras'.
+        /// give.
         func repeats(_ feature: MapboxVectorTile.Feature) -> Bool {
             guard !Self.supersedes(feature) else { return false }
             if !feature.isFromExtras, let id = feature.id, elements.contains(id) { return true }
@@ -212,12 +180,9 @@ nonisolated enum VectorTilePoints {
             }
         }
 
-        /// Whether two points stand within ``reach`` of each other on each axis.
-        ///
-        /// Never for a point that is not finite, even beside an equal one:
-        /// `isApproximatelyEqual` calls two equal infinities equal, and an
-        /// infinite point is no spot. The subtraction this replaced refused
-        /// them by giving a NaN.
+        /// Whether two points stand within ``reach`` on each axis. Never for
+        /// one that is not finite: `isApproximatelyEqual` calls two equal
+        /// infinities equal.
         private func sameSpot(_ lhs: CGPoint, _ rhs: CGPoint) -> Bool {
             guard lhs.x.isFinite, lhs.y.isFinite, rhs.x.isFinite, rhs.y.isFinite else { return false }
             return lhs.x.isApproximatelyEqual(to: rhs.x, absoluteTolerance: reach)
@@ -243,8 +208,10 @@ nonisolated enum VectorTilePoints {
             self.taken = taken
         }
 
-        /// `frame` moved inside the tile, by no more than it crossed the
-        /// edge, or `nil` where it is larger than the tile.
+        /// `frame` moved inside the tile, by no more than it crossed the edge,
+        /// or `nil` where it is larger than the tile. A label belongs to the
+        /// tile its point lies in and never crosses its edge: the tile beside
+        /// is drawn apart, and could not finish it.
         func inside(_ frame: CGRect) -> CGRect? {
             guard frame.width <= bounds.width, frame.height <= bounds.height else { return nil }
             return frame.offsetBy(
@@ -280,9 +247,9 @@ nonisolated enum VectorTilePoints {
             }
         }
 
-        /// Where the candidate's icons stand centred on its point, before
-        /// the tile's edge moves them in, and the room they take together;
-        /// `nil` for a point with no icon.
+        /// Where the candidate's icons stand centred on its point, before the
+        /// tile's edge moves them in, and the room they take together; `nil`
+        /// for none.
         static func frames(of candidate: Candidate, unit: CGFloat) -> (icons: [CGRect], whole: CGRect)? {
             let standing = candidate.look.icons.map { icon in
                 CGRect(
@@ -311,8 +278,7 @@ nonisolated enum VectorTilePoints {
             count += 1
         }
 
-        /// Each icon in `palette`'s color for it: the art is Carto's on
-        /// every map, and only what it is set in changes.
+        /// Each icon in `palette`'s color for it.
         func draw(
             into context: CGContext,
             icons: any VectorTileIconDrawing,
@@ -352,11 +318,9 @@ nonisolated enum VectorTilePoints {
         /// Where each name stands, in the picture's pixels.
         var frames: [CGRect] { placed.map(\.frame) }
 
-        /// Each candidate's name under, over or on its point, as its style
-        /// offsets it, where it finds room.
-        /// - Parameter margin: the room each name keeps from everything
-        ///   placed before it and from the tile's edge, in the picture's
-        ///   pixels.
+        /// Each candidate's name as its style offsets it, where it finds room.
+        /// - Parameter margin: the room each name keeps from everything placed
+        ///   before it and from the tile's edge, in the picture's pixels.
         init(
             _ candidates: [Candidate],
             unit: CGFloat,
@@ -369,20 +333,15 @@ nonisolated enum VectorTilePoints {
             }
         }
 
-        /// The candidate's name under, over or on its point, as its style
-        /// offsets it, where it finds room `margin` pixels clear of
-        /// everything placed before it. Near the edge it is moved inward
-        /// until its halo, and `margin` beyond it, are inside the tile: the
-        /// tile beside cannot finish a halo cut at the edge, and its own
-        /// names cannot see this one, so the margin keeps two names either
-        /// side of the edge apart, as the names along lines keep theirs.
+        /// The candidate's name under, over or on its point, where it finds
+        /// room `margin` pixels clear of everything placed before it. The halo
+        /// and `margin` stay inside the tile: the tile beside cannot finish a
+        /// halo, and its names cannot see this one.
         ///
         /// A name the edge would move back over its own point goes on the
-        /// point's other side instead, where it fits there: a summit near
-        /// the foot of its tile is named above its triangle, which would
-        /// otherwise take the room and leave it unnamed until a zoom whose
-        /// tiles are cut elsewhere. It stands as far from the icon there as
-        /// it would have here, the icon having been moved in too.
+        /// point's other side where it fits: a summit near the foot of its tile
+        /// would otherwise stay unnamed until a zoom whose tiles are cut
+        /// elsewhere.
         mutating func place(
             _ candidate: Candidate,
             unit: CGFloat,
@@ -413,12 +372,10 @@ nonisolated enum VectorTilePoints {
             placed.append((block, frame))
         }
 
-        /// Where a name of `size` stands by the point at `anchor`, moved
-        /// inside the tile with `reach` to spare, or `nil` for one larger
-        /// than the tile: its top `offset` below the point, its foot that
-        /// far above it where the offset is negative, and centred on the
-        /// point where there is none. And whether the edge pushed it back
-        /// towards its point.
+        /// Where a name of `size` stands by the point at `anchor`, moved inside
+        /// the tile with `reach` to spare, or `nil` for one larger than the
+        /// tile: `offset` below the point, above it where negative, centred on
+        /// it at 0. And whether the edge pushed it back towards its point.
         private static func fitted(
             _ size: CGSize,
             at anchor: CGPoint,
@@ -446,9 +403,8 @@ nonisolated enum VectorTilePoints {
         }
     }
 
-    /// Carto's stations placed on one tile, as the one layer that draws both
-    /// their icons and their names places them: each station's icon, then
-    /// its name, before the next station's.
+    /// Carto's stations placed on one tile: each station's icon, then its name,
+    /// before the next station's, because one layer draws both.
     struct Stations {
         private(set) var icons: Icons
         private(set) var names: Names
@@ -463,9 +419,8 @@ nonisolated enum VectorTilePoints {
         }
     }
 
-    /// `text` broken between words as Mapnik breaks a name: a line ends once
-    /// it is wider than `width`, after the word that made it so. So a word
-    /// wider than the width stands alone, and two short words share a line.
+    /// `text` broken between words as Mapnik breaks a name: a line ends after
+    /// the word that made it wider than `width`.
     static func wrapped(_ text: String, width: CGFloat, measure: (String) -> CGFloat) -> [String] {
         let words = text.split(separator: " ").map(String.init)
         guard width > 0, words.count > 1 else { return [text] }
@@ -513,8 +468,6 @@ nonisolated private struct NameBlock {
         opacity = style.opacity
     }
 
-    /// Each line centred in `frame`, every halo before any letter
-    /// (``InkedLines``).
     func draw(in frame: CGRect, context: CGContext) {
         context.saveGState()
         context.setAlpha(opacity)

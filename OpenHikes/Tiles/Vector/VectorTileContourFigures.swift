@@ -2,44 +2,16 @@
 //  VectorTileContourFigures.swift
 //  OpenHikes
 //
-//  The heights written along a map's lines of equal height, as a hiking
-//  map has them: "780" set along the line it is the height of, small, in
-//  the lines' brown, with a halo that breaks the line under it.
-//
-//  The figure is the height the line was traced at (``ReliefContours/Run``),
-//  in the reader's unit and with no unit written: metres, or feet where a
-//  summit's height on the map is in feet (``ReliefContours/Unit``). The
-//  lines are traced in the same unit, every ten metres or forty feet and
-//  wider, so a figure is a round number of it, where a line at 780 m
-//  would be 2559 ft.
-//
-//  ## Where a figure stands
+//  The heights written along a map's contour lines: "780", small, in the lines'
+//  brown, with a halo that breaks the line under it. The figure is the height
+//  the line was traced at (``ReliefContours/Run``), never read back off the
+//  ground.
 //
 //  A tile sees only its own stretch of a line, so nothing here is measured
-//  along one. Each tile of every other one, as the squares of one color on
-//  a chessboard, has one mark, scattered about its middle by its own place
-//  in the world (``mark(of:in:)``), and the line that passes nearest the
-//  mark carries its height where it passes, if it passes within half a
-//  tile (``farthest``). So a figure is always whole inside one tile, no
-//  two tiles place the same one, and the map carries about one to every
-//  two tiles wherever the ground has lines, however steep it is: on a
-//  slope whose lines are a few pixels apart a figure on each would hide
-//  the slope.
-//
-//  The heavier lines are the ones to read a height off, so from
-//  ``indexZ`` they alone carry figures. From ``everyLineZ`` every line
-//  may, because on gentle ground a tile can be crossed by two or three
-//  lines and none of them heavy; a heavier line still has the figure
-//  where it passes not much further from the mark than a plain one
-//  (``indexLead``).
-//
-//  A figure reads left to right whichever way its line runs, follows the
-//  line's bends as a street's name does, and gives way where it would
-//  bend more: it slides along its line (``reach``), and then the next
-//  nearest line is tried. It is placed after every name and icon of the
-//  tile and clear of them all, so no figure takes a name's room, and only
-//  on open ground (``VectorTileGroundCover``): never on a road, a house,
-//  water, a cliff or a fence.
+//  along one. Every other tile has one mark (``mark(of:in:)``), and the line
+//  that passes nearest it carries its height there. So a figure is whole inside
+//  one tile, no two tiles write the same one, and however steep the ground
+//  there is about one to every two tiles.
 //
 
 import Algorithms
@@ -49,58 +21,48 @@ import Foundation
 
 nonisolated enum VectorTileContourFigures {
     // swiftlint:disable no_magic_numbers
-    /// The first zoom the heavier lines carry their heights at.
     static let indexZ = 13
-    /// The first zoom every line may carry its height at.
+    /// The first zoom every line may carry its height at: gentle ground can
+    /// cross a tile with two or three lines and none of them heavy.
     static let everyLineZ = 16
-    /// How much further from the mark a heavier line may pass than a plain
-    /// one and still be the line that carries the figure, in the pixels of
-    /// a 256-pixel tile.
+    /// How much further from the mark a heavier line may pass and still carry
+    /// the figure, in the pixels of a 256-pixel tile.
     static let indexLead: CGFloat = 32
-    /// How far from its mark a line may pass and still carry the tile's
-    /// figure, in the pixels of a 256-pixel tile: half a tile, so a figure
-    /// stands about its own tile's middle and a line further off is left
-    /// to a tile it passes nearer. It keeps the figures of two tiles apart
-    /// only mostly: two marked tiles that meet at a corner, their marks
-    /// both scattered toward it, can each write the height of a line that
-    /// bends round between them.
+    /// How far from its mark a line may pass and still carry the figure, in the
+    /// pixels of a 256-pixel tile. It keeps two tiles' figures apart only
+    /// mostly: marked tiles that meet at a corner, both marks scattered toward
+    /// it, can each write the height of a line that bends round between them.
     static let farthest: CGFloat = 128
-    /// How far along its line a figure may slide from where the line
-    /// passes nearest the mark, in the pixels of a 256-pixel tile.
+    /// How far along its line a figure may slide from the place nearest the
+    /// mark, in the pixels of a 256-pixel tile.
     static let reach: CGFloat = 48
     /// The most lines tried for one mark, nearest first.
     static let mostTried = 8
-    /// The share of a tile's side, about its middle, that its mark is
-    /// scattered over.
+    /// The share of a tile's side, about its middle, its mark is scattered
+    /// over.
     static let markShare: CGFloat = 0.5
 
-    /// The figures' size, in the pixels of a 256-pixel tile: a path's
-    /// name's smallest, a size larger once the tile is a hillside.
+    /// The figures' size, in the pixels of a 256-pixel tile.
     static let size = ZoomCurve([(indexZ, 8), (everyLineZ, 8), (VectorTileStyle.z17, 9)])
     /// The lines' brown, darker: a figure is read where a line is only seen.
     static let ink = VectorTileStyle.color("#735237")
-    /// A halo narrower than a name's, which would blot out the lines either
-    /// side of the figure's own on a steep slope.
+    /// Narrower than a name's, which would blot out the lines either side of
+    /// the figure's own on a steep slope.
     static let haloWidth: CGFloat = 1.2
     // swiftlint:enable no_magic_numbers
 
-    /// A line that may carry its height, in the picture's pixels.
     struct Line: Equatable {
-        /// The height as it is written.
         let figure: String
         let isIndex: Bool
         /// A closed line's first point again as its last.
         let points: [CGPoint]
 
-        /// Whether it comes back to where it began.
         var isClosed: Bool { points.count > 2 && points.first == points.last }
     }
 
-    /// The lines among `runs` that may carry their heights on `tile`, moved
-    /// by `placed` from the heights' samples to the picture's pixels, their
-    /// heights written in `unit`: the heavier ones from ``indexZ``, every
-    /// line from ``everyLineZ``, and none below, nor on a tile that has no
-    /// mark to try a figure at.
+    /// The lines among `runs` that may carry their heights on `tile`, moved by
+    /// `placed` from the heights' samples to the picture's pixels. None on a
+    /// tile that has no mark.
     static func lines(
         _ runs: [ReliefContours.Run],
         on tile: VectorTileAddress,
@@ -118,20 +80,16 @@ nonisolated enum VectorTileContourFigures {
         }
     }
 
-    /// A height of `height` metres as it is written along its line: whole
-    /// metres or feet, in the digits every map of the app's languages
-    /// uses, with nothing between the thousands, which a figure four or
-    /// five digits long does not need.
+    /// A height of `height` metres as it is written: whole metres or feet, in
+    /// the digits every map of the app's languages uses, nothing between the
+    /// thousands.
     static func figure(of height: Double, in unit: ReliefContours.Unit = .meters) -> String {
         String(Int((height / unit.meters).rounded()))
     }
 
-    /// Where the tile `tile`, `bounds` on its picture, tries its figure, or
-    /// `nil` for a tile that carries none: every other tile has a mark, so
-    /// no two tiles side by side each carry a figure, and it is scattered
-    /// over the middle of the tile by the tile's place in the world alone,
-    /// so the figures stand in no rows and a tile drawn again has its own
-    /// where it was.
+    /// Where `tile` tries its figure, or `nil` for a tile that carries none.
+    /// Scattered by the tile's place in the world alone, so the figures stand
+    /// in no rows and a tile drawn again has its own where it was.
     static func mark(of tile: VectorTileAddress, in bounds: CGRect) -> CGPoint? {
         guard isMarked(tile) else { return nil }
         let scatter = scatter(of: tile)
@@ -142,16 +100,13 @@ nonisolated enum VectorTileContourFigures {
         )
     }
 
-    /// Whether `tile` is one of those that carry a figure: every other
-    /// one, across and down.
+    /// Whether `tile` carries a figure: every other one, across and down.
     static func isMarked(_ tile: VectorTileAddress) -> Bool {
         (tile.x + tile.y).isMultiple(of: 2)
     }
 
-    /// Two shares of one, 0 up to 1, that a tile's place in the world
-    /// gives it and no neighbor shares: its address (``seed(of:)``) stirred
-    /// (``stirred(_:)``), which is the same at every launch where a
-    /// `Hasher` is not, and cut into two fractions of ``shareBits`` bits.
+    /// Two shares of one, 0 up to 1, by a tile's place in the world. Not a
+    /// `Hasher`'s, which differs at every launch.
     static func scatter(of tile: VectorTileAddress) -> (across: CGFloat, down: CGFloat) {
         let bits = stirred(seed(of: tile))
         let whole: UInt64 = 1 << shareBits
@@ -160,16 +115,13 @@ nonisolated enum VectorTileContourFigures {
     }
 
     // swiftlint:disable no_magic_numbers
-    /// The bits a column or a row is packed into: every tile to zoom 29,
-    /// far deeper than the map is drawn.
+    /// Bits for a column or a row: every tile to zoom 29.
     static let coordinateBits = 29
-    /// The bits each share is read from.
     static let shareBits = 24
     // swiftlint:enable no_magic_numbers
 
-    /// A tile's address in one word, its fields side by side: the zoom in
-    /// the top six bits, then the column, then the row, each in
-    /// ``coordinateBits``.
+    /// A tile's address in one word: the zoom in the top six bits, then the
+    /// column, then the row.
     static func seed(of tile: VectorTileAddress) -> UInt64 {
         UInt64(truncatingIfNeeded: tile.z) << (2 * coordinateBits)
             | UInt64(truncatingIfNeeded: tile.x) << coordinateBits
@@ -177,9 +129,8 @@ nonisolated enum VectorTileContourFigures {
     }
 
     // swiftlint:disable no_magic_numbers
-    /// SplitMix64's finalizer, its shifts and multipliers as published:
-    /// every bit of `bits` stirred into every bit of the answer, so tiles
-    /// side by side, whose seeds differ in a bit or two, land apart.
+    /// SplitMix64's finalizer, its shifts and multipliers as published, so
+    /// tiles side by side, whose seeds differ in a bit or two, land apart.
     static func stirred(_ bits: UInt64) -> UInt64 {
         var bits = bits
         bits = (bits ^ (bits >> 30)) &* 0xBF58_476D_1CE4_E5B9
@@ -188,8 +139,8 @@ nonisolated enum VectorTileContourFigures {
     }
     // swiftlint:enable no_magic_numbers
 
-    /// Where `points` pass nearest `mark`: how far along them, and how far
-    /// from it.
+    /// Where `points` pass nearest `mark`: how far along them, and how far from
+    /// it.
     static func nearest(to mark: CGPoint, along points: [CGPoint]) -> (along: CGFloat, away: CGFloat)? {
         var best: (along: CGFloat, away: CGFloat)?
         var covered: CGFloat = 0
@@ -214,20 +165,17 @@ nonisolated extension VectorTileContourFigures {
     /// The figure placed on one tile, or none.
     struct Layout {
         private var figures: [VectorTileLineLabels.SetName] = []
-        /// The line each stands along.
         private(set) var placed: [Line] = []
         /// Where each of their letters stands, in the picture's pixels.
         private(set) var frames: [CGRect] = []
 
-        /// The tile's figure, on the line of `lines` that passes nearest
-        /// the tile's mark and has room for it: inside the tile, clear of
-        /// everything that took room before it, and on open ground, with
-        /// `unit` pixels for each pixel of the style's tile.
-        /// - Parameter cover: what covers the tile's ground, asked for
-        ///   once, and only when a figure has found its room. A tile whose
-        ///   cover could not be made carries no figure, because nothing
-        ///   can say the figure would not stand on a road or a lake, and
-        ///   the tile is kept as it is drawn.
+        /// The tile's figure, on the line that passes nearest its mark and has
+        /// room for it: inside the tile, clear of everything that took room
+        /// before it, and on open ground. `unit` is the pixels for each pixel
+        /// of the style's tile.
+        /// - Parameter cover: what covers the tile's ground, asked for once, and
+        ///   only when a figure has found room. Without one no figure is written,
+        ///   since nothing can say it would not stand on a road or a lake.
         init(
             _ lines: [Line],
             target: VectorTileAddress,
@@ -260,8 +208,8 @@ nonisolated extension VectorTileContourFigures {
                     palette: fonts.palette,
                     haloWidth: haloWidth
                 )
-                // A closed line's two ends are one place, which a figure
-                // may stand across: it is measured from the far side.
+                // A closed line's two ends are one place, which a figure may
+                // stand across, so it is measured from the far side.
                 let (points, along) = line.isClosed
                     ? opened(line.points, opposite: candidate.along)
                     : (line.points, candidate.along)
@@ -299,7 +247,6 @@ nonisolated extension VectorTileContourFigures {
             context.restoreGState()
         }
 
-        /// One line's claim to the mark: which line, and where along it.
         private struct Candidate {
             let line: Int
             let along: CGFloat
@@ -307,11 +254,9 @@ nonisolated extension VectorTileContourFigures {
             let rank: CGFloat
         }
 
-        /// The lines that pass within ``farthest`` of `mark`, the nearest
-        /// first with a heavier line ahead by ``indexLead``, and no more
-        /// than ``mostTried`` of them. Two as near as each other keep the
-        /// order they were handed over in, so the same tile settles it
-        /// alike at every drawing.
+        /// The lines that pass near enough to `mark`, best first, no more than
+        /// ``mostTried``. A tie keeps the order they were handed over in, so a
+        /// tile settles it alike at every drawing.
         private static func candidates(among lines: [Line], for mark: CGPoint, unit: CGFloat) -> [Candidate] {
             let candidates = lines.indexed().compactMap { index, line -> Candidate? in
                 guard let nearest = nearest(to: mark, along: line.points),
@@ -327,12 +272,9 @@ nonisolated extension VectorTileContourFigures {
         }
     }
 
-    /// A closed line, its first point again as its last, begun again at
-    /// the point of it furthest round from `along`, give or take a step;
-    /// and how far along the line so begun `along` is, about half its
-    /// length. A figure set about it then has the whole line either side,
-    /// and never meets the ends, which on the line as it was begun could be
-    /// where it stands.
+    /// A closed line, begun again at the point furthest round from `along`, and
+    /// how far along it `along` is then, about half its length. A figure set
+    /// there never meets the ends.
     static func opened(_ points: [CGPoint], opposite along: CGFloat) -> (points: [CGPoint], along: CGFloat) {
         let measured = MeasuredPath(points)
         let length = measured.length

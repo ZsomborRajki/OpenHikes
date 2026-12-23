@@ -2,44 +2,31 @@
 //  TilePreviewRenderer.swift
 //  OpenHikes
 //
-//  Draws the map cards on *Map Modes*: four of a provider's own tiles, through
-//  the same cache the map reads, or a MapKit snapshot of the same ground for
-//  the entries that draw Apple's maps.
+//  Draws the map cards on *Map Modes*: four of a provider's own tiles, or a
+//  MapKit snapshot of the same ground for Apple's maps.
 //
 
 import MapKit
 import UIKit
 
-/// Live previews rather than pictures shipped in the bundle, so a card shows
-/// what the source draws today, where the hiker is, and a new catalog entry
-/// needs no artwork to get one.
-///
-/// Tiles go through ``TileCache`` under the provider's own namespace, which is
-/// what keeps this cheap: a card reuses whatever the map already drew there,
-/// and what a card fetches is a tile the map will not ask for again. It is
-/// still a request for each of a commercial source's four tiles on a first
-/// visit somewhere new, made whether or not the hiker subscribes — the price
-/// of showing what the subscription buys. Nothing here is offered to
-/// auto-save: a card is not a map anybody browsed.
+/// Tiles go through ``TileCache`` under the provider's own id, so a card and
+/// the map reuse each other's. A commercial source's four are still billed on a
+/// first visit somewhere new, whether or not the hiker subscribes. Nothing here
+/// is offered to auto-save: a card is not a map anybody browsed.
 @MainActor
 enum TilePreviewRenderer {
-    /// Finished cards, so reopening *Map Modes*, or scrolling a card away and
-    /// back, costs nothing. A handful of cards at a few hundred pixels each;
-    /// emptied outright past ``finishedLimit``, which a hiker only reaches by
-    /// opening it in many places, where the old cards are no use anyway.
+    /// Finished cards, so reopening *Map Modes* or scrolling back costs
+    /// nothing. Emptied outright past ``finishedLimit``.
     private static var finished: [String: UIImage] = [:]
     private static let finishedLimit = 24
 
-    /// The card for `source` over `frame`, or `nil` when it cannot be drawn —
-    /// offline with nothing cached, a refused request, or a source that draws
-    /// nothing. A partly loaded block is `nil` too: a card with a hole in it
-    /// reads as a broken map, where the placeholder reads as "not loaded".
+    /// The card for `source` over `frame`, or `nil` when it cannot be drawn. A
+    /// partly loaded block is `nil` too: a card with a hole in it reads as a
+    /// broken map, where the placeholder reads as "not loaded".
     ///
     /// - Parameters:
-    ///   - style: only the system maps have one; raster tiles are the same
-    ///     bytes in both appearances, as they are on the map.
-    ///   - side: the card's edge in points, for the snapshotter. A tile block
-    ///     is composed at its native pixels and scaled down by the view.
+    ///   - style: for the system maps only; tiles are the same in both.
+    ///   - side: the card's edge in points, for the snapshotter.
     ///   - cache: injectable for tests, like ``TileOverlay``'s.
     static func image(
         for source: TilePreviewSource,
@@ -103,9 +90,9 @@ enum TilePreviewRenderer {
         }
         guard loaded.count == requests.count, let first = loaded.first?.1 else { return nil }
 
-        // Every tile is drawn at the first one's size, so a block that mixed
-        // two still comes out square: OpenStreetMap's drawn tiles are twice
-        // the side of the raster tiles that stand in for them.
+        // Every tile is drawn at the first one's size, so a mixed block still
+        // comes out square: OpenStreetMap's drawn tiles are twice the side of
+        // the raster tiles that stand in for them.
         let tileSide = first.size.width * first.scale
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -124,8 +111,7 @@ enum TilePreviewRenderer {
     }
 
     /// One of Apple's maps over the same block, in the appearance the card is
-    /// shown in — the map itself follows the system appearance for both
-    /// entries.
+    /// shown in, which the map itself follows too.
     private static func snapshot(
         _ map: SystemMapStyle,
         over frame: TilePreviewFrame,

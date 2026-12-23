@@ -2,66 +2,24 @@
 //  VectorTileArchives.swift
 //  OpenHikes
 //
-//  The archives the vector providers are drawn from now, and the reading of
-//  the tile server's manifest that moves them (`VectorTileArchiveManifest`).
-//  A launch draws from the newer of the bundled manifest and the newest one
-//  this device has read, which is kept on disk with what it named.
+//  The archives the vector providers are drawn from now, and the reading of the
+//  tile server's manifest that moves them. A launch draws from the newer of the
+//  bundled manifest and the newest one this device has read.
 //
-//  The manifest is read when the app comes to the front, at most once an
-//  hour, and whenever the server answers that an archive it was asked for is
-//  gone: a 410, which is what an archive retired since the last read looks
-//  like (`VectorTileClient`). A tile that meets a retired archive waits for
-//  that read and is drawn from the archive it names, so a build whose names
-//  are out of date draws today's map from its first screen rather than the
-//  raster fallback.
+//  A drawn tile's cache key names neither its archives, its language nor its
+//  style (``VectorTileDrawing``). So the three are kept on disk with the time
+//  they last changed (``Kept/since``), and a tile drawn before then is drawn
+//  again, its saved copy on screen until that lands.
 //
-//  The cache files a drawn tile under the provider's key, which says nothing
-//  of the archives it was drawn from, so a tile drawn before the archives
-//  moved would answer for a week in place of the new build. When they moved
-//  is kept with them, and a tile drawn before then is drawn again, as one
-//  drawn before a downloaded country was installed is
-//  (`OfflineCountryArchives.redraws(_:drawnAt:)`). A later time than the move
-//  only redraws more, so a move that could not be written down is simply
-//  made again at the next launch.
-//
-//  The key says nothing of the language the names were drawn in either, so
-//  that is kept with the archives too, and every drawing reads it from here:
-//  the server's and the downloaded countries' alike (`language`). The app's
-//  language changes only between launches, so a launch in another one moves
-//  as a launch onto other archives does, and everything drawn before it is
-//  drawn again. A saved tile stays on disk all the while, the coverage drawn
-//  until its redraw lands. What a launch starts from is written down at
-//  once rather than at the next read of the manifest, which a device offline
-//  or in Low Data Mode never makes: until then, every launch would draw
-//  everything again. A write that fails is not taken as made: the record
-//  before it is what the next launch would read, so it is written again by
-//  the next read of the manifest the app makes or tries to make, off the
-//  main actor, until it lands. Otherwise a switch back to the language before
-//  would find that record, and take every tile drawn since in the other
-//  language for current.
-//
-//  A build can change a tile's colors or when trail icons appear.
-//  The key says nothing of either, so a change to the drawing
-//  (``VectorTileDrawing``) moves the archives as a change of language does.
-//
-//  All of this is told apart by the device's clock, which can be set back.
-//  A copy stored later than now was stored before the clock went back, by
-//  archives or in a language nobody can say, so it is drawn again. And a
-//  move later than now, kept from a launch or made earlier in this one, is
-//  made again from now, or every tile drawn until the clock caught up with
-//  it would be turned away as drawn before it, and drawn again at every
-//  look.
-//
-//  A manifest that could not be read says nothing of an archive the server
-//  answers is gone, so a tile that meets one then is the server failing
-//  (`lastReadFailed`), and a saved copy of it stays the tile.
+//  The record is written at launch, not at the next read of the manifest: a
+//  device offline or in Low Data Mode never makes one, and every launch until
+//  then would draw everything again.
 //
 
 import Foundation
 import os
 import Synchronization
 
-/// Where the tile server's manifest is read. A suite hands in its own.
 protocol VectorTileManifestServing: Sendable {
     /// `@concurrent`, so the read is off the main actor whoever asks.
     @concurrent
@@ -98,23 +56,20 @@ nonisolated final class VectorTileArchives: Sendable {
     static let server = URL(string: "https://tiles.openhikes.app/")!
     /// How long after a read the app's coming to the front reads nothing.
     static let readInterval: Duration = .seconds(3600)
-    /// How long after a read a retired archive does not have the manifest
-    /// read again: one that still names the archive is not mended by asking
-    /// at once.
+    /// How long after a read a retired archive does not have it read again: a
+    /// manifest that still names the archive is not mended by asking at once.
     static let retiredReadInterval: Duration = .seconds(60)
 
-    /// What a device keeps of the manifests it has read.
+    /// What a device keeps on disk: the newest manifest it has read, and what
+    /// it has drawn from and how, since when.
     struct Kept: Codable, Equatable, Sendable {
-        /// The newest one read.
         var manifest: VectorTileArchiveManifest
         /// What this build draws by it.
         var source: VectorTileSource
-        /// When the device moved to that.
         var since: Date
-        /// The language the names have been drawn in since then.
         var language: String
-        /// The drawing used since then (``VectorTileDrawing``), or `nil`
-        /// in a record from a build that did not keep it.
+        /// ``VectorTileDrawing/current`` as it was then, or `nil` in a record
+        /// from a build that did not keep it.
         var drawing: String? = VectorTileDrawing.current
 
         static func read(from file: URL) -> Self? {
@@ -123,7 +78,7 @@ nonisolated final class VectorTileArchives: Sendable {
         }
 
         /// Whether this is in `file` now. A write that fails leaves what was
-        /// there before.
+        /// there.
         func write(to file: URL) -> Bool {
             do {
                 try FileManager.default.createDirectory(
@@ -144,24 +99,22 @@ nonisolated final class VectorTileArchives: Sendable {
         var source: VectorTileSource
         var manifest: VectorTileArchiveManifest?
         var since: Date
-        /// What is on disk, so that a read which changes nothing writes
-        /// nothing: only ever a record a write has put there, or read there.
+        /// What is on disk: only ever a record a write has put there, or read
+        /// there. A failed write is not taken as made, or a switch back to the
+        /// language before would find the old record and take every tile drawn
+        /// since for current.
         var written: Kept?
         var reading: Task<Void, Never>?
         var lastRead: ContinuousClock.Instant?
-        /// Whether the last read the manifest was due could not be made, or
-        /// failed.
+        /// Whether the last read due could not be made, or failed.
         var lastReadFailed = false
     }
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "VectorTiles")
-    /// The language whose names every provider is drawn in, by the tile
-    /// server's archives and the downloaded countries' alike: the app's, which
-    /// holds for the launch.
+    /// The app's language, which holds for the launch. Every drawing takes it
+    /// from here, the downloaded countries' too.
     let language: String
-    /// This build's drawing across every map it draws (``VectorTileDrawing``).
     private let drawing: String
-    /// The providers drawn from vector tiles, every one from the one source.
     private let providerIDs: Set<String>
     private let state: Mutex<State>
     /// Held across a write of `file`, so two writes cannot land in the other
@@ -201,8 +154,8 @@ nonisolated final class VectorTileArchives: Sendable {
         self.didMove = didMove
     }
 
-    /// `providerIDs` drawn from `source` in `language`, until a read of
-    /// `manifests` moves them to what the manifest names on `server`.
+    /// `providerIDs` drawn from `source`, until a read of `manifests` moves
+    /// them. Keeps nothing on disk.
     convenience init(
         source: VectorTileSource,
         providerIDs: Set<String>,
@@ -229,23 +182,15 @@ nonisolated final class VectorTileArchives: Sendable {
         )
     }
 
-    /// What a launch draws `providerIDs` from: the newer of `bundled` and the
-    /// manifest kept in `file`, or `nil` where neither names a basemap this
-    /// build draws. Kept in `file` at once where it is not what is kept
-    /// there already.
+    /// What a launch draws `providerIDs` from, or `nil` where neither the
+    /// bundled manifest nor the one kept in `file` names a basemap this build
+    /// draws.
     ///
     /// - Parameters:
-    ///   - manifests: where the manifest is read from then on; `nil` reads none.
-    ///   - file: where the newest manifest read is kept, with what this build
-    ///     draws by it and the language it draws in; `nil` keeps none.
-    ///   - language: the language the names are drawn in.
-    ///   - drawing: the fingerprint of this build's vector map style.
-    ///   - server: where the archives a manifest names are.
     ///   - mayAsk: whether the network may be asked now.
     ///   - now: the clock the read intervals run on.
-    ///   - didMove: told after a read has moved the source, off the main actor.
-    ///   - date: the launch, which tiles drawn before are drawn again if this
-    ///     launch moved the source.
+    ///   - didMove: told after a read moved the source, off the main actor.
+    ///   - date: the launch, and the time of the move if it makes one.
     convenience init?(
         providerIDs: Set<String>,
         bundled: VectorTileArchiveManifest,
@@ -295,16 +240,15 @@ nonisolated final class VectorTileArchives: Sendable {
             mayAsk: {
                 TileNetworkPolicy.decide(.interactive, conditions: TileCache.shared.networkConditions).isAllowed
             },
-            // The map draws what it shows again, from the new archives.
             didMove: { TileCache.shared.notifyInteractiveFetchUnblocked() }
         )
     }
 
-    /// What a launch draws from: the kept manifest where it is at least as
-    /// new as the bundled one and names something this build draws, as the
-    /// server's, and the bundled one otherwise. It moved at `date` unless it
-    /// is what the device drew from before, with the same `language` and
-    /// `drawing`, since a time no later than `date`.
+    /// What a launch draws from: the kept manifest where it is at least as new
+    /// as the bundled one and names something this build draws. It moved at
+    /// `date` unless nothing changed. A kept time later than `date` was written
+    /// before the clock was set back, and would turn away every tile drawn
+    /// until the clock caught up with it, so it becomes `date`.
     static func start(
         bundled: VectorTileArchiveManifest,
         kept: Kept?,
@@ -329,45 +273,41 @@ nonisolated final class VectorTileArchives: Sendable {
         return Kept(manifest: manifest, source: source, since: since, language: language, drawing: drawing)
     }
 
-    /// What `providerID` is drawn from now, or `nil` for a provider not drawn
-    /// from vector tiles.
     func source(for providerID: String) -> VectorTileSource? {
         providerIDs.contains(providerID) ? state.withLock { $0.source } : nil
     }
 
-    /// Redraw a copy kept at `storedAt` if its archives, language or style
-    /// have changed or if the clock has moved back past `storedAt`.
-    /// Safe in the map's draw pass, which it is asked from: it writes nothing
-    /// down, and a move it finds later than `now` is made again from `now`
-    /// in memory alone, kept by the next write.
+    /// Whether a copy stored at `storedAt` was drawn before the last move. One
+    /// stored later than `now` was drawn before the clock was set back, from
+    /// archives nobody can name, so it is drawn again too. Asked in the map's
+    /// draw pass, so it writes nothing down.
     func redraws(_ key: String, drawnAt storedAt: Date, now: Date = Date()) -> Bool {
         guard let named = TileCacheKey.named(key), providerIDs.contains(named.providerID) else { return false }
         return state.withLock { state in
-            // Once, rather than the earlier of the two at every ask, which
-            // would follow the clock and turn every new copy away.
+            // A move later than now is moved to now, once: taking the earlier
+            // of the two at every ask would follow the clock and turn every new
+            // copy away.
             if state.since > now { state.since = now }
             return state.since > storedAt || storedAt > now
         }
     }
 
-    /// Reads the manifest unless it was read within ``readInterval``: the
-    /// app coming to the front, which does not wait for it. The read, or
-    /// `nil` where none is made.
+    /// Reads the manifest unless it was read within ``readInterval``: for the
+    /// app coming to the front, which does not wait for it.
     @discardableResult func refresh() -> Task<Void, Never>? {
         read(unlessReadWithin: Self.readInterval)
     }
 
-    /// Whether the last read of the manifest could not be made, or failed:
-    /// what a tile whose archive is gone, and not moved from, is told apart
-    /// by, as the server failing rather than an archive with no successor.
+    /// Whether the last read of the manifest could not be made, or failed. A
+    /// tile whose archive is gone is then the server failing, rather than an
+    /// archive with no successor.
     var lastReadFailed: Bool {
         state.withLock { $0.lastReadFailed }
     }
 
-    /// Whether `providerID` is drawn from something other than `source` now,
-    /// which the server has answered is gone: at once where a read has
-    /// already moved it, and otherwise once the manifest has been read again,
-    /// unless it was within ``retiredReadInterval``.
+    /// Whether `providerID` is drawn from something other than `source`, which
+    /// the server has answered is gone. Reads the manifest again to tell,
+    /// unless it was read within ``retiredReadInterval``.
     func moved(from source: VectorTileSource, for providerID: String) async -> Bool {
         if self.source(for: providerID) != source { return true }
         await read(unlessReadWithin: Self.retiredReadInterval)?.value
@@ -375,8 +315,7 @@ nonisolated final class VectorTileArchives: Sendable {
     }
 
     /// Moves every provider to what `manifest` names, where it is at least as
-    /// new as the one they come from and names a basemap this build draws,
-    /// and keeps it.
+    /// new as the current one and names a basemap this build draws.
     func adopt(_ manifest: VectorTileArchiveManifest) {
         guard let source = manifest.source(on: server) else {
             Self.logger.error("Tile server manifest \(manifest.revision) names nothing this build draws")
@@ -397,10 +336,8 @@ nonisolated final class VectorTileArchives: Sendable {
         if moved { didMove() }
     }
 
-    /// Writes what the providers are drawn from now to `file`, unless it is
-    /// what is there already: written by the launch, by a read, or again
-    /// after a write of either failed. Synchronous, and a few hundred bytes,
-    /// so never asked on the main actor after the launch.
+    /// Writes what the providers are drawn from to `file`, unless it is there
+    /// already. Synchronous, so never asked on the main actor after the launch.
     private func keep() {
         guard let file else { return }
         keeping.withLock { _ in
@@ -416,8 +353,8 @@ nonisolated final class VectorTileArchives: Sendable {
         }
     }
 
-    /// The read under way, joined, or one started unless the last ended
-    /// within `interval`. `nil` where nothing is read.
+    /// The read under way, joined, or one started unless the last ended within
+    /// `interval`.
     private func read(unlessReadWithin interval: Duration) -> Task<Void, Never>? {
         guard manifests != nil else { return nil }
         let instant = now()
@@ -433,16 +370,14 @@ nonisolated final class VectorTileArchives: Sendable {
         }
     }
 
-    /// `@concurrent`, so that the write ahead of the read, and the one after
-    /// it, are never the main actor's, which the app's coming to the front
-    /// asks from.
+    /// `@concurrent`, so that the writes are never the main actor's, which the
+    /// app's coming to the front asks from.
     @concurrent
     private func readManifest() async {
-        // What a write that failed left unwritten goes first, whatever the
-        // read comes to: a device offline makes none.
+        // A write that failed before goes first, whatever the read comes to: a
+        // device offline makes none.
         keep()
-        // A read the network refused has not been made, so the next reason
-        // to read asks again.
+        // A refused read was not made, so the next reason to read asks again.
         let asked = mayAsk()
         var failed = true
         if asked, let manifests {

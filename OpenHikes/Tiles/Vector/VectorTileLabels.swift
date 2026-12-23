@@ -2,20 +2,13 @@
 //  VectorTileLabels.swift
 //  OpenHikes
 //
-//  The names of places, lakes, bays and glaciers on a drawn tile. Each is in
-//  the app's language where the map has the name in it, and in the local one
-//  where it does not, which for a hamlet is always. A long name is broken
-//  between words, as Carto breaks one. Summits, huts and every other point
-//  are drawn with their icons, in ``VectorTilePoints``.
+//  The names of places, lakes, bays and glaciers on a drawn tile, each in the
+//  app's language where the map has one, and otherwise the local one. Every
+//  other point's name is ``VectorTilePoints``'s.
 //
-//  Each tile places its own names, and never one that crosses its edge. Tiles
-//  are drawn one at a time from one archive tile each, so a name cut at an
-//  edge could not be finished by the tile beside it. A name near an edge is
-//  moved inward to fit, and one that cannot fit is left for a deeper zoom:
-//  the trade OpenStreetMap's own renderer makes at the edges of the blocks it
-//  draws. Which name wins where two would overlap is decided the same way on
-//  every tile — by ``VectorTileLabelStyle/Category``, then the archive's own
-//  ranking — so a zoom reads the same wherever it is drawn.
+//  A name near an edge is moved inward to fit, and one that cannot is left for
+//  a deeper zoom. Which wins where two would overlap is decided alike on every
+//  tile: by ``VectorTileLabelStyle/Category``, then the archive's own ranking.
 //
 
 import CoreGraphics
@@ -29,10 +22,9 @@ nonisolated enum VectorTileLabels {
     /// The language the app is showing, whose names the map prefers.
     static var appLanguage: String { mapLanguage(of: appLocalization) }
 
-    /// The language `localization`'s names are tagged in: its language
-    /// without the region. The app is localized for Brazil's Portuguese and
-    /// Portugal's apart, as `pt-BR` and `pt-PT`, and OpenStreetMap names
-    /// either in one `name:pt`, as Natural Earth's areas carry one `pt`.
+    /// The language `localization`'s names are tagged in, without the region:
+    /// the app has `pt-BR` and `pt-PT` where OpenStreetMap has one `name:pt`
+    /// and Natural Earth one `pt`.
     static func mapLanguage(of localization: String) -> String {
         Locale.Language(identifier: localization).languageCode?.identifier ?? localization
     }
@@ -49,9 +41,9 @@ nonisolated enum VectorTileLabels {
         let anchor: CGPoint
         /// Order within a category, lower first.
         let rank: Double
-        /// The size the name is set at, in the pixels of a 256-pixel tile,
-        /// where it is not its look's own: a lake's, which grows with the
-        /// lake (``VectorTileLabelStyle/waterSize(zoomsPastFirst:firstZoom:)``).
+        /// The size in the pixels of a 256-pixel tile, where it is not its
+        /// look's own
+        /// (``VectorTileLabelStyle/waterSize(zoomsPastFirst:firstZoom:)``).
         var size: CGFloat?
     }
 
@@ -64,11 +56,9 @@ nonisolated enum VectorTileLabels {
 
     // MARK: Choosing
 
-    /// The names `reading` offers at its zoom whose points lie on the
-    /// picture, most important first. A point outside is another tile's to
-    /// name, which is what keeps a name from being placed twice. A name the
-    /// archive offers before its style's first zoom waits for that zoom: set
-    /// at no size, Core Text would set it at its own.
+    /// The names `reading` offers at its zoom whose points lie on the picture,
+    /// most important first. One the archive offers before its style's first
+    /// zoom waits for it: set at no size, Core Text would set it at its own.
     static func candidates(in reading: VectorTileReading, language: String) -> [Candidate] {
         let z = reading.target.z
         var found: [Candidate] = []
@@ -147,13 +137,10 @@ nonisolated enum VectorTileLabels {
 
     // MARK: Placing
 
-    /// Each candidate, in order, centred on its point where that fits inside
-    /// the tile without touching what has taken `room`. A name that crosses
-    /// an edge is moved inward until it does not.
-    /// - Parameters:
-    ///   - sizes: each candidate's name, in pixels.
-    ///   - spacing: the room kept from everything placed before, and from
-    ///     each edge.
+    /// Each candidate, in order, centred on its point or moved inward from an
+    /// edge, where it touches nothing that has taken `room`.
+    /// - Parameter spacing: the room kept from everything placed before, and
+    ///   from each edge.
     static func place(
         _ candidates: [Candidate],
         sizes: [CGSize],
@@ -207,7 +194,6 @@ nonisolated enum VectorTileLabels {
             )
         }
 
-        /// Draws each placed name into `context`, whose y runs down.
         func draw(into context: CGContext) {
             context.saveGState()
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
@@ -219,9 +205,8 @@ nonisolated enum VectorTileLabels {
         }
     }
 
-    /// A place's name set in its look and broken between words where it is
-    /// wider than ``VectorTileLabelStyle/placeWrapEms`` of its size, as
-    /// Mapnik breaks one: “Saalfelden am Steinernen Meer” takes three lines.
+    /// A place's name, broken between words at
+    /// ``VectorTileLabelStyle/placeWrapEms`` of its size, as Mapnik breaks one.
     private struct Block {
         let lines: InkedLines
 
@@ -239,21 +224,16 @@ nonisolated enum VectorTileLabels {
             )
         }
 
-        /// Each line centred in `frame`, every halo before any letter
-        /// (``InkedLines``).
         func draw(in frame: CGRect, context: CGContext) {
             lines.draw(in: frame, context: context)
         }
     }
 }
 
-/// Text set in a label's font and color, with a halo drawn around its
-/// letters, measured. Drawn into a context whose y runs down and whose
-/// text matrix flips glyphs upright.
-///
-/// Every name on a tile is set here, so this is where a name's color and
-/// its halo's become the palette's: the styles that hand them in keep
-/// Carto's.
+/// Text set in a label's font and color, with a halo, measured. Drawn into a
+/// context whose y runs down and whose text matrix flips glyphs upright. Every
+/// name on a tile is set here, so this is where the styles' colors become the
+/// palette's.
 nonisolated struct InkedText {
     let ink: CTLine
     /// None where the halo has no width: a stroke of no width is CoreText's
@@ -263,12 +243,8 @@ nonisolated struct InkedText {
     let ascent: CGFloat
     let descent: CGFloat
 
-    /// - Parameters:
-    ///   - color: the letters' color, as the style has it.
-    ///   - haloColor: the halo's, as the style has it.
-    ///   - haloWidth: how far the halo reaches past the letters, in the
-    ///     pixels of the style's 256-pixel tile.
-    ///   - palette: what both colors are on the picture.
+    /// - Parameter haloWidth: how far the halo reaches past the letters, in the
+    ///   pixels of the style's 256-pixel tile.
     init(
         _ text: String,
         font: CTFont,
@@ -318,13 +294,9 @@ nonisolated struct InkedText {
     }
 }
 
-/// The fonts one tile's names are set in, each made once. Making the system
-/// font at a size is most of what setting a name costs, and a name along a
-/// line is set a letter at a time.
-///
-/// It carries the tile's palette too, because it is what every layout that
-/// sets a name is already handed: the names, the stations and the roads'
-/// plates take their colors through it.
+/// The fonts one tile's names are set in, each made once: making the system
+/// font is most of what setting a name costs. It carries the tile's palette
+/// too, because every layout that sets a name is handed it.
 nonisolated struct LabelFonts {
     let language: String
     let palette: VectorTilePalette

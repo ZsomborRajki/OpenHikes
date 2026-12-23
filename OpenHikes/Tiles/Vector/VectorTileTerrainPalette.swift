@@ -4,21 +4,17 @@
 //
 //  OpenHikes Terrain's colors: the light map's, with the ground lightened so
 //  that the relief's light and shadow are what is seen of it
-//  (``ReliefShading``). The left of each pair is Carto's, as the style
-//  spells it, and is only ever a name here; the right is this map's own.
+//  (``ReliefShading``). The left of each pair is Carto's, and only a name here.
 //
 //  What the colors are chosen by:
-//  - The shading darkens a slope by as much as three fifths and lightens
-//    one towards white. Carto's wood is a mid green, which a shadow turns
-//    to mud and no light can lift; this map's is pale, so a shaded wood is
-//    still a green and a lit one is nearly the paper.
-//  - Open ground, the land, a meadow, a field, is paler still and close to
-//    one color, so a valley floor is one quiet surface the mountains stand
-//    out of.
-//  - Rock, scree and ice keep off green, so the ground above the trees
-//    still reads as bare.
-//  - Everything that is not ground is Carto's: the water, the roads, the
-//    names, the icons. Any color not listed is drawn as Carto has it.
+//  - The wood is pale: a shadow turns Carto's mid green to mud, and no light
+//    can lift it.
+//  - Open ground is paler still and close to one color, so a valley floor is
+//    one quiet surface the mountains stand out of.
+//  - Rock, scree and ice keep off green, so the ground above the trees still
+//    reads as bare.
+//  - Everything that is not ground is Carto's. Any color not listed is drawn as
+//    Carto has it.
 //
 
 nonisolated extension VectorTilePalette {

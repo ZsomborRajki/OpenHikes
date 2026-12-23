@@ -2,13 +2,7 @@
 //  InkedLines.swift
 //  OpenHikes
 //
-//  Lines of set text stacked one under the next, each centred: a point's
-//  name broken between words, a place's name, and the numbers on a road's
-//  plate. Carto pulls a wrapped name's lines together, so a halo of a unit
-//  or more reaches into the line above it. Drawn a line at a time, halo
-//  then ink, each later halo would cover the foot of the letters above it,
-//  where a descender meets an accent: so every halo is drawn first, then
-//  every letter. One type keeps that order for every stack on a tile.
+//  Lines of set text stacked one under the next, each centred.
 //
 
 import CoreGraphics
@@ -32,9 +26,10 @@ nonisolated struct InkedLines {
         )
     }
 
-    /// Each line centred across `frame` from its top down, into a context
-    /// whose y runs down: every halo first, so none covers a letter of the
-    /// line above it.
+    /// Each line centred across `frame` from its top down, into a context whose
+    /// y runs down. Every halo goes first: a wrapped name's lines are pulled
+    /// together, so a halo drawn later would cover the foot of the letters
+    /// above it.
     func draw(in frame: CGRect, context: CGContext) {
         let baselines = baselines(in: frame)
         for (line, baseline) in zip(lines, baselines) {

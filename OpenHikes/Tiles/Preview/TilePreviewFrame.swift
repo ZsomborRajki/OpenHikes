@@ -3,35 +3,28 @@
 //  OpenHikes
 //
 //  The patch of ground a map card on *Map Modes* is drawn from, and what each
-//  catalog entry draws it with. Pure, so both halves are tested without a
-//  tile server or a snapshotter; `TilePreviewRenderer` is what spends them.
+//  catalog entry draws it with. `TilePreviewRenderer` draws them.
 //
 
 import CoreLocation
 import Foundation
 import OpenHikesShared
 
-/// A square block of tiles at one zoom: the ground every map card shows, so
-/// the cards differ only in how they draw it.
-///
-/// Snapped to the tile grid rather than centred on the hiker exactly. A card
-/// is a sample of a map's style, not a locator, and a block that only moves
-/// when the hiker crosses a tile boundary is one the cache already holds the
-/// next time *Map Modes* opens — which, for the two commercial sources, is the
-/// difference between a billed request per visit and one per neighbourhood.
+/// A square block of tiles at one zoom: the ground every map card shows, so the
+/// cards differ only in how they draw it. Snapped to the tile grid rather than
+/// centred on the hiker, so the cache already holds it the next time *Map
+/// Modes* opens. For a commercial source that is one billed request a tile for
+/// each neighbourhood, not for each visit.
 nonisolated struct TilePreviewFrame: Hashable, Sendable {
-    /// Trail level: paths, contours and hillshading all draw, and the block
-    /// covers a few kilometres — enough ground for the styles to look
-    /// different from one another.
+    /// Trail level: paths, contours and hillshading all draw.
     static let defaultZoom = 14
-    /// Two by two, so a 256-pixel tile is never stretched across a card, and
-    /// at most four requests per source.
+    /// Two by two: a 256-pixel tile is never stretched across a card, and a
+    /// source is asked at most four requests.
     static let tilesPerSide = 2
 
-    /// Where the cards are drawn when the hiker's position is unknown — no
-    /// permission yet, or no fix since launch. The Königssee valley, which the
-    /// App Store frames and the UI fixtures already walk, and which has a lake,
-    /// a forest, a summit and a marked path inside one block.
+    /// Where the cards are drawn when the hiker's position is unknown: the
+    /// Königssee valley, with a lake, a forest, a summit and a marked path
+    /// inside one block.
     static let fallbackCoordinate = CLLocationCoordinate2D(
         latitude: fallbackLatitude,
         longitude: fallbackLongitude
@@ -42,13 +35,10 @@ nonisolated struct TilePreviewFrame: Hashable, Sendable {
     let z: Int
     /// West column, already wrapped into the zoom's range.
     let x: Int
-    /// North row, kept inside the zoom's range so the block never runs off
-    /// the top or bottom of the projection.
+    /// North row, kept in range so the block never runs off the projection.
     let y: Int
 
-    /// The block that holds `coordinate`, chosen so `coordinate` lies in its
-    /// middle half: the column and row pair on whichever side of the tile it
-    /// falls in is the one nearer it.
+    /// The block around `coordinate`, which lies in its middle half.
     init(around coordinate: CLLocationCoordinate2D, z: Int = Self.defaultZoom) {
         let count = 1 << z
         let unitX = Mercator.wrappedUnitX(Mercator.unitX(longitude: coordinate.longitude))
@@ -75,9 +65,7 @@ nonisolated struct TilePreviewFrame: Hashable, Sendable {
         let row: Int
     }
 
-    /// Row by row from the north-west corner. Columns wrap at the
-    /// antimeridian, so a block straddling it asks for real tiles on both
-    /// sides rather than for a column past the edge of the world.
+    /// Row by row from the north-west corner. Columns wrap at the antimeridian.
     var tiles: [Tile] {
         let count = 1 << z
         return (0 ..< Self.tilesPerSide).flatMap { row in
@@ -93,9 +81,9 @@ nonisolated struct TilePreviewFrame: Hashable, Sendable {
         }
     }
 
-    /// The block as a fraction of the world, for a snapshotter that draws by
-    /// map rect rather than by tile. Its width may run past 1 at the
-    /// antimeridian, which `MKMapRect` reads as a rect spanning it.
+    /// The block as a fraction of the world, for a snapshotter. Its width may
+    /// run past 1 at the antimeridian, which `MKMapRect` reads as a rect
+    /// spanning it.
     var unitRect: (originX: Double, originY: Double, side: Double) {
         let corner = SlippyTileMath.unitRect(z: z, x: x, y: y)
         return (corner.originX, corner.originY, corner.side * Double(Self.tilesPerSide))
@@ -109,12 +97,11 @@ nonisolated enum TilePreviewSource: Equatable, Sendable {
     /// The provider's raster tiles, through the tile cache under its own id.
     case tiles(providerID: String, urlTemplate: String)
     /// Nothing can be drawn: a key-gated source whose key did not resolve in
-    /// this build. Asking would only collect 401s.
+    /// this build, so asking would only collect 401s.
     case unavailable
 
-    /// Takes the key rather than looking it up, as
-    /// ``TileProvider/isUsable(withKey:)`` does, so the rule is testable
-    /// without a bundle to read it from.
+    /// Takes the key rather than looking it up, so the rule is testable without
+    /// a bundle.
     init(_ provider: TileProvider, apiKey: String?) {
         if let style = provider.systemStyle {
             self = .systemMap(style)
@@ -135,9 +122,8 @@ nonisolated enum TilePreviewSource: Equatable, Sendable {
         return TileProvider.url(template: template, z: tile.z, x: tile.x, y: tile.y)
     }
 
-    /// The tile's key in ``TileCache``: the same spelling the map's overlay
-    /// files it under, so a card reuses what the map already drew and the map
-    /// reuses what a card fetched.
+    /// The tile's key in ``TileCache``, the same the map's overlay files it
+    /// under, so a card and the map reuse each other's tiles.
     func cacheKey(for tile: TilePreviewFrame.Tile) -> String? {
         guard case let .tiles(providerID, _) = self else { return nil }
         return TileCacheKey.namespaced(providerID: providerID, z: tile.z, x: tile.x, y: tile.y)

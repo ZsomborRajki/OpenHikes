@@ -3,19 +3,9 @@
 //  OpenHikes
 //
 //  House numbers, as OpenStreetMap Carto writes them from zoom 17
-//  (`addressing.mss`): small and gray, centred where the address is, and
-//  only where nothing placed before them stands. The archive keeps every
-//  address as a point in its `buildings` layer, kind `address`, from zoom 15,
-//  a building's at its centre, and keeps `addr_housenumber` alone: the house
+//  (`addressing.mss`). The archive keeps each address as a point in its
+//  `buildings` layer, kind `address`, with `addr_housenumber` alone: the house
 //  names, units and flats Carto adds to a number are not in it.
-//
-//  Numbers claim room after the points' names, where Carto's layer of
-//  addresses comes, and each keeps Carto's margin from everything placed
-//  before it. They are placed as the points' names are
-//  (``VectorTilePoints/Names``), so a number belongs to the tile its point
-//  lies in, and is moved inward rather than cut at the tile's edge. It keeps
-//  the margin from the edge too, because the number across it is placed by
-//  another tile, and two numbers either side of the edge would run together.
 //
 
 import CoreGraphics
@@ -24,14 +14,13 @@ import Foundation
 nonisolated enum VectorTileHouseNumbers {
     /// Carto writes house numbers from this zoom.
     static let minimumZ = 17
-    /// Carto's `text-margin`: the room a number keeps from everything placed
-    /// before it, and here from the tile's edge, in the pixels of a 256-pixel
-    /// tile.
+    /// Carto's `text-margin`, in the pixels of a 256-pixel tile. Kept from the
+    /// tile's edge too: the number across it is placed by another tile, and the
+    /// two would run together.
     static let margin: CGFloat = 3
 
-    /// The house numbers `reading` offers at its zoom whose points lie on
-    /// the picture of it, in the archive's order. A point beyond is the
-    /// neighbouring tile's to number.
+    /// The house numbers `reading` offers at its zoom whose points lie on the
+    /// picture, in the archive's order.
     static func candidates(in reading: VectorTileReading) -> [VectorTilePoints.Candidate] {
         guard reading.target.z >= minimumZ else { return [] }
         let written = look(z: reading.target.z)

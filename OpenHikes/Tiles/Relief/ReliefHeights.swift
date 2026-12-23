@@ -2,44 +2,20 @@
 //  ReliefHeights.swift
 //  OpenHikes
 //
-//  The heights of the ground one map tile covers, for the relief a tile is
-//  shaded with (``ReliefShading``): Copernicus' posts out of the elevation
-//  squares (``ElevationSquareGrid``), sampled on a grid of the tile's own, in
-//  the tile's projection, and smoothed to a surface with no facets in it.
+//  The heights of the ground one map tile covers, for its relief
+//  (``ReliefShading``): Copernicus' posts, sampled on a grid of the tile's own
+//  and smoothed to a surface with no facets in it.
 //
-//  ## A grid every tile agrees on
-//
-//  A tile's samples are ``side(atZoom:)`` to a side, the first half a sample
-//  in from its corner, with a margin of more beyond each edge. The count is
-//  the zoom's alone, so the tile beside this one samples the same ground at
-//  the same places where the two meet, and its relief carries on across the
-//  edge (see *Tiles* in the repository instructions). From zoom 14 the count
-//  halves with each zoom, so every closer tile is a part of the one grid:
-//  Copernicus' posts are thirty metres apart, and nothing finer is there to
-//  be sampled.
-//
-//  ## A surface, not posts
-//
-//  Between four posts a height is the plane ``ElevationSquareGrid`` reads,
-//  whose slope changes at every post: shaded as it is, a hillside is a
-//  quilt of facets, each a post wide. So the samples are smoothed over
-//  about a post (``smoothing(ofRow:in:)``), which leaves the slope
-//  continuous, and, where a tile shows whole ranges, over a little more, so
-//  the shading draws the mountain rather than every gully on it. How far is
-//  each row's own, by its latitude, so the rows two tiles share are
-//  smoothed alike whichever tile asks.
-//  Where a sample is wider than a post, several are taken and averaged, so
-//  a ridge between two samples is not missed.
-//
-//  Nothing here fetches: the squares are handed in, decoded, by whoever read
-//  them (``ReliefSquares``), and ``squares(under:)`` says which.
+//  The grid is the zoom's alone (``side(atZoom:)``), so the tile beside this
+//  one samples the same ground where the two meet, and the relief carries on
+//  across their edge (*Tiles* in the repository instructions). Nothing here
+//  fetches: ``ReliefSquares`` hands the squares in.
 //
 
 import Foundation
 import OpenHikesShared
 
 nonisolated struct ReliefHeights: Sendable {
-    /// The tile whose ground this is.
     let tile: VectorTileAddress
     /// Samples along a side of the tile.
     let side: Int
@@ -48,22 +24,21 @@ nonisolated struct ReliefHeights: Sendable {
     /// A height in metres for each sample, row by row from the north-west,
     /// ``width`` to a row. `nan` where Copernicus gives none.
     let heights: [Float]
-    /// The same ground smoothed until only its ranges are left
-    /// (``ReliefSmoothing/broad(_:width:)``), which the shading lights
-    /// beside the ground as it is.
+    /// The same ground smoothed until only its ranges are left, which the
+    /// shading lights beside it.
     let broad: [Float]
     /// The ground between one sample and the next, in metres, for each row.
     let metersPerSample: [Float]
 
-    /// Samples in a row, and rows: the tile's and the margins'.
+    /// Samples in a row, and rows, the margins' included.
     var width: Int { side + 2 * margin }
 
-    /// The shallowest zoom a tile is given relief at. A wider tile covers
-    /// more squares than a map should fetch to draw it: a zoom-10 tile in
-    /// the Alps is a dozen squares and over a megabyte.
+    /// The shallowest zoom a tile is given relief at: a zoom-10 tile in the
+    /// Alps would be a dozen squares and over a megabyte.
     static let minimumZoom = 11
 
-    /// The zoom whose grid every closer tile is a part of.
+    /// The zoom whose grid every closer tile is a part of, half the samples a
+    /// zoom: the posts are thirty metres apart, and nothing finer is there.
     static let nativeZoom = 14
     private static let nativeSide = 256
     private static let smallestSide = 4
@@ -73,8 +48,8 @@ nonisolated struct ReliefHeights: Sendable {
         max(nativeSide >> max(zoom - nativeZoom, 0), smallestSide)
     }
 
-    /// How many samples each way are averaged into one, where a sample is
-    /// wider than Copernicus' posts are apart.
+    /// How many samples each way are averaged into one, where a sample is wider
+    /// than a post, so a ridge between two samples is not missed.
     static func supersampling(atZoom zoom: Int) -> Int {
         zoom < supersampledBelowZoom ? 2 : 1
     }
@@ -95,15 +70,15 @@ nonisolated extension ReliefHeights {
 
         var width: Int { side + 2 * margin }
 
-        /// The latitude of row `row`'s samples, row 0 being the first of the
-        /// northern margin; `offset` is how far into the sample, 0 to 1.
+        /// The latitude of row `row`'s samples, row 0 being the northern
+        /// margin's first; `offset` is how far into the sample, 0 to 1.
         func latitude(ofRow row: Int, offset: Double = Self.middle) -> Double {
             let unitY = (Double(tile.y) * Double(side) + Double(row - margin) + offset) / worldSamples
             return Mercator.latitude(unitY: min(max(unitY, 0), 1))
         }
 
-        /// The longitude of column `column`'s samples. Past the antimeridian
-        /// it runs on beyond ±180°, and the posts wrap.
+        /// The longitude of column `column`'s samples. Past the antimeridian it
+        /// runs on beyond ±180°, and the posts wrap.
         func longitude(ofColumn column: Int, offset: Double = Self.middle) -> Double {
             let unitX = (Double(tile.x) * Double(side) + Double(column - margin) + offset) / worldSamples
             return Mercator.longitude(unitX: unitX)
@@ -119,14 +94,9 @@ nonisolated extension ReliefHeights {
         private static let halfTurnDegrees: Double = 180
     }
 
-    /// The samples a tile at `tile` takes, with room in the margin for the
-    /// smoothing, the slope read off the smoothed surface, and the scaling
-    /// of the picture made from it.
-    ///
-    /// The smoothing is each row's own (``smoothing(ofRow:in:)``), and a
-    /// wider margin takes in rows nearer the pole, which are smoothed
-    /// further, so the margin is worked out again until it holds the
-    /// smoothing of every row it takes in.
+    /// The samples a tile takes. A wider margin takes in rows nearer the pole,
+    /// which are smoothed further (``smoothing(ofRow:in:)``), so the margin is
+    /// worked out again until it holds the smoothing of every row it takes in.
     static func frame(of tile: VectorTileAddress) -> Frame {
         let side = side(atZoom: tile.z)
         var frame = Frame(tile: tile, side: side, margin: 0)
@@ -142,33 +112,30 @@ nonisolated extension ReliefHeights {
         return frame
     }
 
-    /// How many times the margin is worked out at the most. The second
-    /// settles it everywhere but beside the pole, where a wider margin's
-    /// rows are smoothed further still.
+    /// How many times the margin is worked out at the most. The second settles
+    /// it everywhere but beside the pole.
     private static let marginPasses = 4
 
-    /// Samples kept beyond the smoothings' reach, the fine one's and the
-    /// broad one's after it: one for the slope, and three for the picture's
-    /// own scaling up to the tile. So the tile beside this one comes to the
-    /// same ground, smoothed both ways, along their edge.
+    /// Samples kept beyond the reach of both smoothings: one for the slope, and
+    /// three for the picture's own scaling up to the tile.
     static let pictureMargin = 4
 
-    /// How far the samples of row `row` are smoothed, in samples, across
-    /// and down: about half a post each way, so the planes between posts
-    /// become one surface, and at least the zoom's own generalization.
+    /// How far the samples of row `row` are smoothed, in samples: about half a
+    /// post each way, because the slope between posts changes at each one and
+    /// would shade a hillside as facets, and at least the zoom's own
+    /// generalization.
     ///
-    /// By the row's own latitude, never the tile's: a post is as many
-    /// samples deep as the row is far from the equator, and as many across
-    /// as its band of latitude spaces its posts, which changes by half
-    /// again from one row to the next across the 50th parallel. Two tiles
-    /// either side of that parallel smooth the rows they share alike only
-    /// because each row says for itself how far.
+    /// By the row's own latitude, never the tile's: a post is as many samples
+    /// deep as the row is far from the equator, and a band of latitude spaces
+    /// its posts by half again beyond the 50th parallel. Tiles either side of
+    /// it smooth the rows they share alike only because each row says for
+    /// itself how far.
     static func smoothing(ofRow row: Int, in frame: Frame) -> (across: Double, down: Double) {
         let latitude = frame.latitude(ofRow: row)
         let tileSouth = Int(latitude.rounded(.down))
         let postsPerDegree = Double(ElevationSquareGrid.postsPerDegreeOfLongitude(tileSouth: tileSouth))
-        // A post's width in samples. The cosine of the latitude is in the
-        // post's metres and in the sample's, and so in neither's share.
+        // The cosine of the latitude is in the post's metres and in the
+        // sample's, and so in neither's share.
         let postAcross = frame.worldSamples / (fullTurnDegrees * postsPerDegree)
         let postDown = frame.worldSamples
             / (fullTurnDegrees * Double(ElevationSquareGrid.postsPerDegreeOfLatitude))
@@ -177,12 +144,11 @@ nonisolated extension ReliefHeights {
         return (max(postAcross * postShare, least), max(postDown * postShare, least))
     }
 
-    /// The share of a post the samples are smoothed over.
     private static let postShare = 0.5
     private static let fullTurnDegrees: Double = 360
 
-    /// The least smoothing at `zoom`, in samples: more the wider the tile,
-    /// where the shading is to draw ranges rather than gullies.
+    /// The least smoothing at `zoom`, in samples: more the wider the tile, so
+    /// the shading draws ranges rather than gullies.
     static func generalization(atZoom zoom: Int) -> Double {
         let index = min(max(zoom - minimumZoom, 0), generalizations.count - 1)
         return generalizations[index]
@@ -191,7 +157,6 @@ nonisolated extension ReliefHeights {
     // swiftlint:disable:next no_magic_numbers
     private static let generalizations = [1.3, 1.1, 0.9, 0.7] // From the shallowest shaded zoom on.
 
-    /// The elevation squares a tile's relief is sampled from.
     static func squares(under tile: VectorTileAddress) -> [ElevationSquare] {
         ElevationMosaic.Span(frame(of: tile)).squares
     }
@@ -200,9 +165,9 @@ nonisolated extension ReliefHeights {
 // MARK: - Sampling
 
 nonisolated extension ReliefHeights {
-    /// The heights under `tile`, sampled from `squares`: each a file, or
-    /// `nil` for a square at sea level, which the archive holds as none.
-    /// Ground whose square is not among them has no height.
+    /// The heights under `tile`, sampled from `squares`: each a file, or `nil`
+    /// for one at sea level. Ground whose square is not among them has no
+    /// height.
     init(tile: VectorTileAddress, squares: [ElevationSquare: ElevationSquareFile?]) {
         let frame = Self.frame(of: tile)
         self.init(frame: frame, mosaic: ElevationMosaic(ElevationMosaic.Span(frame), squares: squares))

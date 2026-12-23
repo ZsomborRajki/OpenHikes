@@ -2,25 +2,12 @@
 //  VectorTileSource.swift
 //  OpenHikes
 //
-//  Where a provider's vector tiles come from: one PMTiles archive on the
-//  OpenHikes tile server (#1481), served as Mapbox Vector Tiles in Protomaps'
-//  URL scheme. The app draws them itself (`VectorTileRasterizer`) and hands
-//  the picture to the raster pipeline, so the cache, auto-save and the
-//  network policy treat it as any other tile. A tile the server cannot
-//  give (`VectorTileClient`) comes from the provider's raster template only
-//  where the two are the same map (`TileProvider.fallsBackToRasterTiles`).
-//
-//  A second archive, the extras, holds what OpenStreetMap Carto draws and
-//  the basemap leaves out — car parks with no name, barriers, towers and
-//  crosses, offices, an information point's type, one-way ways, the size of
-//  each named area, the scree and heath of open mountains, parks and the
-//  borders of protected areas with the names along them, lifts and their
-//  stations, every path and service road with what Carto draws it by,
-//  cliffs with the side they fall away on, trees, the water that is not
-//  always there, what picks a wood's or a wetland's symbols, the names of
-//  buildings, and the huts, stations and summits Carto shows from a wider
-//  zoom — built from the planet by `Scripts/vector-extras.sh`. Its tile is
-//  drawn into the basemap's, where there is one.
+//  Where a provider's vector tiles come from: a PMTiles archive on the
+//  OpenHikes tile server, served as Mapbox Vector Tiles in Protomaps' URL
+//  scheme. A second archive, the extras, holds what the basemap leaves out,
+//  listed in `Scripts/lib/vector-extras.yml` and built by
+//  `Scripts/vector-extras.sh`. The raster tiles stand behind a map in Carto's
+//  colors alone (`TileProvider.fallsBackToRasterTiles`).
 //
 
 import Foundation
@@ -29,14 +16,12 @@ import Foundation
 nonisolated struct VectorTileSource: Codable, Hashable, Sendable {
     /// The archive's address, without a trailing slash.
     let archiveURL: URL
-    /// The deepest zoom the archive holds. A deeper tile is drawn from the
-    /// one at this zoom that contains it, which carries every vertex the
-    /// deeper one would.
+    /// The deepest zoom the archive holds. A deeper tile is drawn from the one
+    /// at this zoom that contains it.
     let maximumZ: Int
     /// The extras archive drawn into the same tiles, if there is one.
     var extras: Extras?
 
-    /// An archive of what the basemap leaves out, cut on the same grid.
     struct Extras: Codable, Hashable, Sendable {
         let archiveURL: URL
         /// The widest zoom it holds anything at: a wider tile does not ask.
@@ -47,23 +32,20 @@ nonisolated struct VectorTileSource: Codable, Hashable, Sendable {
         archiveURL.appending(path: "\(tile.z)/\(tile.x)/\(tile.y).mvt")
     }
 
-    /// Where the extras for `tile`, an archive tile, are, or `nil` where
-    /// there are none to ask for.
+    /// Where the extras for `tile`, an archive tile, are, or `nil` for none.
     func extrasURL(of tile: VectorTileAddress) -> URL? {
         guard let extras, tile.z >= extras.minimumZ else { return nil }
         return extras.archiveURL.appending(path: "\(tile.z)/\(tile.x)/\(tile.y).mvt")
     }
 
-    /// The archive tile `tile` is drawn from: itself, or the one at
-    /// ``maximumZ`` that contains it.
+    /// The archive tile `tile` is drawn from.
     func dataTile(for tile: VectorTileAddress) -> VectorTileAddress {
         let shift = max(tile.z - maximumZ, 0)
         return VectorTileAddress(z: tile.z - shift, x: tile.x >> shift, y: tile.y >> shift)
     }
 }
 
-/// A tile by zoom, column and row, in the slippy-map grid every tile source
-/// here shares.
+/// A tile by zoom, column and row, in the slippy-map grid.
 nonisolated struct VectorTileAddress: Hashable, Sendable {
     let z: Int
     let x: Int

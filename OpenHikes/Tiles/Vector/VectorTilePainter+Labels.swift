@@ -2,10 +2,8 @@
 //  VectorTilePainter+Labels.swift
 //  OpenHikes
 //
-//  The names, icons, road numbers and one-way arrows of a drawn tile, over
-//  everything they name, each claiming its room in the order OpenStreetMap
-//  Carto's layers claim it, and after them all the heights along a relief
-//  map's lines, which Carto has none of.
+//  The names, icons, road numbers and one-way arrows of a drawn tile, and after
+//  them the heights along a relief map's lines.
 //
 
 import CoreGraphics
@@ -92,11 +90,9 @@ nonisolated extension VectorTilePainter {
         names.points.draw(into: context)
     }
 
-    /// The names Carto's layer of points writes, placed in its order: the
-    /// summits and passes by their height, then the lakes, bays and
-    /// glaciers, which it orders among the areas by their size, then every
-    /// other point's, and last the localities'. So a summit keeps its name
-    /// where a lake's would cover it, and a hut's where a gully's would.
+    /// The names Carto's layer of points writes, in its order. The lakes, bays
+    /// and glaciers come after the summits and before every other point, so a
+    /// summit keeps its name where a lake's would cover it.
     private func pointNames(
         _ main: [VectorTilePoints.Candidate],
         among places: [VectorTileLabels.Candidate],
@@ -114,10 +110,9 @@ nonisolated extension VectorTilePainter {
         return PointNames(points: written, waters: waters, localities: localities)
     }
 
-    /// What claims its room after the points' names, and is drawn under
-    /// them (see ``paintLabels(contours:)``).
+    /// What claims its room after the points' names, and is drawn under them.
     /// - Parameter points: every point of the tile, which a building's name
-    ///   is checked against, the low-priority ones among them.
+    ///   is checked against.
     private func paintLateLabels(
         points candidates: [VectorTilePoints.Candidate],
         lines: [VectorTileLineLabels.NamedLine],
@@ -141,8 +136,8 @@ nonisolated extension VectorTilePainter {
         let low = candidates.filter { $0.look.lowPriority && !$0.look.isEarlyIcon }
         var lowIcons = VectorTilePoints.Icons(low, unit: unit, room: &room)
         let lowNames = VectorTilePoints.Names(low, unit: unit, room: &room, fonts: &fonts)
-        // Even the last icon in the usual pass would take room before a
-        // wayside cross's name. Wait until the name itself has been placed.
+        // An early icon waits for the names too, or it would take the room of a
+        // wayside cross's.
         for point in candidates where point.look.isEarlyIcon {
             lowIcons.place(point, unit: unit, room: &room)
         }
@@ -158,8 +153,7 @@ nonisolated extension VectorTilePainter {
     }
 }
 
-/// The names placed in the points' turn: the points' own, and the lakes'
-/// and the localities' written among them.
+/// The names placed in the points' turn.
 nonisolated private struct PointNames {
     let points: VectorTilePoints.Names
     let waters: VectorTileLabels.Layout

@@ -2,32 +2,27 @@
 //  VectorTilePathStyle.swift
 //  OpenHikes
 //
-//  What the map draws a path, a cycleway, a bridleway, a track and a flight
-//  of steps as: OpenStreetMap Carto's own figures for each (`roads.mss`), in
-//  the pixels of a 256-pixel tile. They are what a hiker reads the map by,
-//  and Carto says a good deal with them: a track's grade by how broken its
-//  line is, a path's surface by its dashes, a way closed to those it is for
-//  by a paler color, and from zoom 15 a pale band under every one of them,
-//  which is what keeps a path readable through a wood or across scree.
+//  What the map draws a path, a cycleway, a bridleway, a track and a flight of
+//  steps as: OpenStreetMap Carto's figures (`roads.mss`), in the pixels of a
+//  256-pixel tile. A track's grade is told by how broken its line is, a path's
+//  surface by its dashes, and a way closed to those it is for by a paler color.
+//  From zoom 15 a pale band under each keeps it readable through a wood or
+//  across scree.
 //
-//  A path is a step function of the zoom in Carto, and its dashes are in
-//  pixels whatever its width, so neither is a ``ZoomCurve`` or a ``Line``:
-//  ``path(_:z:)`` gives the look at one zoom.
+//  A path is a step function of the zoom in Carto, and its dashes are in pixels
+//  whatever its width, so neither is a ``ZoomCurve`` or a ``Line``.
 //
-//  What a path is comes from the vector extras' `paths` layer, where a tile
-//  has it (`VectorTilePainter+Roads.swift`), because the basemap keeps none
-//  of a track's grade, a path's surface or who it is for. A tile without
-//  the extras says what the basemap can (``pathTraits(detail:access:)``):
-//  the kind and its own `access`, and so a path of unknown surface.
+//  What a path is comes from the vector extras' `paths` layer, because the
+//  basemap keeps no track's grade, no surface and not whom a way is for. A tile
+//  without extras says what the basemap can (``pathTraits(detail:access:)``).
 //
 
 import CoreGraphics
 
 nonisolated extension VectorTileStyle {
-    /// What a path is, as Carto's roads query files it: a `highway=path`
-    /// designated for bicycles is a cycleway, and one for horses a
-    /// bridleway (`carto_path_type`), and a footway and a plain path are
-    /// drawn alike.
+    /// What a path is, as Carto files it (`carto_path_type`): a `highway=path`
+    /// designated for bicycles is a cycleway, and one for horses a bridleway. A
+    /// footway and a plain path are drawn alike.
     enum PathKind: String, Sendable, CaseIterable {
         case footway = "footway"
         case cycleway = "cycleway"
@@ -42,7 +37,6 @@ nonisolated extension VectorTileStyle {
         case unpaved = "unpaved"
     }
 
-    /// One path, as its tile describes it.
     struct PathTraits: Sendable, Equatable {
         var kind: PathKind
         /// `nil` for a surface nobody mapped, or one Carto does not know.
@@ -59,12 +53,11 @@ nonisolated extension VectorTileStyle {
         let width: CGFloat
         /// Dash and gap lengths in pixels; empty for an unbroken line.
         let dash: [CGFloat]
-        /// How each dash ends.
         let cap: CGLineCap
         let alpha: CGFloat
         /// How wide the pale band under it is: under an open stretch from
-        /// ``pathBandZ``, and under a bridge or through a tunnel at every
-        /// zoom, inside the casing.
+        /// ``pathBandZ``, and under a bridge or through a tunnel at every zoom,
+        /// inside the casing.
         let bandWidth: CGFloat
 
         /// The casing round a bridge's band, and round a tunnel's.
@@ -72,7 +65,6 @@ nonisolated extension VectorTileStyle {
         var tunnelCasingWidth: CGFloat { bandWidth + 2 * VectorTileStyle.pathTunnelCasing }
     }
 
-    /// Carto lays the band under a path from this zoom.
     static let pathBandZ = 15
     /// How much of the ground the band lets through.
     static let pathBandAlpha: CGFloat = 0.4
@@ -83,12 +75,10 @@ nonisolated extension VectorTileStyle {
     /// Each side of the casing of a path's bridge, and of its tunnel.
     static let pathBridgeCasing: CGFloat = 0.5
     static let pathTunnelCasing: CGFloat = 1
-    /// A path's bridge is cased from this zoom, as Carto cases one.
     static let pathBridgeZ = 14
 
-    /// The look of a path with `traits` at zoom `z`, or `nil` where Carto
-    /// does not draw it yet: an open one from its kind's first zoom, and a
-    /// closed one from ``closedPathZ``.
+    /// The look of a path with `traits` at zoom `z`, or `nil` where Carto does
+    /// not draw it yet.
     static func path(_ traits: PathTraits, z: Int) -> PathLook? {
         let figures = PathFigures.of(traits.kind)
         guard z >= (traits.isClosed ? max(closedPathZ, figures.firstZ) : figures.firstZ) else { return nil }
@@ -106,13 +96,11 @@ nonisolated extension VectorTileStyle {
         )
     }
 
-    /// What the basemap can say of one of its own paths: the kind its
-    /// `kind_detail` names, and whether its `access` closes it. Carto reads
-    /// `foot`, `bicycle` or `horse` before `access`, and the basemap keeps
-    /// `access` alone, so a path closed to all but walkers reads as closed
-    /// here; the extras' `paths` layer says it as Carto does. `nil` for what
-    /// is no path: a pedestrian street is a road, and Carto draws no platform
-    /// or corridor as one.
+    /// What the basemap can say of one of its own paths. Carto reads `foot`,
+    /// `bicycle` or `horse` before `access`, and the basemap keeps `access`
+    /// alone, so a path closed to all but walkers reads as closed here. `nil`
+    /// for what is no path: a pedestrian street is a road, and Carto draws no
+    /// platform or corridor as one.
     static func pathTraits(detail: String?, access: String?) -> PathTraits? {
         guard let detail, !notPaths.contains(detail) else { return nil }
         return PathTraits(
@@ -121,9 +109,8 @@ nonisolated extension VectorTileStyle {
         )
     }
 
-    /// What the extras' `paths` layer says of one of its paths: the kind
-    /// Carto files it as, its surface, a track's grade, and `no` for an
-    /// `access` Carto reads as closed to those the way is for. `nil` for a
+    /// What the extras' `paths` layer says of one of its paths. Its `access` is
+    /// `no` where Carto reads the way as closed to those it is for. `nil` for a
     /// kind this build does not know.
     static func pathTraits(kind: String?, surface: String?, tracktype: String?, access: String?) -> PathTraits? {
         guard let filed = kind.flatMap(PathKind.init(rawValue:)) else { return nil }
@@ -137,11 +124,8 @@ nonisolated extension VectorTileStyle {
 
     private static let closedAccess = "no"
 
-    /// The basemap's details of a `path` that are drawn as something else,
-    /// or not at all.
     private static let notPaths: Set<String> = ["pedestrian", "pier", "platform", "corridor"]
 
-    /// A track's grade out of its `tracktype`, `grade1` to `grade5`.
     static func trackGrade(_ tracktype: String?) -> Int? {
         guard let tracktype, tracktype.hasPrefix(gradePrefix) else { return nil }
         return Int(tracktype.dropFirst(gradePrefix.count)).flatMap { (1...5).contains($0) ? $0 : nil }
@@ -150,7 +134,6 @@ nonisolated extension VectorTileStyle {
     private static let gradePrefix = "grade"
 }
 
-/// Carto's figures for each kind of path.
 nonisolated private struct PathFigures {
     let firstZ: Int
     let open: CGColor
@@ -229,8 +212,7 @@ nonisolated private struct PathFigures {
 
     // Dashes, in pixels.
     private static let pavedGap: CGFloat = 3.5
-    /// A track of each grade before zoom 15, and from it: an unbroken line
-    /// for the firmest, and shorter dashes further apart the softer it is.
+    /// A track of each grade from zoom 15, and before it.
     private static let gradedTrack: [Int: (near: [CGFloat], far: [CGFloat])] = [
         1: ([], []),
         2: ([11, 4], [grade2Dash, grade2Gap]),

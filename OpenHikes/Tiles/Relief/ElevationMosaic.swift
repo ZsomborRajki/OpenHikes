@@ -2,20 +2,14 @@
 //  ElevationMosaic.swift
 //  OpenHikes
 //
-//  Copernicus' posts under one map tile, out of however many elevation
-//  squares hold them (``ElevationSquareGrid``), as one grid a height can be
-//  read from without asking which square: what ``ReliefHeights`` samples a
-//  tile's relief from, a quarter of a million times a tile.
-//
-//  A row of posts is kept at its own band's spacing, because the rows of one
-//  tile can be in two bands, and a tile's margin can run past the
-//  antimeridian, where the posts wrap round.
+//  Copernicus' posts under one map tile, for ``ReliefHeights`` to sample.
 //
 
 import Foundation
 
-/// Copernicus' posts under one tile, out of however many squares hold them,
-/// as one grid a height can be read from without asking which square.
+/// Copernicus' posts under one tile, out of however many squares hold them, as
+/// one grid a height can be read from without asking which square. A row keeps
+/// its own band's spacing, because one tile's rows can be in two bands.
 nonisolated struct ElevationMosaic: Sendable {
     /// The posts a tile's samples are read from.
     struct Span: Sendable {
@@ -38,9 +32,8 @@ nonisolated struct ElevationMosaic: Sendable {
             east = frame.longitude(ofColumn: frame.width - 1, offset: 1)
         }
 
-        /// The columns of posts row `row` needs, at its band's spacing:
-        /// counted east from the antimeridian, and running on past it either
-        /// way.
+        /// The columns of posts row `row` needs, at its band's spacing: counted
+        /// east from the antimeridian, and running on past it either way.
         func columns(ofRow row: Int) -> (perDegree: Int, range: ClosedRange<Int>) {
             let perDegree = ElevationSquareGrid.postsPerDegreeOfLongitude(
                 tileSouth: ElevationSquareGrid.tileSouth(ofPostRow: row)
@@ -50,7 +43,6 @@ nonisolated struct ElevationMosaic: Sendable {
             return (perDegree, first...last)
         }
 
-        /// The squares that hold the posts.
         var squares: [ElevationSquare] {
             var found: Set<ElevationSquare> = []
             let perSquare = ElevationSquareGrid.rowsPerSquare
@@ -71,7 +63,6 @@ nonisolated struct ElevationMosaic: Sendable {
         }
     }
 
-    /// What `squares` holds for one square of the span.
     private enum Square {
         case file(ElevationSquareFile)
         /// The archive has no tile there: sea, at sea level.
@@ -107,8 +98,7 @@ nonisolated struct ElevationMosaic: Sendable {
         ((value % count) + count) % count
     }
 
-    /// The posts of `span`, read out of `squares`: `nan` for those of a square
-    /// that is not there.
+    /// The posts of `span`, `nan` for those of a square not in `squares`.
     init(_ span: Span, squares: [ElevationSquare: ElevationSquareFile?]) {
         var lines: [Row] = []
         var heights: [Float] = []
@@ -151,9 +141,8 @@ nonisolated struct ElevationMosaic: Sendable {
         posts = heights
     }
 
-    /// The height at each of `longitudes` along one parallel: the plane
-    /// through the four posts around each, as ``ElevationSquareGrid`` reads
-    /// one.
+    /// The height at each of `longitudes` along one parallel: the plane through
+    /// the four posts around each, as ``ElevationSquareGrid`` reads one.
     func heights(atLatitude latitude: Double, longitudes: [Double]) -> [Float] {
         let position = (Self.quarterTurn - latitude) * Double(ElevationSquareGrid.postsPerDegreeOfLatitude)
         let upper = min(max(Int(position.rounded(.down)) - firstRow, 0), rows.count - 1)
