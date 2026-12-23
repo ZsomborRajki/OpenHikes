@@ -47,7 +47,7 @@ struct BuildManifest: Codable {
         /// The record name — `TrailCellGrid.recordName(for:)`.
         var name: String
         /// SHA-256 of the square's body, unpacked. See
-        /// `TrailCellFile.encodedBody()` for why it is not the file's.
+        /// `PackedFile.encodedBody()` for why it is not the file's.
         var digest: String
         var bytes: Int
         var routes: Int

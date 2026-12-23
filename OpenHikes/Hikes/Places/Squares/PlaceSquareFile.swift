@@ -29,7 +29,7 @@ import Foundation
 ///         count, then each tag       two indices into the strings
 ///
 /// Places are written by element and then by id, and steps are zigzag-encoded.
-nonisolated struct PlaceSquareFile: Equatable, Sendable {
+nonisolated struct PlaceSquareFile: Equatable, PackedFile, Sendable {
     nonisolated enum Element: UInt8, CaseIterable, Comparable, Sendable {
         case node = 0
         case way = 1
@@ -174,42 +174,27 @@ nonisolated extension PlaceSquareFile.Place {
 // MARK: - Writing
 
 nonisolated extension PlaceSquareFile {
-    func encoded() -> Data {
-        PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
-    }
-
-    /// The body alone, unpacked: what a square's digest is taken over. The same
-    /// places always give the same bytes: they are written by element and id,
-    /// their tags in key order, and strings are numbered in the order they are
-    /// met.
+    /// Places are written by element and id, so the same ones give the same
+    /// bytes in whatever order a build met them.
     func encodedBody() -> Data {
         var strings = PackedStringTable()
         var written = PackedWriter()
         var previousID: Int64 = 0
-        var previous = Point(latitude: 0, longitude: 0)
+        var position = PackedPosition(unitsPerDegree: coordinateScale)
         for place in places.sorted(by: Self.isWrittenBefore) {
             let box = place.box
             written.write(UInt64(place.element.rawValue))
             written.write(step: place.id &- previousID)
             previousID = place.id
-            written.write(step: Int64(box.south) - Int64(previous.latitude))
-            written.write(step: Int64(box.west) - Int64(previous.longitude))
-            previous = Point(latitude: box.south, longitude: box.west)
+            position.write(latitude: box.south, longitude: box.west, to: &written)
             written.write(UInt64(Int64(box.north) - Int64(box.south)))
             written.write(UInt64(Int64(box.east) - Int64(box.west)))
-            let tags = place.tags.sorted { $0.key < $1.key }
-            written.write(UInt64(tags.count))
-            for (key, value) in tags {
-                written.write(strings.index(of: key))
-                written.write(strings.index(of: value))
-            }
+            written.write(tags: place.tags, strings: &strings)
         }
 
         var body = PackedWriter()
-        body.write(UInt64(coordinateScale))
-        body.write(strings: strings)
-        body.write(UInt64(places.count))
-        body.bytes.append(contentsOf: written.bytes)
+        body.write(scale: coordinateScale, strings: strings)
+        body.write(count: places.count, of: written)
         return Data(body.bytes)
     }
 
@@ -239,7 +224,7 @@ nonisolated extension PlaceSquareFile {
         self.init(places: places, coordinateScale: scale)
     }
 
-    private static let magic: [UInt8] = Array("OHPS".utf8)
+    static let magic: [UInt8] = Array("OHPS".utf8)
 }
 
 nonisolated private extension PackedReader {

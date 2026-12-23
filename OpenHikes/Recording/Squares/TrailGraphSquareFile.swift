@@ -27,7 +27,7 @@
 import Foundation
 
 /// The trails filed under one square of ``TrailGraphSquareGrid``.
-nonisolated struct TrailGraphSquareFile: Equatable, Sendable {
+nonisolated struct TrailGraphSquareFile: Equatable, PackedFile, Sendable {
     /// One node of a way: its OpenStreetMap id, and its position in
     /// ``coordinateScale`` units.
     nonisolated struct Node: Hashable, Sendable {
@@ -117,19 +117,13 @@ nonisolated extension TrailGraphSquareFile {
 // MARK: - Writing
 
 nonisolated extension TrailGraphSquareFile {
-    /// The file: the envelope and the body, packed when that makes it smaller.
-    func encoded() -> Data {
-        PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
-    }
-
-    /// The body alone, unpacked: what a square's digest is taken over, for the
-    /// reason ``TrailCellFile/encodedBody()`` gives. Ways are written by id,
-    /// so the same ways always give the same bytes.
+    /// Ways are written by id, so the same ones always give the same bytes.
     func encodedBody() -> Data {
         var strings = PackedStringTable()
         var written = PackedWriter()
         var previousWay: Int64 = 0
-        var previous = Node(id: 0, latitude: 0, longitude: 0)
+        var previousNode: Int64 = 0
+        var position = PackedPosition(unitsPerDegree: coordinateScale)
         for way in ways.sorted(by: { $0.id < $1.id }) {
             written.write(step: way.id &- previousWay)
             previousWay = way.id
@@ -141,18 +135,15 @@ nonisolated extension TrailGraphSquareFile {
             }
             written.write(UInt64(way.nodes.count))
             for node in way.nodes {
-                written.write(step: node.id &- previous.id)
-                written.write(step: Int64(node.latitude) - Int64(previous.latitude))
-                written.write(step: Int64(node.longitude) - Int64(previous.longitude))
-                previous = node
+                written.write(step: node.id &- previousNode)
+                previousNode = node.id
+                position.write(latitude: node.latitude, longitude: node.longitude, to: &written)
             }
         }
 
         var body = PackedWriter()
-        body.write(UInt64(coordinateScale))
-        body.write(strings: strings)
-        body.write(UInt64(ways.count))
-        body.bytes.append(contentsOf: written.bytes)
+        body.write(scale: coordinateScale, strings: strings)
+        body.write(count: ways.count, of: written)
         return Data(body.bytes)
     }
 }
@@ -176,7 +167,7 @@ nonisolated extension TrailGraphSquareFile {
         self.init(ways: ways, coordinateScale: scale)
     }
 
-    private static let magic: [UInt8] = Array("OHGS".utf8)
+    static let magic: [UInt8] = Array("OHGS".utf8)
 }
 
 /// Where the last way and the last node left off, which the next ones step
