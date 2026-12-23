@@ -730,10 +730,11 @@ is promoted, and stamps the version at build time: the tags, not
     keeps for a hiker's chosen icon
   - the first-run tips' ids (`FirstRunTipsTests`) and the name of
     `AppTips.isNewHiker`, the TipKit parameter that keeps a new hiker
-  - the record names of the five sets of squares, which every installed
-    build asks for (`TrailCellGridTests`, `RouteSquareGridTests`,
-    `PlaceSquareGridTests`, `TrailGraphSquareGridTests`,
-    `ElevationSquareGridTests`)
+  - the names of the squares: builds v1.5-1 to v1.7-1 ask the public database
+    for four of the sets by them (`TrailCellGridTests`,
+    `RouteSquareGridTests`, `PlaceSquareGridTests`,
+    `TrailGraphSquareGridTests`), and the build tool and later builds find a
+    tile by them (`SquareArchiveTests`)
   - the background session the areas download in
     (`BackgroundCountryDownloader.sessionIdentifier`), and
     `countries/manifest.json` with the names of the files it lists and the
@@ -1634,8 +1635,7 @@ Reopening one needs new evidence, not a fresh reading of the same code.
   - `UIImagePickerController` for the camera.
   - `CLGeocoder`, `MKPlacemark` and `ForegroundContinuableIntent` below iOS
     26, reached only through their wrappers (*Deployment floor*).
-  - The force unwraps of literal URLs in `MapPurchaseLinks` and
-    `TileAttribution`.
+  - The force unwraps of literal URLs.
   - The `fatalError` when even the in-memory store fails.
 - **A store-open failure is reported without saying which store failed.** Both
   stores belong to one container, so either corrupt fails the same way, and
