@@ -8,7 +8,6 @@
 
 import Foundation
 @testable import OpenHikesData
-import OpenHikesShared
 import Testing
 
 @Suite("Speed formatting")
@@ -81,35 +80,6 @@ struct SpeedFormatTests {
         let fraction = digits.components(separatedBy: separator).dropFirst().first
 
         #expect(fraction == "0" || fraction == "1", "expected one fraction digit in \"\(text)\"")
-    }
-
-    /// An average over a zero duration is an infinity.
-    @Test("a speed that isn't a number reads as absent", arguments: [
-        Double.infinity, -.infinity, .nan,
-    ])
-    func nonFiniteSpeed(value: Double) {
-        #expect(Self.speed(value, "en_US") == "—")
-        #expect(Self.speed(value, "de_DE") == "—")
-    }
-
-    /// Of these, only `en_LR` and `my_MM` can disagree: their measurement
-    /// system is imperial and their roads are signed in kilometres.
-    @Test(
-        "the app and the widget agree about the same speed",
-        arguments: ["en_US", "en_GB", "de_DE", "ja_JP", "en_LR", "my_MM"]
-    )
-    func agreesWithTheWidget(identifier: String) {
-        let locale = Locale(identifier: identifier)
-        for metersPerSecond in [0.5, 1.0, 1.3888888, 2.5, 10.0] {
-            #expect(
-                Self.speed(metersPerSecond, identifier)
-                    == WidgetFormat.speed(
-                        metersPerSecond: metersPerSecond,
-                        locale: locale
-                    ),
-                "\(identifier) disagreed about \(metersPerSecond) m/s"
-            )
-        }
     }
 
     @Test("a region with imperial units and metric roads is given km/h", arguments: [

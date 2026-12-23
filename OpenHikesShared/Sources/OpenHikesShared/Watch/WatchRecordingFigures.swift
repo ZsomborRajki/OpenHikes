@@ -33,10 +33,6 @@ public struct WatchRecordingFigures: Equatable, Sendable {
         case heartRate
     }
 
-    /// For a figure there is nothing to say about yet, where a zero would be a
-    /// claim.
-    static let missing = "—"
-
     public let distance: Figure
     public let climb: Figure
     public let averageSpeed: Figure
@@ -64,12 +60,12 @@ public struct WatchRecordingFigures: Equatable, Sendable {
     /// A dash until ``WatchWalkAccumulator/reportedElevationGainMeters`` has an
     /// answer. A measured level walk reads 0 m.
     private static func climbText(_ meters: Double?, locale: Locale) -> String {
-        guard let meters else { return missing }
+        guard let meters else { return WidgetFormat.missing }
         return WidgetFormat.elevation(meters: meters, locale: locale)
     }
 
     private static func speedText(_ metersPerSecond: Double?, locale: Locale) -> String {
-        guard let metersPerSecond else { return missing }
+        guard let metersPerSecond else { return WidgetFormat.missing }
         return WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale)
     }
 
@@ -100,7 +96,7 @@ public struct WatchRecordingFigures: Equatable, Sendable {
     private static func heartRateText(_ beats: Double?, sampledAt: Date?, now: Date) -> String {
         guard let beats, beats.isFinite, let sampledAt,
               now.timeIntervalSince(sampledAt) < heartRateFreshness
-        else { return missing }
+        else { return WidgetFormat.missing }
         return "\(Int(beats.rounded()))"
     }
 }

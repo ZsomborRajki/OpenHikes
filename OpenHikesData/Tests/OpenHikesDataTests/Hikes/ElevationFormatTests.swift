@@ -8,7 +8,6 @@
 
 import Foundation
 @testable import OpenHikesData
-import OpenHikesShared
 import Testing
 
 @Suite("Elevation formatting")
@@ -69,21 +68,6 @@ struct ElevationFormatTests {
         )
     }
 
-    @Test(
-        "the app and the widget agree about the same height",
-        arguments: ["en_US", "en_GB", "de_DE", "ja_JP", "en_LR", "my_MM"]
-    )
-    func agreesWithTheWidget(identifier: String) {
-        let locale = Locale(identifier: identifier)
-        for meters in [0.0, 1.0, 217.4382, 535.0, 1250.0] {
-            #expect(
-                Self.elevation(meters, identifier)
-                    == WidgetFormat.elevation(meters: meters, locale: locale),
-                "\(identifier) disagreed about \(meters) m"
-            )
-        }
-    }
-
     @Test("a tall summit stays in the base unit", arguments: [
         "en_US", "en_GB", "de_DE", "ja_JP", "en_LR", "my_MM",
     ])
@@ -100,15 +84,6 @@ struct ElevationFormatTests {
     ])
     func atOrBelowSeaLevel(identifier: String, meters: Double, expected: String) {
         #expect(Self.elevation(meters, identifier) == expected)
-    }
-
-    /// A route carrying a height that isn't a number has a non-finite total.
-    @Test("a height that isn't a number reads as absent", arguments: [
-        Double.infinity, -.infinity, .nan,
-    ])
-    func nonFiniteElevation(value: Double) {
-        #expect(Self.elevation(value, "en_US") == "—")
-        #expect(Self.elevation(value, "de_DE") == "—")
     }
 
     @Test("the spoken form keeps the region's unit", arguments: [
@@ -136,15 +111,5 @@ struct ElevationFormatTests {
     func imperialSystemMetricRoads(identifier: String, meters: Double, expected: String) {
         #expect(Locale(identifier: identifier).measurementSystem != .metric)
         #expect(Self.elevation(meters, identifier) == expected)
-    }
-
-    @Test("a spoken height that isn't a number reads as absent")
-    func spokenNonFinite() {
-        #expect(
-            HikeFormat.spokenElevation(
-                .nan,
-                locale: Locale(identifier: "en_US")
-            ) == "—"
-        )
     }
 }

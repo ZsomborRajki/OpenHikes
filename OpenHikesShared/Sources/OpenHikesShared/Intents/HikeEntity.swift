@@ -66,9 +66,7 @@ public struct HikeEntity: AppEntity {
 
     private static func subtitle(date: Date, distance: Measurement<UnitLength>) -> String {
         let day = date.formatted(date: .abbreviated, time: .omitted)
-        let length = distance.formatted(
-            .measurement(width: .abbreviated, usage: .road)
-        )
+        let length = WidgetFormat.length(meters: distance.converted(to: .meters).value)
         return "\(day) · \(length)"
     }
 }
