@@ -46,12 +46,9 @@ final class SidePanelFit {
     ///
     /// What the screens asked for is kept while this is off: the same screens can
     /// be back in the same panel when it comes on, and they will not ask twice.
-    var fitsContent: Bool {
-        get { storedFitsContent }
-        set {
-            guard newValue != storedFitsContent else { return }
-            storedFitsContent = newValue
-            settle()
+    @ObservationIgnored var fitsContent = false {
+        didSet {
+            if fitsContent != oldValue { settle() }
         }
     }
 
@@ -60,7 +57,6 @@ final class SidePanelFit {
         let height: CGFloat
     }
 
-    @ObservationIgnored private var storedFitsContent = false
     @ObservationIgnored private var bars: [Int: CGFloat] = [:]
     @ObservationIgnored private var contents: [Int: Content] = [:]
     @ObservationIgnored private var depth = 0
@@ -122,7 +118,7 @@ final class SidePanelFit {
     /// has been measured yet.
     private func settle() {
         let fitted: CGFloat?
-        if !storedFitsContent {
+        if !fitsContent {
             fitted = nil
         } else if let around = bars[depth], let content = contents[depth] {
             fitted = max((around + content.height).rounded(.up), MapSidePanelLayout.minimumHeight)

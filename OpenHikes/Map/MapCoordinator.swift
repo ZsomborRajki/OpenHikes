@@ -80,7 +80,7 @@ extension MapView {
 
         /// The live renderer for the route line, so a tint change recolors it
         /// without rebuilding the overlay.
-        weak var routeRenderer: MKPolylineRenderer?
+        weak var routeRenderer: DirectionalPolylineRenderer?
         var tileOverlay: TileOverlay?
         var tileSourceKey: String?
         /// Whether the map under ``tileOverlay`` is the satellite terrain: see
@@ -367,8 +367,11 @@ extension MapView {
             trackLocation(locationManager, on: mapView)
         }
 
+        /// Watches for the first fix, and stops there: nothing here acts on a later
+        /// one, and a registration would wake the map for each of them.
         private func trackLocation(_ locationManager: LocationManager, on mapView: MKMapView) {
             centerOnUser(locationManager.coordinate, on: mapView)
+            guard !hasHandledFirstFix else { return }
             reobserving(self, mapView, locationManager) {
                 _ = locationManager.coordinate
             } onChange: { coordinator, map, model in

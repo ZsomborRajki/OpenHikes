@@ -62,6 +62,79 @@ extension MapCoordinatorTests {
         #expect(map.region.center.latitude == centered, "a later fix must not drag the map back")
     }
 
+    /// Every later fix would wake the coordinator to do nothing, for the rest
+    /// of the launch. Seen by handing the chance back: a coordinator still
+    /// watching would spend it on the next fix.
+    @Test("the first fix is the last one the map wakes for")
+    func laterFixesDoNotWakeTheMap() async {
+        let coordinator = MapView.Coordinator()
+        let view = mapView()
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        view.update(map, coordinator)
+        view.update(map, coordinator)
+        #expect(locationManager.coordinate == nil, "precondition: the map is up before any fix")
+
+        publishFix(latitude: 47.6300)
+        await settleDelegateHop(until: "the first fix to reach the coordinator") {
+            coordinator.hasHandledFirstFix
+        }
+
+        await expectNextFixIgnored(by: coordinator, of: view, on: map)
+    }
+
+    /// A map built again comes with a new coordinator, to a feed that has its
+    /// first fix already.
+    @Test("a map built again centres on the fix there is, and wakes for no other")
+    func aRebuiltMapCentersOnce() async {
+        publishFix(latitude: 47.6300)
+        #expect(locationManager.coordinate?.latitude == 47.6300, "precondition: the fix came before the map")
+
+        let coordinator = MapView.Coordinator()
+        let view = mapView()
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        view.update(map, coordinator)
+
+        #expect(coordinator.hasHandledFirstFix)
+        await settleDelegateHop(until: "the known fix to centre the map") {
+            map.region.center.latitude.isApproximatelyEqual(to: 47.6300, absoluteTolerance: Self.centerTolerance)
+        }
+
+        await expectNextFixIgnored(by: coordinator, of: view, on: map)
+    }
+
+    /// Where the fixes of the tests about waking lie, and the one that must wake
+    /// nothing.
+    private static let fixLongitude = 12.8600
+    private static let laterFixLatitude = 47.6400
+
+    private func publishFix(latitude: CLLocationDegrees) {
+        locationManager.locationManager(
+            CLLocationManager(),
+            didUpdateLocations: [CLLocation(latitude: latitude, longitude: Self.fixLongitude)]
+        )
+    }
+
+    /// Hands `coordinator` its one chance back, publishes a fix, and expects
+    /// the chance to be there still once an observer of the same fix has woken.
+    private func expectNextFixIgnored(
+        by coordinator: MapView.Coordinator,
+        of view: MapView,
+        on map: MKMapView
+    ) async {
+        coordinator.hasHandledFirstFix = false
+        view.update(map, coordinator)
+        let witness = ObservationCounter { [locationManager] in _ = locationManager.coordinate }
+
+        publishFix(latitude: Self.laterFixLatitude)
+        await settleDelegateHop(until: "the next fix to wake whoever still watches") { witness.count > 0 }
+        // The two wakes are queued in no given order, so one round more.
+        await settle()
+
+        #expect(!coordinator.hasHandledFirstFix, "the coordinator must not be watching for a second fix")
+    }
+
     /// A launch that names where the map starts is framed there before any
     /// fix, and the fix that follows finds its one chance spent — which is
     /// what makes a community scenario look at the same place whatever the
