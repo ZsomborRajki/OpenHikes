@@ -25,6 +25,9 @@
 
 set -uo pipefail
 
+# shellcheck source=lib/args.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/args.sh"
+
 attempts=2
 
 usage() {
@@ -45,12 +48,12 @@ result_bundle=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --logs)
-            [[ $# -ge 2 ]] || { echo "error: --logs needs a directory." >&2; exit 2; }
+            require_value "$1" "${2:-}"
             logs="$2"
             shift 2
             ;;
         --result-bundle)
-            [[ $# -ge 2 ]] || { echo "error: --result-bundle needs a path." >&2; exit 2; }
+            require_value "$1" "${2:-}"
             result_bundle="$2"
             shift 2
             ;;

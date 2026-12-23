@@ -259,16 +259,18 @@ read_cut_options() {
     square_margins=("${square_default_margins[@]}")
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            "$own_option") own_value="$2"; shift 2; continue ;;
-            --only) only="$2"; shift 2; continue ;;
-            --planet) planet_file="$2"; shift 2; continue ;;
-            --extras) extras_file="$2"; shift 2; continue ;;
-            --margin-km) margin="$2"; shift 2; continue ;;
+            "$own_option") require_value "$1" "${2:-}"; own_value="$2"; shift 2; continue ;;
+            --only) require_value "$1" "${2:-}"; only="$2"; shift 2; continue ;;
+            --planet) require_value "$1" "${2:-}"; planet_file="$2"; shift 2; continue ;;
+            --extras) require_value "$1" "${2:-}"; extras_file="$2"; shift 2; continue ;;
+            --margin-km) require_value "$1" "${2:-}"; margin="$2"; shift 2; continue ;;
         esac
         for index in "${!square_roles[@]}"; do
             case "$1" in
-                "--${square_roles[index]}") square_files[index]="$2"; shift 2; continue 2 ;;
-                "--${square_roles[index]}-margin-km") square_margins[index]="$2"; shift 2; continue 2 ;;
+                "--${square_roles[index]}")
+                    require_value "$1" "${2:-}"; square_files[index]="$2"; shift 2; continue 2 ;;
+                "--${square_roles[index]}-margin-km")
+                    require_value "$1" "${2:-}"; square_margins[index]="$2"; shift 2; continue 2 ;;
             esac
         done
         usage
@@ -603,10 +605,10 @@ add_role() {
     done
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --out) out="$2"; shift 2 ;;
-            --only) only="$2"; shift 2 ;;
-            "--$role") file="$2"; shift 2 ;;
-            "--$role-margin-km") margin="$2"; shift 2 ;;
+            --out) require_value "$1" "${2:-}"; out="$2"; shift 2 ;;
+            --only) require_value "$1" "${2:-}"; only="$2"; shift 2 ;;
+            "--$role") require_value "$1" "${2:-}"; file="$2"; shift 2 ;;
+            "--$role-margin-km") require_value "$1" "${2:-}"; margin="$2"; shift 2 ;;
             *) usage ;;
         esac
     done

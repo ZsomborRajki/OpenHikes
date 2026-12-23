@@ -128,6 +128,10 @@ if [[ ! -f "$route" ]]; then
     echo "GPX route not found: $route" >&2
     exit 1
 fi
+xmllint --noout "$route" || {
+    echo "$route is not a readable GPX file." >&2
+    exit 1
+}
 # The zero test has to be numeric: a textual `== "0"` lets "0.0" and "00"
 # through, and both divide by zero when the playback loop derives its step.
 is_positive() {

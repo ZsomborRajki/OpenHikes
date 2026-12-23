@@ -1999,6 +1999,19 @@ if expect_status 1 && expect_attempts 2 \
     pass
 fi
 
+run_script "run-sanitized-tests needs a value with --logs" \
+    "$sanitized_runner" --logs --result-bundle "$work/unused.xcresult" -- true
+if expect_status 2 && expect_contains "$output" "Missing value for --logs" "the error"; then
+    pass
+fi
+
+# The `--` before the command is not a value either.
+run_script "run-sanitized-tests needs a value with --result-bundle" \
+    "$sanitized_runner" --logs "$work/tsan-unused" --result-bundle -- true
+if expect_status 2 && expect_contains "$output" "Missing value for --result-bundle" "the error"; then
+    pass
+fi
+
 run_script "run-sanitized-tests refuses a call with no command" \
     "$sanitized_runner" --logs "$work/tsan-unused"
 if expect_status 2; then
@@ -2337,6 +2350,12 @@ if expect_status 2 && expect_contains "$output" "is not a build number" "the err
     pass
 fi
 
+run_script "release-version needs a value with --build" \
+    "$release_version" --version 1.5 --build --project "$release_project"
+if expect_status 2 && expect_contains "$output" "Missing value for --build" "the error"; then
+    pass
+fi
+
 run_script "release-version requires a version" \
     "$release_version" --project "$release_project"
 if expect_status 2 && expect_contains "$output" "--version is required" "the error"; then
@@ -2532,7 +2551,15 @@ unset STUB_XCODEBUILD_STATUS
 
 run_script "periphery --derived-data needs a path" "$periphery" --derived-data
 if expect_status 2 \
-    && expect_contains "$output" "--derived-data needs a path" "the error" \
+    && expect_contains "$output" "Missing value for --derived-data" "the error" \
+    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
+    pass
+fi
+
+run_script "periphery --derived-data does not take the next option for its path" \
+    "$periphery" --derived-data --exclude-tests
+if expect_status 2 \
+    && expect_contains "$output" "Missing value for --derived-data" "the error" \
     && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
     pass
 fi
@@ -2855,6 +2882,17 @@ fi
 run_script "simulate-hike reports a route file that is not there" \
     "$simulate_hike" start --device "$pro_udid" --route "$work/no-such-route.gpx"
 if expect_status 1 && expect_contains "$output" "GPX route not found" "the error"; then
+    pass
+fi
+
+broken_gpx="$work/broken.gpx"
+echo '<gpx version="1.1"><trk><trkseg><trkpt lat="47.718420" lon="12.831774"></trkseg></trk></gpx>' > "$broken_gpx"
+run_script "simulate-hike says why it cannot read a broken route file" \
+    "$simulate_hike" start --device "$pro_udid" --route "$broken_gpx"
+if expect_status 1 \
+    && expect_contains "$output" "parser error" "xmllint's error" \
+    && expect_contains "$output" "$broken_gpx is not a readable GPX file" "the error" \
+    && expect_absent "$calls" "xcrun simctl location" "the recorded calls"; then
     pass
 fi
 
@@ -7432,6 +7470,18 @@ if expect_status 0 \
         pass
     fi
 fi
+
+# The next option is not a value: taken as one, `--only --batch` names no area,
+# and `publish` ends by saying that every area is up.
+for command_option in publish:--batch publish:--only publish:--planet publish:--extras publish:--margin-km \
+    publish:--trails publish:--trails-margin-km trails:--out trails:--only trails:--trails trails:--trails-margin-km; do
+    option="${command_option#*:}"
+    run_cut "offline-countries ${command_option%%:*} needs a value with $option" \
+        "$offline_countries" "${command_option%%:*}" "$option" --batch
+    if expect_status 2 && expect_contains "$output" "Missing value for $option" "the error"; then
+        if [[ -z "$calls" ]]; then pass; else fail "called something first" "$calls"; fi
+    fi
+done
 
 for role_margin in trails:50 elevation:5 routing:5 places:15; do
     role="${role_margin%%:*}"
