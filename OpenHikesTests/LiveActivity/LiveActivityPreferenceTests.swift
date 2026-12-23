@@ -33,7 +33,7 @@ struct LiveActivityPreferenceTests {
     /// Goes red if `observePreferences()` is deleted from
     /// `HikeLiveActivityController.init` — nothing else notices the write —
     /// and equally if the `for kind in HikeActivityKind.allCases` loop is
-    /// deleted from `endAll(dismissAfter:)`, since `current` is `nil` here and
+    /// deleted from `endAll()`, since `panel` is `nil` here and
     /// the `finish` branch alone does nothing.
     @Test("turning the app's switch off takes down an orphaned recording")
     func switchOffTakesDownAnOrphanedRecording() async {
@@ -55,7 +55,7 @@ struct LiveActivityPreferenceTests {
     /// is still a walk the tracker adopts back. This one is unconditional in
     /// kind, because the hiker has said they want none of it.
     ///
-    /// Goes red if `endAll(dismissAfter:)` sweeps `.recording` only — the
+    /// Goes red if `endAll()` sweeps `.recording` only — the
     /// "make the two consistent" change a future reader is most likely to
     /// reach for.
     @Test("turning the app's switch off takes down an orphaned follow")

@@ -274,4 +274,20 @@ struct LiveActivityControlTests {
         #expect(harness.presenter.updatedStates.count == 2)
         #expect(harness.presenter.updatedStates.last?.controlRefusal == nil)
     }
+
+    @Test("a refusal on a replacing walk's panel is not floored by the last panel's")
+    func aReplacementClearsTheRefusalFloor() async {
+        let harness = LiveActivityHarness.harness()
+        harness.controller.update(LiveActivityHarness.followingRequest())
+        harness.now.date = at(30)
+        harness.controller.noteControlRefusal(.notRecording)
+
+        harness.now.date = at(31)
+        harness.controller.update(LiveActivityHarness.recordingRequest(at: at(31)))
+        harness.now.date = at(32)
+        harness.controller.noteControlRefusal(.needsPreciseLocation)
+        await harness.controller.settle()
+
+        #expect(harness.presenter.updatedStates.map(\.controlRefusal) == [.notRecording, .needsPreciseLocation])
+    }
 }

@@ -119,7 +119,7 @@ extension HikeRecorderTests {
     /// original report of this bug is wrong: by the time Discard is tapped,
     /// this process *does* own the panel. `finishRecovery` publishes a shared
     /// snapshot on both of its branches, that publish reaches
-    /// `liveActivityController.update`, and with `current` still `nil` the
+    /// `liveActivityController.update`, and with `panel` still `nil` the
     /// controller starts — which in the real presenter adopts the previous
     /// launch's activity, since the recovered session ID is the one it was
     /// requested with. So Discard takes the ordinary `end(subject:)` path and
@@ -197,7 +197,7 @@ extension HikeRecorderTests {
     }
 
     /// The resume branch, which was already correct and must stay so. Resuming
-    /// republishes, that publish reaches `update`, `current` is `nil` so the
+    /// republishes, that publish reaches `update`, `panel` is `nil` so the
     /// controller starts — and the real presenter adopts the running activity
     /// there rather than requesting a second one. Nothing here may sweep, and
     /// the recovered session ID is what proves the panel was reclaimed rather

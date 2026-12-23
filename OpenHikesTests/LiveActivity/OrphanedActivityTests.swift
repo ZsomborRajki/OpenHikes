@@ -7,7 +7,7 @@
 //  A Live Activity outlives the process that requested it, so after the app is
 //  killed mid-hike the hiker's next launch begins with a panel on the Lock
 //  Screen that no object in the app holds a handle to. `end(subject:)` and
-//  `endAll()` both open by consulting `current`, which is `nil` in a fresh
+//  `endAll()` both open by consulting `panel`, which is `nil` in a fresh
 //  process, so every takedown path was a no-op against exactly the panel that
 //  most needed taking down — it then sat for its full ten-minute stale window
 //  reporting a walk that no longer exists.
@@ -120,7 +120,7 @@ struct OrphanedActivityTests {
     /// reaches the sweep on any path where the subject reads as unowned —
     /// could remove the panel the hiker was meant to read.
     ///
-    /// Goes red if `guard !kind.matches(current?.attributes.subject) else { return }`
+    /// Goes red if `guard !kind.matches(activeSubject) else { return }`
     /// is deleted from `HikeLiveActivityController.endUnowned(_:)`.
     @Test("a recording this process owns is left to the ordinary end path")
     func ownedRecordingIsNotSwept() async {
@@ -212,7 +212,7 @@ struct OrphanedActivityTests {
     /// unconditional — `presenter.endAll()`-shaped, "end anything running that
     /// this process does not own" — which was the other design considered.
     /// Both expectations fail under it: the follow loses the screen and this
-    /// process loses the `current` that carries its throttle clocks and its
+    /// process loses the `panel` that carries its throttle clocks and its
     /// thirty-minute stale date.
     @Test("sweeping a recording leaves a follow this process presents alone")
     func sweepDoesNotDisturbAPresentedFollow() async {

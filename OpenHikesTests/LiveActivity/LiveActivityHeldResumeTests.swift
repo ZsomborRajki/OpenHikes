@@ -88,4 +88,23 @@ struct LiveActivityHeldResumeTests {
         #expect(harness.presenter.updatedStates.map(\.runState) == [.paused])
         #expect(harness.presenter.endCount == 1)
     }
+
+    /// Offered, the old recording's resume would take the screen back.
+    @Test("a walk replaced while its resume is held does not come back")
+    func replacementCancelsAHeldResume() async {
+        let harness = await pausedAtThirty()
+        harness.now.date = at(33)
+        harness.controller.update(LiveActivityHarness.recordingRequest(runState: .running, at: at(33)))
+        await settleDelegateHop(until: "the held resume to wait out the floor") { harness.waits.isWaiting }
+
+        let next = UUID()
+        harness.now.date = at(34)
+        harness.controller.update(LiveActivityHarness.recordingRequest(at: at(34), session: next))
+        await settleDelegateHop(until: "the held resume's wait to be cancelled") { !harness.waits.isWaiting }
+        await harness.controller.settle()
+
+        #expect(harness.controller.activeSubject == .recording(sessionID: next))
+        #expect(harness.presenter.startedSubjects.count == 2)
+        #expect(harness.presenter.updatedStates.map(\.runState) == [.paused])
+    }
 }
