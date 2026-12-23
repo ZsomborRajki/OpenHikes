@@ -48,7 +48,6 @@
 #   Scripts/trail-cells.sh build-elevation [--out <dir>] [--area <s>,<w>,<n>,<e>] [--name <archive>]
 #                                 [--source <url|dir>] [--coarser <url|dir>] [--jobs <n>]
 #   Scripts/trail-cells.sh upload-archive <dir>
-#   Scripts/trail-cells.sh upload-routing <dir>
 #   Scripts/trail-cells.sh routing-tile <archive.pmtiles> <x> <y> [--json]
 #   Scripts/trail-cells.sh archive-tile <archive.pmtiles> <square-name> [--json]
 #   Scripts/trail-cells.sh copernicus-tile <file.tif> [--post <row>,<column>]...
@@ -164,8 +163,6 @@
 #             Scripts/vector-extras.sh upload does. Then name it in the app's
 #             manifest: Scripts/vector-archives.sh use <name>, then publish. It
 #             signs with R2's S3 keys (Scripts/lib/r2.sh).
-#   upload-routing
-#             upload-archive, for a directory build-routing wrote.
 #   upload    Make the public database hold what <dir> does: send the squares
 #             that changed, delete the ones that are gone, then say what the
 #             squares cover. --dry-run reads and plans, and changes nothing.
@@ -287,13 +284,13 @@ container_identifier() {
     printf '%s\n' "$identifier"
 }
 
-# `build`, `build-routes`, `build-places` and `build-graph`: osmium's steps,
-# then the tool's command of the same name, into a directory of its own by
-# default. The two routes' builds share their steps; the places' and the trail
-# graph's find other things, and the tool says what.
-build() {
-    local tool_command="$1" extract="" out="$build_dir/$2" world=false keep_work=false
-    shift 2
+# `read_build_arguments <command> <argument>…`: what every build from an
+# extract takes, into the caller's `extract`, `out`, `world` and `keep_work`,
+# and the checks that need no work done first. <command> is the name an error
+# is said under.
+read_build_arguments() {
+    local name="$1"
+    shift
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --out)
@@ -319,10 +316,32 @@ build() {
                 ;;
         esac
     done
-    [[ -n "$extract" ]] || usage_error "build needs an OpenStreetMap extract."
+    [[ -n "$extract" ]] || usage_error "$name needs an OpenStreetMap extract."
     [[ -f "$extract" ]] || die "there is no file at $extract."
     command -v osmium >/dev/null 2>&1 \
         || die "osmium is not installed. It reads the extract: brew install osmium-tool"
+}
+
+# `extract_timestamp <extract>`: when the data was current, off the extract's
+# own header. A planet file and a Geofabrik extract both say; for a file that
+# does not, nothing is printed, and it is built without.
+extract_timestamp() {
+    local timestamp
+    timestamp="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$1" 2>/dev/null || true)"
+    if [[ -z "$timestamp" ]]; then
+        timestamp="$(osmium fileinfo -g header.option.timestamp "$1" 2>/dev/null || true)"
+    fi
+    printf '%s\n' "$timestamp"
+}
+
+# `build`, `build-routes`, `build-places` and `build-graph`: osmium's steps,
+# then the tool's command of the same name, into a directory of its own by
+# default. The two routes' builds share their steps; the places' and the trail
+# graph's find other things, and the tool says what.
+build() {
+    local tool_command="$1" extract="" out="$build_dir/$2" world=false keep_work=false
+    shift 2
+    read_build_arguments build "$@"
 
     # Before osmium's passes over the extract rather than after them, as the
     # tool would: BuildManifest.fileNames has the same names.
@@ -382,13 +401,8 @@ build's manifest. Name an empty directory, or a previous build's."
             -o "$work/nodes.opl" --overwrite
     fi
 
-    # When the data was current, off the extract's own header. A planet file
-    # and a Geofabrik extract both say; a file that does not is built without.
     local timestamp
-    timestamp="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$extract" 2>/dev/null || true)"
-    if [[ -z "$timestamp" ]]; then
-        timestamp="$(osmium fileinfo -g header.option.timestamp "$extract" 2>/dev/null || true)"
-    fi
+    timestamp="$(extract_timestamp "$extract")"
 
     local arguments=("$tool_command" --relations "$work/relations.opl" --ways "$work/ways.opl" --out "$out")
     [[ "$tool_command" != build-places ]] || arguments+=(--nodes "$work/nodes.opl")
@@ -409,35 +423,7 @@ build's manifest. Name an empty directory, or a previous build's."
 # a band's edge is in both bands, and the tool files it once.
 build_routing() {
     local extract="" out="$build_dir/routing" world=false keep_work=false
-    while [[ $# -gt 0 ]]; do
-        case "$1" in
-            --out)
-                [[ $# -ge 2 ]] || usage_error "missing value for --out."
-                out="$2"
-                shift 2
-                ;;
-            --world)
-                world=true
-                shift
-                ;;
-            --keep-work)
-                keep_work=true
-                shift
-                ;;
-            -*)
-                usage_error "unknown option '$1'."
-                ;;
-            *)
-                [[ -z "$extract" ]] || usage_error "unexpected argument '$1'."
-                extract="$1"
-                shift
-                ;;
-        esac
-    done
-    [[ -n "$extract" ]] || usage_error "build-routing needs an OpenStreetMap extract."
-    [[ -f "$extract" ]] || die "there is no file at $extract."
-    command -v osmium >/dev/null 2>&1 \
-        || die "osmium is not installed. It reads the extract: brew install osmium-tool"
+    read_build_arguments build-routing "$@"
 
     # Before an hour of osmium rather than after it, as the tool would.
     output_is_replaceable "$out" routing-build.json || die "$out holds files and no routing-build.json, so it is not an \
@@ -479,10 +465,7 @@ earlier routing build to replace. Name an empty directory, or a previous build's
     # Named for the hour the extract is current to, as the extras are, so a
     # second build on one day goes up under a name of its own.
     local timestamp name=routing
-    timestamp="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$extract" 2>/dev/null || true)"
-    if [[ -z "$timestamp" ]]; then
-        timestamp="$(osmium fileinfo -g header.option.timestamp "$extract" 2>/dev/null || true)"
-    fi
+    timestamp="$(extract_timestamp "$extract")"
     if [[ "$timestamp" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}) ]]; then
         name="routing-${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}-${BASH_REMATCH[4]}"
     fi
@@ -636,14 +619,6 @@ Build it from a planet whose header says."
     echo "Next, Scripts/vector-archives.sh use $name, then publish."
 }
 
-# `upload-routing <dir>`: upload-archive, for the directory build-routing
-# wrote, by the name it had before there were other archives.
-upload_routing() {
-    [[ $# -eq 1 ]] || usage_error "upload-routing takes the directory build-routing wrote."
-    [[ -f "$1/routing-build.json" ]] || die "$1 holds no routing-build.json. Build it with build-routing first."
-    upload_archive "$1"
-}
-
 # `update-planet`: pyosmium-up-to-date, again for as long as it says more
 # changes are waiting. Its first pass starts from the time in the planet's
 # header, on the hourly diffs it takes from openstreetmap.org by default, and
@@ -779,9 +754,6 @@ case "$command" in
         ;;
     upload-archive)
         upload_archive "$@"
-        ;;
-    upload-routing)
-        upload_routing "$@"
         ;;
     upload|prune|whoami)
         with_database "$command" "$@"

@@ -5724,7 +5724,7 @@ for routing_tile_args in "-1 1430" "6290 1430" "2194 4096"; do
 done
 
 # A band osmium gave up on ends the tool's input like the last band, and the
-# tool writes what it had. The script takes it away again, so upload-routing
+# tool writes what it had. The script takes it away again, so upload-archive
 # never finds a world build missing a band.
 STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
     STUB_OSMIUM_RELATIONS="$cells_work/graph-relations.opl" \
@@ -5810,8 +5810,8 @@ fi
 
 # The app reads a tile the archive does not hold as ground with no ways on it,
 # so a regional build would blank every road outside its region.
-run_script "trail-cells upload-routing refuses a build that is not the whole world, before sending anything" \
-    "$trail_cells" upload-routing "$cells_work/routing-region"
+run_script "trail-cells upload-archive refuses a routing build that is not the whole world, before sending anything" \
+    "$trail_cells" upload-archive "$cells_work/routing-region"
 if expect_status 1 \
     && expect_contains "$output" "routing-20261122-00 is not the whole world" "the error" \
     && expect_absent "$calls" "curl" "the requests"; then
@@ -6127,6 +6127,26 @@ if expect_status 0; then
         fail "a second pack of the same build is not the same archive"
     elif [[ "$(cat "$cells_work/repacked/archive-build.json")" != *'"name" : "trails-20261112-21"'* ]]; then
         fail "the record is not the new pack's" "$(cat "$cells_work/repacked/archive-build.json")"
+    else
+        pass
+    fi
+fi
+
+# A pack stopped part of the way, here by an archive that cannot be deleted,
+# leaves no record: upload-archive goes by the record, so one left behind
+# would name an archive that is gone or half replaced.
+cp -R "$cells_squares.archive" "$cells_work/stopped"
+mkdir "$cells_work/stopped/a-stuck.pmtiles"
+: > "$cells_work/stopped/a-stuck.pmtiles/file"
+chmod 555 "$cells_work/stopped/a-stuck.pmtiles"
+run_script "trail-cells pack leaves no record when it is stopped while replacing an earlier pack" \
+    "$trail_cells" pack "$cells_squares" --out "$cells_work/stopped"
+chmod 755 "$cells_work/stopped/a-stuck.pmtiles"
+if expect_status 1; then
+    if [[ ! -e "$cells_work/stopped/a-stuck.pmtiles/file" ]]; then
+        fail "the pack was not stopped where it was meant to be" "$(ls "$cells_work/stopped")"
+    elif [[ -e "$cells_work/stopped/archive-build.json" ]]; then
+        fail "a record was left for upload-archive to go by" "$(ls "$cells_work/stopped")"
     else
         pass
     fi
@@ -6556,6 +6576,121 @@ run_script "trail-cells upload-archive refuses an elevation build from a folder"
     "$trail_cells" upload-archive "$elevation_folder_out"
 if expect_status 1 && expect_contains "$output" "is not the whole world" "the error"; then
     pass
+fi
+
+# Installed builds of the app read these files, so what the tool makes of the
+# fixtures above is held to its digest: a line that changes is a file those
+# builds would read another way. A square's file and an archive's tiles are
+# unpacked first, and the lengths the packing decides are left out, because
+# the system's compressor may pack one body into other bytes on another
+# release of macOS. So are the times a build was made at.
+cat > "$cells_work/digests.pl" <<'PERL'
+use strict;
+use warnings;
+use Compress::Raw::Zlib;
+use Digest::SHA qw(sha256_hex);
+
+sub varint {
+    my ($bytes, $at) = @_;
+    my ($value, $shift) = (0, 0);
+    while (1) {
+        my $byte = ord substr($bytes, $$at++, 1);
+        $value |= ($byte & 127) << $shift;
+        return $value if $byte < 128;
+        $shift += 7;
+    }
+}
+
+# A square's file: four letters and a version, then the body unpacked.
+sub unpacked {
+    my ($file) = @_;
+    my $at = 6;
+    my $length = varint($file, \$at);
+    my $body = substr($file, $at);
+    if (ord(substr($file, 5, 1)) == 1) {
+        my $packed = $body;
+        my ($inflate) = Compress::Raw::Zlib::Inflate->new(-WindowBits => -MAX_WBITS());
+        $inflate->inflate($packed, $body) == Z_STREAM_END or die "a square does not unpack";
+    }
+    length($body) == $length or die "a square is not as long as it says";
+    return substr($file, 0, 5) . $body;
+}
+
+# An archive: its header but for where its sections are, its metadata, and
+# each tile's id and file.
+sub archive {
+    my ($file) = @_;
+    my ($root, $root_length, $metadata, $metadata_length, $leaves, $leaves_length, $tiles)
+        = unpack('x8 Q<7', $file);
+    $leaves_length == 0 or die "a fixture's archive has leaf directories";
+    my $read = substr($file, 0, 8) . substr($file, 72, 55) . substr($file, $metadata, $metadata_length);
+    my ($directory, $at) = (substr($file, $root, $root_length), 0);
+    my $count = varint($directory, \$at);
+    my @columns = map { [map { varint($directory, \$at) } 1 .. $count] } 1 .. 4;
+    my ($id, $end) = (0, 0);
+    for my $index (0 .. $count - 1) {
+        my ($step, $run, $length, $offset) = map { $_->[$index] } @columns;
+        $id += $step;
+        $offset = $offset == 0 ? $end : $offset - 1;
+        $end = $offset + $length;
+        $read .= "\ntile $id $run\n" . unpacked(substr($file, $tiles + $offset, $length));
+    }
+    return $read;
+}
+
+for my $path (@ARGV) {
+    open my $handle, '<:raw', $path or die "$path: $!";
+    my $file = do { local $/; <$handle> };
+    if ($path =~ /\.cell$/) {
+        $file = unpacked($file);
+    } elsif ($path =~ /\.pmtiles$/) {
+        $file = archive($file);
+    } else {
+        $file =~ s/"(builtAt|packedAt)" : "[^"]*"/"$1"/g;
+        $file =~ s/"bytes" : \d+/"bytes"/g;
+    }
+    print sha256_hex($file), "  $path\n";
+}
+PERL
+cat > "$cells_work/digests.expected" <<'EOF'
+4a02a2a894d36ae7d3a91b945fe30f9251ba440fd05007c2add0320e31bf287d  squares/cells/trails1_544_776.cell
+14bf23433b881f092e4c47cd3ca97739b3086cfbf639d196b04208652d226012  squares/cells/trails1_550_771.cell
+e392b3c648f8dedfae805a70a8f16bf447fd348325222fc6f3b537dabf86f6c0  squares/manifest.json
+c5611a0ea2538ba073648e3e2739ed112e81b0dc50792cb3fb68e53b8b6b40fa  routes/cells/routes1_z10_136_194.cell
+c5611a0ea2538ba073648e3e2739ed112e81b0dc50792cb3fb68e53b8b6b40fa  routes/cells/routes1_z12_272_388.cell
+0e43f86a78c238031dff498993ca77f7bfa87118899fa0bc058c549c2a476aeb  routes/cells/routes1_z12_275_385.cell
+a55d2d08da548d72f69d1644e2b7e8673f686756a9d691b0fe42c68875786e15  routes/cells/routes1_z14_544_776.cell
+4814ff19fa3064f44a59f5f8404420f2a6a82ede48f2ebdcf7059aea57f48eaa  routes/cells/routes1_z14_550_771.cell
+21452bbdec0518527727da6bb5109600309f6b3b7ce8939efa70d19f9c470e67  routes/cells/routes1_z14_551_771.cell
+6ccd7ce9491c0a4a10485aeea14caeb7dc57ca4d749459579951e32d39962834  routes/cells/routes1_z7_34_48.cell
+d1d1f4e0e912eb32c97121fc04311562c416b8cd4fa3070c99062573339f8a94  routes/routes-manifest.json
+600e4aa9eeaa1f77a14460d2530f801337ddbafcb12918518f2c247139a04302  places/cells/places1_136_194.cell
+a2e9f7964c0b25f13c2a6c38be7ac93c90381bb02ecf57481566a0b93e2496d8  places/cells/places1_137_192.cell
+f50aafc6b30fc9ad73760f826d551f802f8be9d189abb3f0a7500b08d0b0333d  places/cells/places1_137_193.cell
+a3cbd4bdc3fc28c21905fffdd475e566705ca4529402974bd2c40fe7dfc6c9c9  places/places-manifest.json
+1c8a923bbbd2922ca36f4bbb58e6e14007701c3421d70681ff427b162e3d95b9  graph/cells/graph1_z10_547_357.cell
+b3fc0f5a45124e1fec53e0beb99f6ce6a3ec64f02a3c1b079ca66544961f528f  graph/cells/graph1_z10_548_357.cell
+20cbf30f4b0812ce1322b3ca59114c7fbf864ffd2e45dda95e6ede3a8ce0de61  graph/graph-manifest.json
+b6ad1ea1d25e47a66d2bcabafa2fdc2a7086a1c37baba815e9eb1ce0d73353ab  routing/routing-20261122-00.pmtiles
+0d13c7bf13634bef8563752a051ed2fed91269edea1e743f79c91f9170c5dec6  routing/routing-build.json
+75c7174170a44959688a16a8a3225c42a4ec1317895eb76e79c7473742fc43c9  squares.archive/archive-build.json
+9259811a7d12a6b2112094cfac586aa2e9987500891297e56fd567a6a377e720  squares.archive/trails-20261112-21.pmtiles
+08e5b72a8017ac6e070a7bb6dfb36dcbdd973f36209eedd42427b5d7e5c21f33  routes.archive/archive-build.json
+39e7d52316c30255133eaa5d720aa0ac01c4601e5c16af1fc3eddef50b5e5e72  routes.archive/routes-20261112-21.pmtiles
+531391600a7cf7898005efb3da739f34a17e966bdafe806d8679f5b70120101b  places.archive/archive-build.json
+1117356e2e9721e75f71542c0043f6d83e5c619a5e1f1522a9b80f1967853139  places.archive/places-20261112-21.pmtiles
+d46bddaab76bf705c837df2576a1253bafa0f1dbab6c80881b2eeba046f017dd  elevation/archive-build.json
+d0e88d31306e109b5e2e18877b79bc8f5001e1462734a962edd9b8a30c9bb481  elevation/elevation-20000101-00.pmtiles
+EOF
+run_script "trail-cells writes every set's files as the installed builds of the app read them" \
+    bash -c 'cd "$1" && /usr/bin/perl digests.pl {squares,routes,places,graph}/{cells/*,*.json} \
+        {routing,squares.archive,routes.archive,places.archive,elevation}/*' _ "$cells_work"
+if expect_status 0; then
+    if [[ "$output" == "$(cat "$cells_work/digests.expected")" ]]; then
+        pass
+    else
+        fail "a file is not what it was" "$(diff "$cells_work/digests.expected" <(printf '%s\n' "$output"))"
+    fi
 fi
 
 # Scripts/vector-extras.sh builds the extras, and uploads them with the rest of
@@ -7519,14 +7654,14 @@ if expect_status 1 \
     fi
 fi
 
-# Scripts/trail-cells.sh's upload-routing puts the trail maker's archive in the
+# Scripts/trail-cells.sh's upload-archive puts the trail maker's archive in the
 # bucket as the extras go, under the name the build gave it, and on the same
 # condition that the name is still free.
 routing_bucket="$bucket_work/routing-bucket"
 mkdir -p "$routing_bucket"
 STUB_BUCKET="$routing_bucket" \
-    run_script "trail-cells upload-routing sends a world build in parts under its own name" \
-    "$trail_cells" upload-routing "$routing_out"
+    run_script "trail-cells upload-archive sends the trail maker's archive in parts under its own name" \
+    "$trail_cells" upload-archive "$routing_out"
 if expect_status 0 \
     && expect_contains "$calls" "stub-bucket/routing-20261122-00.pmtiles?uploads" "the requests" \
     && expect_contains "$calls" "-X POST -H If-None-Match: * -H Content-Type: application/xml" "the completion" \
@@ -7540,16 +7675,16 @@ if expect_status 0 \
 fi
 
 STUB_BUCKET="$routing_bucket" \
-    run_script "trail-cells upload-routing refuses a name already in the bucket, before sending anything" \
-    "$trail_cells" upload-routing "$routing_out"
+    run_script "trail-cells upload-archive refuses a routing name already in the bucket, before sending anything" \
+    "$trail_cells" upload-archive "$routing_out"
 if expect_status 1 \
     && expect_contains "$output" "routing-20261122-00.pmtiles is already in stub-bucket" "the error" \
     && expect_absent "$calls" "?uploads" "the requests"; then
     pass
 fi
 
-# upload-archive puts a pack in the bucket as upload-routing puts the trail
-# maker's archive, under the name the pack gave it and on the same condition.
+# A pack goes up as the trail maker's archive does, under the name the pack
+# gave it and on the same condition.
 STUB_BUCKET="$routing_bucket" \
     run_script "trail-cells upload-archive sends a pack in parts under its own name" \
     "$trail_cells" upload-archive "$cells_squares.archive"

@@ -93,6 +93,36 @@ final class TileArchiveWriter {
     }
 }
 
+/// An archive's metadata: what it is, under what licence, and from when, for
+/// whoever reads the archive without this tool.
+struct TileArchiveMetadata {
+    var name: String
+    var description: String
+    var attribution: String
+    /// The list the tile server's manifest names it under. The trail maker's
+    /// archive does not say.
+    var list: String?
+    var generation: Int
+    var complete: Bool
+    var osmTimestamp: Date?
+
+    func encoded() throws -> Data {
+        var metadata: [String: Any] = [
+            "name": name,
+            "description": description,
+            "attribution": attribution,
+            "generation": generation,
+            "complete": complete,
+            "vector_layers": [Any](),
+        ]
+        if let list { metadata["list"] = list }
+        if let osmTimestamp {
+            metadata["osm_timestamp"] = ISO8601DateFormatter().string(from: osmTimestamp)
+        }
+        return try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
+    }
+}
+
 /// An archive `TileArchiveWriter` wrote, read back by its directories, as
 /// the tile server reads it. A leaf directory is read once however many of
 /// its tiles are asked for.

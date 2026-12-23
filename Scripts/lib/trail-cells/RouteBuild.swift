@@ -21,7 +21,6 @@
 //  when OpenStreetMap's routes in it did.
 //
 
-import CryptoKit
 import Foundation
 
 enum RouteSquareBuild {
@@ -372,24 +371,17 @@ private extension RouteSquareBuild {
         to directory: URL,
         summary: inout Summary
     ) throws -> [BuildManifest.Cell] {
-        var cells: [BuildManifest.Cell] = []
+        var writer = SquareWriter(directory: directory)
         for (square, lines) in filing.squares {
             let file = squareFile(square, lines: lines, catalogue: catalogue)
-            let name = RouteSquareGrid.recordName(for: square)
-            let bytes = file.encoded()
-            guard bytes.count <= TrailCellBuild.maximumCellBytes else {
-                throw BuildError.cellTooLarge(name: name, bytes: bytes.count)
-            }
-            try bytes.write(to: BuildManifest.cellFile(named: name, in: directory), options: .atomic)
-            let digest = SHA256.hash(data: file.encodedBody()).map { String(format: "%02x", $0) }.joined()
-            cells.append(BuildManifest.Cell(name: name, digest: digest, bytes: bytes.count, routes: file.routes.count))
+            let cell = try writer.write(file, named: RouteSquareGrid.recordName(for: square), items: file.routes.count)
             summary.squares[square.level, default: 0] += 1
-            summary.bytes[square.level, default: 0] += bytes.count
-            if bytes.count > summary.largest[square.level]?.bytes ?? 0 {
-                summary.largest[square.level] = (name: name, bytes: bytes.count)
+            summary.bytes[square.level, default: 0] += cell.bytes
+            if cell.bytes > summary.largest[square.level]?.bytes ?? 0 {
+                summary.largest[square.level] = (name: cell.name, bytes: cell.bytes)
             }
         }
-        return cells.sorted { $0.name < $1.name }
+        return writer.cells
     }
 
     /// One square's file: its lines in the order they were filed, and a route

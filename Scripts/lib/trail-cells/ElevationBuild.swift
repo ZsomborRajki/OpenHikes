@@ -152,23 +152,17 @@ enum ElevationBuild {
         print("\(read.count) degrees to read, \(withheld.count) withheld from the 30 m model and filed with no heights.")
 
         let builtAt = Date()
-        let name = options.name ?? defaultName(builtAt: builtAt)
-        let manager = FileManager.default
-        try manager.createDirectory(
-            at: options.outputDirectory.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        guard try SquarePack.isReplaceable(options.outputDirectory) else {
+        // The heights have no date of their own that changes, so the hour the
+        // build began names it.
+        let name = options.name ?? SquareArchive.elevation.archiveName(forHourOf: builtAt)
+        guard try ArchiveOutput.isReplaceable(options.outputDirectory) else {
             throw ElevationBuildError.outputHoldsOtherFiles(options.outputDirectory.path)
         }
-        let staging = options.outputDirectory.appendingPathExtension("staging-\(UUID().uuidString)")
-        try manager.createDirectory(at: staging, withIntermediateDirectories: false)
-        defer { try? manager.removeItem(at: staging) }
-        let archiveName = "\(name).pmtiles"
-        let staged = staging.appendingPathComponent(archiveName)
-        let writer = try TileArchiveWriter(url: staged, zooms: SquareArchive.elevation.zooms)
+        let output = try ArchiveOutput(replacing: options.outputDirectory, name: name)
+        defer { output.discardStaging() }
+        let writer = try TileArchiveWriter(url: output.staged, zooms: SquareArchive.elevation.zooms)
 
-        var summary = Summary(record: placeholderRecord, archive: staged)
+        var summary = Summary(record: placeholderRecord, archive: output.staged)
         var checks: [UInt64: UInt64] = [:]
         let write = { (degreeFiled: FiledDegree) throws in
             for square in degreeFiled.squares {
@@ -234,22 +228,17 @@ enum ElevationBuild {
         }
         guard stillFailing.isEmpty else { throw ElevationBuildError.degreesFailed(stillFailing) }
 
-        // Pack's keys, with the licence's credit for OpenStreetMap's.
-        let metadata = try JSONSerialization.data(
-            withJSONObject: [
-                "name": "OpenHikes \(SquareArchive.elevation.listName)",
-                "description": "The Copernicus DEM's GLO-30 heights in whole metres, one OpenHikes elevation "
-                    + "square a tile (ElevationSquareFile), filed as OpenHikes' SquareArchive.elevation says.",
-                "attribution": ElevationCredit.notice,
-                "list": SquareArchive.elevation.listName,
-                "generation": SquareArchive.elevation.generation,
-                "complete": options.coversTheWorld,
-                "vector_layers": [Any](),
-            ] as [String: Any],
-            options: [.sortedKeys]
-        )
+        let metadata = try TileArchiveMetadata(
+            name: "OpenHikes \(SquareArchive.elevation.listName)",
+            description: "The Copernicus DEM's GLO-30 heights in whole metres, one OpenHikes elevation "
+                + "square a tile (ElevationSquareFile), filed as OpenHikes' SquareArchive.elevation says.",
+            attribution: ElevationCredit.notice,
+            list: SquareArchive.elevation.listName,
+            generation: SquareArchive.elevation.generation,
+            complete: options.coversTheWorld
+        ).encoded()
         let archiveBytes = try writer.finish(metadata: metadata)
-        try readBack(staged, squares: summary.squares, checks: checks)
+        try readBack(output.staged, squares: summary.squares, checks: checks)
 
         let record = SquarePack.Record(
             name: name,
@@ -265,39 +254,9 @@ enum ElevationBuild {
             itemCount: summary.degrees,
             bytes: archiveBytes
         )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(record).write(to: staging.appendingPathComponent(SquarePack.recordFileName))
-
-        // As pack replaces its output: the record goes first and comes back
-        // last, so the output never holds a record without its archive.
-        try manager.createDirectory(at: options.outputDirectory, withIntermediateDirectories: true)
-        try? manager.removeItem(at: options.outputDirectory.appendingPathComponent(SquarePack.recordFileName))
-        for file in try manager.contentsOfDirectory(atPath: options.outputDirectory.path)
-        where file.hasSuffix(".pmtiles") {
-            try manager.removeItem(at: options.outputDirectory.appendingPathComponent(file))
-        }
-        let archive = options.outputDirectory.appendingPathComponent(archiveName)
-        try manager.moveItem(at: staged, to: archive)
-        try manager.moveItem(
-            at: staging.appendingPathComponent(SquarePack.recordFileName),
-            to: options.outputDirectory.appendingPathComponent(SquarePack.recordFileName)
-        )
+        summary.archive = try output.replace(with: record)
         summary.record = record
-        summary.archive = archive
         return summary
-    }
-
-    /// `elevation-20261126-19`: the list's name, then the day and the hour
-    /// the build began, in UTC. The heights have no date of their own that
-    /// changes, so the build's names it.
-    static func defaultName(builtAt: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyyMMdd-HH"
-        return "\(SquareArchive.elevation.listName)-\(formatter.string(from: builtAt))"
     }
 
     private static let placeholderRecord = SquarePack.Record(

@@ -503,11 +503,20 @@ private extension Upload {
         ])
         try check(refused, while: "saving the manifest")
     }
+}
 
-    static func check(_ refused: [String: String], while what: String) throws {
+extension Upload {
+    /// Throws when CloudKit refused any record, naming the first. `done` and
+    /// `command` are how `prune` says the same of itself.
+    static func check(
+        _ refused: [String: String],
+        while what: String,
+        done: String = "saved",
+        command: String = "upload"
+    ) throws {
         guard let first = refused.sorted(by: { $0.key < $1.key }).first else { return }
         throw CloudKitError(description: "\(refused.count) records were refused while \(what); the first is "
-            + "\(first.key) — \(first.value). What was saved before this stays saved, and running the "
-            + "upload again carries on from there.")
+            + "\(first.key) — \(first.value). What was \(done) before this stays \(done), and running the "
+            + "\(command) again carries on from there.")
     }
 }

@@ -31,12 +31,10 @@
 //
 //  ## Staged, then read back
 //
-//  The archive is written beside the output, in a directory of its own, and
-//  every tile is then read back by the archive's own directories, as the
-//  tile server reads one, and held to its square's file. Only an archive
-//  that reads back whole replaces what the output held, the record that
-//  names it last, so the output never holds a record without its archive,
-//  and a pack that fails leaves an earlier one as it was.
+//  The archive is written beside the output, and every tile is then read back
+//  by the archive's own directories, as the tile server reads one, and held to
+//  its square's file. Only an archive that reads back whole replaces what the
+//  output held: see `ArchiveOutput`.
 //
 
 import Foundation
@@ -96,16 +94,11 @@ enum SquarePack {
         }
     }
 
-    /// `trails-20261122-00`: the set's list name, then the day and the hour
-    /// the extract is current to, in UTC, as `build-routing` names its
-    /// archive.
+    /// Named for the hour the extract is current to, as `build-routing` names
+    /// its archive.
     static func defaultName(for set: SquareArchive, osmTimestamp: Date?) throws -> String {
         guard let osmTimestamp else { throw PackError.noTimestamp }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyyMMdd-HH"
-        return "\(set.listName)-\(formatter.string(from: osmTimestamp))"
+        return set.archiveName(forHourOf: osmTimestamp)
     }
 
     static func run(_ options: PackOptions) throws -> Summary {
@@ -123,25 +116,13 @@ enum SquarePack {
             tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), cell.name))
         }
         tiles.sort { $0.id < $1.id }
-        guard try isReplaceable(options.outputDirectory) else {
+        guard try ArchiveOutput.isReplaceable(options.outputDirectory) else {
             throw PackError.outputIsNotAPack(options.outputDirectory.path)
         }
 
-        let manager = FileManager.default
-        // A directory of its own beside the output, made here and so never one
-        // that was there before: a name taken from the output alone could be
-        // the very build being packed, which clearing it would delete.
-        try manager.createDirectory(
-            at: options.outputDirectory.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        let staging = options.outputDirectory.appendingPathExtension("staging-\(UUID().uuidString)")
-        try manager.createDirectory(at: staging, withIntermediateDirectories: false)
-        defer { try? manager.removeItem(at: staging) }
-
-        let archiveName = "\(name).pmtiles"
-        let staged = staging.appendingPathComponent(archiveName)
-        let writer = try TileArchiveWriter(url: staged, zooms: set.zooms)
+        let output = try ArchiveOutput(replacing: options.outputDirectory, name: name)
+        defer { output.discardStaging() }
+        let writer = try TileArchiveWriter(url: output.staged, zooms: set.zooms)
         var sizes: [(name: String, bytes: Int)] = []
         for tile in tiles {
             let bytes = try Data(contentsOf: BuildManifest.cellFile(named: tile.name, in: options.buildDirectory))
@@ -149,7 +130,7 @@ enum SquarePack {
             sizes.append((tile.name, bytes.count))
         }
         let archiveBytes = try writer.finish(metadata: metadata(of: set, build: build))
-        try readBack(staged, tiles: tiles, from: options.buildDirectory)
+        try readBack(output.staged, tiles: tiles, from: options.buildDirectory)
 
         let record = Record(
             name: name,
@@ -165,25 +146,7 @@ enum SquarePack {
             itemCount: build.routeCount,
             bytes: archiveBytes
         )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(record).write(to: staging.appendingPathComponent(recordFileName), options: .atomic)
-
-        // The record goes first and comes back last, so the output never
-        // holds a record without the archive it names.
-        try manager.createDirectory(at: options.outputDirectory, withIntermediateDirectories: true)
-        try? manager.removeItem(at: options.outputDirectory.appendingPathComponent(recordFileName))
-        for file in try manager.contentsOfDirectory(atPath: options.outputDirectory.path) where file.hasSuffix(".pmtiles") {
-            try manager.removeItem(at: options.outputDirectory.appendingPathComponent(file))
-        }
-        let archive = options.outputDirectory.appendingPathComponent(archiveName)
-        try manager.moveItem(at: staged, to: archive)
-        try manager.moveItem(
-            at: staging.appendingPathComponent(recordFileName),
-            to: options.outputDirectory.appendingPathComponent(recordFileName)
-        )
-
+        let archive = try output.replace(with: record)
         let ordered = sizes.map(\.bytes).sorted()
         return Summary(
             record: record,
@@ -192,15 +155,6 @@ enum SquarePack {
             median: ordered.isEmpty ? 0 : ordered[ordered.count / 2],
             largest: sizes.max { $0.bytes < $1.bytes }
         )
-    }
-
-    /// Whether a pack may put its archive in `directory`: none there yet, an
-    /// empty one, or an earlier pack's, which its record marks.
-    static func isReplaceable(_ directory: URL) throws -> Bool {
-        let manager = FileManager.default
-        guard manager.fileExists(atPath: directory.path) else { return true }
-        let entries = try manager.contentsOfDirectory(atPath: directory.path).filter { !$0.hasPrefix(".") }
-        return entries.isEmpty || entries.contains(recordFileName)
     }
 
     /// Every tile of the archive at `url`, read by its own directories and
@@ -215,8 +169,6 @@ enum SquarePack {
         }
     }
 
-    /// The archive's metadata: what it is, under what licence, and from
-    /// when, for whoever reads the archive without this tool.
     private static func metadata(of set: SquareArchive, build: BuildManifest) throws -> Data {
         let what = switch set {
         case .routing: "The trail graph"
@@ -227,19 +179,15 @@ enum SquarePack {
         // Never packed: build-elevation writes its own archive.
         case .elevation: "The Copernicus DEM's heights, one OpenHikes elevation square a tile (ElevationSquareFile)"
         }
-        var metadata: [String: Any] = [
-            "name": "OpenHikes \(set.listName)",
-            "description": "\(what), filed as OpenHikes' SquareArchive.\(set.rawValue) says.",
-            "attribution": "© OpenStreetMap contributors",
-            "list": set.listName,
-            "generation": set.generation,
-            "complete": build.complete,
-            "vector_layers": [Any](),
-        ]
-        if let timestamp = build.osmTimestamp {
-            metadata["osm_timestamp"] = ISO8601DateFormatter().string(from: timestamp)
-        }
-        return try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
+        return try TileArchiveMetadata(
+            name: "OpenHikes \(set.listName)",
+            description: "\(what), filed as OpenHikes' SquareArchive.\(set.rawValue) says.",
+            attribution: "© OpenStreetMap contributors",
+            list: set.listName,
+            generation: set.generation,
+            complete: build.complete,
+            osmTimestamp: build.osmTimestamp
+        ).encoded()
     }
 }
 
