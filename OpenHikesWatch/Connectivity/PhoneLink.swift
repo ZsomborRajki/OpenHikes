@@ -139,7 +139,7 @@ final class PhoneLink: NSObject {
     ///
     /// - Returns: whether an active session took it, the only way it is
     ///   recorded as crossing.
-    func send(_ sessionID: UUID, file: URL) -> Bool {
+    @discardableResult func send(_ sessionID: UUID, file: URL) -> Bool {
         delivery.offer(sessionID, at: .now, on: activation) {
             isCrossing(sessionID)
         } transfer: {

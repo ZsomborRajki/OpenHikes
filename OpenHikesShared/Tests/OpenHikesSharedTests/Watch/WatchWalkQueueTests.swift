@@ -161,15 +161,15 @@ struct WatchWalkQueueTests {
     func rewriteLeavesACrossingCopyWhole() async throws {
         try await withQueue { queue in
             let walk = Fixture.walk(endingAfter: 100)
-            _ = await queue.enqueue(walk)
-            let file = try #require(await queue.file(of: walk.sessionID))
+            let file = try #require(await queue.enqueue(walk)?.written)
             let crossing = try FileHandle(forReadingFrom: file)
             defer { try? crossing.close() }
             let firstBytes = try #require(try crossing.read(upToCount: 10))
 
             var longer = walk
             longer.fixes.append(WatchFixFixture.walkingNorth(step: 3, at: walk.endedAt.addingTimeInterval(60)))
-            _ = await queue.enqueue(longer)
+            #expect(await queue.enqueue(longer)?.written == file)
+            #expect(await queue.pending().written == nil)
 
             let copy = firstBytes + (try #require(try crossing.readToEnd()))
             #expect(try WatchRecordedWalk.decodeCurrentFormat(from: copy) == walk)
@@ -240,7 +240,8 @@ struct WatchWalkQueueTests {
 
             let relaunched = WatchWalkQueue(directory: queue.directory)
             #expect(await relaunched.file(of: other.sessionID) == nil)
-            #expect(await relaunched.file(of: fine.sessionID) != nil)
+            let sent = try #require(await relaunched.file(of: fine.sessionID))
+            #expect(try WatchRecordedWalk.decodeCurrentFormat(from: Data(contentsOf: sent)) == fine)
             #expect(await relaunched.pending().sessionIDs == [fine.sessionID])
             // Possibly the only copy of a recording, so it is never deleted.
             #expect(try Data(contentsOf: otherURL) == rewritten)

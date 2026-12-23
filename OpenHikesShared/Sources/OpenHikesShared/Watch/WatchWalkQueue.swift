@@ -25,6 +25,9 @@ public struct WatchQueuedWalks: Sendable, Equatable {
     public let sessionIDs: [UUID]
     /// Goes up with every change to the queue.
     public let revision: Int
+    /// The file ``WatchWalkQueue/enqueue(_:)`` has just written, which can be
+    /// sent without being read back. `nil` in every other answer.
+    public internal(set) var written: URL?
 
     public var count: Int { sessionIDs.count }
     public var isEmpty: Bool { sessionIDs.isEmpty }
@@ -62,9 +65,9 @@ public actor WatchWalkQueue {
         snapshot(of: index())
     }
 
-    /// The file a walk is in, for sending: its bytes are the body the phone
-    /// decodes. Read through first, or a file that is not a walk would cross
-    /// again and again, and count as waiting for good.
+    /// The file a walk is in, for sending. Read through first, or a file that
+    /// is not a walk would cross again and again, and count as waiting for
+    /// good.
     public func file(of sessionID: UUID) -> URL? {
         guard walk(sessionID) != nil, let entry = entries[sessionID] else { return nil }
         return url(of: entry.fileName)
@@ -115,6 +118,7 @@ public actor WatchWalkQueue {
         entry.isUndecodable = false
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            // The phone decodes these bytes as they stand.
             try JSONEncoder().encode(walk).write(to: url(of: entry.fileName), options: .atomic)
         } catch {
             Self.logger.error(
@@ -128,7 +132,9 @@ public actor WatchWalkQueue {
         updated[walk.sessionID] = entry
         entries = updated
         revision += 1
-        return snapshot(of: updated)
+        var queued = snapshot(of: updated)
+        queued.written = url(of: entry.fileName)
+        return queued
     }
 
     /// Takes a walk off the queue, which only a receipt from the phone does.

@@ -76,7 +76,7 @@ final class WatchModel {
         trail = store.loadTrail()
         if let trail { track(trail) }
         recorder.onFix = { [weak self] location in self?.advanceFollow(with: location) }
-        recorder.onWalkQueued = { [weak self] queued in self?.apply(queued) }
+        recorder.onWalkQueued = { [weak self] walk, queued in self?.walkQueued(walk, queued: queued) }
         recorder.onRecordingEnded = { [weak self] whilePaused in self?.recordingEnded(whilePaused: whilePaused) }
         // As a Resume does: the hiker may have been carried somewhere else.
         recorder.onAutoResume = { [weak self] in
@@ -310,10 +310,20 @@ final class WatchModel {
         await recorder.continueInterrupted()
     }
 
-    /// The recorder let go of a walk the drain left unsent, one it has just
-    /// written included. Drained now, because a phone that stayed in range
-    /// sends no reachability change. Not before ``start()``, or a seeded
-    /// launch's count would be recounted from disk.
+    /// Offers a walk the recorder has just put on the disk queue. The hook
+    /// rather than what ``WatchRecorder/stop()`` returns, because a failed
+    /// workout session ends a recording too. At once rather than by a drain,
+    /// which reads the walk back first: with its workout session over, the app
+    /// can be suspended by then.
+    private func walkQueued(_ walk: WatchRecordedWalk, queued: WatchQueuedWalks) {
+        apply(queued)
+        if let file = queued.written { link.send(walk.sessionID, file: file) }
+    }
+
+    /// The recorder let go of a walk the drain left unsent. Drained now,
+    /// because a phone that stayed in range sends no reachability change. Not
+    /// before ``start()``, or a seeded launch's count would be recounted from
+    /// disk.
     private func queueReleased() {
         guard isStarted else { return }
         drainQueue()

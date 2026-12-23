@@ -1572,7 +1572,8 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   `transferFile`, as the file the watch's queue holds, because a user info has
   room for little more than an hour of one. Everything else goes by
   `transferUserInfo`, because `sendMessage` fails out of range. `WatchLink` is
-  the only encoder, with one function pair per `WatchMessageKind`.
+  the only encoder, with one function pair per `WatchMessageKind`, except of a
+  walk's body, which is the file `WatchWalkQueue` wrote.
 - **A trail sent from the phone's hike screen is kept on the watch while the
   library lists it as sent** (`WatchSentHikes`, `WatchSentTrailShelf`). The
   phone's list is the one authority. The trail crosses under its own kind,
