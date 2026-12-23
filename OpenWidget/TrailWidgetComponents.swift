@@ -96,11 +96,11 @@ struct TrailWidgetMetricRow: View {
         if !metrics.isEmpty {
             VStack(alignment: .trailing, spacing: Metrics.spacing) {
                 ForEach(metrics) { metric in
-                    HStack(spacing: Metrics.glyphSpacing) {
-                        Image(systemName: metric.symbolName)
-                            .imageScale(.small)
-                        Text(metric.value)
-                    }
+                    TrailWidgetChip(
+                        symbolName: metric.symbolName,
+                        value: metric.value,
+                        spacing: Metrics.glyphSpacing
+                    )
                 }
             }
             .font(.caption2.weight(.medium))
@@ -111,6 +111,23 @@ struct TrailWidgetMetricRow: View {
                     : AnyShapeStyle(.secondary)
             )
             .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A glyph and its figure. Every chip on the two widgets and the Live
+/// Activity is one; the font, the color and the spacing are its surface's.
+struct TrailWidgetChip: View {
+    let symbolName: String
+    let value: String
+    let spacing: Double
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            Image(systemName: symbolName)
+                .imageScale(.small)
+                .accessibilityHidden(true)
+            Text(value)
         }
     }
 }

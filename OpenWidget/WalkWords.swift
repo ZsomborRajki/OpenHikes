@@ -2,13 +2,14 @@
 //  WalkWords.swift
 //  OpenWidget
 //
-//  The sentences about a walk that both Home Screen widgets say: how much is
-//  left, when it arrives, and that it is over. Written once, so the Trail
-//  widget's bottom line and the Trail Stats widget's heading are one wording
-//  in every language, and one entry each in the catalog.
+//  The sentences about a walk that more than one surface says: how much is
+//  left, when it arrives, that it is over, and how much of the trail is done.
+//  Written once, so the two Home Screen widgets and the Live Activity are one
+//  wording in every language, and one entry each in the catalog.
 //
 
 import Foundation
+import OpenHikesShared
 
 nonisolated enum WalkWords {
     static var finished: String { String(localized: "Finished") }
@@ -21,6 +22,17 @@ nonisolated enum WalkWords {
     /// "arrive about 16:40".
     static func arrival(_ arrival: Date, locale: Locale) -> String {
         String(localized: "stats.arrival", defaultValue: "arrive about \(clockTime(arrival, locale: locale))")
+    }
+
+    /// "62 percent hiked" of a walk, or "62 percent complete" of a plain
+    /// follow, for VoiceOver, which reads a bare "62%" as it pleases. The
+    /// number is taken from the fraction, never by trimming the sign off the
+    /// drawn figure, which is the locale's own spelling: German puts a
+    /// no-break space before the sign, and Arabic writes its own digits.
+    static func percentage(_ fraction: Double, walking: Bool) -> String {
+        let value = String(WidgetFormat.wholePercent(fraction))
+        if walking { return String(localized: "\(value) percent hiked") }
+        return String(localized: "\(value) percent complete")
     }
 
     /// The time of day alone, for a place with room for no words.

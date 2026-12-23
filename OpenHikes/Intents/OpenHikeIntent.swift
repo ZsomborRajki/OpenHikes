@@ -38,7 +38,7 @@ import OpenHikesShared
 /// Not `nonisolated`, because `@Parameter` and `@Dependency` are property
 /// wrappers, so what they wrap are *mutable stored properties*, and
 /// `nonisolated` cannot be applied to one.
-struct OpenHikeIntent: AppIntent {
+struct OpenHikeIntent: AppIntent, HikeOpeningIntent {
     static let title: LocalizedStringResource = "Open Hike"
     // periphery:ignore - an optional `AppIntent` requirement, read through
     // the AppIntents metadata rather than by any call site.
@@ -53,14 +53,6 @@ struct OpenHikeIntent: AppIntent {
     @Parameter(title: "Hike") var hike: HikeEntity
 
     @Dependency var openRequests: HikeOpenRequests
-
-    /// Resolved the way ``HikeCoordinatingIntent`` resolves its coordinator,
-    /// and for the same reason: a suite has no registered dependency at all,
-    /// and asking for one that was never registered traps rather than
-    /// returning `nil`. See ``HikeIntentContext``.
-    @MainActor private var requests: HikeOpenRequests {
-        HikeIntentContext.openRequestsOverride ?? openRequests
-    }
 
     /// `async` with nothing awaited, which the linter is right to notice and
     /// which is load-bearing anyway: `AppIntent.perform()` is declared `async

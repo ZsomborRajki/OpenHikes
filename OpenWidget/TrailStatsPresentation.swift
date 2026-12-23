@@ -148,7 +148,7 @@ nonisolated extension TrailStatsPresentation {
             walk?.state == .paused ? String(localized: "Paused") : nil,
             headingText,
             detailText,
-            snapshot.progressFraction.map { Self.spokenPercentage($0, walking: walk != nil) },
+            snapshot.progressFraction.map { WalkWords.percentage($0, walking: walk != nil) },
         ].compactMap { $0.map { .words($0) } }
     }
 
@@ -205,14 +205,6 @@ nonisolated extension TrailStatsPresentation {
             symbolName: Symbol.heights,
             text: String(localized: "stats.heights", defaultValue: "Lowest \(low) · top \(high)")
         )
-    }
-
-    /// "62 percent hiked", as the Live Activity says it: the whole number in
-    /// words, because VoiceOver reads a bare "62%" as it pleases.
-    private static func spokenPercentage(_ fraction: Double, walking: Bool) -> String {
-        let value = String(WidgetFormat.wholePercent(fraction))
-        if walking { return String(localized: "\(value) percent hiked") }
-        return String(localized: "\(value) percent complete")
     }
 }
 

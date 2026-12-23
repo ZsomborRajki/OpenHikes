@@ -37,9 +37,6 @@ struct TrailStatsHeading: View {
     private enum Metrics {
         static let detailSpacing: Double = 1
         static let chipSpacing: Double = 10
-        /// Far enough ahead that no recording reaches it; see
-        /// `HikeActivityElapsed`, which ticks its clock the same way.
-        static let openEnded: TimeInterval = 60 * 60 * 24 * 7
         static let headingScale: Double = 0.6
     }
 
@@ -86,7 +83,7 @@ struct TrailStatsHeading: View {
     @ViewBuilder private var heading: some View {
         switch presentation.heading {
         case let .clock(start):
-            Text(timerInterval: start...start.addingTimeInterval(Metrics.openEnded), countsDown: false)
+            Text(countingUpFrom: start)
         case let .text(text):
             Text(text)
         }
@@ -98,12 +95,11 @@ struct TrailStatsHeading: View {
         } else if !presentation.chips.isEmpty {
             HStack(spacing: Metrics.chipSpacing) {
                 ForEach(presentation.chips) { chip in
-                    HStack(spacing: TrailStatsMetrics.glyphSpacing) {
-                        Image(systemName: chip.symbolName)
-                            .imageScale(.small)
-                            .accessibilityHidden(true)
-                        Text(chip.value)
-                    }
+                    TrailWidgetChip(
+                        symbolName: chip.symbolName,
+                        value: chip.value,
+                        spacing: TrailStatsMetrics.glyphSpacing
+                    )
                 }
             }
         }
@@ -261,15 +257,9 @@ struct TrailStatsProfileChart: View {
         Canvas { context, size in
             for run in profile.runs {
                 let points = Self.points(of: run, of: profile, in: size)
-                guard let first = points.first, let last = points.last else { continue }
-                var line = Path()
-                line.addLines(points)
-                var area = line
-                area.addLine(to: CGPoint(x: last.x, y: size.height))
-                area.addLine(to: CGPoint(x: first.x, y: size.height))
-                area.closeSubpath()
+                guard let outline = TrailProfileOutline(through: points, floor: size.height) else { continue }
                 context.fill(
-                    area,
+                    outline.ground,
                     with: .linearGradient(
                         Gradient(colors: [
                             tint.opacity(Metrics.fillTopOpacity),
@@ -279,11 +269,8 @@ struct TrailStatsProfileChart: View {
                         endPoint: CGPoint(x: 0, y: size.height)
                     )
                 )
-                // A piece too short for a second height is still drawn: the
-                // round cap makes a dot of its one point.
-                if points.count == 1 { line.addLine(to: first) }
                 context.stroke(
-                    line,
+                    outline.line,
                     with: .color(tint),
                     style: StrokeStyle(lineWidth: Metrics.lineWidth, lineCap: .round, lineJoin: .round)
                 )

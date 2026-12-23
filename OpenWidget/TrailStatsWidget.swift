@@ -96,7 +96,7 @@ struct TrailStatsMap {
         pauseIndices = snapshot.pauseIndices
         liveFix = snapshot.liveFix?.coordinate
         self.basemaps = basemaps
-        tint = Color(hex: snapshot.tintHex) ?? .green
+        tint = snapshot.tint
     }
 
     /// Never a rendered map, as on the Trail widget: a recording's trace

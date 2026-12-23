@@ -51,7 +51,7 @@ import OpenHikesShared
 
 /// Not `nonisolated`, for the reason ``OpenHikeIntent`` gives: `@Parameter`
 /// and `@Dependency` wrap mutable stored properties.
-struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoordinatingIntent {
+struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoordinatingIntent, HikeOpeningIntent {
     static let title: LocalizedStringResource = "Record Along a Trail"
     static let description = IntentDescription(
         "Starts recording a hike and follows one of your saved trails.",
@@ -68,11 +68,6 @@ struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoord
     @Dependency var appCoordinator: HikeIntentCoordinator
 
     @Dependency var openRequests: HikeOpenRequests
-
-    /// Resolved the way the coordinator is — see ``HikeIntentContext``.
-    @MainActor private var requests: HikeOpenRequests {
-        HikeIntentContext.openRequestsOverride ?? openRequests
-    }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         if await coordinator.authorization.needsForeground {

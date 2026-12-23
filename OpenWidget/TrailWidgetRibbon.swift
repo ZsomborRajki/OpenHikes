@@ -68,6 +68,26 @@ nonisolated struct TrailProfileFrame {
     }
 }
 
+/// The line along the top of one walked piece of a profile, to be stroked
+/// with a round cap, and the ground under it.
+nonisolated struct TrailProfileOutline {
+    private(set) var line = Path()
+    private(set) var ground: Path
+
+    /// - Parameter floor: where the ground ends, down from the chart's top.
+    init?(through points: [CGPoint], floor: Double) {
+        guard let first = points.first, let last = points.last else { return nil }
+        line.addLines(points)
+        ground = line
+        ground.addLine(to: CGPoint(x: last.x, y: floor))
+        ground.addLine(to: CGPoint(x: first.x, y: floor))
+        ground.closeSubpath()
+        // A piece too short for a second height is still drawn: the round
+        // cap makes a dot of its one point.
+        if points.count == 1 { line.addLine(to: first) }
+    }
+}
+
 struct TrailWidgetRibbon: View {
     let profile: TrailStatsProfile
     /// Where the hiker is and which side of them is behind, or `nil` with
@@ -249,19 +269,10 @@ struct TrailWidgetRibbon: View {
             if run.upperBound == profile.levels.count, let end = points.last {
                 points.append(CGPoint(x: size.width, y: end.y))
             }
-            guard let first = points.first, let last = points.last else { continue }
-            var line = Path()
-            line.addLines(points)
-            var ground = line
-            ground.addLine(to: CGPoint(x: last.x, y: size.height))
-            ground.addLine(to: CGPoint(x: first.x, y: size.height))
-            ground.closeSubpath()
-            context.fill(ground, with: shades.fill)
-            // A piece too short for a second height is still drawn: the
-            // round cap makes a dot of its one point.
-            if points.count == 1 { line.addLine(to: first) }
+            guard let outline = TrailProfileOutline(through: points, floor: size.height) else { continue }
+            context.fill(outline.ground, with: shades.fill)
             context.stroke(
-                line,
+                outline.line,
                 with: shades.edge,
                 style: StrokeStyle(lineWidth: Metrics.edgeWidth, lineCap: .round, lineJoin: .round)
             )

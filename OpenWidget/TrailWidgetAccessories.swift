@@ -110,7 +110,7 @@ struct AccessoryCircularContent: View {
             // a *linear* bar on iOS, which in a 40 pt circle is a hairline
             // across the middle of an otherwise empty slot.
             .gaugeStyle(.accessoryCircular)
-            .tint(Color(hex: trail.tintHex) ?? .green)
+            .tint(trail.tint)
         } else {
             ZStack {
                 AccessoryWidgetBackground()
@@ -146,7 +146,7 @@ struct AccessoryRectangularContent: View {
 
     private var tint: Color {
         guard case let .trail(trail) = subject else { return .green }
-        return Color(hex: trail.tintHex) ?? .green
+        return trail.tint
     }
 
     private enum Metrics {

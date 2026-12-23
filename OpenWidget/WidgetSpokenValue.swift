@@ -55,9 +55,6 @@ nonisolated struct WidgetSpokenValue: Equatable {
         let rest: String
     }
 
-    /// Far enough ahead that no recording reaches it, as for the clock that
-    /// is drawn.
-    private static let openEnded: TimeInterval = 60 * 60 * 24 * 7
     private static let separator = ", "
 
     /// The parts that say something, in the order they are said.
@@ -93,10 +90,6 @@ nonisolated struct WidgetSpokenValue: Equatable {
     /// What the element is given: the words, with the clock counting.
     var text: Text {
         guard let live else { return Text(verbatim: words) }
-        let clock = Text(
-            timerInterval: live.start...live.start.addingTimeInterval(Self.openEnded),
-            countsDown: false
-        )
-        return Text("\(live.lead)\(clock)\(live.rest)")
+        return Text("\(live.lead)\(Text(countingUpFrom: live.start))\(live.rest)")
     }
 }

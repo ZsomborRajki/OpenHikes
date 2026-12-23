@@ -131,9 +131,6 @@ struct TrailWidgetFooterLine: View {
         static let spacing: Double = 6
         static let glyphSpacing: Double = 3
         static let trailingOpacity: Double = 0.85
-        /// Far enough ahead that no recording reaches it, as on the Trail
-        /// Stats widget's heading.
-        static let openEnded: TimeInterval = 60 * 60 * 24 * 7
         static let flag = "flag.pattern.checkered"
         /// How far the lead may shrink where it stands alone and is still
         /// too long for the line.
@@ -183,7 +180,7 @@ struct TrailWidgetFooterLine: View {
     /// line and the chip keeps its own.
     private func clockLine(from start: Date) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.spacing) {
-            Text(timerInterval: start...start.addingTimeInterval(Metrics.openEnded), countsDown: false)
+            Text(countingUpFrom: start)
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .multilineTextAlignment(.leading)
@@ -230,16 +227,10 @@ struct TrailWidgetFooterLine: View {
         }
     }
 
-    /// A glyph and a figure, as the header's chips are drawn.
     private func chip(_ symbolName: String, _ value: String) -> some View {
-        HStack(spacing: Metrics.glyphSpacing) {
-            Image(systemName: symbolName)
-                .imageScale(.small)
-                .accessibilityHidden(true)
-            Text(value)
-        }
-        .font(.caption2.weight(.medium))
-        .foregroundStyle(trailingStyle)
-        .fixedSize()
+        TrailWidgetChip(symbolName: symbolName, value: value, spacing: Metrics.glyphSpacing)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(trailingStyle)
+            .fixedSize()
     }
 }
