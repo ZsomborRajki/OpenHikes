@@ -53,7 +53,7 @@ struct TileDurableCoverageTests {
         return stub
     }
 
-    // MARK: - Offline, which is what the download was for
+    // MARK: - Offline, which is what the coverage was saved for
 
     @Test("stale saved coverage is drawn offline, and survives being drawn")
     func staleCoverageIsServedOffline() async throws {

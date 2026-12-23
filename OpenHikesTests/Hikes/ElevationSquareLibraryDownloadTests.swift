@@ -7,7 +7,7 @@
 //  inside the download asks nothing of the network and is given its heights
 //  with no signal, and one that reaches past it asks only for the rest.
 //
-//  The downloads, the database and the directory are the case's own, for the
+//  The downloads, the server and the directory are the case's own, for the
 //  reason the repository's *Deliberate test seams* section gives.
 //
 

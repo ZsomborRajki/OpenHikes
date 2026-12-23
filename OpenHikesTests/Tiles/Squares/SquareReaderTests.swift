@@ -5,7 +5,7 @@
 //  What every set of squares is read by: which squares are asked for, what
 //  is kept, and that a square that failed is never read as an empty one.
 //
-//  The database, the downloads and the directory are the case's own, for the
+//  The server, the downloads and the directory are the case's own, for the
 //  reason the repository's *Deliberate test seams* section gives.
 //
 

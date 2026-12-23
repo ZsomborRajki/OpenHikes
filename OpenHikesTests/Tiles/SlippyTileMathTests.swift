@@ -2,11 +2,10 @@
 //  SlippyTileMathTests.swift
 //  OpenHikesTests
 //
-//  Tile indexing is the join between three things that must agree exactly:
-//  what the renderer asks the tile server for, what the bulk downloader
-//  saves, and what the auto-save corridor decides is "near the trail". A
-//  disagreement here doesn't crash — it just means the tiles a user saved for
-//  their hike aren't the ones the map asks for when they're out of signal.
+//  Tile indexing is the join between two things that must agree exactly:
+//  what the renderer asks the tile server for, and what the auto-save
+//  corridor decides is "near the trail". A disagreement here doesn't crash —
+//  it just means the tiles saved for a hike aren't the ones along its trail.
 //
 //  The projection itself is covered in OpenHikesShared's MercatorTests; what
 //  is checked here is this layer's own job: scaling to a zoom level, and the

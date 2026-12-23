@@ -2,16 +2,16 @@
 //  TrailCellGridTests.swift
 //  OpenHikesTests
 //
-//  Which square a route is filed under, what its record is called, and which
-//  squares a search reads.
+//  Which square a route is filed under, what it is called, and which squares a
+//  search reads.
 //
-//  Two of these are contracts with something outside the build. A record
-//  name is what the upload saved a square under and what every installed copy
-//  of the app asks for, so the names are spelled out here rather than
-//  computed. And the reach is a promise the tool keeps on the app's behalf: a
-//  route is filed once, under the middle of its box, so a search that looked
-//  less far than a route can reach would miss a trail that crosses the map —
-//  silently, in a list that looks complete.
+//  Two of these are contracts with something outside the build. A square's
+//  name is what the tool files it under and what every installed copy of the
+//  app asks for, so the names are spelled out here rather than computed. And
+//  the reach is a promise the tool keeps on the app's behalf: a route is filed
+//  once, under the middle of its box, so a search that looked less far than a
+//  route can reach would miss a trail that crosses the map — silently, in a
+//  list that looks complete.
 //
 //  The grid's arithmetic is its own, because the tool compiles the file and
 //  links none of the app's packages. `TrailCellGridTests+Bounds.swift` holds it

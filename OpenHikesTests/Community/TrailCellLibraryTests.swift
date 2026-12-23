@@ -14,7 +14,7 @@
 //  manifest that says which; and a square that could not be read beside ones
 //  that were.
 //
-//  The database is a stub and the directory is the case's own, for the reason
+//  The server is a stub and the directory is the case's own, for the reason
 //  the repository's *Deliberate test seams* section gives.
 //
 
@@ -326,7 +326,7 @@ struct TrailCellLibraryTests {
         database.hold(TrailCellFixture.found([Self.nearLoop]), as: Self.westSquare)
         let second = try await library.trails(in: [Self.valley])
 
-        // The eastern square has no record, so it was read, as an empty one.
+        // The eastern square has no tile, so it was read, as an empty one.
         #expect(first == .partial([]))
         #expect(Self.offered(second) == [11])
         #expect(database.requests.count == 2, "the bad bytes were not what the second search found on disk")

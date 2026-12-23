@@ -51,8 +51,8 @@ nonisolated enum HikeDeletion {
     /// - The tile plan is built *second*, from that manifest and from the
     ///   sidecar, which goes with the hike. The caller spends it last.
     /// - A plan that cannot be built frees nothing: a claim set short by one
-    ///   hike would cost that hike its downloaded map. The next launch trim
-    ///   reclaims what is then unclaimed.
+    ///   hike would cost that hike its saved map. The next launch trim reclaims
+    ///   what is then unclaimed.
     ///
     /// - Parameter workouts: Where a hike's workout is removed from. `nil`, on
     ///   a launch with no Health writer, deletes none.

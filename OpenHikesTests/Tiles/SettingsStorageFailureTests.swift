@@ -9,9 +9,9 @@
 //  every tile the claim set does not name, walking the durable directory as
 //  well as the browsing one, so a set built from a fetch that failed is not a
 //  cautious answer: it is the maximally destructive one. Every tile every hike
-//  downloaded for a valley with no signal becomes unclaimed at the same
-//  instant, under a footer promising that clearing the cache "costs you
-//  nothing offline".
+//  saved for a valley with no signal becomes unclaimed at the same instant,
+//  under a footer promising that clearing the cache "costs you nothing
+//  offline".
 //
 //  There is no way to make a `ModelContext` throw on demand — a fetch against
 //  a schema it does not know returns an empty result rather than an error —
@@ -49,7 +49,7 @@ struct SettingsStorageFailureTests {
     /// The tile a hike claims, and the one nothing does. Both are written into
     /// the durable directory — `OSMTilesSaved` — because that is where the
     /// stakes are: browsing residue is re-fetched for free, while a tile in
-    /// there was downloaded on purpose for a walk with no signal.
+    /// there was saved on purpose for a walk with no signal.
     private static let claimedKey = "osm/14/8723/5685@2.0"
     private static let strayKey = "osm/14/8724/5685@2.0"
 

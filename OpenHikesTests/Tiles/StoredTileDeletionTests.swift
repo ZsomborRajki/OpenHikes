@@ -4,8 +4,8 @@
 //
 //  The Delete button on a hike's "Offline tiles" row. The emptied manifests are
 //  saved before a file is erased: a claim with no file behind it looks
-//  satisfied, so nothing would download that map again, while a tile nothing
-//  claims is reclaimed by the next launch trim.
+//  satisfied, so no sweep would see the hole, while a tile nothing claims is
+//  reclaimed by the next launch trim.
 //
 
 import Foundation

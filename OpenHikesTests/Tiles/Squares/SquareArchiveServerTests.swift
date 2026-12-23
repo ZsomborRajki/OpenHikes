@@ -2,12 +2,12 @@
 //  SquareArchiveServerTests.swift
 //  OpenHikesTests
 //
-//  What a set of squares on the tile server answers a square with, read as
-//  the public database's answers for a square were: which archive it asks,
-//  what a tile, no tile, a retired archive and a failing server each mean,
-//  and that a region read through it is the graph Overpass gives. The cases
-//  here read the trail graph's archive; `SquareArchiveServerTests+Sets.swift`
-//  reads the other sets', and a call of many squares.
+//  What a set of squares on the tile server answers a square with: which
+//  archive it asks, what a tile, no tile, a retired archive and a failing
+//  server each mean, and that a region read through it is the graph Overpass
+//  gives. The cases here read the trail graph's archive;
+//  `SquareArchiveServerTests+Sets.swift` reads the other sets', and a call of
+//  many squares.
 //
 //  The server is a stub, for the reason the repository's *Deliberate test
 //  seams* section gives.

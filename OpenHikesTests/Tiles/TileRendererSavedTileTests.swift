@@ -32,7 +32,7 @@ import Testing
 struct TileRendererSavedTileTests {
     /// Which disk tier a test puts its tile in before asking for it.
     nonisolated enum Placement: Sendable {
-        /// Saved for offline use, by a download or by auto-save.
+        /// Saved for offline use, by auto-save.
         case saved
         /// Drawn before, and still in the browsing cache.
         case browsed
@@ -80,8 +80,7 @@ struct TileRendererSavedTileTests {
 
     /// Asks for one tile that is on no disk per slot the map can take, with
     /// every request held open, and returns the number of slots once each is
-    /// held by a request on the wire. With no download running, that is all
-    /// of them.
+    /// held by a request on the wire.
     func fillEverySlot(of gate: TileLoadGate, from renderer: CachingTileOverlayRenderer) async -> Int {
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
@@ -190,7 +189,7 @@ struct TileRendererSavedTileTests {
 
     /// Saved coverage past its age is drawn the same way, ahead of the
     /// refresh that may replace it, and the refresh still waits for a slot
-    /// like every request. A map downloaded more than a week before a hike is
+    /// like every request. A map saved more than a week before a hike is
     /// this case throughout, and it used to wait out a slot and then its own
     /// request before any of it appeared.
     @Test("saved coverage past its age is drawn while slow requests hold every slot, then refreshed")

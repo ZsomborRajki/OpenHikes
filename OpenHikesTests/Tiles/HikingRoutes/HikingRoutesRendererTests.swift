@@ -143,7 +143,7 @@ struct HikingRoutesRendererTests {
         let squares = HikingRouteSquares(server: database, directory: nil)
         let renderer = HikingRoutesRenderer(overlay: HikingRoutesOverlay(squares: squares))
         let scale = Self.zoomScale(14)
-        // The east tile reaches into the next square, which has no record.
+        // The east tile reaches into the next square, which the server lacks.
         await settleDelegateHop(until: "both tiles' squares are in memory") {
             renderer.canDraw(west, zoomScale: scale) && renderer.canDraw(east, zoomScale: scale)
         }

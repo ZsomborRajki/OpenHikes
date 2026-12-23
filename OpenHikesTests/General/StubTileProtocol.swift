@@ -8,9 +8,8 @@
 //  A `URLProtocol` rather than a closure swapped in for `URLSession.data`,
 //  because half of what's worth testing here is what URLSession itself
 //  produces: the User-Agent OSM's usage policy requires, the request that
-//  a cache hit is supposed to *not* make, and the single request the map and
-//  the bulk downloader share when they want the same tile at once. A stub
-//  further up would take all of that on trust.
+//  a cache hit is supposed to *not* make, and the single request two loads of
+//  one tile share. A stub further up would take all of that on trust.
 //
 
 import Foundation

@@ -72,7 +72,7 @@ private actor SquareRequestGate {
     }
 }
 
-/// A database holding one square, whose every request waits at the gate.
+/// A tile server holding one square, whose every request waits at the gate.
 nonisolated private final class GatedTrailCellDatabase: TrailCellFetching, Sendable {
     let gate = SquareRequestGate()
     private let name: String

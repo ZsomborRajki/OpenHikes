@@ -171,9 +171,7 @@ nonisolated struct TileBoundingBox: Sendable {
         return (top, bottom - top + 1)
     }
 
-    /// Whether tile `z/x/y` falls inside the box, or merely clips it. Answered
-    /// through the ``columns(at:)`` and ``rows(at:)`` the enumeration uses, so
-    /// the two cannot drift apart.
+    /// Whether tile `z/x/y` falls inside the box, or merely clips it.
     func contains(z: Int, x: Int, y: Int) -> Bool {
         let (firstRow, rowCount) = rows(at: z)
         guard y >= firstRow, y < firstRow + rowCount else { return false }
