@@ -896,43 +896,14 @@ struct ImportSelectionGate {
 
     enum Destination: Equatable {
         case root
-        case recording
-        /// The trail maker. Its own case rather than folded into ``root`` for
-        /// the reason ``communityHike(_:)`` has one: a hiker part way through
-        /// drawing a line must not have the map's selection — and the route
-        /// drawn on it — replaced by a GPX arriving from Files.
-        case trailDraft
-        /// The library's totals. Its own case so an import finishing while
-        /// they are open does not pull the screen out from under them.
-        case totals
-        /// *Offline Maps*, for the reason ``totals`` has a case.
-        case offlineCountries
+        /// A hike's screen, or one of the screens a push or two further in,
+        /// where an import arriving is still landing on the hike the hiker is
+        /// looking at.
         case hike(UUID)
-        /// A published hike's preview, keyed by its listing.
-        ///
-        /// Its own case rather than folded into ``root``, because an import
-        /// that finishes while one is open must not take the map: the hiker
-        /// is looking at somebody else's trail and deciding whether to keep
-        /// it, and a GPX arriving from Files is a different hike entirely.
-        /// Folding it into `.root` would make the gate say the screen never
-        /// changed.
-        case communityHike(String)
-        /// A submission being reviewed, keyed by its queue entry.
-        ///
-        /// Its own case for the reason above, sharpened: a reviewer is part
-        /// way through deciding whether a stranger's hike goes in front of
-        /// everybody, and an arriving GPX must not pull the screen out from
-        /// under that. Distinct from ``communityHike(_:)`` because the two
-        /// names come from different record types and mean different things,
-        /// even though no two of them would ever collide.
-        case pendingSubmission(String)
-        /// A Wikimedia Commons photograph's screen, keyed by its Commons page.
-        /// Its own case for the reason ``communityHike(_:)`` has one: the
-        /// hiker is deciding whether to plan a walk to it.
-        case commonsPhoto(URL)
-        /// A group of them as a grid, keyed by their pages: apart from the
-        /// photograph a tile opens over it, so that push is a move too.
-        case commonsPhotos([URL])
+        /// Any other screen, never folded into ``root``: a hiker drawing a
+        /// trail, looking at somebody else's hike or reviewing one must not
+        /// have the map taken by a GPX arriving from Files.
+        case screen(SheetRoute)
     }
 
     private(set) var revision: UInt64 = 0
@@ -946,6 +917,14 @@ struct ImportSelectionGate {
             selectedHikeID: selectedHikeID,
             destination: destination(for: path)
         )
+    }
+
+    func destination(for path: [SheetRoute]) -> Destination {
+        guard let route = path.last else { return .root }
+        // *Places Nearby* is the recording's screen one push further in, and
+        // an import landing under it must not take the map from the walk.
+        if case .placesNearby = route { return .screen(.recording) }
+        return route.hikeID.map(Destination.hike) ?? .screen(route)
     }
 
     mutating func invalidate() {

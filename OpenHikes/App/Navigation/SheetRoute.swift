@@ -96,24 +96,26 @@ enum SheetRoute: Hashable {
         return path
     }
 
-    /// Whether this route is showing the given hike, or something of it.
-    func shows(hikeID: UUID) -> Bool {
+    /// The hike whose screen this is, or whose screens it belongs under.
+    var hikeID: UUID? {
         switch self {
-        case let .hike(hike): hike.id == hikeID
-        case let .place(hike, _): hike.id == hikeID
-        case let .newPlace(hike, _): hike.id == hikeID
-        case let .placesAround(hike): hike.id == hikeID
-        case let .placesNearby(hike): hike.id == hikeID
-        case let .routeEdit(hike), let .routeStyle(hike): hike.id == hikeID
-        case let .walk(walk): walk.hikeID == hikeID
+        case let .hike(hike), let .newPlace(hike, _), let .place(hike, _), let .placesAround(hike),
+            let .placesNearby(hike), let .routeEdit(hike), let .routeStyle(hike):
+            hike.id
+        case let .walk(walk): walk.hikeID
         // None of them shows a `Hike`, so none is popped by one being
         // deleted. A community preview is about a hike that is not in the
         // library at all, which is exactly the state a deletion puts one back
         // into.
         case .commonsPhoto, .commonsPhotos, .communityHike, .pendingPhotos, .pendingSubmission, .recording,
             .offlineCountries, .totals, .trailDraft:
-            false
+            nil
         }
+    }
+
+    /// Whether this route is showing the given hike, or something of it.
+    func shows(hikeID: UUID) -> Bool {
+        self.hikeID == hikeID
     }
 
     /// Takes a deleted hike out of the sheet's selection and navigation stack,
@@ -180,154 +182,64 @@ enum SheetRoute: Hashable {
         }
     }
 
-    // Spelled out rather than synthesized, because the compiler cannot see
-    // `HikeWalk`'s `PersistentModel` conformance from here: `Hike` names
-    // `\HikeWalk.hike` in its relationship and `HikeWalk` names `Hike`, and
-    // the two macro expansions refer to each other. The identities compared
-    // are the ones the synthesis would have used.
     static func == (lhs: Self, rhs: Self) -> Bool {
-        if lhs.isAboutPlaces || rhs.isAboutPlaces { return placeRoutesEqual(lhs, rhs) }
-        if lhs.isAboutCommons || rhs.isAboutCommons { return commonsRoutesEqual(lhs, rhs) }
-        return switch (lhs, rhs) {
-        case let (.hike(left), .hike(right)): left == right
-        // Two screens about a hike and nothing else of it, in one case so
-        // this switch stays inside the complexity limit.
-        case let (.routeStyle(left), .routeStyle(right)), let (.routeEdit(left), .routeEdit(right)): left == right
-        // The three that carry nothing are equal to themselves and to nothing
-        // else, which is one rule rather than three.
-        case (.recording, .recording), (.trailDraft, .trailDraft), (.totals, .totals),
-            (.offlineCountries, .offlineCountries): true
-        case let (.walk(left), .walk(right)): left.persistentModelID == right.persistentModelID
-        case let (.communityHike(left), .communityHike(right)): left.id == right.id
-        case let (.pendingSubmission(left), .pendingSubmission(right)): left.id == right.id
-        case let (.pendingPhotos(left), .pendingPhotos(right)): left.id == right.id
-        default: false
-        }
-    }
-
-    /// Whether this is one of the two routes about Commons photographs.
-    private var isAboutCommons: Bool {
-        switch self {
-        case .commonsPhoto, .commonsPhotos: true
-        default: false
-        }
-    }
-
-    /// `==` for the two routes about Commons photographs — split from `==`
-    /// so that switch stays inside the complexity limit.
-    private static func commonsRoutesEqual(_ lhs: Self, _ rhs: Self) -> Bool {
-        switch (lhs, rhs) {
-        // By its Commons page, which is what names a photograph; the file it
-        // was downloaded into is a fact about one search.
-        case let (.commonsPhoto(left), .commonsPhoto(right)):
-            left.credit.license.sourceURL == right.credit.license.sourceURL
-        // A group by its photographs' pages, for the same reason.
-        case let (.commonsPhotos(left), .commonsPhotos(right)):
-            left.map(\.credit.license.sourceURL) == right.map(\.credit.license.sourceURL)
-        default: false
-        }
-    }
-
-    /// Whether this is one of the four routes about a hike's places.
-    private var isAboutPlaces: Bool {
-        switch self {
-        case .newPlace, .place, .placesAround, .placesNearby: true
-        default: false
-        }
-    }
-
-    /// `==` for the four routes about a hike's places — split from `==` so
-    /// that switch stays inside the complexity limit.
-    private static func placeRoutesEqual(_ lhs: Self, _ rhs: Self) -> Bool {
-        switch (lhs, rhs) {
-        case let (.place(left, leftPlace), .place(right, rightPlace)): left == right && leftPlace == rightPlace
-        case let (.newPlace(left, leftSpot), .newPlace(right, rightSpot)): left == right && leftSpot == rightSpot
-        case let (.placesAround(left), .placesAround(right)): left == right
-        case let (.placesNearby(left), .placesNearby(right)): left == right
-        default: false
-        }
+        lhs.identity == rhs.identity
     }
 
     func hash(into hasher: inout Hasher) {
-        switch self {
-        case let .hike(hike):
-            hasher.combine(0)
-            hasher.combine(hike)
-        // The four that carry nothing, which hash by their case alone.
-        case .offlineCountries, .recording, .totals, .trailDraft:
-            hashBare(into: &hasher)
-        case let .walk(walk):
-            hasher.combine(3)
-            hasher.combine(walk.persistentModelID)
-        case .commonsPhoto, .commonsPhotos, .communityHike, .pendingSubmission, .pendingPhotos:
-            hashCommunity(into: &hasher)
-        case let .routeStyle(hike):
-            hasher.combine(12)
-            hasher.combine(hike)
-        case let .routeEdit(hike):
-            hasher.combine(25)
-            hasher.combine(hike)
-        case let .place(hike, placeID):
-            hasher.combine(9)
-            hasher.combine(hike)
-            hasher.combine(placeID)
-        case let .newPlace(hike, spot):
-            hasher.combine(10)
-            hasher.combine(hike)
-            hasher.combine(spot)
-        case let .placesAround(hike):
-            hasher.combine(13)
-            hasher.combine(hike)
-        case let .placesNearby(hike):
-            hasher.combine(14)
-            hasher.combine(hike)
-        }
+        hasher.combine(identity)
+    }
+}
+
+private extension SheetRoute {
+    /// What makes two routes the same screen. A listing or a queue entry
+    /// counts by its record name and a photograph by its Commons page: the
+    /// rest of each is a copy that can change while the screen is up.
+    ///
+    /// A hike counts as the object it is, and a walk by its row, which two
+    /// contexts can each hold an object of. Neither counts by a column:
+    /// `NavigationStack` compares and hashes this while it pops a deleted
+    /// hike's screens, and one SwiftData decodes traps off a detached row.
+    enum Identity: Hashable {
+        case commonsPhoto(URL)
+        case commonsPhotos([URL])
+        case communityHike(String)
+        case hike(Hike)
+        case newPlace(Hike, HikePlaceSpot)
+        case offlineCountries
+        case pendingPhotos(String)
+        case pendingSubmission(String)
+        case place(Hike, UUID)
+        case placesAround(Hike)
+        case placesNearby(Hike)
+        case recording
+        case routeEdit(Hike)
+        case routeStyle(Hike)
+        case totals
+        case trailDraft
+        case walk(PersistentIdentifier)
     }
 
-    /// The routes that carry nothing — split from ``hash(into:)`` for the
-    /// reason ``hashCommunity(into:)`` is.
-    private func hashBare(into hasher: inout Hasher) {
+    // swiftlint:disable:next cyclomatic_complexity - one line a screen
+    var identity: Identity {
         switch self {
-        case .recording: hasher.combine(2)
-        case .trailDraft: hasher.combine(8)
-        case .totals: hasher.combine(11)
-        // 21 to 23 are numbers the linter would have named.
-        case .offlineCountries: hasher.combine(24)
-        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .newPlace, .pendingPhotos, .pendingSubmission,
-            .place, .placesAround, .placesNearby, .routeEdit, .routeStyle, .walk:
-            break
-        }
-    }
-
-    /// The routes about the shared list, which hash by record names or
-    /// Commons pages — split from ``hash(into:)`` so that switch stays inside
-    /// the complexity limit.
-    private func hashCommunity(into hasher: inout Hasher) {
-        switch self {
-        case let .communityHike(listing):
-            hasher.combine(4)
-            // The listing's record name alone, matching `==` above: the rest
-            // of a listing is a snapshot of a record a reviewer can edit, and
-            // two pushes of the same hike a minute apart are the same screen.
-            hasher.combine(listing.id)
-        case let .pendingSubmission(pending):
-            hasher.combine(5)
-            // The notice's record name, for the reason above: the fields
-            // beside it are a snapshot of a submission, and two pushes of the
-            // same queue entry are the same screen.
-            hasher.combine(pending.id)
-        case let .pendingPhotos(pending):
-            hasher.combine(7)
-            hasher.combine(pending.id)
-        case let .commonsPhoto(photo):
-            hasher.combine(15)
-            hasher.combine(photo.credit.license.sourceURL)
-        case let .commonsPhotos(photos):
-            hasher.combine(16)
-            for photo in photos { hasher.combine(photo.credit.license.sourceURL) }
-        case .hike, .newPlace, .offlineCountries, .place, .placesAround, .placesNearby, .recording, .routeEdit,
-            .routeStyle, .totals, .trailDraft, .walk:
-            break
+        case let .commonsPhoto(photo): .commonsPhoto(photo.credit.license.sourceURL)
+        case let .commonsPhotos(photos): .commonsPhotos(photos.map(\.credit.license.sourceURL))
+        case let .communityHike(listing): .communityHike(listing.id)
+        case let .hike(hike): .hike(hike)
+        case let .newPlace(hike, spot): .newPlace(hike, spot)
+        case .offlineCountries: .offlineCountries
+        case let .pendingPhotos(pending): .pendingPhotos(pending.id)
+        case let .pendingSubmission(pending): .pendingSubmission(pending.id)
+        case let .place(hike, placeID): .place(hike, placeID)
+        case let .placesAround(hike): .placesAround(hike)
+        case let .placesNearby(hike): .placesNearby(hike)
+        case .recording: .recording
+        case let .routeEdit(hike): .routeEdit(hike)
+        case let .routeStyle(hike): .routeStyle(hike)
+        case .totals: .totals
+        case .trailDraft: .trailDraft
+        case let .walk(walk): .walk(walk.persistentModelID)
         }
     }
 }
