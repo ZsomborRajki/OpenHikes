@@ -7,8 +7,8 @@
 //  A hike whose figure is missing sorts last rather than as zero: zero is a
 //  claim, a flat walk, and "not worked out yet" is not one.
 //
-//  Each hike is measured once, by ``key(for:verticalMeters:)``, before the
-//  sort. Reading a key can fault a relationship or decompose a name, and in the
+//  Each hike is measured once, by ``key(for:verticalMeters:locale:)``, before the
+//  sort. Reading a key can fault a relationship or fold a name, and in the
 //  comparator that would run *n log n* times on the main actor every time the
 //  list is drawn.
 //
@@ -49,7 +49,7 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
     public struct Key {
         /// Bigger is earlier. `nil` for a figure nothing has worked out.
         public let figure: Double?
-        /// Canonically decomposed.
+        /// Folded for case and width, and canonically decomposed.
         public let name: String
         /// What ties fall back to.
         public let date: Date
@@ -66,14 +66,24 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
     /// Hilliest's figure is handed in: whoever sorts a library reads its
     /// sidecars in one fetch, where asking every hike for its own costs a fetch
     /// for each that has none (``HikeLocalState/verticalMeters``).
-    public func key(for hike: Hike, verticalMeters: Double?) -> Key {
+    ///
+    /// `locale` is the one ``precedes(_:_:locale:)`` is given.
+    public func key(for hike: Hike, verticalMeters: Double?, locale: Locale) -> Key {
         switch self {
         case .newest:
             Key(figure: nil, name: "", date: hike.date)
         case .alphabetical:
-            // Decomposed, because Foundation puts two composed names such as
-            // "Gać" and "Gacówka" each after the other in Polish.
-            Key(figure: nil, name: hike.displayTitle.decomposedStringWithCanonicalMapping, date: hike.date)
+            // Without either step the comparison contradicts itself. Its own
+            // case option ties "Großer Arber" with "Grosser Arber" and puts
+            // "Großarl" between them, and in Polish it puts the composed "Gać"
+            // and "Gacówka" each after the other.
+            Key(
+                figure: nil,
+                name: hike.displayTitle
+                    .folding(options: [.caseInsensitive, .widthInsensitive], locale: locale)
+                    .decomposedStringWithCanonicalMapping,
+                date: hike.date
+            )
         case .longest:
             Key(figure: hike.distanceMeters, name: "", date: hike.date)
         case .mostWalked:
@@ -95,12 +105,7 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
             // Track 10. "Track 02" and "Track 2" compare equal, so ties go to
             // the date on `.orderedSame` and not on `!=`, or the order is no
             // longer a strict weak one.
-            switch first.name.compare(
-                second.name,
-                options: [.caseInsensitive, .widthInsensitive, .numeric],
-                range: nil,
-                locale: locale
-            ) {
+            switch first.name.compare(second.name, options: .numeric, range: nil, locale: locale) {
             case .orderedAscending: return true
             case .orderedDescending: return false
             case .orderedSame: return first.date > second.date
