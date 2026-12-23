@@ -11,42 +11,21 @@ import Foundation
 import OpenHikesShared
 
 /// How much of a route's clock the hiker spent moving, as opposed to standing
-/// at a viewpoint, eating lunch, or waiting out a shower.
+/// at a viewpoint or eating lunch.
 ///
-/// Derived from timestamps and coordinates alone, deliberately. The recording
-/// pipeline knows a great deal more than that — Core Motion's verdict that the
-/// hiker is still reaches `RecordingPointFlags.motionStationary`, and the live
-/// accumulator reads it — but a route does not keep that verdict, and the one
-/// it does keep, ``RouteCoordinate/motion``, is not read here. So a recorded
-/// hike is measured exactly as an imported GPX is, and the alternative — a
-/// moving average that exists for hikes this app recorded and is absent for
-/// the ones the hiker brought with them — would be a worse answer than one
-/// rule that works on both.
-///
-/// A window of ``MovementThresholds/stationaryInterval`` with less than
+/// Read from timestamps and coordinates alone, so that a recorded hike and an
+/// imported GPX are measured by one rule. A window of
+/// ``MovementThresholds/stationaryInterval`` with less than
 /// ``MovementThresholds/stationaryNetDisplacement`` of net displacement across
-/// it is somebody standing still rather than somebody walking. The app's
-/// `RecordingDistanceAccumulator` takes GPS wander back out of a live
-/// recording by the same two constants, shared rather than copied, so the two
-/// readings cannot drift. `RecordingFixPolicy` arrives at the same rate
-/// independently — five metres inside ten seconds is the smallest movement it
-/// will accept a fix for — which is some corroboration that half a metre per
-/// second is where this app already draws the line.
+/// it is somebody standing still.
 ///
-/// The bias is deliberate and runs one way: **time counts as moving until the
-/// window proves otherwise.** A window shorter than the interval has not seen
-/// enough to judge, and says so by saying nothing. That costs accuracy on a
-/// slow scramble, where a hiker genuinely under half a metre per second is
-/// booked as stopped; the alternative bias costs much more, because a rule
-/// that guesses "stopped" understates moving time and therefore *overstates*
-/// the moving average — and the whole reason for a second row is that it is
-/// the more flattering number. A flattering number that was guessed is worse
-/// than no second row at all. Presuming movement means the failure mode is to
-/// converge on the elapsed average, which is a number the app already stands
-/// behind.
+/// **Time counts as moving until a window shows otherwise**, and one shorter
+/// than the interval shows nothing. Guessing "stopped" would overstate the
+/// moving average, which is the flattering figure; this way the worst it does
+/// is come out at the elapsed average.
 nonisolated public struct MovingTimeAccumulator: Sendable {
     /// The slowest a hiker can be going and still be walking, in metres per
-    /// second, taken from the pair of constants above rather than declared.
+    /// second.
     public static let stillnessRate =
         MovementThresholds.stationaryNetDisplacement
             / MovementThresholds.stationaryInterval
@@ -57,40 +36,19 @@ nonisolated public struct MovingTimeAccumulator: Sendable {
     }
 
     /// The trailing window, trimmed so its first element is the newest sample
-    /// that is still a full interval behind the latest one. Bounded by the
-    /// window's length rather than the route's, so a 20,000-point import holds
-    /// thirty-odd samples here, not twenty thousand.
+    /// that is still a full interval behind the latest one.
     private var window: Deque<Sample> = []
     private var previous: Sample?
 
     public private(set) var seconds: TimeInterval = 0
 
-    /// A sample that does not advance the clock is dropped whole — it is not
-    /// measured, and it does not become the reference the next one measures
-    /// against.
-    ///
-    /// The second half is the one that matters. A GPX with a timestamp out of
-    /// order used to be rejected as an interval and accepted as a reference,
-    /// so the sample after it was measured from the wrong place: `0, 100, 50,
-    /// 200` booked 100 seconds and then another 150, which is 250 seconds of
-    /// walking inside a 200-second hike. Holding the reference where it was
-    /// makes that last interval the 100 seconds it really is, and keeps the
-    /// window in the order ``trim(newest:)`` assumes it is in.
+    /// A sample that does not advance the clock is dropped whole: not measured,
+    /// and not the reference the next one measures against. Measured from, a
+    /// stamp out of order would book the next stretch longer than it took.
     public mutating func record(_ point: RouteCoordinate) {
-        // A pause is not a stop this rule has to judge — the hiker declared
-        // it. Neither the span it opened nor the displacement across it says
-        // anything about walking, so the leg arriving here is dropped whole.
-        // Without this a hiker who paused at the trailhead, drove to the next
-        // one and resumed is credited with the whole drive as moving time,
-        // because the rule sees only a long span and a large displacement and
-        // calls that walking.
-        //
-        // Dropping the reference is the whole of it, and the point then falls
-        // through to be recorded like any other. It is where the walking
-        // starts again, so it has to become the baseline the next interval is
-        // measured from — returning here instead would drop that interval too,
-        // which is a second on a 1 Hz recording and minutes on a sparse
-        // imported GPX.
+        // The leg a pause opened is neither moving nor stopped
+        // (``RouteBoundary``). Only the reference is dropped: the point is
+        // still recorded, because the walk after the pause is measured from it.
         if point.isPauseBoundary {
             resetSegment()
         }
@@ -105,15 +63,8 @@ nonisolated public struct MovingTimeAccumulator: Sendable {
         seconds += elapsed
     }
 
-    /// Forgets what came before, keeping what has already been counted.
-    ///
-    /// Every measurement here is made *between* two samples, so a boundary the
-    /// clock must not cross is expressed by dropping the reference and the
-    /// window rather than by starting a new accumulator: the seconds already
-    /// booked belong to the same walk and are still owed to the hiker.
-    ///
-    /// It drops the past and nothing else. The point that crosses the boundary
-    /// is still recorded, and becomes the reference on the far side of it.
+    /// Forgets the samples before a boundary the clock must not cross, keeping
+    /// the seconds already counted.
     public mutating func resetSegment() {
         window.removeAll(keepingCapacity: true)
         previous = nil
@@ -130,9 +81,8 @@ nonisolated public struct MovingTimeAccumulator: Sendable {
     private func isMoving(at sample: Sample) -> Bool {
         guard let anchor = window.first else { return true }
         let span = sample.timestamp.timeIntervalSince(anchor.timestamp)
-        // Net displacement, not distance walked: a hiker who spends four
-        // minutes wandering ten metres around a bench has covered ground and
-        // gone nowhere, which is the case this exists to catch.
+        // Net displacement, not distance walked: a hiker who wanders round a
+        // bench for four minutes has covered ground and gone nowhere.
         guard span >= MovementThresholds.stationaryInterval else { return true }
         let net = RouteGeometry.distanceMeters(
             from: anchor.coordinate,
@@ -167,38 +117,30 @@ nonisolated public struct HikeRouteStatistics: Sendable {
     public let startDate: Date?
     public let endDate: Date?
     public let duration: TimeInterval?
-    /// The part of ``duration`` the hiker spent moving — see
-    /// ``MovingTimeAccumulator``. `nil` when the route carries no clock, and
-    /// also when the rule was able to judge every window in it and called them
-    /// all stops, which is what a stationary recording's own sparse fixes look
-    /// like.
+    /// The part of ``duration`` the hiker spent moving
+    /// (``MovingTimeAccumulator``). `nil` when the route carries no clock, or
+    /// when every window in it was a stop.
     public let movingDuration: TimeInterval?
     public let elevation: RouteElevationSummary
-    /// Distance over the whole clock, lunch and all. Kept exactly as it was:
-    /// it is what every hike this app has already saved reports, and quietly
-    /// redefining it would rewrite the history of walks nobody re-recorded.
-    ///
-    /// The distance is the part of the route the clock actually covers — all
-    /// of it for a route stamped throughout, less for a GPX whose stamps start
-    /// late or stop early. See ``TimedCoverage``.
+    /// Distance over the whole clock, stops included, and not to be redefined:
+    /// it is what every hike already saved reports. The distance is the part of
+    /// the route the clock covers, less than all of it for a GPX whose stamps
+    /// start late or stop early: see ``TimedCoverage``.
     public let averageMetersPerSecond: Double?
-    /// The same distance over ``movingDuration`` instead. Always at least
-    /// ``averageMetersPerSecond``, and equal to it for a walk with no stop
-    /// long enough to see.
+    /// The same distance over ``movingDuration`` instead, so never less than
+    /// ``averageMetersPerSecond``.
     public let movingAverageMetersPerSecond: Double?
-    /// The fastest the route was walked for a minute and a half, or `nil`
-    /// for a route with no stretch to measure it over. It is not held to
-    /// ``averageMetersPerSecond``, and can read under it: see
-    /// ``SustainedSpeedAccumulator``, which says why.
+    /// The fastest pace held for a minute and a half, or `nil` for a route with
+    /// no stretch to measure it over. It can read under
+    /// ``averageMetersPerSecond``: ``SustainedSpeedAccumulator`` says why.
     public let maxMetersPerSecond: Double?
-    /// The part of the route that was reasoned about rather than measured, or
-    /// `nil` when every segment came from a fix. See ``RouteProvenance``.
+    /// The part of the route that was inferred (``RouteProvenance``), or `nil`
+    /// when all of it was measured.
     public let inferredMeters: Double?
 
-    /// Takes the route one point at a time, so a caller that is already
-    /// walking it can produce these statistics from that same pass:
-    /// ``RouteProfile`` works out every leg's length for its own index, which
-    /// is the expensive part.
+    /// Takes the route one point at a time, so that ``RouteProfile``, which
+    /// works out every leg's length for its own index, can produce these
+    /// statistics in the same pass.
     public struct Builder {
         private let distanceMeters: Double
         private var pointCount = 0
@@ -214,7 +156,7 @@ nonisolated public struct HikeRouteStatistics: Sendable {
 
         /// - Parameter segmentMeters: the length of the leg arriving at
         ///   `point`, as ``RouteCoordinate/legMeters(from:)`` gives it, and 0
-        ///   for the first point, which arrives from nowhere.
+        ///   for the first point.
         public mutating func consume(_ point: RouteCoordinate, segmentMeters: Double) {
             pointCount += 1
             coverage.record(point.timestamp, legMeters: segmentMeters)
@@ -229,20 +171,14 @@ nonisolated public struct HikeRouteStatistics: Sendable {
                 from: coverage.firstTimestamp,
                 to: coverage.lastTimestamp
             )
-            // Moving time is a part of the elapsed clock, so it is reported
-            // only alongside one and never longer than one. The accumulator
-            // refuses to measure backwards, but a route whose last timestamp
-            // precedes its own high-water mark still ends earlier than it
-            // walked, and the row would otherwise claim more movement than the
-            // hike lasted.
+            // Never longer than the elapsed clock: a route whose last timestamp
+            // precedes its own high-water mark ends earlier than it walked.
             let movingSeconds = elapsedSeconds.flatMap { elapsed in
                 let moving = min(movingTime.seconds, elapsed)
                 return moving > 0 ? moving : nil
             }
-            // One distance through both clocks, the part of it they cover,
-            // rather than the metres the moving windows happened to contain: a
-            // hiker who found the two rows disagreeing about how far they went
-            // would be right to stop believing either.
+            // One distance through both clocks, or the two averages would
+            // disagree about how far the hiker went.
             let timedDistanceMeters = distanceMeters * coverage.fraction
             return HikeRouteStatistics(
                 pointCount: pointCount,
@@ -259,10 +195,9 @@ nonisolated public struct HikeRouteStatistics: Sendable {
         }
     }
 
-    /// ``duration`` without the walk: the first stamped point and the last
-    /// are found by a search in from each end, which for a recording stops at
-    /// once. What ``Hike/durationSeconds`` stores, so the stored figure and
-    /// the one a hike's detail screen works out follow one rule.
+    /// ``duration`` without walking the whole route, for
+    /// ``Hike/durationSeconds``: one rule for the stored figure and the one a
+    /// hike's screen works out.
     public static func duration(of route: [RouteCoordinate]) -> TimeInterval? {
         clock(
             from: route.first { $0.timestamp != nil }?.timestamp,
@@ -279,13 +214,7 @@ nonisolated public struct HikeRouteStatistics: Sendable {
 }
 
 nonisolated public extension HikeRouteStatistics {
-    /// Walks `route` on its own, computing the per-segment distances it needs.
-    ///
-    /// The hike detail path goes through ``Builder`` instead, driven by the
-    /// walk ``RouteProfile`` performs anyway; this is for callers with nothing
-    /// else to walk for. Its legs are measured by the same rule —
-    /// ``RouteCoordinate/legMeters(from:)``, which gives a paused leg no
-    /// length — so the two paths agree.
+    /// Walks `route` on its own, for a caller with nothing else to walk it for.
     init(distanceMeters: Double, route: [RouteCoordinate]) {
         var builder = Builder(distanceMeters: distanceMeters)
         var previous: RouteCoordinate?
