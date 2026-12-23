@@ -614,8 +614,8 @@ print_test_outcomes() {
                    }' \
             | sort
     )"
-    failed="$(sed -n 's/^failed /  /p' <<< "$outcomes")"
-    retried="$(sed -n 's/^retried /  /p' <<< "$outcomes")"
+    failed="$(printf '%s\n' "$outcomes" | sed -n 's/^failed /  /p')"
+    retried="$(printf '%s\n' "$outcomes" | sed -n 's/^retried /  /p')"
 
     [[ -z "$failed" ]] || printf '\nFailed:\n%s\n' "$failed"
     [[ -z "$retried" ]] || printf '\nPassed on a retry:\n%s\n' "$retried"
