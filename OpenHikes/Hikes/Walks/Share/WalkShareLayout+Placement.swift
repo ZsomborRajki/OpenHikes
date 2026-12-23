@@ -38,8 +38,6 @@ nonisolated struct WalkShareTarget: Equatable, Sendable {
     /// card's size, except 0 or 1 on an axis the box is held against a
     /// margin on.
     var stored: CGPoint
-
-    var isSnapped: Bool { !guides.isEmpty }
 }
 
 nonisolated extension WalkShareLayout {
@@ -274,7 +272,7 @@ nonisolated extension WalkShareLayout {
 }
 
 /// A ninth of the share card, as VoiceOver says where a box is.
-nonisolated enum WalkShareRegion: CaseIterable, Sendable {
+nonisolated enum WalkShareRegion: Sendable {
     case bottom, bottomLeft, bottomRight, center, left, right, top, topLeft, topRight
 
     /// Row by row, top first.

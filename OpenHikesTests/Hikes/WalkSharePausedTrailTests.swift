@@ -69,7 +69,11 @@ struct WalkSharePausedTrailTests {
 
     private static func shape(_ cut: Break, walked: Bool) async -> WalkShareRouteShape {
         let profile = RouteProfile(route: route(cut))
-        return await WalkShareFlow.shape(of: [0...profile.totalDistanceMeters], along: profile, walked: walked)
+        return await WalkShareFlow.drawing(
+            of: [0...profile.totalDistanceMeters],
+            along: profile,
+            walked: walked
+        ).shape
     }
 
     /// The route box drawn on nothing, at one pixel a point.

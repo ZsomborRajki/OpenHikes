@@ -89,8 +89,8 @@ nonisolated struct WalkShareRouteShape: Equatable, Sendable {
         }
 
         self.init(
-            trail: lines.map { Self.thinned($0.map(fit)) },
-            walked: walked.map { Self.thinned($0.map(fit)) }.filter { $0.count > 1 }
+            trail: lines.map { Self.thinned($0.map(fit), minimumStep: Self.minimumStep) },
+            walked: walked.map { Self.thinned($0.map(fit), minimumStep: Self.minimumStep) }.filter { $0.count > 1 }
         )
     }
 
@@ -99,10 +99,10 @@ nonisolated struct WalkShareRouteShape: Equatable, Sendable {
         self.walked = walked
     }
 
-    /// `points` without the ones closer than ``minimumStep`` to the last one
+    /// `points` without the ones closer than `minimumStep` to the last one
     /// kept, always keeping both ends so the line still starts and stops
     /// where the walk did.
-    static func thinned(_ points: [CGPoint]) -> [CGPoint] {
+    static func thinned(_ points: [CGPoint], minimumStep: CGFloat) -> [CGPoint] {
         guard points.count > 2, let last = points.last else { return points }
         var kept = [points[0]]
         kept.reserveCapacity(points.count)

@@ -46,14 +46,9 @@ extension WalkShareFlow {
         return walked + others
     }
 
-    /// The trail's outline with the walk's stretches over it, fitted once,
-    /// both cut at the trail's pauses.
-    static func shape(
-        of ranges: [ClosedRange<Double>],
-        along trail: RouteProfile?,
-        walked: Bool
-    ) async -> WalkShareRouteShape {
-        await drawing(of: ranges, along: trail, walked: walked).shape
+    /// The photographs a card of `walk` offers, as its hike has them now.
+    static func offered(for walk: HikeWalk) -> [HikePhoto] {
+        offered(walk.hike?.orderedPhotos ?? [], walkedFrom: walk.startedAt, to: walk.endedAt)
     }
 
     /// Everything a card draws of the trail: its outline, its heights and

@@ -48,10 +48,6 @@ nonisolated struct WalkShareMapRequest: Sendable {
 typealias WalkShareMapRendering = @Sendable (WalkShareMapRequest) async -> PhotoImage?
 
 nonisolated enum WalkShareMap {
-    /// The width a map is drawn at, in points: the width the card's boxes
-    /// were designed at (``WalkShareMetrics/referenceWidth``), so a label on
-    /// the map is the size beside them that it is in Maps.
-    static let pointWidth: CGFloat = 402
     /// The pixels per point a poster is drawn at, which makes it as wide as
     /// the exported picture or wider.
     static let posterScale: CGFloat = 3
@@ -85,8 +81,12 @@ nonisolated enum WalkShareMap {
         return { request in await snapshot(request) }
     }
 
+    /// The size a map is drawn at, in points: as wide as the card's boxes
+    /// were designed at, so a label on the map is the size beside them that
+    /// it is in Maps.
     static func pointSize(for format: WalkShareFormat) -> CGSize {
-        CGSize(width: pointWidth, height: (pointWidth / format.aspect).rounded())
+        let width = WalkShareMetrics.referenceWidth
+        return CGSize(width: width, height: (width / format.aspect).rounded())
     }
 
     /// Where on a card of `size` the trail is fitted.
@@ -146,7 +146,9 @@ nonisolated enum WalkShareMap {
         format.scale = image.scale
         format.opaque = true
         func placed(_ lines: [[CLLocationCoordinate2D]]) -> [[CGPoint]] {
-            lines.map { thinned($0.map { snapshot.point(for: $0) }) }.filter { $0.count > 1 }
+            lines
+                .map { WalkShareRouteShape.thinned($0.map { snapshot.point(for: $0) }, minimumStep: minimumStep) }
+                .filter { $0.count > 1 }
         }
         let trail = placed(request.track.lines)
         let walked = placed(request.track.walked)
@@ -157,7 +159,7 @@ nonisolated enum WalkShareMap {
                 walked: walked,
                 line: request.tint,
                 casing: .white,
-                unit: image.size.width / pointWidth,
+                unit: WalkShareMetrics.unit(for: image.size),
                 in: context.cgContext
             )
         }
@@ -187,8 +189,8 @@ nonisolated enum WalkShareMap {
         format.opaque = true
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let colors = [
-                shaded(request.tint, by: posterTopShade).cgColor,
-                shaded(request.tint, by: posterBottomShade).cgColor,
+                shaded(request.tint, by: WalkSharePlainLayer.topShade).cgColor,
+                shaded(request.tint, by: WalkSharePlainLayer.bottomShade).cgColor,
             ] as CFArray
             if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil) {
                 context.cgContext.drawLinearGradient(
@@ -203,14 +205,12 @@ nonisolated enum WalkShareMap {
                 walked: placed(request.shape.walked),
                 line: .white,
                 casing: UIColor.black.withAlphaComponent(posterCasingOpacity),
-                unit: size.width / pointWidth,
+                unit: WalkShareMetrics.unit(for: size),
                 in: context.cgContext
             )
         }
     }
 
-    private static let posterTopShade: CGFloat = 0.3
-    private static let posterBottomShade: CGFloat = 0.72
     private static let posterCasingOpacity: CGFloat = 0.25
 
     /// `color` mixed with black, `amount` of the way there.
@@ -271,21 +271,5 @@ nonisolated enum WalkShareMap {
             dot(at: finish, fill: casing.withAlphaComponent(1), ring: line)
         }
         dot(at: start, fill: line, ring: casing.withAlphaComponent(1))
-    }
-
-    /// `points` without the ones closer than ``minimumStep`` to the last one
-    /// kept, always keeping both ends.
-    private static func thinned(_ points: [CGPoint]) -> [CGPoint] {
-        guard points.count > 2, let last = points.last else { return points }
-        var kept = [points[0]]
-        kept.reserveCapacity(points.count)
-        for point in points.dropFirst().dropLast() {
-            guard let previous = kept.last else { continue }
-            if hypot(point.x - previous.x, point.y - previous.y) >= minimumStep {
-                kept.append(point)
-            }
-        }
-        kept.append(last)
-        return kept
     }
 }

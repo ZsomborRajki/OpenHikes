@@ -28,8 +28,6 @@ nonisolated struct WalkShareImage: Transferable, Sendable {
     /// (``WalkShareLayout/format``), so the picture comes out that shape too.
     let canvas: CGSize
 
-    /// The picture's width in pixels, whatever its shape.
-    static let pixelWidth = WalkShareFormat.pixelWidth
     static let quality: CGFloat = 0.9
 
     struct RenderFailed: Error {}
@@ -57,7 +55,7 @@ nonisolated struct WalkShareImage: Transferable, Sendable {
                 WalkSharePlacedBox(widget: widget, card: card, layout: layout, size: canvas)
             }
         })
-        renderer.scale = Self.pixelWidth / canvas.width
+        renderer.scale = WalkShareFormat.pixelWidth / canvas.width
         renderer.isOpaque = true
         return renderer.uiImage?.jpegData(compressionQuality: Self.quality)
     }

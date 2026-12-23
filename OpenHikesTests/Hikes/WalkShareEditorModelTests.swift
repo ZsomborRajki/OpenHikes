@@ -25,7 +25,7 @@ struct WalkShareEditorModelTests {
 
         model.place(.route, at: CGPoint(x: 100, y: 200))
 
-        #expect(model.layout.route.center == CGPoint(x: 0.25, y: 0.25))
+        #expect(model.layout[.route].center == CGPoint(x: 0.25, y: 0.25))
         #expect(WalkShareLayout.remembered(in: defaults) == model.layout)
     }
 
@@ -41,7 +41,7 @@ struct WalkShareEditorModelTests {
 
         model.place(.route, at: target)
 
-        #expect(model.layout.route.center == CGPoint(x: 0, y: 0.25))
+        #expect(model.layout[.route].center == CGPoint(x: 0, y: 0.25))
     }
 
     @Test("a pinch past the limits stops at them")
@@ -49,9 +49,9 @@ struct WalkShareEditorModelTests {
         let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.resize")
 
         model.resize(.stats, to: 50)
-        #expect(model.layout.stats.scale == WalkShareWidgetPlacement.scaleRange.upperBound)
+        #expect(model.layout[.stats].scale == WalkShareWidgetPlacement.scaleRange.upperBound)
         model.resize(.stats, to: 0)
-        #expect(model.layout.stats.scale == WalkShareWidgetPlacement.scaleRange.lowerBound)
+        #expect(model.layout[.stats].scale == WalkShareWidgetPlacement.scaleRange.lowerBound)
     }
 
     @Test("styles, line colour, figures, the date and the shape all reach the layout")
@@ -146,12 +146,12 @@ struct WalkShareEditorModelTests {
         model.pinchSelection(by: 1.5)
         #expect(model.remotePinch == 1.5)
         #expect(model.isArranging, "which puts the box's options away while it changes")
-        #expect(model.layout.route.scale == 1)
+        #expect(model.layout[.route].scale == 1)
 
         model.settlePinch()
-        #expect(model.layout.route.scale == 1.5)
+        #expect(model.layout[.route].scale == 1.5)
         #expect(model.remotePinch == nil && !model.isArranging)
-        #expect(model.layout.route.center == CGPoint(x: 1, y: 0), "still held in its corner")
+        #expect(model.layout[.route].center == CGPoint(x: 1, y: 0), "still held in its corner")
     }
 
     @Test("with nothing selected a pinch resizes nothing")

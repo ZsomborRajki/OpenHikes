@@ -108,13 +108,13 @@ struct WalkShareOpeningTests {
         #expect(model.photoFrame == moved, "the picture stays where it was moved")
 
         model.selection = .route
-        let before = model.layout.route.scale
+        let before = model.layout[.route].scale
         model.pinchSelection(by: 1.25)
         #expect(model.isArranging)
         model.endGestures()
 
         #expect(model.remotePinch == nil)
         #expect(!model.isArranging, "the selected box shows its options again")
-        #expect(model.layout.route.scale.isApproximatelyEqual(to: before * 1.25, absoluteTolerance: 1e-9))
+        #expect(model.layout[.route].scale.isApproximatelyEqual(to: before * 1.25, absoluteTolerance: 1e-9))
     }
 }

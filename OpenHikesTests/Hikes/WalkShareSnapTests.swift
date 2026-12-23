@@ -44,7 +44,7 @@ struct WalkShareSnapTests {
         #expect(near.guides == WalkShareGuides(vertical: 200, horizontal: nil))
         #expect(near.stored.x == 0.5)
         #expect(far.center == CGPoint(x: 230, y: 120))
-        #expect(!far.isSnapped)
+        #expect(far.guides.isEmpty)
     }
 
     @Test("close to the card's level middle snaps to that")
@@ -123,7 +123,7 @@ struct WalkShareSnapTests {
         )
 
         #expect(atRest.center == CGPoint(x: Self.margin + 50, y: 240))
-        #expect(!atRest.isSnapped)
+        #expect(atRest.guides.isEmpty)
         #expect(atRest.stored == stored, "at rest nothing is stored anew")
         #expect(dragged.center == CGPoint(x: Self.margin + 80, y: 240), "the finger's 30 points all move the box")
     }
@@ -141,9 +141,9 @@ struct WalkShareSnapTests {
         )
 
         #expect(atRest.center.x.isApproximatelyEqual(to: 205, absoluteTolerance: 1e-9))
-        #expect(!atRest.isSnapped)
+        #expect(atRest.guides.isEmpty)
         #expect(nudged.center.x == 200)
-        #expect(nudged.isSnapped)
+        #expect(!nudged.guides.isEmpty)
     }
 
     @Test("a box with no room to move lines up with nothing")

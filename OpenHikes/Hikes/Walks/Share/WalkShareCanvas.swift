@@ -180,8 +180,10 @@ struct WalkSharePhotoLayer: View {
 struct WalkSharePlainLayer: View {
     let tint: Color
 
-    private static let topShade = 0.3
-    private static let bottomShade = 0.72
+    /// How far towards black the colour is at each end, on a map's poster as
+    /// here: the poster takes this layer's place once it is drawn.
+    nonisolated static let topShade = 0.3
+    nonisolated static let bottomShade = 0.72
 
     var body: some View {
         LinearGradient(
