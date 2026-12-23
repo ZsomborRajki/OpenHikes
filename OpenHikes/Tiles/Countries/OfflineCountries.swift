@@ -195,7 +195,7 @@ final class OfflineCountries {
         for record in installed.values where downloads[record.country.id] == nil {
             guard !needsRepair(record.country.id), let listed = offeredBuild(of: record) else { continue }
             let gained = Self.gained(by: listed, since: record)
-            if !gained.isEmpty { begin(listed, bringing: gained) }
+            if !gained.isEmpty { begin(listed, bringing: gained, isAsked: false) }
         }
     }
 
@@ -262,14 +262,13 @@ final class OfflineCountries {
     }
 
     /// Starts a download of `files`, some or all of `country`'s. A refusal is
-    /// shown on its row. No transfer starts before the list of downloads under
-    /// way names it: a relaunch picks up only what that list names, and sweeps
-    /// the staged files of the rest.
+    /// shown on its row, or, where the hiker did not ask for it (`isAsked`),
+    /// changes nothing: the area is down, and its row goes on saying so.
     ///
     /// Of an area already down as that build, `files` holds every file
     /// ``gained(by:since:)`` names, whatever else it holds: the area's record
     /// takes the entry once they land, and would name a file never brought.
-    func begin(_ country: Country, bringing files: [OfflineCountryManifest.File]) {
+    func begin(_ country: Country, bringing files: [OfflineCountryManifest.File], isAsked: Bool = true) {
         guard let server, let downloader, holdings == .read, !recovering.contains(country.id),
               downloads[country.id].map(\.hasFailed) ?? true, !files.isEmpty
         else { return }
@@ -283,25 +282,11 @@ final class OfflineCountries {
         // and the next try asks only for the rest.
         let previous = downloads[country.id]
         if let previous { download.resume(from: previous) }
+        let refusal = enlist(download, under: decision)
+        guard isAsked || refusal == nil else { return }
         downloads[country.id] = download
-        if decision.reason == "low-power-mode" || decision.reason == "thermal" {
-            download.set(.failed(.conserving))
-            return
-        }
-        // Room for what has yet to come down, of this area and of the others.
-        let needed = download.remainingBytes + bytesOwed(besides: country.id) + Self.spareBytes
-        if let free = freeSpace(), free < needed {
-            download.set(.failed(.space))
-            return
-        }
-        // A failed write leaves the list naming whatever an earlier try has
-        // out, and Try Again writes it once there is room.
-        let isListed = writePending { pending in
-            pending.removeAll { $0.country.id == country.id }
-            pending.append(OfflineCountryStore.Pending(country: country, roles: files.map(\.role)))
-        }
-        guard isListed else {
-            download.set(.failed(.space))
+        if let refusal {
+            download.set(.failed(refusal))
             return
         }
         if let previous { abandon(previous, besides: download) }
@@ -320,6 +305,25 @@ final class OfflineCountries {
         if download.isStaged {
             Task { await finish(download) }
         }
+    }
+
+    /// Names `download` on the list of downloads under way, or answers why it
+    /// cannot start now. No transfer starts before the list names it: a relaunch
+    /// picks up only what that list names, and sweeps the staged files of the
+    /// rest.
+    private func enlist(_ download: OfflineCountryDownload, under decision: TileNetworkDecision) -> Failure? {
+        if decision.reason == "low-power-mode" || decision.reason == "thermal" { return .conserving }
+        let country = download.country
+        // Room for what has yet to come down, of this area and of the others.
+        let needed = download.remainingBytes + bytesOwed(besides: country.id) + Self.spareBytes
+        if let free = freeSpace(), free < needed { return .space }
+        // A failed write leaves the list naming whatever an earlier try has
+        // out, and Try Again writes it once there is room.
+        let isListed = writePending { pending in
+            pending.removeAll { $0.country.id == country.id }
+            pending.append(OfflineCountryStore.Pending(country: country, roles: download.files.map(\.role)))
+        }
+        return isListed ? nil : .space
     }
 
     /// What downloading `country` asks for: every file the switches say, or, of
@@ -745,7 +749,13 @@ extension OfflineCountries {
                     download.set(.failed(.connection))
                 }
             }
-            if download.isStaged { await finish(download) }
+            if download.isStaged {
+                await finish(download)
+            } else if download.hasFailed, isUnasked(entry) {
+                // Held for the launch, it would start nothing.
+                recovering.remove(country.id)
+                bringAgain(download)
+            }
         }
     }
 }
