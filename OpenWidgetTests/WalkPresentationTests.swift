@@ -34,7 +34,7 @@ struct WalkPresentationTests {
     private static func presentation(
         _ state: HikeActivityAttributes.ContentState
     ) -> HikeActivityPresentation {
-        attributes.presentation(for: state, locale: locale)
+        attributes.presentation(for: state, isStale: false, locale: locale)
     }
 
     /// A follow without a walk is exactly what it was before walks existed:

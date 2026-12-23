@@ -6,7 +6,8 @@
 //  followed trail. `HikeLiveActivityController` in the app decides when one
 //  starts, updates and ends.
 //
-//  Everything drawn comes from `context.state`. Nothing here reads the App
+//  Everything drawn comes from `context.state`, and from `context.isStale`,
+//  the system's word that no update has come in time. Nothing here reads the App
 //  Group or asks for a location, so the panel holds while the app is suspended.
 //
 //  Pause and Resume are intents, and Stop is a link that opens the app with
@@ -24,7 +25,8 @@ struct HikeLiveActivity: Widget {
         ActivityConfiguration(for: HikeActivityAttributes.self) { context in
             HikeActivityContentView(
                 attributes: context.attributes,
-                state: context.state
+                state: context.state,
+                isStale: context.isStale
             )
             .activityBackgroundTint(nil)
             .activitySystemActionForegroundColor(
@@ -45,6 +47,7 @@ struct HikeLiveActivity: Widget {
     ) -> DynamicIsland {
         let presentation = context.attributes.presentation(
             for: context.state,
+            isStale: context.isStale,
             metricLimit: HikeActivityLayout.expandedMetricLimit
         )
         let tint = context.attributes.tint

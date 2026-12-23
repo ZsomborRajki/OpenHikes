@@ -30,6 +30,10 @@ enum HikeActivityLayout {
     /// How far a figure may shrink before it truncates: "12.3 km" and "123 km"
     /// share one slot.
     static let figureScaleFloor: Double = 0.7
+    /// The same for a status in the title's place.
+    static let statusScaleFloor: Double = 0.5
+    /// The least of a title worth drawing beside a status, about eight letters.
+    static let leastTitleWidth: CGFloat = 60
 }
 
 /// The running clock, which the system ticks at no cost to the update budget.
@@ -47,18 +51,41 @@ struct HikeActivityElapsed: View {
     }
 }
 
+/// The glyph, the title and the status, on one line: the banner has no height
+/// left for a second, and a panel taller than the system allows is cut off.
 struct HikeActivityHeader: View {
     let presentation: HikeActivityPresentation
     let tint: Color
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        Group {
+            if presentation.statusOutranksTitle, let statusLabel = presentation.statusLabel {
+                ViewThatFits(in: .horizontal) {
+                    titled
+                    titled(idealWidth: HikeActivityLayout.leastTitleWidth)
+                    untitled(statusLabel)
+                    untitled(statusLabel).dynamicTypeSize(...tightTypeSize)
+                }
+            } else {
+                titled
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var titled: some View { titled(idealWidth: nil) }
+
+    /// - Parameter idealWidth: how little of the title is worth showing, or `nil`
+    ///   for all of it.
+    private func titled(idealWidth: CGFloat?) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: presentation.symbolName)
-                .font(.caption)
-                .foregroundStyle(tint)
+            glyph
             Text(presentation.title)
                 .font(.caption.weight(.semibold))
                 .lineLimit(1)
+                .frame(idealWidth: idealWidth, alignment: .leading)
             if let statusLabel = presentation.statusLabel {
                 Text(statusLabel)
                     .font(.caption2.weight(.semibold))
@@ -66,10 +93,36 @@ struct HikeActivityHeader: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
                     .background(.fill.tertiary, in: Capsule())
+                    // The title gives way, or the sentence breaks into lines.
+                    .fixedSize(horizontal: presentation.statusOutranksTitle, vertical: false)
             }
             Spacer(minLength: 0)
         }
-        .accessibilityHidden(true)
+    }
+
+    /// What the largest type gives way to where the whole sentence does not fit:
+    /// its end is the time, and cut off it says nothing.
+    private var tightTypeSize: DynamicTypeSize {
+        typeSize.isAccessibilitySize ? .xxxLarge : .large
+    }
+
+    private func untitled(_ statusLabel: String) -> some View {
+        HStack(spacing: 6) {
+            glyph
+            Text(statusLabel)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .minimumScaleFactor(HikeActivityLayout.statusScaleFloor)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var glyph: some View {
+        Image(systemName: presentation.symbolName)
+            .font(.caption)
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
     }
 }
 
@@ -206,11 +259,13 @@ struct HikeActivityControls: View {
 struct HikeActivityLockScreenView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
+    let isStale: Bool
 
     /// Resolved once in ``body``, because each read formats every figure again.
     private var resolved: HikeActivityPresentation {
         attributes.presentation(
             for: state,
+            isStale: isStale,
             metricLimit: HikeActivityLayout.lockScreenMetricLimit
         )
     }
@@ -266,14 +321,15 @@ struct HikeActivityLockScreenView: View {
 struct HikeActivityContentView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
+    let isStale: Bool
 
     @Environment(\.activityFamily) private var family
 
     var body: some View {
         if family == .small {
-            HikeActivitySmallView(attributes: attributes, state: state)
+            HikeActivitySmallView(attributes: attributes, state: state, isStale: isStale)
         } else {
-            HikeActivityLockScreenView(attributes: attributes, state: state)
+            HikeActivityLockScreenView(attributes: attributes, state: state, isStale: isStale)
                 .padding()
         }
     }
@@ -289,10 +345,12 @@ struct HikeActivityContentView: View {
 struct HikeActivitySmallView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
+    let isStale: Bool
 
     var body: some View {
         let presentation = attributes.presentation(
             for: state,
+            isStale: isStale,
             metricLimit: HikeActivityLayout.smallMetricLimit
         )
         VStack(alignment: .leading, spacing: 4) {

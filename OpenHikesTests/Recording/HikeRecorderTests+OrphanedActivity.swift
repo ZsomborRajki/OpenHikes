@@ -12,8 +12,8 @@
 //
 //  Before `endUnowned(_:)`, `endRecordingActivity(_:)` opened by asking the
 //  controller what *this process* was presenting, got `nil`, and returned. The
-//  panel then sat out its ten-minute stale window telling a hiker with no
-//  recording that their walk was live.
+//  panel then stayed up, past its stale date too, telling a hiker with no
+//  recording that they had one.
 //
 //  The recovery-then-discard path is here too, asserting the opposite: it
 //  republishes on the way through and so ends up owning the panel, which is
