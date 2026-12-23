@@ -13,6 +13,7 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import Testing
 
 @Suite("GPX import namespaces")
@@ -33,7 +34,7 @@ struct GPXImportNamespaceTests {
 
     /// The latitudes of `track`'s points, to the ten-thousandth of a degree.
     private func latitudes(_ track: GPXImport.Track) -> [Double] {
-        track.points.map { ($0.coordinate.latitude * 1e4).rounded() }
+        track.route.map { ($0.latitude * 1e4).rounded() }
     }
 
     @Test("a vendor extension's own trkpt is not a point of the track")
@@ -68,7 +69,7 @@ struct GPXImportNamespaceTests {
         """)
 
         #expect(latitudes(track) == [476_300, 476_310])
-        #expect(track.points.map(\.elevation) == [100, 110], "the vendor's height is not the point's")
+        #expect(track.route.map(\.elevation) == [100, 110], "the vendor's height is not the point's")
         #expect(track.name == "Ridge")
     }
 

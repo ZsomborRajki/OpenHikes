@@ -123,7 +123,7 @@ nonisolated extension SeededCommunityTransport {
 
     static func bundledRoute(_ name: String) -> [RouteCoordinate] {
         guard let url = Bundle.main.url(forResource: name, withExtension: "gpx"),
-              let track = try? GPXImport.load(from: url) else { return [] }
+              let track = try? GPXImport.loadAll(from: url).tracks.first else { return [] }
         return track.route
     }
 }

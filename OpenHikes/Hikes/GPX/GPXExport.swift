@@ -16,7 +16,7 @@ nonisolated enum GPXExport {
     /// What the serializer needs, copied off the main actor's `Hike` into a
     /// `Sendable` value, because the share sheet calls the exporter on whatever
     /// executor it likes.
-    struct Track: Sendable, Equatable {
+    struct Track: Sendable {
         var name: String
         var trackDescription: String?
         var author: String?
@@ -38,8 +38,8 @@ nonisolated enum GPXExport {
     ///
     /// **A Commons copy's credit is written in both**, because its waypoint is
     /// the one place in the file that speaks of the picture.
-    struct Photograph: Sendable, Equatable {
-        var coordinate: RouteCoordinate
+    struct Photograph: Sendable {
+        var coordinate: CLLocationCoordinate2D
         var capturedAt: Date
         /// Where the photograph is, relative to the `.gpx`, e.g.
         /// `Photos/photo-1.jpeg`. `nil` when the reader cannot reach it.
@@ -50,7 +50,7 @@ nonisolated enum GPXExport {
         var credit: CommonsPhotoCredit?
 
         init(
-            coordinate: RouteCoordinate,
+            coordinate: CLLocationCoordinate2D,
             capturedAt: Date,
             linkHref: String? = nil,
             credit: CommonsPhotoCredit? = nil
@@ -210,11 +210,6 @@ nonisolated private extension GPXExport {
             let latitude = photograph.coordinate.latitude.formatted(coordinateStyle)
             let longitude = formattedLongitude(photograph.coordinate.longitude)
             xml += "  <wpt lat=\"\(latitude)\" lon=\"\(longitude)\">\n"
-            // `inf` and `nan` are not `xsd:decimal`: see
-            // ``appendPoint(_:to:)``.
-            if let elevation = photograph.coordinate.elevation, elevation.isFinite {
-                xml += "    <ele>\(elevation.formatted(elevationStyle))</ele>\n"
-            }
             xml += "    <time>\(timeStyle.format(photograph.capturedAt))</time>\n"
             xml += "    <name>\(escaped(photographName))</name>\n"
             if let credit = photograph.credit {
@@ -454,17 +449,12 @@ nonisolated extension GPXExport {
 
 nonisolated extension GPXExport {
     /// Where a share writes the file it hands over: a directory of the app's
-    /// own, so that ``purgeStagedExports(in:before:)`` sweeps nothing else out
+    /// own, so that ``StagedFiles/purge(in:before:)`` sweeps nothing else out
     /// of `tmp`.
     static var stagingDirectory: URL {
         FileManager.default.temporaryDirectory
             .appending(path: "GPXExports", directoryHint: .isDirectory)
     }
-
-    /// How long a staged file is left alone before a later share removes it.
-    /// The share sheet copies it within seconds, so this is slack for a slow
-    /// destination.
-    private static let stagedExportLifetime: TimeInterval = 3600
 
     /// Writes the document to a file and returns its URL.
     ///
@@ -475,12 +465,12 @@ nonisolated extension GPXExport {
     /// whatever an earlier export left.
     ///
     /// Not cancellable: the markup and the write check nothing, so a dismissed
-    /// share leaves a staged file for ``purgeStagedExports(in:before:)``.
+    /// share leaves a staged file for ``StagedFiles/purge(in:before:)``.
     @concurrent
     static func writeTemporaryFile(for track: Track) async throws -> URL {
         assertOffMainThread("GPX serialization must stay off the main thread")
         let directory = stagingDirectory
-        purgeStagedExports(in: directory, before: .now - stagedExportLifetime)
+        StagedFiles.purge(in: directory, before: .now - StagedFiles.shareLifetime)
         let staged = directory.appending(
             path: UUID().uuidString,
             directoryHint: .isDirectory
@@ -495,11 +485,6 @@ nonisolated extension GPXExport {
         )
         try data(for: track).write(to: url, options: .atomic)
         return url
-    }
-
-    /// Removes exports staged before `cutoff`.
-    static func purgeStagedExports(in directory: URL, before cutoff: Date) {
-        StagedFiles.purge(in: directory, before: cutoff)
     }
 }
 
@@ -561,10 +546,7 @@ extension GPXExport.Track {
             photographs: hike.photos.compactMap { photo in
                 guard let coordinate = photo.coordinate else { return nil }
                 return GPXExport.Photograph(
-                    coordinate: RouteCoordinate(
-                        latitude: coordinate.latitude,
-                        longitude: coordinate.longitude
-                    ),
+                    coordinate: coordinate,
                     capturedAt: photo.capturedAt,
                     credit: CommonsPhotoCredit(photo)
                 )

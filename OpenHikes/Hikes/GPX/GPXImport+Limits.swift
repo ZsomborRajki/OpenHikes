@@ -45,11 +45,6 @@ nonisolated extension GPXImport {
     /// Why a file couldn't be turned into a hike. `CaseIterable` so that a
     /// suite can insist every case carries copy.
     enum ImportFailure: LocalizedError, CaseIterable, Equatable, Sendable {
-        /// More than one track with usable points, and none of them chosen: the
-        /// hiker cancelled ``GPXTrackChoice``, or the caller was
-        /// ``load(from:limits:)``, which answers for exactly one. Tracks are
-        /// never joined, which would invent a leg nobody travelled.
-        case multipleTracks
         /// Parsed, but nothing in it carried a coordinate this app can project.
         /// Well-formed XML that is not GPX, such as an HTML page, arrives here
         /// too, and the copy allows for it.
@@ -57,14 +52,13 @@ nonisolated extension GPXImport {
         /// Past one of ``Limits``.
         case tooLarge
         /// One usable point, which has no length and nothing to draw. The
-        /// import's policy: ``load(from:limits:)`` still returns such a track.
+        /// import's policy: ``loadAll(from:limits:)`` still returns such a track.
         case tooShort
         /// Not there, or not well-formed XML.
         case unreadable
 
         var errorDescription: String? {
             switch self {
-            case .multipleTracks: String(localized: "This GPX file holds more than one track.")
             case .noUsablePoints: String(localized: "No track points were found in this file.")
             case .tooLarge: String(localized: "This GPX file is too large to import.")
             case .tooShort: String(localized: "This GPX file has only one track point.")
@@ -74,12 +68,6 @@ nonisolated extension GPXImport {
 
         var recoverySuggestion: String? {
             switch self {
-            // Read only where a caller cannot ask,
-            // ``HikeImport/hike(from:into:save:)``: cancelling the choice
-            // raises no alert.
-            case .multipleTracks: String(
-                localized: "Each track imports as a hike of its own. Choose at least one to import the file."
-            )
             case .noUsablePoints: String(
                 localized: "It may not be a GPX file, or its points are missing coordinates or out of range."
             )

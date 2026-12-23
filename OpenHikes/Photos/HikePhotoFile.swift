@@ -96,7 +96,7 @@ nonisolated extension HikePhotoFile {
         named name: String
     ) async throws -> URL {
         let directory = GPXExport.stagingDirectory
-        GPXExport.purgeStagedExports(in: directory, before: .now - stagedCopyLifetime)
+        StagedFiles.purge(in: directory, before: .now - StagedFiles.shareLifetime)
         return try stageCredited(
             source,
             with: credit,
@@ -126,7 +126,4 @@ nonisolated extension HikePhotoFile {
         try credited.write(to: destination, options: .atomic)
         return destination
     }
-
-    /// The hour ``GPXExport`` gives a staged export, for the same slack.
-    private static let stagedCopyLifetime: TimeInterval = 3600
 }

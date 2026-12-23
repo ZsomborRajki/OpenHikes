@@ -61,6 +61,8 @@ nonisolated enum HikeImportFailure: LocalizedError, Equatable, Sendable {
 
 /// What one import did.
 enum HikeImportOutcome {
+    /// The hiker was asked which tracks and chose none. Nothing to report.
+    case canceled
     /// The hike, and how many places on it the import left out with nothing
     /// having said so first: see
     /// ``HikeImport/Imported/unannouncedPlacesPastLimit``.
@@ -81,13 +83,13 @@ enum HikeImportOutcome {
     /// Whether the app's own copy of the imported file can go.
     ///
     /// A file that could not become a hike will not on the next launch either,
-    /// so its copy goes. After a refused save it stays: the file parsed, and
-    /// this is the only source OpenHikes controls. A hike kept without every
-    /// place lets its copy go too, because the cap would cut the same places
-    /// again.
+    /// so its copy goes, as does that of a file the hiker wanted nothing of.
+    /// After a refused save it stays: the file parsed, and this is the only
+    /// source OpenHikes controls. A hike kept without every place lets its copy
+    /// go too, because the cap would cut the same places again.
     var discardsSourceCopy: Bool {
         switch self {
-        case .imported, .refused(.file), .refused(.several): true
+        case .canceled, .imported, .refused(.file), .refused(.several): true
         case .refused(.notSaved): false
         }
     }
@@ -99,29 +101,18 @@ enum HikeImport {
         category: "HikeImport"
     )
 
-    /// Parses the file at `url` and returns the hike it is now kept as.
-    ///
-    /// - Parameter save: The seam the commit goes through, so that a suite can
-    ///   refuse it. It is handed the background context the write goes through,
-    ///   not the screen's.
-    static func hike(
-        from url: URL,
-        into modelContext: ModelContext,
-        save: @Sendable (ModelContext) throws -> Void = { try $0.save() }
-    ) async throws(HikeImportFailure) -> Hike {
-        // No way to ask which tracks, so a multi-track file is refused.
-        let kept = try await hikes(from: url, into: modelContext, choosing: { _, _ in [] }, save: save)
-        guard let hike = kept.hikes.first else { throw .file(.multipleTracks) }
-        return hike
-    }
-
     /// Parses the file at `url` and returns the hikes it is now kept as: one
-    /// for an ordinary file, one per chosen track for a file of several.
+    /// for an ordinary file, one per chosen track for a file of several, and
+    /// none when none was chosen.
     ///
-    /// - Parameter choosing: asked only when the file holds more than one
-    ///   track, with the tracks and how many of the file's waypoints lie on
-    ///   none of them. Answers the indices to import, empty for none. See
-    ///   ``GPXTrackChoice``.
+    /// - Parameters:
+    ///   - choosing: asked only when the file holds more than one track, with
+    ///     the tracks and how many of the file's waypoints lie on none of
+    ///     them. Answers the indices to import, empty for none. See
+    ///     ``GPXTrackChoice``.
+    ///   - save: the seam the commit goes through, so that a suite can refuse
+    ///     it. It is handed the background context the write goes through, not
+    ///     the screen's.
     ///
     /// The chosen tracks are committed together or none of them are: a refused
     /// save that kept three days of a five-day trip would leave the hiker to
@@ -145,7 +136,7 @@ enum HikeImport {
             chosen = [(1, only)]
         } else {
             let picks = await choosing(contents.tracks, contents.unplacedWaypoints)
-            guard !picks.isEmpty else { throw .file(.multipleTracks) }
+            guard !picks.isEmpty else { return Imported(hikes: [], unannouncedPlacesPastLimit: 0) }
             chosen = Set(picks).sorted()
                 .filter { contents.tracks.indices.contains($0) }
                 .map { ($0 + 1, contents.tracks[$0]) }
@@ -175,7 +166,7 @@ enum HikeImport {
     }
 
     struct Imported {
-        /// In the file's order.
+        /// In the file's order. Empty only when the hiker chose no track.
         let hikes: [Hike]
         /// How many places were left out past ``GPXImport/maximumPlaces`` with
         /// nothing having said so: a file of one track, which asks nothing.
@@ -285,7 +276,7 @@ enum HikeImport {
         // Refusing a one-point track is the import's policy. The parse already
         // leaves one out beside a track with a line, so what is left here is a
         // file whose every track is a single point.
-        contents.tracks.removeAll { $0.points.count < 2 }
+        contents.tracks.removeAll { $0.route.count < 2 }
         guard !contents.tracks.isEmpty else { throw .file(.tooShort) }
         return contents
     }

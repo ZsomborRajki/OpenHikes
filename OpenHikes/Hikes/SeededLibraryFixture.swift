@@ -37,7 +37,7 @@ nonisolated enum SeededLibraryFixture {
     static func seed(count: Int, in context: ModelContext) {
         guard count > 0,
               let url = Bundle.main.url(forResource: sharedRoute, withExtension: "gpx"),
-              let track = try? GPXImport.load(from: url) else { return }
+              let track = try? GPXImport.loadAll(from: url).tracks.first else { return }
         for index in 0..<count {
             let hike = Hike(
                 title: "Seeded Trail \(index + 1)",
@@ -65,7 +65,7 @@ nonisolated enum SeededLibraryFixture {
     static func seedNearbyTrails(in context: ModelContext) {
         for (index, trail) in nearbyTrails.enumerated() {
             guard let url = Bundle.main.url(forResource: trail.fixture, withExtension: "gpx"),
-                  let track = try? GPXImport.load(from: url) else { continue }
+                  let track = try? GPXImport.loadAll(from: url).tracks.first else { continue }
             context.insert(Hike(
                 title: trail.title,
                 distanceMeters: track.distanceMeters,

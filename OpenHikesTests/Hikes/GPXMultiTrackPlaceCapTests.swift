@@ -178,7 +178,7 @@ struct GPXMultiTrackPlaceCapTests {
             author: nil,
             keywords: nil,
             startTime: nil,
-            segments: [],
+            route: [],
             places: offsets.map { (offset: $0, element: TrailPlace(latitude: 47, longitude: 12)) }
         )
     }

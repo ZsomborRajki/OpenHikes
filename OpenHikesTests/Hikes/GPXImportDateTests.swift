@@ -89,11 +89,11 @@ struct GPXImportDateTests {
                 == (try strategy.parse("2026-06-01T08:05:00.125Z"))
         )
         #expect(
-            track.points[0].time
+            track.route[0].timestamp
                 == (try strategy.parse("2026-06-01T08:05:00.125Z"))
         )
         #expect(
-            track.points[1].time
+            track.route[1].timestamp
                 == (try strategy.parse("2026-06-01T08:06:00.875Z"))
         )
     }
@@ -106,9 +106,9 @@ struct GPXImportDateTests {
         let track = try GPXImport.load(from: try write(Self.designatorlessTrack))
 
         #expect(track.startTime == (try Self.localInstant(hour: 10, minute: 0)))
-        #expect(track.points[0].time == (try Self.localInstant(hour: 10, minute: 0)))
+        #expect(track.route[0].timestamp == (try Self.localInstant(hour: 10, minute: 0)))
         #expect(
-            track.points[1].time
+            track.route[1].timestamp
                 == (try Self.localInstant(hour: 10, minute: 30))
                     .addingTimeInterval(0.5)
         )
@@ -136,9 +136,9 @@ struct GPXImportDateTests {
         let track = try GPXImport.load(from: try write(xml))
         let strategy = Date.ISO8601FormatStyle()
 
-        #expect(track.points.count == 4)
-        #expect(track.points[0].time == nil)
-        #expect(track.points[3].time == nil)
+        #expect(track.route.count == 4)
+        #expect(track.route[0].timestamp == nil)
+        #expect(track.route[3].timestamp == nil)
         #expect(track.startTime == (try strategy.parse("2026-06-01T08:06:00Z")))
         let stats = HikeRouteStatistics(distanceMeters: track.distanceMeters, route: track.route)
         #expect(stats.startDate == track.startTime)
@@ -221,7 +221,7 @@ struct GPXImportDateTests {
         let track = try GPXImport.load(from: try write(xml))
         let strategy = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
-        #expect(track.points.allSatisfy { $0.time == nil })
+        #expect(track.route.allSatisfy { $0.timestamp == nil })
         #expect(track.startTime == (try strategy.parse("2026-06-01T08:00:00.250Z")))
     }
 
@@ -262,8 +262,8 @@ struct GPXImportDateTests {
         let track = try GPXImport.load(from: try write(xml))
         let utc = try Date.ISO8601FormatStyle().parse("2020-01-01T10:00:00Z")
 
-        #expect(track.points[0].time == utc)
-        #expect(track.points[1].time == utc)
+        #expect(track.route[0].timestamp == utc)
+        #expect(track.route[1].timestamp == utc)
     }
 
     /// Leniency has an edge. A `<time>` that isn't a full date and time is
@@ -284,7 +284,7 @@ struct GPXImportDateTests {
         """
         let track = try GPXImport.load(from: try write(xml))
 
-        #expect(track.points[0].time == nil)
+        #expect(track.route[0].timestamp == nil)
         #expect(track.startTime == nil)
     }
 
@@ -313,7 +313,7 @@ struct GPXImportDateTests {
         #expect(
             tracks.allSatisfy { track in
                 track.startTime != nil
-                    && track.points.allSatisfy { $0.time != nil }
+                    && track.route.allSatisfy { $0.timestamp != nil }
             }
         )
     }

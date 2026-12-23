@@ -83,6 +83,11 @@ struct HikeImportTests {
         return directory
     }
 
+    /// The hike a file of one track is kept as.
+    private func imported(_ url: URL, into context: ModelContext) async throws -> Hike {
+        try #require(await HikeImport.hikes(from: url, into: context) { _, _ in [] }.hikes.first)
+    }
+
     /// Runs one import the way `OpenHikesView` does — as an outcome rather
     /// than as a throw — so the rule that decides the copy's fate can be asked
     /// of the result.
@@ -92,9 +97,8 @@ struct HikeImportTests {
         save: @Sendable (ModelContext) throws -> Void = { try $0.save() }
     ) async -> HikeImportOutcome {
         do throws(HikeImportFailure) {
-            return .imported(
-                try await HikeImport.hike(from: url, into: context, save: save)
-            )
+            let kept = try await HikeImport.hikes(from: url, into: context, choosing: { _, _ in [] }, save: save)
+            return kept.hikes.first.map { .imported($0) } ?? .canceled
         } catch {
             return .refused(error)
         }
@@ -133,7 +137,7 @@ struct HikeImportTests {
             let context = try openStore(in: sandbox)
             // Deliberately nothing else: a `save()` from the suite here would
             // be the test passing on the import's behalf.
-            id = try await HikeImport.hike(from: file, into: context).id
+            id = try await imported(file, into: context).id
         }
 
         let reopened = try openStore(in: sandbox).fetch(
@@ -155,7 +159,7 @@ struct HikeImportTests {
         let id: UUID
         do {
             let context = try openStore(in: sandbox)
-            id = try await HikeImport.hike(from: file, into: context).id
+            id = try await imported(file, into: context).id
         }
 
         let reopened = try openStore(in: sandbox).fetch(
@@ -197,7 +201,7 @@ struct HikeImportTests {
         let id: UUID
         do {
             let context = try openStore(in: sandbox)
-            id = try await HikeImport.hike(from: file, into: context).id
+            id = try await imported(file, into: context).id
         }
 
         let reopened = try openStore(in: sandbox).fetch(
@@ -222,7 +226,7 @@ struct HikeImportTests {
         let file = try writeGPX(Self.photographedGPX, in: sandbox)
         let context = try openStore(in: sandbox)
 
-        let hike = try await HikeImport.hike(from: file, into: context)
+        let hike = try await imported(file, into: context)
 
         let photo = try #require(hike.photos.first)
         let store = HikePhotoStore(storageRoot: sandbox)
@@ -238,7 +242,7 @@ struct HikeImportTests {
         let file = try writeGPX(Self.ridgeGPX, in: sandbox)
         let context = try openStore(in: sandbox)
 
-        let hike = try await HikeImport.hike(from: file, into: context)
+        let hike = try await imported(file, into: context)
 
         #expect(hike.photos.isEmpty)
     }
@@ -256,9 +260,12 @@ struct HikeImportTests {
         // closure's result back as `sending`, and a `Hike` is main-actor
         // isolated.
         await #expect(throws: HikeImportFailure.notSaved) {
-            _ = try await HikeImport.hike(from: file, into: context) { _ in
-                throw CocoaError(.fileWriteUnknown)
-            }
+            _ = try await HikeImport.hikes(
+                from: file,
+                into: context,
+                choosing: { _, _ in [] },
+                save: { _ in throw CocoaError(.fileWriteUnknown) }
+            )
         }
     }
 

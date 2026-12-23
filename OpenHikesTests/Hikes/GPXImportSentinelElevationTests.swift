@@ -56,8 +56,7 @@ struct GPXImportSentinelElevationTests {
         let track = try GPXImport.load(from: try gpxFile(heights: heights, pointElement: pointElement))
         let stats = statistics(of: track)
 
-        #expect(track.points.count == 120)
-        #expect(track.points[60].elevation == nil)
+        #expect(track.route.count == 120)
         #expect(track.route[60].elevation == nil)
         #expect(stats.elevation.gainMeters == 119)
         #expect(stats.elevation.lossMeters == 0)
@@ -72,9 +71,9 @@ struct GPXImportSentinelElevationTests {
         let track = try GPXImport.load(from: try gpxFile(heights: heights))
         let stats = statistics(of: track)
 
-        #expect(track.points[49].elevation == 1049)
-        #expect(track.points[56].elevation == 1056)
-        #expect(track.points[50..<56].allSatisfy { $0.elevation == nil })
+        #expect(track.route[49].elevation == 1049)
+        #expect(track.route[56].elevation == 1056)
+        #expect(track.route[50..<56].allSatisfy { $0.elevation == nil })
         #expect(stats.elevation.gainMeters == 119)
         #expect(stats.elevation.lowMeters == 1000)
     }
@@ -101,14 +100,14 @@ struct GPXImportSentinelElevationTests {
         let track = try GPXImport.load(from: url)
         let stats = statistics(of: track)
 
-        #expect(track.points.map(\.elevation) == [1000, nil, 1500, nil, 1000])
+        #expect(track.route.map(\.elevation) == [1000, nil, 1500, nil, 1000])
         #expect(stats.elevation.gainMeters == 500)
         #expect(stats.elevation.lossMeters == 500)
         #expect(stats.elevation.highMeters == 1500)
     }
 
-    @Test("a photograph's placeholder height is emptied with the track's")
-    func photographHeightIsChecked() throws {
+    @Test("a photograph with a placeholder height is still a photograph")
+    func photographWithAPlaceholderHeightIsKept() throws {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
@@ -126,6 +125,5 @@ struct GPXImportSentinelElevationTests {
         let track = try GPXImport.load(from: url)
 
         #expect(track.photographs.count == 1)
-        #expect(track.photographs.first?.elevation == nil)
     }
 }

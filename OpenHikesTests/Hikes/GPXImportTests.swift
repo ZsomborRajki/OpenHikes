@@ -58,11 +58,11 @@ struct GPXImportTests {
     @Test("a track's points, elevations and times all come through")
     func loadsTrackPoints() throws {
         let track = try GPXImport.load(from: try gpxFile(Self.fullTrack))
-        #expect(track.points.count == 3)
-        #expect(track.points[0].coordinate.latitude.isApproximatelyEqual(to: 47.63, absoluteTolerance: 1e-9))
-        #expect(track.points[0].coordinate.longitude.isApproximatelyEqual(to: 12.86, absoluteTolerance: 1e-9))
-        #expect(track.points.map(\.elevation) == [600, 620, 610])
-        #expect(track.points.allSatisfy { $0.time != nil })
+        #expect(track.route.count == 3)
+        #expect(track.route[0].latitude.isApproximatelyEqual(to: 47.63, absoluteTolerance: 1e-9))
+        #expect(track.route[0].longitude.isApproximatelyEqual(to: 12.86, absoluteTolerance: 1e-9))
+        #expect(track.route.map(\.elevation) == [600, 620, 610])
+        #expect(track.route.allSatisfy { $0.timestamp != nil })
     }
 
     /// The track's own name/description win over the file-level metadata:
@@ -152,7 +152,7 @@ struct GPXImportTests {
         """
         let track = try GPXImport.load(from: try gpxFile(xml))
         #expect(track.distanceMeters == 0)
-        #expect(track.points.count == 1)
+        #expect(track.route.count == 1)
     }
 
     // MARK: Falling back through the GPX flavours
@@ -170,8 +170,8 @@ struct GPXImportTests {
         </gpx>
         """
         let track = try GPXImport.load(from: try gpxFile(xml))
-        #expect(track.points.count == 2)
-        #expect(track.points[1].elevation == 620)
+        #expect(track.route.count == 2)
+        #expect(track.route[1].elevation == 620)
     }
 
     /// And some export loose waypoints — the last resort before giving up.
@@ -185,7 +185,7 @@ struct GPXImportTests {
         </gpx>
         """
         let track = try GPXImport.load(from: try gpxFile(xml))
-        #expect(track.points.count == 2)
+        #expect(track.route.count == 2)
     }
 
     /// Track points win when a file carries several flavours at once —
@@ -205,8 +205,8 @@ struct GPXImportTests {
         </gpx>
         """
         let track = try GPXImport.load(from: try gpxFile(xml))
-        #expect(track.points.count == 2)
-        #expect(track.points.allSatisfy { $0.coordinate.latitude > 47 })
+        #expect(track.route.count == 2)
+        #expect(track.route.allSatisfy { $0.latitude > 47 })
     }
 
     // MARK: Refusing bad input
@@ -229,10 +229,10 @@ struct GPXImportTests {
         </gpx>
         """
         let track = try GPXImport.load(from: try gpxFile(xml))
-        #expect(track.points.count == 2)
-        for point in track.points {
-            #expect(point.coordinate.latitude.isApproximatelyEqual(to: 0, absoluteTolerance: 85))
-            #expect(point.coordinate.longitude.isApproximatelyEqual(to: 0, absoluteTolerance: 180))
+        #expect(track.route.count == 2)
+        for point in track.route {
+            #expect(point.latitude.isApproximatelyEqual(to: 0, absoluteTolerance: 85))
+            #expect(point.longitude.isApproximatelyEqual(to: 0, absoluteTolerance: 180))
         }
     }
 
@@ -295,7 +295,7 @@ struct GPXImportTests {
         var failure: GPXImport.ImportFailure?
 
         do throws(GPXImport.ImportFailure) {
-            _ = try await GPXImport.loadOffMain(from: missing)
+            _ = try await GPXImport.loadAllOffMain(from: missing)
         } catch {
             failure = error
         }
@@ -347,7 +347,7 @@ struct GPXImportTests {
     func importedTrackFeedsTheProfile() throws {
         let track = try GPXImport.load(from: try gpxFile(Self.fullTrack))
         let profile = RouteProfile(route: track.route)
-        #expect(profile.samples.count == track.points.count)
+        #expect(profile.samples.count == track.route.count)
         #expect((profile.distances.last ?? 0).isApproximatelyEqual(to: track.distanceMeters, absoluteTolerance: 0.001))
         let range = try #require(profile.elevationRange)
         #expect(range == 600...620)

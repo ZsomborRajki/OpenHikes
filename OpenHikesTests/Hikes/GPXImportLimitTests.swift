@@ -66,7 +66,7 @@ struct GPXImportLimitTests {
         // Exactly at the ceiling is inside it, or the boundary is off by a
         // byte in the direction that refuses a legitimate file.
         let admitted = try GPXImport.load(from: url, limits: Self.limits(bytes: size))
-        #expect(admitted.points.count == 4)
+        #expect(admitted.route.count == 4)
     }
 
     /// Bytes alone can't bound the parse: a file with no whitespace, no
@@ -80,7 +80,7 @@ struct GPXImportLimitTests {
             try GPXImport.load(from: url, limits: Self.limits(points: 4))
         }
         let admitted = try GPXImport.load(from: url, limits: Self.limits(points: 5))
-        #expect(admitted.points.count == 5)
+        #expect(admitted.route.count == 5)
     }
 
     /// The ceiling counts every flavour together, since memory doesn't care
@@ -104,7 +104,7 @@ struct GPXImportLimitTests {
             try GPXImport.load(from: url, limits: Self.limits(points: 3))
         }
         let admitted = try GPXImport.load(from: url, limits: Self.limits(points: 4))
-        #expect(admitted.points.count == 2)
+        #expect(admitted.route.count == 2)
     }
 
     /// An abandoned parse and a malformed document both come back `false`
@@ -143,7 +143,7 @@ struct GPXImportLimitTests {
             try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
         )
 
-        #expect(try GPXImport.load(from: url).points.count == pointCount)
+        #expect(try GPXImport.load(from: url).route.count == pointCount)
         #expect(
             size * 4 < Self.shipping.maximumFileSizeBytes,
             "a day's walk should not be within sight of the byte ceiling"

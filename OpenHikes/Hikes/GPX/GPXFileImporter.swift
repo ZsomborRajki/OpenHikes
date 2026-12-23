@@ -36,13 +36,6 @@ extension View {
 }
 
 nonisolated enum GPXContentTypes {
-    /// GPX has no system-declared UTType; the app imports topografix's, which
-    /// is what makes the lookup below resolve. XML stays as a fallback for a
-    /// track exported under a different extension.
-    static var importable: [UTType] {
-        var types: [UTType] = []
-        if let gpx = UTType(filenameExtension: "gpx") { types.append(gpx) }
-        types.append(.xml)
-        return types
-    }
+    /// XML stays as a fallback for a track exported under a different extension.
+    static var importable: [UTType] { [.gpx, .xml] }
 }
