@@ -55,7 +55,7 @@ struct HikeOfflineCountryTile: View {
             } else if let countries {
                 ForEach(missing) { country in
                     let name = OfflineCountries.fullName(of: country)
-                    Button("Download \(name) · \(OfflineCountryRow.bytes(countries.byteCount(of: country)))") {
+                    Button("Download \(name) · \(countries.byteCount(of: country).fileSizeText)") {
                         countries.downloadListed(country.id)
                     }
                 }

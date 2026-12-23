@@ -25,7 +25,7 @@ struct OfflineCountryOfferTitleTests {
 
     @Test("an offer to add names what it adds, and the size of all its files")
     func adding() {
-        let size = OfflineCountryRow.bytes(2_000_000)
+        let size = Int64(2_000_000).fileSizeText
 
         #expect(offer(.detail, files: 2).additionTitle == "Add Extra Detail · \(size)")
         #expect(offer(.elevation, files: 2).additionTitle == "Add Elevation Data · \(size)")
@@ -34,7 +34,7 @@ struct OfflineCountryOfferTitleTests {
 
     @Test("an offer to delete names what it deletes, and what that frees")
     func deleting() {
-        let size = OfflineCountryRow.bytes(1_000_000)
+        let size = Int64(1_000_000).fileSizeText
 
         #expect(offer(.detail).removalTitle == "Remove Extra Detail · \(size)")
         #expect(offer(.elevation).removalTitle == "Remove Elevation Data · \(size)")

@@ -60,7 +60,7 @@ struct StorageSettings: View {
                 .disabled((usage?.unclaimed ?? 0) == 0)
         } footer: {
             Text("""
-            The map cache holds recently viewed maps, up to \(Self.byteText(TileCache.cacheByteLimit)). \
+            The map cache holds recently viewed maps, up to \(TileCache.cacheByteLimit.fileSizeText). \
             Clearing it doesn’t touch saved maps.
             """)
         }
@@ -173,11 +173,5 @@ private extension StorageSettings {
             await sweep.value
             autoSave.endStorageAction()
         }
-    }
-
-    /// `nonisolated`, because it is passed as a bare function reference to
-    /// `Optional.map`, which does not inherit the view's isolation.
-    nonisolated static func byteText(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .file))
     }
 }

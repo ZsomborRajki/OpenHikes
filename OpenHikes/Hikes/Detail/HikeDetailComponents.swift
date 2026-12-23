@@ -425,14 +425,14 @@ struct HikeMapCard: View {
                     .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let storedBytes {
-                    Text(Self.byteText(storedBytes))
+                    Text(storedBytes.fileSizeText)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Offline tiles")
-            .accessibilityValue(storedBytes.map(Self.byteText) ?? String(localized: "Measuring"))
+            .accessibilityValue(storedBytes.map(\.fileSizeText) ?? String(localized: "Measuring"))
 
             Button(
                 role: .destructive,
@@ -449,9 +449,5 @@ struct HikeMapCard: View {
             .accessibilityIdentifier("delete-offline-tiles-button")
         }
         .frame(minHeight: StatCardMetrics.rowMinimumHeight)
-    }
-
-    private static func byteText(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .file))
     }
 }

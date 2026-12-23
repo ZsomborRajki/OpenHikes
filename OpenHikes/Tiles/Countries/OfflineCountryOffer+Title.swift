@@ -12,7 +12,7 @@ import Foundation
 
 extension OfflineCountryOffer {
     var additionTitle: String {
-        let size = OfflineCountryRow.bytes(byteCount)
+        let size = byteCount.fileSizeText
         return if extras == [.detail, .elevation] {
             String(localized: "Add Extra Detail and Elevation Data · \(size)")
         } else if extras == .elevation {
@@ -23,7 +23,7 @@ extension OfflineCountryOffer {
     }
 
     var removalTitle: String {
-        let size = OfflineCountryRow.bytes(byteCount)
+        let size = byteCount.fileSizeText
         return if extras == [.detail, .elevation] {
             String(localized: "Remove Extra Detail and Elevation Data · \(size)")
         } else if extras == .elevation {
