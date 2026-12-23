@@ -47,21 +47,6 @@ private struct QueryCopyProbe: View {
 @MainActor
 @Suite("A query read through an earlier copy of its view")
 struct QueryEarlierCopyTests {
-    /// Hosted in the app's own scene, as `SheetQueryIsolationTests` hosts its
-    /// probes: a scene-less window never lays out.
-    private func host(_ view: some View, in container: ModelContainer) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view.modelContainer(container))
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
     @Test("reads the hikes as they are now, not as they were on its pass")
     func readsTheHikesAsTheyAreNow() async throws {
         let container = try Fixture.modelContainer()
@@ -69,24 +54,21 @@ struct QueryEarlierCopyTests {
         let first = Fixture.hike(in: context, title: "First")
         try context.save()
         let reads = CopyReads()
-        let window = try host(QueryCopyProbe(reads: reads), in: container)
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
-        }
-        await settleDelegateHop(until: "the probe's first pass") { reads.first?() == [first.id] }
+        let window = try HostedWindow(QueryCopyProbe(reads: reads).modelContainer(container))
+        defer { window.dismiss() }
+        await window.settle(until: "the probe's first pass") { reads.first?() == [first.id] }
 
         let second = Fixture.hike(in: context, title: "Second")
         second.date = first.date.addingTimeInterval(60)
         try context.save()
-        await settleDelegateHop(until: "a pass that reads the added hike") {
+        await window.settle(until: "a pass that reads the added hike") {
             reads.latest?() == [second.id, first.id]
         }
         #expect(reads.first?() == [second.id, first.id], "a hike added since is among them")
 
         context.delete(first)
         try context.save()
-        await settleDelegateHop(until: "a pass that has lost the deleted hike") { reads.latest?() == [second.id] }
+        await window.settle(until: "a pass that has lost the deleted hike") { reads.latest?() == [second.id] }
         #expect(reads.first?() == [second.id], "a hike deleted since is not")
     }
 }

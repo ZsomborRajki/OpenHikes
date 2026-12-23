@@ -66,7 +66,7 @@ struct HikeListElevationOrderingTests {
                 stage.didPublish()
             }
         }
-        await settleDelegateHop(until: "the first pass is published, and looked past") {
+        await stage.settle(until: "the first pass is published, and looked past") {
             stage.publications == 1 && looks.completed == 1
         }
         #expect(measurements.calls == [stage.hikes.map(\.id)])
@@ -102,7 +102,7 @@ struct HikeListElevationOrderingTests {
 
         stage.hikes[1].tintHex = "#FF00FF"
         try stage.container.mainContext.save()
-        await settleDelegateHop(until: "the tint is looked at, with no token yet") {
+        await stage.settle(until: "the tint is looked at, with no token yet") {
             watching.looks.completed == 2
         }
         // No later effect yet to order this behind; the last assertion,
@@ -112,12 +112,12 @@ struct HikeListElevationOrderingTests {
         try await SelectedLineStoreWatchTests.saveElsewhere(stage.hikes[2].id, in: stage.container) { hike in
             hike.title = "Renamed elsewhere"
         }
-        await settleDelegateHop(until: "the rename is looked at, measured and looked past") {
+        await stage.settle(until: "the rename is looked at, measured and looked past") {
             watching.measurements.calls.count == 2 && watching.looks.completed == 4
         }
         stage.hikes[3].tintHex = "#00FFFF"
         try stage.container.mainContext.save()
-        await settleDelegateHop(until: "the tint is looked at by token, measured and looked past") {
+        await stage.settle(until: "the tint is looked at by token, measured and looked past") {
             watching.measurements.calls.count == 3 && watching.looks.completed == 6
         }
         // A device-local field: its row lives in the other store.
@@ -127,7 +127,7 @@ struct HikeListElevationOrderingTests {
         stage.hikes[4].autoSavedTileKeys = ["osm/1/0/0"]
         try stage.container.mainContext.save()
         let localStore = try #require(stage.hikes[4].localState?.persistentModelID.storeIdentifier)
-        await settleDelegateHop(until: "the device-local save's change is delivered") { changes.posted(localStore) }
+        await stage.settle(until: "the device-local save's change is delivered") { changes.posted(localStore) }
         // The task drops this change where it is posted, so it leaves no
         // effect to name; this orders the assertions behind the hop that
         // delivered it.
@@ -150,7 +150,7 @@ struct HikeListElevationOrderingTests {
         }
 
         try await write(HikeListElevationStage.line(1, climb: 500), on: edited, .elsewhere, in: stage)
-        await settleDelegateHop(until: "the task is held \(moment.rawValue)") {
+        await stage.settle(until: "the task is held \(moment.rawValue)") {
             watching.looks.held + watching.measurements.held == 1
         }
         let measured = watching.measurements.calls.count
@@ -169,7 +169,7 @@ struct HikeListElevationOrderingTests {
         defer { changes.stop() }
         try await write(HikeListElevationStage.line(2, climb: 400), on: stage.hikes[2], .elsewhere, in: stage)
         let hikesStore = try #require(edited.persistentModelID.storeIdentifier)
-        await settleDelegateHop(until: "the next save's change is delivered") { changes.posted(hikesStore) }
+        await stage.settle(until: "the next save's change is delivered") { changes.posted(hikesStore) }
         // The task has ended (awaited above), so nothing can follow this
         // save in it to wait on; this orders the assertions behind its hop.
         await settleDelegateHop()
@@ -193,10 +193,10 @@ struct HikeListElevationOrderingTests {
         watching.measurements.holdNext()
 
         try await write(HikeListElevationStage.line(1, climb: 300), on: edited, writer, in: stage)
-        await settleDelegateHop(until: "the first new line is measured") { watching.measurements.held == 1 }
+        await stage.settle(until: "the first new line is measured") { watching.measurements.held == 1 }
         try await write(HikeListElevationStage.line(1, climb: 500), on: edited, writer, in: stage)
         watching.measurements.open()
-        await settleDelegateHop(until: "the second new line is published") { stage.has(edited, climbing: 500) }
+        await stage.settle(until: "the second new line is published") { stage.has(edited, climbing: 500) }
 
         #expect(stage.publications == 2)
         #expect(!stage.published(climbing: 300), "the first new line's figures were dropped")
@@ -213,7 +213,7 @@ struct HikeListElevationOrderingTests {
 
         try await write(HikeListElevationStage.line(1, climb: 300), on: edited, .elsewhere, in: stage)
         try await write(HikeListElevationStage.line(1, climb: 500), on: edited, .elsewhere, in: stage)
-        await settleDelegateHop(until: "the second line is published") { stage.has(edited, climbing: 500) }
+        await stage.settle(until: "the second line is published") { stage.has(edited, climbing: 500) }
 
         #expect(stage.lastPublished(climbing: 500), "and nothing after it")
         #expect(watching.measuredSinceFirstPass.allSatisfy { $0 == [edited.id] })
@@ -240,11 +240,11 @@ struct HikeListElevationOrderingTests {
             }
         }
         defer { task.cancel() }
-        await settleDelegateHop(until: "the first pass has read every line") { measurements.held == 1 }
+        await stage.settle(until: "the first pass has read every line") { measurements.held == 1 }
 
         try await write(HikeListElevationStage.line(1, climb: 500), on: edited, .elsewhere, in: stage)
         measurements.open()
-        await settleDelegateHop(until: "the new line is published") { stage.has(edited, climbing: 500) }
+        await stage.settle(until: "the new line is published") { stage.has(edited, climbing: 500) }
 
         #expect(!stage.published(climbing: HikeListElevationStage.climb(1)), "measured from the line before")
         #expect(stage.has(stage.hikes[2], climbing: HikeListElevationStage.climb(2)), "the rest of the pass landed")
@@ -261,7 +261,7 @@ struct HikeListElevationOrderingTests {
         let edited = stage.hikes[1]
 
         try await write(HikeListElevationStage.line(1, climb: 500), on: edited, .here, in: stage)
-        await settleDelegateHop(until: "the new line is published") { stage.has(edited, climbing: 500) }
+        await stage.settle(until: "the new line is published") { stage.has(edited, climbing: 500) }
 
         #expect(watching.measuredSinceFirstPass == [[edited.id]])
     }
@@ -279,7 +279,7 @@ struct HikeListElevationOrderingTests {
         let edited = stage.hikes[1]
 
         try await write(HikeListElevationStage.line(1, climb: 500), on: edited, .elsewhere, in: stage)
-        await settleDelegateHop(until: "the line saved as the look failed is published, with no other save") {
+        await stage.settle(until: "the line saved as the look failed is published, with no other save") {
             stage.has(edited, climbing: 500)
         }
 
@@ -297,7 +297,7 @@ struct HikeListElevationOrderingTests {
         defer { watching.task.cancel() }
 
         try await write(HikeListElevationStage.line(1, climb: 500), on: stage.hikes[1], .elsewhere, in: stage)
-        await settleDelegateHop(until: "the failed look and the one it asked for have landed") {
+        await stage.settle(until: "the failed look and the one it asked for have landed") {
             watching.looks.completed == 3
         }
         // The next save's look is the effect that must follow: a third look
@@ -305,7 +305,7 @@ struct HikeListElevationOrderingTests {
         try await SelectedLineStoreWatchTests.saveElsewhere(stage.hikes[2].id, in: stage.container) { hike in
             hike.title = "Renamed elsewhere"
         }
-        await settleDelegateHop(until: "the next save's look has landed") { watching.looks.completed == 4 }
+        await stage.settle(until: "the next save's look has landed") { watching.looks.completed == 4 }
         // A fifth look would be indistinguishable from the fourth by the
         // count alone, so these round trips give one the chance to arrive
         // before counting, and are best effort only.

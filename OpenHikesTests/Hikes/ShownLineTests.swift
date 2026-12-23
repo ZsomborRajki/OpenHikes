@@ -151,16 +151,8 @@ final class ShownLineTests {
     }
 
     /// Hosts the hikes list's query in a window, as the sheet does.
-    private func hostHikesList() async throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: HikesListStandIn().modelContainer(container))
-        window.isHidden = false
-        window.layoutIfNeeded()
+    private func hostHikesList() async throws -> HostedWindow {
+        let window = try HostedWindow(HikesListStandIn().modelContainer(container))
         // Ordering only: the window's first pass leaves no effect of its own
         // to name, so this lets what it queued run before the test goes on,
         // and the test waits on what it asserts by name.
@@ -200,10 +192,7 @@ final class ShownLineTests {
         let hike = try await saved("Selected")
         let neighbor = try await saved("Neighbor", route: Fixture.loopRoute)
         let window = try await hostHikesList()
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
-        }
+        defer { window.dismiss() }
         let selection = Self.selection()
         try await select(hike, in: selection)
         let shown = ShownLine()
@@ -211,16 +200,16 @@ final class ShownLineTests {
         await shown.landing?.value
 
         neighbor.tintHex = "#FF00FF"
-        try await checked(selection) {
+        try await checked(selection, in: window) {
             try await RemoteChangeLog.save(self.container.mainContext, settling: neighbor)
         }
-        try await checked(selection) {
+        try await checked(selection, in: window) {
             try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: self.container) { $0.title = "Renamed" }
         }
         hike.tintHex = "#00FF00"
         hike.customName = "Renamed here"
         hike.autoFollowEnabled.toggle()
-        try await checked(selection) {
+        try await checked(selection, in: window) {
             try await RemoteChangeLog.save(self.container.mainContext, settling: hike)
         }
         // No effect to name: the screen's hop after a save
@@ -236,10 +225,14 @@ final class ShownLineTests {
 
     /// Makes `save`, and waits until the watch has checked the store for it
     /// and any look at the line that check started has landed.
-    private func checked(_ selection: Selection, _ save: () async throws -> Void) async throws {
+    private func checked(
+        _ selection: Selection,
+        in window: HostedWindow,
+        _ save: () async throws -> Void
+    ) async throws {
         let before = selection.watch.completedChecks
         try await save()
-        await settleDelegateHop(until: "the watch has checked the save") {
+        await window.settle(until: "the watch has checked the save") {
             selection.watch.completedChecks > before && selection.watch.isSettled
         }
         await selection.lines.refreshing?.value
@@ -324,10 +317,7 @@ final class ShownLineTests {
         let hike = try await saved("Shown")
         let next = try await saved("Imported", route: Fixture.loopRoute)
         let window = try await hostHikesList()
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
-        }
+        defer { window.dismiss() }
         let selection = Self.selection()
         try await select(hike, in: selection)
         let shown = ShownLine()
@@ -340,7 +330,7 @@ final class ShownLineTests {
         // at whose reader it reads through.
         next.tintHex = "#FF00FF"
         try await RemoteChangeLog.save(container.mainContext, settling: next)
-        await settleDelegateHop(until: "the screen reads through its own") { shown.read !== shared }
+        await window.settle(until: "the screen reads through its own") { shown.read !== shared }
         await shown.landing?.value
 
         #expect(selection.lines.read(of: next) === nextRead, "the map's readers keep the selection's read")
@@ -349,7 +339,10 @@ final class ShownLineTests {
 
         let moved = Self.movedRoute
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { $0.replaceRoute(with: moved) }
-        await landed(on: Self.movedRoute, shown, "a line saved elsewhere still reaches the screen")
+        await window.settle(until: "a line saved elsewhere still reaches the screen") {
+            shown.current?.route == Self.movedRoute
+        }
+        await shown.landing?.value
         #expect(shown.revision == 1)
         #expect(selection.lines.read(of: next) === nextRead)
     }

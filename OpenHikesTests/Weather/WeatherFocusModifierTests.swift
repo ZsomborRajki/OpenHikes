@@ -10,12 +10,12 @@ struct WeatherFocusModifierTests {
     func recordingOwnsWeather(initiallyRecording: Bool) async throws {
         let focus = WeatherFocus()
         let recording = RecordingState(isActive: initiallyRecording)
-        let window = try host(FocusProbe(focus: focus, recording: recording, counter: BodyCounter()))
-        defer { dismiss(window) }
+        let window = try HostedWindow(FocusProbe(focus: focus, recording: recording, counter: BodyCounter()))
+        defer { window.dismiss() }
 
-        await settleDelegateHop(until: "the weather modifier appeared") { recording.appeared }
+        await window.settle(until: "the weather modifier appeared") { recording.appeared }
         recording.isActive = true
-        await settleDelegateHop(until: "the recording owns weather") { focus.isPinnedToHiker }
+        await window.settle(until: "the recording owns weather") { focus.isPinnedToHiker }
 
         let coordinate = CLLocationCoordinate2D(latitude: 48.2, longitude: 16.4)
         focus.focus(on: .place(coordinate, name: "Vienna"))
@@ -24,7 +24,7 @@ struct WeatherFocusModifierTests {
         #expect(focus.subject == .me(coordinate))
 
         recording.isActive = false
-        await settleDelegateHop(until: "the recording released weather") { !focus.isPinnedToHiker }
+        await window.settle(until: "the recording released weather") { !focus.isPinnedToHiker }
         focus.focus(on: .place(coordinate, name: "Vienna"))
         #expect(focus.subject == .place(coordinate, name: "Vienna"))
     }
@@ -40,35 +40,18 @@ struct WeatherFocusModifierTests {
         let focus = WeatherFocus()
         let recording = RecordingState(isActive: false)
         let counter = BodyCounter()
-        let window = try host(FocusProbe(focus: focus, recording: recording, counter: counter))
-        defer { dismiss(window) }
-        await settleDelegateHop(until: "the weather modifier appeared") { recording.appeared }
+        let window = try HostedWindow(FocusProbe(focus: focus, recording: recording, counter: counter))
+        defer { window.dismiss() }
+        await window.settle(until: "the weather modifier appeared") { recording.appeared }
         let before = counter.count
 
         recording.isActive = true
-        await settleDelegateHop(until: "the recording owns weather") { focus.isPinnedToHiker }
+        await window.settle(until: "the recording owns weather") { focus.isPinnedToHiker }
         recording.isActive = false
-        await settleDelegateHop(until: "the recording released weather") { !focus.isPinnedToHiker }
+        await window.settle(until: "the recording released weather") { !focus.isPinnedToHiker }
 
         #expect(before > 0, "precondition: the probe rendered at all")
         #expect(counter.count == before, "the view applying the modifier reads no recording")
-    }
-
-    private func host(_ probe: FocusProbe) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: probe)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
     }
 }
 

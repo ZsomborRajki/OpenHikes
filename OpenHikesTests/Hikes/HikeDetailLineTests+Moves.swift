@@ -27,13 +27,14 @@ extension HikeDetailLineTests {
         #expect(!keepsItsMoves(hike))
 
         let window = try host(hike, withHikesList: false)
-        await settleDelegateHop(until: "the screen's follow loop is running") { self.keepsItsMoves(hike) }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen's follow loop is running") { self.keepsItsMoves(hike) }
         hike.autoFollowEnabled = false
         #expect(!keepsItsMoves(hike))
         hike.autoFollowEnabled = true
         #expect(keepsItsMoves(hike))
 
-        Self.takeDown(window)
-        await settleDelegateHop(until: "the closed screen's loop has ended") { !self.keepsItsMoves(hike) }
+        window.dismiss()
+        await window.settle(until: "the closed screen's loop has ended") { !self.keepsItsMoves(hike) }
     }
 }

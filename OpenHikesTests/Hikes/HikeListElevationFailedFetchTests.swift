@@ -51,7 +51,7 @@ struct HikeListElevationFailedFetchTests {
                 stage.didPublish()
             }
         }
-        await settleDelegateHop(until: "the first pass is published") { stage.publications == 1 }
+        await stage.settle(until: "the first pass is published") { stage.publications == 1 }
         return Watching(stage: stage, fetches: fetches, looks: looks, task: task)
     }
 
@@ -72,14 +72,14 @@ struct HikeListElevationFailedFetchTests {
 
         watching.fetches.fail(edited.id, times: 1)
         try await saveElsewhere(climbing: 500, on: 1, in: stage)
-        await settleDelegateHop(until: "the new line is published, with no other save") {
+        await stage.settle(until: "the new line is published, with no other save") {
             stage.has(edited, climbing: 500)
         }
 
         // Every pass measures what is owed, so a hike still owed once its
         // figures had landed would cost every later save a read of its line.
         try await saveElsewhere(climbing: 400, on: 2, in: stage)
-        await settleDelegateHop(until: "the other new line is published") { stage.has(other, climbing: 400) }
+        await stage.settle(until: "the other new line is published") { stage.has(other, climbing: 400) }
         #expect(watching.measuredSinceFirstPass == [[edited.id], [edited.id], [other.id]])
     }
 
@@ -103,13 +103,13 @@ struct HikeListElevationFailedFetchTests {
         let looked = watching.looks.count
         try await saveElsewhere(climbing: 500, on: 1, in: stage)
         // The save's look, the failed pass's, and the retry pass's.
-        await settleDelegateHop(until: "the save's pass and the one it asked for both failed, and looked") {
+        await stage.settle(until: "the save's pass and the one it asked for both failed, and looked") {
             watching.fetches.failures(of: edited.id) == 2 && watching.looks.count == looked + 3
         }
         try await saveElsewhere(climbing: 400, on: 2, in: stage)
-        await settleDelegateHop(until: "the other new line is published") { stage.has(other, climbing: 400) }
+        await stage.settle(until: "the other new line is published") { stage.has(other, climbing: 400) }
         try await saveElsewhere(climbing: 300, on: 3, in: stage)
-        await settleDelegateHop(until: "a line saved afterwards is published") { stage.has(later, climbing: 300) }
+        await stage.settle(until: "a line saved afterwards is published") { stage.has(later, climbing: 300) }
 
         let asked: [[UUID]] = [[edited.id], [edited.id], [edited.id], [other.id], [edited.id], [later.id]]
         #expect(

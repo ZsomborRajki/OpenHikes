@@ -22,33 +22,33 @@ extension TrailDraftPhotoCopyTests {
         )
         let context = try Fixture.modelContext()
         let counter = BodyCounter()
-        let host = try AlertHost(copy: copy, counter: counter)
-        defer { host.dismiss() }
-        await host.settle(until: "the alert host rendered") { counter.count > 0 }
+        let window = try HostedWindow(AlertProbe(copy: copy, counter: counter))
+        defer { window.dismiss() }
+        await window.settle(until: "the alert host rendered") { counter.count > 0 }
         let before = counter.count
 
         let first = Fixture.hike(in: context, title: "First")
         await copy.attach(try Self.handOff(of: 1), along: first.route, to: first).value
-        await host.settle(until: "the first trail's alert appeared") {
-            host.message?.contains("First") == true
+        await window.settle(until: "the first trail's alert appeared") {
+            window.message?.contains("First") == true
         }
-        let firstAlert = host.alert
+        let firstAlert = window.alert
         let second = Fixture.hike(in: context, title: "Second")
         await copy.attach(try Self.handOff(of: 1), along: second.route, to: second).value
-        #expect(host.alert === firstAlert, "a later failure must not replace an unanswered alert")
+        #expect(window.alert === firstAlert, "a later failure must not replace an unanswered alert")
 
         copy.skip()
-        await host.settle(until: "the second trail's alert appeared") {
-            host.alert !== firstAlert && host.message?.contains("Second") == true
+        await window.settle(until: "the second trail's alert appeared") {
+            window.alert !== firstAlert && window.message?.contains("Second") == true
         }
-        let secondAlert = host.alert
+        let secondAlert = window.alert
 
         await copy.retry()?.value
-        await host.settle(until: "the refused retry's alert appeared again") {
-            host.alert !== secondAlert && host.message?.contains("Second") == true
+        await window.settle(until: "the refused retry's alert appeared again") {
+            window.alert !== secondAlert && window.message?.contains("Second") == true
         }
         copy.skip()
-        await host.settle(until: "the last alert closed") { host.alert == nil }
+        await window.settle(until: "the last alert closed") { window.alert == nil }
         #expect(counter.count == before, "photo failures must not rebuild the enclosing screen")
     }
 
@@ -64,30 +64,30 @@ extension TrailDraftPhotoCopyTests {
             save: { _ in throw CocoaError(.fileWriteUnknown) }
         )
         let context = try Fixture.modelContext()
-        let host = try AlertHost(copy: copy, counter: BodyCounter())
-        defer { host.dismiss() }
+        let window = try HostedWindow(AlertProbe(copy: copy, counter: BodyCounter()))
+        defer { window.dismiss() }
         let blocker = UIViewController()
         blocker.modalPresentationStyle = .pageSheet
-        await host.present(blocker)
+        await window.present(blocker)
 
         let covered = Fixture.hike(in: context, title: "Covered")
         await copy.attach(try Self.handOff(of: 1), along: covered.route, to: covered).value
-        await host.settle(until: "the alert appeared over the sheet") {
-            host.message?.contains("Covered") == true
+        await window.settle(until: "the alert appeared over the sheet") {
+            window.message?.contains("Covered") == true
         }
-        #expect(host.alert?.presentingViewController === blocker)
+        #expect(window.alert?.presentingViewController === blocker)
         copy.skip()
-        await host.settle(until: "the covering alert closed") { host.alert == nil }
+        await window.settle(until: "the covering alert closed") { window.alert == nil }
 
-        host.root.dismiss(animated: true)
+        window.root?.dismiss(animated: true)
         let closing = Fixture.hike(in: context, title: "Closing")
         await copy.attach(try Self.handOff(of: 1), along: closing.route, to: closing).value
-        await host.settle(until: "the alert appeared once the sheet had closed") {
-            host.message?.contains("Closing") == true
+        await window.settle(until: "the alert appeared once the sheet had closed") {
+            window.message?.contains("Closing") == true
         }
-        #expect(host.alert?.presentingViewController === host.root)
+        #expect(window.alert?.presentingViewController === window.root)
         copy.skip()
-        await host.settle(until: "the last alert closed") { host.alert == nil }
+        await window.settle(until: "the last alert closed") { window.alert == nil }
     }
 }
 
@@ -101,50 +101,18 @@ private struct AlertProbe: View {
     }
 }
 
-@MainActor
-private struct AlertHost {
-    private static let width: CGFloat = 390
-    private static let height: CGFloat = 844
-    let window: UIWindow
-    let root: UIViewController
-
-    init(copy: TrailDraftPhotoCopy, counter: BodyCounter) throws {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        )
-        window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: Self.width, height: Self.height)
-        root = UIHostingController(rootView: AlertProbe(copy: copy, counter: counter))
-        window.rootViewController = root
-        window.isHidden = false
-        window.layoutIfNeeded()
-    }
-
+private extension HostedWindow {
     /// The alert on top of whatever else is presented.
     var alert: UIAlertController? {
         var top = root
-        while let presented = top.presentedViewController { top = presented }
+        while let presented = top?.presentedViewController { top = presented }
         return top as? UIAlertController
     }
     var message: String? { alert?.message }
 
     func present(_ controller: UIViewController) async {
         await withCheckedContinuation { continuation in
-            root.present(controller, animated: false) { continuation.resume() }
+            root?.present(controller, animated: false) { continuation.resume() }
         }
-    }
-
-    func settle(until description: Comment, condition: @escaping @MainActor () -> Bool) async {
-        await settleDelegateHop(until: description) {
-            root.view.setNeedsLayout()
-            window.layoutIfNeeded()
-            return condition()
-        }
-    }
-
-    func dismiss() {
-        root.dismiss(animated: false)
-        window.isHidden = true
-        window.rootViewController = nil
     }
 }

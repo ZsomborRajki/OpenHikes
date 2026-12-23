@@ -43,59 +43,32 @@ private struct SheetContentProbe: View {
     }
 }
 
-@MainActor
-private struct PresenterHost {
+private extension HostedWindow {
     private static let iPadWidth: CGFloat = 1032
     private static let iPadHeight: CGFloat = 1376
-    private static let phoneWidth: CGFloat = 390
-    private static let phoneHeight: CGFloat = 844
-    static let panelWindow = CGSize(width: iPadWidth, height: iPadHeight)
-    static let phoneWindow = CGSize(width: phoneWidth, height: phoneHeight)
+    static let panel = CGSize(width: iPadWidth, height: iPadHeight)
 
-    let window: UIWindow
-    let root: UIViewController
-
-    init(size: CGSize, presentation: SheetPresentation, counter: BodyCounter) throws {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        root = UIHostingController(
-            rootView: PresenterProbe(presentation: presentation, metrics: SheetMetrics(), counter: counter)
-        )
-        window.rootViewController = root
-        window.isHidden = false
-        window.layoutIfNeeded()
-    }
-
-    var presentsSheet: Bool { root.presentedViewController != nil }
+    var presentsSheet: Bool { root?.presentedViewController != nil }
 
     func resize(to size: CGSize) {
         window.frame = CGRect(origin: .zero, size: size)
-    }
-
-    /// Lays the window out until `condition` holds: a `GeometryReader` reports
-    /// nothing until something lays it out.
-    func settle(until description: Comment, condition: @escaping @MainActor () -> Bool) async {
-        await settleDelegateHop(until: description) {
-            root.view.setNeedsLayout()
-            window.layoutIfNeeded()
-            return condition()
-        }
-    }
-
-    func dismiss() {
-        root.dismiss(animated: false)
-        window.isHidden = true
-        window.rootViewController = nil
     }
 }
 
 @MainActor
 @Suite("Map sheet presenter")
 struct MapSheetPresenterTests {
+    private static func host(
+        size: CGSize,
+        presentation: SheetPresentation,
+        counter: BodyCounter
+    ) throws -> HostedWindow {
+        try HostedWindow(
+            PresenterProbe(presentation: presentation, metrics: SheetMetrics(), counter: counter),
+            size: size
+        )
+    }
+
     /// The window is then narrowed to a phone's width, which must present the
     /// sheet and build its contents. That is the control that makes the zero
     /// before it mean something: the same probe, in the same window, does
@@ -104,17 +77,17 @@ struct MapSheetPresenterTests {
     func panelWindowNeverPresentsTheSheet() async throws {
         let presentation = SheetPresentation()
         let counter = BodyCounter()
-        let host = try PresenterHost(size: PresenterHost.panelWindow, presentation: presentation, counter: counter)
-        defer { host.dismiss() }
+        let window = try Self.host(size: HostedWindow.panel, presentation: presentation, counter: counter)
+        defer { window.dismiss() }
 
-        await host.settle(until: "the window's shape was read") { presentation.layout == .sidePanel }
+        await window.settle(until: "the window's shape was read") { presentation.layout == .sidePanel }
 
-        #expect(host.presentsSheet == false)
+        #expect(window.presentsSheet == false)
         #expect(counter.count == 0, "the sheet's contents belong to the panel in this window, built once there")
 
-        host.resize(to: PresenterHost.phoneWindow)
-        await host.settle(until: "the sheet came up in a phone-wide window") {
-            host.presentsSheet && counter.count > 0
+        window.resize(to: HostedWindow.phone)
+        await window.settle(until: "the sheet came up in a phone-wide window") {
+            window.presentsSheet && counter.count > 0
         }
     }
 
@@ -122,10 +95,10 @@ struct MapSheetPresenterTests {
     func phoneWindowPresentsTheSheet() async throws {
         let presentation = SheetPresentation()
         let counter = BodyCounter()
-        let host = try PresenterHost(size: PresenterHost.phoneWindow, presentation: presentation, counter: counter)
-        defer { host.dismiss() }
+        let window = try Self.host(size: HostedWindow.phone, presentation: presentation, counter: counter)
+        defer { window.dismiss() }
 
-        await host.settle(until: "the sheet came up") { host.presentsSheet && counter.count > 0 }
+        await window.settle(until: "the sheet came up") { window.presentsSheet && counter.count > 0 }
 
         #expect(presentation.layout == .bottomSheet)
         #expect(presentation.isSheetPresented)
@@ -137,14 +110,14 @@ struct MapSheetPresenterTests {
     func wideningTakesTheSheetDown() async throws {
         let presentation = SheetPresentation()
         let counter = BodyCounter()
-        let host = try PresenterHost(size: PresenterHost.phoneWindow, presentation: presentation, counter: counter)
-        defer { host.dismiss() }
-        await host.settle(until: "the sheet came up") { host.presentsSheet }
+        let window = try Self.host(size: HostedWindow.phone, presentation: presentation, counter: counter)
+        defer { window.dismiss() }
+        await window.settle(until: "the sheet came up") { window.presentsSheet }
 
-        host.resize(to: PresenterHost.panelWindow)
+        window.resize(to: HostedWindow.panel)
 
-        await host.settle(until: "the sheet went down with the panel's layout") {
-            presentation.layout == .sidePanel && !presentation.isSheetPresented && !host.presentsSheet
+        await window.settle(until: "the sheet went down with the panel's layout") {
+            presentation.layout == .sidePanel && !presentation.isSheetPresented && !window.presentsSheet
         }
     }
 
@@ -155,14 +128,14 @@ struct MapSheetPresenterTests {
     func takenDownSheetComesBack() async throws {
         let presentation = SheetPresentation()
         let counter = BodyCounter()
-        let host = try PresenterHost(size: PresenterHost.phoneWindow, presentation: presentation, counter: counter)
-        defer { host.dismiss() }
-        await host.settle(until: "the sheet came up") { host.presentsSheet }
+        let window = try Self.host(size: HostedWindow.phone, presentation: presentation, counter: counter)
+        defer { window.dismiss() }
+        await window.settle(until: "the sheet came up") { window.presentsSheet }
 
         presentation.isSheetPresented = false
 
-        await host.settle(until: "the sheet was put back") {
-            presentation.isSheetPresented && host.presentsSheet
+        await window.settle(until: "the sheet was put back") {
+            presentation.isSheetPresented && window.presentsSheet
         }
     }
 }

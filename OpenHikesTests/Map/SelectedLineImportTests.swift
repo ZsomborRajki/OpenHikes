@@ -170,16 +170,8 @@ final class SelectedLineImportTests {
 
     /// Hosts the hikes list's query in a window, as the sheet does, and lets
     /// it draw once.
-    private func hostHikesList() async throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: HikesListStandIn().modelContainer(container))
-        window.isHidden = false
-        window.layoutIfNeeded()
+    private func hostHikesList() async throws -> HostedWindow {
+        let window = try HostedWindow(HikesListStandIn().modelContainer(container))
         // Ordering only: the window's first pass leaves no effect of its own
         // to name, so this lets what it queued run before the test goes on,
         // and the test waits on what it asserts by name.
@@ -218,10 +210,7 @@ final class SelectedLineImportTests {
         let neighbor = Fixture.hike(in: container.mainContext, title: "Neighbor", route: Fixture.loopRoute)
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         let window = try await hostHikesList()
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
-        }
+        defer { window.dismiss() }
         let selection = selection()
         try await select(hike, into: selection)
         let drawn = try #require(selection.cache.drawnRoute(for: hike))
@@ -232,11 +221,11 @@ final class SelectedLineImportTests {
 
         neighbor.tintHex = "#FF00FF"
         try await RemoteChangeLog.save(container.mainContext, settling: neighbor)
-        await settleDelegateHop(until: "the watch has checked the neighbor's save") {
+        await window.settle(until: "the watch has checked the neighbor's save") {
             selection.watch.completedChecks > checked && selection.watch.isSettled
         }
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { $0.title = "Renamed elsewhere" }
-        await settleDelegateHop(until: "the watch has checked the rename") {
+        await window.settle(until: "the watch has checked the rename") {
             selection.watch.completedChecks > checked + 1 && selection.watch.isSettled
         }
         await selection.lines.refreshing?.value
@@ -250,7 +239,7 @@ final class SelectedLineImportTests {
         #expect(selection.fetches.count == fetched + 1, "one look at the renamed hike's line, none for the neighbor")
 
         try await saveMovedLineElsewhere(onto: hike)
-        await settleDelegateHop(until: "the new line is drawn") {
+        await window.settle(until: "the new line is drawn") {
             Self.isOnMovedRoute(selection.cache.drawnRoute(for: hike)?.coordinates.first)
         }
         #expect(selection.cache.drawnRoute(for: hike)?.revision == drawn.revision + 1, "and drawn once")

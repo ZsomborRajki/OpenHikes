@@ -46,11 +46,7 @@ struct SheetFirstFramingTests {
     }
 
     /// The sheet's stack in a window of its own.
-    private func host() throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
+    private func host() throws -> HostedWindow {
         let sheet = MapSheet(
             selectedHike: .constant(nil),
             presentation: presentation,
@@ -62,27 +58,16 @@ struct SheetFirstFramingTests {
             placePins: TrailPlacePinController(),
             trailMaker: maker
         )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: sheet.modelContainer(container).environment(model))
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func takeDown(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
+        return try HostedWindow(sheet.modelContainer(container).environment(model))
     }
 
     /// Waits for the screen titled `title` to be the one that has appeared on
     /// top, and for what it asked as it came up.
-    private func settle(_ window: UIWindow, on title: String) async {
-        await settleDelegateHop(until: "\(title) is the screen on top") {
-            window.layoutIfNeeded()
-            guard let stack = Self.stack(in: window.rootViewController), stack.transitionCoordinator == nil,
+    private func settle(_ window: HostedWindow, on title: String) async {
+        await window.settle(until: "\(title) is the screen on top") {
+            guard let stack = Self.stack(in: window.root), stack.transitionCoordinator == nil,
                   let top = stack.topViewController, top.navigationItem.title == title else { return false }
-            return top.viewIfLoaded?.window === window
+            return top.viewIfLoaded?.window === window.window
         }
         await settleDelegateHop()
     }
@@ -117,13 +102,14 @@ struct SheetFirstFramingTests {
         let group = [Self.photo(1), Self.photo(2)]
         presentation.showCommonsPhotos(group)
         let upright = try host()
+        defer { upright.dismiss() }
         await settle(upright, on: "Photos")
         #expect(mapController.showRegionRequest == 1, "precondition: the group is brought into view as it opens")
-        takeDown(upright)
+        upright.dismiss()
 
         presentation.layout = .sidePanel
         let turned = try host()
-        defer { takeDown(turned) }
+        defer { turned.dismiss() }
         await settle(turned, on: "Photos")
         #expect(mapController.showRegionRequest == 1, "a turn must leave the camera where the hiker has it")
 
@@ -137,9 +123,8 @@ struct SheetFirstFramingTests {
         #expect(mapController.showRegionRequest == withThePhoto, "Back from a photograph must not move the map")
 
         presentation.path.removeAll()
-        await settleDelegateHop(until: "the group is popped") {
-            turned.layoutIfNeeded()
-            return Self.stack(in: turned.rootViewController)?.viewControllers.count == 1
+        await turned.settle(until: "the group is popped") {
+            Self.stack(in: turned.root)?.viewControllers.count == 1
         }
         presentation.showCommonsPhotos(group)
         await settle(turned, on: "Photos")
@@ -152,13 +137,14 @@ struct SheetFirstFramingTests {
         maker.draft.append(CLLocationCoordinate2D(latitude: 47.01, longitude: 13), named: "Summit")
         presentation.path = [.trailDraft]
         let upright = try host()
+        defer { upright.dismiss() }
         await settle(upright, on: "New Trail")
         #expect(mapController.showRegionRequest == 1, "precondition: the drawing is framed as the maker opens")
-        takeDown(upright)
+        upright.dismiss()
 
         presentation.layout = .sidePanel
         let turned = try host()
-        defer { takeDown(turned) }
+        defer { turned.dismiss() }
         await settle(turned, on: "New Trail")
         #expect(mapController.showRegionRequest == 1, "a turn must leave the camera where the hiker has it")
     }

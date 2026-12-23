@@ -29,14 +29,15 @@ extension HikeDetailLineTests {
     private static let contrast = 20
 
     /// How many pixels of the graph's area `window` draws in the hike's color.
-    static func tintedPixels(of window: UIWindow) throws -> Int {
-        window.layoutIfNeeded()
+    static func tintedPixels(of window: HostedWindow) throws -> Int {
+        window.render()
+        let drawn = window.window
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
         let picture = UIGraphicsImageRenderer(size: graphArea.size, format: format).image { _ in
-            window.drawHierarchy(
-                in: window.bounds.offsetBy(dx: -graphArea.minX, dy: -graphArea.minY),
+            drawn.drawHierarchy(
+                in: drawn.bounds.offsetBy(dx: -graphArea.minX, dy: -graphArea.minY),
                 afterScreenUpdates: true
             )
         }
@@ -73,12 +74,12 @@ extension HikeDetailLineTests {
         model.selectedHikeDidChange(to: hike)
 
         let window = try host(hike, withHikesList: false)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the read of the line is out") { self.lineFetches.isHolding }
+        defer { window.dismiss() }
+        await window.settle(until: "the read of the line is out") { self.lineFetches.isHolding }
         #expect(try Self.tintedPixels(of: window) == 0, "nothing is known about the heights yet")
 
         lineFetches.open()
-        await settleDelegateHop(until: "the screen has built its profile") { self.highlight.coordinate != nil }
+        await window.settle(until: "the screen has built its profile") { self.highlight.coordinate != nil }
         #expect(try Self.tintedPixels(of: window) > 0, "the graph, in the hike's color")
     }
 }

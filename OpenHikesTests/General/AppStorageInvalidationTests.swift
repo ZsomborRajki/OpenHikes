@@ -19,7 +19,6 @@ import Foundation
 @testable import OpenHikes
 import SwiftUI
 import Testing
-import UIKit
 
 /// The shape the map screen, the hikes list and the hike detail had.
 private struct AppStorageProbe: View {
@@ -73,28 +72,8 @@ struct AppStorageInvalidationTests {
         try #require(UserDefaults(suiteName: "AppStorageInvalidationTests-\(UUID().uuidString)"))
     }
 
-    private func host(_ view: some View, defaults: UserDefaults) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view.defaultAppStorage(defaults))
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
-    }
-
-    /// Applies whatever the last write invalidated, now rather than later.
-    private func render(_ window: UIWindow) {
-        window.rootViewController?.view.setNeedsLayout()
-        window.layoutIfNeeded()
+    private func host(_ view: some View, defaults: UserDefaults) throws -> HostedWindow {
+        try HostedWindow(view.defaultAppStorage(defaults))
     }
 
     @Test("a write to any key re-runs a body holding @AppStorage")
@@ -102,16 +81,15 @@ struct AppStorageInvalidationTests {
         let defaults = try defaults()
         let counter = BodyCounter()
         let window = try host(AppStorageProbe(counter: counter), defaults: defaults)
-        defer { dismiss(window) }
-        render(window)
+        defer { window.dismiss() }
+        window.render()
         let before = counter.count
         #expect(before > 0, "precondition: the probe rendered at all")
 
         for fix in 1...Self.unrelatedWrites {
             defaults.set(Double(fix) * 25, forKey: SettingsKey.lastMatchedDistance)
-            await settleDelegateHop(until: "the probe has re-run for write \(fix)") {
-                render(window)
-                return counter.count >= before + fix
+            await window.settle(until: "the probe has re-run for write \(fix)") {
+                counter.count >= before + fix
             }
         }
 
@@ -127,17 +105,15 @@ struct AppStorageInvalidationTests {
         defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         let log = SwitchLog()
         let window = try host(SwitchProbe(log: log), defaults: defaults)
-        defer { dismiss(window) }
-        await settleDelegateHop(until: "the probe has appeared") {
-            render(window)
-            return log.set != nil
+        defer { window.dismiss() }
+        await window.settle(until: "the probe has appeared") {
+            log.set != nil
         }
         #expect(log.drawn.last == false, "the given store's answer, and not the switch's initial one")
 
         defaults.removeObject(forKey: SettingsSwitch.autoPause.key)
-        await settleDelegateHop(until: "the probe has drawn the switch as nobody has set it") {
-            render(window)
-            return log.drawn.last == true
+        await window.settle(until: "the probe has drawn the switch as nobody has set it") {
+            log.drawn.last == true
         }
         #expect(log.drawn.last == true)
 
@@ -151,21 +127,20 @@ struct AppStorageInvalidationTests {
         let settings = StoredSettings(defaults: defaults)
         let counter = BodyCounter()
         let window = try host(StoredSettingsProbe(counter: counter, settings: settings), defaults: defaults)
-        defer { dismiss(window) }
-        render(window)
+        defer { window.dismiss() }
+        window.render()
         let before = counter.count
         #expect(before > 0, "precondition: the probe rendered at all")
 
         for fix in 1...Self.unrelatedWrites {
             defaults.set(Double(fix) * 25, forKey: SettingsKey.lastMatchedDistance)
-            render(window)
+            window.render()
         }
         // The positive effect, last: a write the probe does read, which it
         // must see — so the writes before it had every chance to be seen too.
         defaults.set("stamen-terrain", forKey: SettingsKey.tileProviderID)
-        await settleDelegateHop(until: "the probe has re-run for its own key") {
-            render(window)
-            return counter.count > before
+        await window.settle(until: "the probe has re-run for its own key") {
+            counter.count > before
         }
 
         #expect(counter.count == before + 1, "five unrelated writes and one related one are one body")

@@ -27,15 +27,12 @@ struct CommunitySharePhotoGalleryTests {
         let state = GalleryState()
         let builds = BodyCounter()
         let sandbox = PhotoStoreSandbox()
-        let window = try Self.host(
+        let window = try HostedWindow(
             GalleryProbe(photos: photos, store: sandbox.store, builds: builds, state: state)
         )
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
-        }
+        defer { window.dismiss() }
         state.viewed = photos[0].id
-        await settleDelegateHop(until: "the gallery is up at the first photograph") {
+        await window.settle(until: "the gallery is up at the first photograph") {
             Self.bar(in: window)?.title == "1 of \(Self.photoCount)" && Self.pager(in: window) != nil
         }
         let opened = builds.count
@@ -44,19 +41,19 @@ struct CommunitySharePhotoGalleryTests {
         let pager = try #require(Self.pager(in: window))
         for page in 2...4 {
             Self.drag(pager, toPage: page)
-            await settleDelegateHop(until: "the gallery is on page \(page)") {
+            await window.settle(until: "the gallery is on page \(page)") {
                 Self.bar(in: window)?.title == "\(page) of \(Self.photoCount)"
             }
         }
         #expect(builds.count == opened, "a page turned moves none of what the choices are made from")
 
         state.excluded = Set(photos.prefix(2).map(\.id))
-        await settleDelegateHop(until: "the form worked the choices out again") {
+        await window.settle(until: "the form worked the choices out again") {
             builds.count > opened
         }
         // The tally is the bar's subtitle, which a bar has from iOS 26 on.
         if #available(iOS 26.0, *) {
-            await settleDelegateHop(until: "the gallery counts what the form now sends") {
+            await window.settle(until: "the gallery counts what the form now sends") {
                 Self.bar(in: window)?.subtitle == "\(Self.photoCount - 2) of \(Self.photoCount) shared"
             }
         }
@@ -64,22 +61,9 @@ struct CommunitySharePhotoGalleryTests {
         #expect(Self.bar(in: window)?.title == "4 of \(Self.photoCount)", "the page is kept")
     }
 
-    private static func host(_ view: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
     /// What the bar over the gallery says.
-    private static func bar(in window: UIWindow) -> UINavigationItem? {
-        window.layoutIfNeeded()
-        return views(of: UINavigationBar.self, in: window).first?.topItem
+    private static func bar(in window: HostedWindow) -> UINavigationItem? {
+        views(of: UINavigationBar.self, in: window.window).first?.topItem
     }
 
     /// Turns to a page as a finger does. The scroll view's delegate has to
@@ -92,8 +76,8 @@ struct CommunitySharePhotoGalleryTests {
 
     /// The gallery's pages, told from the form's own list by being wider than
     /// the window.
-    private static func pager(in window: UIWindow) -> UIScrollView? {
-        views(of: UIScrollView.self, in: window).first { $0.contentSize.width > $0.bounds.width * 2 }
+    private static func pager(in window: HostedWindow) -> UIScrollView? {
+        views(of: UIScrollView.self, in: window.window).first { $0.contentSize.width > $0.bounds.width * 2 }
     }
 
     private static func views<V: UIView>(of type: V.Type, in view: UIView) -> [V] {

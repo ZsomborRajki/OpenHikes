@@ -60,8 +60,8 @@ extension HikeDetailLineTests {
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         await select(hike)
         let window = try host(hike, withHikesList: true, trailGraphProvider: graph)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the ridge is being measured") { graph.asked == 1 }
+        defer { window.dismiss() }
+        await window.settle(until: "the ridge is being measured") { graph.asked == 1 }
 
         // What *Edit Route* writes: a new line under the same id, its
         // breakdowns cleared, saved at once. Its read is held.
@@ -71,7 +71,7 @@ extension HikeDetailLineTests {
         hike.surfaceMetersByCategory = [:]
         hike.difficultyMetersByGrade = [:]
         try container.mainContext.save()
-        await settleDelegateHop(until: "the new line's read is out") { self.lineFetches.isHolding }
+        await window.settle(until: "the new line's read is out") { self.lineFetches.isHolding }
 
         // The ridge's answer lands while the new line is still being read.
         // Past the handed-back graph it is a few points' analysis and a hop
@@ -79,14 +79,14 @@ extension HikeDetailLineTests {
         // as it should be, it leaves nothing to wait for by name. Kept, it
         // is stored before the new line lands, and the wait below runs out.
         graph.open()
-        await settleDelegateHop(until: "the ridge's graph has been handed back") { graph.answered == 1 }
+        await window.settle(until: "the ridge's graph has been handed back") { graph.answered == 1 }
         await settleDelegateHop()
         lineFetches.open()
 
-        await settleDelegateHop(until: "the screen has built its profile on the new line") {
+        await window.settle(until: "the screen has built its profile on the new line") {
             Self.isOnMovedRoute(self.highlight.coordinate)
         }
-        await settleDelegateHop(until: "the new line's own measurement is stored") {
+        await window.settle(until: "the new line's own measurement is stored") {
             (hike.surfaceBreakdown?.surveyedFraction ?? 1) < 0.5
                 && (hike.difficultyBreakdown?.surveyedFraction ?? 1) < 0.5
         }

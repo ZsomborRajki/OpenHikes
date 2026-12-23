@@ -41,6 +41,10 @@ final class TopEdgeRecorder {
 
     var latest: CGFloat? { edges.last }
 
+    /// How wide the probe was last laid out, reported apart from the edge, so
+    /// a suite can tell that the geometry changed when the edge did not.
+    var width: CGFloat?
+
     func record(_ edge: CGFloat) { edges.append(edge) }
 }
 
@@ -65,6 +69,7 @@ private struct TopEdgeProbe: View {
             Color.clear
                 .frame(height: 40)
                 .onTopEdgeChange { edge in recorder.record(edge) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { recorder.width = $0 }
             Spacer(minLength: 0)
         }
         .ignoresSafeArea()
@@ -103,70 +108,20 @@ private struct StackedProbes: View {
 @MainActor
 @Suite("Top edge reader")
 struct TopEdgeReaderTests {
-    private static let width: CGFloat = 390
-    private static let height: CGFloat = 844
-
-    /// Hosts a view in a real window, for the same reason `SheetQueryIsolationTests`
-    /// does: a `GeometryReader` reports nothing until something lays it out,
-    /// and a scene-less `UIWindow` never lays out.
-    private func host(_ view: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: Self.width, height: Self.height)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
-    }
-
-    /// One layout pass, plus the tick that lets SwiftUI's own work drain.
-    private func layout(_ window: UIWindow) async -> Bool {
-        window.rootViewController?.view.setNeedsLayout()
-        window.layoutIfNeeded()
-        return await settlePollTick()
-    }
-
-    /// Pumps layout until `condition` holds, or gives up on a deadline naming
-    /// what it was waiting for. A fixed count of turns would buy an amount of
-    /// SwiftUI progress that depends on how loaded the machine is.
-    private func settle(
-        _ window: UIWindow,
-        until condition: () -> Bool,
-        _ description: Comment,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) async {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !condition() {
-            guard ContinuousClock.now < deadline else {
-                Issue.record("Timed out waiting for \(description)", sourceLocation: sourceLocation)
-                return
-            }
-            guard await layout(window) else { return }
-        }
-    }
-
     /// The edge is a *global* Y. A `.local` frame would read 0 here forever,
     /// and the sheet driven by this would never leave the top of the screen.
     @Test("the top edge is reported in global coordinates once the view is laid out")
     func reportsAnInitialGlobalEdge() async throws {
         let recorder = TopEdgeRecorder()
         let offset = TopEdgeOffset(points: 100)
-        let window = try host(TopEdgeProbe(recorder: recorder, offset: offset))
-        defer { dismiss(window) }
+        let window = try HostedWindow(TopEdgeProbe(recorder: recorder, offset: offset))
+        defer { window.dismiss() }
 
-        await settle(window, until: { recorder.latest != nil }, "the first top edge")
+        await window.settle(until: "the first top edge") { recorder.latest != nil }
 
         let edge = try #require(recorder.latest)
         #expect(edge >= offset.points, "the probe sits below a \(offset.points)pt spacer")
-        #expect(edge < Self.height, "…and inside the window")
+        #expect(edge < HostedWindow.phone.height, "…and inside the window")
     }
 
     /// Moving the view by a known number of points has to move the reading by
@@ -177,14 +132,14 @@ struct TopEdgeReaderTests {
     func tracksTheEdgeAsItMoves() async throws {
         let recorder = TopEdgeRecorder()
         let offset = TopEdgeOffset(points: 100)
-        let window = try host(TopEdgeProbe(recorder: recorder, offset: offset))
-        defer { dismiss(window) }
-        await settle(window, until: { recorder.latest != nil }, "the first top edge")
+        let window = try HostedWindow(TopEdgeProbe(recorder: recorder, offset: offset))
+        defer { window.dismiss() }
+        await window.settle(until: "the first top edge") { recorder.latest != nil }
         let before = try #require(recorder.latest)
 
         let displacement: CGFloat = 160
         offset.points += displacement
-        await settle(window, until: { recorder.latest != before }, "the edge to follow the view")
+        await window.settle(until: "the edge to follow the view") { recorder.latest != before }
 
         let after = try #require(recorder.latest)
         #expect((after - before).isApproximatelyEqual(to: displacement, absoluteTolerance: 0.5))
@@ -204,25 +159,31 @@ struct TopEdgeReaderTests {
     func standingStillIsSilent() async throws {
         let recorder = TopEdgeRecorder()
         let offset = TopEdgeOffset(points: 100)
-        let window = try host(TopEdgeProbe(recorder: recorder, offset: offset))
-        defer { dismiss(window) }
-        await settle(window, until: { recorder.latest != nil }, "the first top edge")
+        let window = try HostedWindow(TopEdgeProbe(recorder: recorder, offset: offset))
+        defer { window.dismiss() }
+        await window.settle(until: "the first top edge") { recorder.latest != nil }
 
         let before = try #require(recorder.latest)
         offset.points += 40
-        await settle(window, until: { recorder.latest != before }, "the edge to follow the view")
+        await window.settle(until: "the edge to follow the view") { recorder.latest != before }
         let readings = recorder.count
         let edge = try #require(recorder.latest)
 
-        for narrower in stride(from: Self.width - 40, through: Self.width - 160, by: -40) {
-            window.frame = CGRect(x: 0, y: 0, width: narrower, height: Self.height)
-            for _ in 0..<3 {
-                guard await layout(window) else { return }
+        let size = HostedWindow.phone
+        for narrower in stride(from: size.width - 40, through: size.width - 160, by: -40) {
+            window.window.frame = CGRect(x: 0, y: 0, width: narrower, height: size.height)
+            await window.settle(until: "the probe to be laid out \(narrower) points wide") {
+                recorder.width == narrower
             }
         }
 
         #expect(recorder.latest == edge, "precondition: the top edge really did not move")
         #expect(recorder.count == readings, "a view whose top edge held still has nothing to report")
+
+        // The next move is one reading: none of the widths' came late.
+        offset.points += 40
+        await window.settle(until: "the edge to follow the view again") { recorder.latest != edge }
+        #expect(recorder.count == readings + 1)
     }
 
     /// Measuring must not size the thing being measured. `onGeometryChange`
@@ -235,14 +196,12 @@ struct TopEdgeReaderTests {
     func doesNotChangeLayout() async throws {
         let first = TopEdgeRecorder()
         let second = TopEdgeRecorder()
-        let window = try host(StackedProbes(first: first, second: second))
-        defer { dismiss(window) }
+        let window = try HostedWindow(StackedProbes(first: first, second: second))
+        defer { window.dismiss() }
 
-        await settle(
-            window,
-            until: { first.latest != nil && second.latest != nil },
-            "both probes to report"
-        )
+        await window.settle(until: "both probes to report") {
+            first.latest != nil && second.latest != nil
+        }
 
         let top = try #require(first.latest)
         let below = try #require(second.latest)

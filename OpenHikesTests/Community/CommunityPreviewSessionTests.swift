@@ -58,7 +58,7 @@ struct CommunityPreviewSessionTests {
     }
 
     /// The preview in a window of its own, built as ``MapSheet`` builds it.
-    func host() throws -> UIWindow {
+    func host() throws -> HostedWindow {
         let screen = CommunityHikeView(
             session: presentation.communityPreview(of: listing),
             transport: transport,
@@ -68,39 +68,23 @@ struct CommunityPreviewSessionTests {
             onBlock: { /* nowhere to go */ },
             remainsPushed: { [presentation, listing] in presentation.isPresentingCommunityHike(listing) }
         )
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(
-            rootView: NavigationStack { screen }.modelContainer(container)
-        )
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
+        return try HostedWindow(NavigationStack { screen }.modelContainer(container))
     }
 
     /// A turn of the phone, in the order a pool iPhone 18 Pro was measured to
     /// make one: the layout flips first; to landscape the panel's copy comes
     /// up before the sheet's goes, and back to portrait the panel's goes
     /// first and the sheet's comes up, goes and comes up again.
-    func turn(from window: UIWindow, to layout: SheetLayout) throws -> UIWindow {
+    func turn(from window: HostedWindow, to layout: SheetLayout) throws -> HostedWindow {
         presentation.layout = layout
         guard layout == .bottomSheet else {
             let panel = try host()
-            Self.takeDown(window)
+            window.dismiss()
             return panel
         }
-        Self.takeDown(window)
-        Self.takeDown(try host())
+        window.dismiss()
+        try host().dismiss()
         return try host()
-    }
-
-    static func takeDown(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
     }
 
     /// Whether the map's dot stands `meters` along the ridge.
@@ -116,8 +100,8 @@ struct CommunityPreviewSessionTests {
     func aTurnKeepsTheLoadedVisit() async throws {
         let session = presentation.communityPreview(of: listing)
         var window = try host()
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the page is up, with the map's dot at the trailhead") { dotStands(at: 0) }
+        defer { window.dismiss() }
+        await window.settle(until: "the page is up, with the map's dot at the trailhead") { dotStands(at: 0) }
         // Where a finger left it. The chart writes this and nothing else.
         session.tracker.trackerDistance = Self.scrubbedMeters
 
@@ -125,7 +109,7 @@ struct CommunityPreviewSessionTests {
             window = try turn(from: window, to: layout)
             // The effect a screen coming up for the visit has: it puts the
             // map's dot back where the chart's marker stands.
-            await settleDelegateHop(until: "the new host has put the dot where the marker was left") {
+            await window.settle(until: "the new host has put the dot where the marker was left") {
                 dotStands(at: Self.scrubbedMeters)
             }
             #expect(presentation.communityPreview(of: listing) === session)
@@ -141,15 +125,15 @@ struct CommunityPreviewSessionTests {
         transport.beforeDetailReturns = { await gate.wait() }
         let session = presentation.communityPreview(of: listing)
         var window = try host()
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the first host to ask") { !transport.recording.detailRequests.isEmpty }
+        defer { window.dismiss() }
+        await window.settle(until: "the first host to ask") { !transport.recording.detailRequests.isEmpty }
 
         // Both ways round while the request is out.
         window = try turn(from: window, to: .sidePanel)
         window = try turn(from: window, to: .bottomSheet)
         await gate.open()
 
-        await settleDelegateHop(until: "the answer is on the page the last host draws") {
+        await window.settle(until: "the answer is on the page the last host draws") {
             if case .loaded = session.phase { return dotStands(at: 0) }
             return false
         }

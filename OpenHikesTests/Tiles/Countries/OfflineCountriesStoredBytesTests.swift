@@ -15,7 +15,6 @@ import Foundation
 import SwiftUI
 import Synchronization
 import Testing
-import UIKit
 
 @MainActor
 @Suite("Offline countries: what they take on the disk")
@@ -44,30 +43,6 @@ struct OfflineCountriesStoredBytesTests {
         }
         try store.write(installed: [OfflineCountryStore.Record(country: country, installedAt: .now)])
         return await OfflineCountryHarness.make(in: directory, offering: [country], measuresFiles: measuresFiles)
-    }
-
-    private func host(_ view: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func close(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
-    }
-
-    /// Applies whatever the last change invalidated, now rather than later.
-    private func render(_ window: UIWindow) {
-        window.rootViewController?.view.setNeedsLayout()
-        window.layoutIfNeeded()
     }
 
     @Test("with every file there, what the areas take is what the index says they are")
@@ -114,19 +89,17 @@ struct OfflineCountriesStoredBytesTests {
             let harness = try await launch(in: directory, writing: [.extras: extras])
             let countries = harness.countries
             let screen = ShownAmounts()
-            let window = try host(MeasuringScreen(countries: countries, shown: screen))
-            defer { close(window) }
-            await settleDelegateHop(until: "the open screen shows the area without its basemap") {
-                render(window)
-                return screen.amounts.last == Int64(extras.count)
+            let window = try HostedWindow(MeasuringScreen(countries: countries, shown: screen))
+            defer { window.dismiss() }
+            await window.settle(until: "the open screen shows the area without its basemap") {
+                screen.amounts.last == Int64(extras.count)
             }
             let indexed = countries.installedByteCount
 
             countries.repair("SI")
             try harness.downloader.land(.basemap, as: basemap)
-            await settleDelegateHop(until: "the open screen shows the basemap back") {
-                render(window)
-                return screen.amounts.last == Int64(basemap.count + extras.count)
+            await window.settle(until: "the open screen shows the basemap back") {
+                screen.amounts.last == Int64(basemap.count + extras.count)
             }
             #expect(countries.installedByteCount == indexed, "the index's total is as it was")
         }

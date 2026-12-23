@@ -52,18 +52,16 @@ extension HikeDetailLineTests {
 
     /// `screen` in a window beside the hikes list's query, as the sheet has
     /// it.
-    private func host(pushed screen: some View) throws -> UIWindow {
-        let window = try window(hosting: VStack {
+    private func host(pushed screen: some View) throws -> HostedWindow {
+        try window(hosting: VStack {
             HikesListStandIn()
             NavigationStack { screen }
         })
-        window.layoutIfNeeded()
-        return window
     }
 
     /// Holds the line to being cold now, and after a save with `window`'s
     /// bodies run again.
-    private func expectColdLine(_ opened: OpenedLine, in window: UIWindow) async throws {
+    private func expectColdLine(_ opened: OpenedLine, in window: HostedWindow) async throws {
         let onOpening = Self.mainActorRead(of: opened.hike)
         #expect(onOpening.points == Self.longPoints)
         #expect(onOpening.duration >= .milliseconds(5), "read on opening: \(onOpening.duration)")
@@ -88,8 +86,8 @@ extension HikeDetailLineTests {
             mapController: MapController(),
             placePins: model.placePins
         ))
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
 
         try await expectColdLine(opened, in: window)
     }
@@ -107,8 +105,8 @@ extension HikeDetailLineTests {
             onAdded: { _ in /* no-op */ },
             onCancel: { /* no-op */ }
         ))
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the form has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        defer { window.dismiss() }
+        await window.settle(until: "the form has claimed its pins") { !self.model.placePins.rows.isEmpty }
 
         try await expectColdLine(opened, in: window)
     }
@@ -125,8 +123,8 @@ extension HikeDetailLineTests {
             placePins: model.placePins,
             search: HikePlacesAroundSearch()
         ))
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
 
         try await expectColdLine(opened, in: window)
     }
@@ -148,15 +146,14 @@ extension HikeDetailLineTests {
             placePins: model.placePins,
             search: search
         ))
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
         #expect(search.phase == .idle, "no line to ask along, so nothing is asked")
 
         line.show(hike, selection: model.selectedLine, followedBy: model.selectedLineStoreWatch)
 
-        await settleDelegateHop(until: "the line has been asked about") {
-            window.layoutIfNeeded()
-            return search.phase == .found
+        await window.settle(until: "the line has been asked about") {
+            search.phase == .found
         }
     }
 
@@ -194,7 +191,7 @@ extension HikeDetailLineTests {
                 onOpen: { _ in /* no-op */ }
             )
         ))
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
 
         try await expectColdLine(opened, in: window)
     }
@@ -208,7 +205,7 @@ extension HikeDetailLineTests {
             line: opened.line,
             transport: StubCommunityTransport()
         ))
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
 
         try await expectColdLine(opened, in: window)
     }
@@ -282,14 +279,14 @@ extension HikeDetailLineTests {
             mapController: MapController(),
             placePins: model.placePins
         ))
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
         let before = model.placePins.rows.first?.anchor?.offRouteMeters ?? .infinity
 
         let moved = Self.movedRoute
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { $0.replaceRoute(with: moved) }
 
-        await settleDelegateHop(until: "the pins are measured along the new line") {
+        await window.settle(until: "the pins are measured along the new line") {
             (self.model.placePins.rows.first?.anchor?.offRouteMeters ?? .infinity) < before
         }
     }
