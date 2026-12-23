@@ -271,17 +271,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     /// language. A default date style could give a Hebrew month its Gregorian
     /// name.
     func name(of month: MonthDistance, width: Date.FormatStyle.Symbol.Month, locale: Locale) -> String {
-        Self.middle(of: month).formatted(dateStyle(in: locale).month(width))
-    }
-
-    private func dateStyle(in locale: Locale) -> Date.FormatStyle {
-        Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-    }
-
-    /// A day well inside the month, so that no zone's offset names it for
-    /// the month on either side.
-    private static func middle(of month: MonthDistance) -> Date {
-        month.interval.start.addingTimeInterval(month.interval.duration / 2)
+        month.interval.middle.formatted(calendar.dateStyle(in: locale).month(width))
     }
 
     /// How far beyond the box of what a walk covered a hike's line may lie and
@@ -289,29 +279,18 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     /// off the line drawn for it.
     static let sameGroundMarginMeters = 200.0
 
-    /// The outings walked by `date`, one beginning at that moment included. A
-    /// walk is weighed only against the clocks that had begun by then too, so
-    /// what it gives up is always counted by a hike.
-    static func outings(
-        hikes: [LibraryHikeFacts],
-        walks: [LibraryWalkFacts],
-        asOf date: Date
-    ) -> [LibraryOuting] {
-        let begun = hikes.filter { hike in hike.clock.map { $0.start <= date } ?? true }
-        return outings(hikes: begun, walks: walks).filter { $0.date <= date }
-    }
-
-    /// Every outing in the library, whenever it is dated.
+    /// The outings walked by `date`, one beginning at that moment included.
     ///
     /// A counted hike whose line lay where a walk went is that afternoon's
     /// second copy, so the walk loses the share of its time that the clock
     /// covers, and is left out when the clock covers all of it. *Record
     /// Instead* leaves such a pair, and so does a file from another device. The
     /// share is an even pace's, because a walk does not keep which kilometres
-    /// fell in which minutes.
-    static func outings(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
+    /// fell in which minutes. Only a clock that had begun by `date` takes any,
+    /// so what a walk gives up is always counted by a hike.
+    static func outings(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts], asOf date: Date) -> [LibraryOuting] {
         let counted = hikes.compactMap { hike -> (hike: LibraryHikeFacts, clock: DateInterval)? in
-            guard let clock = hike.clock else { return nil }
+            guard let clock = hike.clock, clock.start <= date else { return nil }
             return (hike, clock)
         }
         let clocks = RecordedClocks(counted.map { hike, clock in
@@ -330,7 +309,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
         }
         let followed = walks.compactMap { walk -> LibraryOuting? in
             let share = unrecordedShare(of: walk, clocks: clocks)
-            guard share > 0 else { return nil }
+            guard share > 0, walk.startedAt <= date else { return nil }
             return LibraryOuting(
                 hikeID: walk.hikeID,
                 date: walk.startedAt,
@@ -617,4 +596,17 @@ nonisolated enum LibraryTotalsSweep {
         }
         return highest
     }
+}
+
+/// How *Totals* and *History* name their dates.
+nonisolated extension Calendar {
+    func dateStyle(in locale: Locale) -> Date.FormatStyle {
+        Date.FormatStyle(locale: locale, calendar: self, timeZone: timeZone)
+    }
+}
+
+nonisolated extension DateInterval {
+    /// A day well inside a month, so that no zone's offset names it for the
+    /// month on either side.
+    var middle: Date { start.addingTimeInterval(duration / 2) }
 }

@@ -78,7 +78,7 @@ struct LibraryTotalsOverlapTests {
         let hikes = [Self.savedTrail] + shape.clocks.map { Self.recording($0.lowerBound, $0.upperBound) }
         let walks = [Self.walk(0, 240)]
 
-        let outings = LibraryTotals.outings(hikes: hikes, walks: walks)
+        let outings = LibraryTotals.outings(hikes: hikes, walks: walks, asOf: .distantFuture)
 
         #expect(outings == Self.scanned(hikes: hikes, walks: walks))
         let walked = outings.filter(\.isWalk)
@@ -99,7 +99,8 @@ struct LibraryTotalsOverlapTests {
         let hikes = [Self.savedTrail, Self.recording(0, 60)]
         let walks = [Self.walk(30, 30), Self.walk(50, 40)]
 
-        #expect(LibraryTotals.outings(hikes: hikes, walks: walks) == Self.scanned(hikes: hikes, walks: walks))
+        let outings = LibraryTotals.outings(hikes: hikes, walks: walks, asOf: .distantFuture)
+        #expect(outings == Self.scanned(hikes: hikes, walks: walks))
     }
 
     // MARK: A whole library
@@ -119,7 +120,7 @@ struct LibraryTotalsOverlapTests {
             return Self.walk(start, start + Int.random(in: 0...600, using: &generator))
         }
 
-        let outings = LibraryTotals.outings(hikes: hikes, walks: walks)
+        let outings = LibraryTotals.outings(hikes: hikes, walks: walks, asOf: .distantFuture)
 
         #expect(outings == Self.scanned(hikes: hikes, walks: walks), "seed \(seed)")
         let kept = outings.count(where: \.isWalk)
@@ -149,7 +150,7 @@ struct LibraryTotalsOverlapTests {
             return Self.walk(start, start + Int.random(in: 0...600, using: &generator))
         }
 
-        let outings = LibraryTotals.outings(hikes: hikes, walks: walks)
+        let outings = LibraryTotals.outings(hikes: hikes, walks: walks, asOf: .distantFuture)
 
         #expect(outings == Self.scanned(hikes: hikes, walks: walks), "seed \(seed)")
         let keepsSome = outings.contains(where: \.isWalk)
@@ -158,7 +159,7 @@ struct LibraryTotalsOverlapTests {
 
     // MARK: - The scan it replaced
 
-    /// `LibraryTotals.outings(hikes:walks:)` as it was before #1118: every
+    /// `LibraryTotals.outings(hikes:walks:asOf:)` as it was before #1118: every
     /// walk scans every counted clock and merges what overlaps it.
     private static func scanned(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
         let clocks = hikes.compactMap(\.clock)
