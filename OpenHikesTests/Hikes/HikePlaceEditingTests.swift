@@ -201,7 +201,7 @@ struct HikePlaceEditingTests {
 
         #expect(hike.orderedPlaces.isEmpty)
         #expect(hike.places.isEmpty)
-        #expect(hike.placeRow(id: own.id) == nil)
+        #expect(hike.placeRow(id: own.id, on: nil, preparedBy: nil) == nil)
     }
 
     // MARK: The card

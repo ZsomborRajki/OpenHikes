@@ -118,22 +118,9 @@ struct HikePlaceAdder: View {
             TrailPlacePhotoButtons(
                 cameraIdentifier: "hike-place-adder-camera",
                 libraryIdentifier: "hike-place-adder-library",
-                onCamera: { Task { await openCamera() } },
-                onLibrary: {
-                    session.capture.pickedPhotos = []
-                    session.capture.showLibraryPicker = true
-                }
+                onCamera: { Task { $session.capture.openCamera(await CameraAccess.request()) } },
+                onLibrary: { session.capture.openLibrary() }
             )
-        }
-    }
-
-    /// Opens this screen's own camera. Where there is none, a simulator, it
-    /// says nothing.
-    private func openCamera() async {
-        switch await CameraAccess.request() {
-        case .granted: session.capture.showCamera = true
-        case .denied: session.capture.cameraAccessDenied = true
-        case .unavailable: break
         }
     }
 

@@ -78,10 +78,9 @@ final class NearbyPlaceFinder {
         isSearching = true
         outage = nil
         let area = NearbyPlaceSuggestions.area(around: coordinate)
-        let latitude = coordinate.latitude
-        let longitude = coordinate.longitude
         let search = Task { [weak self] in
-            let here = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            // Off the area, because a `CLLocationCoordinate2D` is not `Sendable`.
+            let here = area.coordinate
             let stored = await source.cachedPlaces(
                 near: area,
                 showing: Set(TrailPlaceSymbol.allCases),

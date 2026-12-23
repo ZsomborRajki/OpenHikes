@@ -26,56 +26,30 @@ struct TrailPlaceKindChips: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(TrailPointQuery.searchableSymbols, id: \.self) { kind in
-                    chip(kind, isOn: filter.shows(kind))
+                    TrailPlaceChip(
+                        label: Label(Self.title(of: kind), systemImage: kind.systemImageName),
+                        tint: kind.tint,
+                        isOn: filter.shows(kind),
+                        onChange: { set(kind, shown: $0) }
+                    )
+                    .accessibilityIdentifier("trail-place-kind-\(kind.rawValue)")
                 }
                 if let onPhotosChange {
-                    photosChip(isOn: filter.photosShown, onChange: onPhotosChange)
+                    // Drawn as a kind is, in a color no kind wears.
+                    TrailPlaceChip(
+                        label: Label("Photos", systemImage: "photo.on.rectangle"),
+                        tint: .purple,
+                        isOn: filter.photosShown,
+                        onChange: onPhotosChange
+                    )
+                    .accessibilityHint("Also finds photos from Wikimedia Commons")
+                    .accessibilityIdentifier("trail-place-kind-photos")
                 }
             }
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
-    }
-
-    @ViewBuilder
-    private func chip(_ kind: TrailPlaceSymbol, isOn: Bool) -> some View {
-        let label = Label(Self.title(of: kind), systemImage: kind.systemImageName)
-            .font(.subheadline.weight(.medium))
-        Group {
-            if isOn {
-                Button { set(kind, shown: false) } label: { label }
-                    .prominentGlassButtonStyle()
-                    .tint(kind.tint)
-            } else {
-                Button { set(kind, shown: true) } label: { label }
-                    .glassButtonStyle()
-            }
-        }
-        .buttonBorderShape(.capsule)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityIdentifier("trail-place-kind-\(kind.rawValue)")
-    }
-
-    /// Drawn as a kind is, in a color no kind wears.
-    @ViewBuilder
-    private func photosChip(isOn: Bool, onChange: @escaping (Bool) -> Void) -> some View {
-        let label = Label("Photos", systemImage: "photo.on.rectangle")
-            .font(.subheadline.weight(.medium))
-        Group {
-            if isOn {
-                Button { onChange(false) } label: { label }
-                    .prominentGlassButtonStyle()
-                    .tint(.purple)
-            } else {
-                Button { onChange(true) } label: { label }
-                    .glassButtonStyle()
-            }
-        }
-        .buttonBorderShape(.capsule)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityHint("Also finds photos from Wikimedia Commons")
-        .accessibilityIdentifier("trail-place-kind-photos")
     }
 
     private func set(_ kind: TrailPlaceSymbol, shown: Bool) {
@@ -99,6 +73,34 @@ struct TrailPlaceKindChips: View {
         // Nothing is searched for as either, so neither is ever a chip.
         case .caution, .junction: kind.label
         }
+    }
+}
+
+/// One chip: filled with its tint while it is on, plain glass while it is off.
+private struct TrailPlaceChip: View {
+    let label: Label<Text, Image>
+    let tint: Color
+    let isOn: Bool
+    /// Called with what the tap turns the chip to.
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        Group {
+            if isOn {
+                Button { onChange(false) } label: { words }
+                    .prominentGlassButtonStyle()
+                    .tint(tint)
+            } else {
+                Button { onChange(true) } label: { words }
+                    .glassButtonStyle()
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var words: some View {
+        label.font(.subheadline.weight(.medium))
     }
 }
 

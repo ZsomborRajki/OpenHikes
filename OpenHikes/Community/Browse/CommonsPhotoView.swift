@@ -169,20 +169,16 @@ struct CommonsPhotoView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("commons-photo-show-on-map")
-            ShareLink(
-                item: TrailPlaceCoordinates.mapsURL(camera, named: String(localized: "Photo")),
-                subject: Text("Photo"),
-                message: Text(
-                    [address, TrailPlaceCoordinates.text(camera), photo.credit.license.sourceURL.absoluteString]
-                        .compacted()
-                        .joined(separator: "\n")
-                )
-            ) {
-                Label("Share", systemImage: "square.and.arrow.up")
-                    .labelStyle(TrailPlaceActionLabelStyle())
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("commons-photo-share")
+            // Its own words: the photograph's page on Commons, and no title,
+            // which would only say *Photo*.
+            TrailPlaceShareButton(
+                title: String(localized: "Photo"),
+                coordinate: camera,
+                message: [address, TrailPlaceCoordinates.text(camera), photo.credit.license.sourceURL.absoluteString]
+                    .compacted()
+                    .joined(separator: "\n"),
+                identifier: "commons-photo-share"
+            )
         }
     }
 }

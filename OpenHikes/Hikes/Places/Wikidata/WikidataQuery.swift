@@ -163,7 +163,7 @@ nonisolated enum WikidataQuery {
             guard error.code == missingItemCode else { throw WikidataPlaceFailure.refused(code: error.code) }
             return WikidataEntity()
         }
-        guard let entity = answer.entities.values.first else { return WikidataEntity() }
+        guard let entity = answer.entities?.values.first else { return WikidataEntity() }
         return WikidataEntity(
             articles: entity.sitelinks.compactMapValues { pageTitle($0.title) },
             image: image(among: entity.claims.image)
@@ -227,19 +227,8 @@ nonisolated private struct APIError: Decodable {
 }
 
 nonisolated private struct EntityAnswer: Decodable {
-    let entities: [String: Entity]
+    let entities: [String: Entity]? // swiftlint:disable:this discouraged_optional_collection
     let error: APIError?
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        entities = try container.decodeIfPresent([String: Entity].self, forKey: .entities) ?? [:]
-        error = try container.decodeIfPresent(APIError.self, forKey: .error)
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case entities = "entities"
-        case error = "error"
-    }
 }
 
 /// One item, read leniently: MediaWiki encodes an empty object as `[]`, and an

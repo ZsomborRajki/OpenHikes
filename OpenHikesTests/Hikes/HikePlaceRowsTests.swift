@@ -339,7 +339,7 @@ struct HikePlaceRowsTests {
         try context.save()
 
         #expect(rows.rows(of: hike).isEmpty)
-        #expect(rows.row(place.id, of: hike) == nil)
+        #expect(hike.placeRow(id: place.id, on: nil, preparedBy: rows) == nil)
         #expect(tally.calls == 0)
     }
 }

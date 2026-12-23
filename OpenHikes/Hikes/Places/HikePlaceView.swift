@@ -151,16 +151,7 @@ struct HikePlaceView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("hike-place-show-on-map")
-            ShareLink(
-                item: TrailPlaceCoordinates.mapsURL(card.coordinate, named: card.title),
-                subject: Text(card.title),
-                message: Text([card.title, TrailPlaceCoordinates.text(card.coordinate)].joined(separator: "\n"))
-            ) {
-                Label("Share", systemImage: "square.and.arrow.up")
-                    .labelStyle(TrailPlaceActionLabelStyle())
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("hike-place-share")
+            TrailPlaceShareButton(title: card.title, coordinate: card.coordinate, identifier: "hike-place-share")
         }
     }
 

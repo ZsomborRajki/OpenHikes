@@ -42,7 +42,7 @@ nonisolated enum TrailPointDecoding {
             id: id,
             latitude: latitude,
             longitude: longitude,
-            tags: element.tags,
+            tags: element.tags ?? [:],
             showing: symbols
         )
     }
@@ -96,26 +96,7 @@ nonisolated extension TrailPointDecoding {
         let lat: Double?
         let lon: Double?
         let center: Center?
-        let tags: [String: String]
-
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            type = try container.decodeIfPresent(String.self, forKey: .type)
-            id = try container.decodeIfPresent(Int64.self, forKey: .id)
-            lat = try container.decodeIfPresent(Double.self, forKey: .lat)
-            lon = try container.decodeIfPresent(Double.self, forKey: .lon)
-            center = try container.decodeIfPresent(Center.self, forKey: .center)
-            tags = try container.decodeIfPresent([String: String].self, forKey: .tags) ?? [:]
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case type = "type"
-            case id = "id"
-            case lat = "lat"
-            case lon = "lon"
-            case center = "center"
-            case tags = "tags"
-        }
+        let tags: [String: String]? // swiftlint:disable:this discouraged_optional_collection
     }
 
     nonisolated struct Response: OverpassAnswer {

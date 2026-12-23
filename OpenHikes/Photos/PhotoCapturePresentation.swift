@@ -42,6 +42,28 @@ struct PhotoCaptureState {
         case captureNotStored
         case importFailed
     }
+
+    /// Presents the library picker with nothing chosen yet.
+    mutating func openLibrary() {
+        pickedPhotos = []
+        showLibraryPicker = true
+    }
+}
+
+extension Binding<PhotoCaptureState> {
+    /// Presents the camera, or the alert that offers Settings.
+    ///
+    /// A device with no camera is told nothing, on purpose: there is nothing
+    /// for Settings to change. Nothing is written then either, which is why
+    /// this is on the binding: a `mutating` method on the state is a write
+    /// whichever case it meets, and redraws the screen that holds it.
+    func openCamera(_ answer: CameraAccess.Outcome) {
+        switch answer {
+        case .granted: wrappedValue.showCamera = true
+        case .denied: wrappedValue.cameraAccessDenied = true
+        case .unavailable: break
+        }
+    }
 }
 
 extension View {

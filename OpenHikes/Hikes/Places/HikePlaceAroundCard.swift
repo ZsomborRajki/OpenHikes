@@ -168,11 +168,8 @@ private struct HikePlaceAroundCardContent: View {
                 TrailPlacePhotoButtons(
                     cameraIdentifier: "places-around-card-camera",
                     libraryIdentifier: "places-around-card-library",
-                    onCamera: { Task { await openCamera() } },
-                    onLibrary: {
-                        capture.pickedPhotos = []
-                        capture.showLibraryPicker = true
-                    }
+                    onCamera: { Task { $capture.openCamera(await CameraAccess.request()) } },
+                    onLibrary: { capture.openLibrary() }
                 )
             } else {
                 Button { onAdd(place.id) } label: {
@@ -182,26 +179,7 @@ private struct HikePlaceAroundCardContent: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("places-around-card-add")
             }
-            ShareLink(
-                item: TrailPlaceCoordinates.mapsURL(place.clCoordinate, named: title),
-                subject: Text(title),
-                message: Text([title, TrailPlaceCoordinates.text(place.clCoordinate)].joined(separator: "\n"))
-            ) {
-                Label("Share", systemImage: "square.and.arrow.up")
-                    .labelStyle(TrailPlaceActionLabelStyle())
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("places-around-card-share")
-        }
-    }
-
-    /// Opens the card's own camera. Where there is none, a simulator, it says
-    /// nothing.
-    private func openCamera() async {
-        switch await CameraAccess.request() {
-        case .granted: capture.showCamera = true
-        case .denied: capture.cameraAccessDenied = true
-        case .unavailable: break
+            TrailPlaceShareButton(title: title, coordinate: place.clCoordinate, identifier: "places-around-card-share")
         }
     }
 

@@ -142,3 +142,59 @@ struct PlacesAroundRows {
         )
     }
 }
+
+// MARK: - What a search has to say
+
+struct PlacesSearchingRow: View {
+    let title: LocalizedStringKey
+    let identifier: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            Text(title)
+                .foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// A search with no answer, and nothing on the list to show instead.
+struct PlacesSearchFailedView: View {
+    let outage: CuratedTrailOutage
+    let onRetry: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Couldn’t Search", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(TrailPointNotice.outage(outage).caption.text)
+        } actions: {
+            // A glass button, because a bare text button here is a 64 × 18 pt
+            // target.
+            Button("Try Again", action: onRetry)
+                .glassButtonStyle()
+        }
+    }
+}
+
+/// The same refusal over a list that has places on it.
+struct PlacesSearchOutageRow: View {
+    let outage: CuratedTrailOutage
+
+    var body: some View {
+        Label(TrailPointNotice.outage(outage).caption.text, systemImage: "exclamationmark.triangle.fill")
+            .font(.footnote)
+            .foregroundStyle(.orange)
+    }
+}
+
+struct PlacesNothingMappedView: View {
+    let description: LocalizedStringKey
+
+    var body: some View {
+        ContentUnavailableView("Nothing Mapped", systemImage: "mappin.slash", description: Text(description))
+    }
+}
