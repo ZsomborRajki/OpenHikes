@@ -2,70 +2,32 @@
 //  WeatherDaylight.swift
 //  OpenHikes
 //
-//  How much daylight is left, which is the weather fact a walk is planned
-//  around.
+//  One day's light.
 //
-//  `.current` and `.hourly` answer "what is it doing now and for the next
-//  twelve hours", which is what #403 set out to fix and did. Neither answers
-//  the question a hiker at a trailhead at four o'clock is actually asking.
-//  `.daily` carries it and costs no extra round trip, because
-//  `weather(for:including:)` is variadic. Each ``WeatherDaySummary`` keeps
-//  its own day's.
+//  **Every time is optional, because there are places with no sunrise and no
+//  sunset, and people hike in them.** North of the Arctic Circle WeatherKit
+//  sends none in June. That is a fact to draw, not a failure.
 //
-//  ## Why every field is optional
-//
-//  **There are places with no sunrise and no sunset, and people hike in
-//  them.** Above the Arctic Circle in June `sun.sunset` is `nil`, and it is
-//  `nil` again in December for the opposite reason. Northern Norway, Iceland
-//  and Swedish Lappland are hiking destinations rather than edge cases, so an
-//  absent sunset is a fact to draw rather than a failure to handle — and a
-//  non-optional field with a sentinel date would be a lie in the one place
-//  where the truth is the most interesting thing on the screen.
-//
-//  ## Civil dusk as well as sunset
-//
-//  Sunset is when the sun goes behind the horizon; civil dusk is when there
-//  stops being enough light to walk by, and in the mountains those are
-//  twenty-five to forty minutes apart. A hiker deciding whether to push on to
-//  the next hut is asking about the second one. Both are drawn because neither
-//  alone is honest: sunset is the one people plan by and civil dusk is the one
-//  that ends the walk.
+//  **Civil dusk as well as sunset**, because it is dusk that ends a walk:
+//  there is light to walk by until then, in the mountains 25 to 40 minutes
+//  after the sun has gone.
 //
 
 import CoreLocation
 import Foundation
 
-/// One day's light, from `.daily`.
-///
-/// A value with no framework in it, for the reason ``WeatherConditions`` is
-/// one: it crosses actors, it is restored from a stored blob as readily as
-/// from a response, and a suite or a preview can build one without an
-/// entitlement.
 nonisolated struct WeatherDaylight: Codable, Equatable, Sendable {
-    /// `nil` where the sun does not rise or set that day — see this file's
-    /// header.
     var sunrise: Date?
     var sunset: Date?
-    /// When there stops being enough light to walk by, which is the later of
-    /// the two and the one that ends a hike.
+    /// When there stops being enough light to walk by.
     var civilDusk: Date?
 
-    /// Whether there is anything at all to draw.
-    ///
-    /// A day inside the Arctic summer has no sunrise, no sunset and no civil
-    /// dusk, and a section drawn for it would be three empty rows under a
-    /// heading.
+    /// Whether there is anything to draw.
     var hasDaylightTimes: Bool {
         sunrise != nil || sunset != nil || civilDusk != nil
     }
 
-    /// How long until the light goes, measured from `date`.
-    ///
-    /// Civil dusk rather than sunset, for the reason the header gives: this is
-    /// the number a hiker decides on. `nil` when there is no dusk to count
-    /// towards, and **`nil` rather than a negative interval once it has
-    /// passed** — "−40 minutes of daylight" is not a thing to put on a screen,
-    /// and the row that reads this draws the time itself instead.
+    /// How long until civil dusk. `nil` without one, and once it has passed.
     func remainingLight(asOf date: Date) -> TimeInterval? {
         guard let civilDusk else { return nil }
         let remaining = civilDusk.timeIntervalSince(date)
@@ -75,24 +37,16 @@ nonisolated struct WeatherDaylight: Codable, Equatable, Sendable {
 
 extension WeatherSubject {
     /// Whether a reading requested for this subject is about the walk on
-    /// `hikeID`, and so may tell it when its light goes — see ``DuskWatch``.
+    /// `hikeID`, and so may tell it when its light goes (``DuskWatch``).
     ///
-    /// The walk and the badge are not tied together: browsing another trail
-    /// leaves the walk running and moves the badge to the trail being
-    /// browsed. So a reading counts only when it is about this walk — the
-    /// walked trail's own — or about somewhere within
-    /// ``WeatherFocus/trailFollowRadius`` of `coordinate`, where the walk is,
-    /// and so under the same sky: the hiker (``WeatherSubject/me``), or
-    /// another trail on the same hillside. A distant trail's dusk is a
-    /// different dusk, and so is a searched city's, however near — the
-    /// hiker asked about that city, not about here. With no position for the
-    /// walk, only the walked trail's own reading is about it.
+    /// It is when it is the walked trail's own, or taken within
+    /// ``WeatherFocus/trailFollowRadius`` of `coordinate`, where the walk is.
+    /// A searched place never is, however near: the hiker asked about that
+    /// place, not about here.
     ///
-    /// Asked of the subject a reading was *requested* for, never of the
-    /// badge's focus, which moves on ahead of the next reading — see
-    /// ``WeatherManager/daylight(forWalkOn:at:)``. A reading from another day
-    /// needs no rule here: its dusk has passed, and ``DuskWatch`` says
-    /// nothing about a dusk that has passed.
+    /// Ask it of the subject a reading was requested for, never of the
+    /// badge's, which moves on ahead of the next reading
+    /// (``WeatherManager/daylight(forWalkOn:at:)``).
     nonisolated func isAbout(walkOn hikeID: UUID, at coordinate: CLLocationCoordinate2D?) -> Bool {
         switch self {
         case .trail(_, hikeID, _):
