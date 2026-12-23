@@ -890,6 +890,7 @@
 		A85E855B2FE3EBF600558639 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconAlpenglow AppIconStarTrails AppIconSynthwave AppIconContours AppIconTrailMap AppIconPixelHiker";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = OpenHikes/OpenHikes.entitlements;
@@ -930,6 +931,7 @@
 		A85E855C2FE3EBF600558639 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconAlpenglow AppIconStarTrails AppIconSynthwave AppIconContours AppIconTrailMap AppIconPixelHiker";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = OpenHikes/OpenHikes.entitlements;

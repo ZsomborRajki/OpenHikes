@@ -824,6 +824,8 @@ is promoted, and stamps the version at build time: the tags, not
   - the Live Activity attributes type name
   - the `HikeLink` record type, its `document` field, the shape of a link's
     id and the address `https://openhikes.app/<id>` (*Links to a hike*)
+  - the names of the app's icon sets (`AppIconChoice`), which the system
+    keeps for a hiker's chosen icon
   - the first-run tips' ids (`FirstRunTipsTests`) and the name of
     `AppTips.isNewHiker`, the TipKit parameter that keeps a new hiker
   - the record names of the five sets of squares, which every installed
@@ -1318,18 +1320,25 @@ for one download, any of their states or provinces, from *Offline Maps*.
     addresses.
   - The hosted tests and the UI suites assert English copy, so they assume a
     simulator whose language is English, as CI's is.
-- **Everything in the app is free, and OpenHikes Pro only supports it**, by the
-  owner's decision. Pro is one monthly subscription that unlocks nothing, and
-  no feature, map or limit may read `ProSubscriptionStore.isSubscribed`: it
-  decides only what Settings' *OpenHikes Pro* row (`SettingsProRow`) says and
-  opens.
+- **Every map and hiking feature is free, and OpenHikes Pro unlocks extra app
+  icons alone** (`AppIconChoice`), by the owner's decision. Pro is one monthly
+  subscription that supports the app, and no feature, map or limit may read
+  `ProSubscriptionStore.isSubscribed`: it decides what Settings' *OpenHikes
+  Pro* row (`SettingsProRow`) says and opens, and which icons can be chosen
+  (`AppIconController`).
   - **`ProSubscriptionStore.productID` (`…pro.maps.monthly`) never changes.**
     It is recorded against every purchase.
-  - **Every place that sells it says that it is optional and unlocks
-    nothing**: `ProSupportView`, `OpenHikes.storekit`, the terms and the
-    support page in every language and the About page (all three on
-    openhikes.app), the README and App Store Connect. They change together.
-  - The screen is reached from that row alone.
+  - **Every place that sells it says that it is optional and unlocks the
+    icons**: `ProSupportView`, which shows each one, `OpenHikes.storekit`, the
+    terms and the support page in every language and the About page (all three
+    on openhikes.app), the README and App Store Connect. They change together.
+  - The screen is reached from that row and from a locked icon, both in
+    Settings.
+  - **The standard icon comes back when the subscription ends**, by the
+    owner's decision, and only on the App Store's signed word that it has
+    (`ProSubscriptionStore.hasEnded()`). `isSubscribed` is false for a
+    subscriber whose renewal the device has not heard of yet, so it never
+    takes an icon away.
 
 ## Render isolation, in practice
 

@@ -76,7 +76,7 @@
           ],
           "localizations" : [
             {
-              "description" : "Optional support for OpenHikes. The whole app is free, and this unlocks nothing.",
+              "description" : "Supports the app. Unlocks extra app icons.",
               "displayName" : "OpenHikes Pro",
               "locale" : "en_US"
             }

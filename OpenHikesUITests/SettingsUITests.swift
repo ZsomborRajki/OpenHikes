@@ -215,7 +215,7 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// Settings' row is the only way to OpenHikes Pro, and to **Restore
+    /// Settings' row is the way to OpenHikes Pro, and to **Restore
     /// Purchases** for a subscriber reinstalling. It says the subscription is
     /// optional. What the screen says is not read here: StoreKit draws it only
     /// once it has the product, which a UI run need not get.
@@ -299,6 +299,7 @@ nonisolated final class SettingsUITests: XCTestCase {
             .lockScreen: "live-activities-toggle",
             .healthAndPhotos: "saves-hikes-to-health-toggle",
             .storage: "storage-total",
+            .appIcon: "app-icon-AppIcon",
             .about: "app-version-row",
         ]
         for page in SettingsPage.alwaysListed {

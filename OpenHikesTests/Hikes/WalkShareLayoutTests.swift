@@ -55,7 +55,7 @@ struct WalkShareLayoutTests {
     )
     func theSignatureFitsItsBand(card: CGSize) {
         let unit = WalkShareMetrics.signatureUnit(for: card)
-        let drawn = UIHostingController(rootView: WalkShareWordmark(unit: unit))
+        let drawn = UIHostingController(rootView: WalkShareWordmark(icon: .standard, unit: unit))
             .sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity))
         let band = card.height * WalkShareLayout.wordmarkBand
 

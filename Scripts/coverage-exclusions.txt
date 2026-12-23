@@ -305,6 +305,12 @@
 # measure and delete is `OfflineStorageActions`' (`OfflineStorageAccountingTests`),
 # and how its bar is divided is `StorageBreakdown`'s (`StorageBreakdownTests`).
 #
+# Two arrived with the icons OpenHikes Pro unlocks: *App Icon* in Settings
+# (`AppIconSettings`) and the icons as the subscription's screen shows them
+# (`ProIconGallery`), all body code. Who may wear which icon, and when one is
+# taken off, is `AppIconController`'s and stays measured
+# (`AppIconControllerTests`).
+#
 # Two arrived on 2026-12-13, when a walk's share card got its shapes, its
 # strip of pictures and its options beside the box: the editor's controls
 # (`WalkShareControls`: the shape picker, the layout menu, the swatches) and
@@ -507,6 +513,8 @@ OpenHikes/Settings/HealthAndPhotosSettings.swift
 OpenHikes/Settings/StorageSettings.swift
 OpenHikes/Settings/StorageBreakdownSection.swift
 OpenHikes/Settings/SettingsProRow.swift
+OpenHikes/Settings/AppIconSettings.swift
+OpenHikes/Purchases/ProIconGallery.swift
 OpenHikes/Hikes/Detail/ElevationChartReadout.swift
 OpenHikes/Hikes/Detail/HikeActionRow+Archive.swift
 OpenHikes/Hikes/Trail/HikeTrailSection.swift

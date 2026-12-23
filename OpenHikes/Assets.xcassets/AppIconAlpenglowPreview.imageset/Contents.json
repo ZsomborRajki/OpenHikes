@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "AppIconAlpenglowPreview.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

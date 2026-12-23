@@ -88,7 +88,7 @@ private struct WalkShareStage: View {
                     .onTapGesture { model.selection = nil }
                     .accessibilityHidden(true)
                 if card.width > 0 {
-                    WalkShareCanvas(size: card) {
+                    WalkShareCanvas(size: card, icon: model.card.icon) {
                         WalkShareEditablePhoto(model: model, size: card)
                     } frost: { patches in
                         WalkShareEditableFrost(model: model, size: card, patches: patches)

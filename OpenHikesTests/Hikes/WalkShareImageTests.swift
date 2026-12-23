@@ -217,6 +217,24 @@ struct WalkShareImageTests {
         #expect(bottom.green < top.green, "and darker towards the figures")
     }
 
+    /// The rest of the card is the same picture each time, so only the icon
+    /// in the signature can tell two of these apart.
+    @Test("the card is signed with the icon the app wears")
+    func signedWithTheChosenIcon() throws {
+        let cards = try AppIconChoice.allCases.map { icon in
+            let data = try #require(WalkShareImage(
+                card: WalkShareFixture.card(icon: icon),
+                layout: .standard,
+                photoFrame: WalkSharePhotoFrame(),
+                canvas: Self.canvas
+            ).render())
+            Attachment.record(data, named: "walk-share-signed-\(icon.rawValue).jpeg")
+            return data
+        }
+
+        #expect(Set(cards).count == AppIconChoice.allCases.count)
+    }
+
     @Test("a card with no size yet has nothing to draw")
     func noSizeNoImage() {
         let image = WalkShareImage(

@@ -148,7 +148,8 @@ struct MapSheet: View {
                 locationManager: appModel.locationManager,
                 blocks: appModel.communityBlocks,
                 cloudSync: appModel.cloudSync,
-                proSubscription: appModel.proSubscription
+                proSubscription: appModel.proSubscription,
+                appIcons: appModel.appIcons
             )
         }
         // The words still in the field are asked again, because the map may have

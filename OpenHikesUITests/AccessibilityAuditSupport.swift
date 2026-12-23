@@ -264,6 +264,7 @@ extension XCTestCase {
 /// row is drawn only once somebody is blocked.
 nonisolated enum SettingsPage: String, CaseIterable {
     case about = "settings-about"
+    case appIcon = "settings-app-icon"
     case blocked = "settings-blocked"
     case healthAndPhotos = "settings-health-photos"
     case hiking = "settings-hiking"
@@ -274,6 +275,7 @@ nonisolated enum SettingsPage: String, CaseIterable {
     var title: String {
         switch self {
         case .about: "About"
+        case .appIcon: "App Icon"
         case .blocked: "Blocked"
         case .healthAndPhotos: "Health & Photos"
         case .hiking: "Hiking"

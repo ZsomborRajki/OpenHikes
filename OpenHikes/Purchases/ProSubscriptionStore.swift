@@ -3,9 +3,10 @@
 //  OpenHikes
 //
 //  Whether this Apple Account has OpenHikes Pro, the optional subscription that
-//  supports the app. It unlocks nothing: the answer decides what Settings' own
-//  row opens (``SettingsProRow``) and when ``ProSupportView`` closes, and no
-//  feature may read it.
+//  supports the app and unlocks its extra icons. The answer decides what
+//  Settings' own row opens (``SettingsProRow``), when ``ProSupportView`` closes
+//  and which icons can be chosen (``AppIconController``), and nothing else may
+//  read it.
 //
 
 import AsyncAlgorithms
@@ -240,5 +241,42 @@ final class ProSubscriptionStore {
             return true
         }
         return false
+    }
+
+    // MARK: - Ended
+
+    /// One of the App Store's records of the subscription: a customer has one
+    /// of their own, and another for each family member who shares theirs.
+    struct Standing {
+        let state: Product.SubscriptionInfo.RenewalState
+        /// Whether the App Store has signed a reason for the expiry.
+        let hasExpirationReason: Bool
+    }
+
+    /// Whether the App Store says the subscription is over, which is a
+    /// narrower thing than ``isSubscribed`` being false: an account that never
+    /// had one, and an App Store that does not answer, both say no here.
+    static func hasEnded() async -> Bool {
+        guard await !hasProEntitlement(),
+              case .verified(let latest) = await Transaction.latest(for: productID),
+              let group = latest.subscriptionGroupID,
+              let statuses = try? await Product.SubscriptionInfo.status(for: group)
+        else { return false }
+        return isOver(statuses.map { status in
+            guard case .verified(let renewal) = status.renewalInfo else {
+                return Standing(state: status.state, hasExpirationReason: false)
+            }
+            return Standing(state: status.state, hasExpirationReason: renewal.expirationReason != nil)
+        })
+    }
+
+    /// Every record revoked, or expired with the App Store's reason. A device
+    /// without signal passes the end of a period before it hears of the
+    /// renewal, so an expiry with no reason is not yet an end. Nor is a
+    /// payment being tried again.
+    static func isOver(_ standings: [Standing]) -> Bool {
+        !standings.isEmpty && standings.allSatisfy { standing in
+            standing.state == .revoked || (standing.state == .expired && standing.hasExpirationReason)
+        }
     }
 }

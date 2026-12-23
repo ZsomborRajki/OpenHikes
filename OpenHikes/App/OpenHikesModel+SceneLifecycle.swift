@@ -72,6 +72,7 @@ extension OpenHikesModel {
         junctionGuide.sceneDidBecomeActive()
         cloudSync.sceneDidBecomeActive()
         proSubscription.sceneDidBecomeActive()
+        appIcons.sceneDidBecomeActive()
     }
 
     func sceneWillResignActive() {

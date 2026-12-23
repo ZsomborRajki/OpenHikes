@@ -24,8 +24,8 @@ struct WalkShareFlow: View {
     let session: WalkShareSession
     var store: HikePhotoStore = .shared
 
-    /// For its `defaults`, where the layout is remembered: a UI-testing
-    /// launch's are its own.
+    /// For its `defaults`, where the layout is remembered (a UI-testing
+    /// launch's are its own), and the icon the card is signed with.
     @Environment(OpenHikesModel.self) private var appModel
 
     var body: some View {
@@ -112,7 +112,8 @@ struct WalkShareFlow: View {
             shape: drawing.shape,
             elevation: drawing.elevation,
             track: drawing.track,
-            tint: hike?.tintOpaque ?? .green
+            tint: hike?.tintOpaque ?? .green,
+            icon: appModel.appIcons.choice
         )
     }
 }
