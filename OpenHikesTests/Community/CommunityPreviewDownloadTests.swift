@@ -2,38 +2,13 @@
 //  CommunityPreviewDownloadTests.swift
 //  OpenHikesTests
 //
-//  When a preview's downloads are allowed to go, and what must have finished
-//  first.
+//  When a preview's downloads may be deleted, and whose. Deleted while the
+//  import still reads them, the saved hike loses its photographs. Deleted while
+//  the download still writes, the directory is made again and nothing collects
+//  it.
 //
-//  These are somebody else's photographs, held for as long as the screen
-//  showing them and no longer — which cuts both ways, and the second way is
-//  the one that was wrong. Deleting the directory while the *import* is
-//  reading out of it costs the hiker the pictures of a hike they asked for;
-//  deleting it while the *download* is still writing into it leaves files
-//  behind instead, because the writer re-creates the directory after the
-//  remove and nothing ever comes back for it.
-//
-//  Asserted against the ordering rather than against the view, for the reason
-//  `CommunityPhotoPairingTests` is `CKRecord`-free: what is worth pinning is
-//  invisible in the result. A discard that waited and a discard that raced
-//  both leave no directory on a good day.
-//
-//  The last test here is about the other half of backing out: what the load
-//  does with a detail that arrives anyway. Cancelling it is not enough on its
-//  own, because the transport's last cancellation check comes *before* it
-//  copies the photographs and a copy that finishes hands back a detail rather
-//  than throwing — and the work the load starts next includes an unstructured
-//  task that inherits no cancellation and is not yet held anywhere
-//  `onDisappear` can reach.
-//
-//  The last three are about *whose* directory is being removed rather than
-//  when. Waiting for a visit's own work is the whole protection, and it is no
-//  protection at all against a second visit to the same listing: that one has
-//  its own tasks, the discard left over from the first visit has never heard
-//  of them, and both were reading and writing the same path. So the name now
-//  carries the visit — see ``CommunityStaging/previewDirectory(of:in:)`` —
-//  and these pin what that name has to keep apart and what it has to hold
-//  still.
+//  The order is asserted and not only the result, because a discard that did
+//  not wait leaves no directory either, on a good day.
 //
 
 import Foundation
@@ -45,8 +20,6 @@ import Testing
 @MainActor
 @Suite("Community preview downloads")
 struct CommunityPreviewDownloadTests {
-    /// A directory with a file in it, so a premature remove is something a
-    /// test can see rather than something it has to infer.
     private func downloadDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("CommunityHikeTest-\(UUID().uuidString)", isDirectory: true)
@@ -54,10 +27,8 @@ struct CommunityPreviewDownloadTests {
         return directory
     }
 
-    /// Puts a stranger's photograph in a preview's directory and hands back the
-    /// file, so a test can ask after *that* rather than after the directory —
-    /// which is the difference the per-visit name is for: a discard that takes
-    /// the wrong directory takes the photographs in it.
+    /// Puts a photograph in a preview's directory, for a test to ask after: a
+    /// discard that takes the wrong directory takes what is in it.
     @discardableResult private func photograph(in directory: URL) throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let photo = directory.appendingPathComponent("photo-0.jpeg")
@@ -69,29 +40,20 @@ struct CommunityPreviewDownloadTests {
         FileManager.default.fileExists(atPath: url.path)
     }
 
-    /// Clears up a directory the discard under test was supposed to *spare*.
-    /// The suite's other cases end with nothing left in the temporary
-    /// directory because the thing they are testing removes it; the ones that
-    /// assert a directory survived have to do it themselves.
+    /// For a test that asserts a directory survived. Nothing else deletes it.
     private func remove(_ directories: URL...) {
         for directory in directories {
             try? FileManager.default.removeItem(at: directory)
         }
     }
 
-    /// The discard is fire-and-forget off a detached task, so this waits for
-    /// the directory to go rather than for a length of time — the same shape
-    /// `CommunityStagingTests` waits for a staging directory in.
+    /// The discard is a detached task that nothing hands back.
     private func settleRemoval(of directory: URL) async {
         await settleDelegateHop(until: "the download directory to be deleted") {
             !exists(directory)
         }
     }
 
-    /// The reported bug. Backing out mid-download left the load running: the
-    /// remove landed first, and the download then re-created the directory and
-    /// wrote a stranger's photographs into it, where nothing would ever
-    /// collect them.
     @Test("a download still running holds the directory open")
     func anUnfinishedDownloadDelaysTheRemoval() async throws {
         let directory = try downloadDirectory()
@@ -108,9 +70,6 @@ struct CommunityPreviewDownloadTests {
         #expect(!exists(directory))
     }
 
-    /// The half that was already right, and must stay right: the import is
-    /// reading a stranger's photographs out of here, and deleting underneath
-    /// it costs the hiker the pictures of a hike they asked for.
     @Test("an import still running holds the directory open")
     func anUnfinishedImportDelaysTheRemoval() async throws {
         let directory = try downloadDirectory()
@@ -127,8 +86,6 @@ struct CommunityPreviewDownloadTests {
         #expect(!exists(directory))
     }
 
-    /// Both at once is the ordinary shape of leaving a screen mid-import, and
-    /// neither one finishing is enough on its own.
     @Test("the directory outlives whichever finishes first")
     func bothMustFinishBeforeTheRemoval() async throws {
         let directory = try downloadDirectory()
@@ -148,29 +105,13 @@ struct CommunityPreviewDownloadTests {
         #expect(!exists(directory))
     }
 
-    /// The reported bug's twin, one step later. The hiker backs out while a
-    /// stranger's photographs are being copied: the transport has already made
-    /// its last cancellation check, so the copy finishes and the detail comes
-    /// back successfully into a load that has been cancelled.
-    ///
-    /// What that costs is not the directory — the discard above covers that —
-    /// but the trail analysis, which `load()` starts in an unstructured `Task`
-    /// straight after this call. That task inherits no cancellation, and
-    /// `onDisappear` has already run by the time it exists, so its own
-    /// `Task.isCancelled` guard is false and it would spend up to
-    /// ``TrailGraphProviding/maximumPrefetchRegions`` Overpass requests on a
-    /// preview that has gone. Refusing the detail here is what keeps `load()`
-    /// from ever reaching it: the throw lands in the branch that returns
-    /// without touching the phase.
-    ///
-    /// Pinned at the fetch rather than through the view because the analysis
-    /// is spawned from `@State` a suite cannot install — and because a
-    /// cancellation that was checked and one that was missed hand back the
-    /// same detail on any day the hiker stays.
+    /// The transport checks cancellation before it copies the photographs and
+    /// not after, so a hiker who leaves during the copy still gets a detail.
+    /// Taken, it would start a trail analysis that nothing can cancel any more
+    /// and that may ask Overpass.
     @Test("a detail that lands after the hiker leaves is refused")
     func aCancelledLoadRefusesTheDetail() async throws {
-        // Never created: the stub writes nothing, and what is under test is
-        // the check made after the transport has returned.
+        // Never created, because the stub writes nothing.
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("CommunityHikeTest-\(UUID().uuidString)", isDirectory: true)
         let transport = StubCommunityTransport()
@@ -184,8 +125,8 @@ struct CommunityPreviewDownloadTests {
                 photosOnRecord: 0
             )
         )
-        // Held open where the production transport is copying photographs,
-        // which is past the last cancellation check it makes.
+        // Held where the real transport copies photographs, past its last
+        // cancellation check.
         let gate = AsyncGate()
         transport.beforeDetailReturns = { await gate.wait() }
 
@@ -208,8 +149,6 @@ struct CommunityPreviewDownloadTests {
         }
     }
 
-    /// A preview the hiker backed out of before anything started, which is the
-    /// common case and must not wait on anything.
     @Test("nothing in flight removes the directory at once")
     func nothingPendingRemovesImmediately() async throws {
         let directory = try downloadDirectory()
@@ -220,17 +159,9 @@ struct CommunityPreviewDownloadTests {
         #expect(!exists(directory))
     }
 
-    /// The gesture the waiting above cannot survive: open a hike, back out
-    /// while its download is still running, open the *same* hike again, and let
-    /// the first visit's work finish underneath the second one.
-    ///
-    /// The first visit's discard is still pending — that is what the wait is
-    /// for — and it removes a path. While the path carried only the listing,
-    /// the path it removed was the one the second visit had just downloaded a
-    /// stranger's photographs into, and the import reading them would find
-    /// nothing there. Nothing in the first visit's task list mentions the
-    /// second visit, and nothing could: the second visit did not exist when the
-    /// discard was handed its work.
+    /// The first visit's discard is still waiting when the same hike is opened
+    /// again, and it knows nothing of the second visit's work. Only the visit
+    /// in the directory's name keeps the two apart.
     @Test("a reopened preview keeps the photographs the last visit's cleanup wanted")
     func aReopenedVisitOutlivesTheDiscardOfTheOneBeforeIt() async throws {
         let listing = CommunityListing.stub()
@@ -241,8 +172,7 @@ struct CommunityPreviewDownloadTests {
         try photograph(in: left)
         let photo = try photograph(in: reopened)
 
-        // The download the hiker backed out of, still going: the only reason
-        // the first visit's directory is still here to be removed at all.
+        // The download the hiker backed out of, still going.
         let gate = AsyncGate()
         let stranded = Task { await gate.wait() }
         CommunityHikeView.discardDownloads(at: left, after: [stranded, nil])
@@ -256,11 +186,8 @@ struct CommunityPreviewDownloadTests {
         remove(reopened)
     }
 
-    /// The other half of the same name, and the half a fresh directory per
-    /// *screen* would have broken: a push over an open preview is not the hiker
-    /// leaving it, `onDisappear` declines to discard for one — see
-    /// `remainsPushed` — and the view that comes back has to come back to its
-    /// own downloads rather than to a name nothing was ever written under.
+    /// A push over an open preview is not the hiker leaving it, so the screen
+    /// that comes back has to find its own downloads.
     @Test("a preview pushed over and returned to keeps one directory")
     func oneVisitKeepsOneDirectoryAcrossAPush() throws {
         let listing = CommunityListing.stub()
@@ -275,9 +202,8 @@ struct CommunityPreviewDownloadTests {
         remove(onOpening)
     }
 
-    /// A → B → A: a pin on the map pushes a second preview over an open one,
-    /// and backing out of that one discards it while the first is still sitting
-    /// underneath with its photographs loaded and its detail pointing at them.
+    /// A pin on the map pushes a second preview over an open one, whose
+    /// photographs are still in use underneath.
     @Test("backing out of a preview pushed over another spares the first")
     func aPushedPreviewsDiscardSparesTheOneUnderneath() async throws {
         let underneath = CommunityStaging.previewDirectory(

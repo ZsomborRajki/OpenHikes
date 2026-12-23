@@ -2,21 +2,13 @@
 //  CommonsPhotoView.swift
 //  OpenHikes
 //
-//  A Wikimedia Commons photograph the *Community* tab found, on its own
-//  screen — see ``CommunityCommonsPhotos``.
+//  A Wikimedia Commons photograph the *Community* tab found
+//  (``CommunityCommonsPhotos``), on its own screen, laid out as the maker's
+//  place card is for a photograph.
 //
-//  Laid out as the maker's place card is when it is about a photograph,
-//  because it is the same thing reached from the other side: the picture at
-//  the head with its credit on it (a tap opens it full screen — see
-//  ``CommonsPhotoGallery``), what it is and when it was taken,
-//  the place, and what can be done about it. See ``TrailPlacePhotoHeader``.
-//
-//  The verb is *Plan a Trail Here*: the trail maker opens with **where the
-//  camera stood** as the destination and the start left open, as Apple Maps'
-//  Directions opens. Where the camera stood, not what it was pointed at,
-//  because that is the only position Commons knows and it is the spot a
-//  hiker can walk to and see the view from. See
-//  ``TrailDraftController/plan(to:)``.
+//  *Plan a Trail Here* goes to where the camera stood and not to what it was
+//  pointed at, because that is the spot a hiker can walk to and see the view
+//  from.
 //
 
 import Algorithms
@@ -31,23 +23,18 @@ struct CommonsPhotoView: View {
     let found: CommunityCommonsPhotos
     let mapController: MapController
     let maker: TrailDraftController
-    /// Whether the map is still to be asked to bring the photograph into
-    /// view, so it is asked once a push. `.task` runs again whenever the
-    /// screen is built again, and by then the hiker may have moved the map.
-    ///
-    /// Asked of the sheet's presentation rather than kept in this screen's
-    /// `@State`, which a rotation drops with the host — see
+    /// Whether the map is still to be asked to bring the photograph into view.
+    /// Asked once a push, because `.task` runs again whenever the screen is
+    /// built again, and by then the hiker may have moved the map. See
     /// ``SheetPresentation/claimsFirstFraming(of:)``.
     let claimsFirstFraming: () -> Bool
-    /// Opens the gallery over this screen: the photographs to page through,
-    /// and the one to open at.
+    /// Opens the gallery over this screen.
     let onOpenGallery: (_ photos: [CommonsPhoto], _ opening: CommonsPhoto) -> Void
 
-    /// The address MapKit found, `nil` until it answers and for a spot it
-    /// cannot place.
+    /// `nil` until MapKit answers, and for a spot it cannot place.
     @State private var address: String?
     /// The photograph with a file still on disk, once the one this screen
-    /// opened on has lost its own — see ``CommunityCommonsPhotos/usable(_:)``.
+    /// opened on has lost its own. See ``CommunityCommonsPhotos/usable(_:)``.
     @State private var restored: CommonsPhoto?
 
     init(
@@ -91,10 +78,9 @@ struct CommonsPhotoView: View {
                     photo: current,
                     accessibilityIdentifier: "commons-photo-header"
                 ) { [found, current, onOpenGallery] in
-                    // The tab's answer to page through, unless a newer one
-                    // has replaced the answer this photograph came from.
-                    // Read on the tap, so a search landing behind the screen
-                    // does not redraw it.
+                    // The tab's answer to page through, unless a newer one has
+                    // replaced it. Read on the tap, so that a search landing
+                    // behind the screen does not redraw it.
                     onOpenGallery(found.photos.contains(current) ? found.photos : [current], current)
                 }
                 header
@@ -104,17 +90,12 @@ struct CommonsPhotoView: View {
             .padding()
         }
         .softScrollEdgeEffect(for: .top)
-        // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel()
         .accessibilityIdentifier("commons-photo-screen")
         .task(id: photo.fileURL) {
             if claimsFirstFraming() {
-                // Up from under the sheet, where a pin near the bottom of the
-                // search area would otherwise be hidden behind the screen it
-                // opened — and nothing more. The pin was tapped where it
-                // stood, so the zoom stays the hiker's, and the pins around it
-                // are still on screen after Back. *Show on Map* below is the
-                // close look.
+                // Up from under the sheet, at the hiker's zoom. *Show on Map*
+                // is the close look.
                 mapController.reveal(camera)
                 address = nil
             }
@@ -122,9 +103,7 @@ struct CommonsPhotoView: View {
             guard address == nil else { return }
             address = await maker.address(at: camera)
         }
-        // Again for every answer that lands while the screen is up, each of
-        // which can delete the file.
-        // Read here, by the pushed screen alone, a search at a time.
+        // Every answer that lands while the screen is up can delete the file.
         .task(id: found.revision) {
             guard let usable = await found.usable(current), usable != current else { return }
             restored = usable
@@ -169,8 +148,8 @@ struct CommonsPhotoView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("commons-photo-show-on-map")
-            // Its own words: the photograph's page on Commons, and no title,
-            // which would only say *Photo*.
+            // The photograph's page on Commons, and not the title, which would
+            // only say *Photo*.
             TrailPlaceShareButton(
                 title: String(localized: "Photo"),
                 coordinate: camera,
@@ -184,9 +163,7 @@ struct CommonsPhotoView: View {
 }
 
 extension CommonsPhotoView: Equatable {
-    /// The photograph and what the screen draws from, by identity — and not
-    /// the two closures, which ask and append to the sheet's presentation
-    /// about this photograph whichever copy of them runs. See
+    /// Without the two closures, for the reason in
     /// `HikeDetailView+Equatable.swift`.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.photo == rhs.photo && lhs.found === rhs.found && lhs.mapController === rhs.mapController

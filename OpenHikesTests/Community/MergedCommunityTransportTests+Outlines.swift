@@ -2,13 +2,8 @@
 //  MergedCommunityTransportTests+Outlines.swift
 //  OpenHikesTests
 //
-//  The route outlines both halves answer in one dictionary, and what a
-//  refusal on either side costs.
-//
-//  An extension of `MergedCommunityTransportTests` in a file of its own rather
-//  than a suite of its own, for the reason `MergedCommunityTransportTests+Curated`
-//  gives: the same type under test with the same two stubs behind it, split
-//  off when the file it came from passed the length limit.
+//  The route outlines both halves answer in one dictionary, and what a refusal
+//  on either side costs.
 //
 
 import CoreLocation
@@ -20,11 +15,7 @@ import Testing
 // MARK: - Lines for both kinds, in one answer
 
 extension MergedCommunityTransportTests {
-    /// The map draws one array of lines, so the two kinds have to arrive in
-    /// one dictionary keyed the same way. The second assertion is the load
-    /// bearing one: CloudKit is asked about its own ids and *only* its own, so
-    /// a page of mixed rows costs exactly one request and it carries nothing
-    /// Overpass minted.
+    /// CloudKit is asked once, and about its own ids alone.
     @Test("one dictionary answers for both kinds, and CloudKit sees only its own ids")
     func outlinesAnswerForBothKinds() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
@@ -45,11 +36,8 @@ extension MergedCommunityTransportTests {
         #expect(outlines[curatedListing.id]?.count == trail.route.count)
     }
 
-    /// A curated listing only exists because its line was already fetched, so
-    /// drawing a page of them is a cache read rather than a request. A version
-    /// that asked CloudKit for lines it could never hold would spend a public
-    /// database round trip per pan for a dictionary that always came back
-    /// empty.
+    /// CloudKit holds no line for one, so asking would spend a round trip on an
+    /// empty answer.
     @Test("a page of curated routes costs no CloudKit request at all")
     func curatedOnlyOutlinesAskNothing() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.nearest)
@@ -62,12 +50,8 @@ extension MergedCommunityTransportTests {
         #expect(outlines[listing.id]?.count == trail.route.count)
     }
 
-    /// The comment above used to say the curated half *needs no request at
-    /// all*, and a loop of single lookups made that true only while every line
-    /// happened to be cached. A long browse evicts entries and a saved link
-    /// arrives with no search before it — and then a page of pins was one
-    /// Overpass round trip each, at up to thirty seconds of server timeout
-    /// apiece, from a path documented as a cache read.
+    /// A lookup for each pin would be an Overpass round trip for every line the
+    /// cache does not hold.
     @Test("a page of curated pins is one question, not one per pin")
     func curatedOutlinesAreAskedInOneGo() async throws {
         let trails = (0..<Self.page).map { index in
@@ -85,8 +69,6 @@ extension MergedCommunityTransportTests {
         )
     }
 
-    /// Partial by contract on both sides, which is what keeps one half's
-    /// failure from clearing the other's lines off the map.
     @Test("CloudKit failing costs its own lines and not the curated ones")
     func aFailedPublishedOutlineLeavesTheCuratedLines() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
@@ -101,10 +83,8 @@ extension MergedCommunityTransportTests {
         #expect(outlines[curatedListing.id]?.count == trail.route.count)
     }
 
-    /// The lookup throws only when it found nothing and Overpass refused, and
-    /// answering that with an empty dictionary told the browser these pins
-    /// have no line, so it never asked about them again until the next
-    /// search. A refusal has to arrive as one, for the browser to free them.
+    /// An empty dictionary would tell the browser that these pins have no line,
+    /// and it would not ask about them again until the next search.
     @Test("a refused curated lookup is the failure of a curated-only request")
     func aRefusedCuratedLookupFailsACuratedOnlyRequest() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.nearest)
@@ -117,7 +97,6 @@ extension MergedCommunityTransportTests {
         }
     }
 
-    /// The mirror of the case above: a published line in hand is still drawn.
     @Test("a refused curated lookup costs its own lines and not the published ones")
     func aRefusedCuratedLookupLeavesThePublishedLines() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
@@ -137,10 +116,8 @@ extension MergedCommunityTransportTests {
         #expect(Set(outlines.keys) == ["listing-a"])
     }
 
-    /// A published hike shared before outlines were answers with no line, so a
-    /// published half that succeeded can still leave nothing to draw, and then
-    /// the curated refusal is the request's, or the browser would keep the
-    /// refused pins as answered.
+    /// A hike published before outlines existed has no line, so the published
+    /// half can succeed and still leave nothing to draw.
     @Test("a refused curated lookup fails a request whose published half drew nothing")
     func aRefusedCuratedLookupFailsWhenThePublishedHalfDrewNothing() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
@@ -155,8 +132,6 @@ extension MergedCommunityTransportTests {
         }
     }
 
-    /// Both halves failing leaves nothing to be partial about, so the request
-    /// fails rather than answering an empty dictionary that reads as no lines.
     @Test("both halves failing fails the request")
     func bothHalvesFailingFailsTheRequest() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
