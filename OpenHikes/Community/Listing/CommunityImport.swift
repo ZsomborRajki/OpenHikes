@@ -297,8 +297,6 @@ nonisolated enum CommunityImport {
         return photos
     }
 
-    /// Reads a downloaded file off the main actor. `@concurrent`, because a
-    /// bare `nonisolated async` function runs on its caller's executor.
     @concurrent
     private static func readFile(at url: URL) async -> Data? {
         try? Data(contentsOf: url, options: .mappedIfSafe)

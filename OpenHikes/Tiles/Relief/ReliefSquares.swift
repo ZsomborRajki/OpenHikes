@@ -84,8 +84,7 @@ nonisolated final class ReliefSquares: Sendable {
     }
 
     /// The heights under `tile`, fetching the squares this device does not
-    /// hold. `@concurrent`, because decoding and sampling are milliseconds of
-    /// work that must not land on whichever actor asked.
+    /// hold. Decoding and sampling are milliseconds of work.
     @concurrent
     func heights(under tile: VectorTileAddress) async -> Answer {
         guard Self.shades(tile) else { return .unshaded }

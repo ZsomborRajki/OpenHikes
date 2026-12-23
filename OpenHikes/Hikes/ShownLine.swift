@@ -240,8 +240,6 @@ final class ShownLine {
         }
     }
 
-    /// `@concurrent`, because a `nonisolated async` function runs on its
-    /// caller's executor, and the caller is the main actor.
     @concurrent
     nonisolated private static func line(of read: SelectedLine.Read) async -> SelectedLine.Line {
         SelectedLine.Line(route: await read.route, distanceMeters: await read.distanceMeters)

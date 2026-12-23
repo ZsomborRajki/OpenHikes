@@ -175,9 +175,6 @@ final class DisplayedRouteCoordinateCache {
     }
 
     /// Projects `line` off the main actor, where the read is waited for too.
-    ///
-    /// `@concurrent`, because a `nonisolated async` function runs on its caller's
-    /// executor, and the caller is the main actor.
     @concurrent
     nonisolated static func projectOffMain(
         _ line: SelectedLine.Read,

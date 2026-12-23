@@ -432,9 +432,9 @@ extension HikeIntentCoordinator {
 
     /// The finished ones of every hike `reads` returns, newest first.
     ///
-    /// `@concurrent`, because its caller is on the main actor. The rows come
-    /// through ``LibraryTotalsSweep/Reads`` so that a suite sees where the read
-    /// ran, so they are filtered and sorted here and not by a predicate.
+    /// The rows come through ``LibraryTotalsSweep/Reads`` so that a suite sees
+    /// where the read ran, so they are filtered and sorted here and not by a
+    /// predicate.
     @concurrent
     nonisolated private static func readFinishedHikes(
         from container: ModelContainer,

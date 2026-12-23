@@ -113,9 +113,6 @@ struct CommunityPhotoTile: View {
     /// The decode behind every reader of these files: this tile, a page of
     /// ``CommunityPhotoViewer`` and a map pin's callout
     /// (``CommunityPhotoMapAnnotation``).
-    ///
-    /// `@concurrent`, because the caller is a SwiftUI `.task` on the main
-    /// actor.
     @concurrent
     static func decode(_ url: URL, maxPixelSize: Int) async -> PhotoImage? {
         guard let cgImage = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }

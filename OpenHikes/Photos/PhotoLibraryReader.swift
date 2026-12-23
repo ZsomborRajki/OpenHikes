@@ -78,7 +78,7 @@ protocol PhotoLibraryReading: Sendable {
     ) async -> LoadedPhotoImage?
 
     /// The asset's own bytes, EXIF included, for the copy written into the
-    /// hike. `@concurrent` for the reason ``thumbnail(for:maxPixelSize:)`` is.
+    /// hike.
     @concurrent
     func imageData(for localIdentifier: String) async -> Data?
 }

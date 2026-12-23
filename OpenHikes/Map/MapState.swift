@@ -81,8 +81,7 @@ final class WalkHighlight {
 
 nonisolated extension WalkHighlight {
     /// The covered `ranges` of a route as drawable stretches, split at every
-    /// pause: see ``RouteProfile/stretches(covering:)``. `@concurrent`, because a
-    /// long hike is twenty thousand points.
+    /// pause: see ``RouteProfile/stretches(covering:)``.
     @concurrent
     static func segments(
         covering ranges: [ClosedRange<Double>],

@@ -311,9 +311,6 @@ nonisolated extension TileCache {
     /// (``loadStoredTileResult(forKey:)``) and has it refreshed behind
     /// (``refreshStaleTileResult(forKey:url:)``).
     ///
-    /// `@concurrent`, because everything below the memory hit is synchronous
-    /// disk work, which would otherwise run on a main-actor caller's executor.
-    ///
     /// Asks ``TileNetworkPolicy`` as `.interactive`.
     @concurrent
     func loadTileResult(forKey key: String, url: URL) async -> TileLoadResult {

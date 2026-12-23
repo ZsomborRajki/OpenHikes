@@ -69,9 +69,6 @@ nonisolated struct OverpassConversation: Sendable {
     /// Runs one pass: the gate, the request, the caller's own decode, and one
     /// more attempt when the server answered *not this second*.
     ///
-    /// `@concurrent` because `decoding` parses a whole answer, which would
-    /// otherwise run on the actor of whoever asked.
-    ///
     /// - Parameters:
     ///   - serverTimeout: The `[timeout:]` this query carries: see
     ///     ``OverpassRequest/idleTimeout(forServerTimeout:)``.

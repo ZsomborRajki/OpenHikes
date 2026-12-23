@@ -93,9 +93,7 @@ nonisolated struct WeatherWidgetPublisher: Sendable {
     /// Writes `reading`, or clears the stored one for `nil`, and asks for a
     /// redraw only if some widget would draw something else.
     ///
-    /// `@concurrent`, because the caller is on the main actor and this is file
-    /// work. Calls in a row have to be chained
-    /// (``WeatherManager/publish(_:)``).
+    /// Calls in a row have to be chained (``WeatherManager/publish(_:)``).
     ///
     /// The redraw is decided by what the store holds after the write. One that
     /// did not land, as when the container is still locked, changes no picture

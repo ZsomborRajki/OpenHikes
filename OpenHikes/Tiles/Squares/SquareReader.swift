@@ -114,9 +114,8 @@ nonisolated extension SquareReader {
     }
 
     /// The squares named `names` from the server, in one request, whatever this
-    /// device holds. `@concurrent`, so an actor that asks is not held while a
-    /// square is decoded. Throws only a cancellation: a request given up on is
-    /// not an unreachable square.
+    /// device holds. Throws only a cancellation: a request given up on is not an
+    /// unreachable square.
     @concurrent
     func fetch(_ names: [String]) async throws -> Reading {
         let answer: TrailCellFetch
