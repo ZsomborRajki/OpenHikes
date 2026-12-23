@@ -2,32 +2,16 @@
 //  MapSheet+RouteEdit.swift
 //  OpenHikes
 //
-//  The two screens about a hike's line, pushed onto the sheet: Route Style and
-//  *Edit Route*.
+//  *Edit Route*, pushed onto the sheet: see ``RouteTrimView``.
 //
 
 import OpenHikesData
 import SwiftUI
 
 extension MapSheet {
-    /// A switch of its own so the sheet's list of destinations stays one the
-    /// linter allows.
-    @ViewBuilder
-    func routeDestination(for route: SheetRoute) -> some View {
-        switch route {
-        case let .routeStyle(hike):
-            RouteStyleView(hike: hike)
-        case let .routeEdit(hike):
-            routeEditDestination(of: hike, route: route)
-        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .newPlace, .offlineCountries, .pendingPhotos,
-            .pendingSubmission, .place, .placesAround, .placesNearby, .recording, .totals, .trailDraft, .walk:
-            EmptyView()
-        }
-    }
-
     /// *Edit Route*. Its cuts are kept by the presentation, so a rotation keeps
     /// them.
-    private func routeEditDestination(of hike: Hike, route: SheetRoute) -> some View {
+    func routeEditDestination(of hike: Hike, route: SheetRoute) -> some View {
         let line = presentation.hikeInteraction(for: hike).line
         return RouteTrimView(
             hike: hike,
