@@ -2,31 +2,15 @@
 //  CommunityHikeView+Curated.swift
 //  OpenHikes
 //
-//  The two sections a curated route has and a published hike does not.
-//
-//  Split from `CommunityHikeView.swift` for length alone — that file was over
-//  SwiftLint's ceiling the moment these arrived — which is why these are
-//  `internal` rather than `private`: `private` is file-scoped in Swift, and
-//  these two files are one type. The same arrangement
-//  `CloudKitCommunityTransport+Reviewing.swift` is in, for the same reason.
-//
-//  What is here is everything that follows from a route nobody published: the
-//  facts that stand where an author and a strip of photographs would be, and
-//  the credit that has to be *linked* rather than merely present.
+//  The two sections a curated route has and a published hike does not: what
+//  OpenStreetMap says about it, and the linked credit it is owed.
 //
 
 import SwiftUI
 
 extension CommunityHikeView {
-    /// What the signpost at the trailhead says, for a route nobody published.
-    ///
-    /// Above *Surface* and *Difficulty* rather than below, because those two
-    /// are measured *from* OpenStreetMap and these are quoted *from* it: the
-    /// waymark and the two ends are how a hiker recognises this path on the
-    /// ground, and they are the first thing they would look for. Absent when
-    /// there is nothing in it, which is the rule every section on this screen
-    /// follows — a region tagged by one mapper on one evening draws no rows
-    /// rather than a heading over blanks.
+    /// What the signpost at the trailhead says: how a hiker recognizes this
+    /// path on the ground. Absent when there is nothing in it.
     @ViewBuilder var trailFactsSection: some View {
         if let facts = listing.curatedFacts, !facts.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
@@ -59,15 +43,9 @@ extension CommunityHikeView {
         }
     }
 
-    /// The credit ODbL requires, with the licence reachable from it.
-    ///
-    /// A *link* rather than a line of text, which is the obligation rather
-    /// than a nicety: ``TileAttribution`` already carries the argument for the
-    /// whole app — "every provider here requires the credit to be *linked*,
-    /// not merely present" — and a screen whose entire content is OSM data is
-    /// not the place to make an exception. It doubles as the answer to the
-    /// *Report* item this screen does not draw for a curated route: a wrong
-    /// trail is fixed where it is wrong.
+    /// The credit ODbL requires, which has to be *linked*: see
+    /// ``TileAttribution``. Also where a wrong trail is corrected, since a
+    /// curated route has no Report.
     @ViewBuilder var curatedAttribution: some View {
         if let relationID = listing.relationID {
             VStack(alignment: .leading, spacing: 4) {

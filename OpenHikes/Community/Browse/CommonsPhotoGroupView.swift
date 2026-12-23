@@ -2,21 +2,13 @@
 //  CommonsPhotoGroupView.swift
 //  OpenHikes
 //
-//  Wikimedia Commons photographs the *Community* tab found standing too close
-//  together on the map to draw apart, on a screen of their own — see
-//  `MapCommunityCommonsPhotos.swift` for how the map groups them.
+//  Wikimedia Commons photographs too close together on the map to draw apart,
+//  as a grid. See `MapCommunityCommonsPhotos.swift`.
 //
-//  A grid, as Photos opens a group on its map (the user's call of
-//  2026-10-20, over zooming the map in until the group comes apart and over
-//  opening the newest photograph with the rest a swipe away). The pictures
-//  are what the hiker tapped to see, all of them at once, and photographs
-//  taken from one spot are a group no zoom ever separates. The map is left
-//  where it is: a tile opens that photograph's own screen over this one —
-//  see ``CommonsPhotoView`` — and Back comes back here.
-//
-//  The credit is one sentence for the set, as under a curated route's strip:
-//  each photograph's own credit is on its screen, and on its tile to a screen
-//  reader, and a grid of thumbnails has no room for sixteen of them.
+//  A grid, by the owner's decision: photographs taken from one spot are a group
+//  no zoom separates. A tile opens the photograph's own screen,
+//  ``CommonsPhotoView``, over this one. Each photograph's credit is there, and
+//  the grid carries one sentence for the set.
 //
 
 import Algorithms
@@ -27,14 +19,14 @@ import SwiftUI
 struct CommonsPhotoGroupView: View {
     /// Newest first — see ``CommunityCommonsPhotoAnnotation/photos(in:)``.
     let photos: [CommonsPhoto]
-    /// What the tab found, which a tile asks for a photograph's file again
-    /// once a later search has deleted it.
+    /// What the tab found, which a tile asks for a file again once a later
+    /// search has deleted it.
     let found: CommunityCommonsPhotos
     let mapController: MapController
-    /// Whether the map is still to be asked to bring the group into view, so
-    /// it is asked once a push: `.task` runs again when a photograph opened
-    /// from here is popped, and when a rotation builds the screen again in
-    /// the other host. See ``SheetPresentation/claimsFirstFraming(of:)``.
+    /// Whether the map is still to be asked to bring the group into view. Asked
+    /// once a push, because `.task` runs again when a photograph opened from
+    /// here is popped and when a rotation builds the screen again. See
+    /// ``SheetPresentation/claimsFirstFraming(of:)``.
     let claimsFirstFraming: () -> Bool
     /// Opens a photograph's screen over this one.
     let onOpen: (CommonsPhoto) -> Void
@@ -70,7 +62,6 @@ struct CommonsPhotoGroupView: View {
             .padding()
         }
         .softScrollEdgeEffect(for: .top)
-        // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel()
         .accessibilityIdentifier("commons-photo-group-screen")
         .navigationTitle(Text("Photos"))
@@ -79,8 +70,7 @@ struct CommonsPhotoGroupView: View {
         #endif
         .task {
             guard let spot = Self.spot(of: photos), claimsFirstFraming() else { return }
-            // Up from under the sheet, at the hiker's zoom — for the reason
-            // ``CommonsPhotoView`` gives.
+            // Up from under the sheet, at the hiker's zoom.
             mapController.reveal(spot)
         }
     }
@@ -125,28 +115,24 @@ struct CommonsPhotoGroupView: View {
         }
     }
 
-    /// The credit the map's pin would have spoken, and when — the one thing
-    /// that tells two photographs by the same person apart without seeing
-    /// them.
+    /// The credit and the day, which tells two photographs by one person apart.
     private static func label(for photo: CommonsPhoto) -> String {
         let credit = PhotoLicenseCredit.line(author: photo.credit.author, license: photo.credit.license)
         let taken = photo.pin.capturedAt.formatted(date: .abbreviated, time: .omitted)
         return String(localized: "\(credit), taken \(taken)")
     }
 
-    /// Where the group stands: the newest photograph's camera, the one its
-    /// pin drew — the rest stood within a thumbnail of it. Not the middle of
-    /// them all, which across the 180th meridian is the other side of the
-    /// world.
+    /// Where the group stands: the newest photograph's camera, the one its pin
+    /// drew. Not the middle of them all, which across the 180th meridian is the
+    /// other side of the world.
     static func spot(of photos: [CommonsPhoto]) -> CLLocationCoordinate2D? {
         photos.lazy.compactMap(\.pin.coordinate).first
     }
 }
 
 extension CommonsPhotoGroupView: Equatable {
-    /// The photographs and what the screen draws from, by identity — and not
-    /// the closures, which ask the sheet's presentation and append to its path
-    /// whichever copy of them runs. See `HikeDetailView+Equatable.swift`.
+    /// What the screen draws from, by identity, and not the closures. See
+    /// `HikeDetailView+Equatable.swift`.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.photos == rhs.photos && lhs.found === rhs.found && lhs.mapController === rhs.mapController
     }
@@ -160,8 +146,7 @@ private struct CommonsPhotoGroupTile: View {
     @State private var image: PhotoImage?
 
     private static let cornerRadius: CGFloat = 8
-    /// A column is a third of a phone's width at most, drawn at three times
-    /// its points.
+    /// A column is a third of a phone's width at most, at three pixels a point.
     private static let maxPixelSize = 480
 
     var body: some View {
@@ -177,16 +162,14 @@ private struct CommonsPhotoGroupTile: View {
     }
 
     private func load() async {
-        // The task runs again whenever the grid reappears — Back from a
-        // photograph opened here — and a picture already drawn is not
-        // decoded twice.
+        // The task runs again whenever the grid reappears.
         guard image == nil else { return }
         if let decoded = await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: Self.maxPixelSize) {
             image = decoded
             return
         }
-        // Deleted with the answer it came in, two searches ago — the case
-        // ``CommunityCommonsPhotos/usable(_:)`` exists for.
+        // Its file went with the answer it came in. See
+        // ``CommunityCommonsPhotos/usable(_:)``.
         guard let usable = await found.usable(photo), usable != photo else { return }
         image = await CommunityPhotoTile.decode(usable.fileURL, maxPixelSize: Self.maxPixelSize)
     }

@@ -2,42 +2,16 @@
 //  CommunityRouteOutline.swift
 //  OpenHikes
 //
-//  A published route small enough to travel with the list that found it.
+//  A published route thinned to about a kilobyte, so that it can travel with
+//  the list that found it: a page of full routes is tens of megabytes.
 //
-//  ``CommunityListing`` deliberately carries no geometry: a nearby query comes
-//  back with a page of them, and a page of recorded routes is tens of
-//  megabytes of transfer for a list the hiker may scroll straight past. That
-//  is why the browse path never fetched a route at all — and why the map could
-//  only ever say *where* a shared hike starts, as a pin, rather than *where it
-//  goes*.
+//  **It is a drawing and never a hike.** Elevation, times, provenance and
+//  pauses are dropped, and the line keeps its shape only to within the
+//  tolerance. Nothing computes a statistic from one or imports one.
 //
-//  An outline is the middle term the feature was missing. It is the same line
-//  thinned until it is a kilobyte: at most ``maximumPoints`` points, chosen by
-//  Ramer–Douglas–Peucker so what survives is the shape rather than every
-//  hundredth sample, encoded as text. A page of them is tens of kilobytes,
-//  which is a thing a browse can afford on a phone in a valley.
-//
-//  **It is a drawing and never a hike.** Elevation, timestamps, provenance and
-//  pause boundaries are all dropped, and the points that remain have moved by
-//  up to the simplification tolerance. Nothing computes a statistic from one,
-//  nothing imports one: ``CommunityImport`` still reads the full route off the
-//  submission, which is what the preview loads and what a saved hike is made
-//  of. The outline exists to be *looked* at on the map and tapped.
-//
-//  ## Why the encoding is text
-//
-//  Google's encoded-polyline format, at five decimal places — about a metre,
-//  which is finer than the tolerance the points were thinned with, so the
-//  encoding is never the thing that loses detail. It is printable ASCII, which
-//  matters for one unglamorous reason: a record looked at by hand is looked at
-//  in the CloudKit Console, and a value a person can see, select and paste
-//  there is one they can check. A blob cannot be proof-read. That was every
-//  review once, before ``CommunityReviewView`` took the job over, and it is
-//  still every inspection of a record outside the app.
-//
-//  Decoding is correspondingly suspicious of what it is handed — see
-//  ``decoded(_:)``. A truncated paste, a stray quotation mark or a value out
-//  of range produces no line at all rather than a line through the Atlantic.
+//  Encoded as Google's polyline text at five decimal places, about a meter,
+//  which is finer than the thinning. Text, because a value somebody can read
+//  and copy in the CloudKit Console is one they can check.
 //
 
 import CoreLocation
@@ -45,76 +19,51 @@ import Foundation
 import OpenHikesData
 
 /// The compact form of a published route: what the map draws before a hike is
-/// opened, and what the submission carries so it can.
+/// opened, and what the submission carries so that it can.
 nonisolated enum CommunityRouteOutline {
-    /// The most points an outline may carry.
-    ///
-    /// Enough that a switchbacked ascent still reads as switchbacks at the
-    /// zoom a browse happens at, few enough that a page of results is
-    /// kilobytes. It is also the bound the map's tap hit-test is sized
-    /// against — see ``RouteHitTest`` — so a tap costs at most
-    /// `resultLimit × maximumPoints` projections however long the original
-    /// walks were.
+    /// The most points an outline may carry. Enough that switchbacks still read
+    /// as switchbacks at the zoom a browse happens at. The map's tap hit-test
+    /// is sized against it too: a tap projects every point of every drawn line.
+    /// See ``RouteHitTest``.
     static let maximumPoints = 128
 
-    /// Where simplification starts, in metres.
-    ///
-    /// Below the width of the line it will be drawn as at any zoom a whole
-    /// route fits on screen at, so the first pass is free detail rather than a
-    /// visible change. It is doubled until the point budget is met, which is
-    /// what makes the budget a guarantee rather than a hope — see
-    /// ``simplified(_:)``.
+    /// Where simplification starts, in meters: less than the drawn line's width
+    /// at any zoom that shows a whole route.
     static let initialToleranceMeters: Double = 8
 
-    /// Where the doubling stops: one circumference, at which RDP keeps the
-    /// two endpoints and nothing else.
-    ///
-    /// Here so that ``simplified(_:maximumPoints:)`` terminates by
-    /// construction rather than by argument — twenty-three doublings, whatever
-    /// the route.
+    /// Where the doubling stops: once round the world, where only the two
+    /// endpoints are left. So ``simplified(_:maximumPoints:)`` always ends.
     private static let maximumToleranceMeters: Double = 40_075_000
 
-    /// The fixed point the text encoding uses: five decimal places, about a
-    /// metre.
+    /// Five decimal places, about a meter.
     private static let precision: Double = 1e5
 
-    /// The lowest scalar the encoding uses, the highest, and the span above
-    /// the lowest that one digit covers. All three are the format's, not
-    /// choices.
+    /// The lowest scalar the encoding uses, the highest, and how a digit is
+    /// split. All of it is the format's.
     private static let asciiOffset: UInt32 = 63
     private static let asciiMaximum: UInt32 = 126
     private static let continuationBit: Int = 0x20
     private static let digitMask: Int = 0x1f
     private static let digitBits: Int = 5
     /// The most digits one coordinate can need: six five-bit digits cover the
-    /// thirty bits a whole-world delta takes. A run longer than this is not
-    /// something the encoder wrote.
+    /// thirty bits a whole-world delta takes.
     private static let maximumDigits = 6
 
     // MARK: - Making one
 
     /// `route` thinned to the point budget and encoded, or `nil` for a route
-    /// with no line in it.
-    ///
-    /// `nil` rather than an empty string on purpose: a submission with no
-    /// outline field is the ordinary state of every hike published before this
-    /// existed, and the map already draws nothing for those. Writing an empty
-    /// string would make a hike with an unusable route look the same as one
-    /// with none while costing a field to say so.
+    /// with no line in it. Not an empty string: a missing field is what a hike
+    /// without an outline has.
     static func encoded(_ route: [RouteCoordinate]) -> String? {
         let outline = simplified(route)
         guard outline.count >= 2 else { return nil }
         return encode(outline)
     }
 
-    /// `route` with everything that does not change its shape taken out.
-    ///
-    /// Ramer–Douglas–Peucker at ``initialToleranceMeters``, doubling the
-    /// tolerance until the result fits ``maximumPoints``. Doubling rather than
-    /// a stride over what RDP returned, because a stride drops points by
-    /// position and RDP drops them by how little they matter — a hairpin
-    /// survives a coarser tolerance and does not survive every second point
-    /// being deleted.
+    /// `route` with everything that does not change its shape taken out:
+    /// Ramer–Douglas–Peucker, with the tolerance doubled until the result fits
+    /// ``maximumPoints``. A stride over the points would drop a hairpin that a
+    /// coarser tolerance keeps.
     static func simplified(
         _ route: [RouteCoordinate],
         maximumPoints: Int = Self.maximumPoints
@@ -134,31 +83,15 @@ nonisolated enum CommunityRouteOutline {
 
     // MARK: - Reading one back
 
-    /// The line `encoded` describes, or an empty array for anything that is
-    /// not one.
+    /// The line `encoded` describes, or an empty array for anything that is not
+    /// one.
     ///
-    /// Strict, and deliberately silent about why. What reaches here is a field
-    /// off a record in a public database, which is to say text that a person
-    /// may have pasted by hand and a modified client may have written on
-    /// purpose. Neither is an error the hiker can act on, and both have the
-    /// same right answer: draw no line, leave the pin standing, let them open
-    /// the hike and get the real route.
-    ///
-    /// The four ways it refuses are the four ways the format can lie — a digit
-    /// run that never terminates, a pair that is missing its second half, a
-    /// coordinate outside the world, and more points than an outline may have.
-    /// The third matters most: a single corrupt delta would otherwise walk
-    /// every point after it off the map, and a route drawn across the ocean is
-    /// a worse answer than none.
-    ///
-    /// ``maximumPoints`` is a **maximum** here and not a hint. What is on the
-    /// wire is a field this app wrote on upload, but what comes back is a
-    /// public record, and the budget it is held to on the way out is the one
-    /// the map and the tap hit-test are sized against on the way in — a tap
-    /// projects every accepted point of every drawn line, on the main actor.
-    /// So an overlong line is refused outright rather than cut down to size:
-    /// truncating would draw a trail that stops in the middle of nowhere and
-    /// claim it is somebody's walk.
+    /// This is a field of a public record, so it can be a broken paste or
+    /// something a modified client wrote. The answer to all of it is no line: a
+    /// digit run that never ends, half a pair, a coordinate outside the world,
+    /// since one bad delta moves every point after it, and more than
+    /// ``maximumPoints`` points. An overlong line is refused and not cut,
+    /// because a cut one would show a trail that stops in the middle.
     static func decoded(_ encoded: String) -> [CLLocationCoordinate2D] {
         var scalars = Array(encoded.unicodeScalars)[...]
         var latitude = 0
@@ -167,8 +100,8 @@ nonisolated enum CommunityRouteOutline {
         coordinates.reserveCapacity(maximumPoints)
 
         while !scalars.isEmpty {
-            // Checked before the pair is read rather than after it is
-            // appended, so a string of any length costs the budget and stops.
+            // Before the pair is read, so that a string of any length costs
+            // only the budget.
             guard coordinates.count < maximumPoints else { return [] }
             guard let latitudeDelta = nextValue(&scalars),
                   let longitudeDelta = nextValue(&scalars)
@@ -185,10 +118,8 @@ nonisolated enum CommunityRouteOutline {
         return coordinates
     }
 
-    /// The same, as the route points the rest of the app passes around.
-    ///
-    /// Elevation and time are absent rather than zeroed: an outline never had
-    /// them, and a zero would be a measurement.
+    /// The same, as route points. Elevation and time are absent and not zero,
+    /// which would be a measurement.
     static func decodedRoute(_ encoded: String) -> [RouteCoordinate] {
         decoded(encoded).map(RouteCoordinate.init)
     }
@@ -196,11 +127,9 @@ nonisolated enum CommunityRouteOutline {
 
 // MARK: - Ramer–Douglas–Peucker
 
-// `nonisolated` on the extension, not decoration: `SWIFT_DEFAULT_ACTOR_ISOLATION
-// = MainActor` makes an unannotated extension main-actor isolated, and every
-// caller here is either the `@concurrent` upload path or the map's own
-// nonisolated decode. Not private: a line drawn with a finger in the trail
-// maker is reduced by the same rule (``TrailStrokeGeometry``).
+// `nonisolated` on the extension, because an unannotated one is main-actor
+// isolated and the callers are not. The trail maker reduces a line drawn with a
+// finger by this rule too (``TrailStrokeGeometry``).
 nonisolated extension CommunityRouteOutline {
     /// `points` thinned by ``LineThinning``, each measured by
     /// ``segmentDistanceMeters(of:from:to:)``.
@@ -212,23 +141,12 @@ nonisolated extension CommunityRouteOutline {
     }
 
     /// How far `point` lies from the segment between `start` and `end`, in
-    /// metres: from the nearest point *on the segment*, not on the line
-    /// through it.
+    /// meters: from the nearest point *on the segment*, not on the line through
+    /// it.
     ///
-    /// The textbook RDP measure is the perpendicular to the infinite line, and
-    /// on a trail that is wrong in a way a hiker sees. An out-and-back that
-    /// finishes partway along its way out has its turnaround on that line,
-    /// beyond the finish, so the perpendicular calls the far end of the walk
-    /// zero metres off and the outline stops where the hiker turned for home
-    /// (#964). Clamping to the segment measures that turnaround by how far it
-    /// really is from the line that would replace it.
-    ///
-    /// ``RouteGeometry/project(_:onSegmentFrom:to:)`` is that clamped
-    /// projection, on the local tangent plane through `point` — the one the
-    /// route matcher already judges fixes with. Over the length of one RDP
-    /// span the curvature of the earth is far below the tolerance being
-    /// measured against. A degenerate span, where the route stood still,
-    /// projects onto its one point, which is the honest answer.
+    /// The perpendicular to the infinite line, which the textbook uses, puts
+    /// the turnaround of an out-and-back zero meters off, and the outline would
+    /// stop where the hiker turned for home.
     static func segmentDistanceMeters(
         of point: CLLocationCoordinate2D,
         from start: CLLocationCoordinate2D,
@@ -240,7 +158,6 @@ nonisolated extension CommunityRouteOutline {
 
 // MARK: - The text format
 
-// `nonisolated` for the reason the extension above is.
 nonisolated private extension CommunityRouteOutline {
     static func encode(_ points: [CLLocationCoordinate2D]) -> String {
         var digits = ""
@@ -250,8 +167,8 @@ nonisolated private extension CommunityRouteOutline {
         for point in points {
             let scaledLatitude = Int((point.latitude * precision).rounded())
             let scaledLongitude = Int((point.longitude * precision).rounded())
-            // Deltas, which is the whole of why this is small: consecutive
-            // points of a walk differ in the last two or three digits.
+            // Deltas, which is why this is small: consecutive points differ in
+            // the last two or three digits.
             append(value: scaledLatitude - latitude, to: &digits)
             append(value: scaledLongitude - longitude, to: &digits)
             latitude = scaledLatitude
@@ -260,16 +177,11 @@ nonisolated private extension CommunityRouteOutline {
         return digits
     }
 
-    /// One signed value, zig-zagged and split into five-bit digits.
-    ///
-    /// Appended rather than returned, so the whole line is one string rather
-    /// than one per coordinate. Scalars are built from `UInt8` on purpose:
-    /// every digit this writes is printable ASCII by construction, and that
-    /// initializer cannot fail, so there is no fallback to invent for a case
-    /// that cannot arise.
+    /// One signed value, zig-zagged and split into five-bit digits. Scalars are
+    /// built from `UInt8`, whose initializer cannot fail.
     static func append(value: Int, to digits: inout String) {
-        // Zig-zag: the sign moves into the low bit so a small negative number
-        // stays a small number rather than becoming a run of set bits.
+        // Zig-zag: the sign moves into the low bit, so that a small negative
+        // number stays small.
         var remaining = value < 0 ? ~(value << 1) : value << 1
         while remaining >= continuationBit {
             let digit = (continuationBit | (remaining & digitMask)) + Int(asciiOffset)
@@ -279,17 +191,15 @@ nonisolated private extension CommunityRouteOutline {
         digits.unicodeScalars.append(UnicodeScalar(UInt8(remaining + Int(asciiOffset))))
     }
 
-    /// The next signed value, consuming the digits it is made of, or `nil` for
-    /// a run that ends without a terminating digit or carries a scalar the
-    /// format never produces.
+    /// The next signed value, or `nil` for a run with no last digit or a scalar
+    /// the format never produces.
     static func nextValue(_ scalars: inout ArraySlice<UnicodeScalar>) -> Int? {
         var shift = 0
         var accumulated = 0
         while let scalar = scalars.first {
             scalars = scalars.dropFirst()
             guard scalar.value >= asciiOffset, scalar.value <= asciiMaximum else { return nil }
-            // A run long enough to overflow is not one this format produced —
-            // see ``maximumDigits``.
+            // Longer than the format writes. See ``maximumDigits``.
             guard shift < digitBits * maximumDigits else { return nil }
             let digit = Int(scalar.value - asciiOffset)
             accumulated |= (digit & digitMask) << shift

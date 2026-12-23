@@ -2,25 +2,17 @@
 //  CommonsAuthorBudget.swift
 //  OpenHikes
 //
-//  The per-photographer rule both Commons selectors apply before they spread
-//  anything: ``CommonsTrailPhotos`` along a route, ``CommonsAreaPhotos`` over
-//  a grid. Each sorts its candidates by its own idea of *better* and spreads
-//  them its own way, but who counts as one photographer, and how many of
-//  theirs compete first, is one rule — see
-//  ``CommonsTrailPhotos/perAuthorLimit`` for why there is a limit at all.
+//  The per-photographer rule, for photographs along a route and over an area
+//  alike: see ``CommonsTrailPhotos/perAuthorLimit``.
 //
 
 import Foundation
 
 nonisolated enum CommonsAuthorBudget {
-    /// `ordered` split into the photographs that compete for a place first and
-    /// the ones held back: each named photographer's first
-    /// ``CommonsTrailPhotos/perAuthorLimit`` go first, the rest wait. A
-    /// photograph `author` names nobody for is nobody's, and is never held
-    /// back nor counted against anyone.
-    ///
-    /// Both halves keep `ordered`'s order, so a caller's *first* is whatever
-    /// it sorted first.
+    /// `ordered` split into each photographer's first
+    /// ``CommonsTrailPhotos/perAuthorLimit``, which compete for a place first,
+    /// and the rest. A photograph `author` names nobody for is never held back.
+    /// Both halves keep `ordered`'s order.
     static func partition<Photo>(
         _ ordered: [Photo],
         author: (Photo) -> String?

@@ -36,8 +36,6 @@ nonisolated struct CommonsPhotoPicker<Photo: CommonsPaged, Bucket: Hashable> {
             .compactMap { bucket, members in members.min { isBetterInBucket($0, $1, bucket) } }
             .min(count: limit, sortedBy: isBetter)
         if picked.count < limit {
-            // `min(count:)` rather than a sort and a `prefix`: the rest can be
-            // most of what every search found, and only the room left is kept.
             let taken = Set(picked.map(\.pageID))
             let rest = photos.filter { !taken.contains($0.pageID) }
             picked += rest.min(count: limit - picked.count, sortedBy: isBetter)

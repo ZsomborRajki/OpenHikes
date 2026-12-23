@@ -2,39 +2,21 @@
 //  CommonsTrailPhotos.swift
 //  OpenHikes
 //
-//  Which of the photographs Commons has near a route are photographs *of the
-//  walk* — and which dozen of those to show.
+//  Which of the photographs Commons has near a route are photographs of the
+//  walk, and which dozen of those to show.
 //
-//  ## On the line, or not at all
+//  **On the line, or not at all.** A circle around a stretch of trail also
+//  holds the village, the road and the survey tiles of all of it. So the camera
+//  has to have stood within ``LibraryPhotoMatcher/maximumOffRouteMeters`` of
+//  the line, and the photograph is pinned on it, as ``PickedPhotoPlacement``
+//  pins one from the hiker's library.
 //
-//  Commons answers a circle, and a circle around a stretch of trail holds the
-//  village at the trailhead, the road the bus took, the hut across the valley
-//  and the aerial survey of all of it. Measured over one Berchtesgaden box,
-//  two in three of a sample of OpenStreetMap places had a geotagged file
-//  within 250 metres and one in three within 100 — and read by title, a good
-//  share of the near ones were houses, car parks and survey tiles. So the rule
-//  is the one this app already applies to a photograph from the hiker's own
-//  library: the camera has to have stood within
-//  ``LibraryPhotoMatcher/maximumOffRouteMeters`` of the line, and it is pinned
-//  *on* the line, at the point nearest where it stood — see
-//  ``PickedPhotoPlacement``, which snaps the same way for the same reason.
-//
-//  ## Spread along the walk, not piled at the car park
-//
-//  The places people photograph are not evenly spaced: a summit cross, a lake
-//  shore and a hut terrace hold dozens of files each, and the forest between
-//  them none. Taking the nearest dozen to the line would show one viewpoint
-//  twelve times. So the route is cut into as many equal lengths as there are
-//  photographs to show, the file whose camera stood closest to the line is
-//  taken from each, and only then is any length allowed a second — so a
-//  dozen photographs of a ten-kilometre walk are about one a kilometre, and
-//  the strip reads in walking order.
-//
-//  And spread among the people who took them. One uploader's run of a road, a
-//  frame a minute, can stand on every stretch of a short walk at once; so no
-//  photographer takes more than ``CommonsTrailPhotos/perAuthorLimit`` places
-//  while somebody else's photograph could take one — see
-//  ``CommonsTrailPhotos/chosen(_:authors:limit:over:)``.
+//  **Spread along the walk.** People photograph summits and lake shores, dozens
+//  of files each, and the forest between hardly at all. So the route is cut
+//  into as many equal lengths as there are photographs to show, each gives the
+//  one whose camera stood closest to the line, and only then is any length
+//  allowed a second. And spread among the people who took them: see
+//  ``CommonsTrailPhotos/perAuthorLimit``.
 //
 
 import Algorithms
@@ -43,65 +25,46 @@ import Foundation
 import OpenHikesData
 
 nonisolated enum CommonsTrailPhotos {
-    /// How far from the line a camera may have stood — the rule a library
-    /// photograph is placed by, and for the same reason. See this file's
-    /// header.
+    /// How far from the line a camera may have stood.
     static let corridorMeters = LibraryPhotoMatcher.maximumOffRouteMeters
 
-    /// How much of the line one geosearch covers, in metres of radius before
-    /// the corridor is added.
-    ///
-    /// Small, because the geosearch answers at most
-    /// ``CommonsPhotoQuery/geosearchLimit`` files nearest its centre, and a
-    /// popular valley holds more than that within a few kilometres — measured,
-    /// every 7 × 6 km tile over the Berchtesgaden box answered its full 500. A
-    /// circle a kilometre in radius — two and a bit across, with the corridor
-    /// — loses its far edge to that cap only in a town, where the trail is
-    /// rarely the point.
+    /// How much of the line one geosearch covers, in meters of radius before
+    /// the corridor is added. Small, because a geosearch stops at
+    /// ``CommonsPhotoQuery/geosearchLimit`` files: every 7 × 6 km tile over the
+    /// Berchtesgaden box answered its full 500.
     static let stretchRadiusMeters: Double = 1000
 
-    /// The most geosearches one route makes, and the circle none of them may
-    /// grow past — Commons refuses a radius over ten kilometres.
+    /// The most geosearches one route makes, and the widest circle Commons
+    /// takes.
     static let maximumAreas = 16
     static let maximumRadiusMeters: Double = 10_000
 
-    /// How many photographs one route shows.
-    ///
-    /// A dozen fills the strip and puts about one a kilometre on a ten-
-    /// kilometre walk, at a cost — see ``CommonsPhotoQuery/thumbnailWidth`` —
-    /// a hiker who opens a trail and leaves can afford.
+    /// How many photographs one route shows: about one a kilometer on a
+    /// ten-kilometer walk.
     static let photoLimit = 12
 
     /// The most places in the strip one photographer may take while somebody
-    /// else's photograph could take one instead.
-    ///
-    /// Measured against the live service along the Königssee shore: seven of
-    /// the twelve photographs the spread chose were one uploader's run of the
-    /// same road, a frame a minute. A walk photographed by one person still
-    /// shows theirs all along it — past the limit, a photographer's pictures
-    /// go only where nobody's stands yet — but a walk photographed by several
-    /// shows several.
+    /// else's photograph could take one instead. Along the Königssee shore,
+    /// seven of the twelve first chosen were one uploader's run of the same
+    /// road, a frame a minute.
     static let perAuthorLimit = 3
 
     /// One file, standing on the line.
     struct Placed: CommonsPaged, Equatable, Sendable {
         var pageID: Int
-        /// The point on the line nearest where the camera stood — the pin.
+        /// The point on the line nearest where the camera stood: the pin.
         var latitude: Double
         var longitude: Double
-        /// How far along the route that point is, in metres.
+        /// How far along the route that point is, in meters.
         var distanceAlongRoute: Double
-        /// How far off the line the camera stood, in metres. Smaller is the
-        /// better claim to being a photograph of the walk.
+        /// How far off the line the camera stood, in meters.
         var offRouteMeters: Double
 
         var coordinate: CLLocationCoordinate2D {
             CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         }
 
-        /// The page and its pin, which is all a download needs to know — the
-        /// shape an area's photographs are chosen in, so both reach one
-        /// download. See ``CommonsAreaPhotos``.
+        /// The page and its pin, which is all a download needs to know.
         var spot: CommonsPhotoCandidate {
             CommonsPhotoCandidate(pageID: pageID, latitude: latitude, longitude: longitude)
         }
@@ -118,14 +81,12 @@ nonisolated enum CommonsTrailPhotos {
         )
     }
 
-    /// The candidates whose camera stood within ``corridorMeters`` of the
-    /// line, each pinned to the nearest point on it — once each, however many
-    /// circles found it.
+    /// The candidates whose camera stood within ``corridorMeters`` of the line,
+    /// each once, pinned to the nearest point on it.
     ///
-    /// Projected within the corridor's own radius, as ``PickedPhotoPlacement``
-    /// projects within the same one, never the follow's narrower one: a
-    /// camera 85 m from one leg is not answered 102 m off by another nearer
-    /// the start, and dropped (#1971).
+    /// Projected within the corridor's own radius, never the narrower one a
+    /// walk is followed by: a camera 85 m from one leg would be answered 102 m
+    /// off by another nearer the start, and dropped.
     static func placed(_ candidates: [CommonsPhotoCandidate], on profile: RouteProfile) -> [Placed] {
         candidates.uniqued(on: \.pageID).compactMap { candidate in
             guard let nearest = profile.nearestPoint(
@@ -146,29 +107,19 @@ nonisolated enum CommonsTrailPhotos {
         }
     }
 
-    /// At most `limit` of `placed`, spread along a route of `length` metres
-    /// and returned in walking order — see this file's header.
-    ///
-    /// Deterministic: ties go to the lower page id, so the same answer always
-    /// draws the same strip.
+    /// At most `limit` of `placed`, spread along a route of `length` meters and
+    /// returned in walking order. Ties go to the lower page id, so the same
+    /// answer always draws the same strip.
     static func spread(_ placed: [Placed], limit: Int, over length: Double) -> [Placed] {
         picker(limit: limit, over: length).spread(placed)
     }
 
-    /// At most `limit` of `placed`, spread along the route as
-    /// ``spread(_:limit:over:)`` spreads them, with no photographer taking more
-    /// than ``perAuthorLimit`` places while anybody else's photograph could
-    /// fill one — see that limit for why.
+    /// At most `limit` of `placed`, spread as ``spread(_:limit:over:)`` spreads
+    /// them, each photographer held to ``perAuthorLimit``. What is held back
+    /// fills only stretches nothing chosen stands on.
     ///
-    /// Each photographer's nearest-the-line photographs are the ones that
-    /// compete first. The rest are offered afterwards, and only for the
-    /// stretches of the route nothing chosen stands on yet: a second run of
-    /// one person's pictures fills a gap in the walk rather than piling onto a
-    /// stretch it already shows. A file whose page names nobody is nobody's,
-    /// and is never held back.
-    ///
-    /// - Parameter authors: Who took each file, by page id, for the files
-    ///   whose page names somebody.
+    /// - Parameter authors: Who took each file, by page id, for the files whose
+    ///   page names somebody.
     static func chosen(
         _ placed: [Placed],
         authors: [Int: String],
@@ -188,9 +139,8 @@ nonisolated enum CommonsTrailPhotos {
         )
     }
 
-    /// Which of `limit` equal lengths of a route `length` metres long a
-    /// photograph stands on — the stretches ``spread(_:limit:over:)`` takes one
-    /// from each of.
+    /// Which of `limit` equal lengths of a route `length` meters long a
+    /// photograph stands on.
     private static func stretch(of photo: Placed, limit: Int, over length: Double) -> Int {
         min(Int(photo.distanceAlongRoute / (max(length, 1) / Double(limit))), limit - 1)
     }

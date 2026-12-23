@@ -3,51 +3,24 @@
 //  OpenHikes
 //
 //  The squares OpenStreetMap's hiking routes are filed in ahead of time, what
-//  each one is called, and which of them a search has to read.
+//  each is called, and which of them a search has to read. ``TrailCellLibrary``
+//  reads them, ``TrailCellFile`` is what one holds and ``SquareArchive`` where
+//  it is kept.
 //
-//  A curated search used to be a question put to Overpass, and the wait for
-//  the answer was the public server's queue rather than the query: measured on
-//  2026-11-13, `overpass-api.de` held the map above the sheet for 29 and 42
-//  seconds and refused it outright twice more. So the answer is now built
-//  ahead of time — `Scripts/trail-cells.sh` reads an OpenStreetMap extract and
-//  files every waymarked day hike under one square of this grid — and kept on
-//  the tile server, one tile of an archive a square, where a search fetches
-//  the few squares it needs by name. See ``TrailCellLibrary`` for the
-//  reading, ``TrailCellFile`` for what one square holds and ``SquareArchive``
-//  for where it is kept. Builds before that read the same squares as records
-//  of the public database, one a square, under the same names.
+//  A quarter of a degree is about 28 km tall and, at 47°N, 19 km wide. On
+//  2026-11-13 the world's 159,165 day hikes filled 11,242 such squares, four in
+//  the median one and 1,634 in the busiest.
 //
-//  ## A quarter of a degree, and a route filed once
+//  **A route is filed once, under the square that holds the center of its
+//  bounding box.** Filed under every square it touches, Hungary was half as
+//  large again, and a search of the Pilis hills downloaded 499 KB instead of
+//  351. So a route can reach out of its square, and a search reads every square
+//  within ``reachMeters``.
 //
-//  The whole world's day hikes were 159,165 routes that day, by Postpass's
-//  count, in 11,242 squares this size that hold any at all: four routes in
-//  the median square and 1,634 in the busiest. A square is about 28 km tall
-//  and, at 47°N, 19 km wide — larger than the map most searches cover and
-//  small enough that a busy one is a download a phone can make on a mountain.
-//  Hungary's 3,308 routes are 166 squares and 2.0 MB between them, the median
-//  5 KB and the largest 168 KB.
-//
-//  A route is filed under the square that holds the **center of its bounding
-//  box**, and nowhere else. Filing it under every square its box touches was
-//  measured against this over Hungary, on an earlier form of the file: half
-//  as many bytes again to keep, and a search of the Pilis hills downloaded
-//  499 KB from four squares where filing once downloaded 351 KB from six.
-//  What filing once costs is that a route can reach out of its square — which
-//  is what ``reachMeters`` is for. No route that is filed is wider than
-//  ``maximumRouteSpanMeters`` corner to corner, so none reaches further than
-//  half of that from the point it is filed under, and a search reads every
-//  square within that distance of the map it is about. ``cells(reaching:)``
-//  is that rule.
-//
-//  ## Compiled twice
-//
-//  By the app, which reads the squares, and by `Scripts/trail-cells.sh` into
-//  the tool that writes them — the same source, so the two cannot disagree
-//  about which square a route is in or what it is called. That is why this
-//  file imports Foundation and nothing else, says `nonisolated` on every
-//  declaration, and carries a great-circle distance of its own beside the one
-//  in `RouteGeometry`: the tool links none of the app's packages.
-//  `TrailCellGridTests` holds the two distances to one answer.
+//  **Compiled twice**, by the app and by the tool `Scripts/trail-cells.sh`
+//  builds, so the two cannot disagree. That is why this file imports Foundation
+//  alone, says `nonisolated` on every declaration and has a great-circle
+//  distance of its own, which `TrailCellGridTests` holds to `RouteGeometry`'s.
 //
 
 import Foundation
@@ -61,10 +34,8 @@ nonisolated struct TrailCell: Hashable, Sendable {
     var column: Int
 }
 
-/// A south/west/north/east box in degrees, as the grid measures one.
-///
-/// The grid's own type rather than ``CuratedTrailQuery/BoundingBox``, which
-/// the tool cannot compile — see this file's header.
+/// A south/west/north/east box in degrees. Not
+/// ``CuratedTrailQuery/BoundingBox``, which the tool cannot compile.
 nonisolated struct TrailCellBounds: Equatable, Sendable {
     var south: Double
     var west: Double
@@ -75,53 +46,39 @@ nonisolated struct TrailCellBounds: Equatable, Sendable {
 /// Where the squares are, and what they are called.
 nonisolated enum TrailCellGrid {
     /// The generation of ``TrailCellFile`` the squares hold, which every
-    /// square's name carries and the tile server lists an archive with.
-    ///
-    /// A build reads only the generation it knows. So a file an installed
-    /// build could not read has to go up as the next generation, beside the
-    /// old one, for as long as that build is in anybody's pocket.
+    /// square's name carries. A file an installed build cannot read goes up as
+    /// the next one, beside the old.
     static let generation = 1
 
     /// How many squares a degree is cut into, each way.
     static let cellsPerDegree = 4
 
     /// The widest a route's bounding box may be, corner to corner in meters,
-    /// and still be filed.
-    ///
-    /// The day-hike rule, and where its number is spelled:
-    /// ``CuratedTrailQuery/maximumSpanMeters`` is this value rather than one
-    /// of its own, and that file has the measurement behind it. It is spelled
-    /// here because ``reachMeters`` rests on it — a route wider than this
-    /// could stand further from its square than a search looks.
+    /// and still be filed. ``CuratedTrailQuery/maximumSpanMeters`` is this
+    /// value, and has the measurement. Spelled here because ``reachMeters``
+    /// rests on it.
     static let maximumRouteSpanMeters: Double = 20_000
 
-    /// The most members a relation may have and still be filed. See
-    /// ``CuratedTrailQuery/maximumMemberCount``, which is this value.
+    /// The most members a relation may have and still be filed:
+    /// ``CuratedTrailQuery/maximumMemberCount`` is this value.
     static let maximumMemberCount = 500
 
-    /// How far outside the map it is about a search reads squares, in meters.
-    ///
-    /// Half of ``maximumRouteSpanMeters`` — the furthest a filed route's
-    /// center can stand from any point on it — and a twentieth more, which
-    /// covers the difference between the flat arithmetic ``cells(reaching:)``
-    /// does and the ground.
+    /// How far outside the map it is about a search reads squares, in meters:
+    /// half of ``maximumRouteSpanMeters``, the furthest a filed route's center
+    /// can stand from any point on it, and a twentieth more for the flat
+    /// arithmetic ``cells(reaching:)`` does.
     static let reachMeters: Double = maximumRouteSpanMeters / 2 * reachSlack
 
     private static let reachSlack = 1.05
 
     /// Ground meters in a degree, for turning ``reachMeters`` into degrees.
-    ///
-    /// Below the real figure at every latitude — a degree is between 110,570
-    /// and 111,690 meters of latitude, and 111,320 of longitude at the
-    /// equator — because the direction a mistake here may take is a square
-    /// read that was not needed, never one left out.
+    /// Below the real figure at every latitude, so that a mistake reads a
+    /// square too many and never one too few.
     private static let metersPerDegree: Double = 110_000
 
-    /// The smallest cosine a longitude reach is divided by.
-    ///
-    /// Near a pole a fixed distance is any number of degrees of longitude.
-    /// This keeps the arithmetic finite there; ``TrailCellLibrary`` declines
-    /// a search that would read that many squares.
+    /// The smallest cosine a longitude reach is divided by, which keeps the
+    /// arithmetic finite near a pole. ``TrailCellLibrary`` declines a search
+    /// that would read that many squares.
     private static let minimumCosine = 0.01
 
     private static let halfTurnDegrees: Double = 180
@@ -137,21 +94,18 @@ nonisolated enum TrailCellGrid {
 // MARK: - Which square
 
 nonisolated extension TrailCellGrid {
-    /// The square that holds a point.
-    ///
-    /// Any longitude is taken, however many times it has wrapped, and the
-    /// north pole itself belongs to the last row rather than to one past it.
+    /// The square that holds a point. Any longitude is taken, however many
+    /// times it has wrapped, and the north pole belongs to the last row.
     static func cell(containingLatitude latitude: Double, longitude: Double) -> TrailCell {
         TrailCell(row: grid.row(ofLatitude: latitude), column: grid.column(ofLongitude: longitude))
     }
 
-    /// The squares that can hold a route with a point inside `box`: every
-    /// square within ``reachMeters`` of it.
+    /// The squares that can hold a route with a point inside `box`: every one
+    /// within ``reachMeters`` of it. Empty for a box that is not one.
     ///
-    /// `box` is one a search has already split at the antimeridian — see
-    /// ``CuratedTrailQuery/searchBoxes(for:)`` — so its `east` is never west
-    /// of its `west`. The reach can still carry it across, and the columns
-    /// wrap when it does. Empty for a box that is not one.
+    /// `box` is one ``CuratedTrailQuery/searchBoxes(for:)`` has split, so its
+    /// `east` is never west of its `west`. The reach can still carry it across
+    /// the antimeridian, and the columns wrap.
     static func cells(reaching box: TrailCellBounds) -> [TrailCell] {
         guard box.south.isFinite, box.west.isFinite, box.north.isFinite, box.east.isFinite,
               box.south <= box.north, box.west <= box.east
@@ -159,8 +113,7 @@ nonisolated extension TrailCellGrid {
         let latitudeReach = reachMeters / metersPerDegree
         let south = max(-quarterTurnDegrees, box.south - latitudeReach)
         let north = min(quarterTurnDegrees, box.north + latitudeReach)
-        // The poleward edge, where a degree of longitude is shortest and the
-        // reach is therefore the most degrees.
+        // The poleward edge, where the reach is the most degrees of longitude.
         let poleward = max(abs(south), abs(north))
         let longitudeReach = reachMeters
             / (metersPerDegree * max(cos(poleward * .pi / halfTurnDegrees), minimumCosine))
@@ -180,20 +133,18 @@ nonisolated extension TrailCellGrid {
 
     /// The name of the public database's record that says what this
     /// generation's squares cover. The tool writes it for the installed builds
-    /// that read the squares there; this one never asks for it.
+    /// that read the squares there.
     static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
     /// The square's name, which ``SquareArchive/tile(named:)`` turns into the
-    /// tile that holds it.
-    ///
-    /// A storage contract: the tool files a square under it, and installed
-    /// builds that read the squares from the public database ask for it there.
+    /// tile that holds it. A storage contract: installed builds ask the public
+    /// database for it.
     static func recordName(for cell: TrailCell) -> String {
         DegreeGrid.name(prefix: namePrefix, cell.row, cell.column)
     }
 
     /// The square a name is for, or `nil` for a name that is not one of this
-    /// generation's squares.
+    /// generation's.
     static func cell(named name: String) -> TrailCell? {
         grid.square(named: name, prefix: namePrefix).map { TrailCell(row: $0.row, column: $0.column) }
     }
@@ -202,23 +153,16 @@ nonisolated extension TrailCellGrid {
 // MARK: - Measuring a route's box
 
 nonisolated extension TrailCellBounds {
-    /// How wide the box is in degrees of longitude, read the short way round.
-    ///
-    /// The rule ``CuratedTrailQuery/longitudeSpanDegrees(of:)`` argues: a
-    /// route that steps across the date line has a box that reads as the
-    /// whole world, and the short reading is the only one that can be a day
-    /// hike.
+    /// How wide the box is in degrees of longitude, read the short way round,
+    /// as ``CuratedTrailQuery/longitudeSpanDegrees(of:)`` does.
     var longitudeSpanDegrees: Double {
         let raw = east - west
         return raw > Self.halfTurnDegrees ? raw - Self.fullTurnDegrees : raw
     }
 
-    /// The box's diagonal on the ground, in meters — what
-    /// ``TrailCellGrid/maximumRouteSpanMeters`` is a ceiling on.
-    ///
-    /// Great-circle along the west edge and along the south one, the way
-    /// ``CuratedTrailQuery/spanMeters(of:)`` measures it, so the tool leaves
-    /// out exactly the routes the app would.
+    /// The box's diagonal on the ground, in meters. Measured as
+    /// ``CuratedTrailQuery/spanMeters(of:)`` does, so that the tool leaves out
+    /// exactly the routes the app would.
     var spanMeters: Double {
         let height = Self.distanceMeters(
             fromLatitude: south,
@@ -235,11 +179,9 @@ nonisolated extension TrailCellBounds {
         return (height * height + width * width).squareRoot()
     }
 
-    /// The middle of the box, which is the point a route is filed under.
-    ///
-    /// Walked half a width east of `west`, like
-    /// ``CuratedTrailQuery/center(of:)``, so a route across the date line is
-    /// filed beside it rather than on the far side of the world.
+    /// The middle of the box, which a route is filed under. Half a width east
+    /// of `west`, as in ``CuratedTrailQuery/center(of:)``, so that a route
+    /// across the date line is filed beside it.
     var center: (latitude: Double, longitude: Double) {
         (latitude: (south + north) / 2, longitude: west + longitudeSpanDegrees / 2)
     }

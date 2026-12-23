@@ -2,32 +2,11 @@
 //  MapCommunityAnnotations.swift
 //  OpenHikes
 //
-//  Where the shared hikes in the list actually are.
+//  Where the shared hikes in the list start: a marker for each row, opening the
+//  same preview the row does.
 //
-//  This is the half of the feature that was missing. The nearby query is
-//  driven entirely by the map — ``CommunityBrowser`` takes a region and asks
-//  about a circle of it — and until now its answer was a list of names in a
-//  sheet drawn over the map that asked the question. A hiker could see that
-//  eleven hikes were near here and nothing at all about *where* near here, so
-//  the one input the feature takes had no output anywhere near it.
-//
-//  A marker per listing closes that loop. It also makes the two halves of the
-//  section point at each other: the rows and the pins are the same listings, a
-//  tap on either opens the same preview, and a hiker who pans away can see the
-//  pins leave the screen — which is the most direct possible statement of what
-//  *Search this area* is for.
-//
-//  Built out of MapKit's own pieces for the reason ``PhotoMapAnnotation`` is:
-//  `MKMarkerAnnotationView` already draws the balloon, the shadow, the drop,
-//  the selection growth and the decluttering, and its callout already draws
-//  the card, the title and the subtitle. What is app-specific here is a glyph,
-//  two lines of text and where the tap goes.
-//
-//  Unlike the photo pins, these are allowed to declutter. A hike is one of a
-//  page of results rather than a place the hiker asked to be shown, two
-//  trailheads in one valley can sit on top of each other, and a map that
-//  hides the pin underneath is telling the truth about a list the hiker can
-//  still scroll.
+//  These may declutter, unlike the photo pins. The hiker can still scroll the
+//  list for a hike whose marker is hidden behind another.
 //
 
 import MapKit
@@ -43,9 +22,7 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
     let listing: CommunityListing
     @objc dynamic let coordinate: CLLocationCoordinate2D
     @objc let title: String?
-    /// The same line the row carries, minus the photo count the callout has
-    /// no room for: a distance and a credit are what decide whether this is
-    /// worth opening.
+    /// The row's line without the photo count, which a callout has no room for.
     @objc let subtitle: String?
 
     init(listing: CommunityListing) {
@@ -56,27 +33,16 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
         super.init()
     }
 
-    /// "8.0 km · by Anna", or "8.0 km · Loop" for a route nobody published,
-    /// with whichever half has nothing to say left out rather than rendered
-    /// empty.
+    /// "8.0 km · by Anna", or "8.0 km · Loop" for a route nobody published. A
+    /// half with nothing to say is left out.
     ///
-    /// A curated route gets its shape rather than a credit, and the choice is
-    /// about what a callout is for: it is the one line a hiker reads before
-    /// deciding to open the screen, so it should carry the fact that decides
-    /// it. For somebody's hike that is who walked it; for a waymarked trail
-    /// nobody has walked, it is whether they end up back at the car. The
-    /// attribution ODbL requires is not squeezed in here — it is on the screen
-    /// this callout opens, where it can be a link. See
+    /// `nil` rather than `""` when neither has anything, because MapKit draws
+    /// an empty subtitle as a blank second line. The attribution ODbL requires
+    /// is on the screen this opens: see
     /// ``CommunityHikeView/curatedAttribution``.
-    ///
-    /// `nil` rather than `""` when neither half has anything to say — an
-    /// untagged curated route whose line was refused is the one row that can
-    /// reach that — because MapKit draws an empty subtitle as a blank second
-    /// line in the callout, which is a gap where a fact should be.
     private static func calloutSubtitle(for listing: CommunityListing) -> String? {
-        // A curated pin whose line was refused has no length to give, and the
-        // callout says the half it does have rather than *0 m* beside it —
-        // see ``CommunityListing/drawnDistanceMeters``.
+        // A curated route whose line was refused has no length. See
+        // ``CommunityListing/drawnDistanceMeters``.
         let distance = listing.drawnDistanceMeters.map { meters in
             Measurement(value: meters, unit: UnitLength.meters)
                 .formatted(.measurement(width: .abbreviated, usage: .road))
@@ -95,13 +61,12 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
 
 extension MapView.Coordinator {
     /// Observes the listings the browser is showing and applies them
-    /// imperatively, then re-registers — the same arrangement
-    /// ``observePhotoPins(_:on:)`` uses, so a nearby answer landing redraws
-    /// MapKit's annotations and no SwiftUI view.
+    /// imperatively, so an answer landing redraws MapKit's annotations and no
+    /// SwiftUI view.
     func observeCommunityPins(_ browser: CommunityBrowser, on mapView: MKMapView) {
         applyCommunityAnswer(browser, on: mapView)
-        // Read whether or not they are drawn, so an answer that lands while
-        // the maker is up is the one its closing brings back.
+        // Read whether or not they are drawn, so an answer that lands while the
+        // maker is up is there when it closes.
         reobserving(self, mapView, browser) {
             _ = browser.nearbyListings
             _ = browser.commonsPins
@@ -114,35 +79,22 @@ extension MapView.Coordinator {
     /// see ``withdrawCommunityForDrawing(_:on:)``.
     private func applyCommunityAnswer(_ browser: CommunityBrowser, on mapView: MKMapView) {
         applyCommunityPins(isDrawingTrail ? [] : browser.nearbyListings, on: mapView)
-        // And the area's photographs, which come and go with the rows — see
-        // `MapCommunityCommonsPhotos.swift`. Each apply has its own guard, so
-        // one changing does not redraw the other.
+        // The area's photographs come and go with the rows. Each apply has its
+        // own guard. See `MapCommunityCommonsPhotos.swift`.
         applyCommunityCommonsPhotos(isDrawingTrail ? [] : browser.commonsPins, on: mapView)
     }
 
-    /// Takes what the *Community* tab found off the map while a trail is
-    /// being drawn — its pins, its Commons photographs and its lines — and
-    /// puts it all back when the maker closes.
+    /// Takes what the *Community* tab found off the map while a trail is being
+    /// drawn, its pins, its photographs and its lines, and puts it back when
+    /// the maker closes. The hiker's own hikes go and come back with them.
     ///
-    /// The pill's rule, ``withdrawAreaSearchForDrawing(_:)``, carried on to
-    /// what the pill found, and for that rule's reason: a tab selection
-    /// survives a push. *Plan a Trail Here* on one of the tab's photographs is
-    /// where it showed: the maker opened on the tab's map with every shared
-    /// route in the area drawn across the destination it had just been given,
-    /// and the stops, the legs and the routes they were choosing between were
-    /// one tangle with trails the hiker was not drawing. The maker's map is
-    /// the trail being drawn. The tab underneath is not disturbed — the list
-    /// still describes the area it described — so Back brings it all back.
-    ///
-    /// Guarded on a change, because the maker's pass calls this on every
-    /// frame of a drag. Re-applied from the browser rather than remembered,
-    /// so what comes back is whatever the tab holds by then.
-    ///
-    /// The hiker's own hikes go and come back with them, for the same reason —
-    /// see `MapLibraryLines.swift`.
+    /// The tab stays selected under a pushed screen, and the maker's map is the
+    /// trail being drawn. Guarded on a change, because the maker calls this on
+    /// every frame of a drag. What comes back is whatever the browser holds by
+    /// then.
     func withdrawCommunityForDrawing(_ drawing: Bool, on mapView: MKMapView) {
         guard isDrawingTrail != drawing else { return }
-        // The flag every half reads, set by the pill's rule.
+        // The flag every half reads.
         withdrawAreaSearchForDrawing(drawing)
         applyLibraryLines(on: mapView)
         guard let community else { return }
@@ -150,13 +102,9 @@ extension MapView.Coordinator {
         applyCommunityRoutes(drawnCommunityRoutes(of: community), on: mapView)
     }
 
-    /// Rebuilds the pins wholesale rather than diffing them.
-    ///
-    /// At most a page of them — ``CommunityQueryPolicy/resultLimit(for:)`` —
-    /// and this runs when
-    /// a request lands or a block hides somebody — never at drag or fix
-    /// frequency. The guard is what keeps a republish of the same listings
-    /// from dropping and re-dropping every marker on the map.
+    /// Rebuilds the pins wholesale: at most a page of them, when a request
+    /// lands or a block hides somebody. The guard keeps a republish of the same
+    /// listings from dropping every marker again.
     func applyCommunityPins(_ listings: [CommunityListing], on mapView: MKMapView) {
         guard communityAnnotations.map(\.listing) != listings else { return }
         if !communityAnnotations.isEmpty {
@@ -172,18 +120,9 @@ extension MapView.Coordinator {
         mapView.addAnnotations(annotations)
     }
 
-    /// A marker in this listing's own colour with a hiker in it, and the
-    /// hike's name in the callout MapKit draws for it.
-    ///
-    /// The colour is the same one the row and the line carry, which is the
-    /// whole of why it is not the app's tint any more: a valley with twenty
-    /// trails in it used to be twenty identical markers over twenty identical
-    /// lines, and nothing on the screen connected any pin to the row a hiker
-    /// had just read. See ``CommunityListing/tint``.
-    ///
-    /// Still not the hiker's *own* route tint, which is a different thing
-    /// entirely and belongs to the hike they selected. These stay underneath
-    /// it, faded — see `MapCommunityRoutes.swift`.
+    /// A marker in this listing's own color, so that it can be matched to its
+    /// row and its line: see ``CommunityListing/tint``. The hike's name is in
+    /// the callout.
     func communityAnnotationView(
         for annotation: CommunityMapAnnotation,
         on mapView: MKMapView
@@ -199,27 +138,23 @@ extension MapView.Coordinator {
         view.markerTintColor = UIColor(annotation.listing.tint)
         view.rightCalloutAccessoryView = Self.calloutDisclosure()
         #endif
-        // Allowed to be hidden by a neighbour — see this file's header.
+        // May be hidden by a neighbor. See this file's header.
         view.displayPriority = .defaultHigh
-        // MapKit would otherwise speak the title alone, which says nothing
-        // about what kind of thing is standing on the map.
+        // MapKit would speak the title alone, which does not say what kind of
+        // thing it is.
         view.accessibilityLabel = Self.markerLabel(for: annotation.listing)
         view.accessibilityIdentifier = "community-hike-pin"
         return view
     }
 
-    /// What the marker says, as distinct from the callout that opens from it.
     private static func markerLabel(for listing: CommunityListing) -> String {
         String(localized: "Community hike, \(listing.title)")
     }
 
     #if os(iOS)
-    /// The way in from a callout.
-    ///
-    /// An accessory button rather than a tap on the callout itself, which is
-    /// what MapKit documents and the only part of a callout that reports a
-    /// tap. `calloutAccessoryControlTapped` in `MapCoordinator.swift` is where
-    /// it lands.
+    /// The way in from a callout. An accessory button, the only part of a
+    /// callout MapKit reports a tap on. `calloutAccessoryControlTapped` in
+    /// `MapCoordinator.swift` is where it lands.
     private static func calloutDisclosure() -> UIButton {
         let button = UIButton(type: .detailDisclosure)
         button.accessibilityLabel = String(localized: "Open this community hike")

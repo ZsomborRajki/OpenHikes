@@ -2,78 +2,21 @@
 //  MapCommunitySearchControl.swift
 //  OpenHikes
 //
-//  *Search this area*: the map's half of the *Community* tab, and the only
-//  thing on screen a hiker taps to spend a request.
+//  *Search this area*: the pill that stands at the top of the map for as long
+//  as the *Community* tab is selected, and the caption under it. When it may
+//  ask, and why nothing asks by itself: ``CommunityQueryPolicy``.
 //
-//  It stands for the whole of the *Community* tab and goes with it — see
-//  ``MapSheetList``. A control that appears where the hiker is already panning
-//  is a control they have to notice mid-gesture, and the thing it does is the
-//  tab's one verb; a permanent one is somewhere to aim. A tap always asks
-//  about the area on screen, whether or not the list already describes it, and
-//  a page of results is only ever spent on a tap: this one, *Try Again*, or
-//  the tab selection that opened the list in the first place.
+//  Above the zoom ceiling it is dimmed and not taken away: the list says why.
+//  Nothing else disables it but a search in flight. A rate-limited
+//  OpenStreetMap leaves the published hikes to ask for, so then it only gets a
+//  caption.
 //
-//  The one state it cannot answer in is above the zoom ceiling, where it is
-//  disabled rather than withdrawn: the list's footer says why, and a control
-//  that vanished at a zoom level would be back to reporting policy by
-//  absence.
+//  The caption is what ``CuratedTrailNotice`` says. It clears the weather
+//  badge, which SwiftUI draws under this strip from another hierarchy, by
+//  keeping the badge's distance from the top of the safe area.
 //
-//  ## While it is answering
-//
-//  The glyph becomes a spinner and the pill stops taking taps until *both*
-//  halves of the question have come back. That is one request rather than two
-//  kept in step — ``MergedCommunityTransport`` asks CloudKit and Overpass side
-//  by side and returns when both have answered or failed — so there is no
-//  state here in which the control could claim one half was done.
-//
-//  Refusing the tap is the point rather than a side effect.
-//  ``CommunityBrowser``'s `perform` awaits the task it supersedes before
-//  starting, so a second tap during a search cannot produce an answer sooner;
-//  it can only queue another listing pass against an API that allows a handful
-//  of slots per address. A spinner that still accepted taps would be inviting
-//  exactly the thing the rest of this feature was rearranged to avoid.
-//
-//  ## The caption under it
-//
-//  This is the tap that spends an Overpass request — see
-//  ``CommunityNearbyScope`` for the other two that do — so it is where what
-//  OpenStreetMap had to say belongs. Its sentences are not all the same kind
-//  of thing. Overpass runs a handful of slots per address and answers a busy
-//  one with a `429` and a `Retry-After`, which is a failure and wears the
-//  warning glyph, as an answer for only part of the area does; an area with no
-//  waymarked day hikes in it is an answer, wears a struck-through pin, and is
-//  here because without it the only thing a hiker ever saw under this button
-//  was *OpenStreetMap trails unavailable* — a list with no trails in it looked
-//  identical either way. ``CuratedTrailNotice`` holds them, and the caption
-//  draws whichever one the last search came back with.
-//
-//  The caption is dropped clear of the weather badge rather than hung under
-//  the pill, and carries an *x*. Both are about the same thing: this is the one
-//  piece of the control whose size is a sentence's, so it is the one that
-//  reaches other people's corners of the map and the one a hiker may want gone.
-//  The badge sits directly under this strip, in another hierarchy, so the
-//  caption is not anchored to it. It keeps the badge's distance from the top
-//  of the safe area instead, the space both are placed in.
-//  Dismissing is a write to ``CommunityBrowser/curatedNotice`` rather than a
-//  flag here, which is what makes the next refusal say so again: the caption
-//  describes the last search, and there is always a next search.
-//
-//  **The button is not disabled by any of them, and that is the point.** A
-//  rate limit is about one of the list's two sources. The hikes people
-//  published are in CloudKit and are unaffected, so the tap still has
-//  something to do and the caption says which half of the answer is missing
-//  rather than that the control is broken. An empty area leaves it even more
-//  clearly useful: moving the map and tapping again is the whole of what that
-//  caption is advising. The zoom ceiling is the only thing here that disables
-//  anything, because it is the only state where a tap would ask nothing at
-//  all.
-//
-//  UIKit rather than a SwiftUI overlay, for the reason ``MapPhotoControlsView``
-//  is: this is a control over the map whose visibility is driven by an
-//  `@Observable` the map already watches, and a SwiftUI overlay reading that
-//  flag would put every change of the pill through the root view's body —
-//  the body that draws the map, the weather badge and the sheet. The
-//  coordinator fades this in and out without SwiftUI hearing about it at all.
+//  UIKit rather than a SwiftUI overlay: an overlay would put every change of
+//  the pill through the body that draws the map, the badge and the sheet.
 //
 
 import Foundation
@@ -82,11 +25,8 @@ import MapKit
 #if os(iOS)
 import UIKit
 
-/// Widens `rect` to a finger in both directions, leaving it centred on what it
-/// was and leaving anything already that big alone.
-///
-/// Shared by the two halves of one promise: the hit test that answers over the
-/// widened area, and the accessibility frame that says so.
+/// Widens `rect` to a finger's size in both directions, around its center. Used
+/// by the hit test and by the accessibility frame, which have to agree.
 private func fingerSized(_ rect: CGRect) -> CGRect {
     let target = AccessibilityMetrics.minimumTapTarget
     return rect.insetBy(
@@ -95,17 +35,12 @@ private func fingerSized(_ rect: CGRect) -> CGRect {
     )
 }
 
-/// The caption's *x*, which is drawn at a caption's size and navigated to at a
-/// finger's.
+/// The caption's *x*, drawn at a caption's size and reached at a finger's.
 ///
-/// A subclass for one override, because there is nowhere else to put it: a
-/// `UIView`'s accessibility frame is derived from its own frame and recomputed
-/// on every layout, so a value assigned from outside does not survive the next
-/// pass. `performAccessibilityAudit`'s hit-region check, Switch Control and
-/// Voice Control all navigate by this rather than by what
-/// ``MapAreaSearchView/hitTest(_:with:)`` lets through — so a target that
-/// existed only in the hit test would be a control they could see and not
-/// reach.
+/// A subclass, because a view's accessibility frame is recomputed on every
+/// layout and a value assigned from outside is lost. Switch Control, Voice
+/// Control and the accessibility audit go by this frame, not by
+/// ``MapAreaSearchView/hitTest(_:with:)``.
 private final class MapNoticeDismissButton: UIButton {
     override var accessibilityFrame: CGRect {
         get { UIAccessibility.convertToScreenCoordinates(fingerSized(bounds), in: self) }
@@ -113,23 +48,15 @@ private final class MapNoticeDismissButton: UIButton {
     }
 }
 
-/// The pill itself. Owns its appearance and its action, and nothing else —
-/// where it sits is decided in `MapView.addAreaSearchControl`.
+/// The pill itself: its look and its action.
+/// ``MapView/placeInAreaSearchStrip(_:on:alignedTo:)`` says where it sits.
 ///
-/// **Several features have one of these.** The *Community* tab's asks
-/// OpenStreetMap for waymarked routes; the trail maker's and *Places Around
-/// Trail*'s ask it what is on the ground near a line — see
-/// `MapTrailPointSearchControl.swift` and `TrailPlacesAround.swift`. They are
-/// the same control because they are the same offer: one tap, one request, a
-/// spinner while it is out and a caption under it afterwards. What differs is
-/// who is asked, what the caption says and when the pill is on screen at all,
-/// and all three of those are the caller's.
+/// The *Community* tab, the trail maker and *Places Around Trail* each have
+/// one. What is asked, what the caption says and when the pill is up are the
+/// caller's.
 final class MapAreaSearchView: UIView {
-    /// What the automation calls the three things in here.
-    ///
-    /// Carried rather than spelled inside, because one map holds several of
-    /// this control and two views answering to one identifier is a UI test
-    /// that finds whichever MapKit happens to have added first.
+    /// What UI automation calls the three things in here. The caller's, because
+    /// one map holds several of these.
     struct Identifiers: Equatable, Sendable {
         let button: String
         let notice: String
@@ -152,34 +79,22 @@ final class MapAreaSearchView: UIView {
         )
     }
 
-    /// The pill's glyph: the map, asked again. `nonisolated` because the
-    /// first-run tip about the *Community* tab's pill draws it too — see
-    /// ``SearchThisAreaTip`` — and a tip is not main-actor isolated.
+    /// The pill's glyph. `nonisolated`, because ``SearchThisAreaTip`` draws it
+    /// too and a tip is not main-actor isolated.
     nonisolated static let symbolName = "arrow.trianglehead.clockwise"
     private static let symbolPointSize: CGFloat = 15
     private static let horizontalPadding: CGFloat = 14
-    /// Matches the other floating controls, so the pill reads as one of the
-    /// map's own rather than as something the sheet put there.
     private static let height = MapGlassPill.controlSize
 
-    /// How close under the pill the caption may sit.
-    ///
-    /// A floor rather than the gap. What the caption actually clears is the
-    /// weather badge — see ``badgeClearance`` — and this is what is left
-    /// when there is no badge in the way.
+    /// How close under the pill the caption may sit where there is no badge to
+    /// clear. See ``badgeClearance``.
     private static let noticeSpacing: CGFloat = 6
-    /// How far down the safe area anything hung under this pill has to start
-    /// to clear the weather badge under the strip: the caption, and the
-    /// first-run tip about the pill (see `MapTipCards.swift`).
+    /// How far down the safe area anything hung under this pill has to start to
+    /// clear the weather badge: the caption, and the first-run tip about the
+    /// pill (`MapTipCards.swift`).
     ///
-    /// Built from the two numbers that place the badge rather than agreed with
-    /// it, because the badge is a SwiftUI overlay in another hierarchy and
-    /// there is nothing here to constrain against: ``WeatherBadge/topPadding``
-    /// and the tap target that decides the capsule's height. Then the same gap
-    /// the caption would have kept from the pill.
-    ///
-    /// The same in both of the screen's shapes, because the badge is under
-    /// the strip in both.
+    /// Worked out from the numbers that place the badge, because it is a
+    /// SwiftUI overlay and there is nothing here to constrain against.
     static let badgeClearance =
         WeatherBadge.topPadding + AccessibilityMetrics.minimumTapTarget + noticeSpacing
     private static let noticePadding: CGFloat = 10
@@ -189,19 +104,12 @@ final class MapAreaSearchView: UIView {
 
     private let identifiers: Identifiers
     private let onTap: () -> Void
-    /// Takes the caption off by hand — see
-    /// ``CommunityBrowser/dismissCuratedNotice()``.
     private let onDismissNotice: () -> Void
-    /// Held so the ceiling can turn the pill off without taking it off screen.
     private var button: UIButton?
-    /// The caption's capsule, hidden until there is something to say. Held so
-    /// the stack can collapse it rather than leave a gap under the pill.
+    /// The caption's capsule, hidden until there is something to say.
     private var noticeView: UIView?
     private var noticeLabel: UILabel?
-    /// The caption's glyph. Held because it says which *kind* of caption this
-    /// is — see ``CuratedTrailNotice`` — and so changes with it.
     private var noticeIcon: UIImageView?
-    /// The caption's *x*. Held for the hit test, which widens it to a finger.
     private var dismissButton: MapNoticeDismissButton?
 
     init(
@@ -216,60 +124,30 @@ final class MapAreaSearchView: UIView {
         buildHierarchy()
     }
 
-    /// Whether a tap would ask anything.
-    ///
-    /// Above ``CommunityQueryPolicy/maximumRadiusMeters`` there is nothing
-    /// worth asking, so the pill dims and stops answering taps while staying
-    /// where it is. `UIButton.Configuration` derives the disabled state from
-    /// the base foreground colour itself, which is why nothing here sets one.
-    ///
-    /// Deliberately *not* what ``notice`` writes — see this file's header. A
-    /// rate-limited OpenStreetMap leaves the published half of the list
-    /// perfectly askable, so the caption appears and the button keeps working.
+    /// Whether a tap would ask anything. The configuration dims the pill
+    /// itself, from the base foreground color. ``notice`` never writes this.
     var isEnabled: Bool {
         get { button?.isEnabled ?? false }
         set { button?.isEnabled = newValue }
     }
 
-    /// Whether a search is in flight, drawn as a spinner in place of the
-    /// glyph.
-    ///
-    /// `UIButton.Configuration.showsActivityIndicator` rather than a
-    /// `UIActivityIndicatorView` of our own: it puts the indicator exactly
-    /// where the image was, keeps the title beside it, and leaves the metrics
-    /// to UIKit — a hand-placed one would have to reproduce the image's
-    /// padding and would change the pill's width as it came and went.
-    ///
-    /// It says *both* halves are still out. The nearby request asks CloudKit
-    /// and Overpass side by side and comes back when both have answered or
-    /// failed — see ``CommunityBrowser/isSearching`` — so there is nothing
-    /// here that could report one half without the other.
+    /// Whether a search is in flight, drawn as a spinner in place of the glyph.
+    /// The configuration's own indicator, which stands where the image was and
+    /// keeps the pill's width.
     var isSearching = false {
         didSet {
             guard isSearching != oldValue else { return }
             button?.configuration?.showsActivityIndicator = isSearching
-            // The glyph is gone while this is true, so the state has to be
-            // said rather than shown. A value rather than a replacement label,
-            // because what the control *does* has not changed and a button
-            // that renamed itself mid-press would be read out as a different
-            // control.
+            // The spinner has to be said too. As a value, because a button
+            // whose label changed would be read out as another control.
             button?.accessibilityValue = isSearching
                 ? String(localized: "Searching")
                 : nil
         }
     }
 
-    /// One line under the pill, or `nil` for none.
-    ///
-    /// Idempotent on purpose: this is written from a `withObservationTracking`
-    /// re-registration that fires for a change to either of the two values it
-    /// watches, so the same value arrives repeatedly and a setter that
-    /// reloaded the hierarchy each time would be doing it during a pan.
-    ///
-    /// The whole notice rather than its sentence, because the glyph is part of
-    /// what it says: a refusal is a warning and an empty area is not. See
-    /// ``MapCaptionNotice``, which is the shape both features' own notices
-    /// come to this control as.
+    /// One line under the pill, or `nil` for none. The same value arrives
+    /// repeatedly, during a pan as well, so an unchanged one does nothing.
     var notice: MapCaptionNotice? {
         didSet {
             guard notice != oldValue else { return }
@@ -282,7 +160,6 @@ final class MapAreaSearchView: UIView {
         }
     }
 
-    /// One caption glyph, at the weight and size the caption is drawn at.
     private static func noticeSymbol(named name: String) -> UIImage? {
         UIImage(
             systemName: name,
@@ -293,20 +170,8 @@ final class MapAreaSearchView: UIView {
         )
     }
 
-    /// The *x* that takes the caption off.
-    ///
-    /// On both captions rather than on the warning alone. They are one capsule
-    /// drawn two ways, and an *x* that came and went with the sentence would be
-    /// a control a hiker has to read the caption to find. Neither one is
-    /// load-bearing: both describe the search that has just been made, and the
-    /// next search says its own piece — which is why this reaches for
-    /// ``CommunityBrowser/dismissCuratedNotice()`` rather than remembering
-    /// anything here.
-    ///
-    /// Drawn at the caption's own size and weight, from the same symbol
-    /// configuration the notice glyph uses, so the two ends of the capsule
-    /// match. It is hit at a finger's size all the same — see
-    /// ``dismissTarget(around:)``.
+    /// The *x* that takes the caption off. On an answer as well as on a
+    /// warning, so that it is always in the same place.
     private func buildDismissButton() -> MapNoticeDismissButton {
         var configuration = UIButton.Configuration.plain()
         configuration.image = Self.noticeSymbol(named: "xmark")
@@ -320,8 +185,6 @@ final class MapAreaSearchView: UIView {
         dismiss.translatesAutoresizingMaskIntoConstraints = false
         dismiss.setContentHuggingPriority(.required, for: .horizontal)
         dismiss.setContentCompressionResistancePriority(.required, for: .horizontal)
-        // The glyph is the whole of the control, so it has to be named; the
-        // caption beside it is what says what is being dismissed.
         dismiss.accessibilityLabel = String(localized: "Dismiss")
         dismiss.accessibilityIdentifier = identifiers.dismiss
         dismissButton = dismiss
@@ -333,13 +196,9 @@ final class MapAreaSearchView: UIView {
         fatalError("MapAreaSearchView is created in code only")
     }
 
-    /// Only the button and the caption's *x* answer a touch.
-    ///
-    /// This view is the full width of the strip the pill is centred in — and
-    /// everything inside it is claimed by `MapView.Coordinator`'s own hit test,
-    /// which is how a tap on a control is kept from also being a tap on the
-    /// map. Without this, the map would stop answering taps in the empty air
-    /// either side of the button and under the caption.
+    /// Only the button and the caption's *x* answer a touch. The view is as
+    /// wide as its strip, and the map must go on answering taps in the empty
+    /// parts of it.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard isUserInteractionEnabled, !isHidden else { return nil }
         if let button, button.point(inside: convert(point, to: button), with: event) {
@@ -350,23 +209,15 @@ final class MapAreaSearchView: UIView {
         return dismiss
     }
 
-    /// The *x*'s touch area, in this view's own space.
-    ///
-    /// Widened around the glyph rather than by padding the button, because the
-    /// capsule is a caption line tall and its height is the glyph's: a control
-    /// padded to a finger inside it would set the size of the thing it sits in.
-    /// The pill is tested first, so a target that reaches up past the gap
-    /// cannot take a tap away from the button.
+    /// The *x*'s touch area, in this view's own space. Widened here and not by
+    /// padding the button, which would make the caption's capsule as tall as a
+    /// finger. The pill is tested first, so this cannot take a tap from it.
     private func dismissTarget(around dismiss: UIButton) -> CGRect {
         fingerSized(convert(dismiss.bounds, from: dismiss))
     }
 
-    /// Holds the caption clear of the weather badge, which is drawn under the
-    /// strip from another hierarchy.
-    ///
-    /// Takes the top of the safe area, because that is the space the badge is
-    /// placed in — see ``badgeClearance``. Made by the placing code, which is
-    /// the half of this that knows the map.
+    /// Holds the caption clear of the weather badge. Takes the top of the safe
+    /// area, the space the badge is placed in: see ``badgeClearance``.
     func keepNoticeClear(of safeAreaTop: NSLayoutYAxisAnchor) {
         noticeView?.topAnchor.constraint(
             greaterThanOrEqualTo: safeAreaTop,
@@ -384,17 +235,10 @@ final class MapAreaSearchView: UIView {
             )
         )
         configuration.title = String(localized: "Search this area")
-        // The label's own colour rather than the app's tint.
-        //
-        // A `.plain` configuration takes `tintColor`, which here is the app's
-        // green — a trail colour, on a pill that is not about a trail, over map
-        // imagery that is frequently green itself. The other floating controls
-        // on this map draw their labels in the ordinary label colour, and this
-        // is the one that did not.
-        //
-        // Set as the *base* foreground rather than as a colour on the title, so
-        // the disabled state above the zoom ceiling is still derived by
-        // `UIButton.Configuration` rather than hard-coded here.
+        // The label's own color, as on the map's other controls: a `.plain`
+        // configuration would take the app's green, over a map that is often
+        // green. The *base* foreground, so that the disabled color is still
+        // derived from it.
         configuration.baseForegroundColor = .label
         configuration.imagePadding = 6
         configuration.contentInsets = NSDirectionalEdgeInsets(
@@ -403,8 +247,6 @@ final class MapAreaSearchView: UIView {
             bottom: 0,
             trailing: Self.horizontalPadding
         )
-        // The label is the whole point of the control, so it stays legible at
-        // every text size rather than truncating into a glyph and a comma.
         configuration.titleLineBreakMode = .byTruncatingTail
 
         let searchButton = UIButton(
@@ -423,19 +265,10 @@ final class MapAreaSearchView: UIView {
         addSubview(glass)
         addSubview(noticeCapsule)
 
-        // Two pinned views rather than a vertical stack, which is what this
-        // was until the caption had to clear the weather badge: a stack's
-        // spacing is one required constraint, and where the caption starts is
-        // the *lower* of two — the pill above it, and a badge belonging to
-        // another hierarchy. The pair below is how "as high as it is allowed to
-        // be" is spelled. The two `>=` floors say where it may not go, and the
-        // optional pull holds it against whichever of them is lower down.
-        //
-        // What the stack was doing is not lost. It collapsed its own height
-        // around a hidden caption, and nothing measures this view's height:
-        // the sheet does not reach it, no control is stacked under it, and the
-        // hit test above answers for the button and the *x* rather than for
-        // the frame.
+        // The caption starts at the *lower* of two edges, the pill's and the
+        // badge's, which a stack's one spacing cannot say. The `>=` constraints
+        // are the two floors, and the optional one pulls the caption up against
+        // whichever is lower.
         let hugsPill = noticeCapsule.topAnchor.constraint(
             equalTo: glass.bottomAnchor,
             constant: Self.noticeSpacing
@@ -464,22 +297,15 @@ final class MapAreaSearchView: UIView {
         ])
     }
 
-    /// The caption's own glass, with the warning glyph the list's failure rows
-    /// already use so the two read as the same kind of thing.
-    ///
-    /// Rounded rather than a capsule: this one wraps to two lines at the
-    /// larger text sizes, and a capsule around two lines is a stadium.
+    /// The caption's own glass. Rounded rather than a capsule, because it wraps
+    /// to two lines at the larger text sizes.
     private func buildNotice() -> UIView {
-        // No image and no colour until there is a notice to take them from.
-        // The capsule is hidden while that is true, so an icon built here
-        // would only be a claim about which kind of caption the next one is.
         let icon = UIImageView()
         noticeIcon = icon
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
-        // The sentence beside it already says everything this glyph does, and
-        // a second element that read "warning" would make VoiceOver announce
-        // the caption twice.
+        // The sentence says everything this glyph does, and VoiceOver would
+        // announce the caption twice.
         icon.isAccessibilityElement = false
 
         let label = UILabel()
@@ -497,18 +323,14 @@ final class MapAreaSearchView: UIView {
 
         let row = UIStackView(arrangedSubviews: [sentence, buildDismissButton()])
         row.axis = .horizontal
-        // Centred rather than baselined, unlike the sentence inside it: the
-        // *x* is a glyph with no text to sit on, and what it is beside is two
-        // lines at the larger text sizes.
+        // Centered, because the *x* has no baseline and stands beside two lines
+        // at the larger text sizes.
         row.alignment = .center
         row.spacing = Self.noticePadding
         row.translatesAutoresizingMaskIntoConstraints = false
 
         let glass = MapGlass.view(.rounded(Self.noticeCornerRadius))
         glass.contentView.addSubview(row)
-        // Starts collapsed: there is nothing to report until a search has been
-        // refused, and a gap under the pill on launch would be a control
-        // reserving room for a failure.
         glass.isHidden = true
         noticeView = glass
 
@@ -536,30 +358,11 @@ final class MapAreaSearchView: UIView {
 #endif
 
 extension MapView.Coordinator {
-    /// Observes which list the sheet is showing, whether the region on screen
-    /// is too wide to ask about, whether a search is in flight and what
-    /// OpenStreetMap had to say about the last one, and shows, hides, dims,
-    /// spins or captions the pill — the same imperative arrangement
-    /// ``observePhotoControls(_:)`` uses, so panning and tab switches never
-    /// re-render anything in SwiftUI.
+    /// Observes the browser and shows, hides, dims, spins or captions the pill,
+    /// with no SwiftUI view evaluated.
     ///
-    /// All four are read in one tracking closure because they answer four
-    /// parts of one question: `isBrowsing` decides whether the control is
-    /// there at all, `isTooFarOut` whether it can answer, `isSearching` whether
-    /// it is busy answering, and `curatedNotice` what it has to say about the
-    /// answer it gave. All four are coarse — a tab is selected by hand, the
-    /// ceiling is crossed by a wide zoom, and the other two move only when a
-    /// search starts or lands — so this fires a handful of times in a browsing session.
-    ///
-    /// Applies the pill's visibility exactly once per change and then
-    /// re-registers.
-    ///
-    /// The `animated` flag tells the two kinds of pass apart: the first
-    /// registration is arranging a control nobody has seen yet, so it takes
-    /// its state outright, while every re-registration is answering a change
-    /// the hiker is looking at. Applying in both places instead would run the
-    /// unanimated branch second and hide the view before its fade had
-    /// anything left to fade.
+    /// `animated` is false for the first pass alone, which arranges a control
+    /// nobody has seen yet.
     func observeAreaSearch(_ browser: CommunityBrowser, animated: Bool = false) {
         applyAreaSearchVisibility(animated: animated)
         reobserving(self, browser) {
@@ -573,43 +376,25 @@ extension MapView.Coordinator {
     }
 
     /// Takes the *Search this area* pill off the map while a callout is open,
-    /// and puts it back when one closes.
-    ///
-    /// The two float over the same corner, and MapKit draws a callout *above*
-    /// its pin — so a pin the camera has framed near the top of the map opens
-    /// underneath the pill. On a photo pin that is the pill sitting on the
-    /// picture, and an invisible half of it swallowing the tap that opens the
-    /// gallery, which is the whole of what the callout is for.
-    ///
-    /// Not specific to photographs, and deliberately: every callout on this map
-    /// is something the hiker has just opened and is reading, and the pill can
-    /// wait.
+    /// and puts it back when one closes. MapKit draws a callout *above* its
+    /// pin, so near the top of the map it opens underneath the pill, which
+    /// would take the tap that opens the gallery.
     func withdrawAreaSearchForCallout(open: Bool) {
         guard hasOpenCallout != open else { return }
         hasOpenCallout = open
         applyAreaSearchVisibility(animated: true)
-        // And the maker's pill, which is the same control in the same strip
-        // with the same callout drawn over it — see
-        // `MapTrailPointSearchControl.swift`. One flag, because there is one
-        // answer: a callout is open or it is not.
+        // The maker's pill and *Places Around Trail*'s stand in the same strip.
         applyTrailPointSearchVisibility(animated: true)
-        // And *Places Around Trail*'s, the third in the strip.
         applyPlacesAroundSearchVisibility(animated: true)
     }
 
-    /// Asks the map itself whether a callout is still up, rather than waiting
-    /// to be told.
+    /// Asks the map itself whether a callout is still up. Taking a selected
+    /// annotation off the map closes its callout, and MapKit does not reliably
+    /// report that as a deselection: the pill would stay away for the rest of
+    /// the session. So this is called wherever annotations are removed.
     ///
-    /// `didDeselect` is the ordinary way one closes, and it is not the only
-    /// way: taking a selected annotation off the map takes its callout with it
-    /// — which is what backing out of a preview does to every photo pin on it
-    /// — and MapKit does not reliably report that as a deselection. Without
-    /// this, a hiker who opened a photo pin's callout and then left the
-    /// preview would find *Search this area* gone for the rest of the session,
-    /// which is the Community tab's one verb. Called wherever annotations are
-    /// removed, where `selectedAnnotations` is the answer rather than a guess.
-    /// `canShowCallout` for the same reason `didSelect` asks it: a route dot
-    /// left selected is a selection with nothing drawn above it.
+    /// `canShowCallout`, because a route dot left selected has nothing drawn
+    /// above it.
     func refreshOpenCallout(on mapView: MKMapView) {
         let open = mapView.selectedAnnotations.contains { annotation in
             mapView.view(for: annotation)?.canShowCallout == true
@@ -618,53 +403,25 @@ extension MapView.Coordinator {
     }
 
     /// Takes the *Community* tab's pill off the map while a trail is being
-    /// drawn, and puts it back when the maker closes.
-    ///
-    /// **This is a rule, and it is the one place in this feature that needed
-    /// one.** Everywhere else the map's controls exclude each other by falling
-    /// out of their own definitions — the camera pill and the maker's pill are
-    /// offered on opposite answers to *is a screen pushed*. These two are not:
-    /// selecting the *Community* tab is what raises this one and a tab
-    /// selection survives a push, so a hiker who is browsing shared trails and
-    /// then taps *make a trail* had two pills in the same strip at the top of
-    /// the map, one asking OpenStreetMap for routes and one asking it for
-    /// places.
-    ///
-    /// The maker's is the one that stays, because the maker is what the hiker
-    /// is doing. The tab underneath is not disturbed: the list is still there,
-    /// still describing the area it described, and closing the maker brings
-    /// the pill straight back.
+    /// drawn, and puts it back when the maker closes. The tab stays selected
+    /// under a pushed screen, so without this there would be two pills in the
+    /// one strip.
     func withdrawAreaSearchForDrawing(_ drawing: Bool) {
         guard isDrawingTrail != drawing else { return }
         isDrawingTrail = drawing
         applyAreaSearchVisibility(animated: true)
     }
 
-    /// Takes the *Community* tab's pill off the map while *Places Around
-    /// Trail* is up, by the maker's rule above and for its reason: the screen
-    /// the hiker is on has the strip.
+    /// The same for *Places Around Trail*, which has a pill of its own there.
     func withdrawAreaSearchForPlacesAround(_ browsing: Bool) {
         guard placesAroundMap.isBrowsing != browsing else { return }
         placesAroundMap.isBrowsing = browsing
         applyAreaSearchVisibility(animated: true)
     }
 
-    /// Whether the *Community* tab's pill belongs on the map, whatever it is
-    /// doing there.
-    ///
-    /// The tab decides, and nothing about the region does. The pill is the
-    /// *Community* list's one verb, so it is on screen for as long as that list is and gone the
-    /// moment the hiker switches back to their own hikes — where a control
-    /// offering to search for published trails would be offering to fill a
-    /// list that is not there.
-    /// ...and not while a callout is standing where it draws — see
-    /// ``withdrawAreaSearchForCallout(open:)``.
-    /// ...and not while the trail maker has the same strip — see
-    /// ``withdrawAreaSearchForDrawing(_:)``.
-    /// ...or *Places Around Trail* — see ``withdrawAreaSearchForPlacesAround(_:)``.
-    ///
-    /// Internal because the first-run tip about the pill is shown only where
-    /// the pill is — see `MapTipCards.swift`.
+    /// Whether the *Community* tab's pill belongs on the map: while the tab is
+    /// selected, and nothing else needs the strip. The first-run tip about the
+    /// pill reads this too (`MapTipCards.swift`).
     var isAreaSearchOffered: Bool {
         community?.isBrowsing == true && !hasOpenCallout && !isDrawingTrail
             && !placesAroundMap.isBrowsing
@@ -674,20 +431,9 @@ extension MapView.Coordinator {
         #if os(iOS)
         guard let areaSearchControl else { return }
         let visible = isAreaSearchOffered
-        // Above the ceiling it stays put and stops answering. The list's
-        // footer says why, and a pill that disappeared at a zoom level would be reporting policy by
-        // absence again — the thing this control exists to stop.
-        // Busy and disabled are different states and only one of them is a
-        // policy: the ceiling means *this question is not worth asking*, and a
-        // search in flight means *it is being asked*. They share `isEnabled`
-        // because a control can only be tapped or not, and the spinner is what
-        // tells the two apart on screen.
         let searching = community?.isSearching == true
         areaSearchControl.isSearching = searching
         areaSearchControl.isEnabled = community?.isTooFarOut != true && !searching
-        // What OpenStreetMap had to say about the last search that asked it,
-        // and nothing about whether the control works — see this file's
-        // header.
         // Cleared along with the pill when the tab goes, so the caption never
         // outlives the list it is about.
         areaSearchControl.notice = visible ? community?.curatedNotice?.caption : nil
@@ -695,8 +441,8 @@ extension MapView.Coordinator {
             guard let self else { return false }
             return community?.isBrowsing != true
         }
-        // The first-run tip about the pill comes and goes with it, and waits
-        // for the first answer rather than sitting over the spinner.
+        // The tip waits for the first answer rather than sitting over the
+        // spinner.
         syncMapTips(animated: animated)
         #endif
     }
@@ -704,30 +450,17 @@ extension MapView.Coordinator {
 
 #if os(iOS)
 extension MapView {
-    /// How much room a *Search this area* pill leaves on each side.
-    ///
-    /// Enough for MapKit's compass on the trailing edge, which lives in the
-    /// same strip and belongs to MapKit, so it cannot be anchored against. The
-    /// leading edge takes the same, so the pill stays centred on the map. It
-    /// is what a long localisation truncates against and what a caption wraps
-    /// against. The weather badge is not in this strip; it sits under it, and
-    /// ``MapAreaSearchView`` drops the caption past it.
+    /// How much room a *Search this area* pill leaves on each side: enough for
+    /// MapKit's compass on the trailing edge, which cannot be anchored against,
+    /// and the same on the leading edge to keep the pill centered.
     private static let areaSearchSideClearance: CGFloat = 56
 
-    /// *Search this area*, centred at the top of the map.
+    /// *Search this area*, centered at the top of the map, where the sheet
+    /// never reaches it.
     ///
-    /// It takes no part in ``MapView/Coordinator/applySheetTop(on:)``, unlike
-    /// the two controls that ride the sheet: this one answers a question about
-    /// the region on screen, so it belongs at the top where the most map is
-    /// visible, and the sheet never reaches it. Its own visibility is the
-    /// whole of its behaviour — see `MapCommunitySearchControl.swift`.
-    ///
-    /// The tap tells the browser what is on screen before it asks, with the
-    /// sheet where it is at that moment: a settle measures the map above the
-    /// sheet's middle detent, and a hiker who lowered the sheet since is
-    /// looking at more map than that — unless that is more than the zoom
-    /// ceiling allows, when the middle detent's map is what is asked about, so
-    /// that an enabled pill always searches something. See
+    /// The tap tells the browser what is on screen first, with the sheet where
+    /// it is now: a settle measures the map above the sheet's middle detent,
+    /// and the hiker may have lowered it since. See
     /// `MapCoordinator+AreaSearchRegion.swift`.
     func addAreaSearchControl(
         to mapView: MKMapView,
@@ -742,7 +475,6 @@ extension MapView {
                         coordinator.areaSearchRegionForTap(of: mapView, within: CommunityQueryPolicy.isWithinCeiling)
                     )
                 }
-                // The first-run tip about this pill has made its point.
                 coordinator?.controlUsed(retiring: SearchThisAreaTip())
                 community.searchVisibleArea()
             },
@@ -753,22 +485,10 @@ extension MapView {
     }
 
     /// Puts a *Search this area* pill in the strip at the top of the map,
-    /// withdrawn until its first visibility pass says otherwise.
-    ///
-    /// Every pill is placed here — this one, the trail maker's in
-    /// ``addTrailPointSearchControl(to:_:alignedTo:)`` and *Places Around
-    /// Trail*'s in ``addPlacesAroundSearchControl(to:_:alignedTo:)`` — because
-    /// they are the same control in the same strip. Two spellings of their
-    /// geometry is two controls that drift a point apart and one screenshot
-    /// nobody can explain. The top inset is the one every floating control on
-    /// this map sits in by, ``controlInset``.
-    ///
-    /// Held clear of MapKit's compass by the side clearances rather than by a
-    /// fixed width, so a long localisation truncates instead of sliding
-    /// underneath it. The control is the
-    /// whole of that strip and its contents are centred in it — the pill and
-    /// the caption are each their own size, and what the strip decides is
-    /// where either of them runs out of room.
+    /// hidden until its first visibility pass. Every pill is placed here, so
+    /// that they cannot drift apart. Between side clearances rather than at a
+    /// fixed width, so that a long translation truncates and does not slide
+    /// under the compass.
     func placeInAreaSearchStrip(
         _ control: MapAreaSearchView,
         on mapView: MKMapView,
@@ -790,9 +510,6 @@ extension MapView {
                 constant: -Self.areaSearchSideClearance
             ),
         ])
-        // The guide's top, which is the safe area's: the badge the caption is
-        // kept clear of is placed inside it. See
-        // ``MapAreaSearchView/keepNoticeClear(of:)``.
         control.keepNoticeClear(of: guide.topAnchor)
     }
 }
