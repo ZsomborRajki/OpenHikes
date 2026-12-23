@@ -125,8 +125,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A rotation rebuilds the map, and nothing about the recording changes to
-    /// prompt a second pass — so the first one has to get it right.
+    /// A launch into a recording, one that recovery picks up, builds the map with
+    /// it already live, and nothing then changes to prompt a second pass. So the
+    /// first one has to get it right.
     @Test("a map built mid-recording has no record button from the start")
     func recordButtonAsideOnFirstBuild() throws {
         #if os(iOS)

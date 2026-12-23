@@ -124,9 +124,11 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         #endif
     }
 
-    /// Whether a recognizer on this map may start. The maker's two presses split
-    /// the map between them, a stop to one and open map or a line to the other,
-    /// and outside the maker neither begins.
+    /// Whether a recognizer on this map may start: a press or a pull only over
+    /// what it takes hold of. The maker's two presses split the map between
+    /// them, a stop to one and open map or a line to the other, and the second
+    /// also drops *Places Around Trail*'s pin. With neither screen up, neither
+    /// begins.
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         guard let mapView = recognizer.view as? MKMapView else { return true }
         let point = recognizer.location(in: mapView)

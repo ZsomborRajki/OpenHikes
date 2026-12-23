@@ -217,7 +217,7 @@ final class RouteStyle {
     /// SwiftData notifies on a write that changes nothing. What stops it here is
     /// Observation, which skips an equal write to an `Equatable` property. `an
     /// equal write to the map's appearance types notifies nobody` in
-    /// `ObservationCostTests` goes red if that changes.
+    /// `RenderIsolationTests+Observation.swift` goes red if that changes.
     private(set) var tint: Color = defaultTint
     private(set) var width: Double = defaultWidth
     private(set) var pattern: RouteLinePattern = defaultPattern

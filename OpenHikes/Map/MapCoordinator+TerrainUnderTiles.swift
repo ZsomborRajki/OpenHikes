@@ -2,8 +2,8 @@
 //  MapCoordinator+TerrainUnderTiles.swift
 //  OpenHikes
 //
-//  The ground the raster tiles are drawn on: the flat map while the map lies
-//  flat, the satellite map's terrain once the hiker tilts it.
+//  The ground the tiles are drawn on: the flat map while the map lies flat, the
+//  satellite map's terrain once the hiker tilts it.
 //
 //  MapKit drapes a replacing `MKTileOverlay` over the realistic elevation of
 //  the map it replaces, as it drapes every line. Only the satellite map lends
