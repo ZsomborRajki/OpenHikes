@@ -27,17 +27,20 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
     private let state = Mutex(State())
     private let accountFailure: HikeLinkFailure?
     private let publishFailure: HikeLinkFailure?
+    private let existsFailure: HikeLinkFailure?
     private let withdrawFailure: HikeLinkFailure?
     private let gate: TestGate?
 
     init(
         accountFailure: HikeLinkFailure? = nil,
         publishFailure: HikeLinkFailure? = nil,
+        existsFailure: HikeLinkFailure? = nil,
         withdrawFailure: HikeLinkFailure? = nil,
         gate: TestGate? = nil
     ) {
         self.accountFailure = accountFailure
         self.publishFailure = publishFailure
+        self.existsFailure = existsFailure
         self.withdrawFailure = withdrawFailure
         self.gate = gate
     }
@@ -82,8 +85,9 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
     }
 
     @concurrent
-    func exists(_ linkID: String) async -> Bool {
-        state.withLock { $0.live.contains(linkID) }
+    func exists(_ linkID: String) async throws(HikeLinkFailure) -> Bool {
+        if let existsFailure { throw existsFailure }
+        return state.withLock { $0.live.contains(linkID) }
     }
 
     @concurrent
