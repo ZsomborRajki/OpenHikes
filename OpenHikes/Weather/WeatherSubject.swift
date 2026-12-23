@@ -199,7 +199,7 @@ final class WeatherFocus {
     /// recording holds the pin.
     func focus(on subject: WeatherSubject) {
         guard !isPinnedToHiker else { return }
-        setSubject(subject)
+        self.subject = subject
     }
 
     /// Makes the hiker the subject when nothing else has claimed it. Without
@@ -207,7 +207,7 @@ final class WeatherFocus {
     /// stored reading, growing older.
     func defaultToHiker(at coordinate: CLLocationCoordinate2D) {
         guard subject == nil else { return }
-        setSubject(.me(coordinate))
+        subject = .me(coordinate)
     }
 
     /// A new position for the hiker, from ``LocationManager/lastMove``. Moves
@@ -219,7 +219,7 @@ final class WeatherFocus {
     @discardableResult func hikerMoved(to coordinate: CLLocationCoordinate2D) -> Bool {
         guard let next = subject(following: coordinate) else { return false }
         let previous = subject
-        setSubject(next)
+        subject = next
         return subject != previous
     }
 
@@ -234,7 +234,7 @@ final class WeatherFocus {
     /// is (``WeatherRequestReason/asked``).
     func focusOnHiker(at coordinate: CLLocationCoordinate2D) {
         let asked = subject(following: coordinate) ?? .me(coordinate)
-        setSubject(asked)
+        subject = asked
         hikerAsks.send(asked.key)
     }
 
@@ -271,13 +271,6 @@ final class WeatherFocus {
             _ = self.isPinnedToHiker
             return self.subject
         }
-    }
-
-    /// Assigns only on a real change, so that the poll is not woken for
-    /// nothing.
-    private func setSubject(_ next: WeatherSubject) {
-        guard subject != next else { return }
-        subject = next
     }
 
     nonisolated static func distance(

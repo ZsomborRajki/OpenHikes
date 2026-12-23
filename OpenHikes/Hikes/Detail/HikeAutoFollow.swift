@@ -31,23 +31,20 @@ final class TrackerState {
     /// it stands at the same distance, and can be a drive away. Ignored by
     /// Observation, because it is read only at the tap.
     @ObservationIgnored private(set) var liveMatch: PhotoTrailAnchor.LiveMatch?
-    /// Whether a live match stands. Written only when the answer changes, so
+    /// Whether a live match stands. Apart from the distance, so that
     /// ``HikeProgressCard`` is not drawn again by every fix.
     private(set) var isOnTrail = false
 
     func showLiveMatch(at distance: Double, on coordinate: CLLocationCoordinate2D) {
         liveMatch = (distance, coordinate)
-        if !isOnTrail { isOnTrail = true }
-        // Observation drops a same-value write of a `Double?` by itself
-        // (`RenderIsolationTests+Observation.swift`), so this guard changes
-        // nothing.
-        if liveTrackerDistance != distance { liveTrackerDistance = distance }
+        isOnTrail = true
+        liveTrackerDistance = distance
     }
 
     func clearLiveMatch() {
         liveMatch = nil
-        if isOnTrail { isOnTrail = false }
-        if liveTrackerDistance != nil { liveTrackerDistance = nil }
+        isOnTrail = false
+        liveTrackerDistance = nil
     }
 }
 

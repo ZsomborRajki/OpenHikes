@@ -750,11 +750,7 @@ private extension HikeDetailView {
         tracker.showLiveMatch(at: distance, on: coordinate)
         // A scrub keeps the tracker under the finger.
         guard !isScrubbing else { return }
-        // The guard ``TrackerState/showLiveMatch(at:on:)`` keeps, for its
-        // reason.
-        if tracker.trackerDistance != distance {
-            tracker.trackerDistance = distance
-        }
+        tracker.trackerDistance = distance
         // The location puck shows where the hiker is, so the pin is up only
         // during a scrub.
         highlight.move(to: nil)

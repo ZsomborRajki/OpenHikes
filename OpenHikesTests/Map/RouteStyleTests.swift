@@ -69,15 +69,10 @@ struct RouteStyleTests {
     /// The map's observer is a `Task` hop and a renderer invalidation away, so
     /// a drag that returns a colour to where it already was must stop here.
     ///
-    /// It does stop here, but not where the code reads as though it does. The
-    /// four `if self.x != x` guards in ``RouteStyle/apply(tint:width:pattern:border:)``
-    /// can all be deleted and this stays green: what filters the write is
-    /// Observation's own expansion, which skips an assignment that compares
-    /// equal, and `Color`, `Double` and `RouteLinePattern` all are `Equatable`.
-    /// `an equal write to the map's appearance types notifies nobody` in
-    /// `ObservationCostTests` pins that runtime behaviour; the guards are
-    /// explicit belt-and-braces over it, the same shape and for the same
-    /// reason as the one in `HikeRecorder`'s accepted-fix path.
+    /// What stops it is Observation's own expansion, which skips an assignment
+    /// that compares equal, and `Color`, `Double` and `RouteLinePattern` all
+    /// are `Equatable`. `an equal write to the map's appearance types notifies
+    /// nobody` in `ObservationCostTests` pins that runtime behaviour.
     ///
     /// Which makes the precondition below the load-bearing half of this test.
     /// SwiftData does *not* coalesce a same-value write, so `RouteStyle.track`

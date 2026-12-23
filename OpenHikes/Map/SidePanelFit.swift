@@ -110,7 +110,7 @@ final class SidePanelFit {
         bars = [:]
         contents = [:]
         hasFitted = false
-        if height != nil { height = nil }
+        height = nil
     }
 
     /// Works ``height`` out again, and publishes it if it moved. Animated, except

@@ -131,11 +131,10 @@ final class TrailPointFinder {
     /// screen.
     func regionDidSettle(_ region: MKCoordinateRegion) {
         guard Self.isWithinCeiling(region) else {
-            guard searchableArea != nil else { return }
             searchableArea = nil
             return
         }
-        let area = CommunitySearchArea(
+        searchableArea = CommunitySearchArea(
             coordinate: region.center,
             radiusMeters: CommunityQueryPolicy.visibleRadiusMeters(for: region),
             visibleSpan: CommunitySearchArea.Span(
@@ -143,8 +142,6 @@ final class TrailPointFinder {
                 longitudeDelta: region.span.longitudeDelta
             )
         )
-        guard searchableArea != area else { return }
-        searchableArea = area
     }
 
     /// Whether `region` is narrow enough to ask about: its longer side no more
@@ -196,7 +193,6 @@ final class TrailPointFinder {
     }
 
     func dismissNotice() {
-        guard notice != nil else { return }
         notice = nil
     }
 
@@ -205,8 +201,8 @@ final class TrailPointFinder {
     func clear() {
         task?.cancel()
         task = nil
-        if isSearching { isSearching = false }
-        if notice != nil { notice = nil }
+        isSearching = false
+        notice = nil
     }
 
     private enum Outcome {

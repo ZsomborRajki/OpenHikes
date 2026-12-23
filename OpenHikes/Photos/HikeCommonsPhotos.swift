@@ -217,7 +217,7 @@ final class HikeCommonsPhotos {
         task = nil
         switchWatch?.cancel()
         switchWatch = nil
-        if isSearching { isSearching = false }
+        isSearching = false
     }
 
     private func finished(_ question: Int) {

@@ -61,12 +61,12 @@ final class TrailPlacesAround {
         nextToken += 1
         activeToken = nextToken
         self.handlers = handlers
-        if !isActive { isActive = true }
+        isActive = true
         return nextToken
     }
 
     func show(_ rows: [TrailPlaceRow], token: Int) {
-        guard activeToken == token, rows != candidates else { return }
+        guard activeToken == token else { return }
         candidates = rows
     }
 
@@ -80,8 +80,8 @@ final class TrailPlacesAround {
         handlers = nil
         finder.clear()
         finder.onFound(nil)
-        if !candidates.isEmpty { candidates = [] }
-        if isActive { isActive = false }
+        candidates = []
+        isActive = false
     }
 
     @discardableResult func select(_ placeID: UUID) -> Bool {

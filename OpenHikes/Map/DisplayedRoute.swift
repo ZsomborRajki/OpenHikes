@@ -226,10 +226,9 @@ final class RouteStyle {
     /// Written only through ``apply(tint:width:pattern:border:)``.
     ///
     /// SwiftData notifies on a write that changes nothing. What stops it here is
-    /// Observation, which skips an equal write to an `Equatable` property; the
-    /// `if`s in `apply` only back up that undocumented behavior. `an equal write
-    /// to the map's appearance types notifies nobody` in `ObservationCostTests`
-    /// goes red if it changes.
+    /// Observation, which skips an equal write to an `Equatable` property. `an
+    /// equal write to the map's appearance types notifies nobody` in
+    /// `ObservationCostTests` goes red if that changes.
     private(set) var tint: Color = defaultTint
     private(set) var width: Double = defaultWidth
     private(set) var pattern: RouteLinePattern = defaultPattern
@@ -297,9 +296,9 @@ final class RouteStyle {
 
     private func apply(tint: Color, width: Double, pattern: RouteLinePattern, border: Color?) {
         appliedCount &+= 1
-        if self.tint != tint { self.tint = tint }
-        if self.width != width { self.width = width }
-        if self.pattern != pattern { self.pattern = pattern }
-        if self.border != border { self.border = border }
+        self.tint = tint
+        self.width = width
+        self.pattern = pattern
+        self.border = border
     }
 }

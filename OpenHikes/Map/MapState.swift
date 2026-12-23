@@ -160,8 +160,8 @@ final class SheetMetrics {
         lastReportAt = nil
         lastReportWasAtMiddleDetent = false
         awaitingMiddleRest = true
-        if middleRestY != nil { middleRestY = nil }
-        if topY != 0 { topY = 0 }
+        middleRestY = nil
+        topY = 0
     }
 }
 

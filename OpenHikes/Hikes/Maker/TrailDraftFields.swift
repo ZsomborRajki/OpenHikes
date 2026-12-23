@@ -29,7 +29,6 @@ final class TrailDraftName {
     var text = ""
 
     func clear() {
-        guard !text.isEmpty else { return }
         text = ""
     }
 }

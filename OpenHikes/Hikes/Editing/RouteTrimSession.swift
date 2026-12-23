@@ -372,7 +372,6 @@ extension RouteTrimSession {
 
     /// `nil` for none.
     func focus(onCheck id: Int?) {
-        guard focusedCheckID != id else { return }
         focusedCheckID = id
     }
 

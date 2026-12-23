@@ -61,9 +61,7 @@ extension HikeRecorder {
         elevationFilter.restart(at: last.elevation)
         // Where the hike started, not where the recording took over.
         nameStartPlace(at: seed.points.first?.coordinate)
-        if phase != .recording {
-            phase = .recording
-        }
+        phase = .recording
         publishSharedRecordingSnapshot(force: true)
     }
 }

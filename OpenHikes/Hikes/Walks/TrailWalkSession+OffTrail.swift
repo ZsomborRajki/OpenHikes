@@ -70,13 +70,12 @@ extension TrailWalkSession {
     /// somewhere else on purpose.
     func askAboutLeavingTrail() {
         guard let record, record.phase == .following else { return }
-        let question = OffTrailQuestion(hikeID: record.hikeID, trailTitle: walkedHikeTitle)
-        if offTrailQuestion != question { offTrailQuestion = question }
+        offTrailQuestion = OffTrailQuestion(hikeID: record.hikeID, trailTitle: walkedHikeTitle)
     }
 
     /// Takes the question back. This departure is not asked about again.
     func withdrawOffTrailQuestion() {
-        if offTrailQuestion != nil { offTrailQuestion = nil }
+        offTrailQuestion = nil
     }
 }
 
