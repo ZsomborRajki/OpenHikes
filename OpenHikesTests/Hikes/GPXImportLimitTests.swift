@@ -23,14 +23,6 @@ import Testing
 struct GPXImportLimitTests {
     private static let shipping = GPXImport.Limits.standard
 
-    private func gpxFile(_ xml: String, name: String = "limits") throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(name)-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     /// A track with `pointCount` points and nothing else in it — no
     /// whitespace, no elevations, no times — which is the shape that reaches
     /// the point ceiling long before the byte one.
@@ -55,18 +47,19 @@ struct GPXImportLimitTests {
 
     @Test("a file past the byte ceiling is refused before it is read")
     func refusesAnOversizedFile() throws {
-        let url = try gpxFile(Self.terseTrack(pointCount: 4))
-        let size = try #require(
-            try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-        )
+        try withGPXFile(Self.terseTrack(pointCount: 4)) { url in
+            let size = try #require(
+                try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            )
 
-        #expect(throws: GPXImport.ImportFailure.tooLarge) {
-            try GPXImport.load(from: url, limits: Self.limits(bytes: size - 1))
+            #expect(throws: GPXImport.ImportFailure.tooLarge) {
+                try GPXImport.load(from: url, limits: Self.limits(bytes: size - 1))
+            }
+            // Exactly at the ceiling is inside it, or the boundary is off by a
+            // byte in the direction that refuses a legitimate file.
+            let admitted = try GPXImport.load(from: url, limits: Self.limits(bytes: size))
+            #expect(admitted.route.count == 4)
         }
-        // Exactly at the ceiling is inside it, or the boundary is off by a
-        // byte in the direction that refuses a legitimate file.
-        let admitted = try GPXImport.load(from: url, limits: Self.limits(bytes: size))
-        #expect(admitted.route.count == 4)
     }
 
     /// Bytes alone can't bound the parse: a file with no whitespace, no
@@ -74,13 +67,13 @@ struct GPXImportLimitTests {
     /// the arrays those land in that grow.
     @Test("a file past the point ceiling is refused mid-parse")
     func refusesTooManyPoints() throws {
-        let url = try gpxFile(Self.terseTrack(pointCount: 5))
-
-        #expect(throws: GPXImport.ImportFailure.tooLarge) {
-            try GPXImport.load(from: url, limits: Self.limits(points: 4))
+        try withGPXFile(Self.terseTrack(pointCount: 5)) { url in
+            #expect(throws: GPXImport.ImportFailure.tooLarge) {
+                try GPXImport.load(from: url, limits: Self.limits(points: 4))
+            }
+            let admitted = try GPXImport.load(from: url, limits: Self.limits(points: 5))
+            #expect(admitted.route.count == 5)
         }
-        let admitted = try GPXImport.load(from: url, limits: Self.limits(points: 5))
-        #expect(admitted.route.count == 5)
     }
 
     /// The ceiling counts every flavour together, since memory doesn't care
@@ -98,13 +91,13 @@ struct GPXImportLimitTests {
             </trkseg></trk>
         </gpx>
         """
-        let url = try gpxFile(xml)
-
-        #expect(throws: GPXImport.ImportFailure.tooLarge) {
-            try GPXImport.load(from: url, limits: Self.limits(points: 3))
+        try withGPXFile(xml) { url in
+            #expect(throws: GPXImport.ImportFailure.tooLarge) {
+                try GPXImport.load(from: url, limits: Self.limits(points: 3))
+            }
+            let admitted = try GPXImport.load(from: url, limits: Self.limits(points: 4))
+            #expect(admitted.route.count == 2)
         }
-        let admitted = try GPXImport.load(from: url, limits: Self.limits(points: 4))
-        #expect(admitted.route.count == 2)
     }
 
     /// An abandoned parse and a malformed document both come back `false`
@@ -113,10 +106,10 @@ struct GPXImportLimitTests {
     /// instructions.
     @Test("a document that won't parse is unreadable rather than too large")
     func unparsableIsNotReportedAsTooLarge() throws {
-        let url = try gpxFile("this is not a gpx file")
-
-        #expect(throws: GPXImport.ImportFailure.unreadable) {
-            try GPXImport.load(from: url, limits: Self.limits(points: 1))
+        try withGPXFile("this is not a gpx file") { url in
+            #expect(throws: GPXImport.ImportFailure.unreadable) {
+                try GPXImport.load(from: url, limits: Self.limits(points: 1))
+            }
         }
     }
 
@@ -137,16 +130,16 @@ struct GPXImportLimitTests {
             xml += "<time>2026-06-01T08:00:00Z</time></trkpt>"
         }
         xml += "</trkseg></trk></gpx>"
-        let url = try gpxFile(xml, name: "a-days-walk")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let size = try #require(
-            try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-        )
+        try withGPXFile(xml) { url in
+            let size = try #require(
+                try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            )
 
-        #expect(try GPXImport.load(from: url).route.count == pointCount)
-        #expect(
-            size * 4 < Self.shipping.maximumFileSizeBytes,
-            "a day's walk should not be within sight of the byte ceiling"
-        )
+            #expect(try GPXImport.load(from: url).route.count == pointCount)
+            #expect(
+                size * 4 < Self.shipping.maximumFileSizeBytes,
+                "a day's walk should not be within sight of the byte ceiling"
+            )
+        }
     }
 }

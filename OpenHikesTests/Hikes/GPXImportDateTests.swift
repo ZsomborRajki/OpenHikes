@@ -59,25 +59,9 @@ struct GPXImportDateTests {
         )
     }
 
-    private func gpxFile() throws -> URL {
-        try write(Self.timestampedTrack)
-    }
-
-    private func write(_ xml: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("date-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(
-            to: url,
-            atomically: true,
-            encoding: .utf8
-        )
-        return url
-    }
-
     @Test("timestamps preserve explicit offsets and fractional seconds")
     func timestampOffsetsAndFractions() throws {
-        let track = try GPXImport.load(from: try gpxFile())
+        let track = try GPXImport.track(in: Self.timestampedTrack)
         let strategy = Date.ISO8601FormatStyle(
             includingFractionalSeconds: true
         )
@@ -103,7 +87,7 @@ struct GPXImportDateTests {
     /// the row, no duration, no speeds — over a missing letter.
     @Test("a timestamp with no zone designator is read as the device's own time")
     func designatorlessTimestampsAreLocal() throws {
-        let track = try GPXImport.load(from: try write(Self.designatorlessTrack))
+        let track = try GPXImport.track(in: Self.designatorlessTrack)
 
         #expect(track.startTime == (try Self.localInstant(hour: 10, minute: 0)))
         #expect(track.route[0].timestamp == (try Self.localInstant(hour: 10, minute: 0)))
@@ -133,7 +117,7 @@ struct GPXImportDateTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try write(xml))
+        let track = try GPXImport.track(in: xml)
         let strategy = Date.ISO8601FormatStyle()
 
         #expect(track.route.count == 4)
@@ -177,7 +161,7 @@ struct GPXImportDateTests {
     /// library and in Totals (#1709).
     @Test("a timed track is dated by its own first stamp, not by the file's time")
     func timedTrackIsDatedByItsOwnStamps() throws {
-        let track = try GPXImport.load(from: try write(Self.newYearFile()))
+        let track = try GPXImport.track(in: Self.newYearFile())
 
         #expect(track.startTime == (try Date.ISO8601FormatStyle().parse("2025-12-31T10:00:00Z")))
         #expect(try Self.year(of: track.startTime) == 2025)
@@ -187,7 +171,7 @@ struct GPXImportDateTests {
     /// same walk was dated two ways depending on what else the file held.
     @Test("a second track changes neither the first track's date nor its year")
     func secondTrackKeepsTheFirstOnesDate() throws {
-        let alone = try GPXImport.load(from: try write(Self.newYearFile()))
+        let alone = try GPXImport.track(in: Self.newYearFile())
         let extraTrack = """
 
             <trk><name>New Year</name><trkseg>
@@ -195,7 +179,7 @@ struct GPXImportDateTests {
             <trkpt lat="47.7010" lon="12.8800"><time>2026-01-01T11:00:00Z</time></trkpt>
             </trkseg></trk>
         """
-        let tracks = try GPXImport.loadAll(from: try write(Self.newYearFile(extraTrack: extraTrack))).tracks
+        let tracks = try GPXImport.contents(in: Self.newYearFile(extraTrack: extraTrack)).tracks
 
         #expect(tracks.count == 2)
         let first = try #require(tracks.first)
@@ -218,7 +202,7 @@ struct GPXImportDateTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try write(xml))
+        let track = try GPXImport.track(in: xml)
         let strategy = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
         #expect(track.route.allSatisfy { $0.timestamp == nil })
@@ -239,7 +223,7 @@ struct GPXImportDateTests {
             <rte><rtept lat="47.6300" lon="12.8600"/><rtept lat="47.6310" lon="12.8600"/></rte>
         </gpx>
         """
-        let track = try GPXImport.load(from: try write(xml))
+        let track = try GPXImport.track(in: xml)
 
         #expect(track.startTime == (try expected.map { try Date.ISO8601FormatStyle().parse($0) }))
     }
@@ -259,7 +243,7 @@ struct GPXImportDateTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try write(xml))
+        let track = try GPXImport.track(in: xml)
         let utc = try Date.ISO8601FormatStyle().parse("2020-01-01T10:00:00Z")
 
         #expect(track.route[0].timestamp == utc)
@@ -282,7 +266,7 @@ struct GPXImportDateTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try write(xml))
+        let track = try GPXImport.track(in: xml)
 
         #expect(track.route[0].timestamp == nil)
         #expect(track.startTime == nil)
@@ -290,31 +274,30 @@ struct GPXImportDateTests {
 
     @Test("parallel imports keep every timestamp")
     func parallelImportsPreserveTimestamps() async throws {
-        let url = try gpxFile()
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let tracks = try await withThrowingTaskGroup(
-            of: GPXImport.Track.self,
-            returning: [GPXImport.Track].self
-        ) { group in
-            for _ in 0..<24 {
-                group.addTask {
-                    try GPXImport.load(from: url)
+        try await withGPXFile(Self.timestampedTrack) { url in
+            let tracks = try await withThrowingTaskGroup(
+                of: GPXImport.Track.self,
+                returning: [GPXImport.Track].self
+            ) { group in
+                for _ in 0..<24 {
+                    group.addTask {
+                        try GPXImport.load(from: url)
+                    }
                 }
+                var results: [GPXImport.Track] = []
+                for try await track in group {
+                    results.append(track)
+                }
+                return results
             }
-            var results: [GPXImport.Track] = []
-            for try await track in group {
-                results.append(track)
-            }
-            return results
-        }
 
-        #expect(tracks.count == 24)
-        #expect(
-            tracks.allSatisfy { track in
-                track.startTime != nil
-                    && track.route.allSatisfy { $0.timestamp != nil }
-            }
-        )
+            #expect(tracks.count == 24)
+            #expect(
+                tracks.allSatisfy { track in
+                    track.startTime != nil
+                        && track.route.allSatisfy { $0.timestamp != nil }
+                }
+            )
+        }
     }
 }

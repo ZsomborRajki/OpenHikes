@@ -41,15 +41,6 @@ struct GPXMultiTrackTests {
     </gpx>
     """
 
-    private func write(_ xml: String, named name: String = "alps-week") throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "multitrack-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appending(path: "\(name).gpx")
-        try Data(xml.utf8).write(to: url)
-        return url
-    }
-
     private func openStore(in directory: URL) throws -> ModelContext {
         ModelContext(
             try ModelContainer.openHikes(
@@ -63,7 +54,7 @@ struct GPXMultiTrackTests {
 
     @Test("each track becomes its own, with its own name, notes and start")
     func eachTrackIsItsOwn() throws {
-        let contents = try GPXImport.loadAll(from: try write(Self.tripGPX))
+        let contents = try GPXImport.contents(in: Self.tripGPX)
 
         #expect(contents.tracks.count == 3)
         #expect(contents.tracks.map(\.name) == ["Day 1", nil, "Day 3"])
@@ -81,7 +72,7 @@ struct GPXMultiTrackTests {
     /// A `<wpt>` is the file's, not a track's, so the line decides.
     @Test("a waypoint goes to the track it lies on, and one on none is counted and left out")
     func waypointsGoToTheirTrack() throws {
-        let contents = try GPXImport.loadAll(from: try write(Self.tripGPX))
+        let contents = try GPXImport.contents(in: Self.tripGPX)
 
         #expect(contents.tracks[0].places.map(\.name) == ["Hut"])
         #expect(contents.tracks[1].places.isEmpty)
@@ -106,7 +97,7 @@ struct GPXMultiTrackTests {
             </rte>
         </gpx>
         """
-        let contents = try GPXImport.loadAll(from: try write(routes))
+        let contents = try GPXImport.contents(in: routes)
         #expect(contents.tracks.map(\.name) == ["North loop", "South loop"])
         #expect(contents.tracks.first?.trackDescription == "The long one")
     }
@@ -196,7 +187,7 @@ struct GPXMultiTrackTests {
             </trkseg></trk>
         </gpx>
         """
-        let contents = try GPXImport.loadAll(from: try write(single))
+        let contents = try GPXImport.contents(in: single)
         #expect(contents.tracks.count == 1)
         #expect(contents.tracks.first?.name == "From the metadata")
         #expect(contents.tracks.first?.places.count == 1, "a lone track keeps every place, near it or not")
@@ -207,9 +198,10 @@ struct GPXMultiTrackTests {
     func tooManyTracksIsTooLarge() throws {
         var limits = GPXImport.Limits.standard
         limits.maximumTrackCount = 2
-        let url = try write(Self.tripGPX)
-        #expect(throws: GPXImport.ImportFailure.tooLarge) {
-            try GPXImport.loadAll(from: url, limits: limits)
+        try withGPXFile(Self.tripGPX) { url in
+            #expect(throws: GPXImport.ImportFailure.tooLarge) {
+                try GPXImport.loadAll(from: url, limits: limits)
+            }
         }
     }
 
@@ -217,39 +209,41 @@ struct GPXMultiTrackTests {
 
     @Test("the tracks chosen become hikes, named, and committed together")
     func chosenTracksBecomeHikes() async throws {
-        let url = try write(Self.tripGPX)
-        let context = try openStore(in: url.deletingLastPathComponent())
-        var asked: (count: Int, unplaced: Int)?
+        try await withGPXFile(Self.tripGPX, named: "alps-week") { url in
+            let context = try openStore(in: url.deletingLastPathComponent())
+            var asked: (count: Int, unplaced: Int)?
 
-        let hikes = try await HikeImport.hikes(from: url, into: context) { tracks, unplaced in
-            asked = (tracks.count, unplaced)
-            return [2, 1]
-        }.hikes
+            let hikes = try await HikeImport.hikes(from: url, into: context) { tracks, unplaced in
+                asked = (tracks.count, unplaced)
+                return [2, 1]
+            }.hikes
 
-        #expect(asked?.count == 3)
-        #expect(asked?.unplaced == 1)
-        // In the file's order, whatever order they were answered in; the
-        // unnamed one named for the file and its place in it.
-        #expect(hikes.map(\.title) == ["alps-week, Track 2", "Day 3"])
-        let stored = try openStore(in: url.deletingLastPathComponent()).fetch(FetchDescriptor<Hike>())
-        #expect(stored.count == 2)
+            #expect(asked?.count == 3)
+            #expect(asked?.unplaced == 1)
+            // In the file's order, whatever order they were answered in; the
+            // unnamed one named for the file and its place in it.
+            #expect(hikes.map(\.title) == ["alps-week, Track 2", "Day 3"])
+            let stored = try openStore(in: url.deletingLastPathComponent()).fetch(FetchDescriptor<Hike>())
+            #expect(stored.count == 2)
+        }
     }
 
     /// An import with no hikes, not a failure: the hiker said so, and there is
     /// nothing to tell them. The app's own copy of the file goes with it.
     @Test("choosing none imports nothing")
     func choosingNoneImportsNothing() async throws {
-        let url = try write(Self.tripGPX)
-        let context = try openStore(in: url.deletingLastPathComponent())
+        try await withGPXFile(Self.tripGPX) { url in
+            let context = try openStore(in: url.deletingLastPathComponent())
 
-        let kept = try await HikeImport.hikes(from: url, into: context) { _, _ in [] }
+            let kept = try await HikeImport.hikes(from: url, into: context) { _, _ in [] }
 
-        #expect(kept.hikes.isEmpty)
-        #expect(kept.unannouncedPlacesPastLimit == 0)
-        #expect(HikeImportOutcome.canceled.discardsSourceCopy)
-        #expect(HikeImportOutcome.canceled.hike == nil)
-        let stored = try openStore(in: url.deletingLastPathComponent()).fetch(FetchDescriptor<Hike>())
-        #expect(stored.isEmpty)
+            #expect(kept.hikes.isEmpty)
+            #expect(kept.unannouncedPlacesPastLimit == 0)
+            #expect(HikeImportOutcome.canceled.discardsSourceCopy)
+            #expect(HikeImportOutcome.canceled.hike == nil)
+            let stored = try openStore(in: url.deletingLastPathComponent()).fetch(FetchDescriptor<Hike>())
+            #expect(stored.isEmpty)
+        }
     }
 
     @Test("a one-track file is never asked about")
@@ -262,17 +256,18 @@ struct GPXMultiTrackTests {
             </trkseg></trk>
         </gpx>
         """
-        let url = try write(single)
-        let context = try openStore(in: url.deletingLastPathComponent())
-        var asked = false
+        try await withGPXFile(single) { url in
+            let context = try openStore(in: url.deletingLastPathComponent())
+            var asked = false
 
-        let hikes = try await HikeImport.hikes(from: url, into: context) { _, _ in
-            asked = true
-            return []
-        }.hikes
+            let hikes = try await HikeImport.hikes(from: url, into: context) { _, _ in
+                asked = true
+                return []
+            }.hikes
 
-        #expect(!asked)
-        #expect(hikes.map(\.title) == ["Thumsee"])
+            #expect(!asked)
+            #expect(hikes.map(\.title) == ["Thumsee"])
+        }
     }
 
     /// A stray one-point track beside a real one, which some devices write,
@@ -292,21 +287,22 @@ struct GPXMultiTrackTests {
             <trk><trkseg><trkpt lat="47.7000" lon="12.8800"/></trkseg></trk>
         </gpx>
         """
-        let url = try write(stray)
-        let contents = try GPXImport.loadAll(from: url)
-        #expect(contents.tracks.count == 1)
-        #expect(contents.tracks.first?.name == "Thumsee")
-        #expect(contents.unplacedWaypoints == 0)
+        try await withGPXFile(stray) { url in
+            let contents = try GPXImport.loadAll(from: url)
+            #expect(contents.tracks.count == 1)
+            #expect(contents.tracks.first?.name == "Thumsee")
+            #expect(contents.unplacedWaypoints == 0)
 
-        let context = try openStore(in: url.deletingLastPathComponent())
-        let hikes = try await HikeImport.hikes(from: url, into: context) { _, _ in
-            Issue.record("a file with one track that has a line should never ask which tracks")
-            return []
-        }.hikes
+            let context = try openStore(in: url.deletingLastPathComponent())
+            let hikes = try await HikeImport.hikes(from: url, into: context) { _, _ in
+                Issue.record("a file with one track that has a line should never ask which tracks")
+                return []
+            }.hikes
 
-        try #require(hikes.count == 1)
-        #expect(hikes[0].title == "Thumsee")
-        #expect(hikes[0].places.map(\.name) == ["Far viewpoint"])
+            try #require(hikes.count == 1)
+            #expect(hikes[0].title == "Thumsee")
+            #expect(hikes[0].places.map(\.name) == ["Far viewpoint"])
+        }
     }
 
     @Test("several failed files are one sentence naming each")

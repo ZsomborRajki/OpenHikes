@@ -8,7 +8,7 @@
 //  An extension rather than a suite of its own, for the reason
 //  `GPXExportTests+FileName.swift` is one: these are `GPXExportTests` tests,
 //  the `one_suite_per_file` rule forbids a second `@Suite` here, and the
-//  fixtures above — `track(…)`, `reimported(_:)` — are exactly what they need.
+//  fixture above, `track(…)`, is exactly what they need.
 //
 //  The round trip is the assertion that matters most and it is the one that
 //  could not exist before this change: a file carrying **both** a track and
@@ -169,7 +169,7 @@ extension GPXExportTests {
     func reimportsTheTrackRatherThanTheWaypoints() throws {
         let payload = photographed()
 
-        let imported = try reimported(payload)
+        let imported = try GPXImport.track(reimporting: payload)
 
         #expect(imported.route.count == payload.route.count)
         #expect(imported.route.first?.latitude == payload.route.first?.latitude)

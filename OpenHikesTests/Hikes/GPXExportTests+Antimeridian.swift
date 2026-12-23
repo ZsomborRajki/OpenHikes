@@ -8,8 +8,8 @@
 //  +180, and one just short of it that seven places round up.
 //
 //  An extension of `GPXExportTests` for the reason its other files are: the
-//  `one_suite_per_file` rule, and the fixtures — `track(…)`, `reimported(_:)`
-//  — that the round trip needs.
+//  `one_suite_per_file` rule, and the fixture, `track(…)`, that the round
+//  trip needs.
 //
 
 import Foundation
@@ -86,7 +86,7 @@ extension GPXExportTests {
 
         #expect(!xml.contains(#"lon="180"#))
         #expect(xml.components(separatedBy: #"lon="-180.0000000""#).count - 1 == 4)
-        let imported = try reimported(exported)
+        let imported = try GPXImport.track(reimporting: exported)
         #expect(imported.route.map(\.longitude) == [-180, -180])
         #expect(imported.places.map(\.longitude) == [-180])
     }

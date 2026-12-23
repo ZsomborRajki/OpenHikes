@@ -26,15 +26,6 @@ import Testing
 @MainActor
 @Suite("Community import credit")
 struct CommunityImportCreditTests {
-    private static func exported(_ hike: Hike) throws -> GPXImport.Track {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("credit-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try GPXExport.data(for: GPXExport.Track(hike: hike)).write(to: url, options: .atomic)
-        defer { try? FileManager.default.removeItem(at: url) }
-        return try GPXImport.load(from: url)
-    }
-
     private static func imported(into context: ModelContext) async throws -> Hike {
         let detail = CommunityHikeDetail(
             listing: .stub(),
@@ -58,7 +49,7 @@ struct CommunityImportCreditTests {
         #expect(hike.author == nil)
         #expect(hike.importedAuthorName == "Anna")
 
-        #expect(try Self.exported(hike).author == "Anna")
+        #expect(try GPXImport.track(reimporting: GPXExport.Track(hike: hike)).author == "Anna")
     }
 
     /// A file's own author is the more specific claim about the document being
@@ -70,7 +61,7 @@ struct CommunityImportCreditTests {
         hike.author = "Ada Lovelace"
         hike.importedAuthorName = "Anna"
 
-        #expect(try Self.exported(hike).author == "Ada Lovelace")
+        #expect(try GPXImport.track(reimporting: GPXExport.Track(hike: hike)).author == "Ada Lovelace")
     }
 
     /// A recorded hike has neither, and the element stays absent rather than

@@ -22,10 +22,10 @@ import Testing
 
 @Suite("Import workload", .serialized)
 struct ImportWorkloadTests {
-    /// Writes a real GPX file with `pointCount` track points, so the parser
+    /// A real GPX document with `pointCount` track points, so the parser
     /// does the work it would do on a picked file rather than on a fixture
     /// that was never serialized.
-    private func writeGPX(pointCount: Int) throws -> URL {
+    private func gpx(pointCount: Int) -> String {
         var xml = #"<?xml version="1.0" encoding="UTF-8"?>"#
         xml += #"<gpx version="1.1" creator="OpenHikesTests"><trk><name>Long walk</name><trkseg>"#
         xml.reserveCapacity(pointCount * 80)
@@ -35,11 +35,14 @@ struct ImportWorkloadTests {
             xml += "<ele>\(600 + t * 0.01)</ele></trkpt>"
         }
         xml += "</trkseg></trk></gpx>"
+        return xml
+    }
 
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("import-workload-\(UUID().uuidString).gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
+    /// ``gpx(pointCount:)`` written to a file and imported off the main thread.
+    private func longTrack(pointCount: Int) async throws -> GPXImport.Track {
+        try await withGPXFile(gpx(pointCount: pointCount)) { url in
+            try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
+        }
     }
 
     private func milliseconds(_ work: () throws -> Void) rethrows -> Double {
@@ -65,10 +68,7 @@ struct ImportWorkloadTests {
     /// this main-actor-isolated suite is the check.
     @Test("importing a long recording doesn't block the main thread")
     func longImportStaysOffTheMainThread() async throws {
-        let url = try writeGPX(pointCount: 18_000)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let observed = try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
+        let observed = try await longTrack(pointCount: 18_000)
 
         #expect(observed.route.count == 18_000, "precondition: the whole file was read")
     }
@@ -77,9 +77,7 @@ struct ImportWorkloadTests {
     /// not re-walk an arbitrarily large imported recording.
     @Test("the imported track's derived length is cheap to ask for twice")
     func derivedLengthIsNotRecomputedPerAccess() async throws {
-        let url = try writeGPX(pointCount: 18_000)
-        defer { try? FileManager.default.removeItem(at: url) }
-        let track = try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
+        let track = try await longTrack(pointCount: 18_000)
 
         var checksum = 0.0
         let repeatedReadMs = milliseconds {
@@ -95,9 +93,7 @@ struct ImportWorkloadTests {
     /// the assertion the workload tests above are only worth having alongside.
     @Test("a long import still produces a usable route")
     func longImportIsCorrect() async throws {
-        let url = try writeGPX(pointCount: 5000)
-        defer { try? FileManager.default.removeItem(at: url) }
-        let track = try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
+        let track = try await longTrack(pointCount: 5000)
 
         let profile = RouteProfile(route: track.route)
         #expect(profile.coordinates.count == 5000)

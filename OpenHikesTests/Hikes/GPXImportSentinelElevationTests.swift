@@ -14,7 +14,7 @@ import Testing
 
 @Suite("GPX import sentinel elevations")
 struct GPXImportSentinelElevationTests {
-    private func gpxFile(heights: [Double], pointElement: String = "trkpt") throws -> URL {
+    private func gpx(heights: [Double], pointElement: String = "trkpt") -> String {
         let (opening, closing) = switch pointElement {
         case "trkpt": ("<trk><trkseg>", "</trkseg></trk>")
         case "rtept": ("<rte>", "</rte>")
@@ -29,12 +29,7 @@ struct GPXImportSentinelElevationTests {
             let latitude = 47.55 + Double(step) * 0.0005
             xml += "<\(pointElement) lat=\"\(latitude)\" lon=\"12.86\"><ele>\(height)</ele></\(pointElement)>"
         }
-        xml += "\(closing)</gpx>"
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sentinel-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
+        return xml + "\(closing)</gpx>"
     }
 
     /// 120 points about 55 m apart, climbing a metre each: 119 m of gain.
@@ -53,7 +48,7 @@ struct GPXImportSentinelElevationTests {
     func onePlaceholderHeightIsEmptied(placeholder: Double, pointElement: String) throws {
         var heights = Self.climb
         heights[60] = placeholder
-        let track = try GPXImport.load(from: try gpxFile(heights: heights, pointElement: pointElement))
+        let track = try GPXImport.track(in: gpx(heights: heights, pointElement: pointElement))
         let stats = statistics(of: track)
 
         #expect(track.route.count == 120)
@@ -68,7 +63,7 @@ struct GPXImportSentinelElevationTests {
     func voidRunKeepsItsNeighbors() throws {
         var heights = Self.climb
         for index in 50..<56 { heights[index] = -9999 }
-        let track = try GPXImport.load(from: try gpxFile(heights: heights))
+        let track = try GPXImport.track(in: gpx(heights: heights))
         let stats = statistics(of: track)
 
         #expect(track.route[49].elevation == 1049)
@@ -92,12 +87,7 @@ struct GPXImportSentinelElevationTests {
             </trkseg></trk>
         </gpx>
         """
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("summit-\(UUID().uuidString).gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let track = try GPXImport.load(from: url)
+        let track = try GPXImport.track(in: xml)
         let stats = statistics(of: track)
 
         #expect(track.route.map(\.elevation) == [1000, nil, 1500, nil, 1000])
@@ -118,11 +108,7 @@ struct GPXImportSentinelElevationTests {
             </trkseg></trk>
         </gpx>
         """
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sentinel-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        let track = try GPXImport.load(from: url)
+        let track = try GPXImport.track(in: xml)
 
         #expect(track.photographs.count == 1)
     }

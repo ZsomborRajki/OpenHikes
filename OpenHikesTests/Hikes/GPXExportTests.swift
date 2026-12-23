@@ -57,28 +57,11 @@ struct GPXExportTests {
         )
     }
 
-    /// Writes the exported document to a file and reads it back the way a
-    /// picked document is read. Deliberately goes through ``GPXImport`` rather
-    /// than asserting on strings: the importer is a real GPX reader written
-    /// against other people's files, not a mirror of this writer, so agreeing
-    /// with it is evidence the file travels.
-    /// Internal rather than private for the reason ``date`` is:
-    /// `GPXExportTests+Photographs.swift` needs the same round trip, and an
-    /// extension in another file cannot reach a `private` member.
-    func reimported(_ track: GPXExport.Track) throws -> GPXImport.Track {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("export-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try GPXExport.data(for: track).write(to: url, options: .atomic)
-        defer { try? FileManager.default.removeItem(at: url) }
-        return try GPXImport.load(from: url)
-    }
-
     // MARK: Round trip
 
     @Test("an exported track re-imports with its metadata intact")
     func roundTripsMetadata() throws {
-        let imported = try reimported(track())
+        let imported = try GPXImport.track(reimporting: track())
 
         #expect(imported.name == "Thumsee Loop")
         #expect(imported.trackDescription == "A lakeside loop.")
@@ -91,13 +74,13 @@ struct GPXExportTests {
         let untimed = Fixture.ridgeRoute.map { point in
             RouteCoordinate(latitude: point.latitude, longitude: point.longitude, elevation: point.elevation)
         }
-        #expect(try reimported(track(route: untimed)).startTime == Self.date)
+        #expect(try GPXImport.track(reimporting: track(route: untimed)).startTime == Self.date)
     }
 
     @Test("every point comes back with its coordinate, elevation and time")
     func roundTripsPoints() throws {
         let exported = track()
-        let imported = try reimported(exported)
+        let imported = try GPXImport.track(reimporting: exported)
 
         #expect(imported.route.count == exported.route.count)
         for (written, read) in zip(exported.route, imported.route) {
@@ -128,7 +111,7 @@ struct GPXExportTests {
         #expect(document.contains("<ele>612.00</ele>"), "and a real height is still written")
         // The points themselves are not dropped: a fix without a height is
         // still where the hiker was.
-        let imported = try reimported(track(route: broken))
+        let imported = try GPXImport.track(reimporting: track(route: broken))
         #expect(imported.route.count == broken.count)
         #expect(imported.route.map(\.elevation) == [nil, nil, 612])
     }
@@ -142,7 +125,7 @@ struct GPXExportTests {
             RouteCoordinate(latitude: 47.1234567, longitude: 12.7654321),
             RouteCoordinate(latitude: 47.1234568, longitude: 12.7654322),
         ]
-        let imported = try reimported(track(route: precise))
+        let imported = try GPXImport.track(reimporting: track(route: precise))
 
         #expect(imported.route.map(\.latitude) == precise.map(\.latitude))
         #expect(imported.route.map(\.longitude) == precise.map(\.longitude))
@@ -161,7 +144,7 @@ struct GPXExportTests {
         let xml = GPXExport.xml(for: track(route: nearOrigin))
 
         #expect(xml.contains(#"lat="0.0000100" lon="-0.0000020""#))
-        let imported = try reimported(track(route: nearOrigin))
+        let imported = try GPXImport.track(reimporting: track(route: nearOrigin))
         #expect(imported.route.map(\.latitude) == nearOrigin.map(\.latitude))
         #expect(imported.route.map(\.longitude) == nearOrigin.map(\.longitude))
     }
@@ -182,7 +165,7 @@ struct GPXExportTests {
                 timestamp: Self.date.addingTimeInterval(1.75)
             ),
         ]
-        let imported = try reimported(track(route: stamped))
+        let imported = try GPXImport.track(reimporting: track(route: stamped))
 
         #expect(imported.route.map(\.timestamp) == stamped.map(\.timestamp))
     }
@@ -221,7 +204,7 @@ struct GPXExportTests {
         #expect(!xml.contains("<desc>"))
         #expect(!xml.contains("<author>"))
         #expect(!xml.contains("<keywords>"))
-        #expect(try reimported(bare).name == "Thumsee Loop")
+        #expect(try GPXImport.track(reimporting: bare).name == "Thumsee Loop")
     }
 
     /// On a route imported from a planner every point is bare, and the pair of
@@ -257,7 +240,7 @@ struct GPXExportTests {
     func escapesMarkup() throws {
         let hostile = #"Ben & Jerry's <Ridge> "North""#
 
-        #expect(try reimported(track(name: hostile)).name == hostile)
+        #expect(try GPXImport.track(reimporting: track(name: hostile)).name == hostile)
     }
 
     /// XML 1.0 can't carry these at all — not even as numeric references — so
@@ -267,7 +250,7 @@ struct GPXExportTests {
     func dropsUnrepresentableControlCharacters() throws {
         let name = "Ridge\u{0}Loop\u{7}"
 
-        #expect(try reimported(track(name: name)).name == "RidgeLoop")
+        #expect(try GPXImport.track(reimporting: track(name: name)).name == "RidgeLoop")
     }
 
     // MARK: Sharing

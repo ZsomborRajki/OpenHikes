@@ -28,14 +28,6 @@ import Testing
 
 @Suite("GPX import containers")
 struct GPXImportContainerTests {
-    private func gpxFile(_ xml: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("container-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     /// One walk in one `<trkseg>`: the shape nothing should be marked on.
     private static let unbrokenTrack = """
     <?xml version="1.0" encoding="UTF-8"?>
@@ -70,7 +62,7 @@ struct GPXImportContainerTests {
     /// file order.
     @Test("every segment of a track is imported, in order")
     func multipleSegments() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.pausedTrack))
+        let track = try GPXImport.track(in: Self.pausedTrack)
         #expect(track.route.count == 3)
         #expect(track.route.map { ($0.latitude * 1e4).rounded() } == [476_300, 476_310, 476_400])
     }
@@ -85,7 +77,7 @@ struct GPXImportContainerTests {
     /// pause is written as, here and by ``GPXExport``.
     @Test("the leg joining two segments is marked as a pause")
     func segmentBoundaryIsAPause() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.pausedTrack))
+        let track = try GPXImport.track(in: Self.pausedTrack)
         #expect(track.route.map(\.isPauseBoundary) == [false, false, true])
         // Nothing was reasoned about here — the file said the recording
         // stopped — so the route claims no inference either.
@@ -107,7 +99,7 @@ struct GPXImportContainerTests {
     /// profile's axis spans.
     @Test("the gap between two segments is not part of the hike's distance")
     func segmentGapIsNotDistance() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.pausedTrack))
+        let track = try GPXImport.track(in: Self.pausedTrack)
         let walked = RouteGeometry.distanceMeters(
             from: CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
             to: CLLocationCoordinate2D(latitude: 47.631, longitude: 12.86)
@@ -124,7 +116,7 @@ struct GPXImportContainerTests {
     /// single-segment recording is one uninterrupted walk.
     @Test("an unbroken track carries no boundaries")
     func singleSegmentHasNoBoundaries() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.unbrokenTrack))
+        let track = try GPXImport.track(in: Self.unbrokenTrack)
         #expect(!track.route.trailRuns.isPaused)
         #expect(track.route.inferredSegments.isEmpty)
     }
@@ -145,7 +137,7 @@ struct GPXImportContainerTests {
             </trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.route.count == 2)
         #expect(!track.route.trailRuns.isPaused)
     }
@@ -168,7 +160,7 @@ struct GPXImportContainerTests {
             </trkseg></trk>
         </gpx>
         """
-        let tracks = try GPXImport.loadAll(from: try gpxFile(xml)).tracks
+        let tracks = try GPXImport.contents(in: xml).tracks
         #expect(tracks.map(\.route.count) == [2, 2])
     }
 
@@ -184,7 +176,7 @@ struct GPXImportContainerTests {
             <rte><rtept lat="48.1000" lon="11.5000"/><rtept lat="48.1010" lon="11.5000"/></rte>
         </gpx>
         """
-        let tracks = try GPXImport.loadAll(from: try gpxFile(xml)).tracks
+        let tracks = try GPXImport.contents(in: xml).tracks
         #expect(tracks.map(\.route.count) == [2, 2])
     }
 
@@ -208,7 +200,7 @@ struct GPXImportContainerTests {
             \(extraTrack)
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.route.count == 2)
         #expect(track.name == "Thumsee Loop")
     }
@@ -224,7 +216,7 @@ struct GPXImportContainerTests {
             <trk><trkpt lat="47.6300" lon="12.8600"/><trkpt lat="47.6310" lon="12.8600"/></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(single))
+        let track = try GPXImport.track(in: single)
         #expect(track.route.count == 2)
         #expect(track.route.inferredSegments.isEmpty)
 
@@ -235,7 +227,7 @@ struct GPXImportContainerTests {
             <trk><trkpt lat="48.1000" lon="11.5000"/><trkpt lat="48.1010" lon="11.5000"/></trk>
         </gpx>
         """
-        let tracks = try GPXImport.loadAll(from: try gpxFile(pair)).tracks
+        let tracks = try GPXImport.contents(in: pair).tracks
         #expect(tracks.map(\.route.count) == [2, 2])
     }
 }

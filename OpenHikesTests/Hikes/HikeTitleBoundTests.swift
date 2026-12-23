@@ -24,14 +24,6 @@ import Testing
 
 @Suite("Hike title bound")
 struct HikeTitleBoundTests {
-    private func gpxFile(_ xml: String, name: String = "title") throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(name)-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     private static func track(named name: String) -> String {
         """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -56,17 +48,17 @@ struct HikeTitleBoundTests {
     @Test("an unbounded GPX name is bounded before it becomes a title")
     func importedTrackNameIsBounded() throws {
         let sent = String(repeating: "L", count: HikeTitle.maximumCharacters * 40)
-        let url = try gpxFile(Self.track(named: sent))
+        try withGPXFile(Self.track(named: sent)) { url in
+            let parsed = try GPXImport.load(from: url)
 
-        let parsed = try GPXImport.load(from: url)
-
-        #expect(
-            parsed.name == sent,
-            "the parser is not what bounds the name, and this test is void if it becomes so"
-        )
-        let title = HikeTitle.imported(trackName: parsed.name, fileURL: url)
-        #expect(title.count == HikeTitle.maximumCharacters)
-        #expect(sent.hasPrefix(title))
+            #expect(
+                parsed.name == sent,
+                "the parser is not what bounds the name, and this test is void if it becomes so"
+            )
+            let title = HikeTitle.imported(trackName: parsed.name, fileURL: url)
+            #expect(title.count == HikeTitle.maximumCharacters)
+            #expect(sent.hasPrefix(title))
+        }
     }
 
     /// A file with no `<name>` is titled after itself — and the filename is
@@ -91,11 +83,11 @@ struct HikeTitleBoundTests {
     /// invisible to every real file or it is a bug rather than a limit.
     @Test("a name that fits arrives unchanged")
     func ordinaryTrackNameSurvives() throws {
-        let url = try gpxFile(Self.track(named: "Thumsee Loop"))
+        try withGPXFile(Self.track(named: "Thumsee Loop")) { url in
+            let parsed = try GPXImport.load(from: url)
 
-        let parsed = try GPXImport.load(from: url)
-
-        #expect(HikeTitle.imported(trackName: parsed.name, fileURL: url) == "Thumsee Loop")
+            #expect(HikeTitle.imported(trackName: parsed.name, fileURL: url) == "Thumsee Loop")
+        }
     }
 
     /// The cut lands between characters, not inside one.

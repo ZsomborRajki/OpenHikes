@@ -19,14 +19,6 @@ import Testing
 
 @Suite("GPX import elevations")
 struct GPXImportElevationTests {
-    private func gpxFile(_ xml: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ele-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     private static func track(heights: [String]) -> String {
         var xml = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -51,9 +43,7 @@ struct GPXImportElevationTests {
         "nan", "NaN", "-nan", "inf", "infinity", "1e400", "-1e400",
     ])
     func dropsNonFiniteElevation(height: String) throws {
-        let track = try GPXImport.load(
-            from: try gpxFile(Self.track(heights: [height, "620.0", "640.0"]))
-        )
+        let track = try GPXImport.track(in: Self.track(heights: [height, "620.0", "640.0"]))
 
         // The coordinate was never in question, so the route keeps its shape.
         #expect(track.route.count == 3)
@@ -69,12 +59,8 @@ struct GPXImportElevationTests {
     /// elevation profile.
     @Test("the refused height costs the route neither its length nor its shape")
     func keepsTheGeometryOfAPointWithABadHeight() throws {
-        let good = try GPXImport.load(
-            from: try gpxFile(Self.track(heights: ["600.0", "620.0", "640.0"]))
-        )
-        let bad = try GPXImport.load(
-            from: try gpxFile(Self.track(heights: ["nan", "620.0", "640.0"]))
-        )
+        let good = try GPXImport.track(in: Self.track(heights: ["600.0", "620.0", "640.0"]))
+        let bad = try GPXImport.track(in: Self.track(heights: ["nan", "620.0", "640.0"]))
 
         #expect(bad.route.map(\.latitude) == good.route.map(\.latitude))
         #expect(bad.distanceMeters == good.distanceMeters)
@@ -86,9 +72,7 @@ struct GPXImportElevationTests {
     /// as text on a tile.
     @Test("a track of nothing but bad heights reports no elevation at all")
     func aTrackWithNoUsableHeightsHasNoProfile() throws {
-        let track = try GPXImport.load(
-            from: try gpxFile(Self.track(heights: ["nan", "inf", "-inf"]))
-        )
+        let track = try GPXImport.track(in: Self.track(heights: ["nan", "inf", "-inf"]))
 
         #expect(track.route.allSatisfy { $0.elevation == nil })
         #expect(RouteProfile(route: track.route).elevationRange == nil)

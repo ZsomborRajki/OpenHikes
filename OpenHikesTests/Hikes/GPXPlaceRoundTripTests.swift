@@ -47,14 +47,6 @@ struct GPXPlaceRoundTripTests {
         )
     }
 
-    private static func reimported(_ track: GPXExport.Track) throws -> GPXImport.Track {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("places-\(UUID().uuidString).gpx")
-        try GPXExport.data(for: track).write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-        return try GPXImport.load(from: url)
-    }
-
     // MARK: Out and back
 
     @Test("a named place with a symbol and a note round-trips")
@@ -67,7 +59,7 @@ struct GPXPlaceRoundTripTests {
             note: "Open in summer"
         )
 
-        let read = try Self.reimported(Self.track(places: [place]))
+        let read = try GPXImport.track(reimporting: Self.track(places: [place]))
 
         #expect(read.places.count == 1)
         let restored = try #require(read.places.first)
@@ -91,7 +83,7 @@ struct GPXPlaceRoundTripTests {
             osm: TrailPlaceOSM(elementType: "way", elementID: 42)
         )
 
-        let restored = try #require(try Self.reimported(Self.track(places: [place])).places.first)
+        let restored = try #require(try GPXImport.track(reimporting: Self.track(places: [place])).places.first)
 
         #expect(restored.osm?.elementType == "way")
         #expect(restored.osm?.elementID == 42)
@@ -124,7 +116,7 @@ struct GPXPlaceRoundTripTests {
         #expect(xml.contains("<name>Water</name>"))
         #expect(xml.contains("<sym>Water</sym>"))
 
-        let read = try Self.reimported(Self.track(places: [place]))
+        let read = try GPXImport.track(reimporting: Self.track(places: [place]))
         #expect(read.places.first?.name == "Water")
         #expect(read.places.first?.symbol == .water)
     }
@@ -139,7 +131,7 @@ struct GPXPlaceRoundTripTests {
         #expect(!xml.contains("<sym>"))
         #expect(xml.contains("<name>Place</name>"))
 
-        let read = try Self.reimported(Self.track(places: [place]))
+        let read = try GPXImport.track(reimporting: Self.track(places: [place]))
         #expect(read.places.first?.symbol == nil)
     }
 
@@ -156,7 +148,7 @@ struct GPXPlaceRoundTripTests {
             )
         }
 
-        let read = try Self.reimported(Self.track(places: places))
+        let read = try GPXImport.track(reimporting: Self.track(places: places))
 
         #expect(read.places.count == TrailPlaceSymbol.allCases.count)
         #expect(read.places.compactMap(\.symbol) == TrailPlaceSymbol.allCases)
@@ -180,7 +172,7 @@ struct GPXPlaceRoundTripTests {
         // produces and what `Track(hike:)` passes.
         let ordered = TrailPlaceOrder.ordered([far, near], along: Self.track(places: []).route)
 
-        let read = try Self.reimported(Self.track(places: ordered.map(\.place)))
+        let read = try GPXImport.track(reimporting: Self.track(places: ordered.map(\.place)))
 
         #expect(read.places.map(\.name) == ["Near", "Far"])
     }
@@ -202,7 +194,7 @@ struct GPXPlaceRoundTripTests {
             ),
         ]
 
-        let read = try Self.reimported(track)
+        let read = try GPXImport.track(reimporting: track)
 
         #expect(read.photographs.count == 1)
         #expect(read.places.count == 1)
@@ -240,7 +232,7 @@ struct GPXPlaceRoundTripTests {
             ),
         ]
 
-        let read = try Self.reimported(track)
+        let read = try GPXImport.track(reimporting: track)
 
         #expect(read.photographs.count == 1)
         #expect(read.places.count == 1)
@@ -261,7 +253,7 @@ struct GPXPlaceRoundTripTests {
             note: "Behind the hut"
         )
 
-        let read = try Self.reimported(Self.track(places: [place]))
+        let read = try GPXImport.track(reimporting: Self.track(places: [place]))
 
         #expect(read.photographs.isEmpty)
         #expect(read.places.count == 1)
@@ -293,12 +285,7 @@ struct GPXPlaceRoundTripTests {
         </trkseg></trk>
         </gpx>
         """
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("stranger-\(UUID().uuidString).gpx")
-        try Data(xml.utf8).write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let read = try GPXImport.load(from: url)
+        let read = try GPXImport.track(in: xml)
 
         #expect(read.places.count == 1)
         let place = try #require(read.places.first)
@@ -323,12 +310,7 @@ struct GPXPlaceRoundTripTests {
         <wpt lat="47.62" lon="12.98"><name>Three</name></wpt>
         </gpx>
         """
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wptonly-\(UUID().uuidString).gpx")
-        try Data(xml.utf8).write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let read = try GPXImport.load(from: url)
+        let read = try GPXImport.track(in: xml)
 
         #expect(read.route.count == 3, "the waypoints are the line")
         #expect(read.places.isEmpty)
@@ -356,12 +338,7 @@ struct GPXPlaceRoundTripTests {
         </trkseg></trk>
         </gpx>
         """
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("many-\(UUID().uuidString).gpx")
-        try Data(xml.utf8).write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let read = try GPXImport.load(from: url)
+        let read = try GPXImport.track(in: xml)
 
         #expect(read.places.count == GPXImport.maximumPlaces + 20)
         #expect(GPXImport.placesKept(of: [read]) == [GPXImport.maximumPlaces])
