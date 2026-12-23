@@ -51,7 +51,7 @@ final class AutoSaveController {
     /// Injectable, so a test drives a store with its own active hike and
     /// directories.
     @ObservationIgnored private let store: AutoSaveTileStore
-    /// Whether the map draws raster tiles at all. With one of Apple's maps
+    /// Whether the map draws tiles at all. With one of Apple's maps
     /// selected nothing is fetched, so arming would build a route-sized
     /// ``TileCorridor`` for a hike that can never claim a tile.
     ///
