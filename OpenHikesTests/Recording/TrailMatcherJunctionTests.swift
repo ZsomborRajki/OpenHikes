@@ -128,11 +128,11 @@ struct TrailMatcherJunctionTests {
         #expect(result.matchedTrailName == "Upper Trail")
         #expect(result.currentTrail?.name == "Upper Trail")
         #expect(result.matchedLegCount == 4)
-        #expect(result.ambiguousLegCount == 0)
+        #expect(result.ambiguousLegs.isEmpty)
         // Every drawn coordinate is on the upper trail. A metre of tolerance
         // still excludes the lower trail 10 m away and the junction 5 m south.
         #expect(result.points.allSatisfy { $0.latitude.isApproximatelyEqual(to: 47.63009, absoluteTolerance: 0.00001) })
-        #expect(result.didMoveRoute)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
     }
 
     /// The same shape walked along the lower trail, so the assertion above
@@ -197,7 +197,7 @@ struct TrailMatcherJunctionTests {
         #expect(result.matchedTrailName == "East Branch")
         #expect(result.currentTrail?.name == "East Branch")
         #expect(result.matchedLegCount == 4)
-        #expect(result.ambiguousLegCount == 0)
+        #expect(result.ambiguousLegs.isEmpty)
         #expect(result.points.allSatisfy { $0.longitude >= 12.8600 - 0.000001 })
         // The walk only ever went north; a leg drawn round the wrong branch
         // would have to come back down.
@@ -357,7 +357,7 @@ struct TrailMatcherJunctionTests {
         let highest = try #require(result.points.map(\.latitude).max())
         #expect(highest.isApproximatelyEqual(to: 47.630765, absoluteTolerance: 0.000001))
         #expect(result.matchedLegCount == 3)
-        #expect(!result.didMoveRoute)
+        #expect(!RouteReviewSection.pointsMoved(result.points, from: points))
         // Legs 2 and 3 span the turn and name no trail at all.
         #expect(result.legs[2].trailNames.isEmpty)
         #expect(result.legs[3].trailNames.isEmpty)
@@ -371,9 +371,8 @@ struct TrailMatcherJunctionTests {
         #expect(result.matchedTrailName == "West Zag")
 
         // The corner is now disclosed, and the count matches what is offered.
-        #expect(result.ambiguousLegCount == 1)
-        #expect(result.ambiguities.count == 1)
-        let ambiguity = try #require(result.ambiguities.first)
+        #expect(result.ambiguousLegs.count == 1)
+        let ambiguity = try #require(result.ambiguousLegs.first)
         let alternative = try #require(ambiguity.alternatives.first)
         // What is offered is the apex itself, over both arms of the hairpin.
         #expect(alternative.points.contains { drawn in
@@ -390,7 +389,9 @@ struct TrailMatcherJunctionTests {
         #expect(ambiguous.count == 1)
         let section = try #require(ambiguous.first)
         #expect(section.defaultChoice == .gps)
-        #expect(section.availableChoices == [.gps, .alternative(0)])
+        let assembly = try #require(RouteAssembly.saved(from: result, sections: sections))
+        let check = try #require(assembly.checks.first { $0.id == section.id })
+        #expect(check.availableChoices == [.gps, .alternative(0)])
     }
 
     /// The abstention is confined to the turn: nothing is drawn outside the

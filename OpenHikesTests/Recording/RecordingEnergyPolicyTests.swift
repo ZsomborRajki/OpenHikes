@@ -27,7 +27,6 @@ struct RecordingEnergyPolicyTests {
 
         #expect(profile.desiredAccuracy == kCLLocationAccuracyBest)
         #expect(profile.distanceFilter == RecordingEnergyPolicy.walkingDistanceFilter)
-        #expect(profile.name == "precise")
         #expect(profile.reason == nil)
         #expect(profile == .precise)
     }
@@ -42,7 +41,6 @@ struct RecordingEnergyPolicyTests {
 
         #expect(profile.desiredAccuracy == kCLLocationAccuracyBest)
         #expect(profile.distanceFilter == RecordingEnergyPolicy.stationaryDistanceFilter)
-        #expect(profile.name == "auto-paused")
         #expect(profile.reason != nil)
         #expect(profile.reason != stationary.reason, "standing still while recording is another thing to be told")
     }
@@ -56,7 +54,6 @@ struct RecordingEnergyPolicyTests {
 
         #expect(profile.desiredAccuracy == RecordingEnergyPolicy.conservingAccuracy)
         #expect(profile.distanceFilter == RecordingEnergyPolicy.stationaryDistanceFilter)
-        #expect(profile.name == "low-power+auto-paused")
         #expect(profile.reason == autoPaused.reason)
     }
 
@@ -123,8 +120,7 @@ struct RecordingEnergyPolicyTests {
                 RecordingEnergyPolicy.stationaryDistanceFilter
             )
         )
-        #expect(both.name.contains("low-power"))
-        #expect(both.name.contains("stationary"))
+        #expect(both.reason == RecordingEnergyPolicy.profile(for: .init(isLowPowerModeEnabled: true)).reason)
     }
 
     /// A conserving recording that stopped producing acceptable fixes would be

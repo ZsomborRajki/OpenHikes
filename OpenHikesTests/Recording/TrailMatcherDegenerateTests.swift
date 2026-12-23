@@ -93,11 +93,10 @@ struct TrailMatcherDegenerateTests {
         #expect(result.points == points)
         #expect(result.legs.isEmpty)
         #expect(result.matchedLegCount == 0)
-        #expect(result.ambiguousLegCount == 0)
-        #expect(result.ambiguities.isEmpty)
+        #expect(result.ambiguousLegs.isEmpty)
         #expect(result.matchedTrailName == nil)
         #expect(result.currentTrail == nil)
-        #expect(!result.didMoveRoute)
+        #expect(!RouteReviewSection.pointsMoved(result.points, from: points))
     }
 
     /// The review path has to survive the same input: with no legs there is
@@ -120,7 +119,6 @@ struct TrailMatcherDegenerateTests {
         #expect(result.points.isEmpty)
         #expect(result.legs.isEmpty)
         #expect(result.matchedTrailName == nil)
-        #expect(!result.didMoveRoute)
     }
 
     /// An empty graph returns before any leg is built, which is what
@@ -160,7 +158,7 @@ struct TrailMatcherDegenerateTests {
         #expect(result.points == points)
         #expect(result.legs.count == points.count - 1)
         #expect(result.matchedLegCount == 0)
-        #expect(result.ambiguousLegCount == 0)
+        #expect(result.ambiguousLegs.isEmpty)
         #expect(result.matchedTrailName == nil)
         #expect(result.legs.map(\.trailNames) == [[], []])
         #expect(result.legs.allSatisfy { !$0.isBridged })
@@ -207,6 +205,6 @@ struct TrailMatcherDegenerateTests {
         #expect(result.points.allSatisfy { $0.elevation == 600 })
         #expect(result.points.first?.timestamp == points.first?.timestamp)
         #expect(result.points.last?.timestamp == points.last?.timestamp)
-        #expect(!result.didMoveRoute)
+        #expect(!RouteReviewSection.pointsMoved(result.points, from: points))
     }
 }

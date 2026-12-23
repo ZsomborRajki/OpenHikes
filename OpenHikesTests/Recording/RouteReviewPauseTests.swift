@@ -329,12 +329,8 @@ extension RouteReviewPauseTests {
         for leg in legs { points.appendJoiningRoute(leg.defaultPoints) }
         let result = TrailMatchResult(
             points: points,
-            matchedLegCount: 0,
-            ambiguousLegCount: legs.count { !$0.alternatives.isEmpty },
             matchedTrailName: nil,
             currentTrail: nil,
-            didMoveRoute: true,
-            ambiguities: [],
             legs: legs
         )
         return RouteReviewSection.sections(in: result)

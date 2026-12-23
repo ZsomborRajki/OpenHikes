@@ -90,32 +90,35 @@ nonisolated enum TrailMatcher {
         from previous: RecordingPoint,
         to current: RecordingPoint
     ) -> Bool {
-        guard !current.flags.contains(.resumed) else { return false }
-        return current.timestamp.timeIntervalSince(previous.timestamp)
-            > sparseInterval
-            || RouteGeometry.distanceMeters(
-                from: previous.coordinate,
-                to: current.coordinate
-            ) > sparseDisplacement
+        areApart(previous, current, byMoreThan: sparseInterval, or: sparseDisplacement)
     }
 
     /// Whether the ground between two consecutive fixes went unobserved.
-    ///
-    /// A deliberate pause is not a gap: the hiker chose to stop recording, so
-    /// nothing is missing and nothing should be inferred across it. That is
-    /// the same `.resumed` guard ``needsDistanceEvidence(from:to:)`` uses, and
-    /// for the same reason.
     static func isGap(
         from previous: RecordingPoint,
         to current: RecordingPoint
     ) -> Bool {
+        areApart(previous, current, byMoreThan: gapInterval, or: gapDisplacement)
+    }
+
+    /// Whether two consecutive fixes are more than `interval` or
+    /// `displacement` apart with the recording running between them.
+    ///
+    /// The two sides of a deliberate pause never are: the hiker chose to stop
+    /// recording, so nothing is missing and nothing should be inferred across
+    /// it.
+    private static func areApart(
+        _ previous: RecordingPoint,
+        _ current: RecordingPoint,
+        byMoreThan interval: TimeInterval,
+        or displacement: CLLocationDistance
+    ) -> Bool {
         guard !current.flags.contains(.resumed) else { return false }
-        return current.timestamp.timeIntervalSince(previous.timestamp)
-            > gapInterval
+        return current.timestamp.timeIntervalSince(previous.timestamp) > interval
             || RouteGeometry.distanceMeters(
                 from: previous.coordinate,
                 to: current.coordinate
-            ) > gapDisplacement
+            ) > displacement
     }
 
     /// Matches without occupying the main actor.
@@ -143,18 +146,13 @@ nonisolated enum TrailMatcher {
         guard points.count > 1, !graph.isEmpty else { return emptyMatchResult(points: points) }
         var index = GraphIndex(graph: graph)
         let candidates = points.map { pt in index.candidates(for: pt) }
-        let (selected, scoreMargins, blockIDs) = viterbiAndBacktrack(
+        let selection = viterbiAndBacktrack(
             points: points,
             candidates: candidates,
             gapDistances: gapDistances,
             index: &index
         )
-        let selection = ViterbiSelection(
-            selected: selected,
-            scoreMargins: scoreMargins,
-            blockIDs: blockIDs
-        )
-        let legsResult = buildMatchingLegs(
+        let legs = buildMatchingLegs(
             points: points,
             selection: selection,
             gapDistances: gapDistances,
@@ -162,26 +160,18 @@ nonisolated enum TrailMatcher {
         )
         let anchors = buildAnchoredPoints(
             points: points,
-            legs: legsResult.legs,
-            selected: selected
+            legs: legs,
+            selected: selection.selected
         )
-        let (output, matchLegs, ambiguities) = buildOutputSegments(
+        let (output, matchLegs) = buildOutputSegments(
             points: points,
-            legs: legsResult.legs,
+            legs: legs,
             anchors: anchors
         )
-        let matchedTrailName = legsResult.trailNameCounts.max { lhs, rhs in
-            if lhs.value == rhs.value { return lhs.key > rhs.key }
-            return lhs.value < rhs.value
-        }?.key
         return TrailMatchResult(
             points: output,
-            matchedLegCount: legsResult.matchedCount,
-            ambiguousLegCount: ambiguities.count,
-            matchedTrailName: matchedTrailName,
-            currentTrail: currentTrail(legs: legsResult.legs, selected: selected, index: index),
-            didMoveRoute: legsResult.didMoveRoute,
-            ambiguities: ambiguities,
+            matchedTrailName: matchedTrailName(legs: legs),
+            currentTrail: currentTrail(legs: legs, selected: selection.selected, index: index),
             legs: matchLegs
         )
     }
@@ -202,21 +192,6 @@ nonisolated extension TrailMatcher {
         /// the matcher bridged along a mapped trail is still a gap, and what
         /// it drew across it is still an inference.
         let isGap: Bool
-    }
-
-    struct MatchingLegsResult {
-        let legs: [MatchLeg]
-        let matchedCount: Int
-        let trailNameCounts: [String: Int]
-        let didMoveRoute: Bool
-    }
-
-    /// The run-wide totals ``buildMatchingLegs`` accumulates while it walks,
-    /// grouped so the per-leg work can take one `inout` rather than four.
-    struct LegStats {
-        var matchedCount = 0
-        var trailNameCounts: [String: Int] = [:]
-        var didMoveRoute = false
     }
 
     struct ViterbiUpdate {
@@ -246,7 +221,7 @@ nonisolated private extension TrailMatcher {
         candidates: [[Candidate]],
         gapDistances: [Int: Double],
         index: inout GraphIndex
-    ) -> (selected: [Candidate?], scoreMargins: [Double], blockIDs: [Int?]) {
+    ) -> ViterbiSelection {
         var selected = [Candidate?](repeating: nil, count: points.count)
         var scoreMargins = [Double](repeating: -.infinity, count: points.count)
         var blockIDs = [Int?](repeating: nil, count: points.count)
@@ -284,7 +259,7 @@ nonisolated private extension TrailMatcher {
             blockID += 1
             start = end + 1
         }
-        return (selected, scoreMargins, blockIDs)
+        return ViterbiSelection(selected: selected, scoreMargins: scoreMargins, blockIDs: blockIDs)
     }
 
     static func forwardViterbiPass(
