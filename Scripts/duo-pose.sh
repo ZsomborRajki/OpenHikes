@@ -3,41 +3,29 @@
 # Opens or closes a booted iPhone Duo simulator, and turns the display that is
 # then showing the app to portrait or landscape.
 #
-# Xcode 27.1 can fold the Duo only by hand, in Device Hub; neither simctl nor
-# devicectl has a hinge command. hinge (https://github.com/artemnovichkov/hinge)
-# posts the event Device Hub's own hinge slider posts, from inside the
-# simulator, and that is the whole of why a screenshot run or a UI test can
-# reach the inner display at all. It is an optional tool, found the way
-# Scripts/lib/hinge.sh says, and only opening needs it: a simulator boots
-# closed, so without hinge a closed pose is read back rather than posted.
-# Scripts/lib/screenshots.sh calls this to open an iPhone Duo before its set
-# is shot.
+# Neither simctl nor devicectl can fold the Duo. hinge
+# (https://github.com/artemnovichkov/hinge) posts the event Device Hub's own
+# hinge slider posts, from inside the simulator. It is an optional tool, found
+# the way Scripts/lib/hinge.sh says, and only opening needs it: a simulator
+# boots closed, so without hinge a closed pose is read back rather than posted.
 #
-# **Every change is read back.** The event goes through undocumented
-# interfaces, and the failure they have when a release moves them is the silent
-# kind: the post succeeds and nothing folds. hinge returns once CoreMotion
-# reports the new angle, and this then waits for the display devicectl reports
-# as active, and for the orientation it reports after every turn. The two
-# readings fail apart, and the error says which: an angle that never arrives
-# means the event has changed, and an angle that arrives with no display behind
-# it means the simulator has stopped following the hinge. Either way a pose
-# that did not happen is an error rather than a run of frames shot on the wrong
-# screen.
+# **Every change is read back.** The event goes through undocumented interfaces,
+# which fail silently when a release moves them: the post succeeds and nothing
+# folds. hinge returns once CoreMotion reports the new angle, and this then
+# waits for the display devicectl reports as active, and for the orientation it
+# reports after every turn. An angle that never arrives means the event has
+# changed, and an angle that arrives with no display behind it means the
+# simulator has stopped following the hinge. The error says which.
 #
-# **One fold from a fresh boot is the move to rely on.** A simulator boots
-# closed, and a screenshot run starts from a fresh clone, so opening it is
-# a single unfold from cold. That took on every clone but one, where the
-# displays never swapped and posting 180° again changed nothing, minutes
-# later as straight away; moving the hinge to 90° first did. So a post that
-# does not take is tried once more by way of half-open, which is a change from
-# any angle this posts. Folding back and forth is less dependable: after a few
-# folds the simulator's locationd took a close and SpringBoard never swapped
-# the displays, swept or not. The read-back reports it; `xcrun simctl
-# shutdown` and `boot` bring the device back closed.
+# **One fold from a fresh boot is the move to rely on.** Even that has once left
+# the displays unswapped, where posting 180° again changed nothing and moving
+# the hinge to 90° first did, so a post that does not take is tried once more by
+# way of half-open. After a few folds back and forth SpringBoard can stop
+# swapping the displays altogether; `xcrun simctl shutdown` and `boot` bring the
+# device back closed.
 #
-# **The device is always named.** Given none, hinge folds the only booted
-# iPhone Duo and refuses to choose between several; this passes it the one it
-# was given, so the pose lands there whatever else is booted.
+# **The device is always named.** Given none, hinge folds the only booted iPhone
+# Duo.
 #
 # hinge builds its in-simulator helper once per Xcode, with Xcode's own clang,
 # and keeps it in ~/.cache/hinge.
@@ -53,13 +41,11 @@ source "$scripts/lib/hinge.sh"
 source "$scripts/lib/args.sh"
 
 # How long each half of a fold may take: hinge's wait for CoreMotion to report
-# the angle, then the wait for the display state to show it. Both are instant
-# in the simulator; this is the time a loaded machine gets before it is called
-# a failure.
+# the angle, then the wait for the display state to show it. Both are instant on
+# a machine that is not loaded.
 settle_seconds="${OPENHIKES_DUO_POSE_SETTLE_SECONDS:-10}"
-# How long one device orientation is given to turn the display. A turn
-# animates for about half a second, and an orientation that turns this display
-# some other way — or not at all — has to be told apart from one that is slow.
+# How long one device orientation is given to turn the display. A turn animates
+# for about half a second.
 turn_seconds="${OPENHIKES_DUO_POSE_TURN_SECONDS:-3}"
 
 usage() {
@@ -255,11 +241,10 @@ elif ! wait_for_display "$settle_seconds" "$screen" any; then
 fi
 
 # The device orientation that turns a display's interface a given way differs
-# between the two — the inner display sits a quarter turn from the cover, so
-# holding the device on its side is what stands its interface upright — so the
-# likeliest is tried first, every one is tried before giving up, and the
-# rotation is read back each time. The cover's home screen does not turn at
-# all, like any iPhone's: a landscape cover needs an app in front that does.
+# between the two, since the inner display sits a quarter turn from the cover.
+# So the likeliest is tried first, every one before giving up, and the rotation
+# is read back each time. The cover's home screen does not turn at all: a
+# landscape cover needs an app in front that does.
 case "$screen:$orientation" in
     inner:portrait|cover:landscape)
         device_orientations="landscape-left landscape-right portrait portrait-upside-down" ;;

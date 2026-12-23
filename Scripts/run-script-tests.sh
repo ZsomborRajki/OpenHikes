@@ -1,33 +1,10 @@
 #!/usr/bin/env bash
 #
-# Smoke tests for the shell scripts no Swift suite can reach.
+# Smoke tests for the shell scripts and the Swift tools under Scripts/, which no
+# Swift suite can reach. A script joins when a wrong answer from it would be
+# quiet: a check that passes about nothing, a run on the wrong simulator, a file
+# uploaded over another.
 #
-# Scripts/run-ui-tests.sh cannot be exercised by any suite in this repository:
-# it *is* the thing that runs the suites. What it decides — which device the
-# run lands on, which tests it selects — is invisible until a developer reads a
-# result that came from the wrong machine, so it is asserted here instead.
-# Scripts/lint.sh is here for the same reason: it is what decides whether a
-# change is clean, and a run that accepted an option it did not understand
-# reports "clean" about a lint it never configured the way it was asked to.
-# Scripts/periphery.sh is the third, and for the same reason: a Periphery that
-# read none of .periphery.yml scans on anyway and prints a result, and on this
-# project the result it prints is a clean one. Scripts/simulate-hike.sh is the
-# fourth: it is the other program that drives a simulator, CI only parse-checks
-# it, and its validators are what stand between a typo and a playback loop that
-# divides by zero — an untested flag rots into a no-op that still exits 0.
-#
-# The CI gate programs are here for a plainer reason. Scripts/
-# check-coverage-floor.sh can fail the workflow, and Scripts/
-# check-sanitized-selection.sh is the only thing that would notice a sanitized
-# suite that silently did not run — `xcodebuild` drops an `-only-testing:`
-# identifier that resolves to nothing without a warning and still exits 0.
-# Scripts/check-resolved-pins.sh is the only thing that notices a package
-# suite testing a dependency version the app no longer ships.
-# Scripts/ci-changed-code.sh decides which jobs such a pull request needs,
-# and every job it skips reports success, so a pattern too wide is a code
-# change that is green without having run. Scripts/sanitized-sources.sh leaves
-# files out of the TSan build, and Scripts/run-sanitized-tests.sh
-# decides which failed TSan run is the machine and may run again, and
 # Scripts/check-archive.sh is all that stands between a release and a product
 # shipped without one of its languages.
 # Scripts/check-release-secrets.sh is the archive checklist's second step, and
@@ -38,43 +15,12 @@
 # build number App Store Connect will accept. Both are made once per upload,
 # on a runner nobody watches.
 # They run against fixtures written here rather than against a stub.
-# So does Scripts/lib/sort-string-catalogs.swift, which rewrites every String
-# Catalog in the repository on each sync and must only ever reorder one, and
-# Scripts/lib/fit-screenshot.swift, which rewrites every App Store frame and
-# must never write one back on its side.
-# Scripts/cancel-branch-runs.sh is here because it is the one script that
-# cancels work: it is handed a branch name by a `delete` event and takes down
-# every run against it, so what it will not touch — the default branch, a run
-# that has already finished, the cleanup run itself — matters as much as what
-# it will, and nothing about any of them is visible until a run that was the
-# only record of a commit is gone, or the cancels behind a cancelled cleanup
-# were never sent. A refused cancel is asserted too, because a green job that cancelled
-# nothing leaves the queue exactly as full as it was.
-# Scripts/sim-pool.sh is here because what it decides — which device a session
-# lands on, and whether that device is erased first — is invisible until two
-# sessions' tests collide on one simulator or somebody's device is wiped.
-# Scripts/render-trace.sh is here for what its report concludes: Scripts/lib/
-# render-trace-report.swift turns Instruments' tables into claims about which
-# view ran its body in which step of which test, and why, and a table misread
-# is a confident wrong answer about the render path rather than an error.
-# Scripts/trail-cells.sh is here because what it uploads is drawn on a hiker's
-# map as a trail to walk, and each of its mistakes is a quiet one: an osmium
-# option dropped is a build with no routes in it that reports nothing wrong, a
-# coordinate rounded another way is a square the app reads differently, and a
-# request signed slightly wrong is refused by CloudKit without a word about
-# which part. The tool it compiles is run against an extract written out here.
-# Scripts/vector-extras.sh's upload is here for a mistake of the same kind: the
-# condition that keeps a second upload under one name from replacing the first
-# changes nothing about an upload made alone, so losing it would go unseen
-# until two met. Its cases replace `curl` with a recording stub as well, and
-# `planetiler` for its build, which must remove only the scratch directory it
-# made.
 #
-# `xcrun`, `xcodebuild`, `swiftlint`, `periphery`, `hinge`, `osmium`,
-# `pyosmium-up-to-date` and `planetiler` are replaced with recording stubs on
-# PATH and the scripts are run for real against them.
-# Nothing is built, nothing is booted, no simulator on this machine is touched,
-# and no file in the working tree is rewritten.
+# The scripts are run for real against recording stubs on PATH (`xcrun`,
+# `xcodebuild`, `swiftlint`, `periphery`, `hinge`, `osmium`,
+# `pyosmium-up-to-date`, `planetiler`, `gh`, `curl` and more), and against
+# fixtures written here. No app is built, no simulator is touched and no file in
+# the checkout is changed.
 #
 # Exit status:
 #   0  every case passed
@@ -103,10 +49,7 @@ EOF
 
 verbose=false
 show_help=false
-# Every argument, not just the first, and --help only once the whole line has
-# been checked — the same rule this suite asserts of Scripts/lint.sh below. A
-# harness that quietly accepts an option it does not understand is the last
-# place to learn that lesson twice.
+# Every argument, and --help only once the whole line has been checked.
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --verbose)
@@ -309,11 +252,9 @@ cat > "$stub_bin/pgrep" <<'STUB'
 exec /usr/bin/pgrep "$@"
 STUB
 
-# Records every xcodebuild invocation so a case can assert which device and
-# which selection the run addressed, and reports whatever outcome it asks for.
-# STUB_XCODEBUILD_OUTPUT stands in for a run's own console output, which is what
-# run-ui-tests.sh reads its failed-test summary back out of; unset, it is the
-# one line every case written before that existed was written against.
+# Records every xcodebuild invocation and reports whatever outcome a case asks
+# for. STUB_XCODEBUILD_OUTPUT stands in for a run's console output, which
+# run-ui-tests.sh reads its failed-test summary out of.
 # STUB_XCODEBUILD_SERIAL_OUTPUT takes its place for a pass told not to fan out.
 cat > "$stub_bin/xcodebuild" <<'STUB'
 #!/usr/bin/env bash
@@ -334,12 +275,10 @@ fi
 exit "${STUB_XCODEBUILD_STATUS:-0}"
 STUB
 
-# Records every swiftlint invocation and reports whatever outcome a case asks
-# for. `swiftlint version` answers with STUB_SWIFTLINT_VERSION, which most
-# cases set to the pin so the version-drift warning stays out of the output
-# they read; the drift cases set it to something else on purpose.
-# STUB_SWIFTLINT_STATUS and STUB_SWIFTLINT_OUTPUT stand in for the lint's own
-# verdict.
+# Records every swiftlint invocation. `swiftlint version` answers with
+# STUB_SWIFTLINT_VERSION, which most cases set to the pin so the drift warning
+# stays out of the output they read. STUB_SWIFTLINT_STATUS and
+# STUB_SWIFTLINT_OUTPUT stand in for the lint's own verdict.
 cat > "$stub_bin/swiftlint" <<'STUB'
 #!/usr/bin/env bash
 printf 'swiftlint %s\n' "$*" >> "$STUB_CALL_LOG"
@@ -551,12 +490,10 @@ run_script() {
     : > "$STUB_CALL_LOG"
     status=0
     # A PATH of the stubs plus the system directories only: xcbeautify is
-    # deliberately out of reach, so the output these cases read is the same on
-    # a machine that has it and one that does not. SIGPIPE is ignored, as in
-    # every step a GitHub runner starts: the runner is a .NET process, .NET
-    # ignores the signal, and a child keeps an ignored signal across exec. So a
-    # script that hangs there once a reader leaves a pipe early hangs here too,
-    # rather than in CI alone, as Scripts/duo-pose.sh's display list did.
+    # deliberately out of reach, so the output is the same on a machine that has
+    # it. SIGPIPE is ignored, as in every step a GitHub runner starts (a .NET
+    # process ignores it, and a child keeps that across exec), so a script that
+    # hangs there once a reader leaves a pipe early hangs here too.
     output="$(trap '' PIPE; PATH="$stub_bin:/usr/bin:/bin:/usr/sbin:/sbin" "$@" 2>&1)" || status=$?
     calls="$(cat "$STUB_CALL_LOG")"
     if [[ "$verbose" == true ]]; then
@@ -600,16 +537,13 @@ expect_absent() {
 
 ui_tests="$repository_root/Scripts/run-ui-tests.sh"
 ui_bundle="OpenHikesUITests"
-# One real test, and deliberately one of the three run-ui-tests.sh pins to its
-# serial pass: the cases below use it for both the selection checks and the
-# second pass, so a rename breaks them together rather than one at a time.
+# One of the tests run-ui-tests.sh pins to its serial pass: the cases below use
+# it for the selection checks and for the second pass.
 pinned_test="RecordingUITests/testDiscardingARecordingLeavesTheSheetChromeWhereItWas"
 recording_test="${pinned_test#*/}"
 
-# The cases below include real runs, and a real run claims the simulator it
-# resolved. Pointed into the work directory so this suite never writes into the
-# lock directory a developer's own runs use — and never refuses one of them
-# either.
+# A real run claims the simulator it resolved, so the claims go into the work
+# directory and never meet a developer's own runs.
 device_lock_dir="$work/device-locks"
 export OPENHIKES_UI_TEST_LOCK_DIR="$device_lock_dir"
 pro_lock="$device_lock_dir/$pro_udid.lock"
@@ -727,11 +661,8 @@ fi
 
 echo "Result bundle handling"
 
-# --dry-run is documented as printing the invocation and exiting, so the path
-# handed to --result-bundle has to survive it untouched: the option takes a
-# directory the caller names, and the run that only prints is not the one
-# allowed to delete it. A real run still clears the stale bundle, because
-# xcodebuild refuses to write over one that already exists.
+# --dry-run only prints, so it must leave the bundle at --result-bundle alone. A
+# real run clears a stale one, because xcodebuild refuses to write over it.
 sentinel_bundle="$work/sentinel.xcresult"
 make_sentinel_bundle() {
     rm -rf "$sentinel_bundle"
@@ -764,12 +695,9 @@ if expect_status 0 \
     fi
 fi
 
-# A bare --all parallelises without being asked, which is the whole point: the
-# PR template, CONTRIBUTING.md and AGENTS.md all tell a contributor to run that
-# exact line, and a flag they have to remember is a flag they will not use. What
-# these cases pin is that the fan-out reaches xcodebuild there and *only* there
-# — anything narrower has nothing to spread, and CI must stay serial, since the
-# accessibility job's only protection is that it always passes --suite.
+# The fan-out reaches xcodebuild for a bare --all and only there: anything
+# narrower has nothing to spread, and CI, which always passes --suite, must stay
+# serial.
 run_script "run-ui-tests --all parallelises by default" \
     "$ui_tests" --device "iPhone 17 Pro" --all --dry-run
 if expect_status 0 \
@@ -779,9 +707,8 @@ if expect_status 0 \
     pass
 fi
 
-# Every invocation skips the end-of-run sysdiagnose, which hangs to its 600s
-# timeout on Xcode 27. Both passes of a parallel --all, and the --suite shape CI
-# runs: a pass left out keeps paying ten minutes for nothing.
+# The end-of-run sysdiagnose hangs to its 600s timeout on Xcode 27, so both
+# passes of a parallel --all and the --suite shape CI runs have to skip it.
 run_script "run-ui-tests skips test diagnostics in both passes" \
     "$ui_tests" --device "iPhone 17 Pro" --all --dry-run
 printed_diagnostics="$(printf '%s\n' "$output" | grep -c -- "-collect-test-diagnostics never" || true)"
@@ -808,9 +735,7 @@ if expect_status 0 \
     pass
 fi
 
-# The CI case. `accessibility-ui-tests` runs `--suite <class> --all`, and a
-# runner that started cloning simulators is the one regression here that would
-# not be noticed locally.
+# `accessibility-ui-tests` runs `--suite <class> --all`.
 run_script "run-ui-tests keeps a single class serial, as CI runs it" \
     "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --retry --dry-run
 if expect_status 0 \
@@ -832,9 +757,8 @@ if expect_status 0 \
     pass
 fi
 
-# The count is optional, which is the part that can go wrong quietly: a parser
-# that consumed the next argument regardless would read `--parallel --all` as a
-# worker count of "--all" and drop the flag that makes parallelism legal here.
+# The count is optional: a parser that took the next argument regardless would
+# read `--parallel --all` as a worker count of "--all".
 run_script "run-ui-tests --parallel does not swallow the flag after it" \
     "$ui_tests" --device "iPhone 17 Pro" --parallel --all --dry-run
 if expect_status 0 \
@@ -843,9 +767,8 @@ if expect_status 0 \
     pass
 fi
 
-# An explicit --parallel that cannot be honoured is refused rather than quietly
-# downgraded: xcodebuild spreads classes, never the methods in one, so these
-# would boot clones that install the app and then sit idle.
+# xcodebuild spreads classes, never the methods in one, so an explicit
+# --parallel here would boot clones that sit idle.
 run_script "run-ui-tests refuses --parallel for a single test" \
     "$ui_tests" --device "iPhone 17 Pro" --parallel --dry-run
 if expect_status 2 \
@@ -884,12 +807,8 @@ fi
 
 echo "Derived data"
 
-# The shared derived-data directory is the other thing two runs cannot have at
-# once: the second xcodebuild waits on the first one's build lock, prints
-# nothing while it waits, and reads as a hang. Both passes have to carry the
-# path, not just the first — the pinned serial pass is a second xcodebuild, and
-# a run that built its clones' bundle in one place and its pinned tests' in
-# another would pay for two builds and say nothing about it.
+# The pinned serial pass is a second xcodebuild, and has to build in the same
+# place as the first.
 run_script "run-ui-tests --derived-data reaches both passes" \
     "$ui_tests" --device "iPhone 17 Pro" --all --derived-data "$work/dd" --dry-run
 if expect_status 0 \
@@ -902,10 +821,8 @@ if expect_status 0 \
     fi
 fi
 
-# The result bundle reaches both passes too, but not as the same path:
 # xcodebuild refuses to write over an existing bundle, so the pinned pass writes
-# a sibling. Without one, the tests most likely to fail on a busy machine leave
-# their evidence only under derived data, under a generated name.
+# a sibling of the one named.
 run_script "run-ui-tests --result-bundle reaches both passes" \
     "$ui_tests" --device "iPhone 17 Pro" --all --result-bundle "$work/run.xcresult" --dry-run
 if expect_status 0 \
@@ -920,9 +837,7 @@ if expect_status 0 \
     fi
 fi
 
-# Through the environment as well as the flag, for the reason
-# OPENHIKES_SIMULATOR_NAME is: a second session sets both once and then runs the
-# documented line, rather than remembering two flags every time.
+# Through the environment as well as the flag, as OPENHIKES_SIMULATOR_NAME is.
 run_script "run-ui-tests takes the derived-data path from the environment" \
     env OPENHIKES_DERIVED_DATA="$work/dd-env" \
     "$ui_tests" --device "iPhone 17 Pro" --dry-run
@@ -931,8 +846,6 @@ if expect_status 0 \
     pass
 fi
 
-# And nothing at all when nobody asked, which is what keeps every existing
-# machine building where it has always built.
 run_script "run-ui-tests leaves derived data alone when nobody asked" \
     "$ui_tests" --device "iPhone 17 Pro" --dry-run
 if expect_status 0 \
@@ -1065,8 +978,7 @@ fi
 
 echo "Device locking"
 
-# A run claims the simulator it resolved and gives it back, so the next run on
-# this machine is not refused by a ghost.
+# The claim is given back, so the next run is not refused by a ghost.
 rm -rf "$device_lock_dir"
 run_script "run-ui-tests releases the device it claimed" \
     "$ui_tests" --device "iPhone 17 Pro"
@@ -1078,14 +990,8 @@ if expect_status 0 && expect_contains "$calls" "xcodebuild" "the recorded calls"
     fi
 fi
 
-# A second run against a device somebody already has is told so. This is the
-# case the whole mechanism exists for: without it the second install tears the
-# first run's app out from under it and the failure lands on whichever test was
-# executing, with nothing in the report naming the cause.
-#
-# The holder is this suite's own PID, which is alive by definition — a case
-# that invented a number would be asserting on whatever process happened to own
-# it.
+# A second run against a device somebody already has is refused. The holder is
+# this suite's own PID, which is alive by definition.
 rm -rf "$device_lock_dir"
 mkdir -p "$pro_lock"
 printf '%s\n' "$$" > "$pro_lock/pid"
@@ -1097,13 +1003,8 @@ if expect_status 2 \
     pass
 fi
 
-# And the same claim left behind by a run that is gone is not a claim at all. A
-# killed run must not make a simulator permanently unusable, which is the
-# failure this half prevents and the reason the PID is written down rather than
-# the lock being a bare directory.
-#
-# The dead PID is a real one, reaped: a made-up number can be a process this
-# machine is running.
+# A claim left behind by a run that is gone is no claim. The dead PID is a real
+# one, reaped: a made-up number can be a process this machine is running.
 rm -rf "$device_lock_dir"
 mkdir -p "$pro_lock"
 ( exit 0 ) &
@@ -1151,9 +1052,7 @@ if expect_status 0 \
     fi
 fi
 
-# The escape hatch runs, and — the half that matters — leaves the other run's
-# claim where it found it. A flag that let one run release another run's lock
-# would be worse than no flag at all.
+# The escape hatch runs, and leaves the other run's claim where it found it.
 rm -rf "$device_lock_dir"
 mkdir -p "$pro_lock"
 printf '%s\n' "$$" > "$pro_lock/pid"
@@ -1167,9 +1066,7 @@ if expect_status 0 && expect_contains "$calls" "xcodebuild" "the recorded calls"
     fi
 fi
 
-# --dry-run claims nothing, for the same reason it leaves a result bundle
-# alone: a mode whose whole job is to print what would happen must not take
-# anything away from a run that is actually happening.
+# --dry-run claims nothing: it must not take a device from a real run.
 rm -rf "$device_lock_dir"
 run_script "run-ui-tests --dry-run claims no device" \
     "$ui_tests" --device "iPhone 17 Pro" --dry-run
@@ -1183,18 +1080,12 @@ fi
 
 echo "Test outcome summary"
 
-# What a run failed, named at the end of it. The console shows a tick per test
-# and one mark for a failure, so a red run reads as a green one with a trailing
-# sentence — which is how two failing tests sat on main for days.
-#
-# The fixture is the three shapes that matter: a test that passed, one that
-# failed both attempts, and one that failed and then passed the way a retry
-# does. The retried one carries the *parallel* spelling, copied from a real
-# run rather than invented, because the two are disjoint — a serial run of
-# this bundle printed six `Test Case '-[Bundle.Class method]'` lines and no
-# other kind, and a parallel one fifteen `Test case 'Class.method()' … on
-# 'Clone N of …'` lines and no other kind. A summary that read only the first
-# would say nothing at all in a parallel run, which is the run it is for.
+# What a run failed is named at the end of it. The fixture has a test that
+# passed, one that failed both attempts, and one that passed on the retry. The
+# retried one carries the spelling a *parallel* run prints, `Test case
+# 'Class.method()' … on 'Clone N of …'`, copied from a real run: a serial run
+# prints `Test Case '-[Bundle.Class method]'` and never the other, so a summary
+# has to read both.
 export STUB_XCODEBUILD_OUTPUT="Test Case '-[OpenHikesUITests.RecordingUITests testGreen]' passed (12.0 seconds).
 Test Case '-[OpenHikesUITests.CommunityUITests testBroken]' failed (3.0 seconds).
 Test Case '-[OpenHikesUITests.CommunityUITests testBroken]' failed (3.1 seconds).
@@ -1220,10 +1111,8 @@ if expect_status 65 \
     pass
 fi
 
-# The retried ones are named on a green run too, and over time that is the half
-# that earns its keep: -retry-tests-on-failure makes a test that failed once and
-# passed once look exactly like one that always passes. Nothing here failed, so
-# nothing may be reported as having failed.
+# The retried ones are named on a green run too, because -retry-tests-on-failure
+# makes them look like tests that always pass. Nothing failed here.
 export STUB_XCODEBUILD_OUTPUT="Test Case '-[OpenHikesUITests.RecordingUITests testGreen]' passed (12.0 seconds).
 Test case 'WalkUITests.testFlaky()' failed on 'Clone 1 of iPhone 17 Pro - OpenHikesUITests-Runner (1234)' (9.0 seconds).
 Test case 'WalkUITests.testFlaky()' passed on 'Clone 2 of iPhone 17 Pro - OpenHikesUITests-Runner (1235)' (4.0 seconds)."
@@ -1241,8 +1130,7 @@ fi
 
 unset STUB_XCODEBUILD_OUTPUT STUB_XCODEBUILD_STATUS
 
-# And an ordinary run says neither, rather than printing two empty headings at
-# the foot of every green run anybody ever makes.
+# An ordinary run prints neither heading.
 rm -rf "$device_lock_dir"
 run_script "run-ui-tests stays quiet when there is nothing to report" \
     "$ui_tests" --device "iPhone 17 Pro"
@@ -1254,11 +1142,10 @@ fi
 
 echo "Raw log handling"
 
-# Drives Scripts/lib/xcodebuild-output.sh the way both test scripts do — as the
-# last element of a pipeline, under `set +e`, reading both halves of
-# PIPESTATUS — and prints the two statuses so a case can assert them. The
-# upstream half exits with whatever status the case asks for, standing in for
-# xcodebuild.
+# Drives Scripts/lib/xcodebuild-output.sh the way the test scripts do, as the
+# last element of a pipeline under `set +e`, and prints both halves of
+# PIPESTATUS. The upstream half exits with the status the case asks for,
+# standing in for xcodebuild.
 cat > "$work/format-stream.sh" <<'CASE'
 #!/usr/bin/env bash
 set -uo pipefail
@@ -1277,9 +1164,8 @@ printf 'upstream=%s log=%s\n' "${statuses[0]}" "${statuses[1]}"
 CASE
 chmod +x "$work/format-stream.sh"
 
-# A directory that does not exist rather than one chmod'd unwritable: this
-# suite has to fail tee the same way when it is run as root, which a mode-500
-# directory would not.
+# A directory that does not exist rather than one chmod'd unwritable, so that
+# tee fails the same way when this suite is run as root.
 missing_log="$work/no-such-directory/xcodebuild.log"
 written_log="$work/written.log"
 
@@ -1299,9 +1185,8 @@ if expect_status 0 && expect_contains "$output" "upstream=65 log=1" "the reporte
     pass
 fi
 
-# The fallback filter matches none of these lines and exits 1 for it. That is
-# the status the old `|| true` was there for, and it still has to pass as a
-# written log.
+# The fallback filter matches none of these lines and exits 1 for it, which
+# still has to pass as a written log.
 rm -f "$written_log"
 run_script "format_xcodebuild_stream tolerates a filter that matched nothing" \
     "$work/format-stream.sh" "$repository_root" "$written_log"
@@ -1317,10 +1202,8 @@ fi
 
 echo "Coverage floor gate"
 
-# The gate that can fail a merge on a number nothing else checks. What is
-# asserted is the decision it makes about a report produced by a tool this
-# suite cannot run: which target it measured, what it publishes, and when it
-# says no.
+# What is asserted is the decision made about a report: which target it
+# measured, what it publishes, and when it says no.
 coverage_gate="$repository_root/Scripts/check-coverage-floor.sh"
 gate_work="$work/gates"
 mkdir -p "$gate_work"
@@ -1359,8 +1242,7 @@ if expect_status 0 && expect_contains "$output" "at or above" "the published lin
     pass
 fi
 
-# The measured number is worth reading on a failing run too, which is why the
-# line is printed beside the failure rather than instead of it.
+# The measured number is printed beside the failure, not instead of it.
 write_coverage "$gate_work/under.json" OpenHikes.app 0.4999 100 200
 run_coverage "check-coverage-floor fails under the floor and still says what it measured" \
     "$gate_work/under.json"
@@ -1389,8 +1271,7 @@ if expect_status 1 && expect_contains "$output" "saw nothing" "the annotation"; 
     pass
 fi
 
-# The summary line goes on the job summary as well as into the log, and only
-# when there is one to write to.
+# Only when there is a job summary to write to.
 current="check-coverage-floor writes its line to the job summary"
 summary_file="$gate_work/summary.md"
 : > "$summary_file"
@@ -1404,10 +1285,8 @@ if expect_status 0 \
     pass
 fi
 
-# The exclusion list, which is the difference between measuring the code this
-# job can reach and measuring the whole app. Four files at numbers chosen to
-# put the two answers far apart: the views drag the whole target to 45%, and
-# what is left without them reads 83%.
+# Four files at numbers that put the two answers far apart: with the views the
+# whole target is at 45%, and without them at 83%.
 cat > "$gate_work/files.json" <<'FIXTURE'
 {"targets":[{"name":"OpenHikes.app","lineCoverage":0.4545,"coveredLines":500,"executableLines":1100,"files":[
   {"name":"SettingsView.swift","path":"/Users/runner/work/OpenHikes/OpenHikes/Settings/SettingsView.swift","coveredLines":0,"executableLines":400},
@@ -1426,8 +1305,7 @@ run_coverage_excluding() {
         "$coverage_gate" "$report"
 }
 
-# Blank lines and comments are stripped, because the list is a file people have
-# to be willing to read before adding to and that means prose in it.
+# Blank lines and comments are stripped, because the list argues its entries.
 cat > "$gate_work/exclusions.txt" <<'FIXTURE'
 # The screens only the UI suite evaluates.
 
@@ -1448,8 +1326,7 @@ if expect_status 0 \
     pass
 fi
 
-# The floor is about the filtered number, so a fall in the code this job can
-# actually reach still fails — which is the whole point of filtering.
+# The floor is about the filtered number.
 run_coverage_excluding "check-coverage-floor still fails on a fall in what it does measure" \
     "$gate_work/files.json" "$gate_work/exclusions.txt" 90.0
 if expect_status 1 \
@@ -1470,9 +1347,8 @@ if expect_status 1 \
     pass
 fi
 
-# Filtering needs the per-file breakdown. A report without one is refused
-# rather than quietly measured whole, which would read as a pass at the wrong
-# number.
+# Without the per-file breakdown a report cannot be filtered, and measuring it
+# whole would be a pass at the wrong number.
 run_coverage_excluding "check-coverage-floor refuses to filter a report with no files" \
     "$gate_work/above.json" "$gate_work/exclusions.txt"
 if expect_status 1 && expect_contains "$output" "no per-file breakdown" "the annotation"; then
@@ -1485,8 +1361,6 @@ if expect_status 2 && expect_contains "$output" "No exclusion list at" "the anno
     pass
 fi
 
-# Unset is the old behaviour exactly: the target's own totals, and no second
-# sentence about files nobody excluded.
 run_coverage "check-coverage-floor measures the whole target when nothing is excluded" \
     "$gate_work/files.json" 45.0
 if expect_status 0 \
@@ -1497,11 +1371,9 @@ fi
 
 echo "Sanitized selection gate"
 
-# `xcodebuild` never validates an `-only-testing:` identifier: one that
-# resolves to nothing is dropped without a warning and the run still exits 0.
-# The exit status cannot see that, so this gate counts what the result bundle
-# says actually ran — and these cases assert it counts the right things and
-# fails in both directions.
+# `xcodebuild` drops an `-only-testing:` identifier that resolves to nothing
+# without a warning and still exits 0, so this gate counts what the result
+# bundle says ran, and fails in both directions.
 selection_gate="$repository_root/Scripts/check-sanitized-selection.sh"
 
 # Two suites and three tests, nested under a plan and a bundle the way
@@ -1581,8 +1453,7 @@ if expect_status 1 && expect_contains "$output" "Only 3 tests ran" "the annotati
     pass
 fi
 
-# Both, when both are wrong: a run that lost a suite and its tests should not
-# have to be fixed twice to find out.
+# Both are reported when both are wrong.
 printf '{"testNodes":[]}\n' > "$gate_work/nothing-ran.json"
 run_selection "check-sanitized-selection reports both pins when a run broke both" \
     "$gate_work/nothing-ran.json" 2 3
@@ -1677,9 +1548,8 @@ fi
 
 echo "CI change filter"
 
-# A job skipped on `false` reports success, so a pattern one character too wide
-# is a pull request that is green without having run anything. Every path nobody
-# thought about has to start everything.
+# A job skipped on `false` reports success, so every path nobody thought about
+# has to start everything.
 changed_code="$repository_root/Scripts/ci-changed-code.sh"
 filter_work="$work/change-filter"
 mkdir -p "$filter_work"
@@ -2532,9 +2402,8 @@ if expect_status 0 && expect_contains "$output" $'build=31\ntag=v1.4.1-31' "the 
     pass
 fi
 
-# The run this refusal is for: a build typed for a version that already has a
-# higher one, whose own tag is free. App Store Connect would refuse it only
-# after the archive.
+# A build typed for a version that already has a higher one, whose own tag is
+# free: App Store Connect would refuse it only after the archive.
 run_script "release-version refuses a chosen build below one the version has tagged" \
     "$release_version" --version 1.4.1 --build 1 --project "$release_project"
 if expect_status 1 \
@@ -2692,9 +2561,7 @@ if expect_status 0 \
     pass
 fi
 
-# The four below are the ones an argument parser that reads only $1 gets wrong:
-# it acts on the first token and never looks at the rest, so a typo rides along
-# with a valid option and the run still exits 0.
+# The four below are the ones a parser that reads only $1 gets wrong.
 run_script "lint rejects an unknown option after --help" "$lint" --help --not-a-real-option
 if expect_status 64 \
     && expect_contains "$output" "unknown option '--not-a-real-option'" "the error" \
@@ -2719,12 +2586,9 @@ if expect_status 64 && expect_contains "$output" "unknown option '--strict'" "th
     pass
 fi
 
-# The version comes out of Package.resolved, from SwiftLintPlugins' pin among
-# the others, and CI's install step asks for it this way before any SwiftLint
-# is installed. The project's own file is the fixture: it is the one Dependabot
-# edits, and it pins four packages besides the plugin. The answer expected of
-# it is read here by a second route, a text scan rather than a key path, so the
-# case holds whichever versions the file pins today.
+# CI's install step asks for the version this way. The project's own
+# Package.resolved is the fixture, and the expected answer is read by a second
+# route, a text scan, so the case holds whichever versions the file pins.
 swiftlint_resolved="$repository_root/OpenHikes.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 expected_pin="$(awk '/"identity" *: *"swiftlintplugins"/ { found = 1 }
     found && /"version" *:/ { gsub(/[^0-9.]/, ""); print; exit }' "$swiftlint_resolved")"
@@ -2739,9 +2603,8 @@ if expect_status 0 && expect_absent "$calls" "swiftlint" "the recorded calls"; t
     fi
 fi
 
-# Without a SwiftLintPlugins pin there is no version to lint at, and that is a
-# lint that could not run rather than a clean one. The fixture is the same file
-# with the plugin's identity renamed, so every other pin is still in it.
+# Without a SwiftLintPlugins pin the lint could not run, which is not a clean
+# one. The plugin's identity is renamed, so every other pin is still there.
 sed 's/"swiftlintplugins"/"renamed-plugin"/' "$swiftlint_resolved" \
     > "$work/resolved-without-swiftlint.json"
 OPENHIKES_SWIFTLINT_RESOLVED="$work/resolved-without-swiftlint.json" \
@@ -2757,10 +2620,7 @@ if expect_status 64 && expect_absent "$calls" "swiftlint" "the recorded calls"; 
     pass
 fi
 
-# The verdict has to name the version that ran. Crediting it to the pin tells a
-# reader a clean run happened at the version CI will use when it did not, and
-# the drift warning printed just above says in so many words that the two
-# versions do not agree on the rules.
+# The verdict names the version that ran, never the pin.
 pinned_version="$("$lint" --pinned-version)"
 export STUB_SWIFTLINT_VERSION="$pinned_version-drifted"
 
@@ -2807,10 +2667,9 @@ if expect_status 0 \
     pass
 fi
 
-# The fix this is here for: Periphery's own build shares one derived-data
-# folder between every checkout on the machine, and its scan reads every unit
-# in it. So the script builds into the folder it was given and scans exactly
-# that folder's index, and Periphery builds nothing.
+# Periphery's own build shares one index between every checkout on the machine,
+# so the script builds into the folder it was given, scans exactly that folder's
+# index, and Periphery builds nothing.
 run_script "periphery scans the index it built, in the folder it was given" \
     "$periphery" --derived-data "$periphery_derived_data"
 if expect_status 0 \
@@ -2850,10 +2709,8 @@ if expect_status 0 \
     pass
 fi
 
-# The one the suite is here for. A Periphery that did not understand the
-# configuration says so in a line above an otherwise ordinary result, and
-# "* No unused code detected." underneath it is what a scan that indexed
-# nothing prints too.
+# A Periphery that did not understand the configuration says so in a line above
+# an otherwise ordinary, and clean, result.
 export STUB_PERIPHERY_OUTPUT="warning: .periphery.yml: invalid key 'retain_hashable_properties'
 * No unused code detected."
 run_script "periphery fails a scan that did not read .periphery.yml" "$periphery" \
@@ -2882,10 +2739,8 @@ if expect_status 1 \
 fi
 unset STUB_PERIPHERY_STATUS
 
-# An error rather than the warning Scripts/lint.sh settles for: 2.21.2 reads
-# none of .periphery.yml and still prints a clean result, so a run that reached
-# the scan would report the code was checked when it was not. It stays older
-# than the pin however far the pin moves.
+# An error rather than a warning: 2.21.2 reads none of .periphery.yml and still
+# prints a clean result. It stays older than the pin however far that moves.
 export STUB_PERIPHERY_VERSION="2.21.2"
 run_script "periphery refuses a version older than the pin" "$periphery"
 if expect_status 1 \
@@ -2923,11 +2778,8 @@ fi
 
 echo "Selection rejections"
 
-# The two rejections nothing covered. A name that does not exist has to be
-# refused with the list rather than handed to xcodebuild, which would drop an
-# `-only-testing:` identifier that resolves to nothing and still exit 0 — the
-# same silent pass `Scripts/check-sanitized-selection.sh` exists for over in
-# the sanitizer job.
+# xcodebuild would drop a name that does not exist and still exit 0, so it has
+# to be refused here.
 run_script "run-ui-tests rejects a test method no class declares" \
     "$ui_tests" --device "iPhone 17 Pro" --test testThisWasNeverWritten --dry-run
 if expect_status 2 \
@@ -2945,9 +2797,7 @@ if expect_status 2 \
     pass
 fi
 
-# A real class and a real method, but the method belongs to another class. The
-# pair is checked rather than each half, or `--suite SettingsUITests --test
-# testDiscardingARecordingLeavesTheSheetChromeWhereItWas` would run nothing and say nothing.
+# The pair is checked rather than each half, or it would run nothing.
 run_script "run-ui-tests rejects a test that belongs to another class" \
     "$ui_tests" --device "iPhone 17 Pro" --suite SettingsUITests --test "$recording_test" --dry-run
 if expect_status 2 \
@@ -2957,9 +2807,7 @@ fi
 
 echo "Listing"
 
-# --list is how a contributor finds a name to pass to --test, so it has to
-# answer from the same reader --test is checked against. Both read every
-# `Suite+Something.swift` extension, not just `Suite.swift`.
+# --list and --test read the same `Suite+Something.swift` extensions.
 run_script "run-ui-tests --list names tests without running anything" \
     "$ui_tests" --list
 if expect_status 0 \
@@ -2977,11 +2825,9 @@ if expect_status 0 \
     pass
 fi
 
-# --all runs the classes named in the script's `suites` list and no others, so
-# a class written and never added to it is a class --all never runs — with a
-# green summary, since nothing it did not select can fail. Three sat outside it
-# unnoticed. Every `XCTestCase` in the bundle has to be in the invocation --all
-# prints, bar `ScreenshotUITests`, which the screenshot scripts run instead.
+# A class left off the script's `suites` list is one --all never runs, with a
+# green summary. Every `XCTestCase` in the bundle has to be in the invocation,
+# bar `ScreenshotUITests`, which the screenshot scripts run.
 run_script "run-ui-tests --all selects every UI test class" \
     "$ui_tests" --device "iPhone 17 Pro" --all --serial --dry-run
 if expect_status 0; then
@@ -3000,10 +2846,8 @@ fi
 
 echo "Second pass and verbose"
 
-# A parallel --all runs twice: the classes across clones, then the pinned
-# tests on this one simulator. --dry-run is the mode whose whole job is to say
-# what will run, so the second invocation has to be printed too — and it is
-# the one that carries the pinned names.
+# A parallel --all runs twice, the classes across clones and then the pinned
+# tests, so the dry run has to print both.
 run_script "run-ui-tests --dry-run prints the pinned second pass as well" \
     "$ui_tests" --device "iPhone 17 Pro" --all --dry-run
 if expect_status 0 \
@@ -3017,9 +2861,7 @@ if expect_status 0 \
     fi
 fi
 
-# And a serial --all has no second pass to print: the pinned list exists
-# because the clones make the machine slow, so with one simulator those
-# tests run in the ordinary pass and must not be run twice.
+# A serial --all runs the pinned tests in the ordinary pass, not twice.
 run_script "run-ui-tests --serial --all prints one invocation" \
     "$ui_tests" --device "iPhone 17 Pro" --all --serial --dry-run
 if expect_status 0 \
@@ -3028,10 +2870,6 @@ if expect_status 0 \
     pass
 fi
 
-# --verbose is what a contributor is told to re-run with when a run fails, so
-# what it has to do is let xcodebuild's own output through: the default path
-# pipes it into the formatter and keeps the unformatted copy in a temporary
-# file nobody is shown.
 run_script "run-ui-tests --verbose passes xcodebuild's own output through" \
     "$ui_tests" --device "iPhone 17 Pro" --verbose
 if expect_status 0 \
@@ -3040,9 +2878,7 @@ if expect_status 0 \
     pass
 fi
 
-# The failure path's advice has to be true of the run that failed, not of a
-# hypothetical one: a red run says "Re-run with --verbose", and that is only
-# advice worth printing if the status it reports is xcodebuild's own.
+# The status a failed run reports has to be xcodebuild's own.
 STUB_XCODEBUILD_STATUS=65 \
     run_script "run-ui-tests --verbose keeps xcodebuild's failing status" \
         "$ui_tests" --device "iPhone 17 Pro" --verbose
@@ -3052,15 +2888,11 @@ fi
 
 echo "Simulated hike playback"
 
-# Scripts/simulate-hike.sh is the other program that drives a simulator, and
-# the only one CI never runs: `ci.yml` parse-checks it and stops there. Its
-# validators are what stand between a typo and a playback loop that divides by
-# zero, and its `--dry-run` is what a contributor is told to trust before
-# touching a device.
+# CI only parse-checks Scripts/simulate-hike.sh. Its validators are what stand
+# between a typo and a playback loop that divides by zero.
 simulate_hike="$repository_root/Scripts/simulate-hike.sh"
-# Its own route rather than the app's, so these cases do not change answer when
-# the bundled GPX is re-recorded. Four points, which is enough to be limited by
-# --points and to survive the two-point floor.
+# A route of its own, so these cases do not change answer when the bundled GPX
+# is re-recorded: four points, enough for --points to limit.
 route_gpx="$work/route.gpx"
 cat > "$route_gpx" <<'GPX'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -3154,8 +2986,7 @@ if expect_status 2 && expect_contains "$output" "--interval must be a positive n
     pass
 fi
 
-# One point is the value that reads like a request and cannot be served: the
-# floor below is two, and 0 is the whole route.
+# The floor is two points, and 0 is the whole route.
 run_script "simulate-hike refuses a single-point replay" \
     "$simulate_hike" start --device "$pro_udid" --route "$route_gpx" --points 1
 if expect_status 2 && expect_contains "$output" "at least 2" "the error"; then
@@ -3210,9 +3041,7 @@ if expect_status 0 \
     pass
 fi
 
-# The stop path has its own --dry-run branch, above every check the start path
-# makes, so it is the one case where a dry run must still say what it would do
-# to a device it was never going to touch.
+# Stop's own --dry-run branch comes before every check the start path makes.
 run_script "simulate-hike stop --dry-run touches nothing" \
     "$simulate_hike" stop --device "$pro_udid" --dry-run
 if expect_status 0 \
@@ -3349,12 +3178,10 @@ fi
 
 echo "String catalog check"
 
-# Scripts/sync-string-catalogs.sh --check checks the compiler's extraction,
-# and CI runs it after the build: a catalog that is
-# behind the source must be the exit status, not a message nobody reads. The
-# stubbed xcstringstool stands in for the sync; the derived data is a folder of
-# empty .stringsdata files, one per target, because the script only needs to
-# find them.
+# A catalog behind the source has to be the exit status of --check, not a
+# message. The stubbed xcstringstool stands in for the sync, and the derived
+# data is a folder of empty .stringsdata files, one per target, which the script
+# only needs to find.
 catalog_check="$repository_root/Scripts/sync-string-catalogs.sh"
 catalog_dd="$work/catalog-dd"
 for target in OpenHikes OpenWidgetExtension OpenHikesWatch OpenHikesWatchWidgets; do
@@ -3399,11 +3226,9 @@ fi
 
 echo "App Store screenshots"
 
-# Scripts/screenshots.sh is run by hand, never by CI, and what it decides is
-# invisible until a frame comes out wrong: which frames get the location
-# grant, and whether the grant lands after the install that would otherwise
-# discard it. The stubbed xcodebuild writes no result bundle, so every frame a
-# case asks for comes out "not shot" — which is also what exercises the retry.
+# Which frames get the location grant, and whether it lands after the install
+# that would otherwise discard it. The stubbed xcodebuild writes no result
+# bundle, so every frame comes out "not shot", which also exercises the retry.
 screenshots="$repository_root/Scripts/screenshots.sh"
 # What the stubbed devicectl says of a Duo's two displays: whether the cover
 # and the inner one are active, and which way up they are. An iPhone Duo's set
@@ -3435,8 +3260,7 @@ if expect_status 2 \
     pass
 fi
 
-# The next option is not a value: `--output --no-photos` once wrote the set
-# into a folder called `--no-photos`, and kept the photographs.
+# The next option is not a value.
 run_script "screenshots needs a value with --output" \
     "$screenshots" --output --no-photos
 if expect_status 2 && expect_contains "$output" "Missing value for --output" "the error"; then
@@ -3539,9 +3363,7 @@ if expect_status 2 \
     && expect_contains "$output" "is not a device in the" "the error" \
     && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
 
-# One English set serves the listing in every language, so the locale is
-# pinned rather than asked for: the simulator's region would otherwise decide
-# how every figure in a frame is written.
+# One English set serves the listing in every language, so the locale is pinned.
 run_script "screenshots pins the simulator and the runner to English" \
     "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
@@ -3644,11 +3466,9 @@ if expect_status 1 \
 fi
 export STUB_DEVICES="$work/devices-two-booted.txt"
 
-# A device named rather than given by UDID is the harness's own, and it starts
-# clean as a clone of a settled template instead of an erase, which would
-# download its models again on the next boot. The template does not exist
-# yet, so the run settles one first; the cases above, which pass a UDID, are
-# the ones that still erase.
+# A device named rather than given by UDID starts clean as a clone of a settled
+# template instead of an erase. The template does not exist yet, so the run
+# settles one first.
 screens_old="C0000000-0000-4000-8000-000000000001"
 screens_template="C0000000-0000-4000-8000-000000000002"
 screens_clone="C0000000-0000-4000-8000-000000000003"
@@ -3678,11 +3498,8 @@ if expect_status 0 \
     pass
 fi
 
-# Xcode 27.1 installs an iOS 27.1 runtime that runs the iPhone Duo and
-# nothing else, beside the 27.0 that runs the iPhone 18s. The newest runtime
-# is therefore the wrong one for the 6.9" device, and building its template on
-# it failed — and fell back to an erase. Each device type gets the newest
-# runtime that lists it.
+# Xcode 27.1's iOS 27.1 runtime runs the iPhone Duo and nothing else, so each
+# device type gets the newest runtime that lists it, not the newest there is.
 cat > "$work/runtimes-duo.json" <<'EOF'
 {"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","supportedDeviceTypes":[{"name":"iPhone 18 Pro"},{"name":"iPhone 18 Pro Max"}]},{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-1","supportedDeviceTypes":[{"name":"iPhone Duo"}]},{"identifier":"com.apple.CoreSimulator.SimRuntime.watchOS-27-0","supportedDeviceTypes":[{"name":"Apple Watch Ultra 4 (49mm)"}]}]}
 EOF
@@ -3767,9 +3584,7 @@ if expect_status 2 \
     pass
 fi
 
-# An iPad is shot upright and only upright: a landscape set beside a portrait
-# one looked wrong in the App Store's gallery. See *The iPad* at the top of
-# Scripts/lib/screenshots.sh.
+# See *The iPad* at the top of Scripts/lib/screenshots.sh.
 run_script "screenshots shoots an iPad upright, into a set named for the device alone" \
     "$screenshots" --frame 5 --no-photos --no-retry --device "$pro_udid" \
     --device-type 'iPad Pro 13-inch (M5)' --derived-data "$screens_dd" --output "$work/screens-out"
@@ -3795,11 +3610,8 @@ fi
 echo
 echo "iPhone Duo pose"
 
-# Scripts/duo-pose.sh has hinge post a private HID event from inside the
-# simulator and reads the display state back, and the second half is what
-# these pin: a fold that did not happen must be an error, and the error must
-# say whether the angle or the display is what failed. The stubbed hinge
-# records what it is asked, so nothing here builds or spawns anything real.
+# Scripts/duo-pose.sh reads the display state back: a fold that did not happen
+# must be an error, and say whether the angle or the display failed.
 duo_pose="$repository_root/Scripts/duo-pose.sh"
 export STUB_DEVICES="$work/devices-two-booted.txt"
 
@@ -3889,9 +3701,7 @@ if expect_status 0 \
     pass
 fi
 
-# hinge is installed rather than kept here, and only opening needs it. Without
-# it a Duo cannot be opened, and the error says what to install rather than
-# posting nothing and waiting.
+# Without hinge a Duo cannot be opened, and the error says what to install.
 OPENHIKES_HINGE="$work/no-hinge" STUB_DISPLAYS="$work/displays-closed.json" \
     run_script "duo-pose says what to install when it has to open a Duo without hinge" \
     "$duo_pose" open --device "$pro_udid"
@@ -4230,10 +4040,9 @@ if expect_status 0 \
     else fail "each map should be verified in warm-up and capture" "$output"; fi
 fi
 
-# A companion can answer an erased watch no tile at all, and what got one
-# answering was restarting its Maps after a warm-up had failed. So a map that
-# does not draw is warmed again, Maps restarted between, a bounded number of
-# times. STUB_MAP_FAILURES is how many waits fail before one succeeds.
+# A map that does not draw is warmed again, with the companion's Maps restarted
+# between, a bounded number of times. STUB_MAP_FAILURES is how many waits fail
+# before one succeeds.
 cat > "$work/watch-warm-up-fixture.sh" <<'BASH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -4544,15 +4353,12 @@ fi
 echo
 echo "Simulator pool"
 
-# Scripts/sim-pool.sh decides which device a session's tests land on and
-# whether it starts clean. Every case names its owner, so nothing here reads
-# the Claude Code session this suite may itself be running in, and the claims
-# go into the work directory rather than the ones this machine's sessions hold.
+# Every case names its owner, so nothing here reads the Claude Code session this
+# suite may be running in, and the claims go into the work directory.
 #
 # Starting clean is a clone of the pool's template, settled by the first case
-# below, and an erase only when no template can be settled — see
-# Scripts/lib/simulator-templates.sh for what an erase costs. A clone has a new
-# UDID, so a case that replaces Pool 1 moves `pool_one` on to the clone.
+# below, and an erase only when none can be settled. A clone has a new UDID, so
+# a case that replaces Pool 1 moves `pool_one` on to the clone.
 sim_pool="$repository_root/Scripts/sim-pool.sh"
 export OPENHIKES_SIM_POOL_DIR="$work/sim-pool"
 pool_fixture="$work/devices-pool.txt"
@@ -4633,8 +4439,7 @@ if expect_status 1 \
     pass
 fi
 
-# The next option is not the owner's name: the pool once took `--keep-data`
-# for it, and handed a device to an owner nobody would release.
+# The next option is not the owner's name.
 run_script "sim-pool needs a value with --owner" \
     "$sim_pool" acquire --owner --keep-data
 if expect_status 2 \
@@ -4803,9 +4608,8 @@ fi
 pool_one="$pool_one_clone"
 pool_step release --owner theta || true
 
-# A template that has never settled and is still downloading at its deadline
-# is no template: the device is erased, as it was before there were templates,
-# rather than not handed out.
+# A template that has never settled and is still downloading at its deadline is
+# no template: the device is erased rather than not handed out.
 rm -f "$OPENHIKES_SIM_TEMPLATE_DIR/$pool_template.settled"
 OPENHIKES_SIM_TEMPLATE_SETTLE_SECONDS=0 \
     run_script "sim-pool erases as before when no template settles" \
@@ -4895,15 +4699,12 @@ fi
 
 echo "Render trace"
 
-# Scripts/render-trace.sh records with Instruments and cannot record here, but
-# what it concludes is all in Scripts/lib/render-trace-report.swift, and that
-# is where a wrong answer would come from: a `ref` resolved to the wrong value
-# names the wrong view, a body credited to the wrong step points a reader at
-# the wrong tap, and a view's first value read as an update reports every
-# screen as rebuilt for a reason. So --report is run against tables written
-# here, in the shape `xctrace export` writes them — every value after its
-# first a `ref`, each part of a message its own element, and one generic
-# view name cut off mid-parameter the way a long one is.
+# Nothing can be recorded here, but a wrong conclusion would come from
+# Scripts/lib/render-trace-report.swift: a body credited to the wrong view or
+# step. So --report is run against tables in the shape `xctrace export` writes
+# them: every value after its first a `ref`, each part of a message its own
+# element, and one generic view name cut off mid-parameter the way a long one
+# is.
 render_trace="$repository_root/Scripts/render-trace.sh"
 trace_fixture="$work/render-trace"
 mkdir -p "$trace_fixture/run/render.trace" "$trace_fixture/run/run.xcresult"
@@ -5190,14 +4991,10 @@ if expect_status 1 \
     pass
 fi
 
-# A busy machine moves counts as well as times, and another simulator's
-# bodies, left out above, say nothing of a build beside the recording, which
-# draws none. So the script writes down how busy the CPU was while it
-# records, and the report reads each test's average from it: the readings in
-# the test's window, here 20 and 90 from the launch until the 4.5 seconds the
-# test took are up, in the opening line, the test's heading, the hot spots and
-# the comparison. The 40 after the test is not its. A window that holds no
-# reading takes the last one before it.
+# The script writes down how busy the CPU was while it records, and the report
+# averages the readings in each test's window: here 20 and 90, from the launch
+# until the 4.5 seconds the test took are up. The 40 after the test is not its.
+# A window that holds no reading takes the last one before it.
 loaded_run="$trace_fixture/loaded"
 mkdir -p "$loaded_run/render.trace" "$loaded_run/run.xcresult"
 cat > "$loaded_run/cpu.txt" <<'CPU'
@@ -5228,10 +5025,9 @@ if expect_status 0 \
     pass
 fi
 
-# A retried test gives each attempt's duration on a repetition of its own, and
-# its own figure is their average. Each attempt is read over its own seconds:
-# the first from 383 for 4.5, the retry from 389 for 2, so the 90s between
-# them and after the last, while the trace is saved, are neither's.
+# A retried test gives each attempt's duration on a repetition of its own. The
+# first is read from 383 for 4.5 seconds and the retry from 389 for 2, so the
+# 90s between them and after the last are neither's.
 retried_fixture="$work/render-trace-retried"
 retried_run="$retried_fixture/run"
 mkdir -p "$retried_run/render.trace" "$retried_run/run.xcresult"
@@ -5262,9 +5058,8 @@ if expect_status 0 \
     pass
 fi
 
-# That retry holds no body at all, and it is the attempt a baseline is compared
-# with. Nothing recorded is not nothing drawn, so the report names the attempt
-# and leaves it out of the comparison, where it read as every body gone.
+# That retry holds no body, which is a recording lost and not a view that drew
+# nothing, so the report names it and leaves it out of the comparison.
 STUB_TRACE_DIR="$retried_fixture" \
     run_script "render-trace compares no attempt the recording holds no body of" \
         "$render_trace" --report "$retried_run" --baseline "$trace_fixture/baseline.tsv"
@@ -5290,10 +5085,9 @@ if expect_status 0 \
     pass
 fi
 
-# A full run's per-view table is hundreds of rows, more than a pipe holds, and
-# the summary printed after the report is its first lines. Cut off by a reader
-# that left early, the writer took SIGPIPE, or EPIPE here, and a run that had
-# written its report failed. Four thousand views, one body each, all at launch.
+# A full run's per-view table is more than a pipe holds, and the summary printed
+# after the report is its first lines, so a reader that left early would fail
+# the writer. Four thousand views, one body each, all at launch.
 wide_fixture="$work/render-trace-wide"
 mkdir -p "$wide_fixture/run/render.trace" "$wide_fixture/run/run.xcresult"
 cp "$trace_fixture/toc.xml" "$trace_fixture/os-signpost.xml" \
@@ -5388,10 +5182,9 @@ if expect_status 2 && expect_contains "$output" "No baseline at" "the error"; th
     pass
 fi
 
-# The kernel trace facility is one lock per machine: a second recording fails
-# to start, but only after posting the notice the script waits for, and would
-# have the tests run for nothing. A process that reads as a recording — this
-# stand-in, or another session's real one — is refused before anything runs.
+# A second recording on a machine fails to start, but only after posting the
+# notice the script waits for, so a process that reads as a recording, here a
+# stand-in, is refused before anything runs.
 (exec -a "xctrace record --stand-in" sleep 60) &
 stand_in=$!
 STUB_DEVICES="$work/devices-two-booted.txt" \
@@ -5405,10 +5198,9 @@ if expect_status 1 \
     pass
 fi
 
-# The recording has the simulator's log keep SwiftUI's signposts, and setting
-# that rewrites the rest of what the log was told about SwiftUI. So whatever
-# was there is put back as it was, here by a recording that never starts: the
-# stand-in `xctrace` is gone at once, and the cleanup is the one every run has.
+# Setting the log to keep SwiftUI's signposts rewrites the rest of what it was
+# told about SwiftUI, so whatever was there is put back as it was, here by a
+# recording that never starts.
 simulator_home="$work/simulator-home"
 log_settings="$simulator_home/Library/Preferences/Logging/Subsystems/com.apple.SwiftUI.plist"
 mkdir -p "$(dirname "$log_settings")"
@@ -5439,9 +5231,7 @@ if expect_status 1 \
     fi
 fi
 
-# xctrace will not write over a trace and xcodebuild will not write over a
-# result bundle, so an earlier run's directory is refused before Instruments
-# is started rather than failing half-way through a run.
+# An earlier run's directory is refused before Instruments is started.
 STUB_DEVICES="$work/devices-two-booted.txt" \
     run_script "render-trace refuses an output that already holds a recording" \
         "$render_trace" --test "$recording_test" --device "iPhone 17 Pro" --output "$trace_run"
@@ -5481,9 +5271,8 @@ if expect_status 0 \
     pass
 fi
 
-# The one branch it must never touch. A queued run on the default branch is the
-# only thing that will say whether that commit compiles, and five unverified
-# merges have already hidden behind a wall of cancelled runs there.
+# A queued run on the default branch is the only thing that will say whether
+# that commit compiles.
 STUB_GH_RUNS="$work/gh-runs-merged.tsv" \
     run_script "cancel-branch-runs refuses the default branch" \
         "$cancel_runs" --branch main
@@ -5544,10 +5333,9 @@ if expect_status 2 \
     pass
 fi
 
-# A release is somebody's deliberate request, and the TestFlight workflow runs
-# from any branch: merging that branch mid-archive must not take it down. A
-# reopened pull request's checks start after the close, carry the same branch,
-# and are the ones that pull request now waits on.
+# A release is somebody's deliberate request, so merging its branch must not
+# take it down. A reopened pull request's checks start after the close and carry
+# the same branch.
 cat > "$work/gh-runs-kept.tsv" <<'EOF'
 300	queued	pull_request	2026-10-30T08:00:05Z	CI
 299	in_progress	workflow_dispatch	2026-10-30T07:30:00Z	TestFlight
@@ -5583,9 +5371,8 @@ if expect_status 0 \
     pass
 fi
 
-# The script's own race: the list is a moment old, and a run can finish inside
-# it. gh words the API's 409 without its code, and that sentence is not a
-# failure.
+# A run can finish between the listing and the cancel. gh words the API's 409
+# without its code, and that sentence is not a failure.
 STUB_GH_RUNS="$work/gh-runs-merged.tsv" STUB_GH_CONFLICT=41017637709 \
     STUB_GH_COMPLETED=41017637709 \
     run_script "cancel-branch-runs reads gh's 409 as the run having finished under it" \
@@ -5596,8 +5383,8 @@ if expect_status 0 \
     pass
 fi
 
-# The second of a merge's two cleanups can reach a run the first one's cancel
-# is still tearing down: answered the same way, though it reads in progress.
+# The first cleanup's cancel can still be tearing a run down when the second
+# reaches it: answered the same way, though it reads in progress.
 STUB_GH_RUNS="$work/gh-runs-merged.tsv" STUB_GH_CONFLICT=41017637709 \
     run_script "cancel-branch-runs reads gh's 409 on a run still stopping as nothing to do" \
         "$cancel_runs" --branch "$cancel_branch"
@@ -5618,8 +5405,7 @@ if expect_status 0 \
     pass
 fi
 
-# Anything else a cancel reports is the token's refusal, and the queue is as
-# full as it was. A job that went green on it would be the failure.
+# Anything else a cancel reports is a refusal, and the queue is still full.
 STUB_GH_RUNS="$work/gh-runs-merged.tsv" STUB_GH_CANCEL_REFUSES=41017637698 \
     run_script "cancel-branch-runs fails on a refused cancel" \
         "$cancel_runs" --branch "$cancel_branch"
@@ -5671,21 +5457,18 @@ fi
 
 echo "Trail squares"
 
-# Scripts/trail-cells.sh files OpenStreetMap's hiking routes into the squares
-# the app's Community search reads. What it hands osmium, and what the tool it
-# compiles makes of the answer, is asserted against an extract small enough to
-# read: eight relations and five ways, written out below as the OPL osmium
-# would have produced from them. The tool is compiled into the work directory,
-# so nothing is written into the checkout.
+# What trail-cells.sh hands osmium, and what the tool it compiles makes of the
+# answer, is asserted against an extract small enough to read: eight relations
+# and five ways, written out below as OPL. The tool is compiled into the work
+# directory.
 trail_cells="$repository_root/Scripts/trail-cells.sh"
 cells_work="$work/trail-cells"
 mkdir -p "$cells_work"
 export OPENHIKES_TRAIL_CELLS_BUILD="$cells_work/tool"
 : > "$cells_work/extract.osm.pbf"
 # No case here may reach CloudKit, and a key is the one thing that would let
-# one: an upload's dry run with a key reads the real database. The machine
-# that uploads keeps its keys in these names, so all six are cleared for the
-# whole section, and a case that is about a key sets its own.
+# one: an upload's dry run with a key reads the real database. So all six names
+# are cleared, and a case that is about a key sets its own.
 unset OPENHIKES_CLOUDKIT_KEY_ID OPENHIKES_CLOUDKIT_KEY_FILE \
     OPENHIKES_CLOUDKIT_KEY_ID_DEVELOPMENT OPENHIKES_CLOUDKIT_KEY_FILE_DEVELOPMENT \
     OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION OPENHIKES_CLOUDKIT_KEY_FILE_PRODUCTION
@@ -5874,11 +5657,10 @@ fi
 
 # A way across the date line, as OpenStreetMap writes one: from 179.9° to
 # −179.9° where the line crosses Fiji, with a node either side of it. Read as
-# plain numbers its middle step runs round the world, and was filed in every
-# column of every level, Greenwich's among them: 2,610 squares. Read the short
-# way, it is the column either side of ±180° at each level and no other, and
-# the line along the parallel is straight, so a level that simplifies keeps
-# its two ends alone.
+# plain numbers its middle step runs round the world and is filed in every
+# column. Read the short way, it is in the column either side of ±180° at each
+# level, and the line is straight, so a level that simplifies keeps its two ends
+# alone.
 printf '%s\n' 'r200 Tname=Date%20%Line,network=nwn,route=hiking,type=route Mw200@' \
     > "$cells_work/dateline-relations.opl"
 printf '%s\n' 'w200 Thighway=path Nn200x179.9y-16.8,n201x179.95y-16.8,n202x-179.95y-16.8,n203x-179.9y-16.8' \
@@ -6128,14 +5910,11 @@ if expect_status 0 \
     pass
 fi
 
-# Trails across the date line, as OpenStreetMap writes them: way 500 steps
-# east from 179.5° to −179.5°, way 501 west from −179.5° to 179.5°, and way
-# 502 runs from 178° to 179.9° before it steps across. Read the short way,
-# each is filed under every square it crosses: ways 500 and 501 under the
-# columns either side of ±180° as well as their nodes' own, though no node of
-# theirs is in them, and way 502 under the four its first step crosses between
-# two nodes too. Filed by its nodes alone, as it was, way 500 was in columns 1
-# and 1022 and nowhere between. No square at Greenwich holds any of them.
+# Trails across the date line, as OpenStreetMap writes them: way 500 steps east
+# from 179.5° to −179.5°, way 501 west from −179.5° to 179.5°, and way 502 runs
+# from 178° to 179.9° before it steps across. Read the short way, each is filed
+# under every square it crosses, the ones no node of it is in among them, and
+# none is at Greenwich.
 : > "$cells_work/graph-dateline-relations.opl"
 cat > "$cells_work/graph-dateline-ways.opl" <<'GRAPH'
 w500 Thighway=path Nn500x179.5y0.01,n501x-179.5y0.01
@@ -6836,10 +6615,9 @@ if expect_status 0 && expect_contains "$output" ", production, trails1_manifest:
 fi
 
 # The flag has to go before the first delete does, or a phone that searches
-# meanwhile reads the gap as a place with no trails and keeps that for thirty
-# days. Here the database already holds both of the region's squares as the
-# build has them, so the manifest's list gains no name, which used to be the
-# only reason the manifest was written before the squares were touched.
+# meanwhile keeps the gap for thirty days as a place with no trails. The
+# database already holds both of the region's squares, so the manifest's list
+# gains no name, and it has to be written first all the same.
 cells_far_digest="$(grep -B 1 '"name" : "trails1_544_776"' "$cells_work/region/manifest.json" \
     | sed -n 's/.*"digest" : "\(.*\)".*/\1/p')"
 cat > "$cells_work/remote-world.json" <<EOF
@@ -6984,11 +6762,10 @@ if expect_status 2 && expect_contains "$output" "OPENHIKES_CLOUDKIT_KEY_ID_PRODU
     pass
 fi
 
-# A request to CloudKit Web Services is signed, and a signature that is
-# slightly wrong is refused with no word about which part. So what the tool
-# signs is checked here by something that is not the tool: openssl, against
-# the public half of a key made for this case, over the message Apple's
-# reference spells — the date, the body's SHA-256 in base64, and the path.
+# CloudKit refuses a slightly wrong signature with no word about which part, so
+# what the tool signs is checked by openssl, against the public half of a key
+# made for this case, over the message Apple's reference spells: the date, the
+# body's SHA-256 in base64, and the path.
 cells_key="$cells_work/server-key.pem"
 openssl ecparam -name prime256v1 -genkey -noout -out "$cells_key" 2>/dev/null
 openssl ec -in "$cells_key" -pubout -out "$cells_work/server-key.pub" 2>/dev/null
@@ -7297,12 +7074,9 @@ if expect_status 0 \
     fi
 fi
 
-# Scripts/offline-countries.sh cuts the countries the app downloads out of the
-# planet the OpenHikes map draws. Its tool compiles the app's PMTiles reader and
-# country manifest as they stand, and `selftest` cuts a made-up world with them
-# and reads the cut back, so the tool and the app cannot come to read a country
-# differently. The tool is compiled into the work directory, so nothing is
-# written into the checkout, and nothing here reaches the bucket.
+# `selftest` cuts a made-up world with the app's PMTiles reader and country
+# manifest, compiled as they stand, and reads the cut back. The tool is compiled
+# into the work directory, and nothing here reaches the bucket.
 offline_countries="$repository_root/Scripts/offline-countries.sh"
 export OPENHIKES_OFFLINE_COUNTRIES_BUILD="$work/offline-countries"
 run_script "offline-countries selftest cuts an archive with the app's reader and reads it back" \
@@ -7493,9 +7267,8 @@ if expect_status 0 && expect_contains "$output" "[200][abc-2][7][][]" "the outpu
     pass
 fi
 
-# Across a world of uploads R2 answers a 500 now and then, which cut the first
-# run short; the upload asks again, and gives up only on a server that keeps
-# failing.
+# R2 answers a 500 now and then across a world of uploads. The upload asks
+# again, and gives up only on a server that keeps failing.
 OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_RETRY_SECONDS=0 STUB_CURL_PUTS="500 200" \
     run_script "offline-countries upload asks R2 again after a server error" \
     "$offline_countries" upload "$countries_work/out"
@@ -7509,9 +7282,8 @@ if expect_status 0 \
     fi
 fi
 
-# A connection that closes after R2's `100 Continue` leaves curl a status of
-# 100 and no answer, which cut the trail graph's upload short at its 337th
-# file: asked again, as a failed connection is.
+# A connection that closes after R2's `100 Continue` leaves curl a status of 100
+# and no answer: asked again, as a failed connection is.
 OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_RETRY_SECONDS=0 STUB_CURL_PUTS="100 200" \
     run_script "offline-countries upload asks R2 again after a connection closed on 100 Continue" \
     "$offline_countries" upload "$countries_work/out"

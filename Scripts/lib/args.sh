@@ -2,10 +2,6 @@
 #
 # Option parsing and failure, sourced by the scripts under Scripts/ that read
 # options or stop with a message. Not executable on its own.
-#
-# Each script used to carry its own copy, and the copies drifted: one
-# `require_value` refused only a missing value, so `sim-pool.sh acquire
-# --owner --keep-data` took `--keep-data` for the owner's name.
 
 # Refuses an option whose value is missing, or is the next option instead.
 # Prints the caller's `usage` and exits 2, as any other mistake in the

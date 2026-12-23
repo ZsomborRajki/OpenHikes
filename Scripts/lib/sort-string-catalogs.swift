@@ -8,21 +8,16 @@
 //  an Xcode build are the same file.
 //
 //  `xcstringstool sync` writes keys in byte order, every capital before every
-//  lower-case letter ("Add More Photos" before "Add a photo…"), and the IDE
-//  writes them the way Finder lists names: case-insensitive, with a curly and
-//  a straight apostrophe side by side, and a lower-case key before its
-//  capitalised twin ("Delete photo" before "Delete Photo"). With nothing
-//  between the two, every IDE build re-sorted the app's catalog into a
-//  four-hundred-line diff that the next script run sorted straight back.
-//  `localizedStandardCompare` reproduces the IDE's order key for key; it is
-//  spelled out below with a fixed locale, because that call otherwise takes
-//  the order from whichever locale the machine running this is set to.
+//  lower-case letter, and the IDE the way Finder lists names: case-insensitive,
+//  with a curly and a straight apostrophe side by side, and a lower-case key
+//  before its capitalised twin. `localizedStandardCompare` reproduces the IDE's
+//  order key for key; it is spelled out below with a fixed locale, because that
+//  call otherwise takes the order from the machine's.
 //
-//  Only whole entries move, as text: every line of an entry, the IDE's
-//  blank line inside an empty one included, is written back as it was read.
-//  The result is parsed and compared with the input before anything is
-//  written, so a catalog laid out in a way this does not expect is refused
-//  rather than rewritten into something else.
+//  Only whole entries move, as text: every line of an entry, the IDE's blank
+//  line inside an empty one included, is written back as it was read. The
+//  result is parsed and compared with the input before anything is written, so
+//  a catalog laid out in a way this does not expect is refused.
 //
 //  Usage:
 //    swift Scripts/lib/sort-string-catalogs.swift <catalog.xcstrings> [...]

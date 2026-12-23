@@ -3,33 +3,30 @@
 # A small, numbered pool of iOS simulators that parallel sessions on this
 # machine share instead of each creating their own.
 #
-# Every session that ran tests alongside another used to `simctl create` a
-# device of its own — `OH-695`, `iPhone 18 Pro (698)`, … — because two runs
-# cannot share a simulator (see AGENTS.md). Nothing ever deleted them, so the
-# machine collected one per issue. The pool replaces that with devices named
-# `OpenHikes Pool 1`, `OpenHikes Pool 2`, … and a claim per device:
+# Two runs cannot share a simulator (*A second session on this machine* in
+# AGENTS.md). The pool is devices named `OpenHikes Pool 1`, `OpenHikes Pool 2`,
+# … and a claim per device:
 #
 #   udid="$(Scripts/sim-pool.sh acquire)"   # a free device, clean, booted, granted
 #   xcodebuild test … -destination "platform=iOS Simulator,id=$udid"
 #   Scripts/sim-pool.sh release             # shut it down, give it back
 #
-# `acquire` hands out the lowest-numbered free device, and makes one only
-# when every existing one is held — never more than OPENHIKES_SIM_POOL_MAX
-# (default 5), so the pool cannot grow into the hundred devices it replaces.
-# Calling it again from the same owner returns the same device and renews the
-# claim, which is why it is safe to run before every test command. So does
-# calling it after a `release`, as long as nobody has taken the device since.
+# `acquire` hands out the lowest-numbered free device, and makes one only when
+# every existing one is held, never more than OPENHIKES_SIM_POOL_MAX (default
+# 5). Calling it again from the same owner returns the same device and renews
+# the claim, so it is safe to run before every test command. So does calling it
+# after a `release`, as long as nobody has taken the device since.
 #
 # ## Who holds a device, and when that stops being true
 #
 # A claim records an owner and, when there is one, the PID that has to stay
-# alive for it to hold. Inside a Claude Code session the owner is the session
-# id and the PID is Claude Code's own (CLAUDE_CODE_SESSION_ID, CLAUDE_PID), so a
-# session that ends frees its device without having to say so. Not this
-# script's `$PPID`: that is the one-shot shell the session ran the command in,
-# gone the moment it returns. Outside a session the owner is the checkout's
-# top-level path and there is no PID unless `--owner-pid` names one. A claim is
-# stale — and the device free for the next caller — when any of these holds:
+# alive for it to hold. Inside a Claude Code session the owner is the session id
+# and the PID is Claude Code's own (CLAUDE_CODE_SESSION_ID, CLAUDE_PID), so a
+# session that ends frees its device. Not this script's `$PPID`, which is the
+# one-shot shell the session ran the command in. Outside a session the owner is
+# the checkout's top-level path and there is no PID unless `--owner-pid` names
+# one. A claim is stale, and the device free for the next caller, when either of
+# these holds:
 #
 #   * its PID is gone, or is now a different process that reused the number
 #     (the claim keeps the PID's start time and compares it);
@@ -42,19 +39,16 @@
 #
 # ## Starting clean
 #
-# A device changing hands starts clean, because what the last owner left — an
-# installed build, a granted permission, a simulated location still playing —
-# is exactly what makes a test pass or fail for a reason that is not the code.
-# Its own owner coming back keeps its data, and `--keep-data` keeps it anyway.
+# A device changing hands starts clean, because an installed build, a granted
+# permission or a simulated location left by the last owner can make a test pass
+# or fail. Its own owner coming back keeps its data, and `--keep-data` keeps it
+# anyway.
 #
-# Clean means a clone of the pool's template, not an erase: the device is
-# deleted and a clone of `OpenHikes Template (<device type>, <runtime>)` takes
-# its name, and its number, with a new UDID. A device the pool makes is a clone
-# too. An erase cost 1.4 GB of downloads on the next boot; a clone costs none —
-# Scripts/lib/simulator-templates.sh has the measurements, and settles the
-# template the first time one is needed. A template that cannot be settled is
-# reported, and the device is erased, or created, the way it was before
-# templates.
+# Clean means a clone of the pool's template, not an erase
+# (Scripts/lib/simulator-templates.sh says why): the device is deleted and a
+# clone of `OpenHikes Template (<device type>, <runtime>)` takes its name, and
+# its number, with a new UDID. A template that cannot be settled is reported,
+# and the device is erased, or created, instead.
 #
 # ## A pool on the deployment floor
 #
@@ -68,23 +62,17 @@
 # ## Granting
 #
 # Every device it hands out has the photo library granted to the app, clean or
-# not. `PhotosLibraryReaderTests` asks the real PhotoKit for an asset, and on a
-# device that has never answered, PhotoKit raises the permission alert on its
-# own — over the unit tests' host app for the rest of the run, and again on the
-# next run, because nothing ever answers it. Granted beforehand, the question is
-# never asked. A grant to a bundle the device does not have yet survives the
-# install `xcodebuild` makes (measured: the TCC row stays authorized and tccd
-# logs no prompt), which a location grant does not — see
-# Scripts/lib/screenshots.sh. The UI tests read a stubbed library and never
-# notice either way.
+# not: `PhotosLibraryReaderTests` asks the real PhotoKit, which on a device that
+# has never answered raises a permission alert over the unit tests' host app
+# that nothing dismisses. This grant survives the install `xcodebuild` makes,
+# though the bundle is not there yet; a location grant does not
+# (Scripts/lib/screenshots.sh).
 #
 # The grant is made on every acquire, a renewal by the same owner included, and
 # `simctl privacy grant` terminates the app if it is running, even when the
-# device already had the grant (measured on an iOS 27.2 pool device, with the
-# app and with Safari). So the device comes back with its data, but an app
-# launched on it from Xcode is closed, which is why the README's recording demo
-# acquires once, before running the app. A test command loses nothing:
-# `xcodebuild` launches the app afresh after the acquire.
+# device already had the grant (measured on iOS 27.2). A test command loses
+# nothing, but an app launched on the device from Xcode is closed, which is why
+# the README's recording demo acquires once, before running the app.
 #
 # Exit status:
 #   0  success (acquire prints the UDID on stdout, and nothing else)
@@ -302,13 +290,12 @@ claim_age_minutes() {
 }
 
 # Prints `mine`, `held`, `busy` or `free` for a device. `busy` is a device in
-# use with no live claim — a run that never asked the pool — and is as
-# untouchable as a held one.
+# use with no live claim, a run that never asked the pool, and is as untouchable
+# as a held one.
 #
-# A released claim is kept rather than deleted, with `released=` in it, so the
-# device still knows who had it last. To everyone else it is free. To that
-# owner it is still `mine` — nobody has used it since, so there is nothing to
-# clean — unless something has started using it in the meantime.
+# A released claim is kept, with `released=` in it. To everyone else the device
+# is free. To that owner it is still `mine`, with nothing to clean, unless
+# something has started using it in the meantime.
 device_standing() {
     local udid="$1" file
     file="$(claim_file "$udid")"
@@ -453,12 +440,11 @@ acquire() {
             chosen_name="$pool_prefix $(next_free_number "$(printf '%s\n' "$devices" | cut -f3)")"
         fi
 
-        # A device to make, or one changing hands, is a clone of the template.
         # Settling a template can take minutes, so it is never done under the
         # pool lock: the lock is let go, the template settled, and the choice
-        # made again, since the pool may have moved on in the meantime. The
-        # template settled here is then used as it is — asking again whether
-        # it is due a refresh is how an acquire would refresh it forever.
+        # made again, since the pool may have moved on. The template settled
+        # here is then used as it is: asking again whether it is due a refresh
+        # could refresh it forever.
         local needs_clean=false
         if [[ -z "$chosen" || ( "$changed_hands" == true && "$keep_data" == false ) ]]; then
             needs_clean=true
@@ -521,9 +507,8 @@ acquire() {
         fi
         xcrun simctl erase "$chosen" >&2
     fi
-    # `-b` boots it if it is not up and returns once it is usable, which is the
-    # boot AGENTS.md makes part of every test command. Its once-a-second
-    # progress is only worth reading when the boot failed.
+    # `-b` boots it if it is not up and returns once it is usable. Its
+    # once-a-second progress is only worth reading when the boot failed.
     local boot_log
     if ! boot_log="$(xcrun simctl bootstatus "$chosen" -b 2>&1)"; then
         printf '%s\n' "$boot_log" >&2

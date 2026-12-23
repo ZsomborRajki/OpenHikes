@@ -15,10 +15,9 @@ project="$repository_root/OpenHikes.xcodeproj"
 scheme="OpenHikesUI"
 bundle="OpenHikesUITests"
 # Every functional class in the bundle. `ScreenshotUITests` is the one
-# `XCTestCase` deliberately absent — it produces files rather than verdicts, and
-# Scripts/screenshots.sh names it — and
-# Scripts/run-script-tests.sh fails when any other class is missing, because a
-# class left off this list is never run by --all and nothing says so.
+# `XCTestCase` deliberately absent, because the screenshot scripts run it. Any
+# other class missing here is never run by --all, so Scripts/run-script-tests.sh
+# fails for it.
 suites=(
   OpenHikesUITests
   HikeOrderUITests
@@ -50,41 +49,11 @@ suites=(
 # nothing and only cost launches. Naming one explicitly still runs it.
 measurement_tests=(OpenHikesUITests/testLaunchPerformance)
 
-# Tests that lose to a busy machine rather than to a bug, pinned to a run of
-# their own on the one simulator.
-#
-# What put them here is a shape rather than a hunch. In a three-clone `--all`
-# each of these failed on a *timeout* — 30s, 30s and 47.9s against 20.8s, 16.1s
-# and 30.1s for the same tests serially — and every one of them was the first or
-# second test its clone ran, while three simulators were booting, installing and
-# first-launching the app at once. Run on their own they pass; run behind that
-# stampede they wait too long for something and give up.
-#
-# So this list is about *when* a test runs, not about the test being wrong. Two
-# consequences follow, and both matter more than the names below:
-#
-#   - **A test that fails serially does not belong here.** Pinning it would
-#     convert a real failure into a slower real failure, and hide it behind a
-#     mechanism labelled "flaky". Check with
-#     `--suite <class> --test <name>` before adding anything.
-#   - **The list cannot be complete, and chasing completeness is the wrong
-#     instinct.** What flakes is whatever runs while the clones are cold, so a
-#     name taken off the front of the queue is replaced by the next one along.
-#     `--retry` is the general answer and this is the specific one; if a test
-#     keeps failing the parallel pass even with a retry, pin it here.
-#
-# They run after the parallel pass, on the device this script resolved, in one
-# serial `xcodebuild` of their own. Sequential runs against one simulator are
-# fine — it is two *concurrent* ones that install over each other, which is why
-# the fan-out below uses clones.
-#
-# **It is a mitigation and not a guarantee, and one of these has already shown
-# why.** `testBlockedHikersSectionPassesAccessibilityAudit` failed its first
-# attempt inside this very pass and passed on the retry, because the machine is
-# still settling when the clones have only just gone. What actually rescues a
-# run is the retry — a second attempt lands on a warm app and passes in half
-# the time — so read this list as *spend fewer retries*, never as *these are
-# handled*.
+# Tests that time out while the clones are still booting and pass on their own.
+# They run after the parallel pass, on one simulator. A test that fails with
+# `--suite <class> --test <name>` is broken and does not belong here. Whatever
+# runs first on a cold clone can time out, so --retry is the general answer and
+# this list is for a test that keeps failing with it.
 serial_tests=(
   AccessibilityUITests/testBlockedHikersSectionPassesAccessibilityAudit
   RecordingUITests/testDiscardingARecordingLeavesTheSheetChromeWhereItWas
@@ -92,33 +61,15 @@ serial_tests=(
 )
 default_suite="RecordingUITests"
 default_test="testASnappedRecordingIsSavedThenCheckedInEditRoute"
-# Four, not "one per core". xcodebuild spreads whole *classes*, so the floor of
-# a parallel run is the longest single class. When this was three, that floor
-# was RecordingUITests at 274s of a 787s serial `--all`, which three workers
-# already reached. By 2026-09-27 the suite had grown to some 3,300s of tests,
-# and the longest class, AccessibilityUITests, was 474s, well under a quarter
-# of it. So a fourth worker shortens the run. Measured that day on a 16-core
-# M-series machine, same device, same idle machine: the tests finished after
-# 18.5 minutes on three clones and 15.1 on four, each clone carrying 815-870s
-# of tests, and no test ran slower for the extra simulator. Five or more is
-# unmeasured: each one is another simulator booting alongside the rest, which
-# is what the retries and `serial_tests` below exist for. It is what a bare
-# `--all` uses; `--parallel N` overrides it and `--serial` turns it off.
+# xcodebuild spreads whole classes, so a parallel run lasts at least as long as
+# the longest one. Four clones finished in 15 minutes on a 16-core Mac, against
+# 18.5 on three. More is unmeasured.
 default_parallel_workers=4
 
 device="${OPENHIKES_SIMULATOR_NAME:-iPhone 18 Pro}"
-# Where the build lands. Empty means Xcode's shared derived-data
-# directory, which is what one session wants and what every command in this
-# repository has always used.
-#
-# It is an option because that directory is the one thing two runs cannot
-# quietly share. A second `xcodebuild` against the same project and the same
-# derived data waits on the first one's build lock, prints nothing while it
-# waits, and cannot be told apart from a hang: one run here compiled the UI
-# bundle and then produced no test result for the better part of an hour,
-# with no error and no output. `--device` is that answer for the simulator;
-# this is it for the build, and the pair is what makes a second session on
-# this machine possible at all.
+# Where the build lands. Empty means Xcode's shared derived-data directory. A
+# second run into one directory waits on the first one's build lock and prints
+# nothing while it waits, so a second session needs a path of its own.
 derived_data="${OPENHIKES_DERIVED_DATA:-}"
 # The products to test, when they are already built. Empty means the run builds
 # them itself.
@@ -138,12 +89,10 @@ serial=false
 # Whether this run claims the simulator it resolves. See
 # `acquire_device_lock`.
 device_lock=true
-# Where those claims are recorded: outside the repository, because a lock
-# file inside it is lintable material and would reach the working tree, and
-# under a stable per-user path rather than $TMPDIR, because the run it has to
-# be visible to is in another terminal. The variable exists so
-# Scripts/run-script-tests.sh can exercise this without writing into the home
-# directory of whoever runs it.
+# Where those claims are recorded: outside the repository, where a lock file
+# would be linted, and under a stable per-user path rather than $TMPDIR, because
+# the run it has to be visible to is in another terminal. The variable is
+# Scripts/run-script-tests.sh's.
 device_lock_root="${OPENHIKES_UI_TEST_LOCK_DIR:-${HOME:-/tmp}/Library/Caches/OpenHikes/ui-test-locks}"
 # The lock this run holds, so the cleanup trap knows whether to release one.
 held_device_lock=""
@@ -213,11 +162,8 @@ list_tests() {
     fi
     local name
     for name in "${target_suites[@]}"; do
-        # Every file the class is written across, not just the one named after
-        # it: a suite that outgrows the type-body limit is split into
-        # `Suite+Something.swift` extensions, and reading only `$name.swift`
-        # made --list under-report and --test reject the name of a test that
-        # exists.
+        # Every file the class is written across: a suite can be split into
+        # `Suite+Something.swift` extensions.
         cat "$repository_root/$bundle/$name"*.swift \
             | sed -nE "s/^[[:space:]]*func (test[A-Za-z0-9_]+)\(\).*/$name\/\1/p" \
             | sort -u
@@ -237,8 +183,7 @@ suite_for_test() {
     return 1
 }
 
-# Says who has the device, in the terms the collision would otherwise be
-# reported in — which is to say, not at all.
+# Says who has the device, and what to do about it.
 refuse_busy_device() {
     local holder="$1" lock="$2"
     echo "Another UI-test run (pid ${holder:-unknown}) is using $device ($device_udid)." >&2
@@ -254,13 +199,10 @@ refuse_busy_device() {
     fi
 }
 
-# Claims $device_udid for this run, or explains who has it and fails.
-#
-# The second it waits is for a run that is just letting go, or has not written
-# its PID yet, so that a refusal can name it.
-#
-# The guard is a courtesy and the tests are the job: a machine that cannot
-# write the lock at all gets a warning and its run, not an error.
+# Claims $device_udid for this run, or explains who has it and fails. The second
+# it waits is for a run that is just letting go, or has not written its PID yet,
+# so that a refusal can name it. A machine that cannot write the lock at all
+# gets a warning and its run.
 acquire_device_lock() {
     local lock="$device_lock_root/$device_udid.lock"
     if ! mkdir -p "$device_lock_root" 2>/dev/null; then
@@ -385,61 +327,33 @@ if [[ "$serial" == true && -n "$parallel_workers" ]]; then
     exit 2
 fi
 
-# xcodebuild distributes test *classes*, never the methods inside one, so a run
-# already scoped to a single class or a single method has nothing to spread:
-# the extra clones boot, install the app and sit idle, and the run gets slower
-# rather than faster. An explicit --parallel that cannot be honoured is refused
-# rather than quietly downgraded. A run that announced "3 workers" and served
-# one is the same kind of quiet wrong answer as a report assembled from a device
-# the tests never touched, which is what lib/simulator.sh exists to stop, and it
-# would be discovered as "parallel testing did nothing for us".
+# xcodebuild spreads classes, never the methods inside one, so a run scoped to
+# one class or method would boot clones that sit idle. An explicit --parallel
+# there is refused rather than quietly downgraded.
 if [[ -n "$parallel_workers" ]] && { [[ "$run_all" != true ]] || [[ -n "$suite" ]]; }; then
     echo "--parallel needs --all without --suite." >&2
     echo "xcodebuild spreads whole classes, so one class or one test cannot be spread." >&2
     exit 2
 fi
 
-# A bare `--all` is the run worth making fast — about fifty minutes serial
-# against under twenty across four clones — and it is the line every
-# document already tells a contributor to run, so it parallelises without being
-# asked. `--serial` is the way back. Everything narrower stays serial with no
-# comment, because there is genuinely nothing to spread; that is also what
-# keeps CI untouched, since the `accessibility-ui-tests` job always passes
-# `--suite`.
+# A bare `--all` parallelises without being asked, because it is the line every
+# document tells a contributor to run. Everything narrower stays serial, CI's
+# `--suite` runs included.
 if [[ -z "$parallel_workers" && "$serial" != true ]] \
     && [[ "$run_all" == true && -z "$suite" ]]; then
     parallel_workers="$default_parallel_workers"
 fi
 
-# And the same run retries its failures, for the reason it fans out: the
-# clones booting, installing and first-launching at once make the machine slow
-# enough that a test with a tight wait gives up, and the evidence for that is
-# specific rather than general — in one such run the failures were each clone's
-# first or second test, every one of them on a timeout, and every one passing on
-# its own afterwards.
-#
-# `serial_tests` pins the ones seen doing it; this covers the ones that have not
-# been seen yet, and the difference is why both exist. Pinning three names
-# demonstrably promotes whatever was fourth: the run that first passed with the
-# list in place failed `testRetryingASaveThatFailedOnce` instead — a name that
-# had never failed, at the front of a cold clone, on a timeout, passing on its
-# own. A list of names cannot converge on a problem that is about position in a
-# queue, so the list is the specific answer and this is the general one.
-#
-# It costs nothing on a green run: `-retry-tests-on-failure` re-runs failures
-# and only failures. What it costs on a red one is one extra go at a genuinely
-# broken test, which `--no-retry` turns off. Every other run is left alone,
-# `--suite X --all` and `--all --serial` included: it runs on one simulator, so
-# nothing is contending for anything, and a retry there would only make a real
-# failure take twice as long to report. Such a run that wants one passes
-# `--retry` itself, as CI's accessibility steps do.
+# A bare `--all` also retries its failures, because the clones booting at once
+# make the machine slow enough for a tight wait to give up. A run on one
+# simulator does not: a retry there only delays a real failure, so one that
+# wants it passes `--retry`. `--no-retry` turns it off.
 if [[ "$retry_set" != true && "$run_all" == true && -z "$suite" && "$serial" != true ]]; then
     retry=true
 fi
 
-# Both things a run leaves on the machine, released together and early: the
-# trap is installed before either is taken, so there is no window in which this
-# holds a device lock and has nothing to give it back.
+# Both things a run leaves on the machine are released by one trap, installed
+# before either is taken.
 raw_log=""
 release_run_state() {
     if [[ -n "$raw_log" ]]; then
@@ -466,9 +380,8 @@ if [[ ! -d "$project" ]]; then
     exit 1
 fi
 
-# Resolved once, and used for both the destination and the simctl call below.
-# `name=` plus `simctl booted` let the test run and the location it clears
-# belong to different devices whenever more than one simulator is up.
+# Resolved once, for both the destination and the simctl calls below: see
+# Scripts/lib/simulator.sh.
 if ! device_udid="$(resolve_simulator_udid "$device")"; then
     exit 2
 fi
@@ -477,8 +390,7 @@ fi
 # the bundle but not in the list above is never picked up by accident.
 only_testing=()
 skip_testing=()
-# What the serial pass will run, filled in below. Empty for every invocation
-# that is not a parallel `--all`, which is what makes that pass conditional.
+# What the serial pass will run. Empty unless this is a parallel `--all`.
 pinned_testing=()
 if [[ "$run_all" == true ]]; then
     if [[ -n "$suite" ]]; then
@@ -495,12 +407,9 @@ if [[ "$run_all" == true ]]; then
             skip_testing+=(-skip-testing:"$bundle/$entry")
         fi
     done
-    # The pinned ones come out of this pass and go into a serial one after it —
-    # see `serial_tests`. Only when this pass is actually parallel, which is
-    # what `parallel_workers` being set means and is why this reads that rather
-    # than `--serial`: a suite-scoped `--all` is refused parallelism too, and it
-    # is already the quiet run these were pinned for. Splitting it would cost a
-    # second build and launch to buy nothing.
+    # The pinned ones go into a serial pass after this one, only when this one
+    # is parallel: a serial run is already the quiet one they are pinned for,
+    # and splitting it would cost a second build and launch.
     if [[ -n "$parallel_workers" ]]; then
         for entry in "${serial_tests[@]}"; do
             skip_testing+=(-skip-testing:"$bundle/$entry")
@@ -524,9 +433,8 @@ else
     only_testing=(-only-testing:"$bundle/$suite/$test_name")
 fi
 
-# Everything both passes share. The scoping flags and the fan-out are added
-# per pass below, because that is the entirety of what makes them different
-# runs: same project, same scheme, same device.
+# Everything both passes share. The scoping flags and the fan-out are added per
+# pass below.
 destination="platform=iOS Simulator,id=$device_udid"
 if [[ -n "$xctestrun" ]]; then
     # The file carries the settings of the scheme it was built with, which need
@@ -555,16 +463,10 @@ fi
 if [[ "$retry" == true ]]; then
     base_command+=(-retry-tests-on-failure -test-iterations 2)
 fi
-# No sysdiagnose at the end of a run. By default xcodebuild runs `simctl
-# diagnose --timeout=600` at the end of a run, and on Xcode 27 that step hangs
-# until the timeout. Every one of four three-clone `--all` runs on 2026-09-27
-# sat idle for exactly 10.0 minutes after its last test, green runs included,
-# with an empty `diagnose.log` in the bundle, against 0.2 minutes for a run
-# where it completed. That is a third of a run spent on nothing. What a failure
-# needs is still in the result bundle: the test's screen recording, its
-# screenshots and its failure message, which is what diagnosed the Trail
-# Maker reorder flake. CI's `--suite` runs go through here too, and gain the
-# same.
+# No sysdiagnose at the end of a run: on Xcode 27 its `simctl diagnose` hangs
+# until its 600-second timeout, green runs included. What a failure needs is in
+# the result bundle: the screen recording, the screenshots and the failure
+# message.
 base_command+=(-collect-test-diagnostics never)
 
 command=(
@@ -572,21 +474,14 @@ command=(
     "${only_testing[@]}"
     "${skip_testing[@]+"${skip_testing[@]}"}"
 )
-# Clones, not a second xcodebuild against the same device. The distinction is
-# the whole reason this is safe: two `xcodebuild test` runs sharing a simulator
-# install the same bundle identifier over each other, which is the failure
-# *A second session on this machine* in `AGENTS.md` describes. Here xcodebuild
-# owns the fan-out, each worker gets its own cloned device, and the clones are
-# made *from* the device resolved above — so the location cleared below, and
-# any `simctl privacy` grant made before this script runs, are inherited rather
-# than bypassed.
+# Clones, not a second xcodebuild against the same device, which would install
+# over the first (*A second session on this machine* in AGENTS.md). They are
+# made from the device resolved above, so they inherit the location cleared
+# below and any `simctl privacy` grant.
 #
-# The clones live in their own device set, `~/Library/Developer/XCTestDevices`,
-# named `Clone N of <device>`, and `xcodebuild` deletes them when the run ends
-# (verified on Xcode 26.6: three during the run, none after). Two consequences
-# worth knowing: `simctl list devices` never shows them, so they cannot make
-# `resolve_simulator_udid` ambiguous, and a run killed part-way can leave some
-# behind. That set is the only place to look for them:
+# They live in a device set of their own, which `simctl list devices` does not
+# show, and xcodebuild deletes them when the run ends. A run killed part-way can
+# leave some there:
 #
 #   xcrun simctl --set ~/Library/Developer/XCTestDevices list devices
 if [[ -n "$parallel_workers" ]]; then
@@ -601,13 +496,10 @@ if [[ -n "$result_bundle" ]]; then
     command+=(-resultBundlePath "$result_bundle")
 fi
 
-# The pinned pass is a second xcodebuild, and it needs a bundle of its own:
-# xcodebuild refuses to write over an existing one, and without one the pinned
-# tests' screen recordings, screenshots and failure messages land only under
-# derived data's `Logs/Test`, under a generated name. Those are the tests that
-# fail first on a busy machine, and with `-collect-test-diagnostics never` the
-# bundle is the only evidence there is. So it goes beside the one named, as
-# `<name>-serial.xcresult`.
+# xcodebuild refuses to write over an existing bundle, so the pinned pass gets
+# one of its own beside the one named, `<name>-serial.xcresult`. Without it the
+# evidence of the tests that fail first on a busy machine is only under derived
+# data, under a generated name.
 pinned_command=("${base_command[@]}" "${pinned_testing[@]+"${pinned_testing[@]}"}")
 if [[ -n "$xctestrun" ]]; then
     pinned_command+=(-parallel-testing-enabled NO)
@@ -642,8 +534,7 @@ fi
 if [[ "$dry_run" == true ]]; then
     printf '%q ' "${command[@]}"
     printf '\n'
-    # The second invocation too, because it is a second thing that will run and
-    # a mode whose whole job is to say what will run must not leave it out.
+    # The second invocation will run too, so it is printed too.
     if (( ${#pinned_testing[@]} > 0 )); then
         printf '%q ' "${pinned_command[@]}"
         printf '\n'
@@ -651,16 +542,14 @@ if [[ "$dry_run" == true ]]; then
     exit 0
 fi
 
-# Past the dry run deliberately: a mode whose whole job is to print what would
-# happen must not claim a device, and it touches nothing that a concurrent run
-# could disturb.
+# Past the dry run deliberately: a mode that only prints must not claim a
+# device.
 if [[ "$device_lock" == true ]] && ! acquire_device_lock; then
     exit 2
 fi
 
-# xcodebuild refuses to write over an existing bundle, so a stale one has to go
-# first. It happens here, past the dry-run exit above, because a mode that only
-# prints its invocation must leave the path the caller named exactly as it was.
+# xcodebuild refuses to write over an existing bundle. Past the dry run too,
+# which must leave the path the caller named as it was.
 if [[ -n "$result_bundle" ]]; then
     rm -rf "$result_bundle"
 fi
@@ -674,17 +563,12 @@ xcrun simctl location "$device_udid" clear >/dev/null 2>&1 || true
 
 # An app the run before left up is ended here, before xcodebuild installs over
 # it. Left to the first test, its launch has to end an app the install has
-# already replaced, and on CI run 49775269441 that terminate hung for a minute
-# and failed the test.
+# already replaced, and that can hang for a minute and fail the test.
 xcrun simctl terminate "$device_udid" tappium.com.OpenHikes >/dev/null 2>&1 || true
 
-# The raw stream is kept because the formatter is allowed to drop lines:
-# --test testLaunchPerformance reports through `measured [Time, s]`, which
-# xcbeautify does not emit. See Scripts/lib/xcodebuild-output.sh.
-#
-# Created once and reused by both passes: what it is for is the output of the
-# invocation that just ran, and the second pass has already had the first one's
-# read out of it.
+# The raw stream is kept because the formatter drops lines: see
+# Scripts/lib/xcodebuild-output.sh. One file serves both passes, since the first
+# one's output has been read out of it by the time the second begins.
 if [[ "$verbose" != true || -n "$xctestrun" ]]; then
     raw_log="$(mktemp -t openhikes-ui-tests)"
 fi
@@ -697,18 +581,9 @@ fi
 #   Test Case '-[OpenHikesUITests.RecordingUITests testSomething]' passed (12.0 seconds).
 #   Test case 'RecordingUITests.testSomething()' passed on 'Clone 1 of X' (12.0 seconds).
 #
-# The first is what a serial run prints; the second is what a parallel one
-# does, in different case, with no bundle, no brackets and the method
-# carrying its own parentheses. Both are reduced to
+# The first is what a serial run prints and the second what a parallel one does,
+# and neither prints the other. Both are reduced to
 # `RecordingUITests/testSomething passed`.
-#
-# Measured rather than assumed, and the measurement is the reason this
-# reads both: one serial run of this bundle printed six of the first form
-# and none of the second, and a parallel one fifteen of the second and none
-# of the first. A summary that knew only the serial spelling would be
-# silent in exactly the run it exists for — which is also why the fallback
-# output filter in lib/xcodebuild-output.sh shows no test lines at all in a
-# parallel run: its pattern is the capitalised one.
 test_verdicts() {
     sed -nE \
         -e "s/.*Test Case '-\\[[A-Za-z0-9_]+\\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\\]' (passed|failed).*/\\1\\/\\2 \\3/p" \
@@ -717,19 +592,10 @@ test_verdicts() {
 }
 
 # The tests a pass ended up failing, and the ones that only passed on a second
-# attempt, named together underneath it.
-#
-# A run's verdict arrives as an exit code and one trailing sentence. What the
-# formatter prints on the way there is a tick per test and a single mark for a
-# failure, so a hundred green lines can carry one red one nobody sees — which
-# is exactly how two red tests sat on `main` for days, each found by somebody
-# reading a result bundle rather than the run. A parallel run makes it worse
-# rather than better: four clones write into one terminal, interleaved.
-#
-# The retried ones are printed on a green run too, and over time that is the
-# more useful half. `-retry-tests-on-failure` makes a test that failed once and
-# passed once indistinguishable from one that always passes, which is how a
-# suite fills up with tests that only work on the second go.
+# attempt, named together underneath it: a single mark among a hundred green
+# lines, four clones' interleaved, is one nobody sees. The retried ones are
+# printed on a green run too, because `-retry-tests-on-failure` makes a test
+# that failed once indistinguishable from one that always passes.
 print_test_outcomes() {
     local raw_log="$1"
 
@@ -783,11 +649,9 @@ print_unrun_selections() {
     done
 }
 
-# One xcodebuild, formatted or raw.
-#
-# Sets `status` and `raw_log_status` rather than returning them, because they
-# are two different facts — whether the tests passed, and whether the log they
-# passed in survived — and a caller has to be able to tell them apart.
+# One xcodebuild, formatted or raw. Sets `status` and `raw_log_status` rather
+# than returning them, because whether the tests passed and whether their log
+# survived are two facts a caller has to tell apart.
 run_xcodebuild() {
     local -a invocation=("$@")
     status=0
@@ -825,11 +689,9 @@ if [[ -n "$xctestrun" ]]; then
     unrun="$(print_unrun_selections "$raw_log" "${only_testing[@]}")"
 fi
 
-# The pinned tests, on this one simulator, after the clones have gone — see
-# `serial_tests`. Run even when the pass above failed, and its failure kept:
-# these are a handful of launches against a machine that is now quiet, and
-# skipping them would mean a run that reported one real failure and silently
-# never asked about three more tests.
+# The pinned tests, on this one simulator, after the clones have gone. Run even
+# when the pass above failed, and its failure kept: skipping them would never
+# say that they were not asked about.
 if (( ${#pinned_testing[@]} > 0 )); then
     parallel_status="$status"
     parallel_raw_log_status="$raw_log_status"
@@ -856,10 +718,9 @@ if (( status != 0 )); then
 fi
 
 # Reached only when xcodebuild itself passed, so nothing here can hide its
-# status. A run whose raw log never landed still printed whatever xcbeautify
-# could parse, and everything it could not — a crash with no diagnostic, a
-# sanitizer report, the launch measurement — is simply gone; "UI tests passed"
-# would be a claim about output nobody can go back and read.
+# status. What xcbeautify cannot parse (a crash with no diagnostic, a sanitizer
+# report, the launch measurement) is only in the raw log, so a run that lost it
+# has not passed.
 if (( raw_log_status != 0 )); then
     echo "The raw xcodebuild log could not be written, so this run kept no full output." >&2
     echo "Re-run with --verbose to see it." >&2

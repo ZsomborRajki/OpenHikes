@@ -3,41 +3,22 @@
 //  offline-countries
 //
 //  An area's places: the squares of the places archive (`SquareArchive.places`,
-//  one degree square of `PlaceSquareGrid` a tile) that lie within a margin of
-//  the area's outline, copied out of the archive the tile server lists, so a
-//  place search there (*Search this area*, *Places Around Trail*, *Add Place*,
-//  *Places Nearby*) is answered on the device with no signal, and Overpass is
-//  never asked.
+//  one degree square of `PlaceSquareGrid` a tile) within a margin of the area's
+//  outline, so a place search there is answered on the device with no signal,
+//  and Overpass is never asked. SquareSet.swift says how they are copied, and
+//  that a square with no places is written as an empty `PlaceSquareFile`.
 //
-//  **Copied, never rebuilt from an extract of the area.** A square of the
-//  planet's build holds every place whose box reaches into it, whole,
-//  wherever the rest of it lies; one built from an extract would leave out a
-//  campsite whose fence runs over the border, and nothing on screen would say
-//  so. So each square here is the square the server sends.
+//  **The margin is a search's reach past the map.** The download draws the map
+//  a few kilometres past the outline, and a search reaches up to ten kilometres
+//  from the map's middle (`TrailPointQuery.maximumRadiusMeters`), so a search
+//  from anywhere on the downloaded map reads only squares of the file.
 //
-//  **Every square the file covers is a tile of it.** The planet's archive has
-//  no tile for a square with no places, and the server answers it with a 204,
-//  which the app reads as *nothing here* because the archive is the whole
-//  world. A file of part of the world cannot say that by leaving a tile out,
-//  so each square it covers that the archive has no tile for is written as an
-//  empty `PlaceSquareFile`, the same few bytes for every one of them. A square
-//  the file has no tile for is one it says nothing about, and the app asks the
-//  server for it as it did before there were downloads.
-//
-//  **The margin is a search's reach past the map.** A search is about the map
-//  on screen, which the download draws a few kilometres past the outline, and
-//  reaches up to ten kilometres from its middle
-//  (`TrailPointQuery.maximumRadiusMeters`), so a search from anywhere on the
-//  downloaded map reads only squares of the file.
-//
-//  **Covered on a finer grid, then as squares.** A square is a degree, and
-//  the cover (`SquareCover`) grows a margin by whole squares of the grid it
-//  walks, so walked on the places' own grid any margin at all would take in
-//  every square round the area, a degree wide: Liechtenstein's one square and
-//  the eight round it, rather than the two its margin reaches. So the outline
-//  is walked on a grid of a thirty-second of a degree, as the trail graph's
-//  is (Routing.swift), and each run of it is then every square it lies in,
-//  which reaches past the margin by less than one of those.
+//  **Covered on a finer grid, then as squares.** The cover (`SquareCover`)
+//  grows a margin by whole squares of the grid it walks, so on the places' own
+//  grid any margin at all would take in every square round the area, a degree
+//  wide. So the outline is walked on a grid of a thirty-second of a degree, as
+//  the trail graph's is (Routing.swift), and each run of it is then every
+//  square it lies in.
 //
 
 import Foundation

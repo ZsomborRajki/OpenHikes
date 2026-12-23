@@ -4,30 +4,14 @@
 //
 //  An area's day hikes: the squares of the Community tab's trails archive
 //  (`SquareArchive.trails`, one quarter-degree square of `TrailCellGrid` a
-//  tile) that lie within a margin of the area's outline, copied out of the
-//  archive the tile server lists, so a search there is answered on the device
-//  with no signal.
+//  tile) within a margin of the area's outline, so a search there is answered
+//  on the device with no signal. SquareSet.swift says how they are copied, and
+//  that a square with no routes is written as an empty `TrailCellFile`.
 //
-//  **Copied, never rebuilt from an extract of the area.** A square of the
-//  planet's build holds every route filed under it, whole, wherever the route
-//  runs; one built from an extract would leave out a route that runs out of
-//  the area, and nothing on screen would say so. So each square here is the
-//  square the server sends.
-//
-//  **Every square the file covers is a tile of it.** The planet's archive has
-//  no tile for a square with no routes, and the server answers it with a 204,
-//  which the app reads as *nothing here* because the archive is the whole
-//  world. A file of part of the world cannot say that by leaving a tile out,
-//  so each square it covers that the archive has no tile for is written as an
-//  empty `TrailCellFile`, the same few bytes for every one of them. A square
-//  the file has no tile for is one it says nothing about, and the app asks
-//  the server for it as it did before there were downloads.
-//
-//  **A wide margin**, much wider than the map's, because the squares are
-//  small beside a map and a search near a border reaches over it: a search
+//  **A wide margin**, much wider than the map's, because the squares are small
+//  beside a map and a search near a border reaches over it: it covers a search
 //  of the map up to the margin, less the ten kilometres a search reads round
-//  the map it is about (`TrailCellGrid.reachMeters`), from the outline is
-//  answered from the file alone.
+//  the map it is about (`TrailCellGrid.reachMeters`), from the outline.
 //
 
 import Foundation

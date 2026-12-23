@@ -1,43 +1,29 @@
 #!/usr/bin/env bash
 #
-# Runs UI tests under Instruments and reports which of the app's SwiftUI
-# bodies each step of each test made it evaluate, and why.
+# Runs UI tests under Instruments and reports which of the app's SwiftUI bodies
+# each step of each test made it evaluate, and why.
 #
-# The render-isolation rules in AGENTS.md were each
-# measured once, by a harness that needed a signpost compiled into every body
-# it counted. That harness is gone, and a rule nobody can re-measure is a rule
-# that drifts. This measures the same thing without touching the app: SwiftUI
-# fires a tracepoint around every body it evaluates, naming the view type, and
-# a signpost for every `@State`, `@Environment`, `@Binding` and other dynamic
-# property that changes, with its new value. The instrument that records both
-# is our own, Scripts/lib/render-trace.instrpkg, because Instruments' went
-# with Xcode 27.3, and its current *SwiftUI* instrument is no stand-in: asked
-# to record a simulator there, it records the Mac's own apps and nothing of
-# the simulator's. Xcode 27.0's said "Trace file had no SwiftUI data".
+# SwiftUI fires a tracepoint around every body it evaluates, naming the view
+# type, and a signpost for every `@State`, `@Environment`, `@Binding` and other
+# dynamic property that changes, with its new value, so nothing in the app is
+# touched. The instrument that records both is our own,
+# Scripts/lib/render-trace.instrpkg: asked to record a simulator, the *SwiftUI*
+# instrument of Xcode 27.3 records the Mac's own apps instead.
 #
-# The recording spans every process, because XCUITest launches the app — once
-# per test, and a second time for the run's first test — and an attached
-# recording would only ever see one of them. It spans more than that: SwiftUI's
-# tracepoints are collected from every simulator on the machine, so the report
-# keeps only the app processes this simulator ran, which are watched for while
-# it records — see `watch_app_processes`. The app's own views are told apart
-# from SwiftUI's by their module. Every body is then attributed to the UI-test
-# step that was under way when it ran, using the wall-clock start of each
-# activity in the result bundle; Scripts/lib/render-trace-report.swift does
-# that and writes the report.
-#
-# How busy the machine's CPU was is written down beside them, once a second:
-# a busy machine moves the counts as well as the times, and the report says
-# how busy it was during each test, so a change in a test that ran on a busy
-# machine is not read as the code's. See `watch_machine_cpu`.
+# The recording spans every process, because XCUITest launches the app once per
+# test and an attached recording would only see one launch. So it holds every
+# simulator on the machine, and the report keeps only the app processes this one
+# ran (`watch_app_processes`). Scripts/lib/render-trace-report.swift gives each
+# body to the UI-test step under way when it ran, and says how busy the
+# machine's CPU was during each test, because a busy machine moves the counts as
+# well as the times.
 #
 # A count is not a verdict. A step that pushes a screen evaluates every view on
 # it, and should; a step that taps a toggle and re-evaluates the map screen's
-# root has found something. The report says which properties changed to make
-# each body run, and calls the rest *unexplained* — an `@Observable` it read,
-# or a new value from its parent — which is where `Self._logChanges()` goes
-# next. Compare a branch against main with --baseline rather than reading a
-# number in isolation.
+# root has found something. A body the report calls *unexplained* had no
+# property change before it, and is where `Self._logChanges()` goes next.
+# Compare a branch against main with --baseline rather than reading a number in
+# isolation.
 #
 # Exit status:
 #   0  the tests passed and the report was written
@@ -176,12 +162,10 @@ analyse() {
         arguments+=(--cpu "$directory/cpu.txt")
     fi
     arguments+=("${module_filter[@]+"${module_filter[@]}"}")
-    # Compiled with optimisation rather than run as a script, because the
-    # interpreter runs the code that handles each of a recording's millions
-    # of rows unoptimised: a 229-test recording took 946 s as a script and
-    # 669 s compiled, with the same report. Built afresh each time, since the
-    # seconds that takes are nothing beside the minutes it saves, and a binary
-    # kept between runs could be of an older copy of the source.
+    # Compiled with optimisation, because the interpreter runs the code that
+    # handles each of a recording's millions of rows unoptimised: a 229-test
+    # recording took 946 s as a script and 669 s compiled. Built afresh each
+    # time, so it is never of an older copy of the source.
     local build status=0
     build="$(mktemp -d)"
     if ! swiftc -O "$repository_root/Scripts/lib/render-trace-report.swift" \
@@ -197,14 +181,10 @@ analyse() {
         return "$status"
     fi
     echo "Report: $directory/report.md"
-    # The table every test shares, so a run says something without opening
-    # the file: its heading, then its first 23 lines, which are the column
-    # names, the rule under them and the 21 views that ran most.
-    #
-    # Cut short by `awk` itself, never by a `head` after it: a full run's table
-    # is hundreds of rows, more than a pipe holds, so `head` left with `awk`
-    # still writing, and under `pipefail` the run that had passed every test
-    # and written its report exited 141 (2 where SIGPIPE is ignored).
+    # The table every test shares, so a run says something without opening the
+    # file: its heading, the column names, the rule and the 21 views that ran
+    # most. Cut short by `awk` itself, never by a `head` after it, which would
+    # leave `awk` writing into a closed pipe and fail the run under `pipefail`.
     awk '/^## Every test, by view/ { print; table = 1; next }
          table && /^\|/ { if (++rows > 23) exit; print; next }
          table && rows > 0 { exit }' "$directory/report.md"
@@ -250,15 +230,12 @@ if [[ -e "$output/render.trace" || -e "$output/run.xcresult" ]]; then
     exit 2
 fi
 
-# One recording a machine: the kernel trace facility these instruments read is
-# a single lock, and a second `xctrace record` started while another holds it
-# fails with "could not lock kperf" — after posting the notice this script
-# waits for, so without this the tests would run for nothing and the report
-# would say no body ran. Another session's recording is the usual holder.
+# One recording a machine: a second `xctrace record` fails with "could not lock
+# kperf", but only after posting the notice this script waits for, so the tests
+# would run for nothing.
 #
-# Anchored to the executable, because `-f` matches the whole command line: a
-# shell whose command merely mentions the words — a `pgrep` for them, a loop
-# that waits on a sweep — would otherwise read as a recording and refuse.
+# Anchored to the executable, because `-f` matches the whole command line, and a
+# shell whose command merely mentions the words is no recording.
 if holder="$(pgrep -f '(^|/)xctrace record' | head -n 1)" && [[ -n "$holder" ]]; then
     echo "Another Instruments recording is running (pid $holder)." >&2
     echo "Only one can hold the kernel's trace facility at a time; wait for it to finish." >&2
@@ -271,16 +248,14 @@ mkdir -p "$output"
 # only by writing an empty trace.
 xcrun simctl bootstatus "$device_udid" -b >/dev/null
 
-# SwiftUI's signposts wait in the simulator's log until the recording stops,
-# and the log keeps a subsystem's in memory alone unless it is told otherwise.
-# Memory holds a minute or two of a UI run: a class of 17 tests came back with
-# causes for its last three and none for the rest.
+# SwiftUI's signposts wait in the simulator's log until the recording stops, and
+# unless it is told otherwise the log keeps them in memory alone, which holds a
+# minute or two of a UI run.
 #
-# The setting is the simulator's own and goes back once Instruments has read
-# the log, as the file the simulator keeps a subsystem's settings in: turning
-# one on rewrites the level beside it, and `--reset` drops everything the
-# subsystem was told, so neither can undo it. The log goes by the file once it
-# is back, for a process already running as for one started later.
+# The setting is the simulator's own and goes back once Instruments has read the
+# log, as the file the simulator keeps a subsystem's settings in: turning one on
+# rewrites the level beside it, and `--reset` drops everything the subsystem was
+# told, so neither can undo it.
 signpost_log=(xcrun simctl spawn "$device_udid" log config --subsystem com.apple.SwiftUI)
 signpost_settings="Library/Preferences/Logging/Subsystems/com.apple.SwiftUI.plist"
 signpost_settings_before="$output/signpost-log-before.plist"
@@ -332,15 +307,10 @@ stop_recording() {
 }
 trap stop_recording EXIT
 
-# The process ids of this simulator's apps, for as long as the recording
-# lasts. Instruments records SwiftUI's tracepoints from every simulator on the
-# machine at once, so a second simulator running the app — another session's
-# UI tests — would otherwise add its bodies to this report under the same
-# names; the report keeps only the processes listed here. A simulator's apps
-# are host processes started from under its own device directory, so the path
-# says which simulator a process belongs to. Twice a second is enough: the
-# shortest-lived app a test starts, the throwaway launch that absorbs the
-# install, lives for seconds.
+# The process ids of this simulator's apps, for as long as the recording lasts.
+# A simulator's apps are host processes started from under its own device
+# directory, so the path says which simulator a process belongs to. Twice a
+# second is enough: the shortest-lived app a test starts lives for seconds.
 watch_app_processes() {
     # Through the environment rather than as an argument: `awk` is itself in
     # the process list it reads, and an argument holding the path would match
@@ -355,13 +325,10 @@ watch_app_processes() {
 }
 
 # How busy the machine's CPU is, for as long as the recording lasts, into
-# cpu.txt: the core count, then once a second the share of the machine that
-# was not idle, with the second it ended. Leaving out another simulator's
-# bodies leaves its work on the cores, and a build or a unit run beside the
-# recording draws no body at all and still takes them; either moves this
-# run's counts — see `MachineLoad` in Scripts/lib/render-trace-report.swift.
-# `iostat` rather than the load average, which on macOS counts threads
-# waiting on the disk and read 28 while the cores were nine-tenths idle.
+# cpu.txt: the core count, then once a second the share of the machine that was
+# not idle, with the second it ended. `MachineLoad` in
+# Scripts/lib/render-trace-report.swift says why, and why it is not the load
+# average.
 watch_machine_cpu() {
     printf 'cores %s\n' "$(sysctl -n hw.logicalcpu)" > "$output/cpu.txt"
     # A second's "us sy id" a line, under two lines of headings. The first
@@ -445,16 +412,14 @@ watcher_pid=$!
 watch_machine_cpu &
 cpu_watcher_pid=$!
 
-# Serial whatever the selection, because the recording is of this one device:
-# a parallel run's clones are simulators Instruments is not watching.
+# Serial whatever the selection, because a parallel run's clones are simulators
+# the report leaves out.
 #
 # And retried, because under the recording a class's first launch after its
-# fresh install occasionally fails before the app has a process at all —
-# "Simulator device failed to launch … did not return a process handle nor
-# launch error" — which four of 34 class runs did on 2026-10-08, every one the
-# class's first test, and every one of those tests passing when run again. A
-# retry re-runs failures only; the report names an earlier attempt apart, so
-# it and a baseline read the attempt that counted.
+# fresh install sometimes fails before the app has a process at all ("Simulator
+# device failed to launch … did not return a process handle nor launch error").
+# The report names an earlier attempt apart, so it and a baseline read the
+# attempt that counted.
 ui_tests=(
     "$repository_root/Scripts/run-ui-tests.sh"
     --device "$device_udid"

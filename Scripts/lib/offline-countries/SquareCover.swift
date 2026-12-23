@@ -87,12 +87,10 @@ struct SquareCover {
                 if west <= east { runs[row, default: []].append(west...east) }
             }
         }
-        // Every square an edge passes through, its ends' included, so a
-        // sliver no square's middle falls in is still there: a long edge
-        // across a square whose middle lies outside, with neither end in it,
-        // took in no square between its ends, and a margin grown from those
-        // ends did not reach the middle of it (Svalbard's east coast in
-        // Norway's heights, at 80.1° N, 32.1° E).
+        // Every square an edge passes through, its ends' included, or a sliver
+        // no square's middle falls in is left out: a long edge can cross a
+        // square whose middle lies outside the outline, with neither end in it
+        // (Svalbard's east coast, at 80.1° N, 32.1° E).
         for ring in rings where !ring.isEmpty {
             for (index, end) in ring.enumerated() {
                 let start = ring[index == 0 ? ring.count - 1 : index - 1]

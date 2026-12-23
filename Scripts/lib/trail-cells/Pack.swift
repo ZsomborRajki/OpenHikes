@@ -6,35 +6,21 @@
 //  build wrote them, packed into one PMTiles archive for the tile server's
 //  bucket: a square a tile, where `SquareArchive.swift` says it goes.
 //
-//  Packed from a build's directory rather than built straight into an
-//  archive, so that the build stays the one thing that files squares, and
-//  what the app reads out of the archive is each square's file byte for
-//  byte, the same file `upload` would put in the public database for the
-//  installed builds that still read it there.
+//  Packed from a build's directory rather than built straight into an archive,
+//  so what the app reads is each square's file byte for byte, the same file
+//  `upload` puts in the public database.
 //
-//  ## Only the whole world
+//  **Only the whole world.** The app reads a square the archive does not hold
+//  as ground with nothing on it, so a build of a region would answer *nothing
+//  here* for the rest of the world. A build not marked complete is refused.
 //
-//  The app reads a square the archive does not hold as ground with nothing
-//  on it: *no trails here*, no line to draw, no place to offer. A build of a
-//  region leaves out everything that runs out of its extract, and holds no
-//  square at all beyond it, so packed it would answer *nothing here* for the
-//  rest of the world. A build that is not marked complete is refused, and
-//  only a build of the planet with `--world` is marked.
+//  **Not the trail graph.** Its squares are trails alone, and the app reads the
+//  graph out of the archive `build-routing` writes, so its build is refused.
 //
-//  ## Not the trail graph
-//
-//  The trail graph's squares are trails alone, four zooms above a region.
-//  The app reads the trail graph out of the trail maker's archive instead,
-//  every trail and the roads that join them a region a tile, which
-//  `build-routing` builds, and nothing reads a trail graph square from the
-//  tile server. Its build is refused.
-//
-//  ## Staged, then read back
-//
-//  The archive is written beside the output, and every tile is then read back
-//  by the archive's own directories, as the tile server reads one, and held to
-//  its square's file. Only an archive that reads back whole replaces what the
-//  output held: see `ArchiveOutput`.
+//  **Staged, then read back.** The archive is written beside the output, and
+//  every tile is then read back by the archive's own directories, as the tile
+//  server reads one, and held to its square's file. Only an archive that reads
+//  back whole replaces what the output held: see `ArchiveOutput`.
 //
 
 import Foundation

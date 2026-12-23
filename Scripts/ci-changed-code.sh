@@ -20,10 +20,8 @@
 # which file started what. With `GITHUB_STEP_SUMMARY` set, the jobs that are
 # skipped are on the job summary.
 #
-# This is a file rather than a heredoc inside the workflow for the reason
-# `Scripts/check-coverage-floor.sh` gives. `Scripts/run-script-tests.sh` holds
-# it to its answers, and to starting each job for every script the workflow has
-# that job run and whatever those call.
+# Scripts/run-script-tests.sh holds it to its answers, and to starting each job
+# for every script the workflow has that job run and whatever those call.
 #
 # Exit status:
 #   0  an answer was printed

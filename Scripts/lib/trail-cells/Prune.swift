@@ -5,31 +5,23 @@
 //  Taking a set of squares out of the public database once no installed
 //  build reads it there.
 //
-//  The app reads every set from the tile server (`SquareArchive.swift`).
-//  The records stay in the public database for the builds from before that,
-//  1.5 to 1.7, which ask for them by name, and go once those builds are
-//  gone: `prune` deletes one set's squares and its manifest. A production
-//  record type cannot be deleted, so the two types stay there, empty.
+//  The app reads every set from the tile server (`SquareArchive.swift`), and
+//  the records are for the builds that ask for them by name, 1.5 to 1.7. A
+//  production record type cannot be deleted, so the two types stay there,
+//  empty.
 //
-//  ## In this order, and again from where it stopped
+//  In this order, so that a prune that stops part of the way can be run again:
 //
-//  1. The manifest is made to say the squares are not the whole world. A
-//     build that reads it then asks Overpass, as it did before there were
-//     squares, rather than reading a square deleted under it as ground with
-//     nothing on it and keeping that for thirty days. Its hiking-routes
-//     layer draws nothing from then on, which is what it would draw from no
-//     squares at all.
-//  2. Every square the manifest lists is deleted. The manifest is the only
-//     list of them: the record type has no index, so nothing else can find
-//     one (see `CommunitySchema`).
-//  3. The manifest is deleted last, so a prune that stops part of the way
-//     still has the list to carry on from. Run again, it finds the manifest
-//     already saying the squares are not the whole world, deletes those
-//     still there, and then the manifest.
+//  1. The manifest is made to say the squares are not the whole world. A build
+//     that reads it then asks Overpass, rather than reading a deleted square as
+//     ground with nothing on it and keeping that for thirty days. Its
+//     hiking-routes layer draws nothing from then on.
+//  2. Every square the manifest lists is deleted. The manifest is the only list
+//     of them: the record type has no index (see `CommunitySchema`).
+//  3. The manifest is deleted last, so there is still a list to carry on from.
 //
-//  A name the manifest lists that is not one of its own set's squares is
-//  left alone, as `upload` leaves one. A set with no manifest has nothing
-//  this tool can find, and nothing is changed.
+//  A name the manifest lists that is not one of its own set's squares is left
+//  alone, as `upload` leaves one. A set with no manifest changes nothing.
 //
 
 import Foundation

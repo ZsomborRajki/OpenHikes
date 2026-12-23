@@ -3,30 +3,16 @@
 # Runs the same SwiftLint the CI `quality` job runs, at the same pinned
 # version and with the same flags.
 #
-# It exists because that job is the one that keeps breaking `main`. The Xcode
-# build does lint — SwiftLintBuildToolPlugin is attached to OpenHikes,
-# OpenWidgetExtension, OpenHikesWatch, OpenHikesTests and OpenWidgetTests — but
-# it runs `swiftlint lint --quiet --force-exclude` with no `--strict`, so it
-# only stops a build on a violation the configuration marks `error`. Every
-# warning-severity rule is invisible there and would otherwise show up for the
-# first time in CI, ten minutes after the push. The version is the
-# SwiftLintPlugins pin in the project's Package.resolved, which is the
-# SwiftLint that plugin runs. This script reads it, and
-# `.github/workflows/ci.yml` asks this script for it (`--pinned-version`), so
-# the three cannot drift, and the bump Dependabot opens for the plugin moves
-# all of them.
+# The Xcode build lints too, through SwiftLintBuildToolPlugin, but without
+# `--strict`, so it only stops on a violation the configuration marks `error`,
+# and a warning would show up for the first time in CI. The version is the
+# SwiftLintPlugins pin in the project's Package.resolved, which is the SwiftLint
+# that plugin runs. `.github/workflows/ci.yml` asks this script for it
+# (`--pinned-version`), so the three cannot drift.
 #
-# Exit status:
-#   0   clean
-#   2   SwiftLint ran and found violations
-#   1   SwiftLint could not run, or did not run against this configuration
-#   64  the command line was wrong (EX_USAGE); nothing was linted
-#
-# A usage error has a status of its own rather than the 2 most of these
-# scripts give it, because here 2 means a dirty tree: a typo read as
-# violations sends the author to fix code that nothing checked.
-#
-# `Scripts/lint.sh --help` prints the options.
+# `Scripts/lint.sh --help` prints the options and the exit statuses. A usage
+# error has a status of its own, 64, rather than the 2 most of these scripts
+# give it, because here 2 means a dirty tree.
 #
 set -euo pipefail
 
@@ -60,11 +46,8 @@ EOF
 fix=false
 show_help=false
 print_pinned=false
-# Every argument, not just the first. Reading one and ignoring the rest let a
-# typo ride along with a valid option: `--fix --not-a-real-option` linted
-# without fixing and still exited 0, which reads exactly like a clean --fix run
-# that corrected nothing, and `--help --not-a-real-option` printed the help that
-# promises unknown options are rejected while doing the opposite.
+# Every argument, not just the first, or a typo rides along with a valid option
+# and the run still exits 0.
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --fix)
@@ -87,8 +70,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# After the loop, not inside it: --help is only honoured once the whole command
-# line has been checked, so a bad token anywhere still fails the run.
+# Only honoured once the whole command line has been checked.
 if [[ "$show_help" == true ]]; then
     usage
     exit 0
@@ -131,34 +113,26 @@ if ! command -v swiftlint >/dev/null 2>&1; then
 fi
 
 installed="$(swiftlint version)"
-# The verdict below names the version that produced it, never the pin: the
-# warning this branch prints is that rules differ between versions, and a
-# result credited to the version that did not run contradicts it. When they
-# differ the pin is worth naming in the same line, so a local pass cannot be
-# read as the CI-authoritative one.
+# The verdict names the version that produced it, never the pin alone, so a
+# local pass at another version cannot be read as CI's.
 verdict_scope="$installed, --strict"
 if [[ "$installed" != "$pinned" ]]; then
-    # A warning, not an error: a developer on a slightly different build should
-    # still be able to lint. CI installs the pin exactly, so it is the version
-    # that decides whether the push is green.
+    # A warning, not an error: CI installs the pin exactly and decides.
     echo "warning: swiftlint $installed installed, but CI runs $pinned." >&2
     echo "         Rules differ between versions; CI is the authority." >&2
     verdict_scope="$installed, --strict; CI pins $pinned"
 fi
 
-# `--force-exclude` makes `excluded:` authoritative. It is inert while no paths
-# are passed, and is what would keep an in-repo git worktree out of the lint if
-# one ever were: `included:` is ignored the moment a path appears on the command
-# line, and `excluded:` is ignored too unless this flag is set.
+# `--force-exclude` makes `excluded:` authoritative even when a path is passed.
+# It is inert while none is.
 if [[ "$fix" == true ]]; then
     swiftlint lint --fix --quiet --force-exclude
     echo "Applied every violation SwiftLint can correct. Re-linting:"
 fi
 
-# Run the lint outside `set -e` so its three outcomes can be told apart.
-# SwiftLint exits 2 when it found violations and 1 for everything else — an
-# unreadable path, no lintable files, a crash — and reporting the second as if
-# it were the first is how a broken lint gets mistaken for a dirty tree.
+# Outside `set -e` so its three outcomes can be told apart: SwiftLint exits 2
+# when it found violations and 1 for everything else, which is a broken lint and
+# not a dirty tree.
 set +e
 output="$(swiftlint lint --strict --quiet --force-exclude 2>&1)"
 status=$?
@@ -169,10 +143,8 @@ if [[ -n "$output" ]]; then
 fi
 
 # A .swiftlint.yml that does not parse is a warning here, not an error:
-# SwiftLint says so and then lints with its own default configuration. That
-# default has no `included:` list, so it walks the whole repository — every
-# in-repo git worktree with it — and it applies rules this project does not use.
-# Its verdict is not this project's verdict, in either direction.
+# SwiftLint lints with its own default configuration, which walks the whole
+# repository and applies rules this project does not use.
 if grep -qE 'Falling back to default configuration|is not a valid rule identifier|Invalid configuration' <<<"$output"; then
     echo "error: SwiftLint did not use .swiftlint.yml as written (see above)." >&2
     echo "       It lints with its default configuration when this file is bad, so" >&2

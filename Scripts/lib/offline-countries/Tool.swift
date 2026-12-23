@@ -366,10 +366,9 @@ extension Tool {
     ///
     /// **Along the outline the area's map was cut along**, read again out of
     /// the pinned Natural Earth files (`--countries`, `--outlines`,
-    /// `--regions`), never the one the list carries. That one is simplified
-    /// for the map to draw, and leaves out a ring too small to draw: Nihoa,
-    /// which Hawaii's map takes in, and whose heights a cut along the list's
-    /// outline left out.
+    /// `--regions`), never the one the list carries: that is simplified for the
+    /// map to draw, and leaves out a ring too small to draw, such as Hawaii's
+    /// Nihoa.
     static func addToListed(
         _ options: Options,
         role: OfflineCountryManifest.Role,
@@ -458,14 +457,11 @@ extension Tool {
     /// `country`, with every file the server lists for the same build in a
     /// role `country` has none of.
     ///
-    /// A directory cut before a role was added to its build (`trails`)
-    /// still uploads cleanly, because every file it holds is the bucket's
-    /// byte for byte. Taken as it is, it would take the added file off the
-    /// list while the file stayed in the bucket, and every download and
-    /// every map waiting for it would go without. So a role leaves an
-    /// area's list only with a new build. A role both lists hold is the same
-    /// file in each, because the upload refuses a name already taken by
-    /// other bytes.
+    /// A directory cut before a role was added to its build still uploads
+    /// cleanly, and its list would take the added file off the server's while
+    /// the file stayed in the bucket. So a role leaves an area's list only with
+    /// a new build. A role both lists hold is the same file in each, because
+    /// the upload refuses a name already taken by other bytes.
     static func keepingListedRoles(
         of listed: [OfflineCountryManifest.Country],
         in country: OfflineCountryManifest.Country

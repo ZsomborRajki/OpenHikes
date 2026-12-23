@@ -8,33 +8,22 @@
 //
 //      swift Scripts/lib/fit-screenshot.swift <width>x<height>... -- <frame.png>...
 //
-//  **The pixel XCTest leaves off.** The iPhone Duo's inner display is
-//  2007 × 2853 pixels, and App Store Connect takes exactly that — or exactly
-//  2853 × 2007 — for it. XCTest captures it at 2006 × 2852: a screen of
-//  669 × 951 points at three pixels a point reaches `XCUIScreenshot` as
-//  668.67 × 950.67, and the image comes out a pixel short each way.
-//  `app.screenshot()` is no different. App Store Connect refuses a frame a
-//  pixel off, so a set shot on the open Duo could not be uploaded at all.
+//  **The pixel XCTest leaves off.** App Store Connect takes the iPhone Duo's
+//  inner display at exactly 2007 × 2853 pixels, either way up. XCTest captures
+//  it a pixel short each way, because the screen's 669 × 951 points reach
+//  `XCUIScreenshot` as 668.67 × 950.67. The missing row and column are put back
+//  by repeating the last ones, which leaves every other pixel where it was;
+//  scaling would resample them all.
 //
-//  The missing row and column are put back by repeating the last ones, which
-//  leaves every pixel the frame had where it was. Scaling the frame up to size
-//  would have filled the gap too, at the cost of resampling everything in it —
-//  every line of text, every route — by a factor of 1.0005.
-//
-//  **A frame on its side.** A display captured in landscape — the open Duo's
-//  inner display, the way up it opens — is stored as that display's own
-//  portrait pixels, with an EXIF orientation that tells a viewer to give them
-//  a quarter turn. Preview honours the tag and shows a landscape frame;
-//  anything that reads only the pixels sees a portrait one lying on its side.
-//  So a frame stored any way but upright is turned in its pixels first and
-//  written without the tag, rather than leaving to chance whether an upload
-//  reads it. A quarter turn moves pixels and resamples none.
+//  **A frame on its side.** A display captured in landscape is stored as its
+//  own portrait pixels, with an EXIF orientation that tells a viewer to give
+//  them a quarter turn, and anything that reads only the pixels sees it lying
+//  on its side. So such a frame is turned in its pixels and written without the
+//  tag.
 //
 //  A frame is resized only when, upright, it is within a pixel of one of the
-//  sizes it is given, each way, and short rather than over. Anything else
-//  keeps its size — the script lists every frame's — because a frame two
-//  pixels out is from a device nobody listed, and is the script's problem to
-//  report, not this file's to hide.
+//  sizes it is given, each way, and short rather than over. Anything else keeps
+//  its size, and the script lists every frame's.
 //
 
 import AppKit

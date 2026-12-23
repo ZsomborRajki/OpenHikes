@@ -3,49 +3,21 @@
 # Runs Periphery's unused-code scan against .periphery.yml, at the version
 # pinned below, and fails when the scan did not read that file.
 #
-# The scan itself is not a pass/fail signal — .periphery.yml says why, and this
-# script exits 0 whether or not it found anything. What it does decide is
-# whether the run was a report at all. Periphery treats a configuration it does
-# not understand as a warning and scans on regardless, which is the same shape
-# `Scripts/lint.sh` guards against for `.swiftlint.yml`: a run that read none of
-# the configuration still prints a tidy result, and on this project it prints
-# the tidiest one there is.
-#
-# The version check is an error rather than the warning `Scripts/lint.sh`
-# settles for, because Periphery 2.x does not read this configuration in three
-# ways at once and stays silent about the worst of them:
-#
-#   - `--targets` was still required for an .xcodeproj, so a bare scan aborts.
-#   - `retain_equatable_properties` and `retain_hashable_properties` did not
-#     exist until 3.8.0. 2.x reports both as `invalid key` and drops them.
-#   - Every target in OpenHikes.xcodeproj is an Xcode synchronized folder group
-#     rather than a list of file references. 2.x cannot enumerate one, so with
-#     `--targets` supplied by hand it indexes no Swift file in OpenHikes or
-#     OpenWidgetExtension at all and reports "No unused code detected" having
-#     read none of the code.
+# The scan itself is not a pass/fail signal, and this exits 0 whether or not it
+# found anything. What it decides is whether the run was a report at all:
+# Periphery treats a configuration it does not understand as a warning and scans
+# on, and an older one prints a clean result having read none of the code
+# (.periphery.yml says how). So a version below the pin is an error, not the
+# warning Scripts/lint.sh settles for.
 #
 # **It builds the index itself, into a folder of this checkout's own**, and
 # hands Periphery that index with `--index-store-path`. Left to build on its
-# own, Periphery puts every scan of this project in the same
-# `~/Library/Caches/com.github.peripheryapp/DerivedData-<hash>`, and the hash
-# is of neither the checkout's path nor the build arguments — measured with
-# 3.8.0, an absolute `--project` and an extra build setting both land in the
-# same folder as a bare scan. The index store in there keeps the units of
-# every checkout that ever scanned into it, and Periphery reads all of them:
-# a scan of one worktree reported 135 unused declarations in files that
-# existed only in another checkout's copy of `main`, and a reference kept
-# alive by another checkout's code hides a finding just as silently. Two
-# sessions scanning at once would also be building into one derived-data
-# folder, which stalls rather than fails. `.build/periphery` is gitignored,
-# hidden from SwiftLint's `**/.*` exclude, and goes when the worktree does.
+# own, Periphery 3.8.0 puts every checkout's scan of this project in the same
+# derived-data folder and reads every unit in it, so another checkout's code is
+# reported as unused here, or hides a finding. `.build/periphery` is gitignored
+# and hidden from SwiftLint's `**/.*` exclude.
 #
-# Exit status:
-#   0  the scan ran against .periphery.yml; anything it found is above
-#   1  the build failed, Periphery could not run, or it ran without reading
-#      .periphery.yml
-#   2  an option this script does not take
-#
-# `Scripts/periphery.sh --help` prints the options.
+# `Scripts/periphery.sh --help` prints the options and the exit statuses.
 #
 set -euo pipefail
 
@@ -83,7 +55,7 @@ exclude_tests=false
 show_help=false
 derived_data=".build/periphery"
 # Every argument, not just the first, and --help only after the whole line has
-# been read — the rule Scripts/lint.sh follows, for the reason it gives.
+# been read.
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --exclude-tests)
@@ -116,9 +88,7 @@ if [[ "$show_help" == true ]]; then
     exit 0
 fi
 
-# The version .periphery.yml is written for. An older Periphery is refused,
-# for the reasons in the header; a newer one scans, with a warning. It lives
-# here, beside the one check that reads it, rather than in a file of its own.
+# The version .periphery.yml is written for.
 pinned="3.8.0"
 
 if ! command -v periphery >/dev/null 2>&1; then
@@ -154,17 +124,14 @@ echo "Building the index into $derived_data. This takes minutes on a cold folder
 # The settings after `build-for-testing` are the ones Periphery adds to turn
 # indexing on and signing off. The last two are this project's:
 #
-#   - `-skipPackagePluginValidation`, because a fresh derived-data folder
-#     re-resolves packages and hits the SwiftLintPlugins fingerprint check that
-#     every xcodebuild call in .github/workflows/ci.yml has to skip. Without it
-#     the build fails before anything is indexed.
+#   - `-skipPackagePluginValidation`, because a fresh derived-data folder hits
+#     the SwiftLintPlugins fingerprint check, and the build fails before
+#     anything is indexed.
 #   - The simulator destination, because with none xcodebuild resolves the
-#     scheme against "Any iOS Device" and then cannot find a test host for
-#     OpenWidgetTests, which is built for the simulator like everything else
-#     here.
+#     scheme against "Any iOS Device" and finds no test host for
+#     OpenWidgetTests.
 #
-# The log goes to a file, because the build's warnings (every SwiftLint
-# warning the build-tool plugin prints among them) are not what this script
+# The log goes to a file, because the build's warnings are not what this script
 # reports on, and a failed build is shown from its tail.
 build_log="$derived_data/periphery-build.log"
 mkdir -p "$derived_data"

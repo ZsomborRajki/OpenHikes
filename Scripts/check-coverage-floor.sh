@@ -11,17 +11,9 @@
 # beside it for the trend. What belongs in that list, and why measuring every
 # file made this gate answer the wrong question, is argued in the list itself.
 #
-# The floor, the target and the selection are environment variables rather than
-# constants here, because the argument for each of them is a comment in
-# `.github/workflows/ci.yml` next to the value it justifies, and a number that
-# lives in two places drifts in one of them.
-#
-# This is a file rather than a heredoc inside that workflow because a program
-# embedded in YAML is a program no parser ever reads: nothing lints it, and a
-# syntax error in it surfaces as a failed job on the pull request that had
-# nothing to do with it. Every program this repository runs is parse-checked by
-# the `quality` job and covered by `Scripts/run-script-tests.sh`, and this one
-# can fail the workflow.
+# The floor, the target and the selection are environment variables, because the
+# argument for each is a comment in `.github/workflows/ci.yml` next to the value
+# it justifies.
 #
 # Exit status:
 #   0  at or above the floor
@@ -71,9 +63,8 @@ publish() {
     printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
 }
 
-# The paths left out of the measurement, if any. Comments and blank lines are
-# stripped here rather than in jq so that the list can be argued in prose — it
-# is a file people have to be willing to read before adding to.
+# The paths left out of the measurement, if any, without the comments the list
+# argues them in.
 patterns=""
 if [[ -n "${COVERAGE_EXCLUSIONS:-}" ]]; then
     if [[ ! -f "$COVERAGE_EXCLUSIONS" ]]; then
@@ -84,14 +75,12 @@ if [[ -n "${COVERAGE_EXCLUSIONS:-}" ]]; then
 fi
 
 # The one target the floor is about. A report with no such target is not zero
-# coverage — it is a report about something else, which is what a renamed
-# target or an uninstrumented build produces. Saying which targets *were* in it
-# is what makes that difference visible from the log alone.
+# coverage but a report about something else, such as a renamed target or an
+# uninstrumented build, so the targets that were in it are named.
 #
-# With no exclusions the target's own totals are used as they always were, so a
-# report carrying no per-file breakdown still measures. With exclusions the
-# number is summed from the files that survive the list, which is why a report
-# without them is refused rather than silently measured whole.
+# With no exclusions the target's own totals are used, so a report carrying no
+# per-file breakdown still measures. With exclusions the number is summed from
+# the files that survive the list, so a report without them is refused.
 measured="$(
     jq -r --arg target "$COVERAGE_TARGET" --arg exclusions "$patterns" '
         ($exclusions | split("\n") | map(select(length > 0))) as $patterns
@@ -134,10 +123,8 @@ if [[ "$outcome" != "found" ]]; then
     exit 1
 fi
 
-# A path that matches nothing is the list rotting: a screen was renamed or
-# deleted, and the entry that used to name it now exempts nothing at all. Said
-# plainly and failed, because the alternative is an exemption nobody meant to
-# grant turning up months later as a number that will not move.
+# A path that matches nothing is a screen renamed or deleted, whose entry now
+# exempts nothing.
 if [[ -n "$unmatched" ]]; then
     echo "::error::These exclusions match no file in the report — rename or remove them in $COVERAGE_EXCLUSIONS: $unmatched"
     exit 1
@@ -146,8 +133,7 @@ fi
 percentage="$(awk -v fraction="$first" 'BEGIN { printf "%.2f", fraction * 100 }')"
 floor="$(awk -v value="$COVERAGE_FLOOR" 'BEGIN { printf "%.2f", value }')"
 
-# Compared unrounded, published rounded: a number that reads as the floor on
-# the summary line and fails anyway is the kind of thing nobody trusts twice.
+# Compared unrounded, published rounded.
 if awk -v fraction="$first" -v limit="$COVERAGE_FLOOR" \
     'BEGIN { exit !(fraction * 100 < limit) }'; then
     standing="below"
@@ -159,20 +145,15 @@ fi
 
 line="\`$COVERAGE_TARGET\` line coverage **$percentage%**, $standing the $floor% floor ($second/$third lines), measured over \`$COVERAGE_SELECTION\`."
 
-# The whole-target number is published beside the gated one rather than
-# instead of it. It is the figure that moves when a screen is added, so it is
-# worth watching and not worth failing on — and a summary that showed only the
-# filtered number would make the exclusions invisible to everyone but whoever
-# went looking for the list.
+# The whole-target number is published beside the gated one, or the exclusions
+# would be invisible to everyone but whoever went looking for the list.
 if [[ "${droppedFiles:-0}" != "0" ]]; then
     whole="$(awk -v covered="$wholeCovered" -v executable="$wholeExecutable" \
         'BEGIN { printf "%.2f", (executable > 0 ? covered * 100 / executable : 0) }')"
     line="$line Excludes $droppedFiles view files and the $droppedLines lines in them; the whole target reads **$whole%** ($wholeCovered/$wholeExecutable)."
 fi
 
-# The measured number is worth reading on a run that passed, so it is printed
-# before the failure rather than instead of it — a gate that swallowed it would
-# leave the log saying only that something was too low.
+# Printed before the failure, so a failing run says what was measured.
 printf '%s\n' "$line"
 publish "$line"
 

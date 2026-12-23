@@ -4,13 +4,11 @@
 # when the first never reached a test.
 #
 # TSan's shadow memory multiplies every allocation, and on a loaded runner the
-# host app can die before its first test: `ThreadSanitizer: SEGV`, `pointer
-# being freed was not allocated`, then "never finished bootstrapping", with no
-# test run and no race reported. That is the machine, not a finding, and that
-# shape alone is attempted again. A reported race fails at once, and so does a
-# run that failed with tests having started. Widening the retry would turn the
-# job into one that retries until it is green, which is worth less than no job
-# at all; `.github/workflows/ci.yml` has the run that argued for it.
+# host app can die before its first test: `ThreadSanitizer: SEGV`, then "never
+# finished bootstrapping", with no test run and no race reported. That is the
+# machine, and that shape alone is attempted again. A reported race fails at
+# once, and so does a run that failed with tests having started: a wider retry
+# would turn the job into one that retries until it is green.
 #
 # The command is the workflow's, passed after `--`, so the selection stays
 # beside the comments that argue for it. Its output is not piped through
@@ -19,10 +17,6 @@
 # (`<logs>/tsan-attempt-<n>.log`), which is what the decision reads. The result
 # bundle is removed before each attempt, because `xcodebuild` refuses to write
 # over one.
-#
-# This is a file rather than a heredoc inside the workflow for the reason
-# `Scripts/check-coverage-floor.sh` gives, and `Scripts/run-script-tests.sh`
-# feeds it each shape of log.
 #
 # Exit status:
 #   0  an attempt passed

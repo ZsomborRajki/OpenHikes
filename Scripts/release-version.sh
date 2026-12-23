@@ -4,31 +4,24 @@
 # tag that names it.
 #
 # The version is the person's: they type it into the TestFlight workflow. The
-# build is not, because App Store Connect refuses a build number no higher
-# than one it already has for that version, and nothing in this repository
-# asks it which those are. So the build is one past the highest this
-# repository knows for the same version: its `v<version>-<build>` tags
-# (*Releasing* in OPERATIONS.md tags every archived commit) and any
-# `CURRENT_PROJECT_VERSION` committed beside that `MARKETING_VERSION` in the
-# project, whichever is higher. A build uploaded from Xcode and never tagged
-# is invisible here. App Store Connect then refuses the upload by name, and
-# `--build` is the way past it.
+# build is one past the highest this repository knows for the same version: its
+# `v<version>-<build>` tags (*Releasing* in OPERATIONS.md tags every archived
+# commit) and any `CURRENT_PROJECT_VERSION` committed beside that
+# `MARKETING_VERSION` in the project, whichever is higher. A build uploaded from
+# Xcode and never tagged is invisible here. App Store Connect then refuses the
+# upload by name, and `--build` is the way past it.
 #
-# Each version starts again at build 1, by the owner's choice. App Store
-# Connect allows it for an iOS app, whose builds have to climb only within a
-# version (Apple's TN2420), and this app's uploads from Xcode restarted at 1
-# the same way. A Mac app's builds would have to keep climbing across
-# versions.
+# Each version starts again at build 1, by the owner's choice: App Store Connect
+# wants an iOS app's builds to climb only within a version (Apple's TN2420),
+# where a Mac app's have to climb across versions.
 #
-# A `--build` has to beat the same highest build. One that does not is
-# refused here, naming the next free build, because App Store Connect would
-# refuse it only after the archive. A build chosen past an untagged upload is
-# above everything known here too. When the project cannot be read, no build
-# is picked, since one could fall at or below a committed build, but a
+# A `--build` has to beat the same highest build, because App Store Connect
+# would refuse it only after the archive. When the project cannot be read, no
+# build is picked, since one could fall at or below a committed build, but a
 # `--build` is still taken, checked against the version's tags alone.
 #
-# The tag must not exist yet. Two uploads cannot share one, and a tag that
-# moved would map an Organizer crash report to the wrong revision.
+# The tag must not exist yet: one that moved would map an Organizer crash report
+# to the wrong revision.
 #
 # Prints three `name=value` lines, the shape `$GITHUB_OUTPUT` takes:
 #   version=1.5
@@ -127,8 +120,8 @@ if [[ ! -f "$project" ]]; then
 else
     # Each build configuration commits a version and a build together, and an
     # archive from Xcode carries the pair, so a committed build counts only
-    # beside the version being shipped. The four shipping targets should
-    # agree; if they do not, the highest is the one an upload has to beat.
+    # beside the version being shipped. If the shipping targets do not agree,
+    # the highest is the one an upload has to beat.
     setting='^[[:space:]]*(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = "?([^";]*)"?;'
     settings_end='^[[:space:]]*};'
     configurations=0
