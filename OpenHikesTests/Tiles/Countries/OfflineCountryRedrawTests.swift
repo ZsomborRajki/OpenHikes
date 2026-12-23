@@ -24,8 +24,8 @@ struct OfflineCountryRedrawTests {
     private static let outside = VectorTileAddress(z: 14, x: 8023, y: 6178)
     // swiftlint:disable force_unwrapping
     private let rasterURL = URL(string: "https://raster.example.invalid/tile.png")!
-    private var sources: [String: VectorTileSource] {
-        ["osm": VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)]
+    private var source: VectorTileSource {
+        VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)
     }
     // swiftlint:enable force_unwrapping
 
@@ -66,7 +66,7 @@ struct OfflineCountryRedrawTests {
     func browsedTile() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSource: source, countryArchives: archives)
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .tile() }
             try stub.place(in: stub.browsedFile(for: Self.key(Self.inside)), agedByDays: 1)
@@ -87,7 +87,7 @@ struct OfflineCountryRedrawTests {
     func memoryTile() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSource: source, countryArchives: archives)
             defer { stub.tearDown() }
             let image = try #require(TileImage(data: TileStore.tileData))
             let insideKey = Self.key(Self.inside)
@@ -111,7 +111,7 @@ struct OfflineCountryRedrawTests {
     func savedTile() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSource: source, countryArchives: archives)
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .tile() }
             let key = Self.key(Self.inside)

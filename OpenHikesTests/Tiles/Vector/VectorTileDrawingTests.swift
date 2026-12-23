@@ -69,7 +69,7 @@ struct VectorTileDrawingTests {
 
     @Test("this build's drawing is every vector map's, each in its own palette and light")
     func currentCoversTheCatalog() {
-        let maps = TileProvider.all.filter { $0.vectorSource != nil }.map { provider in
+        let maps = TileProvider.all.filter(\.isDrawnFromVectorTiles).map { provider in
             Self.map(provider.id, provider.vectorPalette, provider.relief?.shading)
         }
         #expect(maps.count == 4)

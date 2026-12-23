@@ -30,8 +30,8 @@ struct TileProviderTests {
     @Test("the openstreetmap.org card draws the OSMF's raster tiles under its own id")
     func rasterComparisonCard() {
         let raster = TileProvider.openStreetMapRaster
-        #expect(raster.vectorSource == nil)
-        #expect(TileProvider.vectorSources[raster.id] == nil)
+        #expect(!raster.isDrawnFromVectorTiles)
+        #expect(!TileProvider.vectorProviderIDs.contains(raster.id))
         #expect(raster.urlTemplate == TileProvider.openStreetMap.urlTemplate)
         #expect(raster.attribution.credits == [.openStreetMap])
         #expect(TileCache.providerID(forDiskName: "osm_raster_14_1_2_2x") == raster.id)

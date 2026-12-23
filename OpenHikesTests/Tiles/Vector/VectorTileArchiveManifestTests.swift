@@ -26,8 +26,6 @@ struct VectorTileArchiveManifestTests {
 
         #expect(source.archiveURL.host() == "tiles.openhikes.app")
         #expect(source.extras != nil)
-        #expect(VectorTileSource.openHikesPlanet == source)
-        #expect(TileProvider.openStreetMap.vectorSource == source)
     }
 
     @Test("the first basemap of the schema this build draws is drawn, with the first extras of a generation it knows")

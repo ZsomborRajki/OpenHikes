@@ -27,7 +27,7 @@ nonisolated enum VectorTileDrawing {
     }
 
     /// This build's: every map in the catalog drawn from vector tiles.
-    static let current = fingerprint(of: TileProvider.vectorSources.keys.map { id in
+    static let current = fingerprint(of: TileProvider.vectorProviderIDs.map { id in
         Map(
             providerID: id,
             palette: TileProvider.vectorPalette(forProviderID: id),

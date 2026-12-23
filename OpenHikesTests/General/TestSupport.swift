@@ -318,12 +318,12 @@ nonisolated final class TileSandbox: Sendable {
     ///   - mutationKeyLimit: how many per-key deletion versions the cache
     ///     holds before compacting them into its epoch. Lower it to reach
     ///     compaction without sixteen thousand deletions.
-    ///   - vectorSources: the providers whose tiles the cache draws from a
-    ///     vector archive. Empty by default, as every suite but the vector
-    ///     tile ones wants: an `osm` key then fetches its raster tile alone.
+    ///   - vectorSource: what the catalog's vector providers are drawn
+    ///     from. None by default, as every suite but the vector tile ones
+    ///     wants: an `osm` key then fetches its raster tile alone.
     ///   - vectorArchives: the same as a holder of its own, which a suite
     ///     that reads the tile server's manifest builds; it wins over
-    ///     `vectorSources`.
+    ///     `vectorSource`.
     ///   - power: the power state the fetch policy sees. Fixed rather than
     ///     read from the process, so a suite that publishes Low Power Mode
     ///     cannot change what a tile suite running beside it decides.
@@ -337,7 +337,7 @@ nonisolated final class TileSandbox: Sendable {
         reachable: Bool = true,
         scripted: Bool = false,
         mutationKeyLimit: Int = TileCache.mutationKeyVersionLimit,
-        vectorSources: [String: VectorTileSource] = [:],
+        vectorSource: VectorTileSource? = nil,
         vectorArchives: VectorTileArchives? = nil,
         power: PowerState = PowerState(),
         durableByteLimitScale: Double = 1,
@@ -352,8 +352,9 @@ nonisolated final class TileSandbox: Sendable {
             sessionConfiguration: scripted ? StubTileProtocol.sessionConfiguration() : nil,
             monitorsNetwork: false,
             mutationKeyLimit: mutationKeyLimit,
-            vectorArchives: vectorArchives
-                ?? (vectorSources.isEmpty ? nil : VectorTileArchives(sources: vectorSources)),
+            vectorArchives: vectorArchives ?? vectorSource.map { source in
+                VectorTileArchives(source: source, providerIDs: TileProvider.vectorProviderIDs)
+            },
             countryArchives: countryArchives,
             relief: relief,
             durableByteLimitScale: durableByteLimitScale

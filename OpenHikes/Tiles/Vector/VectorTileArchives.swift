@@ -141,7 +141,7 @@ nonisolated final class VectorTileArchives: Sendable {
     }
 
     private struct State {
-        var sources: [String: VectorTileSource]
+        var source: VectorTileSource
         var manifest: VectorTileArchiveManifest?
         var since: Date
         /// What is on disk, so that a read which changes nothing writes
@@ -159,8 +159,10 @@ nonisolated final class VectorTileArchives: Sendable {
     /// server's archives and the downloaded countries' alike: the app's, which
     /// holds for the launch.
     let language: String
-    /// This build's drawing across all vector providers (``VectorTileDrawing``).
+    /// This build's drawing across every map it draws (``VectorTileDrawing``).
     private let drawing: String
+    /// The providers drawn from vector tiles, every one from the one source.
+    private let providerIDs: Set<String>
     private let state: Mutex<State>
     /// Held across a write of `file`, so two writes cannot land in the other
     /// order from the one `State/written` records. Never taken under `state`.
@@ -173,7 +175,8 @@ nonisolated final class VectorTileArchives: Sendable {
     private let didMove: @Sendable () -> Void
 
     private init(
-        sources: [String: VectorTileSource],
+        source: VectorTileSource,
+        providerIDs: Set<String>,
         since: Date,
         manifest: VectorTileArchiveManifest?,
         written: Kept?,
@@ -186,7 +189,8 @@ nonisolated final class VectorTileArchives: Sendable {
         now: @escaping @Sendable () -> ContinuousClock.Instant,
         didMove: @escaping @Sendable () -> Void
     ) {
-        state = Mutex(State(sources: sources, manifest: manifest, since: since, written: written))
+        state = Mutex(State(source: source, manifest: manifest, since: since, written: written))
+        self.providerIDs = providerIDs
         self.language = language
         self.drawing = drawing
         self.server = server
@@ -197,11 +201,11 @@ nonisolated final class VectorTileArchives: Sendable {
         self.didMove = didMove
     }
 
-    /// Fixed `sources`, by provider id, drawn in `language`, which a read of
-    /// `manifests` moves, every one of them, to what the manifest names on
-    /// `server`.
+    /// `providerIDs` drawn from `source` in `language`, until a read of
+    /// `manifests` moves them to what the manifest names on `server`.
     convenience init(
-        sources: [String: VectorTileSource],
+        source: VectorTileSource,
+        providerIDs: Set<String>,
         language: String = VectorTileLabels.appLanguage,
         server: URL = VectorTileArchives.server,
         manifests: (any VectorTileManifestServing)? = nil,
@@ -209,7 +213,8 @@ nonisolated final class VectorTileArchives: Sendable {
         didMove: @escaping @Sendable () -> Void = { /* no-op default */ }
     ) {
         self.init(
-            sources: sources,
+            source: source,
+            providerIDs: providerIDs,
             since: .distantPast,
             manifest: nil,
             written: nil,
@@ -238,9 +243,9 @@ nonisolated final class VectorTileArchives: Sendable {
     ///   - server: where the archives a manifest names are.
     ///   - mayAsk: whether the network may be asked now.
     ///   - now: the clock the read intervals run on.
-    ///   - didMove: told after a read has moved the sources, off the main actor.
+    ///   - didMove: told after a read has moved the source, off the main actor.
     ///   - date: the launch, which tiles drawn before are drawn again if this
-    ///     launch moved the sources.
+    ///     launch moved the source.
     convenience init?(
         providerIDs: Set<String>,
         bundled: VectorTileArchiveManifest,
@@ -259,7 +264,8 @@ nonisolated final class VectorTileArchives: Sendable {
             bundled: bundled, kept: kept, server: server, language: language, at: date, drawing: drawing
         ) else { return nil }
         self.init(
-            sources: Dictionary(uniqueKeysWithValues: providerIDs.map { ($0, start.source) }),
+            source: start.source,
+            providerIDs: providerIDs,
             since: start.since,
             manifest: start.manifest,
             written: kept,
@@ -282,7 +288,7 @@ nonisolated final class VectorTileArchives: Sendable {
               let bundled = VectorTileArchiveManifest.bundled else { return nil }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return VectorTileArchives(
-            providerIDs: Set(TileProvider.vectorSources.keys),
+            providerIDs: TileProvider.vectorProviderIDs,
             bundled: bundled,
             manifests: VectorTileManifestServer(root: server),
             file: support.appending(path: "VectorTileArchives.json"),
@@ -326,7 +332,7 @@ nonisolated final class VectorTileArchives: Sendable {
     /// What `providerID` is drawn from now, or `nil` for a provider not drawn
     /// from vector tiles.
     func source(for providerID: String) -> VectorTileSource? {
-        state.withLock { $0.sources[providerID] }
+        providerIDs.contains(providerID) ? state.withLock { $0.source } : nil
     }
 
     /// Redraw a copy kept at `storedAt` if its archives, language or style
@@ -335,9 +341,8 @@ nonisolated final class VectorTileArchives: Sendable {
     /// down, and a move it finds later than `now` is made again from `now`
     /// in memory alone, kept by the next write.
     func redraws(_ key: String, drawnAt storedAt: Date, now: Date = Date()) -> Bool {
-        guard let named = TileCacheKey.named(key) else { return false }
+        guard let named = TileCacheKey.named(key), providerIDs.contains(named.providerID) else { return false }
         return state.withLock { state in
-            guard state.sources[named.providerID] != nil else { return false }
             // Once, rather than the earlier of the two at every ask, which
             // would follow the clock and turn every new copy away.
             if state.since > now { state.since = now }
@@ -380,9 +385,9 @@ nonisolated final class VectorTileArchives: Sendable {
         let date = Date()
         let moved = state.withLock { state -> Bool in
             if let current = state.manifest, manifest.revision < current.revision { return false }
-            let moved = state.sources.values.contains { $0 != source }
+            let moved = state.source != source
             if moved {
-                state.sources = state.sources.mapValues { _ in source }
+                state.source = source
                 state.since = date
             }
             state.manifest = manifest

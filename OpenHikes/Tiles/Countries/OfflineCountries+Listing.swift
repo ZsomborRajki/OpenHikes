@@ -130,7 +130,7 @@ extension OfflineCountries {
     /// Whether `provider` is a map the downloaded areas are drawn on: the
     /// one drawn from the tiles they are cut from.
     nonisolated static func areDrawn(on provider: TileProvider) -> Bool {
-        provider.vectorSource != nil
+        provider.isDrawnFromVectorTiles
     }
 
     // MARK: - Names

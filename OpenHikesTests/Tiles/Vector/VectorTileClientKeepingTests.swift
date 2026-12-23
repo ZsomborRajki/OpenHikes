@@ -27,7 +27,7 @@ struct VectorTileClientKeepingTests {
         StubTileProtocol.alwaysRespond(with: .init(statusCode: 204))
         let client = VectorTileClient(
             archives: VectorTileArchives(
-                sources: ["osm": VectorTileSource(archiveURL: archive, maximumZ: 15)], language: "en"
+                source: VectorTileSource(archiveURL: archive, maximumZ: 15), providerIDs: ["osm"], language: "en"
             ),
             session: URLSession(configuration: StubTileProtocol.sessionConfiguration())
         )

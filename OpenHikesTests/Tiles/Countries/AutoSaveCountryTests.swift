@@ -35,7 +35,7 @@ struct AutoSaveCountryTests {
     init() throws {
         let planet = try #require(URL(string: "https://vector.example.invalid/planet"))
         sandbox = TileSandbox(
-            vectorSources: ["osm": VectorTileSource(archiveURL: planet, maximumZ: Self.deepest)],
+            vectorSource: VectorTileSource(archiveURL: planet, maximumZ: Self.deepest),
             countryArchives: archives
         )
     }

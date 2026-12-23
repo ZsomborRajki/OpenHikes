@@ -44,7 +44,7 @@ struct VectorTileClientTests {
         StubTileProtocol.reset()
         let now = clock
         return VectorTileClient(
-            archives: VectorTileArchives(sources: ["osm": source ?? self.source], language: "en"),
+            archives: VectorTileArchives(source: source ?? self.source, providerIDs: ["osm"], language: "en"),
             session: URLSession(configuration: StubTileProtocol.sessionConfiguration()),
             now: { now.now }
         )

@@ -992,7 +992,7 @@ is promoted, and stamps the version at build time: the tags, not
   (`TileOverlay.noteDrawn(_:)`), and taking the tile overlay off forgets them
   (`TileCache.forgetDrawnTiles()`).
 - **OpenStreetMap is drawn from our own vector tiles, with the OSMF's raster
-  tiles behind them** (`vectorSource`, `VectorTileClient`,
+  tiles behind them** (`isDrawnFromVectorTiles`, `VectorTileClient`,
   `VectorTileRasterizer`), off `tiles.openhikes.app`. The picture is filed
   under the raster style's id and keys, so saved coverage keeps answering.
 - **A drawn tile's key names neither its archives, its language nor its

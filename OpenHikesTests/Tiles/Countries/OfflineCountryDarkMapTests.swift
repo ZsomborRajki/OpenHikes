@@ -21,9 +21,8 @@ struct OfflineCountryDarkMapTests {
     private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5825)
     // swiftlint:disable force_unwrapping
     private let rasterURL = URL(string: "https://raster.example.invalid/tile.png")!
-    private var sources: [String: VectorTileSource] {
-        let planet = VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)
-        return [TileProvider.openStreetMap.id: planet, TileProvider.openHikesDark.id: planet]
+    private var source: VectorTileSource {
+        VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)
     }
     // swiftlint:enable force_unwrapping
 
@@ -57,7 +56,7 @@ struct OfflineCountryDarkMapTests {
     func oneCountryTwoPictures() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSource: source, countryArchives: archives)
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .status(503) }
             archives.replace(with: [try slovenia(in: directory)])
