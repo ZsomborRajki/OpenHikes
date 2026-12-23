@@ -82,18 +82,16 @@ case "$COMMAND" in
 esac
 PLANET="$1"
 WORK="${2:-$HOME/Library/Caches/OpenHikes/vector-extras}"
-[[ -f "$PLANET" ]] || { echo "vector-extras: no planet at $PLANET" >&2; exit 1; }
+[[ -f "$PLANET" ]] || die "no planet at $PLANET"
 for tool in osmium planetiler; do
-  command -v "$tool" >/dev/null || { echo "vector-extras: $tool is not installed" >&2; exit 1; }
+  command -v "$tool" >/dev/null || die "$tool is not installed"
 done
 
 # The hour the planet is current to, from the replication timestamp pyosmium
 # writes into its header.
 STAMP="$(osmium fileinfo --get header.option.osmosis_replication_timestamp "$PLANET")"
-[[ "$STAMP" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}) ]] || {
-  echo "vector-extras: the planet's header has no replication timestamp" >&2
-  exit 1
-}
+[[ "$STAMP" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}) ]] \
+  || die "the planet's header has no replication timestamp"
 NAME="extras-${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}-${BASH_REMATCH[4]}"
 mkdir -p "$WORK"
 # Planetiler's scratch files go in a directory this build makes for itself,
