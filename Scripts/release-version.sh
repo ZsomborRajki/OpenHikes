@@ -91,19 +91,21 @@ if [[ -n "$build" && ! "$build" =~ ^[1-9][0-9]*$ ]]; then
     exit 2
 fi
 
-tags="$(git tag --list 'v[0-9]*-[0-9]*')" || exit 1
+# Release tags alone: a `vacation` or a `v1.4-20-rc1` names no build, and is no
+# sign that the release tags were fetched.
+tags="$(git tag --list 'v*')" || exit 1
+tags="$(grep -E "^v$number(\.$number){0,2}-[0-9]+\$" <<< "$tags" || true)"
 if [[ -z "$tags" ]]; then
     echo "error: no release tag here, so the builds $version has are unknown. Fetch the tags first (git fetch --tags, or fetch-depth: 0 in a workflow)." >&2
     exit 1
 fi
 
 highest=0
-# The pattern lets through other versions' tags and a `v1.4-9-rc1`, which name
-# no build of this one.
 while IFS= read -r tag; do
     tagged="${tag#"v$version-"}"
-    if [[ "$tagged" != "$tag" && "$tagged" =~ ^[0-9]+$ ]] && (( 10#$tagged > highest )); then
+    if [[ "$tagged" != "$tag" ]] && (( 10#$tagged > highest )); then
         highest="$(( 10#$tagged ))"
+        highest_tag="$tag"
     fi
 done <<< "$tags"
 next="$(( highest + 1 ))"
@@ -119,7 +121,7 @@ fi
 # More digits is higher, since a build has no leading zero. Shell arithmetic
 # would wrap a build past 2^63 instead, and could find it lower.
 if (( ${#build} <= ${#highest} && build <= highest )); then
-    echo "error: $version already has build $highest, tagged v$version-$highest, so App Store Connect would refuse $version ($build) after the archive. The next free build is $next." >&2
+    echo "error: $version already has build $highest, tagged $highest_tag, so App Store Connect would refuse $version ($build) after the archive. The next free build is $next." >&2
     exit 1
 fi
 
