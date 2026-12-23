@@ -15,6 +15,8 @@ import Testing
 
 @Suite("Watch trail selection")
 struct WatchTrailSelectionTests {
+    private typealias Fixture = WatchTrailFixture
+
     @Test("A then B asked for, B then A delivered: the watch keeps B")
     func lateAnswerForAnEarlierTrailIsDropped() {
         var selection = WatchTrailSelection()
@@ -161,38 +163,14 @@ struct WatchTrailSelectionTests {
             in: Fixture.digest(Fixture.trailA)
         ) == nil)
     }
+}
 
-    enum Fixture {
-        static let trailA = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA") ?? UUID()
-        static let trailB = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB") ?? UUID()
-        static let epoch = Date(timeIntervalSince1970: 1_700_000_000)
-
-        static func package(
-            _ hikeID: UUID,
-            at seconds: TimeInterval,
-            title: String = "Thumsee Loop",
-            requestID: UUID = UUID()
-        ) -> WatchTrailPackage {
-            WatchTrailPackage(
-                hikeID: hikeID,
-                title: title,
-                tintHex: "#2E7D32",
-                totalDistanceMeters: 8420.5,
-                points: [
-                    WatchTrailPoint(latitude: 47.6961, longitude: 12.8543),
-                    WatchTrailPoint(latitude: 47.6972, longitude: 12.8559),
-                ],
-                sentAt: epoch.addingTimeInterval(seconds),
-                requestID: requestID
-            )
-        }
-
-        static func digest(_ hikeIDs: UUID...) -> WatchLibraryDigest {
-            WatchLibraryDigest(
-                hikes: hikeIDs.map { SharedHikeSummary(id: $0, name: "Trail", date: epoch, distanceMeters: 8420.5) },
-                sentAt: epoch
-            )
-        }
+private extension WatchTrailFixture {
+    static func digest(_ hikeIDs: UUID...) -> WatchLibraryDigest {
+        WatchLibraryDigest(
+            hikes: hikeIDs.map { SharedHikeSummary(id: $0, name: "Trail", date: epoch, distanceMeters: 8420.5) },
+            sentAt: epoch
+        )
     }
 }
 

@@ -63,6 +63,28 @@ struct WatchRouteTrackerFirstFixTests {
         #expect(homeward.fractionComplete.isApproximatelyEqual(to: 5.0 / 6, absoluteTolerance: 0.01))
     }
 
+    @Test("After a forget, a hiker met again on the way home reads the way home, and one never let go of does not")
+    func aForgottenPositionLetsTheWayHomeRead() throws {
+        var tracker = WatchRouteTracker(Self.outAndBack)
+        for longitude in stride(from: Self.trailhead, through: Self.kilometerOut, by: Self.fixSpacing) {
+            _ = tracker.advance(latitude: Self.latitude, longitude: longitude, courseDegrees: Self.east)
+        }
+        // On to the turn with nothing matched, and back to the same ground.
+        var kept = tracker
+        tracker.forgetPosition()
+
+        let fix = tracker.advance(latitude: Self.latitude, longitude: Self.kilometerOut, courseDegrees: Self.west)
+        let homeward = try #require(fix)
+        #expect(homeward.isOnTrail)
+        #expect(homeward.fractionComplete.isApproximatelyEqual(to: 5.0 / 6, absoluteTolerance: 0.01))
+
+        // Kept, the window around the last fix holds only the way out here, so
+        // the course has nothing to choose between.
+        let stale = kept.advance(latitude: Self.latitude, longitude: Self.kilometerOut, courseDegrees: Self.west)
+        let outbound = try #require(stale)
+        #expect(outbound.fractionComplete.isApproximatelyEqual(to: 1.0 / 6, absoluteTolerance: 0.01))
+    }
+
     @Test("After a forget, a fix with no course reads the leg the hiker was last on")
     func aForgottenPositionSettlesTheGuess() throws {
         var tracker = WatchRouteTracker(Self.outAndBack)

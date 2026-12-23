@@ -11,13 +11,13 @@ import Testing
 struct WatchLinkTests {
     @Test("Every kind round-trips through its own pair of functions")
     func everyKindRoundTrips() throws {
-        let digest = WatchLibraryDigest(hikes: [Fixture.summary])
+        let digest = WatchLibraryDigest(hikes: [WatchTrailFixture.rinnkendlsteigRow])
         #expect(try WatchLink.libraryDigest(from: WatchLink.message(digest)) == digest)
 
         let request = WatchTrailRequest(hikeID: Fixture.hikeID)
         #expect(try WatchLink.trailRequest(from: WatchLink.message(request)) == request)
 
-        let package = Fixture.package
+        let package = WatchTrailFixture.rinnkendlsteig
         #expect(try WatchLink.trailPackage(from: WatchLink.message(package)) == package)
         #expect(try WatchLink.sentTrail(from: WatchLink.message(sentTrail: package)) == package)
 
@@ -49,12 +49,13 @@ struct WatchLinkTests {
 
     @Test("A sent trail names its hike and its read without its body being read")
     func sentTrailStampIsReadableWithoutItsBody() throws {
-        var message = try WatchLink.message(sentTrail: Fixture.package)
+        let package = WatchTrailFixture.rinnkendlsteig
+        var message = try WatchLink.message(sentTrail: package)
         message["body"] = Data()
         let stamp = try #require(WatchLink.sentTrailStamp(in: message))
-        #expect(stamp.hikeID == Fixture.package.hikeID)
-        #expect(stamp.readAt == Fixture.package.sentAt)
-        #expect(WatchLink.sentTrailStamp(in: try WatchLink.message(Fixture.package)) == nil, "an answer is not a send")
+        #expect(stamp.hikeID == package.hikeID)
+        #expect(stamp.readAt == package.sentAt)
+        #expect(WatchLink.sentTrailStamp(in: try WatchLink.message(package)) == nil, "an answer is not a send")
     }
 
     @Test("A recorded walk names its session without its recording being read")
@@ -116,30 +117,9 @@ struct WatchLinkTests {
     }
 
     private enum Fixture {
-        static let hikeID = UUID(uuidString: "11111111-1111-1111-1111-111111111111") ?? UUID()
+        static let hikeID = WatchTrailFixture.rinnkendlsteigID
         static let sessionID = UUID(uuidString: "22222222-2222-2222-2222-222222222222") ?? UUID()
-        static let stamp = Date(timeIntervalSince1970: 1_700_000_000)
-
-        static let summary = SharedHikeSummary(
-            id: hikeID,
-            name: "Rinnkendlsteig",
-            date: stamp,
-            distanceMeters: 12_400,
-            durationSeconds: 18_000
-        )
-
-        static let package = WatchTrailPackage(
-            hikeID: hikeID,
-            title: "Rinnkendlsteig",
-            tintHex: "#1B7F3B",
-            totalDistanceMeters: 12_400,
-            points: [
-                WatchTrailPoint(latitude: 47.55, longitude: 12.98, elevationMeters: 610),
-                WatchTrailPoint(latitude: 47.56, longitude: 12.99, elevationMeters: 980),
-            ],
-            elevationGainMeters: 470,
-            sentAt: stamp
-        )
+        static let stamp = WatchTrailFixture.epoch
 
         static var walk: WatchRecordedWalk? {
             var accumulator = WatchWalkAccumulator()

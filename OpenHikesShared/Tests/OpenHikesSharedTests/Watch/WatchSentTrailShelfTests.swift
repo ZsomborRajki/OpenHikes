@@ -17,6 +17,8 @@ import Testing
 
 @Suite("Trails sent to the watch")
 struct WatchSentTrailShelfTests {
+    private typealias Fixture = WatchTrailFixture
+
     // MARK: Keeping
 
     @Test("a sent trail is kept while the library lists it as sent")
@@ -191,46 +193,17 @@ struct WatchSentTrailShelfTests {
         let library = Fixture.library(sent: [Fixture.trailC], at: 10)
         #expect(selection.refreshTarget(holding: Fixture.package(Fixture.trailC, at: 5), in: library) == Fixture.trailC)
     }
+}
 
-    enum Fixture {
-        static let trailA = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA") ?? UUID()
-        static let trailB = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB") ?? UUID()
-        static let trailC = UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC") ?? UUID()
-        static let epoch = Date(timeIntervalSince1970: 1_700_000_000)
+private extension WatchTrailFixture {
+    static func row(_ id: UUID) -> SharedHikeSummary {
+        SharedHikeSummary(id: id, name: "Trail", date: epoch, distanceMeters: 8420.5)
+    }
 
-        static func at(_ seconds: TimeInterval) -> Date {
-            epoch.addingTimeInterval(seconds)
-        }
-
-        static func row(_ id: UUID) -> SharedHikeSummary {
-            SharedHikeSummary(id: id, name: "Trail", date: epoch, distanceMeters: 8420.5)
-        }
-
-        /// A library listing `sent` as sent and nothing among the newest,
-        /// which is a library whose newest are all other hikes.
-        static func library(sent: [UUID], at seconds: TimeInterval) -> WatchLibraryDigest {
-            WatchLibraryDigest(hikes: [], sentAt: at(seconds), sentHikes: sent.map(row))
-        }
-
-        static func package(
-            _ hikeID: UUID,
-            at seconds: TimeInterval,
-            title: String = "Thumsee Loop",
-            requestID: UUID = UUID()
-        ) -> WatchTrailPackage {
-            WatchTrailPackage(
-                hikeID: hikeID,
-                title: title,
-                tintHex: "#2E7D32",
-                totalDistanceMeters: 8420.5,
-                points: [
-                    WatchTrailPoint(latitude: 47.6961, longitude: 12.8543),
-                    WatchTrailPoint(latitude: 47.6972, longitude: 12.8559),
-                ],
-                sentAt: at(seconds),
-                requestID: requestID
-            )
-        }
+    /// A library listing `sent` as sent and nothing among the newest,
+    /// which is a library whose newest are all other hikes.
+    static func library(sent: [UUID], at seconds: TimeInterval) -> WatchLibraryDigest {
+        WatchLibraryDigest(hikes: [], sentAt: at(seconds), sentHikes: sent.map(row))
     }
 }
 

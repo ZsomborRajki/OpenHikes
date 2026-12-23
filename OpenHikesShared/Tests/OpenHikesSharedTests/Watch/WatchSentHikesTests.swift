@@ -17,6 +17,8 @@ import Testing
 
 @Suite("Hikes sent to the watch")
 struct WatchSentHikesTests {
+    private typealias Fixture = WatchTrailFixture
+
     @Test("a send puts the hike first, and sending it again moves it rather than listing it twice")
     func sendPutsTheHikeFirst() {
         var sent = WatchSentHikes()
@@ -214,20 +216,11 @@ struct WatchSentHikesTests {
         sent.remove(Fixture.trailB)
         #expect(sent.trailsOwed(sentBefore: Fixture.at(30)).isEmpty)
     }
+}
 
-    enum Fixture {
-        static let trailA = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA") ?? UUID()
-        static let trailB = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB") ?? UUID()
-        static let trailC = UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC") ?? UUID()
-        static let epoch = Date(timeIntervalSince1970: 1_700_000_000)
-
-        static func at(_ seconds: TimeInterval) -> Date {
-            epoch.addingTimeInterval(seconds)
-        }
-
-        static func row(_ id: UUID, name: String = "Thumsee Loop") -> SharedHikeSummary {
-            SharedHikeSummary(id: id, name: name, date: epoch.addingTimeInterval(-86_400 * 400), distanceMeters: 8420.5)
-        }
+private extension WatchTrailFixture {
+    static func row(_ id: UUID, name: String = "Thumsee Loop") -> SharedHikeSummary {
+        SharedHikeSummary(id: id, name: name, date: epoch.addingTimeInterval(-86_400 * 400), distanceMeters: 8420.5)
     }
 }
 
