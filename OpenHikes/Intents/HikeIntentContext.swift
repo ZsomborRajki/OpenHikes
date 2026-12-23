@@ -2,42 +2,32 @@
 //  HikeIntentContext.swift
 //  OpenHikes
 //
-//  How an intent finds the running app, and how a test hands it a different
-//  one.
+//  How an intent finds the running app, and how a test hands it another one.
 //
-//  In the app the answer is `AppDependencyManager`: the system may launch this
-//  process *to run an intent*, so there is no view hierarchy to reach through
-//  and the launch has to have registered the coordinator itself — see
-//  `OpenHikesApp.init()`.
+//  In the app the answer is `AppDependencyManager`'s, which `OpenHikesApp.init()`
+//  registers with, because the system may launch the process only to run an
+//  intent. Asking for a dependency that was never registered traps, so a suite
+//  sets the override, which is read first.
 //
-//  A suite has no registered dependency at all, and asking for one that was
-//  never registered traps rather than returning nil. So the override below is
-//  read first and the `@Dependency` is only touched when it is absent. It is a
-//  `@TaskLocal` rather than a plain `static var` deliberately: a stored global
-//  that a test left set would let its recorder answer the next test's intent.
-//  A task-local is scoped to the `withValue` body and to whatever that body
-//  awaits, so it ends with its test.
+//  A `@TaskLocal` ends with the test that set it. A static would let one test's
+//  recorder answer the next test's intent.
 //
 
 import AppIntents
 
 nonisolated enum HikeIntentContext {
-    /// The coordinator an intent performed inside ``$override`` sees. `nil`
-    /// everywhere else, which is every real launch.
+    /// The coordinator an intent performed inside ``$override`` sees. `nil` in
+    /// every real launch.
     @TaskLocal static var override: HikeIntentCoordinator?
 
-    /// The same escape for ``HikeOpeningIntent``, which reaches the view tree
-    /// rather than the store and so has a dependency of its own. A separate
-    /// task-local rather than a field on the coordinator because the two are
-    /// registered separately and a suite may want either without the other.
+    /// The same for ``HikeOpeningIntent``, whose dependency is registered on its
+    /// own.
     @TaskLocal static var openRequestsOverride: HikeOpenRequests?
 }
 
-/// An intent that acts on the app rather than on its own parameters.
-///
-/// The `@Dependency` has to be declared on each conforming intent — a property
-/// wrapper cannot be inherited from a protocol — so what this carries is only
-/// the resolution order, in one place rather than six.
+/// An intent that acts on the app. Each declares its own `@Dependency`, because
+/// a property wrapper cannot come from a protocol; this holds the order the two
+/// are asked in.
 nonisolated protocol HikeCoordinatingIntent: AppIntent {
     var appCoordinator: HikeIntentCoordinator { get }
 }
@@ -48,8 +38,7 @@ nonisolated extension HikeCoordinatingIntent {
     }
 }
 
-/// An intent that opens a hike in the view tree. What it carries is the
-/// resolution order, as ``HikeCoordinatingIntent`` does.
+/// An intent that opens a hike in the view tree.
 nonisolated protocol HikeOpeningIntent: AppIntent {
     var openRequests: HikeOpenRequests { get }
 }

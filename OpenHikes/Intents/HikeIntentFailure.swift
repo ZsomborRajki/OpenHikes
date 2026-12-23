@@ -4,71 +4,55 @@
 //
 //  Everything an intent can refuse to do, and the sentence it refuses with.
 //
-//  Separate from ``RecordingFailure`` rather than an alias for it: the two
-//  answer different questions. A `RecordingFailure` says why the *recorder*
-//  stopped; this says why the *request* could not be honoured, and half of its
-//  cases — no recording running, nothing recorded yet — are not failures of
-//  anything, merely answers the hiker has to hear.
+//  Apart from ``RecordingFailure``, which says why the *recorder* stopped. This
+//  says why the *request* could not be met, and some of its cases are answers
+//  and not failures. Every string here is read out loud.
 //
 
 import AppIntents
 import Foundation
 
 nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
-    /// Asked to start a recording while one is already running.
     case alreadyRecording
-    /// The last recording is still being written, or an interrupted one is
-    /// still being recovered. Both are brief, and both are states in which
-    /// starting a new hike would silently do nothing.
+    /// The last recording is still being written, or an interrupted one is still
+    /// being recovered.
     case busyFinishing
-    /// Stopping ended in something the recorder does not have a word for. The
-    /// underlying text is logged where it is caught rather than carried here:
-    /// every string this enum holds is read out loud.
+    /// Stopping ended in something the recorder has no word for. The error's own
+    /// text is logged where it is caught.
     case couldNotSave
-    /// Asked about one hike that is not in the library. Not ``noHikesYet``,
-    /// which is about the library and not about a hike in it.
+    /// One hike that is not in the library.
     case hikeNotFound
-    /// A start that is waiting on location the hiker has not given. Asked
-    /// for again while another Start waits on that prompt; or a Start whose
-    /// intent was cancelled before the prompt, or the precision sheet, was
-    /// answered, and which was withdrawn with it. Nothing was started, and
-    /// the hiker is told why rather than told it began. A Pause asked for
-    /// while a Start waits on either is refused with it too: there is no
-    /// recording to pause until the hiker answers.
-    ///
-    /// The whole sentence is the description, because the watch, whose Pause
-    /// can be refused with it, shows the description alone.
-    case needsLocationPermission
-    /// Asked to stop, pause or report on a recording that is not running.
-    case noActiveRecording
-    /// Nothing has been recorded or imported yet.
-    case noHikesYet
-    /// The library holds hikes, but none of them has been walked: drawn
-    /// lines, trails saved from the community, a GPX with no clock. Not
-    /// ``noHikesYet``, whose sentence the library would contradict.
-    case nothingWalkedYet
-    /// Asked to resume one that is not paused.
-    case notPaused
-    /// The recorder refused, in its own words.
-    case recording(RecordingFailure)
-    /// Asked to stop a recording too short to save that holds photographs or
-    /// places. Ending it would throw them away, which the recording screen
-    /// asks about first (``RecordingStopStep/confirmDiscard``), and Siri, the
-    /// control and the watch cannot ask. So it is left as it was.
+    /// A start that is waiting on location the hiker has not given: asked for
+    /// again while another Start waits on the prompt, or withdrawn because its
+    /// intent was cancelled first. A Pause is refused with it too, because there
+    /// is no recording to pause until the hiker answers.
     ///
     /// The whole sentence is the description, because the watch shows the
     /// description alone.
-    case recordingNeedsDiscardChoice
-    /// The store could not be read. Carries nothing for the same reason
-    /// ``couldNotSave`` does not.
-    case storage
-    /// Asked to start a recording while a walk is under way along `trail`.
-    /// A hiker walks or records, never both, and ending a walk is the
-    /// hiker's call to make on the screen, not Siri's or Control Center's.
+    case needsLocationPermission
+    case noActiveRecording
+    /// The library is empty.
+    case noHikesYet
+    /// The library holds hikes, but none has been walked: drawn lines, trails
+    /// saved from the community, a GPX with no clock.
+    case nothingWalkedYet
+    case notPaused
+    /// The recorder refused, in its own words.
+    case recording(RecordingFailure)
+    /// Asked to stop a recording with no line that holds photographs or places.
+    /// Ending it would throw them away, which only the recording screen can ask
+    /// about (``RecordingStopStep/confirmDiscard``), so it is left as it was.
     ///
-    /// The whole sentence is the description, with no recovery suggestion:
-    /// "You're hiking X." on its own does not say that nothing started, or
-    /// what to do instead.
+    /// The whole sentence is the description, as for
+    /// ``needsLocationPermission``.
+    case recordingNeedsDiscardChoice
+    /// The store could not be read. The error's own text is logged.
+    case storage
+    /// Asked to start a recording while a walk is under way along `trail`, which
+    /// only the hiker may end, on the screen.
+    ///
+    /// The whole sentence is the description: "You're hiking X." alone does not
+    /// say that nothing started.
     case walking(trail: String)
 
     var errorDescription: String? {
@@ -103,19 +87,14 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
             nil
         case .busyFinishing: String(localized: "Try again in a moment.")
         case .recording(let failure): failure.recoverySuggestion
-        // Fixed rather than the store's own words: what SwiftData has to say
-        // about a failed fetch is a sentence for a developer, and this one is
-        // spoken. `HikeIntentCoordinator` logs it instead.
+        // Fixed, because SwiftData's own words are a developer's.
         case .couldNotSave, .storage: String(localized: "Open OpenHikes to check on your hikes.")
         }
     }
 }
 
-/// What the system reads out when an intent throws.
-///
-/// `AppIntents` renders a thrown error through this conformance and ignores
-/// `LocalizedError` — so without it, every refusal above reaches Siri as the
-/// framework's own generic "there was a problem" line.
+/// What the system reads out when an intent throws. It ignores `LocalizedError`,
+/// so without this Siri says only that there was a problem.
 nonisolated extension HikeIntentFailure: CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         let reason = errorDescription ?? String(localized: "Something went wrong.")

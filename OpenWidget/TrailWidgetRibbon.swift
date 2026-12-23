@@ -2,42 +2,25 @@
 //  TrailWidgetRibbon.swift
 //  OpenWidget
 //
-//  The Trail widget's elevation ribbon: the shape of the route's climb as a
-//  low silhouette along the bottom edge, where the progress hairline was.
+//  The Trail widget's elevation ribbon: the shape of the route's climb along the
+//  bottom edge, with the ground behind the hiker filled in the trail's color.
+//  A route with no heights has none, and gets the hairline.
 //
-//  **It is the progress bar, with the trail's shape.** With nobody on the
-//  trail it is the whole climb in one shade, which a placed widget shows most
-//  of the time, and is what makes one trail's widget look unlike another's.
-//  With a hiker on it, the ground behind them is filled in the trail's color
-//  and they stand on the line as a dot, so one glance says how far along they
-//  are and what is still to climb.
+//  **Position, not coverage.** Filling the first third for a hiker who walked the
+//  last third would shade ground they never stood on. So the fill is the ground
+//  behind them, by where they are and which way they are going
+//  (`TrailWayBehind`), as the map above it draws. The percentage hiked is what
+//  VoiceOver hears, and the Trail Stats widget's bar.
 //
-//  **Position, not coverage.** The hairline drew how much of the trail was
-//  hiked. A silhouette is a picture of the ground, and filling its first
-//  third for a hiker who walked its last third would shade ground they never
-//  stood on. So the fill is the ground behind the hiker, by where they are
-//  and which way they are going (`TrailWayBehind`), which is also what the
-//  map above it draws at the line's full width. The percentage hiked is
-//  still what VoiceOver hears, and what the Trail Stats widget's bar draws.
+//  **On the widget's bottom edge, out to its sides.** A rendered map leaves no
+//  room to spare under its trail, and a ribbon inside the widget's margins stands
+//  in the lowest stretch of nearly every trail on a medium widget. So it is drawn
+//  in the background, the one layer that reaches the edge (`TrailWidgetContent`).
+//  The route itself runs between the content's sides, and the ground carries on
+//  level from its two ends.
 //
-//  **It stands on the widget's bottom edge, and runs out to its sides.** A
-//  rendered map leaves room under its trail, and none to spare: a ribbon
-//  inside the widget's margins stood in the trail's lowest stretch on every
-//  trail that fills the widget's height, which in a medium widget is nearly
-//  all of them. So it is drawn with the map, in the widget's background,
-//  which is the one layer that reaches the edge: the content above it is
-//  held in by the system's margins as well as the widget's own padding. The
-//  route itself still runs between those, under the ends of the words above
-//  it, and the ground carries on level from its two ends to the widget's
-//  sides.
-//
-//  **It is as tall as the line above it lets it be.** The room under a
-//  trail is the trail's (`TrailLineRoom`): a line that fills the map's
-//  height comes down to within a few points of the ribbon, and its end mark
-//  further. Where the ribbon's own outline would reach what is drawn there,
-//  the ribbon is drawn lower (`height(under:within:width:)`).
-//
-//  A route with no heights has no ribbon, and keeps the hairline.
+//  **As tall as the line above it lets it be** (`TrailLineRoom`): where its
+//  outline would reach what is drawn there, it is drawn lower.
 //
 
 import OpenHikesShared

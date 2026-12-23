@@ -2,11 +2,7 @@
 //  TrailWidgetFooter.swift
 //  OpenWidget
 //
-//  The Trail widget's bottom line: drawn only while something is happening.
-//
-//  A trail nobody is on has no bottom line. The widget is a map, and with
-//  nothing under way the map keeps its lower edge. Somebody on the trail gets
-//  what is left of it, and when they arrive. A recording gets its clock.
+//  The Trail widget's bottom line, drawn only while something is happening.
 //
 //  | Subject              | Leading                 | Trailing                    |
 //  |----------------------|-------------------------|-----------------------------|
@@ -14,28 +10,14 @@
 //  | A follow, no walk    | distance left           | nothing                     |
 //  | A recording          | the clock               | the chip the header cut off |
 //
-//  **The clock is the one thing here that moves.** WidgetKit redraws a
-//  recording every twenty minutes at best, and `Text(timerInterval:)` is
-//  ticked by the system between two of them at no cost to the budget. It is
-//  the session's clock, which a pause does not stop, for the reason the
-//  Trail Stats widget's heading gives (`TrailStatsPresentation`): the glyph
-//  that leads the top line says the recording is paused. VoiceOver is given
-//  the same clock, counting (`WidgetSpokenValue`).
+//  **The clock is the one thing here that moves.** WidgetKit redraws a recording
+//  every twenty minutes at best, and the system ticks `Text(timerInterval:)`
+//  between two of them at no cost to the budget. It runs through a pause, and the
+//  arrival goes once it has passed, for the reasons in `TrailStatsPresentation`.
+//  A time left goes with its arrival, and the line says the distance instead.
 //
-//  **The arrival is a clock time, and goes when it has passed**, as on the
-//  Trail Stats widget: it stays true between two writes, which a time left
-//  does not, and the timeline holds an entry dated at the arrival so that it
-//  is gone on time (`TrailWidgetProvider.timeline(from:)`). The time left
-//  of a walk under way goes with it, and the line says the distance left
-//  instead (`SharedTrailSnapshot.secondsLeft(asOf:)`).
-//
-//  **The trailing chip is the header's overflow.** The small size's header
-//  has room for two of a recording's three chips. The third, the average
-//  speed, has this line to stand on, so the small size shows every figure the
-//  larger ones do.
-//
-//  A value and not a view, as `TrailStatsPresentation` is: a suite reads the
-//  words without rendering a widget.
+//  **The trailing chip is the header's overflow**: the small size's header has
+//  room for two of a recording's three chips.
 //
 
 import Foundation
@@ -113,9 +95,7 @@ nonisolated extension TrailWidgetFooter {
     }
 }
 
-/// The bottom line, drawn. Decoration to VoiceOver, like everything else on
-/// the widget: its one element speaks ``TrailWidgetFooter/spoken``, the
-/// clock included.
+/// The bottom line, drawn. VoiceOver hears ``TrailWidgetFooter/spoken``.
 struct TrailWidgetFooterLine: View {
     let footer: TrailWidgetFooter
     /// Light-on-map, matching the chips above.
@@ -144,11 +124,9 @@ struct TrailWidgetFooterLine: View {
             case let .clock(start):
                 clockLine(from: start)
             case let .text(text):
-                // A long translation, a narrow widget or text set larger
-                // gives up the words first, then the arrival. The last form
-                // is drawn whether it fits or not, so it is the one that
-                // takes the width there is: a lead longer than the line is
-                // set smaller, and cut short before it leaves the widget.
+                // A long translation, a narrow widget or larger text gives up the words
+                // first, then the arrival. The last form is drawn whether it fits or not,
+                // so it is the one that takes all the width and shrinks.
                 ViewThatFits(in: .horizontal) {
                     line(text, arrival: .words)
                     line(text, arrival: .time)

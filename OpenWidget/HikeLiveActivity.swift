@@ -2,33 +2,16 @@
 //  HikeLiveActivity.swift
 //  OpenWidget
 //
-//  The Live Activity itself: one `ActivityConfiguration` covering both things
-//  a hiker can have running, because ``HikeActivityAttributes`` covers both.
+//  The Live Activity: one `ActivityConfiguration` for a recording and for a
+//  followed trail. `HikeLiveActivityController` in the app decides when one
+//  starts, updates and ends.
 //
-//  The app decides when one starts, updates and ends — see
-//  `HikeLiveActivityController` in the app target. Everything drawn here comes
-//  from `context.state`, and nothing in this file reads the App Group store,
-//  asks for a location, or knows what a route profile is. That is the same
-//  division the widget keeps, and it is what lets the activity stay correct
-//  while the app is suspended: the system holds the last content it was given.
+//  Everything drawn comes from `context.state`. Nothing here reads the App
+//  Group or asks for a location, so the panel holds while the app is suspended.
 //
-//  There are two buttons. One pauses or resumes. A `LiveActivityIntent` runs
-//  in the *app's* process, so its type has to be compiled into both the app
-//  and this extension — and `OpenHikes/` and `OpenWidget/` are file-system
-//  -synchronized groups belonging to different targets, which leaves the
-//  shared package as the only place both can see. That used to be the
-//  objection; `ToggleHikeRecordingIntent` has since proved the same extraction
-//  for the Control Center control, so the mechanism is no longer unbuilt —
-//  see ``PauseHikeActivityIntent``. The other is Stop, which is a link rather
-//  than an intent, and opens the app with Stop's question up; the same
-//  header gives the argument.
-//
-//  A tap anywhere else still opens the recording screen, which is where the
-//  rest of the controls are.
-//
-//  The same activity reaches a paired Apple Watch's Smart Stack with no
-//  watch-side code at all: the `.small` family below is what it is drawn from
-//  there, and ``HikeActivitySmallView`` is its layout.
+//  Pause and Resume are intents, and Stop is a link that opens the app with
+//  Stop's question up (`HikeActivityControlIntents.swift`). A tap anywhere
+//  else opens the recording, or the trail's own screen.
 //
 
 import ActivityKit
@@ -47,23 +30,16 @@ struct HikeLiveActivity: Widget {
             .activitySystemActionForegroundColor(
                 Color(hex: context.attributes.tintHex)
             )
-            // A tap opens the recording screen or the trail's detail view —
-            // the same destinations the widget offers, through the same links.
             .widgetURL(context.attributes.deepLink)
         } dynamicIsland: { context in
             dynamicIsland(for: context)
         }
-        // The paired watch's Smart Stack. Without this family watchOS builds
-        // the activity out of the compact island's two regions — a glyph and
-        // one number, laid out for a pill beside the camera — and a hiker
-        // following a trail gets neither its name nor how much is left.
-        // ``HikeActivityContentView`` draws the layout meant for the wrist.
+        // The paired watch's Smart Stack. Without this family watchOS builds the
+        // activity out of the compact island's two regions, which name no trail
+        // and say nothing of what is left.
         .supplementalActivityFamilies([.small])
     }
 
-    /// Split out of the builder above so neither closure grows past the point
-    /// where it can be read, and so the four regions sit next to each other
-    /// rather than nested three deep.
     private func dynamicIsland(
         for context: ActivityViewContext<HikeActivityAttributes>
     ) -> DynamicIsland {
@@ -106,13 +82,9 @@ struct HikeLiveActivity: Widget {
         .keylineTint(tint)
     }
 
-    /// The clock for a recording, the distance left for a follow, and nothing
-    /// at all for a hiker who has lost the trail — an empty region collapses,
-    /// which is the right answer rather than a dash.
-    ///
-    /// The frame goes on only when there is a figure, as it did when each
-    /// case framed itself, so the empty case is still the bare nothing the
-    /// region collapses around.
+    /// The clock or the distance left, and nothing at all when there is neither.
+    /// The frame goes on only with a figure, because the region collapses around
+    /// an empty view and not around a framed one.
     @ViewBuilder
     private func expandedTrailing(
         _ presentation: HikeActivityPresentation
@@ -123,13 +95,10 @@ struct HikeLiveActivity: Widget {
         }
     }
 
-    /// The trail's name, whatever is wrong with the walk, the chips, and the
-    /// progress hairline — everything that reads left to right rather than
-    /// stacking beside the sensor housing.
+    /// The trail's name, its status, its progress and the chips.
     ///
-    /// This is also the only region that speaks: the expanded island is read
-    /// as one element, so the label and value are attached here where the
-    /// whole presentation is in scope.
+    /// The one region that speaks: the expanded island is read as one element, so
+    /// the label and the value are attached here.
     private func expandedBottom(
         _ presentation: HikeActivityPresentation,
         tint: Color
@@ -150,10 +119,8 @@ struct HikeLiveActivity: Widget {
         .accessibilityValue(presentation.accessibilityValue)
     }
 
-    /// The same control the Lock Screen draws, in the one expanded region with
-    /// width to spare. Outside ``expandedBottom(_:tint:)`` deliberately: that
-    /// region is a single combined element, and a button inside one cannot be
-    /// pressed by VoiceOver.
+    /// The pause, the resume and the Stop. Outside ``expandedBottom(_:tint:)``,
+    /// because VoiceOver cannot press a button inside a combined element.
     private func expandedCenter(
         for context: ActivityViewContext<HikeActivityAttributes>
     ) -> some View {

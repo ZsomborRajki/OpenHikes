@@ -2,13 +2,8 @@
 //  HikeReportIntents.swift
 //  OpenHikes
 //
-//  The questions worth asking a phone you are not looking at: how far in am I,
-//  what did I do today, what was the last one — and, since ``HikeEntity``
-//  exists, how long was *that* one.
-//
-//  They all answer with a dialog and stay in the background. None of them
-//  opens the app: the answer is one sentence, and a walk interrupted to read a
-//  screen is a worse answer than the sentence.
+//  The questions worth asking a phone you are not looking at. Each is answered
+//  with one sentence, in the background.
 //
 
 import AppIntents
@@ -41,10 +36,8 @@ struct HikeDistanceTodayIntent: AppIntent, HikeCoordinatingIntent {
     )
     @available(iOS 26.0, *) static let supportedModes: IntentModes = .background
 
-    /// What the totals are read back against — "today", not a date. The
-    /// coordinator resolves which day that is against the hiker's own
-    /// calendar, so this string and that fetch have to keep meaning the same
-    /// thing.
+    /// What the totals are read back against. The coordinator resolves the day,
+    /// so this string and that fetch have to go on meaning the same.
     private static let dayLabel = String(localized: "today")
 
     @Dependency var appCoordinator: HikeIntentCoordinator
@@ -70,9 +63,7 @@ struct LastHikeIntent: AppIntent, HikeCoordinatingIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         let hike = try await coordinator.lastOuting()
-        // The value is returned as well as spoken so a Shortcut can carry the
-        // sentence into a message or a note, which is most of what anybody
-        // builds a shortcut around this for.
+        // Returned as well as spoken, so that a Shortcut can carry it on.
         return .result(
             value: hike.spokenSummary,
             dialog: IntentDialog("\(hike.spokenSummary)")
@@ -80,17 +71,9 @@ struct LastHikeIntent: AppIntent, HikeCoordinatingIntent {
     }
 }
 
-/// The parameterised sibling of ``LastHikeIntent``: how long a *named* hike
-/// was, rather than the most recent one.
-///
-/// This is the first intent in the app to take a parameter at all, and the
-/// reason ``HikeEntity`` exists — "How long was my Thumsee hike?" was
-/// unanswerable while every intent here was parameterless.
-///
-/// It reads its clock off the row's stored ``Hike/durationSeconds`` through
-/// ``HikeIntentCoordinator`` — the figure ``LastHikeIntent`` gives the same
-/// recording — rather than through `HikeRouteStatistics`, which walks every
-/// point on the calling thread, inside an intent with a system execution budget.
+/// How far and how long a *named* hike was. Its clock is the row's stored
+/// ``Hike/durationSeconds``: an intent has a budget, and `HikeRouteStatistics`
+/// walks every point.
 struct HikeDurationIntent: AppIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Hike Summary"
     // periphery:ignore - see `HikeDistanceTodayIntent.description`.
@@ -105,14 +88,9 @@ struct HikeDurationIntent: AppIntent, HikeCoordinatingIntent {
     @Dependency var appCoordinator: HikeIntentCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-        // Resolved again rather than read off the parameter, because an entity
-        // can outlive the hike it names — a shortcut built last month, a
-        // Spotlight result for a walk since deleted — and the stale copy would
-        // otherwise be reported as fact.
+        // Read again and not taken off the parameter, because an entity can
+        // outlive the hike it names.
         let report = try await coordinator.finishedHike(withID: hike.id)
-        // Returned as well as spoken for the reason ``LastHikeIntent`` gives:
-        // a Shortcut carrying the sentence into a message or a note is most of
-        // what anybody builds one of these around.
         return .result(
             value: report.spokenSummary,
             dialog: IntentDialog("\(report.spokenSummary)")

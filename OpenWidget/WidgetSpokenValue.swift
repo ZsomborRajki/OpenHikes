@@ -2,25 +2,17 @@
 //  WidgetSpokenValue.swift
 //  OpenWidget
 //
-//  What a widget's one accessibility element says after its name: words,
-//  and among them a recording's clock, which goes on counting.
+//  What a widget's one accessibility element says after its name: words, and
+//  among them a recording's clock, which goes on counting.
 //
-//  **The spoken clock is the drawn clock.** A recording's widget draws
-//  `Text(timerInterval:)`, which the system ticks between two redraws, and a
-//  redraw can be twenty minutes away, or six hours while the recording is
-//  paused. Spoken as the words it stood at when the payload was written, the
-//  clock told VoiceOver one minute while the widget showed an hour and one.
-//  So the same timer is put into the element's value, where the system keeps
-//  it as it keeps the one on screen: read off a Home Screen widget twice,
-//  66 seconds apart, the value went from 10:41 to 11:47 with no redraw
-//  between.
+//  **The spoken clock is the drawn clock**, a `Text(timerInterval:)` in the
+//  element's value, which the system ticks as it does the one on screen: read
+//  twice, 66 seconds apart, it went from 10:41 to 11:47 with no redraw between.
+//  Written as words it would stand still until the next redraw, which can be
+//  twenty minutes away, or six hours while the recording is paused.
 //
-//  The widget is still one element, and the drawn timer is still hidden from
-//  VoiceOver: a second element with nothing but a running number in it would
-//  say what this one says, without the word that says what it counts.
-//
-//  The parts are kept, and not only the sentence, so that a suite reads the
-//  words without rendering a widget.
+//  The widget is still one element: a second one holding only a running number
+//  would not say what it counts.
 //
 
 import Foundation
@@ -60,7 +52,7 @@ nonisolated struct WidgetSpokenValue: Equatable {
     /// The parts that say something, in the order they are said.
     let parts: [Part]
 
-    /// Anything missing or empty is left out rather than announced.
+    /// Anything missing or empty is left out.
     init(_ parts: [Part?]) {
         self.parts = parts.compactMap(\.self).filter { !$0.isEmpty }
     }

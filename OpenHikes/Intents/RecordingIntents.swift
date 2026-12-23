@@ -4,12 +4,8 @@
 //
 //  Start, pause, resume and stop, without taking the phone out.
 //
-//  All four run in the background: the hiker's hands are busy and the phone
-//  is in a pocket, so an intent that insisted on bringing the app to the front
-//  would be answering a different request than the one asked. The exception is
-//  a prompt only the foreground can show — Core Location never asked, or asked
-//  and answered at reduced accuracy — where start and resume hand the hiker
-//  to the app *and carry on there* rather than quietly failing to record.
+//  All four run in the background. Start and resume go on in the app when they
+//  would meet a location prompt, which only the foreground can show.
 //
 
 import AppIntents
@@ -18,10 +14,8 @@ import OpenHikesShared
 
 struct StartHikeRecordingIntent: AppIntent, ForegroundContinuableIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Start Hike Recording"
-    // A key of its own for the category, which every recording action names,
-    // because a status badge's "Recording" says what is happening now, and
-    // Spanish names that apart from the activity these are filed under
-    // («Grabando», «Grabación»).
+    // The category has a key of its own because a status badge also says
+    // "Recording", and Spanish tells the two apart («Grabando», «Grabación»).
     static let description = IntentDescription(
         "Starts recording a new hike, with the screen off and the phone in your pocket.",
         categoryName: LocalizedStringResource("intent.category.recording", defaultValue: "Recording")
@@ -36,16 +30,11 @@ struct StartHikeRecordingIntent: AppIntent, ForegroundContinuableIntent, HikeCoo
                 IntentDialog("OpenHikes needs your location before it can record a hike.")
             )
         }
-        // Reached in the foreground when the branch above ran, which is the
-        // whole point of it: `recorder.start()` is the only call that asks
-        // Core Location anything, and the prompt it puts up cannot be shown
-        // from the background.
         let recording = try await coordinator.startRecording()
         return .result(dialog: IntentDialog("\(Self.confirmation(for: recording))"))
     }
 
-    /// A just-started recording has walked nothing and lasted no time, so its
-    /// own summary would read "You're 0 metres in, 0s elapsed."
+    /// A recording that has just started has no figures for a summary.
     nonisolated private static func confirmation(for recording: LiveRecordingReport) -> String {
         guard let trailName = recording.trailName, !trailName.isEmpty else {
             return String(localized: "Recording your hike.")
@@ -81,10 +70,7 @@ struct ResumeHikeRecordingIntent: AppIntent, ForegroundContinuableIntent, HikeCo
     @Dependency var appCoordinator: HikeIntentCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        // Resuming meets the accuracy prompt on the same two lines starting
-        // does — `HikeRecorder.resume()` calls `requestTemporaryFullAccuracy()`
-        // and then fails with `.preciseLocationRequired` when it did not land
-        // — so it earns the same foreground hand-off.
+        // Resuming meets the same accuracy prompt starting does.
         if await coordinator.authorization.needsForeground {
             try await askToContinueInForeground(
                 IntentDialog("OpenHikes needs your location before it can pick your hike back up.")

@@ -3,20 +3,14 @@
 //  OpenHikesShared
 //
 //  The URL a widget tap hands back to the app, and the parser that turns it
-//  back into a destination — a hike, the live recording, or the live
-//  recording's Stop. Both halves live here so the widget can't format a link
-//  the app doesn't recognise.
+//  back into a destination, together so that no link is written that the app
+//  does not know.
 //
-//  The Stop is the Live Activity's: a button on the Lock Screen can ask
-//  nothing, and the app's Stop asks first — a name, with *Discard Recording*
-//  and *Keep Recording* beside it — so the panel's Stop opens the app with
-//  that question up rather than ending anything itself. A build from before
-//  it reads the link as one it does not know, and only opens.
+//  The Stop is the Live Activity's (`HikeActivityControlIntents.swift`). A build
+//  from before it does not know the link, and only opens.
 //
-//  No URL scheme registration is needed for this to work: the system already
-//  knows which app owns a widget and routes `widgetURL` straight to it. The
-//  scheme is only a label — declare it in an Info.plist if these links ever
-//  need to be openable from outside the app (Safari, another app, a shortcut).
+//  The scheme needs no registration, because the system routes a `widgetURL` to
+//  the app that owns the widget. Only a link opened from outside the app would.
 //
 
 import Foundation
@@ -59,9 +53,8 @@ public enum TrailWidgetDeepLink {
         return components.url
     }
 
-    /// What a link points at, or `nil` for anything this doesn't
-    /// recognise — including links from a future version, which should open
-    /// the app rather than be acted on wrongly.
+    /// What a link points at, or `nil` for one this build does not know, a later
+    /// version's included, which then only opens the app.
     public static func destination(from url: URL) -> Destination? {
         guard url.scheme == scheme else { return nil }
         switch url.host {

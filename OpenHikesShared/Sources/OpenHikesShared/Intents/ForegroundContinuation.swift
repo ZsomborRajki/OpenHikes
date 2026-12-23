@@ -4,21 +4,14 @@
 //
 //  Carrying an intent on in the app, on every release the app supports.
 //
-//  iOS 26 replaced `ForegroundContinuableIntent` with an intent's
-//  `supportedModes` and `continueInForeground(_:alwaysConfirm:)`, and below
-//  26 only the protocol's `requestToContinueInForeground(_:continuation:)`
-//  exists. They are one feature under two spellings — the deprecation tells a
-//  conformance to put `.foreground(.dynamic)` in `supportedModes` instead —
-//  and both keep the property every caller here depends on: once the app is
-//  in front, the *same* `perform()` carries on. The call after this one is the
-//  one that asks Core Location, and its prompt can only appear in the
-//  foreground. `needsToContinueInForegroundError` would not do on either side
-//  of 26: it re-runs `perform()`, and the re-run finds the same unanswered
-//  authorization, because nothing between the two runs asked.
+//  iOS 26 replaced `ForegroundContinuableIntent` with `supportedModes` and
+//  `continueInForeground(_:alwaysConfirm:)`. An intent that hands off declares
+//  both: the conformance lets the older call be written, and iOS 26 reads
+//  `supportedModes`.
 //
-//  So an intent that hands off conforms to `ForegroundContinuableIntent` and
-//  declares `supportedModes` as well: the conformance is what lets the older
-//  call be written at all, and `supportedModes` is what iOS 26 reads.
+//  With either, the *same* `perform()` goes on once the app is in front, where
+//  its next call can ask Core Location. `needsToContinueInForegroundError` runs
+//  `perform()` again instead, which finds the same unanswered authorization.
 //
 
 import AppIntents

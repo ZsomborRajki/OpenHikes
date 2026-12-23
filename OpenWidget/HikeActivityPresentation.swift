@@ -2,51 +2,39 @@
 //  HikeActivityPresentation.swift
 //  OpenWidget
 //
-//  What a Live Activity says, decided here rather than in the widget
-//  extension's view bodies.
+//  What a Live Activity says: which figures lead, and the words. A value, so
+//  that a suite can read it without rendering an `ActivityConfiguration`.
 //
-//  Same argument as ``TrailWidgetMetric``: the app decides when an activity
-//  starts and what goes in it, the extension draws it, and the wording,
-//  rounding and choice of which fact is worth the width have to be made once.
-//  The payload, projections and numeric formatters remain in OpenHikesShared.
-//  These words belong to the target whose build extracts them. The value
-//  tests live in OpenWidgetTests and exercise this without rendering an
-//  ActivityConfiguration.
+//  The payload and the number formats are `OpenHikesShared`'s. The words are
+//  here because this target's build is the one that extracts them into the
+//  widget's catalog.
 //
 
 import Foundation
 import OpenHikesShared
 
-/// One rendered Live Activity, in the smallest form every family can be built
-/// from: the Lock Screen banner, the expanded Dynamic Island, and the two
-/// compact regions all read this.
+/// One Live Activity, for every surface that draws it.
 nonisolated struct HikeActivityPresentation: Sendable, Equatable {
-    /// The trail's name, or the recording's.
     var title: String
-    /// The glyph beside ``title``, and the one the minimal Dynamic Island
-    /// presentation shows on its own.
+    /// Beside ``title``, and alone in the minimal Dynamic Island.
     var symbolName: String
-    /// A short word about what is wrong or unusual — "Paused", "Off trail" —
-    /// or `nil` when the walk is simply proceeding. Never used for anything
-    /// routine: a label that is always there is a label nobody reads.
+    /// A short word about what is unusual, or `nil` for a walk that is simply
+    /// under way: a label that is always there is one nobody reads.
     var statusLabel: String?
-    /// The one number worth the largest type on the screen.
     var primaryValue: String
     var primaryCaption: String
-    /// The second figure, or `nil` for an empty slot rather than a dash: a
-    /// hiker who has lost the trail has no "remaining" that means anything.
+    /// The second figure, or `nil` for an empty slot.
     var secondary: Secondary?
     var metrics: [TrailWidgetMetric]
-    /// Fraction of the trail walked, 0...1, or `nil` when there is nothing to
-    /// measure against — every recording, and a follow with no live fix.
+    /// How much of the trail is done, `0...1`, or `nil` with nothing to measure
+    /// against: every recording, and a follow with no live fix.
     var progress: Double?
     var accessibilityLabel: String
     var accessibilityValue: String
 
     enum Secondary: Sendable, Equatable {
-        /// A running clock, which the system ticks without the app sending an
-        /// update. It cannot be told to stop, so a stopped clock is a
-        /// ``figure(value:caption:)``.
+        /// A running clock, which the system ticks. It cannot be told to stop, so
+        /// a stopped one is a ``figure(value:caption:)``.
         case clock(since: Date)
         case figure(value: String, caption: String)
     }
@@ -55,9 +43,7 @@ nonisolated struct HikeActivityPresentation: Sendable, Equatable {
 nonisolated extension HikeActivityAttributes {
     /// The presentation for `state`.
     ///
-    /// - Parameter metricLimit: how many stat chips the family has room for,
-    ///   applied the way ``TrailWidgetLayout`` applies it in the widget —
-    ///   most useful first, so truncating drops the least useful.
+    /// - Parameter metricLimit: how many stat chips the surface has room for.
     func presentation(
         for state: ContentState,
         metricLimit: Int = 3,
@@ -79,9 +65,8 @@ nonisolated extension HikeActivityAttributes {
         }
     }
 
-    /// A recording leads with how far has been walked and how long it has
-    /// taken, because nothing knows how far it is going to be. There is no
-    /// progress bar for the same reason — a bar with no end is a decoration.
+    /// A recording leads with how far and how long it has been. It has no
+    /// progress bar, because nothing knows how far it will go.
     private func recordingPresentation(
         for state: ContentState,
         metricLimit: Int,
@@ -127,11 +112,8 @@ nonisolated extension HikeActivityAttributes {
         )
     }
 
-    /// The glyph and the word for each thing a recording can be doing.
-    ///
-    /// `nil` for a running one deliberately: a status line that is always
-    /// populated is a status line nobody reads, so the ordinary case says
-    /// nothing and the two that need attention stand out.
+    /// The glyph and the word for what a recording is doing. No word for a running
+    /// one (``HikeActivityPresentation/statusLabel``).
     private static func recordingStatus(
         for runState: ContentState.RunState
     ) -> (symbolName: String, label: String?) {
@@ -142,18 +124,13 @@ nonisolated extension HikeActivityAttributes {
         }
     }
 
-    /// A followed trail leads with the percentage and what is left, because
-    /// both of those are only answerable when there *is* an end — and drops
-    /// straight back to the trail's own length when the hiker has no usable
-    /// fix, rather than claiming 0%.
+    /// A followed trail leads with the percentage and what is left, and falls back
+    /// to the trail's length when there is no usable fix, rather than claim 0%.
     ///
-    /// A walk under way changes what the percentage *means*, and says so:
-    /// it is coverage rather than position, captioned *Hiked*, with the
-    /// walk's own clock in the second slot — ticking while it runs, frozen
-    /// while it is paused or finished — and the distance left moved into the
-    /// chips so it is not lost to the clock. Paused and Finished outrank
-    /// *Off trail* for the status word: a paused hiker is standing still
-    /// wherever they are, and a finished one is done.
+    /// With a walk under way the percentage is coverage and not position, so it is
+    /// captioned *Hiked*. The walk's clock takes the second slot, and the distance
+    /// left moves into the chips. Paused and Finished come before *Off trail*,
+    /// because they are true wherever the hiker stands.
     private func followingPresentation(
         for state: ContentState,
         metricLimit: Int,
@@ -218,11 +195,8 @@ nonisolated extension HikeActivityAttributes {
         )
     }
 
-    /// The figures a walk contributes, or their absence for a plain follow.
-    ///
-    /// The distance left is computed once and spent twice — as the chip a
-    /// walk shows it in, and as the second slot a plain follow keeps it in —
-    /// so the two surfaces cannot round it differently.
+    /// The figures a walk contributes, or their absence for a plain follow. The
+    /// distance left is formatted once, for the chip or for the second slot.
     private struct WalkFigures {
         let coveredFraction: Double?
         let remaining: String?
@@ -234,9 +208,7 @@ nonisolated extension HikeActivityAttributes {
             return TrailWidgetMetric(kind: .remaining, value: remaining)
         }
 
-        /// Beside the distance left, which is where a hiker looks for it —
-        /// ahead of the height chips, which describe where they are rather
-        /// than what is still to do.
+        /// Beside the distance left, ahead of the height chips.
         let timeLeftMetric: TrailWidgetMetric?
 
         init(attributes: HikeActivityAttributes, state: ContentState, locale: Locale) {
@@ -250,11 +222,8 @@ nonisolated extension HikeActivityAttributes {
         }
     }
 
-    /// The glyph and the word for a followed trail: what the walk is doing
-    /// when there is one, otherwise only whether the hiker is on the trail.
-    ///
-    /// `nil` for the ordinary case for the reason ``recordingStatus(for:)``
-    /// gives: a status line that is always populated is one nobody reads.
+    /// The glyph and the word for a followed trail: what the walk is doing, and
+    /// otherwise only whether the hiker is on the trail.
     private static func followingStatus(
         runState: ContentState.RunState?,
         isOnRoute: Bool
@@ -269,8 +238,7 @@ nonisolated extension HikeActivityAttributes {
         }
     }
 
-    /// Joins the spoken figures and the chips into the single phrase VoiceOver
-    /// reads, dropping whatever the state had nothing to say about.
+    /// The figures and the chips as the one phrase VoiceOver reads.
     private static func spoken(
         _ parts: [String?],
         metrics: [TrailWidgetMetric]

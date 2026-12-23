@@ -2,49 +2,32 @@
 //  TrailWidgetCanvas.swift
 //  OpenWidget
 //
-//  The surface both widget states are drawn on.
+//  The surface a trail and a recording are both drawn on.
 //
-//  A trail and a recording in progress share a shape: text over a map that is
-//  the widget's *background* rather than a subview, on a plain fill that shows
-//  through until the first render lands, read as one element because the whole
-//  widget is one tap target.
+//  **The map is a container background**, so that it runs edge to edge and the
+//  system rounds it to the widget's corners. The system can also drop it, in
+//  StandBy and on a tinted Home Screen, so the text has to stand on its own.
 //
-//  Each half of that has a reason, and each was written out twice.
+//  **A plain fill is under it**, for a snapshot whose map has not rendered.
 //
-//  **The map is a container background**, so it runs edge to edge under the
-//  text and the system rounds it to the widget's own corner radius. It also
-//  means the system can drop it wherever container backgrounds do not belong —
-//  StandBy, a tinted Home Screen — and the text still stands on its own.
-//
-//  **The plain fill is underneath it**, because a snapshot that has not
-//  rendered yet, or never will, leaves the fallback glyph needing something
-//  behind it.
-//
-//  **One accessibility element**, because a widget is one tap target: the
-//  trail's name is spoken on every family even though none of them draw it any
-//  more, and for a recording it is the only place the paused state is put into
-//  words.
+//  **One accessibility element**, because a widget is one tap target. It is the
+//  only place the trail's name is said.
 //
 
 import SwiftUI
 import WidgetKit
 
 extension View {
-    /// Puts this text on the widget's canvas and reads the result as one
-    /// thing.
+    /// Puts this text on the widget's canvas and reads the result as one thing.
     ///
     /// - Parameters:
-    ///   - padding: How far in the text stands, inside the system's own
-    ///     content margins.
-    ///   - bottomPadding: The same for the bottom edge, which is a trail's
-    ///     to say: its bottom line stands on the ribbon drawn in
-    ///     `background`.
-    ///   - label: Spoken first. The trail's name in both states.
-    ///   - value: Spoken after it — the status line and the stat chips, which
-    ///     is where the two states genuinely differ, and a recording's clock,
-    ///     which goes on counting.
-    ///   - background: What goes on the plain fill. The map, and for a trail
-    ///     with a rendered basemap the scrim over it.
+    ///   - padding: How far in the text stands, inside the system's own content
+    ///     margins.
+    ///   - bottomPadding: The same for the bottom edge, where a trail's bottom
+    ///     line stands on the ribbon drawn in `background`.
+    ///   - label: Spoken first: the trail's name, or the recording's state.
+    ///   - value: Spoken after it.
+    ///   - background: What goes on the plain fill.
     func trailWidgetCanvas(
         padding: CGFloat,
         bottomPadding: CGFloat,

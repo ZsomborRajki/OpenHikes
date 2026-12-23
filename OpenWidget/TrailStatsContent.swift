@@ -5,24 +5,20 @@
 //  How the Trail Stats widget is laid out: the figures in the leading seven
 //  tenths, and the map in a panel that runs to the trailing edge.
 //
-//  **The map is in the container background, and the figures are not on
-//  it.** The background is what the system rounds to the widget's corners
-//  and what it takes away in StandBy and on a tinted Home Screen, so a map
-//  drawn there cannot leave a square of pixels behind. Where it is taken
-//  away the panel draws the trail's line alone, as the figures' content:
-//  the shape of the trail survives where its map does not.
+//  **The map is in the container background**, which the system rounds to the
+//  widget's corners, and takes away in StandBy and on a tinted Home Screen.
+//  There the panel draws the trail's line alone, as content.
 //
-//  **Two layers, one layout.** The figures and the background are laid out
-//  apart, each in the whole widget, so both ask one `TrailStatsLayout` where
-//  the panel is.
+//  **Two layers, one layout.** The figures and the background are laid out apart,
+//  each in the whole widget, so both ask one `TrailStatsLayout` where the panel
+//  is.
 //
-//  **The margins are the system's, put back by hand.** They are switched
-//  off for the widget so the panel can reach the edge, and the figures take
-//  `widgetContentMargins` on the three sides that have no map.
+//  **The margins are the system's, put back by hand**: they are switched off so
+//  that the panel can reach the edge, and the figures take `widgetContentMargins`
+//  on the three sides that have no map.
 //
-//  The medium size gives up its lower lines before it clips them: text set
-//  larger, or a phone whose medium widget is shorter, drops the last line
-//  and then the one before it.
+//  The medium size drops its last line, and then the one before it, before it
+//  clips them.
 //
 
 import OpenHikesShared

@@ -4,22 +4,12 @@
 //
 //  What Siri and Spotlight offer without the hiker building a shortcut first.
 //
-//  Every phrase has to carry `\(.applicationName)` — the system will not
-//  register one that doesn't, and it fails by simply never matching rather
-//  than by complaining. Several spellings per intent because the ones people
-//  actually say are not the ones an intent is titled: "start a hike" and
-//  "record a hike" are the same request.
+//  Every phrase has to carry `\(.applicationName)`. One that does not is never
+//  matched, and nothing says so.
 //
-//  Ten is the system's ceiling on shortcuts per app, and **all ten are now
-//  spent**: the whole recording loop, the three questions, and the three that
-//  take a parameter — `HikeDurationIntent`, `OpenHikeIntent` and
-//  `RecordAlongTrailIntent`, which is what ``HikeEntity`` was built for.
-//
-//  There is no room left, and that is the thing to know before adding one. The
-//  system takes the first ten and drops the rest in silence, so an eleventh
-//  would ship as a feature that simply never appears —
-//  `OpenHikesShortcutsTests` is what refuses it. A new shortcut from here is a
-//  decision about which existing one stops being offered.
+//  **All ten shortcuts the system allows are taken.** It drops any after the
+//  tenth in silence, so a new one takes another's place.
+//  `OpenHikesShortcutsTests` refuses an eleventh.
 //
 
 import AppIntents
@@ -105,10 +95,9 @@ nonisolated struct OpenHikesShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: OpenHikeIntent(),
             phrases: [
-                // "Open <hike> in OpenHikes" is the one people say, and the
-                // parameter is left for the system to fill: a phrase naming
-                // `\(\.$hike)` matches only when the hike is said in that exact
-                // position, where an unparameterised phrase opens the picker.
+                // Both forms, because a phrase with `\(\.$hike)` matches only when
+                // the hike is said in that place, and one without opens the
+                // picker.
                 "Open a hike in \(.applicationName)",
                 "Show a hike in \(.applicationName)",
                 "Open \(\.$hike) in \(.applicationName)",

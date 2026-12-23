@@ -2,12 +2,9 @@
 //  ToggleHikeRecordingIntent.swift
 //  OpenHikesShared
 //
-//  The action shared by the app and its Control Center control.
-//
-//  A control's AppIntent type has to be visible to the widget extension that
-//  draws the control and to the app process that performs it. The protocol is
-//  the narrow bridge back to the app's recorder; the shared package never
-//  owns or guesses recording state.
+//  The action of the Control Center control. It is in this package because the
+//  widget extension draws the control and the app performs it. The protocol
+//  leads back to the app's recorder, and nothing here holds recording state.
 //
 
 import AppIntents
@@ -18,11 +15,9 @@ public protocol HikeRecordingControlHandling: Sendable {
     /// Starts or stops the hiker's hike, whichever the recorder's own phase
     /// calls for when this runs.
     ///
-    /// - Parameter canPromptForLocation: whether this call is running
-    ///   somewhere Core Location's prompts can actually appear. `false` from a
-    ///   background tap, where a prompt would never be shown and the handler
-    ///   answers ``HikeRecordingControlOutcome/requiresForegroundAuthorization``
-    ///   instead of starting a recording nobody could permit.
+    /// - Parameter canPromptForLocation: whether Core Location's prompts can be
+    ///   shown from here. With `false`, a start that would need one answers
+    ///   ``HikeRecordingControlOutcome/requiresForegroundAuthorization``.
     func toggleHikeRecording(
         canPromptForLocation: Bool
     ) async throws -> HikeRecordingControlOutcome
@@ -46,13 +41,9 @@ public struct ToggleHikeRecordingIntent: AppIntent, ForegroundContinuableIntent 
         // Required for App Intents metadata construction.
     }
 
-    /// - Note: ``ForegroundContinuableIntent/askToContinueInForeground(_:)``
-    ///   rather than `needsToContinueInForegroundError(_:)`, for the reason the
-    ///   recording intents in the app carry: that error re-*runs* `perform()`,
-    ///   and the re-run would find the same unanswered authorization, because
-    ///   nothing between the two runs asked Core Location. Continuing carries
-    ///   on in the same `perform()`, where the second call is allowed to reach
-    ///   the recorder and let *it* put the prompt up.
+    /// The second call is made in the same `perform()`, once the app is in front,
+    /// so that it can put the prompt up
+    /// (``ForegroundContinuableIntent/askToContinueInForeground(_:)``).
     public func perform() async throws -> some IntentResult {
         switch try await recordingControl.toggleHikeRecording(
             canPromptForLocation: false

@@ -2,16 +2,13 @@
 //  HikeLiveActivityViews.swift
 //  OpenWidget
 //
-//  The pieces the Live Activity's Lock Screen banner and Dynamic Island are
-//  assembled from.
+//  The pieces the Live Activity's Lock Screen banner, Dynamic Island and Smart
+//  Stack cell are assembled from. What they say is
+//  ``HikeActivityPresentation``'s, which a test can read without rendering.
 //
-//  Split from `HikeLiveActivity.swift` for the same reason
-//  `TrailWidgetComponents.swift` is split from `TrailWidget.swift`: an
-//  `ActivityConfiguration` is a pair of builder closures the system renders
-//  out of process, so anything left inside one can only be looked at, never
-//  reasoned about. Nothing here decides *what* to say — that is
-//  ``HikeActivityPresentation``, a value a test can read without rendering
-//  one — only how to lay it out.
+//  Each surface is one tap target and one accessibility element, so the pieces
+//  hide themselves from VoiceOver. The buttons are the exception
+//  (``HikeActivityControls``).
 //
 
 import AppIntents
@@ -19,31 +16,24 @@ import OpenHikesShared
 import SwiftUI
 import WidgetKit
 
-/// How many stat chips each surface has room for, applied the way
-/// ``TrailWidgetLayout`` applies it in the widget: the chips are ordered
-/// most-useful-first, so truncating drops the least useful one.
+/// How many stat chips each surface has room for. The chips come most useful
+/// first, so a lower limit drops the least useful.
 enum HikeActivityLayout {
     /// The Lock Screen banner is the full width of the display.
     static let lockScreenMetricLimit = 3
-    /// The expanded Dynamic Island loses width to the sensor housing, and its
-    /// bottom region sits under two other regions rather than beside them.
+    /// The expanded island loses width to the sensor housing.
     static let expandedMetricLimit = 2
-    /// The watch's Smart Stack has room for the two headline figures and
-    /// nothing under them — see ``HikeActivitySmallView``.
+    /// See ``HikeActivitySmallView``.
     static let smallMetricLimit = 0
 
     static let progressBarPadding: Double = 2
-    /// How far a figure may shrink before it truncates instead. A distance
-    /// grows a digit at 10 km and again at 100 km, and the banner is narrow
-    /// enough that "12.3 km" and "123 km" have to share one slot.
+    /// How far a figure may shrink before it truncates: "12.3 km" and "123 km"
+    /// share one slot.
     static let figureScaleFloor: Double = 0.7
 }
 
-/// The running clock, which the *system* ticks once a second without the app
-/// spending an update from ActivityKit's budget on it.
-///
-/// `.monospacedDigit()` so the width doesn't jitter as the seconds turn over,
-/// which on a Lock Screen reads as the whole row twitching.
+/// The running clock, which the system ticks at no cost to the update budget.
+/// Its digits are monospaced so that the row keeps its width.
 struct HikeActivityElapsed: View {
     let start: Date
 
@@ -51,15 +41,12 @@ struct HikeActivityElapsed: View {
         Text(countingUpFrom: start)
             .font(.title2.weight(.semibold))
             .monospacedDigit()
-            // VoiceOver reads a live clock as a number that keeps changing
-            // under it. The whole activity is one element and speaks
-            // `accessibilityValue`, which carries the elapsed time as words.
+            // VoiceOver would read a number that changes under it. The element's
+            // value has the elapsed time as words.
             .accessibilityHidden(true)
     }
 }
 
-/// The title row: a glyph, the trail's name, and — only when there is
-/// something wrong — a short word about what.
 struct HikeActivityHeader: View {
     let presentation: HikeActivityPresentation
     let tint: Color
@@ -86,8 +73,7 @@ struct HikeActivityHeader: View {
     }
 }
 
-/// One large number over its caption. The activity's two headline figures are
-/// both drawn with this so they cannot end up different sizes.
+/// One large number over its caption, for both headline figures.
 struct HikeActivityFigure: View {
     let value: String
     let caption: String
@@ -109,19 +95,12 @@ struct HikeActivityFigure: View {
     }
 }
 
-/// The second headline figure: a running recording's clock, a paused one's
-/// frozen clock, or a followed trail's distance remaining — and nothing at
-/// all when there is nothing to put there, since a hiker off the trail has no
-/// "remaining" that means anything.
-///
-/// The surfaces differ only in whether the clock is captioned, so that is the
-/// one thing a caller says.
+/// The second headline figure: a clock, a stopped clock or the distance left,
+/// and nothing for a hiker who has lost the trail.
 struct HikeActivitySecondaryFigure: View {
     let presentation: HikeActivityPresentation
-    /// Whether the clock carries an *Elapsed* caption, as the banner draws it.
-    /// The Smart Stack cell and the Dynamic Island have no line to spare for
-    /// one, and a ticking `h:mm:ss` beside a distance needs no label to be
-    /// read as time.
+    /// Whether the clock carries an *Elapsed* caption, as on the banner. The
+    /// Smart Stack cell and the Dynamic Island have no line to spare for it.
     var captionsClock = false
 
     var body: some View {
@@ -150,21 +129,14 @@ struct HikeActivitySecondaryFigure: View {
     }
 }
 
-/// The panel's own pause and resume, its Stop, and whatever the last tap could
-/// not do.
+/// The panel's pause and resume, its Stop, and what the last tap could not do.
 ///
-/// Its own view, and deliberately *outside* the combined accessibility element
-/// the figures above it form: that block is one tap target and reads as one
-/// sentence, but a button has to be reachable on its own or VoiceOver cannot
-/// press it.
+/// Every surface keeps it outside its combined accessibility element, or
+/// VoiceOver cannot press the buttons.
 ///
-/// Drawn only for a recording that is still going. A followed trail has no
-/// pause worth putting here — the walk is the hiker's, not the app's — and a
-/// `.finished` panel is a result rather than something still waiting for them.
-///
-/// Stop is a link rather than an intent: it opens the app with Stop's
-/// question up, because a button on the Lock Screen can ask nothing —
-/// ``PauseHikeActivityIntent``'s header gives the argument.
+/// Only for a recording that is still going: a finished one is a result, and
+/// a walk along a trail is paused and ended in the app. Why Stop is a link is in
+/// `HikeActivityControlIntents.swift`.
 struct HikeActivityControls: View {
     let subject: HikeActivityAttributes.Subject
     let state: HikeActivityAttributes.ContentState
@@ -206,8 +178,8 @@ struct HikeActivityControls: View {
         }
     }
 
-    /// Red, as the app's own Stop is, and styled as the intent buttons are
-    /// drawn, which a link is not unless asked.
+    /// Red, as the app's own Stop is. A link takes a button's style only when
+    /// asked to.
     @ViewBuilder private var stop: some View {
         if let url = TrailWidgetDeepLink.stopRecordingURL() {
             Link(destination: url) {
@@ -219,13 +191,8 @@ struct HikeActivityControls: View {
         }
     }
 
-    /// What a refusal says out loud, spelled here rather than in the shared
-    /// package because a sentence would have to cross the wire on every
-    /// update and the panel has a 4 KB budget — the payload carries the case.
-    ///
-    /// `.needsPreciseLocation` is the one that matters, and it says what to do
-    /// rather than what went wrong, matching `RecordingFailure`'s own recovery
-    /// wording on the recording screen.
+    /// What a refusal says. The payload carries the case and never the sentence,
+    /// which would cost its 4 KB on every update.
     static func wording(for refusal: HikeActivityControlRefusal) -> LocalizedStringKey {
         switch refusal {
         case .needsPreciseLocation: "Turn on Precise Location in Settings to carry on."
@@ -235,15 +202,12 @@ struct HikeActivityControls: View {
     }
 }
 
-/// The full-width Lock Screen banner, and what the Dynamic Island falls back
-/// to on a device that doesn't have one.
+/// The full-width Lock Screen banner.
 struct HikeActivityLockScreenView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
 
-    /// Built once per body rather than read as a computed property in five
-    /// places — see the "a computed property that sorts looks like a field
-    /// access" note in the repository instructions.
+    /// Resolved once in ``body``, because each read formats every figure again.
     private var resolved: HikeActivityPresentation {
         attributes.presentation(
             for: state,
@@ -264,12 +228,7 @@ struct HikeActivityLockScreenView: View {
         .padding(.horizontal, 4)
     }
 
-    /// Everything the panel says, as one element.
-    ///
-    /// Split out of ``body`` so the accessibility grouping lands on the
-    /// figures alone: this block is one tap target and reads as one sentence,
-    /// but a button inside a combined element is a button VoiceOver cannot
-    /// press, so the control sits beside it rather than within it.
+    /// Everything the panel says, as one element, with the buttons beside it.
     private func figures(_ presentation: HikeActivityPresentation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HikeActivityHeader(presentation: presentation, tint: attributes.tint)
@@ -294,21 +253,16 @@ struct HikeActivityLockScreenView: View {
 
             TrailWidgetMetricRow(metrics: presentation.metrics, onMap: false)
         }
-        // One tap target, so one element — the same rule the widget bodies
-        // follow, and for the same reason: a row of unlabelled glyphs read out
-        // one at a time says nothing.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
         .accessibilityValue(presentation.accessibilityValue)
     }
 }
 
-/// Which layout the activity's content closure draws, by family.
-///
-/// A view of its own because `activityFamily` is an environment value, and
-/// the `ActivityConfiguration` closure is not a view that can read one.
-/// `.medium` is the Lock Screen banner and every other full-width surface;
-/// `.small` is the paired watch's Smart Stack.
+/// Which layout the activity's content draws: `.small` on the paired watch's
+/// Smart Stack, and the banner everywhere else. A view, because
+/// `activityFamily` is an environment value and the `ActivityConfiguration`
+/// closure cannot read one.
 struct HikeActivityContentView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
@@ -326,18 +280,12 @@ struct HikeActivityContentView: View {
 }
 
 /// The activity on a paired Apple Watch: the title row, the two headline
-/// figures, and a followed trail's progress — the banner with its chips and
-/// its button taken off.
+/// figures, and a followed trail's progress.
 ///
-/// No chips because the Smart Stack's cell is three short lines, and a fourth
-/// row would shrink the two figures a hiker actually glances at. No pause
-/// button because the watch app's Record screen already drives the phone's
-/// recording — pause, resume and stop, with Double Tap on the first two — and
-/// a second control in a cell this size would be a target too small to hit
-/// with a glove on.
-///
-/// No padding of its own: the Smart Stack applies the system's content
-/// margins, and the banner's `.padding()` on top of them would cost a line.
+/// No chips, because the cell is three short lines. No buttons, because the
+/// watch app's Record screen drives the phone's recording, and one here would
+/// be too small to hit in a glove. No padding, because the Smart Stack adds the
+/// system's content margins.
 struct HikeActivitySmallView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
@@ -365,7 +313,6 @@ struct HikeActivitySmallView: View {
                 )
             }
         }
-        // One element, as on the banner: the cell is one tap target.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
         .accessibilityValue(presentation.accessibilityValue)

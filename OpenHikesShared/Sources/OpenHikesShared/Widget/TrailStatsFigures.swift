@@ -2,18 +2,10 @@
 //  TrailStatsFigures.swift
 //  OpenHikesShared
 //
-//  What the Trail Stats widget reads off the two payloads, beyond what the
-//  Trail widget already reads: the figures of its grid, when a walk arrives,
-//  and the shape of the route's climb.
-//
-//  The Trail widget is a map with three chips on it. This one turns that
-//  round: the figures lead and the map keeps a panel, so it has room for the
-//  ones the chips' header leaves out of a glance (see
-//  ``SharedTrailSnapshot/metrics(limit:locale:)``): the low and the high
-//  point, the descent, the climb still ahead and the time spent.
-//
-//  As with the chips, the package chooses each figure and formats it, and the
-//  widget target owns the words: its build is the one that extracts them.
+//  What the Trail Stats widget reads off the two payloads, beyond the chips the
+//  Trail widget draws: the figures of its grid, when a walk arrives, and the
+//  shape of the route's climb. The words are the widget target's, as the chips'
+//  are (`TrailWidgetMetric.swift`).
 //
 
 import Foundation
@@ -62,9 +54,7 @@ public enum TrailStatsFigures {
 }
 
 public extension SharedTrailSnapshot {
-    /// Whether somebody is on this trail: a position on it, or a walk along
-    /// it. It is what turns the widget from describing a trail to describing
-    /// a walk.
+    /// Whether somebody is on this trail: a position on it, or a walk along it.
     var isUnderWay: Bool { liveFix != nil || walk != nil }
 
     /// How much of the route the walk under way has covered, in metres, or
@@ -73,14 +63,12 @@ public extension SharedTrailSnapshot {
         walk.map { $0.coveredFraction.clamped(to: 0...1) * totalDistanceMeters }
     }
 
-    /// When the walk under way reaches the end it is going for, at its own
-    /// pace: ``Walk/secondsLeft`` after this payload was written. `nil` with
-    /// no walk, for one that is paused or finished, and for one with no
-    /// estimate.
+    /// When the walk under way reaches the end it is going for, at its own pace:
+    /// ``Walk/secondsLeft`` after this payload was written. `nil` with no walk, for
+    /// one that is paused or finished, and for one with no estimate.
     ///
-    /// A clock time holds between two writes, which a time left does not:
-    /// the widget is redrawn far less often than the walk moves, and "arrive
-    /// about 16:40" is as true ten minutes later as it was when written.
+    /// A clock time holds between two writes, which a time left does not, and the
+    /// widget is redrawn far less often than the walk moves.
     var arrival: Date? {
         guard let walk, walk.state == .active,
               let seconds = walk.secondsLeft, seconds.isFinite, seconds > 0 else { return nil }
@@ -89,31 +77,22 @@ public extension SharedTrailSnapshot {
 
     /// The walk's time left, as a widget drawn at `now` may still state it.
     ///
-    /// The estimate is written with the payload and nothing counts it down:
-    /// a timeline draws the same payload again hours after the app wrote
-    /// it. It is as good as the ``arrival`` it gives. Once that time has
-    /// come, a walk under way gives the estimate up, and what is left to
-    /// say is the distance, which claims nothing about the clock. A paused
-    /// walk's estimate stands still with the walk: it has no arrival to
-    /// pass, and is kept.
+    /// Nothing counts the estimate down, and a timeline can draw this payload hours
+    /// after it was written. So it goes once its ``arrival`` has come. A paused
+    /// walk has no arrival to pass, and keeps it.
     func secondsLeft(asOf now: Date) -> TimeInterval? {
         guard let seconds = walk?.secondsLeft else { return nil }
         if let arrival, arrival <= now { return nil }
         return seconds
     }
 
-    /// The Trail Stats widget's grid, most useful first, leaving out what
-    /// its heading already says.
+    /// The Trail Stats widget's grid, most useful first, leaving out what its
+    /// heading says and any figure that is missing.
     ///
-    /// Under way, the heading is the time and the distance left, so the grid
-    /// is the climb ahead, the height the hiker is at and the one they are
-    /// going to, then what is behind them. The route's own climb and descent
-    /// come last, and are drawn only where a figure before them is missing.
-    ///
-    /// With nobody on the trail the heading is its length, its climb and its
-    /// descent, so the grid is the two heights those run between.
-    ///
-    /// A missing figure is omitted, never drawn as a dash, as on the chips.
+    /// Under way, it is the climb ahead, the height the hiker is at and the one
+    /// they are going to, then what is behind them. The route's own climb and
+    /// descent come last, and are drawn only where a figure before them is missing.
+    /// With nobody on the trail it is the two heights the trail runs between.
     func statsGrid(locale: Locale = .current) -> [TrailWidgetMetric] {
         guard isUnderWay else {
             return TrailWidgetMetric.band(
@@ -153,11 +132,8 @@ public extension SharedTrailSnapshot {
 }
 
 public extension SharedRecordingSnapshot {
-    /// The Trail Stats widget's grid for a recording: everything it measures
-    /// but its clock, which is the heading.
-    ///
-    /// A recording has four figures and no profile, so the large size draws
-    /// these in place of the line under its heading and not beside it.
+    /// The Trail Stats widget's grid for a recording: everything it measures but
+    /// its clock, which is the heading.
     func statsGrid(locale: Locale = .current) -> [TrailWidgetMetric] {
         TrailWidgetMetric.band(
             [
@@ -173,15 +149,9 @@ public extension SharedRecordingSnapshot {
 
 /// A route's heights, ready to draw: each one a level between the lowest and
 /// the highest, at even steps along the route.
-///
-/// The arithmetic is here so that it is tested without a widget around it,
-/// and so the view that draws it holds none.
 public struct TrailStatsProfile: Sendable, Equatable {
-    /// The least relief the drawing is scaled to.
-    ///
-    /// A route that rises and falls ten metres would otherwise fill the
-    /// chart from floor to ceiling, and read as a mountain. Scaled to at
-    /// least this, a level route draws as nearly level.
+    /// The least relief the drawing is scaled to, or a route that rises and falls
+    /// ten meters would fill the chart and read as a mountain.
     public static let minimumReliefMeters: Double = 100
 
     /// The heights, each `0` at the route's lowest point and `1` at

@@ -2,42 +2,25 @@
 //  TrailStatsPresentation.swift
 //  OpenWidget
 //
-//  What the Trail Stats widget says, worked out once per timeline entry.
+//  What the Trail Stats widget says. The medium size draws the lines and the
+//  large one the grid.
 //
-//  The widget has three subjects, and each answers the same slots with its
-//  own figures, so one layout draws all three:
+//  | Slot     | A walk under way       | A trail nobody is on | A recording        |
+//  |----------|------------------------|----------------------|--------------------|
+//  | Heading  | time left              | length               | the clock          |
+//  | Under it | distance left, arrival | climb and descent    | distance and speed |
+//  | Bar      | how much is hiked      | none                 | none               |
+//  | Lines    | climb ahead, heights   | heights              | climb so far       |
+//  | Grid     | six figures            | high and low point   | its four figures   |
 //
-//  | Slot      | A walk under way          | A trail nobody is on | A recording        |
-//  |-----------|---------------------------|----------------------|--------------------|
-//  | Heading   | time left                 | length               | the clock          |
-//  | Under it  | distance left, arrival    | climb and descent    | distance and speed |
-//  | Bar       | how much is hiked         | none                 | none               |
-//  | Lines     | climb ahead, heights      | heights              | climb so far       |
-//  | Grid      | six figures               | high and low point   | its four figures   |
+//  **The time left stands still between two writes; the arrival stays true**, and
+//  is dropped once it is behind the entry's own date. The timeline holds an entry
+//  dated at the arrival for that (`TrailWidgetProvider.timeline(from:)`).
 //
-//  The medium size draws the lines and the large one the grid, which says
-//  the same things with room for more. A recording has no bar for the reason
-//  the Trail widget gives it none: it has no length to be a fraction of. It
-//  has no profile either, so its grid is everything it measures, and the
-//  large size draws the grid in place of the line under the heading.
-//
-//  **The time left stands still between two writes, and the arrival does
-//  not need to move.** WidgetKit redraws this far less often than a walk
-//  publishes, so the heading can be minutes old. The clock time beside it is
-//  what stays true meanwhile (see `SharedTrailSnapshot.arrival`), and it is
-//  dropped once it is behind the entry's own date, when it would be a time
-//  the hiker has already missed. The timeline holds an entry dated at the
-//  arrival for that (`TrailWidgetProvider.timeline(from:)`), so it goes on
-//  time with no reload.
-//
-//  **A recording's clock runs through a pause.** It is the session's clock,
-//  the one the app's recording bar ticks, which a pause does not stop: the
-//  app publishes that figure again while paused, and a heading standing
-//  still would jump at each write. The glyph before the title says the
-//  recording is paused.
-//
-//  A value and not a view, for the reason `HikeActivityPresentation` is one:
-//  the words are the widget, and a suite can read them without rendering.
+//  **A recording's clock runs through a pause.** It is the session's clock, as
+//  on the app's recording bar, and the app publishes it again while paused, so a
+//  heading standing still would jump at each write. The glyph before the title
+//  says the recording is paused.
 //
 
 import Foundation
