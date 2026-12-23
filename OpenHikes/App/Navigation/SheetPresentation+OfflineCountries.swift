@@ -9,15 +9,13 @@
 import SwiftUI
 
 extension SheetPresentation {
-    /// Pushes *Offline Maps*, or comes back to it where it is already open
-    /// further down, with the sheet at its middle so the map is in view.
+    /// Pushes *Offline Maps*, or comes back to it where it is already open.
     func showOfflineCountries() {
         show(.offlineCountries)
     }
 
-    /// Raises the sheet to its full height for the list's search field, as
-    /// the sheet's own field does: at the middle the keyboard would cover
-    /// what the search finds.
+    /// Raises the sheet to its full height for the list's search field: at the
+    /// middle the keyboard would cover what the search finds.
     func makeRoomToSearch() {
         guard detent != .large else { return }
         withAnimation { detent = .large }
