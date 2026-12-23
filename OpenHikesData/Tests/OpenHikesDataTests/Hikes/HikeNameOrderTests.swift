@@ -23,34 +23,43 @@ struct HikeNameOrderTests {
         ("cs_CZ", ["Cesta", "Čertovka", "Hora", "Chopok", "Islám"]),
     ])
     func followsTheLanguage(language: String, names: [String]) throws {
-        let locale = Locale(identifier: language)
-        let keys = try Self.keys(for: names.reversed())
-
-        let sorted = keys.sorted { HikeListSort.alphabetical.precedes($0.key, $1.key, locale: locale) }
-
-        #expect(sorted.map(\.name) == names)
+        #expect(try Self.sorted(names, in: language) == names)
+        #expect(try Self.sorted(names.reversed(), in: language) == names)
     }
 
-    /// Left composed, each of these two comes after the other, and a sort may
-    /// then put the names around them anywhere.
+    /// Compared composed, each of these two comes after the other. Ć is a
+    /// letter after C, so the longer name is first.
     @Test("a name that ends in an accent has one place beside a longer one")
     func anAccentAtTheEndHasOnePlace() throws {
-        let polish = Locale(identifier: "pl_PL")
-        let keys = try Self.keys(for: ["Gacówka", "Gać"]).map(\.key)
-
-        #expect(HikeListSort.alphabetical.precedes(keys[0], keys[1], locale: polish))
-        #expect(!HikeListSort.alphabetical.precedes(keys[1], keys[0], locale: polish))
+        #expect(try Self.sorted(["Gać", "Gacówka"], in: "pl_PL") == ["Gacówka", "Gać"])
+        #expect(try Self.sorted(["Gacówka", "Gać"], in: "pl_PL") == ["Gacówka", "Gać"])
     }
 
-    /// One date for all of them, so that no tie puts a list right by itself.
-    private static func keys(for names: [String]) throws -> [(name: String, key: HikeListSort.Key)] {
+    @Test("ß ties with ss, and a full-width digit with the plain one")
+    func spellingsOfOneNameTie() throws {
+        #expect(
+            try Self.sorted(["Grosser Arber", "Großarl", "Großer Arber"], in: "de_DE")
+                == ["Großarl", "Großer Arber", "Grosser Arber"]
+        )
+        #expect(
+            try Self.sorted(["Track 10", "Track 29", "Track 2９"], in: "en_US")
+                == ["Track 10", "Track 2９", "Track 29"]
+        )
+    }
+
+    /// `names` are oldest first, so two that tie change places.
+    private static func sorted(_ names: [String], in language: String) throws -> [String] {
+        let locale = Locale(identifier: language)
         let context = try Fixture.modelContext()
-        return names.map { name in
+        let keyed = names.enumerated().map { age, name in
             let hike = Fixture.hike(in: context) { hike in
                 hike.title = name
-                hike.date = Date(timeIntervalSince1970: 1_700_000_000)
+                hike.date = Date(timeIntervalSince1970: 1_700_000_000 + Double(age))
             }
-            return (name, HikeListSort.alphabetical.key(for: hike, verticalMeters: nil))
+            return (name: name, key: HikeListSort.alphabetical.key(for: hike, verticalMeters: nil, locale: locale))
         }
+        return keyed
+            .sorted { HikeListSort.alphabetical.precedes($0.key, $1.key, locale: locale) }
+            .map(\.name)
     }
 }
