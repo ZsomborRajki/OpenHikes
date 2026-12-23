@@ -56,18 +56,15 @@ extension WalkShareFlow {
     ) async -> WalkShareDrawing {
         guard let trail else { return .empty }
         let stretches = walked ? await WalkHighlight.segments(covering: ranges, along: trail) : []
-        let runs = trail.trailRuns
-        let lines = runs.pointCount == trail.coordinates.count
-            ? runs.walkedRuns.map { Array(trail.coordinates[$0]) }
-            : [trail.coordinates]
+        let runs = trail.trailRuns.walkedRuns.map { Array(trail.coordinates[$0]) }
         return WalkShareDrawing(
-            shape: WalkShareRouteShape(fitting: trail.coordinates, walked: stretches, cutAt: runs),
+            shape: WalkShareRouteShape(fitting: runs, walked: stretches),
             elevation: WalkShareElevationShape(
                 samples: trail.samples,
                 lengthMeters: trail.totalDistanceMeters,
                 walked: walked ? ranges : []
             ),
-            track: WalkShareTrack(lines: lines.filter { $0.count > 1 }, walked: stretches)
+            track: WalkShareTrack(lines: runs, walked: stretches)
         )
     }
 }

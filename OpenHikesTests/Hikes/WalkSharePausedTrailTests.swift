@@ -18,7 +18,6 @@ import CoreGraphics
 import CoreLocation
 @testable import OpenHikes
 import OpenHikesData
-import OpenHikesShared
 import RealModule
 import SwiftUI
 import Testing
@@ -129,11 +128,11 @@ struct WalkSharePausedTrailTests {
     /// A fix with a pause on both sides is a place, not a line, so it is
     /// neither drawn nor allowed to shrink the drawing to make room for it.
     @Test("a lone fix between two pauses is not drawn or fitted")
-    func loneFixIsLeftOut() throws {
+    func loneFixIsLeftOut() async throws {
         var trail = Self.route(.paused)
         // A fix far to the east, between the two walks.
         trail.insert(RouteCoordinate(latitude: Self.side / 2, longitude: 1, boundary: .paused), at: Self.west.count)
-        let shape = WalkShareRouteShape(fitting: trail.map(\.clCoordinate), walked: [], cutAt: trail.trailRuns)
+        let shape = await WalkShareFlow.drawing(of: [], along: RouteProfile(route: trail), walked: false).shape
 
         try #require(shape.trail.count == 2)
         #expect(shape.trail.joined().allSatisfy { $0.x <= 1 + 1e-6 })
