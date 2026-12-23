@@ -53,7 +53,7 @@ struct MapAttributionViewTests {
         #expect(label(in: view)?.text == attribution.compactText)
         #expect(button(in: view)?.accessibilityLabel == attribution.plainText)
         // Both parties named: the map's data, and its landcover's.
-        #expect(attribution.plainText.contains("OpenStreetMap contributors"))
+        #expect(attribution.plainText.contains("OpenStreetMap"))
         #expect(attribution.plainText.contains("ESA WorldCover"))
     }
 

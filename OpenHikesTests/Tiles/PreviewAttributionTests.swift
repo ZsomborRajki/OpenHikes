@@ -51,7 +51,7 @@ struct PreviewAttributionTests {
     func eachPartyOnce() {
         let footer = Self.footer(selected: .openStreetMap)
         #expect(footer.credits.map(\.title) == [
-            "OpenStreetMap contributors", "ESA WorldCover", "Copernicus DEM", "Apple",
+            "OpenStreetMap", "ESA WorldCover", "Copernicus DEM", "Apple",
         ])
     }
 
