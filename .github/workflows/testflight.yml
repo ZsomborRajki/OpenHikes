@@ -71,7 +71,7 @@ on:
         required: true
         type: string
       build:
-        description: Build number (empty picks 1 for a new version, else one past its highest tagged or committed build)
+        description: Build number (empty picks 1 for a new version, else one past its highest tagged build)
         required: false
         type: string
       cloudkit_promoted:

@@ -20,7 +20,7 @@ this file by section name, as `AGENTS.md` is cited.
   - It stamps the version at build time and commits nothing, because `main`
     takes no pushes. So the tags, not `project.pbxproj`, record what shipped.
   - Each version's builds start at 1. After that, the build number is one
-    past the highest build tagged or committed for that version
+    past the highest build tagged for that version
     (`Scripts/release-version.sh`).
 - **Promote the CloudKit schema before uploading.** An App Store Connect
   upload, TestFlight included, is signed for the production container, and a

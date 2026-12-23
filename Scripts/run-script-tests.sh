@@ -2157,83 +2157,51 @@ release_work="$work/release"
 mkdir -p "$release_work"
 
 # A repository of its own, so the tags read are the fixture's and never this
-# checkout's: a target at 1.4 (2), as the four shipping targets are committed
-# today, and a test bundle whose higher build sits beside a version of its own.
+# checkout's. The script reads the tags of the repository it is run in.
 release_version="$repository_root/Scripts/release-version.sh"
 release_repository="$release_work/repository"
-release_project="$release_repository/OpenHikes.xcodeproj/project.pbxproj"
-mkdir -p "$(dirname "$release_project")"
-cat > "$release_project" <<'FIXTURE'
-		A85E855B2FE3EBF600558639 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
-				MARKETING_VERSION = 1.4;
-			};
-			name = Debug;
-		};
-		AB0000000000000000000003 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CURRENT_PROJECT_VERSION = 7;
-				MARKETING_VERSION = 1.0;
-			};
-			name = Debug;
-		};
-FIXTURE
-git -C "$release_repository" init -q
-git -C "$release_repository" add .
+git init -q "$release_repository"
 git -C "$release_repository" -c user.name=Fixture -c user.email=fixture@example.com \
-    -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "Fixture"
+    -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q --allow-empty -m "Fixture"
+run_release_version() {
+    ( cd "$release_repository" && "$release_version" "$@" )
+}
 
-run_script "release-version starts a new version at build 1" \
-    "$release_version" --version 1.5 --project "$release_project"
-if expect_status 0 \
-    && expect_contains "$output" "version=1.5" "the output" \
-    && expect_contains "$output" $'build=1\ntag=v1.5-1' "the output"; then
-    pass
-fi
+# What a checkout that fetched no tags looks like. Neither of these is of the
+# shape the workflow makes, so neither says the release tags are here.
+git -C "$release_repository" tag v1.4-rc1
+git -C "$release_repository" tag vacation
+for chosen in "" 3; do
+    run_script "release-version refuses a checkout with no release tag${chosen:+, given a build}" \
+        run_release_version --version 1.5 ${chosen:+--build "$chosen"}
+    if expect_status 1 \
+        && expect_contains "$output" "no release tag here" "the error" \
+        && expect_absent "$output" "tag=" "the output"; then
+        pass
+    fi
+done
 
-run_script "release-version counts on from the build committed beside the version" \
-    "$release_version" --version 1.4 --project "$release_project"
-if expect_status 0 && expect_contains "$output" $'build=3\ntag=v1.4-3' "the output"; then
-    pass
-fi
-
-# A chosen build answers to the same record as a picked one. An archive from
-# Xcode carried the committed pair, so 1.4 (2) is taken whether or not it was
-# ever tagged.
-run_script "release-version refuses a chosen build no higher than the one committed beside the version" \
-    "$release_version" --version 1.4 --build 2 --project "$release_project"
-if expect_status 1 \
-    && expect_contains "$output" "1.4 already has build 2, committed in $release_project" "the error" \
-    && expect_contains "$output" "The next free build is 3." "the error" \
-    && expect_absent "$output" "tag=" "the output"; then
-    pass
-fi
-
-# Compared as numbers: as text, 9 sorts above 10. The tags that are not of
-# the shape the workflow makes name no build at all, and 1.4.1's builds are
-# not 1.4's.
-for fixture_tag in v1.4-9 v1.4-10 v1.4-rc1 vacation v1.4.1-30; do
+# Compared as numbers: as text, 9 sorts above 10. The tags that are not of the
+# shape the workflow makes name no build at all, and 1.4.1's builds are not 1.4's.
+for fixture_tag in v1.4-9 v1.4-10 v1.4-20-rc1 v1.4.1-30; do
     git -C "$release_repository" tag "$fixture_tag"
 done
 run_script "release-version counts on from the version's highest tagged build" \
-    "$release_version" --version 1.4 --project "$release_project"
+    run_release_version --version 1.4
 if expect_status 0 && expect_contains "$output" $'build=11\ntag=v1.4-11' "the output"; then
     pass
 fi
 
-run_script "release-version counts on from tags alone when nothing is committed" \
-    "$release_version" --version 1.4.1 --project "$release_project"
-if expect_status 0 && expect_contains "$output" $'build=31\ntag=v1.4.1-31' "the output"; then
+run_script "release-version starts a new version at build 1" \
+    run_release_version --version 1.5
+if expect_status 0 && expect_contains "$output" $'version=1.5\nbuild=1\ntag=v1.5-1' "the output"; then
     pass
 fi
 
 # A build typed for a version that already has a higher one, whose own tag is
 # free: App Store Connect would refuse it only after the archive.
 run_script "release-version refuses a chosen build below one the version has tagged" \
-    "$release_version" --version 1.4.1 --build 1 --project "$release_project"
+    run_release_version --version 1.4.1 --build 1
 if expect_status 1 \
     && expect_contains "$output" "1.4.1 already has build 30, tagged v1.4.1-30" "the error" \
     && expect_contains "$output" "The next free build is 31." "the error" \
@@ -2241,50 +2209,8 @@ if expect_status 1 \
     pass
 fi
 
-run_script "release-version starts at build 1 beside other versions' tags" \
-    "$release_version" --version 1.5 --project "$release_project"
-if expect_status 0 && expect_contains "$output" $'build=1\ntag=v1.5-1' "the output"; then
-    pass
-fi
-
-# A build whose version it cannot read means the project is not laid out the
-# way this script reads it, so it would miss a committed build it should beat.
-release_unversioned="$release_repository/Unversioned.xcodeproj/project.pbxproj"
-mkdir -p "$(dirname "$release_unversioned")"
-cat > "$release_unversioned" <<'FIXTURE'
-			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
-			};
-FIXTURE
-run_script "release-version refuses a project that commits no version beside a build" \
-    "$release_version" --version 1.5 --project "$release_unversioned"
-if expect_status 1 \
-    && expect_contains "$output" "commits no MARKETING_VERSION beside a CURRENT_PROJECT_VERSION" "the error" \
-    && expect_absent "$output" "tag=" "the output"; then
-    pass
-fi
-
-# The error says to pass --build, so a chosen build gets past a project it
-# cannot read, and is held to what the tags still say.
-run_script "release-version holds a chosen build to the tags when the project cannot say" \
-    "$release_version" --version 1.4 --build 2 --project "$release_unversioned"
-if expect_status 1 \
-    && expect_contains "$output" "build 2 is checked against 1.4's tags alone" "the warning" \
-    && expect_contains "$output" "1.4 already has build 10, tagged v1.4-10" "the error" \
-    && expect_absent "$output" "tag=" "the output"; then
-    pass
-fi
-
-run_script "release-version takes a chosen build past a project it cannot read" \
-    "$release_version" --version 1.5 --build 3 --project "$release_unversioned"
-if expect_status 0 \
-    && expect_contains "$output" "build 3 is checked against 1.5's tags alone" "the warning" \
-    && expect_contains "$output" $'version=1.5\nbuild=3\ntag=v1.5-3' "the output"; then
-    pass
-fi
-
 run_script "release-version takes the build it is given" \
-    "$release_version" --version 1.5.1 --build 40 --project "$release_project"
+    run_release_version --version 1.5.1 --build 40
 if expect_status 0 && expect_contains "$output" $'version=1.5.1\nbuild=40\ntag=v1.5.1-40' "the output"; then
     pass
 fi
@@ -2293,7 +2219,7 @@ fi
 # the highest this repository knows for the version, from the next free one.
 for chosen in 11 12; do
     run_script "release-version takes the chosen build $chosen, above the version's highest" \
-        "$release_version" --version 1.4 --build "$chosen" --project "$release_project"
+        run_release_version --version 1.4 --build "$chosen"
     if expect_status 0 \
         && expect_contains "$output" $'version=1.4\nbuild='"$chosen"$'\ntag=v1.4-'"$chosen" "the output"; then
         pass
@@ -2302,13 +2228,13 @@ done
 
 # 2^64, which shell arithmetic wraps to 0.
 run_script "release-version takes a chosen build too long for shell arithmetic" \
-    "$release_version" --version 1.4 --build 18446744073709551616 --project "$release_project"
+    run_release_version --version 1.4 --build 18446744073709551616
 if expect_status 0 && expect_contains "$output" $'build=18446744073709551616\ntag=v1.4-18446744073709551616' "the output"; then
     pass
 fi
 
 run_script "release-version refuses a build that was already uploaded" \
-    "$release_version" --version 1.4 --build 10 --project "$release_project"
+    run_release_version --version 1.4 --build 10
 if expect_status 1 \
     && expect_contains "$output" "v1.4-10 already exists" "the error" \
     && expect_contains "$output" "The next free build is 11." "the error" \
@@ -2318,26 +2244,26 @@ fi
 
 for malformed in 1.5beta 1.2.3.4 1.05 v1.5; do
     run_script "release-version refuses the version '$malformed'" \
-        "$release_version" --version "$malformed" --project "$release_project"
+        run_release_version --version "$malformed"
     if expect_status 2 && expect_contains "$output" "is not a version" "the error"; then
         pass
     fi
 done
 
 run_script "release-version refuses a build that is not a whole number" \
-    "$release_version" --version 1.5 --build 3a --project "$release_project"
+    run_release_version --version 1.5 --build 3a
 if expect_status 2 && expect_contains "$output" "is not a build number" "the error"; then
     pass
 fi
 
 run_script "release-version needs a value with --build" \
-    "$release_version" --version 1.5 --build --project "$release_project"
+    run_release_version --build --version 1.5
 if expect_status 2 && expect_contains "$output" "Missing value for --build" "the error"; then
     pass
 fi
 
 run_script "release-version requires a version" \
-    "$release_version" --project "$release_project"
+    run_release_version
 if expect_status 2 && expect_contains "$output" "--version is required" "the error"; then
     pass
 fi

@@ -4,21 +4,22 @@
 # tag that names it.
 #
 # The version is the person's: they type it into the TestFlight workflow. The
-# build is one past the highest this repository knows for the same version: its
-# `v<version>-<build>` tags (*Releasing* in OPERATIONS.md tags every archived
-# commit) and any `CURRENT_PROJECT_VERSION` committed beside that
-# `MARKETING_VERSION` in the project, whichever is higher. A build uploaded from
-# Xcode and never tagged is invisible here. App Store Connect then refuses the
-# upload by name, and `--build` is the way past it.
+# build is one past the highest of that version's `v<version>-<build>` tags
+# (*Releasing* in OPERATIONS.md tags every archived commit), in the repository
+# this is run in. A build uploaded from Xcode and never tagged is invisible
+# here. App Store Connect then refuses the upload by name, and `--build` is the
+# way past it.
 #
 # Each version starts again at build 1, by the owner's choice: App Store Connect
 # wants an iOS app's builds to climb only within a version (Apple's TN2420),
 # where a Mac app's have to climb across versions.
 #
+# A checkout that fetched no tags looks the same as a version with none, and
+# would start it again at a build App Store Connect has. So a repository with no
+# release tag of any version is refused, whether or not a build is given.
+#
 # A `--build` has to beat the same highest build, because App Store Connect
-# would refuse it only after the archive. When the project cannot be read, no
-# build is picked, since one could fall at or below a committed build, but a
-# `--build` is still taken, checked against the version's tags alone.
+# would refuse it only after the archive.
 #
 # The tag must not exist yet: one that moved would map an Organizer crash report
 # to the wrong revision.
@@ -31,7 +32,7 @@
 # Exit status:
 #   0  the version and build are usable, and the tag is free
 #   1  the tag already exists, the build is no higher than one the version
-#      has, or no build could be chosen
+#      has, or there is no release tag here at all
 #   2  a usage error: a missing or malformed version or build
 
 set -euo pipefail
@@ -39,32 +40,26 @@ set -euo pipefail
 # shellcheck source=lib/args.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/args.sh"
 
-default_project="OpenHikes.xcodeproj/project.pbxproj"
-
 usage() {
     cat <<EOF
-Usage: Scripts/release-version.sh --version <version> [--build <number>] [--project <pbxproj>]
+Usage: Scripts/release-version.sh --version <version> [--build <number>]
 
 Prints the version, build number and tag a TestFlight upload carries.
 
 Options:
   --version <version>  The marketing version, one to three numbers (1.5, 1.5.1)
   --build <number>     The build number (default: one past the highest build
-                       tagged or committed for this version, or 1)
-  --project <pbxproj>  The project whose committed build counts
-                       (default: $default_project)
+                       tagged for this version, or 1)
   -h, --help           Show this help
 EOF
 }
 
 version=""
 build=""
-project="$default_project"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --version) require_value "$1" "${2:-}"; version="$2"; shift 2 ;;
         --build) require_value "$1" "${2:-}"; build="$2"; shift 2 ;;
-        --project) require_value "$1" "${2:-}"; project="$2"; shift 2 ;;
         -h|--help)
             usage
             exit 0
@@ -96,76 +91,19 @@ if [[ -n "$build" && ! "$build" =~ ^[1-9][0-9]*$ ]]; then
     exit 2
 fi
 
-# Tags are read from the repository holding the project, so a fixture
-# repository can stand in for this one.
-repository="$(dirname "$project")"
-if ! tags="$(git -C "$repository" tag --list 'v*' 2>&1)"; then
-    echo "error: could not read the tags beside $project: $tags" >&2
+tags="$(git tag --list 'v[0-9]*-[0-9]*')" || exit 1
+if [[ -z "$tags" ]]; then
+    echo "error: no release tag here, so the builds $version has are unknown. Fetch the tags first (git fetch --tags, or fetch-depth: 0 in a workflow)." >&2
     exit 1
 fi
 
-# The highest build this repository knows for the version and where it is
-# written, and why the project cannot say, if it cannot.
 highest=0
-highest_from=""
-unreadable=""
-if [[ ! -f "$project" ]]; then
-    unreadable="$project does not exist"
-else
-    # Each build configuration commits a version and a build together, and an
-    # archive from Xcode carries the pair, so a committed build counts only
-    # beside the version being shipped. If the shipping targets do not agree,
-    # the highest is the one an upload has to beat.
-    setting='^[[:space:]]*(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = "?([^";]*)"?;'
-    settings_end='^[[:space:]]*};'
-    configurations=0
-    committed_version=""
-    committed_build=""
-    while IFS= read -r line; do
-        if [[ "$line" =~ $setting ]]; then
-            case "${BASH_REMATCH[1]}" in
-                MARKETING_VERSION) committed_version="${BASH_REMATCH[2]}" ;;
-                CURRENT_PROJECT_VERSION) committed_build="${BASH_REMATCH[2]}" ;;
-            esac
-        elif [[ "$line" =~ $settings_end ]]; then
-            if [[ -n "$committed_version" && -n "$committed_build" ]]; then
-                configurations=$(( configurations + 1 ))
-                if [[ "$committed_version" == "$version" ]]; then
-                    if [[ ! "$committed_build" =~ ^[0-9]+$ ]]; then
-                        unreadable="$project has CURRENT_PROJECT_VERSION = $committed_build beside $version, which is not a whole number"
-                        break
-                    fi
-                    if (( 10#$committed_build > highest )); then
-                        highest="$(( 10#$committed_build ))"
-                        highest_from="committed in $project"
-                    fi
-                fi
-            fi
-            committed_version=""
-            committed_build=""
-        fi
-    done < "$project"
-    if [[ -z "$unreadable" ]] && (( configurations == 0 )); then
-        unreadable="$project commits no MARKETING_VERSION beside a CURRENT_PROJECT_VERSION"
-    fi
-fi
-if [[ -n "$unreadable" ]]; then
-    if [[ -z "$build" ]]; then
-        echo "error: $unreadable. Pass --build." >&2
-        exit 1
-    fi
-    echo "warning: $unreadable, so build $build is checked against $version's tags alone." >&2
-    highest=0
-    highest_from=""
-fi
-# Only this version's tags of the shape this script makes count. Anything
-# else — a `v2-beta`, a `vacation`, another version's tag — names no build
-# of it.
+# The pattern lets through other versions' tags and a `v1.4-9-rc1`, which name
+# no build of this one.
 while IFS= read -r tag; do
     tagged="${tag#"v$version-"}"
     if [[ "$tagged" != "$tag" && "$tagged" =~ ^[0-9]+$ ]] && (( 10#$tagged > highest )); then
         highest="$(( 10#$tagged ))"
-        highest_from="tagged $tag"
     fi
 done <<< "$tags"
 next="$(( highest + 1 ))"
@@ -174,14 +112,14 @@ if [[ -z "$build" ]]; then
 fi
 
 tag="v$version-$build"
-if git -C "$repository" rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
     echo "error: $tag already exists, so $version ($build) was uploaded before. The next free build is $next." >&2
     exit 1
 fi
 # More digits is higher, since a build has no leading zero. Shell arithmetic
 # would wrap a build past 2^63 instead, and could find it lower.
 if (( ${#build} <= ${#highest} && build <= highest )); then
-    echo "error: $version already has build $highest, $highest_from, so App Store Connect would refuse $version ($build) after the archive. The next free build is $next." >&2
+    echo "error: $version already has build $highest, tagged v$version-$highest, so App Store Connect would refuse $version ($build) after the archive. The next free build is $next." >&2
     exit 1
 fi
 
