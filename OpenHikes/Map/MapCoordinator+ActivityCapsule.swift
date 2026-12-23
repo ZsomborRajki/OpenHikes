@@ -108,21 +108,11 @@ extension MapView.Coordinator {
         }
         host.fadeMapControl(
             visible: visible,
-            restingAlpha: photoControlsSheetAlpha,
+            restingAlpha: sheetAlpha,
             animated: animated
         ) { [weak capsule] in
             capsule?.activity == nil
         }
-    }
-
-    /// Applies the sheet's fade, which the capsule shares with the column it
-    /// stands at the foot of.
-    func applyActivityCapsuleAlpha(_ alpha: CGFloat) {
-        guard let host = activityCapsule.host,
-              activityCapsule.isUp,
-              host.alpha != alpha
-        else { return }
-        host.alpha = alpha
     }
 }
 #endif

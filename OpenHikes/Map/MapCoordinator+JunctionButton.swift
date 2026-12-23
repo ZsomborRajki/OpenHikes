@@ -41,9 +41,6 @@ struct JunctionButtonParts {
     /// maker's screen is up — see `MapTrailDraftTracing.swift`.
     var onTraceButton: NSLayoutConstraint?
     var onCreditLine: CreditLineClearance?
-    /// The opacity the sheet's position alone calls for, as the camera
-    /// pill's ``MapView/Coordinator/photoControlsSheetAlpha`` is.
-    var sheetAlpha: CGFloat = 1
 }
 
 extension MapView.Coordinator {
@@ -75,7 +72,7 @@ extension MapView.Coordinator {
         applyJunctionButtonPlacement()
         glass.fadeMapControl(
             visible: junctionButton.guide?.isOffered == true,
-            restingAlpha: junctionButton.sheetAlpha,
+            restingAlpha: sheetAlpha,
             animated: animated
         ) { [weak self] in
             self?.junctionButton.guide?.isOffered != true
@@ -111,17 +108,6 @@ extension MapView.Coordinator {
         } else {
             onCreditLine.apply(flush: attributionView?.isHidden ?? false, onCapsule: activityCapsule.isUp)
         }
-    }
-
-    /// Applies the sheet's fade, which the button shares with the column it
-    /// stands in.
-    func applyJunctionButtonAlpha(_ alpha: CGFloat) {
-        junctionButton.sheetAlpha = alpha
-        guard let glass = junctionButton.glass,
-              junctionButton.guide?.isOffered == true,
-              glass.alpha != alpha
-        else { return }
-        glass.alpha = alpha
     }
 }
 

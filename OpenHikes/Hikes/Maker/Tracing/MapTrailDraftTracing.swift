@@ -84,9 +84,6 @@ struct TrailTraceMapParts {
     weak var button: UIButton?
     weak var canvas: TrailStrokeCanvas?
     var clearance: CreditLineClearance?
-    /// The opacity the sheet's position alone calls for, as the camera
-    /// pill's ``MapView/Coordinator/photoControlsSheetAlpha`` is.
-    var sheetAlpha: CGFloat = 1
     var drawRecognizer: TrailStrokeRecognizer?
     /// The stroke under the finger, in the map view's points.
     var points: [CGPoint] = []
@@ -286,7 +283,7 @@ extension MapView.Coordinator {
             button.accessibilityTraits = isDrawing ? [.button, .selected] : .button
             glass.fadeMapControl(
                 visible: isOffered,
-                restingAlpha: traceMap.sheetAlpha,
+                restingAlpha: sheetAlpha,
                 animated: animated
             ) { [weak self] in
                 self?.trailDraftController?.isEditing != true
@@ -295,16 +292,6 @@ extension MapView.Coordinator {
         // The junction warnings button stands on this one while it is up.
         applyJunctionButtonPlacement()
         setTraceMode(isDrawing)
-    }
-
-    /// The button rides the sheet with the rest of its column.
-    func applyTraceButtonAlpha(_ alpha: CGFloat) {
-        traceMap.sheetAlpha = alpha
-        guard let glass = traceMap.glass,
-              trailDraftController?.isEditing == true,
-              glass.alpha != alpha
-        else { return }
-        glass.alpha = alpha
     }
 
     // MARK: The mode

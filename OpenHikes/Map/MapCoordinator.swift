@@ -142,6 +142,10 @@ extension MapView {
         // everything that reads it.
 
         var trackingBottomConstraint: NSLayoutConstraint?
+        /// The opacity the sheet's position alone calls for, one for the whole
+        /// row of controls: remembered so one that comes up mid-drag arrives at
+        /// it rather than at full opacity.
+        var sheetAlpha: CGFloat = 1
 
         #if canImport(UIKit)
         /// The pill the "my location" button stands in, under the map-modes
@@ -182,9 +186,6 @@ extension MapView {
         /// Set by a tap and cleared where the camera it started comes to rest,
         /// so the frames of the flattening do not bring the button back.
         var isFlattening = false
-        /// The opacity the sheet's position alone calls for, as the camera
-        /// pill's ``photoControlsSheetAlpha`` is.
-        var flattenButtonSheetAlpha: CGFloat = 1
         /// The junction warnings button, kept for
         /// `MapCoordinator+JunctionButton.swift`, which owns everything that
         /// reads it.
@@ -361,10 +362,6 @@ extension MapView {
         /// republish of the same pins does not reopen a callout the hiker has
         /// since dismissed. See `applyPhotoPinSelection(_:on:)`.
         var appliedPhotoPinSelection: Int?
-        /// The opacity the sheet's position alone calls for, remembered so a
-        /// fade-in triggered by navigation mid-drag lands on it rather than on
-        /// full opacity.
-        var photoControlsSheetAlpha: CGFloat = 1
 
         // MARK: Community
         // Stored state for `MapCommunityAnnotations.swift` and
