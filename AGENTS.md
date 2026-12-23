@@ -1568,7 +1568,9 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   the application context (latest wins). The live recording mirror goes by
   `sendMessage` with no reply and is dropped when the watch is out of reach.
   Commands use `sendMessage` with a reply handler and have no fallback, because
-  a button press delivered late is worse than none. Everything else goes by
+  a button press delivered late is worse than none. A finished walk goes by
+  `transferFile`, as the file the watch's queue holds, because a user info has
+  room for little more than an hour of one. Everything else goes by
   `transferUserInfo`, because `sendMessage` fails out of range. `WatchLink` is
   the only encoder, with one function pair per `WatchMessageKind`.
 - **A trail sent from the phone's hike screen is kept on the watch while the
@@ -1576,9 +1578,8 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   phone's list is the one authority. The trail crosses under its own kind,
   `sentTrail`, so the watch never takes it for the answer a screen is waiting
   on.
-- **No transfer leaves before activation completes**, because
-  `transferUserInfo` before it is a programmer error (`WatchLinkActivation`,
-  `WatchSessionActivation`).
+- **No transfer leaves before activation completes**, because one before it is
+  a programmer error (`WatchLinkActivation`, `WatchSessionActivation`).
 - **A recorded walk is written before it is sent.** `WatchStore` queues it on
   disk and drops it only on a `WatchWalkReceipt`. The phone's import is
   idempotent on `HikeLocalState.watchSessionID`, and deleting the hike leaves a

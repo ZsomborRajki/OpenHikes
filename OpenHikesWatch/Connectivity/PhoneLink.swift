@@ -7,9 +7,12 @@
 //
 //  Which door each payload takes:
 //
-//  - Requests and finished walks go by `transferUserInfo`, never `sendMessage`,
-//    which fails the moment the phone is out of range. The system keeps trying
-//    a transfer across relaunches and reboots.
+//  - A finished walk goes by `transferFile`, as the file ``WatchWalkQueue``
+//    holds. As a user info it is refused past 64 KB, compressed, which is a
+//    little over an hour of fixes.
+//  - Requests go by `transferUserInfo`, never `sendMessage`, which fails the
+//    moment the phone is out of range. The system keeps trying a transfer of
+//    either kind across relaunches and reboots.
 //  - The library arrives as the application context, where the latest wins.
 //  - The phone's own recording arrives as a message or not at all.
 //  - A button for the phone's recorder goes by `sendMessage` with a reply
@@ -129,25 +132,26 @@ final class PhoneLink: NSObject {
         transfer { try WatchLink.message(merged) }
     }
 
-    /// Sends a finished walk, which stays on ``WatchStore``'s queue until its
-    /// receipt arrives. Does nothing for a walk already crossing or not yet due
-    /// again, or before activation: the queue keeps it, and a later drain
-    /// offers it.
+    /// Sends a finished walk's file, which stays on ``WatchStore``'s queue
+    /// until its receipt arrives. Does nothing for a walk already crossing or
+    /// not yet due again, or before activation: the queue keeps it, and a later
+    /// drain offers it.
     ///
     /// - Returns: whether an active session took it, the only way it is
     ///   recorded as crossing.
-    @discardableResult func send(_ walk: WatchRecordedWalk) -> Bool {
-        let sessionID = walk.sessionID
-        return delivery.offer(sessionID, at: .now, on: activation) {
+    func send(_ sessionID: UUID, file: URL) -> Bool {
+        delivery.offer(sessionID, at: .now, on: activation) {
             isCrossing(sessionID)
         } transfer: {
-            transfer { try WatchLink.message(walk) }
+            guard let session else { return false }
+            session.transferFile(file, metadata: WatchLink.fileMetadata(ofWalk: sessionID))
+            return true
         }
     }
 
     /// Whether a queued walk would be sent if it were offered now. A drain asks
     /// before it reads the walk off disk, which is the expensive half.
-    /// ``send(_:)`` asks again.
+    /// ``send(_:file:)`` asks again.
     func isDue(_ sessionID: UUID) -> Bool {
         delivery.isDue(sessionID, at: .now, on: activation) { isCrossing(sessionID) }
     }
@@ -158,13 +162,11 @@ final class PhoneLink: NSObject {
         delivery.receiptArrived(sessionID)
     }
 
-    /// Whether `WCSession` still holds a transfer of this walk. Asked on the
-    /// main actor for every walk on the queue after a launch, so it reads each
-    /// session ID from beside its payload rather than decode whole recordings.
+    /// Whether `WCSession` still holds a transfer of this walk.
     private func isCrossing(_ sessionID: UUID) -> Bool {
         guard let session else { return false }
-        return session.outstandingUserInfoTransfers.contains { pending in
-            WatchLink.recordedWalkSessionID(in: pending.userInfo) == sessionID
+        return session.outstandingFileTransfers.contains { pending in
+            WatchLink.walkSessionID(inFileMetadata: pending.file.metadata ?? [:]) == sessionID
         }
     }
 
@@ -237,18 +239,14 @@ final class PhoneLink: NSObject {
 
     /// Sends whatever `build` encodes, or logs why nothing went. Encoding fails
     /// only on a non-finite `Double`.
-    ///
-    /// - Returns: whether the system took it.
-    @discardableResult private func transfer(_ build: () throws -> [String: Any]) -> Bool {
-        guard let session, activation.allowsTransfers else { return false }
+    private func transfer(_ build: () throws -> [String: Any]) {
+        guard let session, activation.allowsTransfers else { return }
         do {
             session.transferUserInfo(try build())
-            return true
         } catch {
             Self.logger.error(
                 "A message to the phone could not be encoded: \(error.localizedDescription, privacy: .public)"
             )
-            return false
         }
     }
 
@@ -302,8 +300,9 @@ nonisolated extension PhoneLink: WCSessionDelegate {
     /// A walk's transfer ended. Delivered is not kept: the phone withholds the
     /// receipt for a walk it could not save, so this never touches the disk
     /// queue.
-    func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
-        guard let sessionID = WatchLink.recordedWalkSessionID(in: userInfoTransfer.userInfo) else { return }
+    func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        guard let sessionID = WatchLink.walkSessionID(inFileMetadata: fileTransfer.file.metadata ?? [:])
+        else { return }
         if let error {
             Self.logger.error("A walk's transfer failed: \(error.localizedDescription, privacy: .public)")
         }

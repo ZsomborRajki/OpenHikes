@@ -640,6 +640,18 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
         deliver(userInfo)
     }
 
+    /// A walk, in the file the watch kept it in. Read before this returns,
+    /// because the system deletes the file then.
+    func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        do {
+            deliver(try WatchLink.message(fromFileAt: file.fileURL, metadata: file.metadata ?? [:]))
+        } catch {
+            Self.logger.error(
+                "A file from the watch could not be read: \(error.localizedDescription, privacy: .public)"
+            )
+        }
+    }
+
     /// Decodes on the delivering queue and hands a `Sendable` value across.
     private func deliver(_ message: [String: Any]) {
         guard let kind = WatchLink.kind(of: message) else {
@@ -658,6 +670,8 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
                     Task { await self?.republishLibrary() }
                 }
             case .recordedWalk:
+                // From a file, or from the user info an earlier watch build
+                // sends.
                 let walk = try WatchLink.recordedWalk(from: message)
                 onMainActor { [weak self] in self?.keep(walk) }
             case .recordingCommand:

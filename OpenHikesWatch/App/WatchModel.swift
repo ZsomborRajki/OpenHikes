@@ -76,7 +76,7 @@ final class WatchModel {
         trail = store.loadTrail()
         if let trail { track(trail) }
         recorder.onFix = { [weak self] location in self?.advanceFollow(with: location) }
-        recorder.onWalkQueued = { [weak self] walk, queued in self?.walkQueued(walk, queued: queued) }
+        recorder.onWalkQueued = { [weak self] queued in self?.apply(queued) }
         recorder.onRecordingEnded = { [weak self] whilePaused in self?.recordingEnded(whilePaused: whilePaused) }
         // As a Resume does: the hiker may have been carried somewhere else.
         recorder.onAutoResume = { [weak self] in
@@ -310,18 +310,10 @@ final class WatchModel {
         await recorder.continueInterrupted()
     }
 
-    /// Offers a walk the recorder has just put on the disk queue. The hook
-    /// rather than what ``WatchRecorder/stop()`` returns, because a failed
-    /// workout session ends a recording too.
-    private func walkQueued(_ walk: WatchRecordedWalk, queued: WatchQueuedWalks) {
-        apply(queued)
-        link.send(walk)
-    }
-
-    /// The recorder let go of a walk the drain left unsent. Drained now,
-    /// because a phone that stayed in range sends no reachability change. Not
-    /// before ``start()``, or a seeded launch's count would be recounted from
-    /// disk.
+    /// The recorder let go of a walk the drain left unsent, one it has just
+    /// written included. Drained now, because a phone that stayed in range
+    /// sends no reachability change. Not before ``start()``, or a seeded
+    /// launch's count would be recounted from disk.
     private func queueReleased() {
         guard isStarted else { return }
         drainQueue()
@@ -415,16 +407,16 @@ final class WatchModel {
         var isAnyUnread = false
         var offered = 0
         for sessionID in queued.sessionIDs where !recorder.queueHold.holds(sessionID) && link.isDue(sessionID) {
-            // Read only when the link will take it: the read is the whole
-            // recording.
-            guard let walk = await store.walks.walk(sessionID) else {
+            // Asked for only when the link will take it: the queue reads the
+            // whole recording first.
+            guard let file = await store.walks.file(of: sessionID) else {
                 isAnyUnread = true
                 continue
             }
             // Asked again once the walk is read, because Continue can take its
             // session while the read is under way.
             guard !recorder.queueHold.holds(sessionID) else { continue }
-            if link.send(walk) { offered += 1 }
+            if link.send(sessionID, file: file) { offered += 1 }
         }
         if offered > 0 {
             Self.logger.debug(

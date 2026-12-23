@@ -81,7 +81,7 @@ public final class HikeLocalState {
     /// The watch recording this hike was imported from, or `nil` for a hike
     /// that came from anywhere else.
     ///
-    /// What makes the import idempotent: `transferUserInfo` guarantees delivery
+    /// What makes the import idempotent: `WCSession` guarantees delivery
     /// and not how many times, and a watch whose receipt was lost offers the
     /// walk again. `WatchWalkImport` alone writes it. A deletion takes this row
     /// with it, so `HikeDeletion` copies the identifier into a

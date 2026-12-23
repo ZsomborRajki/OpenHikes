@@ -155,6 +155,29 @@ struct WatchWalkQueueTests {
         }
     }
 
+    /// The session reads the file while the queue can still write over it, and
+    /// a file half one walk and half the other would never decode.
+    @Test("A copy that is crossing while its session is written again stays whole")
+    func rewriteLeavesACrossingCopyWhole() async throws {
+        try await withQueue { queue in
+            let walk = Fixture.walk(endingAfter: 100)
+            _ = await queue.enqueue(walk)
+            let file = try #require(await queue.file(of: walk.sessionID))
+            let crossing = try FileHandle(forReadingFrom: file)
+            defer { try? crossing.close() }
+            let firstBytes = try #require(try crossing.read(upToCount: 10))
+
+            var longer = walk
+            longer.fixes.append(WatchFixFixture.walkingNorth(step: 3, at: walk.endedAt.addingTimeInterval(60)))
+            _ = await queue.enqueue(longer)
+
+            let copy = firstBytes + (try #require(try crossing.readToEnd()))
+            #expect(try WatchRecordedWalk.decodeCurrentFormat(from: copy) == walk)
+            #expect(await queue.file(of: walk.sessionID) == file)
+            #expect(try WatchRecordedWalk.decodeCurrentFormat(from: Data(contentsOf: file)) == longer)
+        }
+    }
+
     @Test("A file named before the index is read once and renamed")
     func olderFileIsAdopted() async throws {
         try await withQueue { queue in
@@ -169,7 +192,8 @@ struct WatchWalkQueueTests {
             #expect(await relaunched.pending().sessionIDs == [newer.sessionID, older.sessionID])
             let names = try fileNames(in: queue.directory)
             #expect(!names.contains("\(older.sessionID.uuidString).json"))
-            #expect(await relaunched.walk(older.sessionID) == older)
+            let sent = try #require(await relaunched.file(of: older.sessionID))
+            #expect(try WatchRecordedWalk.decodeCurrentFormat(from: Data(contentsOf: sent)) == older)
         }
     }
 
@@ -186,7 +210,7 @@ struct WatchWalkQueueTests {
 
             let relaunched = WatchWalkQueue(directory: queue.directory)
             #expect(await relaunched.pending().count == 2)
-            #expect(await relaunched.walk(broken.sessionID) == nil)
+            #expect(await relaunched.file(of: broken.sessionID) == nil)
             #expect(await relaunched.pending().sessionIDs == [fine.sessionID])
             let names = try fileNames(in: queue.directory)
             #expect(names.contains(brokenName))
@@ -215,8 +239,8 @@ struct WatchWalkQueueTests {
             try rewritten.write(to: otherURL)
 
             let relaunched = WatchWalkQueue(directory: queue.directory)
-            #expect(await relaunched.walk(other.sessionID) == nil)
-            #expect(await relaunched.walk(fine.sessionID) == fine)
+            #expect(await relaunched.file(of: other.sessionID) == nil)
+            #expect(await relaunched.file(of: fine.sessionID) != nil)
             #expect(await relaunched.pending().sessionIDs == [fine.sessionID])
             // Possibly the only copy of a recording, so it is never deleted.
             #expect(try Data(contentsOf: otherURL) == rewritten)
