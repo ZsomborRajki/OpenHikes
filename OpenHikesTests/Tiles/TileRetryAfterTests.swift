@@ -2,23 +2,12 @@
 //  TileRetryAfterTests.swift
 //  OpenHikesTests
 //
-//  What the client does when a tile server names its own deadline.
+//  What the client does when a tile server names its own deadline, in a 429 or
+//  a 503 carrying `Retry-After`. The header is a floor and never a ceiling: it
+//  can push a retry out, but neither bring one forward nor stop the per-tile
+//  backoff escalating underneath it (`TileRetryTests`).
 //
-//  `TileRetryTests` owns the backoff the app invents for itself — five
-//  seconds to five minutes, escalating per tile. This suite owns the one case
-//  where the client is not guessing: a 429 or an overloaded 503 carrying
-//  `Retry-After`. Coming back on the shortest delay the policy has, five
-//  seconds after a server said it was rate limiting us, is the request
-//  pattern OSM's usage policy exists to discourage.
-//
-//  The rule under test throughout is that the header is a *floor* and never a
-//  ceiling. It can push a retry further out; it can never bring one forward,
-//  and it can never stop the per-tile escalation happening underneath it. So
-//  no server, hostile or merely misconfigured, can make this client more
-//  eager than its own policy would have been.
-//
-//  `.serialized` for the same reason `TileTransportTests` is: `StubTileProtocol`
-//  scripts responses through process-wide state.
+//  `.serialized` because `StubTileProtocol`'s script is process-wide.
 //
 
 import Foundation
@@ -50,15 +39,13 @@ struct TileRetryAfterTests {
 
     // MARK: Reading the header
 
-    /// The common spelling: a number of seconds.
     @Test("delta-seconds is honoured")
     func deltaSecondsIsParsed() {
         #expect(RetryAfterHeader.delay(from: "120", now: now) == .seconds(120))
         #expect(RetryAfterHeader.delay(from: "  30 ", now: now) == .seconds(30), "surrounding space is not a value")
     }
 
-    /// The other spelling RFC 9110 allows, and the one whose meaning depends
-    /// on when it is read.
+    /// The other spelling RFC 9110 allows.
     @Test("an HTTP-date is honoured, relative to now")
     func httpDateIsParsed() {
         let inTwoMinutes = now.addingTimeInterval(120)
@@ -66,10 +53,8 @@ struct TileRetryAfterTests {
         #expect(RetryAfterHeader.delay(from: formatted, now: now) == .seconds(120))
     }
 
-    /// The zone field is read as a *name*, not as the literal text `GMT`, and
-    /// `UTC` names the same offset. Pinned because the parser was moved off
-    /// `DateFormatter`'s `zzz` onto `Date.ParseStrategy`, and a verbatim
-    /// `GMT` would have quietly narrowed what the client accepts.
+    /// The zone field is a name. A parser that takes `GMT` as verbatim text
+    /// would refuse the other name for the same offset.
     @Test("UTC names the same zone as GMT")
     func utcSpellingIsRead() {
         let value = Self.imfFixdate(now.addingTimeInterval(120))
@@ -77,18 +62,15 @@ struct TileRetryAfterTests {
         #expect(RetryAfterHeader.delay(from: value, now: now) == .seconds(120))
     }
 
-    /// The value is the date or it is not advice. `Date.ParseStrategy.parse`
-    /// would stop as soon as it had read one and hand back a deadline from a
-    /// header it only half understood, so the match has to be a whole one.
+    /// `Date.ParseStrategy.parse` stops as soon as it has read a date, so the
+    /// match has to be a whole one.
     @Test("a date with something after it is not a date")
     func trailingTextIsRefused() {
         let value = Self.imfFixdate(now.addingTimeInterval(120)) + " and change"
         #expect(RetryAfterHeader.delay(from: value, now: now) == nil)
     }
 
-    /// Nothing usable is no advice at all, rather than a guess. Each of these
-    /// would otherwise become a `.zero` floor, which is a floor in name only,
-    /// or a nonsense one.
+    /// Each of these would otherwise become a floor of zero, or a nonsense one.
     @Test(
         "a value that asks for nothing usable is ignored",
         arguments: ["", "   ", "0", "-30", "soon", "Fri, 99 Zzz 1999 25:61:61 GMT"]
@@ -97,15 +79,12 @@ struct TileRetryAfterTests {
         #expect(RetryAfterHeader.delay(from: value, now: now) == nil)
     }
 
-    /// A date already behind us asks for nothing — it does not ask for a wait
-    /// measured backwards.
     @Test("a deadline in the past is ignored")
     func pastDeadlineIsIgnored() {
         #expect(RetryAfterHeader.delay(from: Self.imfFixdate(now.addingTimeInterval(-60)), now: now) == nil)
     }
 
-    /// A server asking for a day — or a date misread as one — must not take a
-    /// tile off the map until the app is relaunched.
+    /// A day's wait would keep a tile off the map until the app is relaunched.
     @Test("an absurd wait is clamped")
     func absurdWaitIsClamped() {
         #expect(RetryAfterHeader.delay(from: "86400", now: now) == RetryAfterHeader.maximumDelay)
@@ -114,9 +93,8 @@ struct TileRetryAfterTests {
 
     // MARK: Which responses carry advice
 
-    /// 429 is the rate limit; 503 is a tile server shedding load. Both are
-    /// statements about this client's request rate. A 404 or a 500 is not,
-    /// however helpfully it is decorated.
+    /// 429 and 503 are about this client's request rate. A 404 or a 500 is not,
+    /// whatever header it carries.
     @Test("only a rate limit or an overload can park a tile", arguments: [429, 503, 500, 404, 200])
     func onlyRateLimitStatusesAreHonored(status: Int) throws {
         let refusal = try response(status: status, headers: [RetryAfterHeader.name: "90"])
@@ -142,8 +120,6 @@ struct TileRetryAfterTests {
         #expect(advice.deadline(for: "another", at: start) == nil)
     }
 
-    /// A server still overloaded when the second tile fails must not be heard
-    /// as having relented about the first.
     @Test("a later deadline wins over an earlier one")
     func theLaterDeadlineWins() {
         var advice = TileRetryAdvice()
@@ -153,8 +129,6 @@ struct TileRetryAfterTests {
         #expect(advice.deadline(for: key, at: start) == start.advanced(by: .seconds(300)))
     }
 
-    /// A provider having a bad afternoon refuses every tile a user pans
-    /// across, and this table must not grow with all of them.
     @Test("the table is bounded")
     func tableIsBounded() {
         var advice = TileRetryAdvice()
@@ -163,15 +137,13 @@ struct TileRetryAfterTests {
         }
         #expect(advice.count == TileRetryAdvice.maximumTrackedKeys)
 
-        // Due entries cost nothing to keep and are dropped as the next one
-        // arrives, which is what keeps the eviction above a rare event.
+        // Due entries are dropped as the next one arrives.
         advice.record(key, notBefore: start.advanced(by: .seconds(600)), at: start.advanced(by: .seconds(120)))
         #expect(advice.count == 1)
     }
 
-    /// The table answers a key at once and the sorted index orders the
-    /// deadlines; a deadline pushed out must move its key's entry, or the
-    /// index would grow with every extension.
+    /// A deadline pushed out has to move its key's entry in the sorted index,
+    /// or the index grows with every extension.
     @Test("repeated extensions of one deadline keep the index to the table")
     func extensionsKeepTheIndexToTheTable() {
         var advice = TileRetryAdvice()
@@ -184,10 +156,9 @@ struct TileRetryAfterTests {
         #expect(advice.deadline(for: key, at: start) == start.advanced(by: .seconds(5000)))
     }
 
-    /// The prune reads the index, so an entry the key was pushed out from,
-    /// left behind there, would take the key with it when it came due. Other
-    /// deadlines stand beside it, so the one due is few enough to be taken
-    /// out of the table on its own rather than by building the table again.
+    /// An entry left behind in the index would take the key with it when it
+    /// came due. The other deadlines keep the one due few enough to be taken
+    /// out on its own, rather than by building the table again.
     @Test("the deadline a key was pushed out from does not expire it")
     func aReplacedDeadlineDoesNotExpireItsKey() {
         var advice = TileRetryAdvice()
@@ -222,10 +193,8 @@ struct TileRetryAfterTests {
         #expect(advice.deadline(for: "osm/14/0/6357@2.0", at: start) == nil, "the soonest went instead")
     }
 
-    /// A prune takes the keys that came due out of the table one by one when
-    /// they are few, and builds the table again from those still standing
-    /// when they are most of it. Both ways must leave the same table, with a
-    /// key pushed out past the batch it was first refused with still in it.
+    /// A prune takes a few due keys out one by one, and builds the table again
+    /// when they are most of it. Both have to leave the same table.
     @Test("a prune keeps exactly the deadlines still standing", arguments: [(10, 30), (100, 10)])
     func pruneKeepsWhatStillStands(dueCount: Int, standingCount: Int) {
         var advice = TileRetryAdvice()
@@ -249,8 +218,7 @@ struct TileRetryAfterTests {
         #expect(advice.deadline(for: "fresh", at: later) == start.advanced(by: .seconds(700)))
     }
 
-    /// Entries refused in the same instant go in the order of their keys,
-    /// not in whatever order a hash seed lays the table out.
+    /// A tie goes by key, not by the order a hash seed lays the table out in.
     @Test("the soonest deadline is evicted first, and a tie goes by key")
     func evictionIsSoonestThenByKey() {
         var advice = TileRetryAdvice()
@@ -268,10 +236,8 @@ struct TileRetryAfterTests {
 
     // MARK: Feeding the backoff
 
-    /// The join. The server's deadline replaces the policy's when it is
-    /// longer, and the failure count still escalates underneath it — so the
-    /// *next* failure of the same tile is charged the next delay up, exactly
-    /// as it would have been.
+    /// The failure count still escalates underneath, so the next failure is
+    /// charged the next delay up.
     @Test("a longer server deadline pushes the retry out")
     func serverDeadlineOverridesAShorterBackoff() {
         var log = TileFailureLog(policy: TileRetryPolicy(delays: [.seconds(5), .seconds(15)]))
@@ -287,9 +253,6 @@ struct TileRetryAfterTests {
         )
     }
 
-    /// The direction that must not work. A server asking for one second
-    /// cannot undo a backoff that has escalated to five minutes, or a
-    /// misconfigured provider could talk this client into hammering it.
     @Test("a shorter server deadline cannot bring a retry forward")
     func serverDeadlineCannotShortenABackoff() {
         var log = TileFailureLog(policy: TileRetryPolicy(delays: [.seconds(45)]))
@@ -299,8 +262,6 @@ struct TileRetryAfterTests {
         #expect(!log.mayAttempt(key, at: start.advanced(by: .seconds(2)), isOnline: true))
     }
 
-    /// No advice is the ordinary case, and it must leave the policy exactly
-    /// where `TileRetryTests` pins it.
     @Test("no advice leaves the policy untouched")
     func noAdviceLeavesThePolicyAlone() {
         var log = TileFailureLog(policy: TileRetryPolicy(delays: [.seconds(5)]))
@@ -309,9 +270,6 @@ struct TileRetryAfterTests {
 
     // MARK: End to end
 
-    /// What the renderer will actually find. A rate-limited fetch is still a
-    /// miss — nothing about this makes a tile appear — but the deadline the
-    /// server named is waiting for the failure to be recorded against.
     @Test("a rate-limited fetch leaves its deadline behind for the renderer")
     func rateLimitedFetchRecordsAdvice() async throws {
         let sandbox = TileSandbox(scripted: true)
@@ -331,8 +289,6 @@ struct TileRetryAfterTests {
         #expect(waitSeconds > 110 && waitSeconds <= 120)
     }
 
-    /// A server error that says nothing about rate leaves nothing behind, so
-    /// the tile backs off on the policy's own five seconds.
     @Test("a plain server error leaves no deadline")
     func plainErrorRecordsNothing() async {
         let sandbox = TileSandbox(scripted: true)
@@ -344,8 +300,8 @@ struct TileRetryAfterTests {
     }
 
     /// The renderer's failure log is keyed by tile path and the cache files
-    /// advice under the URL it refused. This is the translation between
-    /// them, and it is the step that would silently find nothing.
+    /// advice under the URL it refused, so a wrong translation between them
+    /// silently finds nothing.
     @Test("the overlay finds the advice its renderer will ask for")
     func overlayTranslatesThePathToTheAdvisedKey() async {
         let sandbox = TileSandbox(scripted: true)
@@ -371,9 +327,8 @@ struct TileRetryAfterTests {
         #expect(overlay.retryDeadline(at: path) != nil)
     }
 
-    /// The IMF-fixdate spelling of an instant — `Sun, 06 Nov 1994 08:49:37
-    /// GMT`. Written out here rather than reusing the parser's own formatter,
-    /// so a test would still fail if that formatter were wrong.
+    /// Written out rather than borrowed from the parser, so that a test fails
+    /// if the parser's own formatter is wrong.
     private static func imfFixdate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -383,9 +338,8 @@ struct TileRetryAfterTests {
     }
 }
 
-/// `offMain` for work that is already `async`. `TileOverlay.cacheTile(at:)`
-/// inherits its caller's isolation, and the tile pipeline it reaches asserts
-/// it is not on the main thread.
+/// `offMain` for work that is already `async`: `TileOverlay.cacheTile(at:)`
+/// inherits its caller's isolation.
 @concurrent
 private func offMainAsync<T: Sendable>(_ work: @Sendable () async -> T) async -> T {
     await work()

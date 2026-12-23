@@ -2,14 +2,9 @@
 //  MovingTimeTests.swift
 //  OpenHikesTests
 //
-//  What "moving" means, and what the two average-speed rows promise.
-//
-//  The elapsed average divides a walk's distance by the whole clock, lunch
-//  included, which is why a leisurely day out reports a speed nobody walked.
-//  The moving average divides it by the part of that clock the hiker was
-//  actually going somewhere. Everything here is about where the boundary
-//  between the two sits, so the fixtures are built in metres per second and
-//  seconds rather than out of a recorded file.
+//  Where moving ends and stopped begins, which is what sets a hike's two average
+//  speeds apart. The fixtures are built in meters per second and seconds, so a
+//  test can name the boundary it is about.
 //
 
 import CoreLocation
@@ -22,9 +17,8 @@ import Testing
 @Suite("Moving time")
 struct MovingTimeTests {
     private static let start = Date(timeIntervalSince1970: 1_750_000_000)
-    /// One degree of latitude, near enough for a fixture that only ever walks
-    /// due north. Derived from the same mean radius ``RouteGeometry`` uses, so
-    /// a leg asked for at 1.4 m/s measures back as 1.4 m/s.
+    /// From the mean radius ``RouteGeometry`` uses, so that a leg asked for at
+    /// 1.4 m/s measures back as 1.4 m/s.
     private static let metersPerDegreeLatitude = 2 * Double.pi * 6_371_008.8 / 360
 
     private struct Leg {
@@ -32,9 +26,8 @@ struct MovingTimeTests {
         let metersPerSecond: Double
     }
 
-    /// One point per second along a due-north line, so a leg's speed is
-    /// exactly what it was asked for and the only thing under test is where
-    /// the moving/stopped boundary falls.
+    /// One point per second along a due-north line, so a leg's speed is exactly
+    /// what it was asked for.
     private static func walk(_ legs: [Leg]) -> [RouteCoordinate] {
         var points: [RouteCoordinate] = []
         var latitude = 47.63
@@ -63,10 +56,9 @@ struct MovingTimeTests {
         return points
     }
 
-    /// A due-north line stamped with the seconds given, in the order given.
-    /// Consecutive points are far enough apart that every window the rule can
-    /// judge is a walk, so the only thing under test is the arithmetic on the
-    /// clock.
+    /// A due-north line stamped with the seconds given, in the order given. Its
+    /// points are far enough apart that every window the rule can judge is a
+    /// walk.
     private static func walk(seconds: [Double]) -> [RouteCoordinate] {
         seconds.enumerated().map { index, second in
             RouteCoordinate(
@@ -90,9 +82,6 @@ struct MovingTimeTests {
 
     private static let walkingSpeed = 1.4
 
-    /// The case the second row exists for: ten minutes out, half an hour
-    /// sitting down, ten minutes back. The elapsed average is dragged to a
-    /// third of the speed actually walked.
     @Test("a long stop is left out of the moving clock")
     func aLunchStopIsNotWalking() throws {
         let stats = Self.statistics(
@@ -107,9 +96,8 @@ struct MovingTimeTests {
 
         #expect(duration == 3000)
         // The two 600-second legs, give or take the window's own length: the
-        // rule cannot see a stop until it has watched one for an interval, and
-        // is equally slow to notice the walk resuming, so the two errors are
-        // opposite and roughly cancel.
+        // rule is equally slow to see the stop and the walk resuming, so the
+        // two errors roughly cancel.
         #expect(
             moving.isApproximatelyEqual(
                 to: 1200,
@@ -123,11 +111,9 @@ struct MovingTimeTests {
         #expect(movingAverage > elapsedAverage * 2)
     }
 
-    /// The case a persisted pause exists for, and the one this rule cannot
-    /// judge on its own: paused at one trailhead, driven to the next, resumed.
-    /// The span is long *and* the displacement is large, which is precisely
-    /// what walking looks like from here — so without the boundary the drive
-    /// is booked as an hour of moving time.
+    /// Paused at one trailhead, driven to the next, resumed: a long span and a
+    /// large displacement, which without the boundary is what walking looks
+    /// like.
     @Test("a pause is not moving time, however far the hiker went during it")
     func aPauseIsNotMovingTime() throws {
         let walkedOut = Self.walk([Leg(seconds: 600, metersPerSecond: Self.walkingSpeed)])
@@ -163,9 +149,7 @@ struct MovingTimeTests {
             "expected about 1200 s of walking either side of the pause, got \(moving)"
         )
 
-        // The same points with the boundary rubbed out — which is what every
-        // hike recorded before it existed looks like, and what this is worth
-        // measuring against.
+        // Without the boundary the drive is booked as walking.
         let flattened = route.map { point -> RouteCoordinate in
             var stripped = point
             stripped.boundary = nil
@@ -175,14 +159,12 @@ struct MovingTimeTests {
         #expect(flattenedMoving > moving + 3000)
     }
 
-    /// The resume is where walking starts again, so the point that carries the
-    /// boundary has to become the reference the next interval is measured
-    /// from. Dropping it instead loses the whole first leg after every pause —
-    /// a second on a 1 Hz recording, and minutes on a sparse imported GPX.
+    /// The point that carries the boundary has to become the reference for the
+    /// next interval, or the leg after every pause is lost: a second at 1 Hz,
+    /// minutes on a sparse GPX.
     ///
-    /// Exactly one leg either side of the pause, and an exact expectation:
-    /// a tolerance wide enough for the window's own lag would hide the
-    /// missing leg entirely.
+    /// Compared exactly, because a tolerance wide enough for the window's lag
+    /// would hide the missing leg.
     @Test("the leg walked straight after a resume is counted")
     func theFirstLegAfterAResumeIsCounted() throws {
         let metersWalked = Self.walkingSpeed * 600
@@ -211,9 +193,8 @@ struct MovingTimeTests {
         #expect(moving == 1200)
     }
 
-    /// A walk with nothing to subtract has to report the same number twice.
-    /// The presumption is what buys this: an unjudgeable window counts as
-    /// movement, so the head of a route is not quietly deducted.
+    /// An unjudgeable window counts as movement, so that the head of a route is
+    /// not deducted.
     @Test("a walk with no stops reports one number twice")
     func anUninterruptedWalkAgreesWithItself() throws {
         let stats = Self.statistics(
@@ -228,9 +209,6 @@ struct MovingTimeTests {
         #expect(HikeFormat.speed(moving, locale: locale) == HikeFormat.speed(overall, locale: locale))
     }
 
-    /// Slow is not the same as stopped, and a rule that confused the two would
-    /// inflate exactly the number a hiker is most likely to quote. One metre
-    /// per second is a plod, and it has to survive.
     @Test("a slow but steady walk is still walking")
     func aPlodCountsAsMovement() {
         let stats = Self.statistics(
@@ -240,9 +218,6 @@ struct MovingTimeTests {
         #expect(stats.movingDuration == stats.duration)
     }
 
-    /// The moving clock can never run longer than the wall clock, whatever the
-    /// route looks like. Stated separately because it is the one thing a
-    /// reader of the two rows will assume without checking.
     @Test("moving time never exceeds elapsed time", arguments: [0.0, 0.3, 1.4, 3.0])
     func movingTimeIsBoundedByElapsed(metersPerSecond: Double) throws {
         let stats = Self.statistics(
@@ -257,10 +232,7 @@ struct MovingTimeTests {
         #expect((stats.movingDuration ?? 0) <= duration)
     }
 
-    /// A phone left running on a table walked nowhere. It is allowed the one
-    /// window the rule was not able to judge and not a second more — the
-    /// deliberate cost of presuming movement, bounded so it stays a rounding
-    /// error rather than a claim.
+    /// The cost of presuming movement where a window cannot be judged.
     @Test("a recording that never moves books at most one unjudged window")
     func standingStillIsNotAWalk() {
         let stats = Self.statistics(
@@ -273,10 +245,8 @@ struct MovingTimeTests {
         )
     }
 
-    /// And when the points are sparse enough that even the first window can be
-    /// judged — two fixes half an hour apart in the same spot, which is what a
-    /// stationary recording actually produces once the distance filter widens
-    /// — there is no moving time to report at all.
+    /// Sparse enough that even the first window can be judged, as a stationary
+    /// recording is once the distance filter widens.
     @Test("two fixes in one place half an hour apart are not a walk")
     func aSparseStandstillHasNoMovingTime() {
         let route = [
@@ -305,9 +275,6 @@ struct MovingTimeTests {
         #expect(stats.movingAverageMetersPerSecond == nil)
     }
 
-    /// Every point stamped with the same instant: a real shape, no clock. The
-    /// moving average must be absent rather than a division by zero dressed up
-    /// as a measurement.
     @Test("a route with no elapsed time has no moving average")
     func aZeroDurationRouteHasNoMovingAverage() {
         let route = (0..<50).map { step in
@@ -324,10 +291,9 @@ struct MovingTimeTests {
         #expect(stats.movingAverageMetersPerSecond == nil)
     }
 
-    /// A GPX with its points out of order. The offending sample used to be
-    /// refused as an interval and kept as a reference, so the sample after it
-    /// was measured from a point 50 seconds in the past: `0, 100, 50, 200`
-    /// booked 250 seconds of walking inside a 200-second hike.
+    /// Kept as a reference, the sample out of order would have the next one
+    /// measured from 50 seconds in the past, and book 250 seconds of walking
+    /// inside a 200-second hike.
     @Test("a timestamp out of order cannot be double-counted")
     func aReversedTimestampIsNotAReference() throws {
         let stats = Self.statistics(for: Self.walk(seconds: [0, 100, 50, 200]))
@@ -336,14 +302,12 @@ struct MovingTimeTests {
 
         #expect(duration == 200)
         #expect(moving <= duration)
-        // Every interval the route can support, measured once: 0→100 and
-        // 100→200, with the sample between them ignored entirely.
+        // 0→100 and 100→200, with the sample between them ignored.
         #expect(moving == 200)
     }
 
-    /// And when the reversal is the last thing in the file, the hike ends
-    /// before the furthest point of its own clock. There is less elapsed time
-    /// to report than there was movement, and the smaller number wins.
+    /// The hike ends before the furthest point of its own clock, so there is
+    /// less elapsed time than movement, and the smaller number wins.
     @Test("a route that ends early reports no more movement than clock")
     func aRouteEndingBackwardsIsBoundedByItsClock() throws {
         let stats = Self.statistics(for: Self.walk(seconds: [0, 100, 50]))
@@ -353,10 +317,7 @@ struct MovingTimeTests {
         #expect((stats.movingDuration ?? 0) <= duration)
     }
 
-    /// A hike the hiker brought with them carries timestamps and coordinates
-    /// and nothing else — no Core Motion verdict, no recorder flags. The rule
-    /// is built from what both kinds of route have, so the same geometry has
-    /// to answer identically whether or not the extra field is set.
+    /// An imported route has no Core Motion verdict, so the rule reads none.
     @Test("an imported route is judged the same as a recorded one")
     func motionFlagsChangeNothing() throws {
         let legs = [
@@ -376,9 +337,6 @@ struct MovingTimeTests {
         #expect(importedMoving == recordedMoving)
     }
 
-    /// The rule is the recording path's own, shared rather than restated. If
-    /// somebody retunes what standing still means for a live recording, the
-    /// number a saved hike reports has to move with it.
     @Test("the stillness rate is the recording path's, not a second one")
     func theRateComesFromTheRecordingPolicy() {
         #expect(
@@ -386,8 +344,8 @@ struct MovingTimeTests {
                 == RecordingDistanceAccumulator.stationaryNetDisplacement
                     / RecordingDistanceAccumulator.stationaryInterval
         )
-        // Corroborated independently by the fix policy: the smallest
-        // displacement it will accept, over the longest it will wait for one.
+        // And the fix policy's: the smallest displacement it accepts over the
+        // longest it waits for one.
         #expect(
             MovingTimeAccumulator.stillnessRate
                 == RecordingFixPolicy.minimumDisplacement / RecordingFixPolicy.maximumInterval

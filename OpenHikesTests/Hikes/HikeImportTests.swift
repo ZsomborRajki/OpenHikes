@@ -2,22 +2,11 @@
 //  HikeImportTests.swift
 //  OpenHikesTests
 //
-//  What "imported" has to mean before anything is allowed to act on it.
-//
-//  Parsing is covered by the `GPXImport*` suites; this one owns the half after
-//  it, which is the half that can lose a walk. An import that reports success
-//  is immediately treated as a hike the hiker has — it is selected, drawn,
-//  and for a file the system copied into the app, ``GPXInbox`` deletes the
-//  only copy OpenHikes controls. An insert alone does not earn that: it is a
-//  change pending in a context, and a store that refuses the commit, or a
-//  process that ends before autosave reaches it, leaves the hiker with a hike
-//  that was on screen, is not on disk, and whose source file was thrown away
-//  in the meantime.
-//
-//  So what is checked here is what that reported success stands on: that a
-//  hike said to be imported is in a store opened fresh, and that a save the
-//  store refused takes the row back out, says *storage* rather than blaming
-//  the file, and leaves the copy the app was reading from alone.
+//  What "imported" has to mean before anything acts on it: that the hike is in
+//  a store opened fresh. The app's copy of the file is deleted on the strength
+//  of it (``GPXInbox``), and an insert alone is only a change pending in a
+//  context. So a save the store refused takes the row back out, says *storage*
+//  rather than blaming the file, and leaves the copy alone.
 //
 
 import Foundation
@@ -30,8 +19,7 @@ import Testing
 
 @Suite("Hike import")
 struct HikeImportTests {
-    /// Three points in one track: the smallest file that is a route rather
-    /// than a pin.
+    /// The smallest file that is a route rather than a pin.
     private static let ridgeGPX = """
     <?xml version="1.0" encoding="UTF-8"?>
     <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
@@ -69,14 +57,12 @@ struct HikeImportTests {
         return url
     }
 
-    /// The hike a file of one track is kept as.
     private func imported(_ url: URL, into context: ModelContext) async throws -> Hike {
         try #require(await HikeImport.hikes(from: url, into: context) { _, _ in [] }.hikes.first)
     }
 
-    /// Runs one import the way `OpenHikesView` does — as an outcome rather
-    /// than as a throw — so the rule that decides the copy's fate can be asked
-    /// of the result.
+    /// As an outcome rather than a throw, as `OpenHikesView` has it, so that
+    /// what becomes of the copy can be asked of the result.
     private func outcome(
         importing url: URL,
         into context: ModelContext,
@@ -90,13 +76,11 @@ struct HikeImportTests {
         }
     }
 
-    /// A container over this sandbox's own files. Deliberately not
-    /// in-memory: what is being asked is what a relaunch would find.
+    /// On disk, because what is asked is what a relaunch would find.
     private func openStore(in sandbox: URL) throws -> ModelContext {
         ModelContext(try Scratch.container(in: sandbox))
     }
 
-    /// The failure an outcome carries, or `nil` if it produced a hike.
     private func refusal(_ outcome: HikeImportOutcome) -> HikeImportFailure? {
         guard case .refused(let failure) = outcome else { return nil }
         return failure
@@ -104,9 +88,6 @@ struct HikeImportTests {
 
     // MARK: What a reported success is worth
 
-    /// The claim an import makes by returning a hike, checked against the only
-    /// thing that can contradict it: a container opened over the same files
-    /// with nothing left in memory to answer from.
     @Test("a hike reported as imported is in a store opened fresh")
     func importedHikeSurvivesAReopen() async throws {
         let sandbox = try Scratch.folder()
@@ -115,8 +96,7 @@ struct HikeImportTests {
         let id: UUID
         do {
             let context = try openStore(in: sandbox)
-            // Deliberately nothing else: a `save()` from the suite here would
-            // be the test passing on the import's behalf.
+            // No `save()` here: it would pass the test on the import's behalf.
             id = try await imported(file, into: context).id
         }
 
@@ -127,9 +107,6 @@ struct HikeImportTests {
         #expect(reopened.first?.route.count == 3)
     }
 
-    /// The clock Siri, Spotlight and the widget's catalogue read instead of
-    /// the route (#1025), asked of the store the way the launch sweep asks
-    /// it: off the row, in a store opened fresh.
     @Test("a timed file's clock is kept on the row it was imported as")
     func timedFileKeepsItsClock() async throws {
         let sandbox = try Scratch.folder()
@@ -146,9 +123,8 @@ struct HikeImportTests {
 
     // MARK: Photo waypoints
 
-    /// A file this app wrote, carrying both a track and photo waypoints. The
-    /// waypoint sits well off the track's line so a coordinate that ended up
-    /// in the wrong place is visible rather than lost in a rounding error.
+    /// The waypoint is well off the track's line, so that a coordinate in the
+    /// wrong place shows.
     private static let photographedGPX = """
     <?xml version="1.0" encoding="UTF-8"?>
     <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
@@ -164,10 +140,6 @@ struct HikeImportTests {
     </gpx>
     """
 
-    /// The round trip closing, checked where it counts: on a hike read back
-    /// out of a store opened fresh, rather than on the parse result. A row
-    /// that only exists in the importing context is not a photo position the
-    /// hiker keeps.
     @Test("a photo waypoint becomes a place-only photo on the saved hike")
     func photoWaypointBecomesAPlaceOnlyPhoto() async throws {
         let sandbox = try Scratch.folder()
@@ -188,9 +160,6 @@ struct HikeImportTests {
         #expect(photo.longitude.map { $0.isApproximatelyEqual(to: 12.91, absoluteTolerance: 1e-9) } == true)
     }
 
-    /// Nothing is written to ``HikePhotoStore`` for such a row, because there
-    /// are no bytes to write. The flag is what tells the gallery so; a file
-    /// appearing under the row's name would mean something had invented one.
     @Test("a place-only photo has no file written for it")
     func photoWaypointWritesNoFile() async throws {
         let sandbox = try Scratch.folder()
@@ -204,8 +173,6 @@ struct HikeImportTests {
         #expect(await offMain { !store.hasImage(for: photo) })
     }
 
-    /// The ordinary file, which is every file this app did not write, still
-    /// imports with an empty gallery rather than a placeholder in it.
     @Test("a file with no photo waypoints imports no photos")
     func plainFileImportsNoPhotos() async throws {
         let sandbox = try Scratch.folder()
@@ -238,9 +205,8 @@ struct HikeImportTests {
         }
     }
 
-    /// The row goes with the failure. Left anywhere a later commit could pick
-    /// it up, it is a hike the hiker was told they don't have, waiting for
-    /// whichever save does succeed to put it on the list without a word.
+    /// Left in the context, the row would land with whichever save next
+    /// succeeds.
     @Test("a refused save leaves no hike behind to land later")
     func refusedSaveLeavesNothingInserted() async throws {
         let sandbox = try Scratch.folder()
@@ -252,13 +218,11 @@ struct HikeImportTests {
                 throw CocoaError(.fileWriteUnknown)
             }
 
-            // The fetch the hikes list runs — the screen's own context,
-            // which is the one a `@Query` draws from …
+            // The context a `@Query` draws from …
             let remaining = try context.fetch(FetchDescriptor<Hike>())
             #expect(remaining.isEmpty)
-            // … and then the commit that would have been the quiet second
-            // chance: the app saves this context on every autosave tick, and
-            // again when the scene leaves the foreground.
+            // … and the save the app makes on every autosave tick, and again
+            // when the scene leaves the foreground.
             try context.save()
         }
 
@@ -269,12 +233,9 @@ struct HikeImportTests {
         )
     }
 
-    /// Serializing an externally stored route is the longest thing an import
-    /// does — hundreds of milliseconds for a walk of a few hundred thousand
-    /// points — and it lands while the document picker is still dismissing.
-    /// The parse has always been off-main; the commit is the larger half and
-    /// has to be as well, which is a property of the seam rather than of any
-    /// one file size.
+    /// Serializing an externally stored route takes hundreds of milliseconds
+    /// for a few hundred thousand points, and lands while the document picker
+    /// is still dismissing.
     @Test("the commit does not run on the main thread")
     func commitStaysOffTheMainThread() async throws {
         let sandbox = try Scratch.folder()
@@ -291,10 +252,6 @@ struct HikeImportTests {
         #expect(!sawMainThread.withLock { $0 })
     }
 
-    /// The alert has to name the half that actually failed: a GPX message
-    /// sends the hiker off to inspect a file that read perfectly. The parse
-    /// copy still has to arrive unchanged for the failures that *are* the
-    /// file's, which is the whole reason the two are one type.
     @Test("a refused save says storage rather than blaming the file")
     func storageFailureDoesNotBlameTheFile() {
         #expect(
@@ -315,9 +272,6 @@ struct HikeImportTests {
 
     // MARK: The copy the app owns
 
-    /// The data-loss case the ordering exists for. The file arrived as a copy,
-    /// so it is the only source OpenHikes controls, and discarding it on the
-    /// strength of an insert that was never committed loses the walk outright.
     @Test("a refused save keeps the inbox copy it was read from")
     func refusedSaveKeepsTheInboxCopy() async throws {
         let inbox = try makeInbox()
@@ -332,8 +286,7 @@ struct HikeImportTests {
 
         #expect(refusal(result) == .notSaved)
         #expect(!result.discardsSourceCopy)
-        // The screen's own rule, applied rather than described: nothing else
-        // decides whether the copy goes.
+        // The screen's own rule: nothing else decides whether the copy goes.
         if result.discardsSourceCopy { await GPXInbox.discardCopy(at: copied) }
         #expect(
             FileManager.default.fileExists(atPath: copied.path),
@@ -341,9 +294,7 @@ struct HikeImportTests {
         )
     }
 
-    /// The other half of the same rule, which has not changed: a file that
-    /// could never become a hike still won't on the next launch, so its copy
-    /// goes rather than sitting in a directory nothing else reads.
+    /// It would not become a hike on the next launch either.
     @Test("a file that can't be read takes its inbox copy with it")
     func unreadableFileDiscardsItsCopy() async throws {
         let inbox = try makeInbox()
@@ -360,9 +311,7 @@ struct HikeImportTests {
         #expect(!FileManager.default.fileExists(atPath: copied.path))
     }
 
-    /// A single point is a pin, not a route, and the import is what refuses it
-    /// — the parser hands such a track back happily. Refused before anything
-    /// is inserted, so there is nothing to take back out.
+    /// The parser hands such a track back, so it is the import that refuses it.
     @Test("a one-point file is refused as a file failure")
     func onePointFileIsTooShort() async throws {
         let sandbox = try Scratch.folder()
@@ -376,9 +325,8 @@ struct HikeImportTests {
         #expect(remaining.isEmpty)
     }
 
-    /// The real `Documents/Inbox`, since ``GPXInbox/discardCopy(at:)`` only
-    /// acts on a file genuinely inside it — a stand-in directory would make
-    /// the assertions above pass for the wrong reason.
+    /// The real `Documents/Inbox`: ``GPXInbox/discardCopy(at:)`` acts on nothing
+    /// outside it, so a stand-in would pass for the wrong reason.
     private func makeInbox() throws -> (directory: URL, existed: Bool) {
         let inbox = try #require(GPXInbox.directory)
         let existed = FileManager.default.fileExists(atPath: inbox.path)
@@ -389,8 +337,7 @@ struct HikeImportTests {
         return (inbox, existed)
     }
 
-    /// Only tidies away a directory a test brought into being; the host app's
-    /// own inbox, if it had one, is not ours to remove.
+    /// The host app's own inbox, if it had one, stays.
     private func removeInbox(_ inbox: (directory: URL, existed: Bool)) {
         guard !inbox.existed else { return }
         try? FileManager.default.removeItem(at: inbox.directory)

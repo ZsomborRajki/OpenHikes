@@ -2,10 +2,6 @@
 //  AutoSaveControllerTests.swift
 //  OpenHikesTests
 //
-//  "Auto-save controller", split out of AutoSaveTileTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
-//
 
 import CoreLocation
 import Foundation
