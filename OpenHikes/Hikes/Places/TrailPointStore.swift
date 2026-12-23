@@ -2,56 +2,15 @@
 //  TrailPointStore.swift
 //  OpenHikes
 //
-//  The places this device has already been told about, kept on disk.
+//  The places Overpass has already told this device about, kept on disk: what
+//  *Add Place* offers before its search answers, and what a refused search
+//  draws. Refusals are common: on the day it was measured, three of five first
+//  attempts came back `504`.
 //
-//  ``TrailPointSource`` used to keep nothing, and the argument in its header
-//  was that caching a page of things nobody took would be keeping a list of
-//  everything a hiker has ever looked past. That overstates it, and
-//  ``CuratedTrailStore`` is the proof: it already keeps every waymarked route
-//  near everywhere the hiker has browsed, in this same `Caches` directory. A
-//  spring is no more sensitive than a trail.
-//
-//  ## What it is worth is a refused search drawing something
-//
-//  Three of five first attempts came back `504` the day this feature was
-//  measured. Without a store, a refusal in a valley leaves a caption and an
-//  empty map — even if the same valley answered an hour ago, on the same
-//  device, to the same hiker. *Add Place* reads the store too, to offer
-//  something before its search answers.
-//
-//  **It makes no claim to be the area's places, and it must keep saying so.**
-//  Nothing here records which areas have been searched, so a read cannot tell
-//  whether it is answering with everything mapped around there or with the few
-//  hundred elements one search happened to bring back last week. That is
-//  exactly ``CuratedTrailStore/trails(near:limit:)``'s bargain and it is kept
-//  the same way: used only where the alternative is nothing.
-//
-//  ## One file per element, and deliberately not one per search box
-//
-//  A file per *box* would save round trips — a later search inside a stored one
-//  would cost no request at all — and it is the coverage index this repository
-//  has already declined once. The reason still holds: a box that merely
-//  overlaps the one being asked about answers partially while looking
-//  complete, and there is no way for the screen to tell the difference. The
-//  per-element store saves no round trips and claims nothing, which is the
-//  trade to take.
-//
-//  ## The cap is picked against the fetch, not copied from the curated one
-//
-//  ``CuratedTrailStore`` keeps 200 files against a page of 25 relations, which
-//  is eight pages. The unit here is an order of magnitude smaller and far more
-//  numerous: one search at ``TrailPointQuery/maximumRadiusMeters`` fetches
-//  some 578 elements in the densest Alpine mapping there is, of which forty are
-//  ever drawn. So ``maximumFiles`` is 1,200 — two of those searches — for two
-//  reasons that agree. What this is for is *the valley that answered an hour
-//  ago*, which is one or two valleys and not eight; and the read is the
-//  expensive half, because nothing indexes these and a refusal pays for every
-//  file in the directory.
-//
-//  What is stored is what Overpass *answered*, not what the app chose to draw.
-//  The forty that were offered were chosen against the line as it stood at the
-//  time, and a hiker who has drawn somewhere else since would get a fall-back
-//  ranked for a trail they no longer have.
+//  **It claims nothing about which areas were searched**, so it is read only
+//  where the alternative is nothing. An index of the boxes searched would save
+//  requests, but a box that only overlaps the one asked about would answer in
+//  part and look whole.
 //
 
 import CoreLocation
@@ -59,33 +18,20 @@ import Foundation
 import OpenHikesData
 
 nonisolated extension TrailPlaceOSM {
-    /// A file name that cannot leave the directory it is written in, so the
-    /// same spring is the same file across searches.
-    ///
-    /// Readable rather than hashed, because a directory somebody can inspect
-    /// is worth having when the thing being debugged is *why is this spring
-    /// here* — and sanitised rather than trusted, because the type comes off
-    /// the wire and a value carrying a `/` or a `..` would be a path this app
-    /// writes wherever it was told to. The id is an `Int64` and is safe by
-    /// construction.
+    /// Filtered, because the type comes from the network: a `/` or a `..` in it
+    /// would be a path outside the directory.
     var fileNameStem: String {
         let kind = elementType.lowercased().filter { $0.isASCII && $0.isLetter }
         return "\(kind.isEmpty ? "element" : kind)-\(elementID)"
     }
 }
 
-/// The on-disk half of what a place search found.
-///
-/// A value rather than an actor, for the reason ``CuratedTrailStore`` is one:
-/// every caller is already off the main actor when it gets here. How the
-/// directory behaves — expiry, the re-stamp on use, the trim — is
-/// ``OverpassFileStore``'s, and is the same for every OpenStreetMap cache this
-/// app keeps.
 nonisolated struct TrailPointStore: Sendable {
-    /// How many places are kept. See this file's header for the arithmetic.
+    /// Two of the densest searches (``TrailPointQuery/maximumRadiusMeters``).
+    /// That is enough for the valley that answered an hour ago, and a refused
+    /// search reads every file in the directory.
     static let maximumFiles = 1200
 
-    /// Where the files live for an ordinary launch.
     static func defaultDirectory() -> URL? {
         OverpassCache.folder("TrailPoints")
     }
@@ -98,28 +44,15 @@ nonisolated struct TrailPointStore: Sendable {
 }
 
 nonisolated extension TrailPointStore {
-    /// Writes a whole search down, and trims once — a search is some hundreds
-    /// of elements, and a trim per element would read a directory of twelve
-    /// hundred files hundreds of times for one tap.
-    ///
-    /// Places with no ``TrailPlace/osm`` have nowhere to be filed and are skipped.
     func save(_ found: [TrailPlace]) {
         files.save(found.compactMap { place in
             place.osm.map { (name: $0.fileNameStem, value: place) }
         })
     }
 
-    /// Stored places standing within `area`, drawn as one of `symbols` or as
-    /// none, nearest its centre first.
-    ///
-    /// **This is what a refused search draws, and it does not claim to be the
-    /// answer** — see this file's header. Nearest the *centre* rather than
-    /// nearest the line, because a file on disk can be sorted by nothing else;
-    /// which of these are worth a pin is decided against the drawing
-    /// afterwards, by ``TrailPointRanking``, which is why the caller asks for
-    /// more of them than it will draw. Of the kinds asked for before `limit`
-    /// is spent, for the reason
-    /// ``TrailPointSourcing/cachedPlaces(near:showing:limit:)`` gives.
+    /// Stored places within `area` drawn as one of `symbols` or as none,
+    /// nearest its center first. ``TrailPointRanking`` then chooses among them
+    /// by the line, so a caller asks for more than it will draw.
     func places(
         near area: CommunitySearchArea,
         showing symbols: Set<TrailPlaceSymbol>,
