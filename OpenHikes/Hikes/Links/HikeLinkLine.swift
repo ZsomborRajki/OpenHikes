@@ -72,10 +72,10 @@ nonisolated struct HikeLinkLine: Encodable, Equatable, Sendable {
     var points: String
     /// One height a point, in decimetres, as an integer stream, or `nil` for
     /// a line with no heights at all.
-    var elevations: String?
+    @WritesNull var elevations: String?
     /// One time a point, in whole seconds from the first, as an integer
     /// stream, or `nil` for a trail.
-    var seconds: String?
+    @WritesNull var seconds: String?
     /// The indexes of the points that start a stretch after a pause.
     var breaks: [Int]
     /// How many points ``points`` holds. Not written: the reader counts them.
@@ -90,21 +90,14 @@ nonisolated struct HikeLinkLine: Encodable, Equatable, Sendable {
         let distances = Self.distances(along: route)
         points = HikeLinkPolyline.coordinates(route, factor: Self.coordinateFactor)
         let heights = Self.decimeters(of: route, along: distances)
-        elevations = heights.isEmpty ? nil : HikeLinkPolyline.integers(heights)
+        _elevations = WritesNull(wrappedValue: heights.isEmpty ? nil : HikeLinkPolyline.integers(heights))
         let clock = kind == .walk ? Self.seconds(of: route, along: distances) : []
-        seconds = clock.isEmpty ? nil : HikeLinkPolyline.integers(clock)
+        _seconds = WritesNull(wrappedValue: clock.isEmpty ? nil : HikeLinkPolyline.integers(clock))
         breaks = route.indices.dropFirst().filter { route[$0].isPauseBoundary }
         pointCount = route.count
     }
 
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(points, forKey: .points)
-        try container.encode(elevations, forKey: .elevations)
-        try container.encode(seconds, forKey: .seconds)
-        try container.encode(breaks, forKey: .breaks)
-    }
-
+    // Every key but `pointCount`.
     private enum CodingKeys: String, CodingKey {
         case points = "points"
         case elevations = "elevations"

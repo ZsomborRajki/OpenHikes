@@ -146,6 +146,49 @@ struct HikeLinkDocumentTests {
         #expect(document["notes"] is NSNull)
     }
 
+    @Test("every property is a key of the JSON, with every optional nil")
+    func everyPropertyIsWritten() throws {
+        let line = HikeLinkLine(route: [RouteCoordinate(latitude: 47, longitude: 12)], kind: .trail)
+        let figures = HikeLinkDocument.Figures(
+            distanceMeters: nil,
+            ascentMeters: nil,
+            descentMeters: nil,
+            highestMeters: nil,
+            lowestMeters: nil,
+            durationSeconds: nil,
+            movingSeconds: nil,
+            estimatedSeconds: nil
+        )
+        let place = HikeLinkDocument.Place(latitude: 47, longitude: 12, name: "Hut", kind: "shelter", note: nil)
+        let document = HikeLinkDocument(
+            title: "Ridge Loop",
+            date: "2026-05-28",
+            kind: .trail,
+            recorded: false,
+            sharedBy: nil,
+            notes: nil,
+            tint: HikeLinkDocument.defaultTint,
+            line: line,
+            figures: figures,
+            places: [place]
+        )
+        #expect(try Self.keys(of: document) == Self.properties(of: document))
+        #expect(try Self.keys(of: figures) == Self.properties(of: figures))
+        #expect(try Self.keys(of: place) == Self.properties(of: place))
+        #expect(try Self.keys(of: line) == Self.properties(of: line).subtracting(["pointCount"]))
+    }
+
+    private static func keys(of value: some Encodable) throws -> Set<String> {
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
+        return Set(try #require(json as? [String: Any]).keys)
+    }
+
+    /// The stored properties' names, without the underscore a wrapped one's
+    /// storage has.
+    private static func properties(of value: some Encodable) -> Set<String> {
+        Set(Mirror(reflecting: value).children.compactMap { $0.label?.trimmingPrefix("_") }.map(String.init))
+    }
+
     @Test("the day is the hike's where the phone is, and the tint loses its alpha")
     func dayAndTint() throws {
         // 1_780_000_000 is 2026-05-28 20:26 UTC: still the 28th in Berlin,

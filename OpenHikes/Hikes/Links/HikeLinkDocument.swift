@@ -41,7 +41,22 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 
-/// The document a link holds, as the app writes it.
+/// An optional written as `null` when it is `nil`: the reader requires every
+/// key, and a synthesized encoder leaves a missing one out.
+@propertyWrapper
+nonisolated struct WritesNull<Value: Encodable & Equatable & Sendable>: Encodable, Equatable, Sendable {
+    // `let`, because Swift 6 refuses a mutable wrapped property in a type that
+    // is itself marked `nonisolated`.
+    let wrappedValue: Value?
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(wrappedValue)
+    }
+}
+
+/// The document a link holds, as the app writes it. A property's name is its
+/// key, and every optional, in the parts and the line too, is ``WritesNull``.
 nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
     /// The format and version the reader checks first: anything else is a
     /// document it refuses.
@@ -64,40 +79,14 @@ nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
 
     /// The app's own figures for the line, each `nil` where it has none.
     struct Figures: Encodable, Equatable, Sendable {
-        var distanceMeters: Double?
-        var ascentMeters: Double?
-        var descentMeters: Double?
-        var highestMeters: Double?
-        var lowestMeters: Double?
-        var durationSeconds: Double?
-        var movingSeconds: Double?
-        var estimatedSeconds: Double?
-
-        // Every key written, `null` where there is no figure: the reader
-        // requires each one present. A synthesized conformance would leave a
-        // missing figure out.
-        func encode(to encoder: any Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(distanceMeters, forKey: .distanceMeters)
-            try container.encode(ascentMeters, forKey: .ascentMeters)
-            try container.encode(descentMeters, forKey: .descentMeters)
-            try container.encode(highestMeters, forKey: .highestMeters)
-            try container.encode(lowestMeters, forKey: .lowestMeters)
-            try container.encode(durationSeconds, forKey: .durationSeconds)
-            try container.encode(movingSeconds, forKey: .movingSeconds)
-            try container.encode(estimatedSeconds, forKey: .estimatedSeconds)
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case distanceMeters = "distanceMeters"
-            case ascentMeters = "ascentMeters"
-            case descentMeters = "descentMeters"
-            case highestMeters = "highestMeters"
-            case lowestMeters = "lowestMeters"
-            case durationSeconds = "durationSeconds"
-            case movingSeconds = "movingSeconds"
-            case estimatedSeconds = "estimatedSeconds"
-        }
+        @WritesNull var distanceMeters: Double?
+        @WritesNull var ascentMeters: Double?
+        @WritesNull var descentMeters: Double?
+        @WritesNull var highestMeters: Double?
+        @WritesNull var lowestMeters: Double?
+        @WritesNull var durationSeconds: Double?
+        @WritesNull var movingSeconds: Double?
+        @WritesNull var estimatedSeconds: Double?
     }
 
     /// One of the hike's places.
@@ -108,73 +97,28 @@ nonisolated struct HikeLinkDocument: Encodable, Equatable, Sendable {
         /// The place's symbol, lowercased, or ``unmarkedKind`` for one with
         /// none. The reader draws a plain pin for a kind it does not know.
         var kind: String
-        var note: String?
+        @WritesNull var note: String?
 
         /// The kind a place with no symbol is sent as.
         static let unmarkedKind = "place"
-
-        func encode(to encoder: any Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(latitude, forKey: .latitude)
-            try container.encode(longitude, forKey: .longitude)
-            try container.encode(name, forKey: .name)
-            try container.encode(kind, forKey: .kind)
-            try container.encode(note, forKey: .note)
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case latitude = "latitude"
-            case longitude = "longitude"
-            case name = "name"
-            case kind = "kind"
-            case note = "note"
-        }
     }
 
+    // The static two again, because only a stored property is encoded.
+    let format = Self.format
+    let version = Self.version
     var title: String
     /// The hike's calendar day where the phone is, `YYYY-MM-DD`.
     var date: String
     var kind: Kind
     /// Whether OpenHikes recorded the line, on the phone or the watch.
     var recorded: Bool
-    var sharedBy: String?
-    var notes: String?
+    @WritesNull var sharedBy: String?
+    @WritesNull var notes: String?
     /// The line's colour, `#RRGGBB`.
     var tint: String
     var line: HikeLinkLine
     var figures: Figures
     var places: [Place]
-
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(Self.format, forKey: .format)
-        try container.encode(Self.version, forKey: .version)
-        try container.encode(title, forKey: .title)
-        try container.encode(date, forKey: .date)
-        try container.encode(kind, forKey: .kind)
-        try container.encode(recorded, forKey: .recorded)
-        try container.encode(sharedBy, forKey: .sharedBy)
-        try container.encode(notes, forKey: .notes)
-        try container.encode(tint, forKey: .tint)
-        try container.encode(line, forKey: .line)
-        try container.encode(figures, forKey: .figures)
-        try container.encode(places, forKey: .places)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case format = "format"
-        case version = "version"
-        case title = "title"
-        case date = "date"
-        case kind = "kind"
-        case recorded = "recorded"
-        case sharedBy = "sharedBy"
-        case notes = "notes"
-        case tint = "tint"
-        case line = "line"
-        case figures = "figures"
-        case places = "places"
-    }
 
     /// The document as the record holds it.
     ///
@@ -400,8 +344,12 @@ nonisolated extension HikeLinkDocument.Place {
     /// The place with its note cut to `length` characters, or with none for
     /// a length of zero.
     func withNote(cutTo length: Int) -> Self {
-        var cut = self
-        cut.note = length > 0 ? BoundedText.bounded(note, to: TextBound(characters: length)) : nil
-        return cut
+        Self(
+            latitude: latitude,
+            longitude: longitude,
+            name: name,
+            kind: kind,
+            note: length > 0 ? BoundedText.bounded(note, to: TextBound(characters: length)) : nil
+        )
     }
 }
