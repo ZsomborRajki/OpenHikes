@@ -28,18 +28,18 @@ struct VectorTileRetirementTests {
     private func archives(
         answer: VectorTileArchiveManifest?,
         extras: Bool = false
-    ) throws -> (VectorTileArchives, StubVectorTileManifests) {
+    ) throws -> (VectorTileArchives, StubTileServer) {
         let first = VectorTileArchiveManifest.fixture(
             revision: 1, basemap: "planet-old", extras: extras ? "extras-old" : nil
         )
-        let manifests = StubVectorTileManifests(answer)
+        let tiles = StubTileServer(manifest: answer)
         let archives = VectorTileArchives(
             source: try #require(first.source(on: server)),
             providerIDs: ["osm"],
             server: server,
-            manifests: manifests
+            manifests: try tiles.manifests()
         )
-        return (archives, manifests)
+        return (archives, tiles)
     }
 
     /// The tile server draws land from the archives in `live` and answers
@@ -63,7 +63,7 @@ struct VectorTileRetirementTests {
 
     @Test("a basemap the server no longer has is drawn from the one the manifest names now, not the raster template")
     func retiredBasemapMoves() async throws {
-        let (archives, manifests) = try archives(answer: .fixture(revision: 2, basemap: "planet-new"))
+        let (archives, tiles) = try archives(answer: .fixture(revision: 2, basemap: "planet-new"))
         let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve(["planet-new"])
@@ -71,7 +71,7 @@ struct VectorTileRetirementTests {
         #expect(isDrawn(await stub.cache.loadTile(forKey: key, url: rasterURL)))
 
         #expect(paths == ["/planet-old/14/8800/5700.mvt", "/planet-new/14/8800/5700.mvt"])
-        #expect(manifests.reads == 1)
+        #expect(tiles.manifestReads == 1)
         #expect(stub.isBrowsed(key))
     }
 
@@ -83,7 +83,7 @@ struct VectorTileRetirementTests {
         nil, VectorTileArchiveManifest.fixture(revision: 1, basemap: "planet-old"),
     ])
     func retiredBasemapFallsBack(answer: VectorTileArchiveManifest?) async throws {
-        let (archives, manifests) = try archives(answer: answer)
+        let (archives, tiles) = try archives(answer: answer)
         let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve([])
@@ -93,7 +93,7 @@ struct VectorTileRetirementTests {
 
         #expect(!isDrawn(image))
         #expect(hosts == [vectorHost, rasterURL.host(), vectorHost, rasterURL.host()])
-        #expect(manifests.reads == 1)
+        #expect(tiles.manifestReads == 1)
     }
 
     /// A manifest that could not be read is the server failing, not an
@@ -101,7 +101,7 @@ struct VectorTileRetirementTests {
     /// the hiker's coverage for a week.
     @Test("a saved tile whose basemap is gone stays the tile while the manifest cannot be read")
     func retiredBasemapKeepsASavedTile() async throws {
-        let (archives, manifests) = try archives(answer: nil)
+        let (archives, tiles) = try archives(answer: nil)
         let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve([])
@@ -112,14 +112,14 @@ struct VectorTileRetirementTests {
 
         #expect(await stub.cache.loadTile(forKey: key, url: rasterURL) != nil, "the saved copy")
         #expect(hosts == [vectorHost], "no raster request")
-        #expect(manifests.reads == 1)
+        #expect(tiles.manifestReads == 1)
         #expect(try storedAt() == placedAt, "not written over")
         #expect(stub.cache.freshDiskImage(forKey: key) == nil, "still due")
     }
 
     @Test("extras the server no longer has are drawn from the ones the manifest names now, and the tile is whole")
     func retiredExtrasMove() async throws {
-        let (archives, manifests) = try archives(
+        let (archives, tiles) = try archives(
             answer: .fixture(revision: 2, basemap: "planet-old", extras: "extras-new"),
             extras: true
         )
@@ -131,7 +131,7 @@ struct VectorTileRetirementTests {
 
         #expect(Set(paths.prefix(2)) == ["/planet-old/14/8800/5700.mvt", "/extras-old/14/8800/5700.mvt"])
         #expect(Array(paths.dropFirst(2)) == ["/extras-new/14/8800/5700.mvt"], "the basemap's tile is kept")
-        #expect(manifests.reads == 1)
+        #expect(tiles.manifestReads == 1)
         #expect(stub.isBrowsed(key), "filed, so drawn with its extras")
     }
 
@@ -140,7 +140,7 @@ struct VectorTileRetirementTests {
     /// read, and no retry, held in front of a tile they cannot help.
     @Test("an unreadable basemap falls back without waiting on extras the server no longer has")
     func unreadableBasemapSkipsRetiredExtras() async throws {
-        let (archives, manifests) = try archives(
+        let (archives, tiles) = try archives(
             answer: .fixture(revision: 2, basemap: "planet-old", extras: "extras-new"),
             extras: true
         )
@@ -155,7 +155,7 @@ struct VectorTileRetirementTests {
         let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
 
         #expect(!isDrawn(image), "the raster template's tile")
-        #expect(manifests.reads == 0, "the extras' 410 was never waited on")
+        #expect(tiles.manifestReads == 0, "the extras' 410 was never waited on")
         #expect(!paths.contains("/extras-new/14/8800/5700.mvt"))
     }
 

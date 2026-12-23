@@ -499,6 +499,7 @@ jobs:
         TileLoadGateTests
         TileOverzoomTests
         TileRetryTests
+        TileServerManifestReaderTests
         TileTransportTests
         AutoSaveDrainTests
         AutoSaveLifecycleTests
@@ -640,7 +641,7 @@ jobs:
       # build red and losing many does. Raise it when the measured number rises.
       - name: Check the sanitized selection actually ran
         env:
-          EXPECTED_SUITES: "88"
+          EXPECTED_SUITES: "89"
           TEST_FLOOR: "905"
         run: |
           set -o pipefail

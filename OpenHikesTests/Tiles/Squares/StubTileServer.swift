@@ -2,9 +2,9 @@
 //  StubTileServer.swift
 //  OpenHikesTests
 //
-//  What a suite's squares are read from instead of the OpenHikes tile
-//  server: an answer for each path, and every request kept. No suite reaches
-//  the server — see ``SquareArchiveServer``.
+//  What a suite's squares and manifest are read from instead of the
+//  OpenHikes tile server: an answer for each path, and every request kept. No
+//  suite reaches the server — see ``SquareArchiveServer``.
 //
 
 import Foundation
@@ -89,15 +89,21 @@ nonisolated final class StubTileServer: Sendable {
 
     /// A tile server's `manifest.json` that lists `routing`, newest first, at
     /// `revision`.
-    static func manifest(revision: Int, routing: [SquareArchiveServer.Listing.Archive]) -> Answer {
+    static func manifest(revision: Int, routing: [TileServerManifest.Archive]) -> Answer {
         manifest(revision: revision, [.routing: routing])
     }
 
     /// A tile server's `manifest.json` that lists each set's `archives`,
     /// newest first, at `revision`.
-    static func manifest(revision: Int, _ archives: [SquareArchive: [SquareArchiveServer.Listing.Archive]]) -> Answer {
-        let listing = SquareArchiveServer.Listing(version: 1, revision: revision, archives: archives)
-        return .ok((try? JSONEncoder().encode(listing)) ?? Data())
+    static func manifest(revision: Int, _ archives: [SquareArchive: [TileServerManifest.Archive]]) -> Answer {
+        manifest(TileServerManifest(map: .fixture(revision: revision, basemap: "planet-a"), squares: archives))
+    }
+
+    /// `manifest` as the server gives it, or a server failing where there is
+    /// none.
+    static func manifest(_ manifest: TileServerManifest?) -> Answer {
+        guard let manifest else { return .init(status: 500) }
+        return .ok((try? JSONEncoder().encode(ServedManifest(manifest: manifest))) ?? Data())
     }
 }
 

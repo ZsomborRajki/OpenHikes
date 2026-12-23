@@ -5,8 +5,8 @@
 //  What the vector providers are drawn from, as the tile server's manifest
 //  moves it: which manifest a launch starts from, what a read moves and
 //  keeps for the next launch, which tiles are drawn again after a move or a
-//  launch in another language or other colors, and how often the manifest
-//  is read. The manifest is a stub's, the clock is one the test moves, and
+//  launch in another language or other colors. How often the manifest is
+//  read is `TileServerManifestReaderTests`'. The manifest is a stub's, and
 //  what is kept goes to a directory of the test's.
 //
 
@@ -41,7 +41,7 @@ struct VectorTileArchivesTests {
         in language: String,
         at date: Date,
         keepingIn file: URL,
-        manifests: StubVectorTileManifests? = nil,
+        manifests: TileServerManifestReader? = nil,
         drawing: String = VectorTileDrawing.current,
         mayAsk: @escaping @Sendable () -> Bool = { true }
     ) throws -> VectorTileArchives {
@@ -168,9 +168,13 @@ struct VectorTileArchivesTests {
             try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
             defer { try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
 
-            let manifests = StubVectorTileManifests(bundled)
+            let tiles = StubTileServer(manifest: bundled)
             let french = try launch(
-                in: "fr", at: Self.hoursAgo(3), keepingIn: file, manifests: manifests, mayAsk: { networkAllowed }
+                in: "fr",
+                at: Self.hoursAgo(3),
+                keepingIn: file,
+                manifests: try tiles.manifests(),
+                mayAsk: { networkAllowed }
             )
             french.adopt(bundled)
             #expect(VectorTileArchives.Kept.read(from: file)?.language == "de", "precondition: no write lands")
@@ -178,7 +182,7 @@ struct VectorTileArchivesTests {
 
             try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
             await french.refresh()?.value
-            #expect(manifests.reads == (networkAllowed ? 1 : 0))
+            #expect(tiles.manifestReads == (networkAllowed ? 1 : 0))
             #expect(VectorTileArchives.Kept.read(from: file)?.language == "fr")
 
             let german = try launch(in: "de", at: Self.hoursAgo(1), keepingIn: file)
@@ -241,7 +245,7 @@ struct VectorTileArchivesTests {
             let launched = VectorTileArchives(
                 providerIDs: ["osm", "other"],
                 bundled: bundled,
-                manifests: StubVectorTileManifests(newer),
+                manifests: try StubTileServer(manifest: newer).manifests(),
                 file: file,
                 server: server,
                 didMove: { moves.withLock { $0 += 1 } },
@@ -272,14 +276,14 @@ struct VectorTileArchivesTests {
     /// mirror that has not caught up.
     @Test("a manifest older than the one drawn from moves nothing")
     func olderManifestMovesNothing() async throws {
-        let manifests = StubVectorTileManifests(bundled)
+        let tiles = StubTileServer(manifest: bundled)
         let archives = VectorTileArchives(
-            source: try source(of: newer), providerIDs: ["osm"], server: server, manifests: manifests
+            source: try source(of: newer), providerIDs: ["osm"], server: server, manifests: try tiles.manifests()
         )
         archives.adopt(newer)
 
         #expect(await archives.moved(from: try source(of: newer), for: "osm") == false)
-        #expect(manifests.reads == 1)
+        #expect(tiles.manifestReads == 1)
         #expect(archives.source(for: "osm") == (try source(of: newer)))
     }
 
@@ -290,7 +294,7 @@ struct VectorTileArchivesTests {
         let archives = try #require(VectorTileArchives(
             providerIDs: ["osm"],
             bundled: bundled,
-            manifests: StubVectorTileManifests(republished),
+            manifests: try StubTileServer(manifest: republished).manifests(),
             file: nil,
             server: server,
             launchedAt: Self.hoursAgo(3)
@@ -300,63 +304,16 @@ struct VectorTileArchivesTests {
         #expect(!archives.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(2)))
     }
 
-    // MARK: How often
-
-    /// A manifest that still names a retired archive is not mended by asking
-    /// again at once, and a read that has already moved on needs no other.
-    @Test("a retired archive reads the manifest once a minute at most, and not at all once a read moved on")
-    func retiredArchiveReads() async throws {
-        let clock = SteppingClock()
-        let manifests = StubVectorTileManifests(bundled)
-        let old = try source(of: bundled)
-        let archives = VectorTileArchives(
-            source: old, providerIDs: ["osm"], server: server, manifests: manifests, now: { clock.now }
-        )
-
-        #expect(await archives.moved(from: old, for: "osm") == false)
-        #expect(await archives.moved(from: old, for: "osm") == false)
-        #expect(manifests.reads == 1, "within the minute")
-
-        manifests.answer(with: newer)
-        clock.advance(by: VectorTileArchives.retiredReadInterval + .seconds(1))
-        #expect(await archives.moved(from: old, for: "osm"))
-        #expect(await archives.moved(from: old, for: "osm"))
-        #expect(manifests.reads == 2, "the second already knew")
-    }
-
-    @Test("the app coming to the front reads the manifest once an hour")
-    func foregroundReads() async throws {
-        let clock = SteppingClock()
-        let manifests = StubVectorTileManifests(newer)
-        let archives = VectorTileArchives(
-            source: try source(of: bundled),
-            providerIDs: ["osm"],
-            server: server,
-            manifests: manifests,
-            now: { clock.now }
-        )
-
-        await archives.refresh()?.value
-        #expect(manifests.reads == 1)
-        #expect(archives.source(for: "osm") == (try source(of: newer)))
-
-        clock.advance(by: VectorTileArchives.readInterval - .seconds(1))
-        #expect(archives.refresh() == nil)
-        clock.advance(by: .seconds(2))
-        await archives.refresh()?.value
-        #expect(manifests.reads == 2)
-    }
-
     /// A read the network refused was not made: the next reason to read
     /// asks, rather than waiting out an interval for nothing.
     @Test("a read the network refuses asks nothing, and the next reason to read asks")
     func refusedReadIsNotCounted() async throws {
         let allowed = Mutex(false)
-        let manifests = StubVectorTileManifests(newer)
+        let tiles = StubTileServer(manifest: newer)
         let launched = VectorTileArchives(
             providerIDs: ["osm"],
             bundled: bundled,
-            manifests: manifests,
+            manifests: try tiles.manifests(),
             file: nil,
             server: server,
             mayAsk: { allowed.withLock { $0 } }
@@ -364,22 +321,11 @@ struct VectorTileArchivesTests {
         let archives = try #require(launched)
 
         await archives.refresh()?.value
-        #expect(manifests.reads == 0)
+        #expect(tiles.manifestReads == 0)
 
         allowed.withLock { $0 = true }
         await archives.refresh()?.value
-        #expect(manifests.reads == 1)
+        #expect(tiles.manifestReads == 1)
         #expect(archives.source(for: "osm") == (try source(of: newer)))
-    }
-}
-
-/// A clock that moves only when the test says.
-nonisolated private final class SteppingClock: Sendable {
-    private let instant = Mutex(ContinuousClock.now)
-
-    var now: ContinuousClock.Instant { instant.withLock { $0 } }
-
-    func advance(by duration: Duration) {
-        instant.withLock { $0 += duration }
     }
 }

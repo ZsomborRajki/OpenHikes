@@ -380,7 +380,7 @@
     ]
   },
   {
-    "path": "OpenHikes/Tiles/Vector/VectorTileArchiveManifest.swift",
+    "path": "OpenHikes/Tiles/TileServerManifest.swift",
     "reason": "The bundled JSON resource name of the manifest this build was made with.",
     "literals": [
       "\"VectorTileArchiveManifest\""

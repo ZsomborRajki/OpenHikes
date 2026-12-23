@@ -20,7 +20,7 @@ struct VectorTileArchiveManifestTests {
 
     @Test("the bundled manifest names a basemap and extras on the OpenHikes tile server")
     func bundledManifest() throws {
-        let manifest = try #require(VectorTileArchiveManifest.bundled)
+        let manifest = try #require(TileServerManifest.bundled).map
         let source = try #require(manifest.source(on: VectorTileArchives.server))
 
         #expect(source.archiveURL.host() == "tiles.openhikes.app")

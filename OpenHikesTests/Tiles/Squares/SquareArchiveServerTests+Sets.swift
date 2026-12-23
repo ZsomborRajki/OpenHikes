@@ -12,13 +12,13 @@ import Foundation
 import Testing
 
 extension SquareArchiveServerTests {
-    static let trails = SquareArchiveServer.Listing.Archive(name: "trails-20261122-00", generation: 1, zoom: 11)
-    static let laterTrails = SquareArchiveServer.Listing.Archive(name: "trails-20261129-00", generation: 1, zoom: 11)
-    static let routes = SquareArchiveServer.Listing.Archive(name: "routes-20261122-00", generation: 1, zoom: 11)
-    static let places = SquareArchiveServer.Listing.Archive(name: "places-20261122-00", generation: 1, zoom: 9)
+    static let trails = TileServerManifest.Archive(name: "trails-20261122-00", generation: 1, zoom: 11)
+    static let laterTrails = TileServerManifest.Archive(name: "trails-20261129-00", generation: 1, zoom: 11)
+    static let routes = TileServerManifest.Archive(name: "routes-20261122-00", generation: 1, zoom: 11)
+    static let places = TileServerManifest.Archive(name: "places-20261122-00", generation: 1, zoom: 9)
 
     /// Every set listed, as the server's manifest lists them.
-    static let everySet: [SquareArchive: [SquareArchiveServer.Listing.Archive]] = [
+    static let everySet: [SquareArchive: [TileServerManifest.Archive]] = [
         .routing: [current],
         .trails: [trails],
         .routes: [routes],
@@ -31,15 +31,12 @@ extension SquareArchiveServerTests {
     static func reader(
         _ set: SquareArchive,
         _ tiles: StubTileServer,
-        bundled: SquareArchiveServer.Listing? = nil,
         clock: Clock = Clock()
     ) throws -> SquareArchiveServer {
         SquareArchiveServer(
             set: set,
-            server: try #require(server),
-            bundled: bundled,
+            manifests: try tiles.manifests(now: clock.read),
             requestTimeout: TrailCellLibrary.requestTimeout,
-            clock: clock.read,
             transport: tiles.transport
         )
     }
@@ -157,7 +154,7 @@ extension SquareArchiveServerTests {
         let reader = try Self.reader(.trails, tiles, clock: clock)
         _ = try? await reader.fetch(cellsNamed: names)
         tiles.answer("manifest.json", with: [StubTileServer.manifest(revision: 12, [.trails: [Self.laterTrails]])])
-        clock.advance(by: SquareArchiveServer.retiredReadInterval)
+        clock.advance(by: TileServerManifestReader.retiredReadInterval)
 
         let fetch = try await reader.fetch(cellsNamed: names)
 
@@ -185,7 +182,7 @@ extension SquareArchiveServerTests {
         let reader = try Self.reader(.trails, tiles, clock: clock)
         _ = try? await reader.fetch(cellsNamed: names)
         tiles.answer("manifest.json", with: [StubTileServer.manifest(revision: 12, [.trails: [Self.laterTrails]])])
-        clock.advance(by: SquareArchiveServer.retiredReadInterval)
+        clock.advance(by: TileServerManifestReader.retiredReadInterval)
 
         let fetch = try await reader.fetch(cellsNamed: names)
 
@@ -207,8 +204,7 @@ extension SquareArchiveServerTests {
     ) throws -> SquareArchiveServer {
         SquareArchiveServer(
             set: .trails,
-            server: try #require(server),
-            bundled: nil,
+            manifests: try tiles.manifests(),
             requestTimeout: TrailCellLibrary.requestTimeout,
             callTimeout: callTimeout,
             waitOut: deadline(when: held),
@@ -268,8 +264,7 @@ extension SquareArchiveServerTests {
         ])
         let reader = SquareArchiveServer(
             set: .trails,
-            server: try #require(Self.server),
-            bundled: nil,
+            manifests: try tiles.manifests(),
             requestTimeout: TrailCellLibrary.requestTimeout,
             callTimeout: callTimeout,
             transport: tiles.transport(holding: held)
@@ -289,18 +284,8 @@ extension SquareArchiveServerTests {
 
     @Test("the bundled manifest names an archive of every set this build reads", arguments: SquareArchive.allCases)
     func theBundledListingNamesEverySet(set: SquareArchive) throws {
-        let listing = try #require(SquareArchiveServer.Listing.bundled)
-        let name = try #require(listing.archive(of: set))
+        let manifest = try #require(TileServerManifest.bundled)
+        let name = try #require(manifest.archive(of: set))
         #expect(set.isArchiveName(name))
-    }
-
-    @Test("a manifest is written with each set's list under its own name, and read back the same")
-    func aListingRoundTrips() throws {
-        let listing = SquareArchiveServer.Listing(version: 1, revision: 11, archives: Self.everySet)
-        let data = try JSONEncoder().encode(listing)
-        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-
-        #expect(Set(object.keys) == ["version", "revision", "routing", "trails", "routes", "places"])
-        #expect(try JSONDecoder().decode(SquareArchiveServer.Listing.self, from: data) == listing)
     }
 }

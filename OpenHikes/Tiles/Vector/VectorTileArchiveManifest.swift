@@ -5,7 +5,8 @@
 //  Which archives on the OpenHikes tile server the map is drawn from: the
 //  server keeps this at its root, `manifest.json`, and the app bundles the one
 //  of its day, which `Scripts/vector-archives.sh publish` puts there. How the
-//  lists move the installed apps is *Tiles* in the repository instructions.
+//  lists move the installed apps is *Tiles* in the repository instructions. The
+//  squares' lists in the same file are ``TileServerManifest``'s.
 //
 
 import Foundation
@@ -78,19 +79,4 @@ nonisolated struct VectorTileArchiveManifest: Codable, Equatable, Sendable {
                 !part.isEmpty && part.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber) }
             }
     }
-
-    /// The bundled manifest, which ``SquareArchiveServer/Listing/bundled``
-    /// reads too.
-    static var bundledURL: URL? {
-        Bundle.main.url(forResource: "VectorTileArchiveManifest", withExtension: "json")
-    }
-
-    /// The manifest this build was made with, or `nil` if it cannot be read,
-    /// which `VectorTileArchiveManifestTests` holds against.
-    static let bundled: Self? = {
-        guard let url = bundledURL,
-              let data = try? Data(contentsOf: url)
-        else { return nil }
-        return try? JSONDecoder().decode(Self.self, from: data)
-    }()
 }

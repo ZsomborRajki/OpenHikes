@@ -23,22 +23,18 @@ import Testing
 struct SquareArchiveServerTests {
     // MARK: - Fixtures
 
-    static let server = URL(string: "https://tiles.example/")
-    static let current = SquareArchiveServer.Listing.Archive(name: "routing-20261122-00", generation: 1, zoom: 12)
-    static let next = SquareArchiveServer.Listing.Archive(name: "routing-20261129-00", generation: 1, zoom: 12)
+    static let current = TileServerManifest.Archive(name: "routing-20261122-00", generation: 1, zoom: 12)
+    static let next = TileServerManifest.Archive(name: "routing-20261129-00", generation: 1, zoom: 12)
     /// The region over `OverpassGraphFixture.alpineRoute`, which is its tile.
     static let region = TrailGraphRegion(zoom: 12, x: 2194, y: 1430)
     static let tileName = "routing1_z12_2194_1430"
 
-    static func tilePath(_ archive: SquareArchiveServer.Listing.Archive) -> String {
+    static func tilePath(_ archive: TileServerManifest.Archive) -> String {
         "\(archive.name)/12/2194/1430.bin"
     }
 
-    static func listing(
-        revision: Int,
-        _ archives: [SquareArchiveServer.Listing.Archive]
-    ) -> SquareArchiveServer.Listing {
-        SquareArchiveServer.Listing(version: 1, revision: revision, archives: [.routing: archives])
+    static func listing(revision: Int, _ archives: [TileServerManifest.Archive]) -> TileServerManifest {
+        TileServerManifest(map: .fixture(revision: revision, basemap: "planet-a"), squares: [.routing: archives])
     }
 
     /// `OverpassGraphFixture.alpineRoute` as a tile holds it: way 10 with the
@@ -48,7 +44,7 @@ struct SquareArchiveServerTests {
     /// A clock a case moves by hand, and can wait to be read: the reader
     /// reads it first thing whenever it considers the list.
     final class Clock: Sendable {
-        private let now = Mutex(Date(timeIntervalSince1970: 1_800_000_000))
+        private let now = Mutex(ContinuousClock.now)
         private let readings: AsyncStream<Void>
         private let reading: AsyncStream<Void>.Continuation
 
@@ -56,14 +52,14 @@ struct SquareArchiveServerTests {
             (readings, reading) = AsyncStream.makeStream(of: Void.self)
         }
 
-        var read: @Sendable () -> Date {
+        var read: @Sendable () -> ContinuousClock.Instant {
             {
                 self.reading.yield()
                 return self.now.withLock { $0 }
             }
         }
 
-        func advance(by seconds: TimeInterval) { now.withLock { $0 += seconds } }
+        func advance(by duration: Duration) { now.withLock { $0 += duration } }
 
         /// Returns once the clock has been read `count` times since it was
         /// made.
@@ -78,15 +74,14 @@ struct SquareArchiveServerTests {
 
     static func reader(
         _ tiles: StubTileServer,
-        bundled: SquareArchiveServer.Listing?,
-        clock: Clock = Clock()
+        bundled: TileServerManifest?,
+        clock: Clock = Clock(),
+        holding held: HeldRequest? = nil
     ) throws -> SquareArchiveServer {
         SquareArchiveServer(
             set: .routing,
-            server: try #require(server),
-            bundled: bundled,
+            manifests: try tiles.manifests(bundled: bundled, now: clock.read, holding: held),
             requestTimeout: TrailGraphSquareLibrary.requestTimeout,
-            clock: clock.read,
             transport: tiles.transport
         )
     }
@@ -156,12 +151,12 @@ struct SquareArchiveServerTests {
 
     @Test("no archive this build reads leaves the region to Overpass and asks for no tile", arguments: [
         [],
-        [SquareArchiveServer.Listing.Archive(name: "routing-20261122-00", generation: 2, zoom: 12)],
-        [SquareArchiveServer.Listing.Archive(name: "routing-20261122-00", generation: 1, zoom: 10)],
-        [SquareArchiveServer.Listing.Archive(name: "../manifest", generation: 1, zoom: 12)],
-        [SquareArchiveServer.Listing.Archive(name: "planet-20261118", generation: 1, zoom: 12)],
+        [TileServerManifest.Archive(name: "routing-20261122-00", generation: 2, zoom: 12)],
+        [TileServerManifest.Archive(name: "routing-20261122-00", generation: 1, zoom: 10)],
+        [TileServerManifest.Archive(name: "../manifest", generation: 1, zoom: 12)],
+        [TileServerManifest.Archive(name: "planet-20261118", generation: 1, zoom: 12)],
     ])
-    func noArchiveIsNoAnswer(routing: [SquareArchiveServer.Listing.Archive]) async throws {
+    func noArchiveIsNoAnswer(routing: [TileServerManifest.Archive]) async throws {
         let tiles = StubTileServer(["manifest.json": [StubTileServer.manifest(revision: 9, routing: routing)]])
         let reader = try Self.reader(tiles, bundled: nil)
 
@@ -187,7 +182,7 @@ struct SquareArchiveServerTests {
 
     @Test("the first archive of the list that this build reads is the one asked")
     func theFirstReadArchive() async throws {
-        let later = SquareArchiveServer.Listing.Archive(name: "routing-20261201-00", generation: 2, zoom: 12)
+        let later = TileServerManifest.Archive(name: "routing-20261201-00", generation: 2, zoom: 12)
         let tiles = StubTileServer([
             "manifest.json": [StubTileServer.manifest(revision: 9, routing: [later, Self.current])],
             Self.tilePath(Self.current): [.init(status: 204)],
@@ -197,53 +192,6 @@ struct SquareArchiveServerTests {
         _ = try await reader.fetch(cellsNamed: [Self.tileName])
 
         #expect(tiles.paths.last == Self.tilePath(Self.current))
-    }
-
-    @Test("a list that could not be read keeps the one the app bundles")
-    func anUnreadListKeepsTheBundled() async throws {
-        let tiles = StubTileServer([
-            "manifest.json": [.init(status: 500)],
-            Self.tilePath(Self.current): [.init(status: 204)],
-        ])
-        let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.current]))
-
-        let fetch = try await reader.fetch(cellsNamed: [Self.tileName])
-
-        #expect(fetch.manifest == .complete)
-        #expect(tiles.paths == ["manifest.json", Self.tilePath(Self.current)])
-    }
-
-    @Test("a list older than the one held is not taken")
-    func anOlderListIsNotTaken() async throws {
-        let tiles = StubTileServer([
-            "manifest.json": [StubTileServer.manifest(revision: 8, routing: [Self.current])],
-            Self.tilePath(Self.next): [.init(status: 204)],
-        ])
-        let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.next]))
-
-        _ = try await reader.fetch(cellsNamed: [Self.tileName])
-
-        #expect(reader.archive == Self.next.name)
-        #expect(tiles.paths.last == Self.tilePath(Self.next))
-    }
-
-    @Test("the list is read again an hour after it was read, and not before")
-    func theListIsReadHourly() async throws {
-        let tiles = StubTileServer([
-            "manifest.json": [StubTileServer.manifest(revision: 9, routing: [Self.current])],
-            Self.tilePath(Self.current): [.init(status: 204)],
-        ])
-        let clock = Clock()
-        let reader = try Self.reader(tiles, bundled: nil, clock: clock)
-
-        _ = try await reader.fetch(cellsNamed: [Self.tileName])
-        clock.advance(by: SquareArchiveServer.readInterval - 1)
-        _ = try await reader.fetch(cellsNamed: [Self.tileName])
-        #expect(tiles.paths.filter { $0 == "manifest.json" }.count == 1)
-
-        clock.advance(by: 1)
-        _ = try await reader.fetch(cellsNamed: [Self.tileName])
-        #expect(tiles.paths.filter { $0 == "manifest.json" }.count == 2)
     }
 
     // MARK: - A retired archive
@@ -262,7 +210,7 @@ struct SquareArchiveServerTests {
         let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.current]), clock: clock)
         _ = try? await reader.fetch(cellsNamed: [Self.tileName])
         tiles.answer("manifest.json", with: [StubTileServer.manifest(revision: 10, routing: [Self.next, Self.current])])
-        clock.advance(by: SquareArchiveServer.retiredReadInterval)
+        clock.advance(by: TileServerManifestReader.retiredReadInterval)
 
         let fetch = try await reader.fetch(cellsNamed: [Self.tileName])
 
@@ -290,38 +238,61 @@ struct SquareArchiveServerTests {
 
     // MARK: - While the list is read
 
-    /// A build whose bundled archive is pruned, at its first read of the
-    /// list: the server lists the next archive, and the bundled one is gone.
-    static func prunedSinceBuilt(clock: Clock, held: HeldRequest) throws -> (StubTileServer, SquareArchiveServer) {
-        let tiles = StubTileServer([
+    /// The server lists the next archive, and the current one is gone, unless
+    /// it `keepsCurrent`.
+    static func movedOn(keepsCurrent: Bool = false) -> StubTileServer {
+        StubTileServer([
             "manifest.json": [StubTileServer.manifest(revision: 10, routing: [Self.next])],
-            Self.tilePath(Self.current): [.init(status: 410)],
+            Self.tilePath(Self.current): [keepsCurrent ? .init(status: 204) : .init(status: 410)],
             Self.tilePath(Self.next): [.ok(Self.squareFile)],
         ])
-        let reader = SquareArchiveServer(
-            set: .routing,
-            server: try #require(server),
-            bundled: Self.listing(revision: 9, [Self.current]),
-            requestTimeout: TrailGraphSquareLibrary.requestTimeout,
-            clock: clock.read,
-            transport: tiles.transport(holding: held)
-        )
-        return (tiles, reader)
+    }
+
+    /// With a poor signal the read can take its whole timeout, and the search
+    /// would stand still for it. It ends while the server is still holding the
+    /// list, or this case runs out of time.
+    @Test("a tile with an archive to ask does not wait for the list, read for the next", .timeLimit(.minutes(1)))
+    func aTileDoesNotWaitForTheRead() async throws {
+        let held = HeldRequest("manifest.json")
+        let tiles = Self.movedOn(keepsCurrent: true)
+        let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.current]), holding: held)
+
+        let first = try await reader.fetch(cellsNamed: [Self.tileName])
+        #expect(first == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .absent]))
+        #expect(reader.archive == Self.current.name)
+
+        held.release()
+        await reader.manifests.read(unlessReadWithin: TileServerManifestReader.readInterval) { true }
+        let second = try await reader.fetch(cellsNamed: [Self.tileName])
+        #expect(second == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .found(Self.squareFile)]))
+        #expect(tiles.manifestReads == 1)
+    }
+
+    /// A build whose bundled archive is pruned, at its first read of the list.
+    @Test("a tile whose archive is gone waits on the read under way, and is asked of the archive it names")
+    func aPrunedArchiveWaitsOnTheRead() async throws {
+        let tiles = Self.movedOn()
+        let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.current]))
+
+        let fetch = try await reader.fetch(cellsNamed: [Self.tileName])
+
+        #expect(fetch == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .found(Self.squareFile)]))
+        #expect(tiles.manifestReads == 1)
     }
 
     /// The maker closed while its first region waited on the list. Ended
     /// with that region's request, the read would count as made, and every
-    /// tile for the next minute would be asked of the pruned archive and
-    /// left to Overpass. And the region does not wait out the read: it ends
-    /// while the server is still holding the list, or this case runs out of
-    /// time.
+    /// tile for the next hour would be left to Overpass. And the region does
+    /// not wait out the read: it ends while the server is still holding the
+    /// list, or this case runs out of time.
     @Test(
         "a region given up on while the list is read stops at once, and does not end the read",
         .timeLimit(.minutes(1))
     )
     func aRegionGivenUpOnLeavesTheRead() async throws {
         let held = HeldRequest("manifest.json")
-        let (tiles, reader) = try Self.prunedSinceBuilt(clock: Clock(), held: held)
+        let tiles = Self.movedOn()
+        let reader = try Self.reader(tiles, bundled: nil, holding: held)
         let givenUp = Task { try await reader.fetch(cellsNamed: [Self.tileName]) }
         await held.arrived()
         givenUp.cancel()
@@ -331,15 +302,16 @@ struct SquareArchiveServerTests {
         let fetch = try await reader.fetch(cellsNamed: [Self.tileName])
 
         #expect(fetch == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .found(Self.squareFile)]))
-        #expect(tiles.paths.filter { $0 == "manifest.json" }.count == 1)
+        #expect(tiles.manifestReads == 1)
         #expect(!tiles.paths.contains(Self.tilePath(Self.current)))
     }
 
-    @Test("a tile asked for while the list is read waits on that read, rather than asking the archive held before it")
+    @Test("a tile asked for while the first list is read waits on that read, rather than making another")
     func aTileWaitsOnTheRead() async throws {
         let clock = Clock()
         let held = HeldRequest("manifest.json")
-        let (tiles, reader) = try Self.prunedSinceBuilt(clock: clock, held: held)
+        let tiles = Self.movedOn()
+        let reader = try Self.reader(tiles, bundled: nil, clock: clock, holding: held)
         let first = Task { try await reader.fetch(cellsNamed: [Self.tileName]) }
         await held.arrived()
         let second = Task { try await reader.fetch(cellsNamed: [Self.tileName]) }
@@ -350,7 +322,7 @@ struct SquareArchiveServerTests {
         let found = TrailCellFetch(manifest: .complete, cells: [Self.tileName: .found(Self.squareFile)])
         #expect(try await first.value == found)
         #expect(try await second.value == found)
-        #expect(tiles.paths.filter { $0 == "manifest.json" }.count == 1)
+        #expect(tiles.manifestReads == 1)
         #expect(!tiles.paths.contains(Self.tilePath(Self.current)))
     }
 
