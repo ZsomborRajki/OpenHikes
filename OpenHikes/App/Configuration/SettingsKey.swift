@@ -69,10 +69,6 @@ nonisolated enum SettingsKey {
     /// What the selected hike's line is coloured by on the map, a
     /// ``RouteColoring`` raw value: see ``RouteShading``.
     static let routeColoring = "map.routeColoring"
-    /// The on/off *Difficulty Colors* switch ``routeColoring`` replaced. Read
-    /// only while that key is absent, so a hiker who had turned the colours
-    /// off finds them off.
-    static let legacyRouteDifficultyColors = "map.routeDifficultyColors"
     /// How a walk's share card was last laid out, a JSON ``WalkShareLayout``,
     /// so the next one opens the same way.
     static let walkShareLayout = "share.walkCardLayout"

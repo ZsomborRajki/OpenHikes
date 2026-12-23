@@ -92,22 +92,6 @@ struct RouteShadingTests {
         #expect(RouteShading(provider: nil, defaults: defaults).coloring == .difficulty)
     }
 
-    /// The control replaced an on/off switch; a hiker who had turned that
-    /// off should not find the colours back on after updating.
-    @Test("the old switch, turned off, reads as None until the control is moved")
-    func theOldSwitchCarriesOver() {
-        let off = Scratch.defaults()
-        off.set(false, forKey: SettingsKey.legacyRouteDifficultyColors)
-        #expect(RouteShading(provider: nil, defaults: off).coloring == .off)
-
-        let on = Scratch.defaults()
-        on.set(true, forKey: SettingsKey.legacyRouteDifficultyColors)
-        #expect(RouteShading(provider: nil, defaults: on).coloring == RouteColoring.initial)
-
-        off.set(RouteColoring.difficulty.rawValue, forKey: SettingsKey.routeColoring)
-        #expect(RouteShading(provider: nil, defaults: off).coloring == .difficulty)
-    }
-
     @Test("None clears the line, and Difficulty measures it again")
     func noneClearsAndDifficultyRestores() async throws {
         let context = try Fixture.modelContext()

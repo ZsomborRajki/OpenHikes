@@ -56,7 +56,6 @@ struct SettingsSwitchTests {
         (SettingsKey.trailPhotosHidden, "maker.photosHidden"),
         (SettingsKey.trailPlacePinsHidden, "places.pinsHidden"),
         (SettingsKey.routeColoring, "map.routeColoring"),
-        (SettingsKey.legacyRouteDifficultyColors, "map.routeDifficultyColors"),
         (SettingsKey.walkShareLayout, "share.walkCardLayout"),
         (SettingsKey.watchSentHikes, "watch.sentHikes"),
     ])
