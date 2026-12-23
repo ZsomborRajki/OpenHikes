@@ -97,6 +97,18 @@ struct CommunitySharePhotoChoicesTests {
         #expect(choices.sharedCount == Self.cap)
     }
 
+    /// What the gallery finds its page by.
+    @Test("each photograph has its place in the list, and one not in it has none")
+    func eachPhotographHasItsPlace() {
+        let photos = Array(Self.photos(3).reversed())
+
+        let choices = CommunitySharePhotoChoices(photos: photos, excluding: [], files: .unasked)
+
+        #expect(choices.photos == photos)
+        #expect(photos.map { choices.index(of: $0.id) } == [0, 1, 2])
+        #expect(choices.index(of: UUID()) == nil)
+    }
+
     @Test("a tile past the cap says it is over the limit and not shared")
     func theLabelNamesTheLimit() throws {
         let photo = try #require(Self.photos(1).first)

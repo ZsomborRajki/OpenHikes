@@ -48,17 +48,14 @@ import SwiftUI
 
 struct CommunitySharePhotoViewer: View {
     /// Every picture the form offers, in the strip's order — which is the
-    /// order the upload takes them in.
-    let photos: [HikePhoto]
+    /// order the upload takes them in — and which of them go. The form's own
+    /// value: worked out here, it would be again on every page turned.
+    let choices: CommunitySharePhotoChoices
     /// The tile the gallery was opened from. Only the opening position.
     let startID: UUID
     /// Which pictures are struck off. The form's own set, so a choice made here
     /// is the strip's choice.
     @Binding var excluded: Set<UUID>
-    /// Which of them this device holds the files of, once the form has
-    /// asked — what decides which pictures the cap holds back, as on the
-    /// strip. See ``CommunitySharePhotoChoices``.
-    var files: CommunityPhotoFiles = .unasked
     var store: HikePhotoStore = .shared
     /// Whether the form is mid-send, the one state the choice is not offered
     /// in — the strip refuses taps then too.
@@ -69,31 +66,29 @@ struct CommunitySharePhotoViewer: View {
     /// ``PhotoPagePosition``.
     @State private var page = PhotoPagePosition<UUID>()
     @State private var didRestoreStart = false
-    /// The pages' positions and choices, kept across the passes a page turn
-    /// makes — see ``CommunitySharePhotoPages``.
-    @State private var pages = CommunitySharePhotoPages()
+
+    private var photos: [HikePhoto] { choices.photos }
 
     var body: some View {
-        let currentIndex = pages.index(of: page.current(opening: startID), in: photos)
+        let currentIndex = choices.index(of: page.current(opening: startID))
         let current = currentIndex.map { photos[$0] }
-        let choices = pages.choices(for: photos, excluding: excluded, files: files)
         // The identifier goes on the pages and not on the overlay: SwiftUI
         // pushes a container's identifier down onto every descendant, and the
         // toggle below has a name of its own to answer to.
         return pagesOnBlack
             .accessibilityIdentifier("community-share-photo-viewer")
             .overlay(alignment: .bottom) {
-                bottomBar(current, choices: choices, currentIndex: currentIndex)
+                bottomBar(current, currentIndex: currentIndex)
             }
             .navigationTitle(title(currentIndex))
-            .navigationSubtitle(sharedSummary(choices), below: title(currentIndex))
+            .navigationSubtitle(sharedSummary, below: title(currentIndex))
             .onAppear {
                 // Assigning the scroll position before the scroll view exists
                 // is ignored, so the opening page is set on the first
                 // appearance and never again.
                 guard !didRestoreStart else { return }
                 didRestoreStart = true
-                page.reported = pages.index(of: startID, in: photos) == nil ? photos.first?.id : startID
+                page.reported = choices.index(of: startID) == nil ? photos.first?.id : startID
             }
     }
 
@@ -120,11 +115,7 @@ struct CommunitySharePhotoViewer: View {
     ///
     /// One ``GlassStack`` around both: two pieces of glass that nearly touch
     /// should merge rather than render as two panes.
-    private func bottomBar(
-        _ current: HikePhoto?,
-        choices: CommunitySharePhotoChoices,
-        currentIndex: Int?
-    ) -> some View {
+    private func bottomBar(_ current: HikePhoto?, currentIndex: Int?) -> some View {
         GlassStack(spacing: 6) {
             VStack(spacing: 10) {
                 if let current {
@@ -142,6 +133,9 @@ struct CommunitySharePhotoViewer: View {
             }
         }
         .padding(.bottom, 20)
+        // Not a `withAnimation` around the tap: the choices come back through
+        // the form's pass, in an update that no longer carries its animation.
+        .animation(.snappy, value: choices.excluded)
     }
 
     /// Whether this picture goes, as the strip's tick says it — the same
@@ -152,9 +146,7 @@ struct CommunitySharePhotoViewer: View {
     private func choice(_ photo: HikePhoto, choice: CommunitySharePhotoChoices.Choice) -> some View {
         let isExcluded = choice == .struckOff
         return Button {
-            withAnimation(.snappy) {
-                CommunitySharePhotoStrip.toggle(photo, in: &excluded)
-            }
+            CommunitySharePhotoStrip.toggle(photo, in: &excluded)
         } label: {
             Label {
                 Text(Self.title(of: choice, alreadySent: photo.hasBeenSentToCommunity))
@@ -218,7 +210,7 @@ struct CommunitySharePhotoViewer: View {
     /// How many are going, so a hiker paging through sixty can see the tally
     /// move without going back to the form. Counted after the cap, so it is
     /// the number the form's count row says rather than the ticks.
-    private func sharedSummary(_ choices: CommunitySharePhotoChoices) -> String {
+    private var sharedSummary: String {
         String(localized: "\(choices.sharedCount) of \(photos.count) shared")
     }
 
@@ -232,7 +224,7 @@ struct CommunitySharePhotoViewer: View {
     }
 
     private func step(by offset: Int) {
-        let index = pages.index(of: page.current(opening: startID), in: photos)
+        let index = choices.index(of: page.current(opening: startID))
         guard let target = destination(from: index, by: offset) else { return }
         withAnimation { page.reported = photos[target].id }
     }
@@ -316,18 +308,16 @@ extension View {
     /// the gallery the strip opens is the same screen on each.
     func communitySharePhotoGallery(
         _ startID: Binding<UUID?>,
-        photos: [HikePhoto],
+        choices: CommunitySharePhotoChoices,
         excluded: Binding<Set<UUID>>,
-        files: CommunityPhotoFiles,
         store: HikePhotoStore,
         isSending: Bool
     ) -> some View {
         navigationDestination(item: startID) { id in
             CommunitySharePhotoViewer(
-                photos: photos,
+                choices: choices,
                 startID: id,
                 excluded: excluded,
-                files: files,
                 store: store,
                 isSending: isSending
             )
