@@ -62,10 +62,6 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     /// The store could not be read. Carries nothing for the same reason
     /// ``couldNotSave`` does not.
     case storage
-    /// The hiker's calendar could not name the day being asked about. Not a
-    /// store failure — nothing was read — and so not ``storage``, whose
-    /// sentence would say otherwise.
-    case unknownDay
     /// Asked to start a recording while a walk is under way along `trail`.
     /// A hiker walks or records, never both, and ending a walk is the
     /// hiker's call to make on the screen, not Siri's or Control Center's.
@@ -79,7 +75,6 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
         switch self {
         case .busyFinishing: String(localized: "OpenHikes is still finishing your last recording.")
         case .couldNotSave: String(localized: "Your hike couldn’t be saved.")
-        case .unknownDay: String(localized: "OpenHikes couldn’t work out which day that is.")
         case .noActiveRecording: String(localized: "OpenHikes isn’t recording a hike right now.")
         case .alreadyRecording: String(localized: "OpenHikes is already recording a hike.")
         case .walking(let trail): String(
@@ -104,13 +99,13 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     var recoverySuggestion: String? {
         switch self {
         case .alreadyRecording, .hikeNotFound, .noActiveRecording, .notPaused, .noHikesYet, .nothingWalkedYet,
-            .needsLocationPermission, .recordingNeedsDiscardChoice, .unknownDay, .walking:
+            .needsLocationPermission, .recordingNeedsDiscardChoice, .walking:
             nil
         case .busyFinishing: String(localized: "Try again in a moment.")
         case .recording(let failure): failure.recoverySuggestion
         // Fixed rather than the store's own words: what SwiftData has to say
         // about a failed fetch is a sentence for a developer, and this one is
-        // spoken. It is logged in `HikeIntentCoordinator.fetch(_:)` instead.
+        // spoken. `HikeIntentCoordinator` logs it instead.
         case .couldNotSave, .storage: String(localized: "Open OpenHikes to check on your hikes.")
         }
     }

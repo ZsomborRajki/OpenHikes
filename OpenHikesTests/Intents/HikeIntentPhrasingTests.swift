@@ -160,17 +160,12 @@ struct HikeIntentPhrasingTests {
     /// `.storage` is read aloud as its description *and* its recovery
     /// suggestion in one breath, so a suggestion carrying SwiftData's own
     /// words would have Siri say "Your hikes couldn't be read." followed by a
-    /// developer's error string. And the calendar failure is not a store
-    /// failure at all — reusing `.storage` for it claimed something false
-    /// before saying something unrelated.
+    /// developer's error string.
     @Test("a store failure is spoken in the app's words rather than the store's")
     func aStoreFailureDoesNotReadOutItsOwnDiagnostics() {
         let storage = HikeIntentFailure.storage
-        let day = HikeIntentFailure.unknownDay
 
         #expect(storage.recoverySuggestion == "Open OpenHikes to check on your hikes.")
-        #expect(day.errorDescription?.contains("couldn’t be read") == false)
-        #expect(day.recoverySuggestion == nil)
     }
 
     @Test("a recorder failure is passed through in the recorder's own words")
