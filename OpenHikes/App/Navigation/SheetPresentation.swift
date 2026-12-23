@@ -3,105 +3,54 @@
 //  OpenHikes
 //
 //  Where the sheet rests, what is pushed into it, and what is typed at the top
-//  of it.
+//  of it. In a reference type and not `@State` on `OpenHikesView`, which every
+//  push, drag and keystroke would then re-run (*Render isolation, in practice*
+//  in `AGENTS.md`).
 //
-//  All three used to be `@State` on `OpenHikesView`: the path because a
-//  widget tap has to be able to push a hike from outside the sheet, the
-//  detent because `.presentationDetents(_:selection:)` is attached out there
-//  too, and the search text because it was simply where the field's binding
-//  was first written. That is what made opening a photo — three pushes down,
-//  inside a screen that covers the whole sheet — re-evaluate the root view,
-//  the sheet and the hikes list underneath it, and what made *typing a
-//  character* re-evaluate the root view and everything hanging off it.
-//  `@State` invalidates the view that declares it whether or not its body
-//  reads it, so "the root doesn't render a photo" was never going to be
-//  enough on its own; the state had to leave the view.
-//
-//  Held in a reference type instead, for the reason ``SheetMetrics``,
-//  ``RouteStyle`` and ``MapController`` are. The difference is what is
-//  published: ``path`` and ``detent`` are driven through bindings, which no
-//  body reads but the one that hands the detent to the sheet's presentation —
-//  on purpose; see ``detentBinding`` — and everything a view actually needs
-//  to *know* is a derived flag beside them. Observation is per-property, so a
-//  push from one screen to another inside the same hike changes none of those
-//  flags and re-evaluates nothing above the navigation stack.
-//
-//  A flag here earns its place by being coarser than the thing it is derived
-//  from. `hasPushedScreen` is not `path`, and `isCompact` is not `detent`:
-//  that is the whole point, and a view that reads `path` or `detent` in its
-//  body has quietly put the old cost back.
-//
-//  ``layout`` is the second input those flags are derived from. In landscape
-//  the sheet is not a sheet at all — see ``MapSidePanel`` — and a panel that
-//  fills its side of the screen is never compact and never at a detent,
-//  whatever the stored detent happens to say. Keeping that in the flags rather
-//  than at the call sites is what stops the sheet's own screens from having to
-//  ask which shape they are being drawn in.
+//  **A body reads the flags, never ``path`` or ``detent``.** Each flag is
+//  coarser than what it is derived from, so most pushes and drags change none.
+//  The one body that reads the detent is the sheet's own presentation: see
+//  ``detentBinding``.
 //
 
 import OpenHikesData
 import SwiftUI
 
-/// The shape the sheet's contents are drawn in.
+/// The shape the sheet's contents are drawn in, by the rule in
+/// ``init(windowSize:isCompactHeight:)``.
 ///
-/// Not a cosmetic choice at a compact height: a sheet left to adapt, as this
-/// one is, has its `.presentationDetents` ignored there, and iPhone landscape
-/// is compact *height* — so the system presents the sheet full-screen. For an
-/// app that keeps this sheet up permanently and re-presents it when it is
-/// dismissed, that is not a taller sheet but the whole UI, with the map behind
-/// it and no way back. Landscape gets a side panel instead, and so does any
-/// window with room for the map beside it, an iPad's either way up — see
-/// ``init(windowSize:isCompactHeight:)``, which is the whole rule.
-///
-/// A sheet that opts out with `.presentationCompactAdaptation(.none)` stays a
-/// sheet there and keeps every detent but `.medium`, which is inactive at a
-/// compact height — measured on iOS 18.6 and 27. The place cards over a map,
-/// ``TrailPlaceSheet`` and ``HikePlaceAroundCard``, are such sheets, and
-/// `OrientationUITests.testALandscapePlaceCardScrollsToItsLastRow` holds one
-/// of them to it.
+/// At a compact height a sheet left to adapt, as the map's is, goes
+/// full-screen with its detents ignored, so the panel takes its place. One
+/// that opts out with `.presentationCompactAdaptation(.none)`, as the place
+/// cards do, stays a sheet and keeps every detent but `.medium`, measured on
+/// iOS 18.6 and 27 and held by `OrientationUITests+PlaceCard.swift`.
 enum SheetLayout {
-    /// A phone held upright, or any window too narrow for a map beside a
-    /// panel: an Apple Maps-style detented sheet over the map.
+    /// A detented sheet over the map, for a window too narrow for a map beside
+    /// a panel.
     case bottomSheet
-    /// A compact height, or a window with room to spare: a panel down the
-    /// leading edge, with the map beside it.
+    /// A panel down the leading edge, with the map beside it.
     case sidePanel
 }
 
 @Observable
 final class SheetPresentation {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
+    /// Nonisolated for the reason ``LocationManager``'s is.
     nonisolated deinit { /* intentionally empty */ }
 
     /// Height of the compact detent, where only the search field shows.
-    ///
-    /// Lived in `OpenHikesView` and again in `MapSheet` before this type
-    /// existed — one declaring the detent and the other testing for it, with
-    /// nothing keeping the two numbers equal.
     static let compactDetentHeight: CGFloat = 80
     static let compactDetent: PresentationDetent = .height(compactDetentHeight)
     static let detents: Set<PresentationDetent> = [compactDetent, .medium, .large]
 
-    /// The sheet's navigation stack.
-    ///
-    /// A computed property over untracked storage so the setter can recompute
-    /// the flags below in the same breath as the write — including the write
-    /// `NavigationStack` itself makes when the user swipes back, which no call
-    /// site here would ever see.
+    /// The sheet's navigation stack. The setter brings the flags up to date,
+    /// because `NavigationStack` writes here too when the hiker swipes back.
     ///
     /// **Written last, and once.** A navigation that also moves the selection
-    /// or the sheet's height writes those first and this at the end, in one
-    /// assignment. From a tap it would not matter — SwiftUI folds everything a
-    /// tap's action writes into one update. From anywhere else — a task
-    /// reading an ``EventFeed``, an import finishing — a write here updates
-    /// the view graph there and then, taking with it what was written before
-    /// it and leaving what comes after for a second pass in the same frame.
-    /// That second pass updates the stack again, and SwiftUI reports it:
-    /// "Update NavigationRequestObserver tried to update multiple times per
-    /// frame". Measured on opening the maker, which cleared the selection
-    /// after the push and raised it on every open; cleared first, it raised
-    /// nothing.
+    /// or the detent writes those first and this at the end, in one assignment.
+    /// Outside a tap each write updates the view graph at once, so one that
+    /// comes after this is a second pass in the same frame, and the stack
+    /// updates twice: "tried to update multiple times per frame". Measured on
+    /// opening the maker.
     var path: [SheetRoute] {
         get {
             access(keyPath: \.path)
@@ -119,8 +68,7 @@ final class SheetPresentation {
         }
     }
 
-    /// Where the sheet rests. Written by the drag, by the detent picker's own
-    /// write-back, and by the screens that need room.
+    /// Where the sheet rests. The sheet writes it too, when it is dragged.
     var detent: PresentationDetent {
         get {
             access(keyPath: \.detent)
@@ -133,113 +81,66 @@ final class SheetPresentation {
         }
     }
 
-    /// What is typed in the sheet's search field.
-    ///
-    /// Here for the reason ``path`` and ``detent`` are, and it was the last
-    /// piece of the family left behind: it was `@State` on `OpenHikesView`,
-    /// handed down as a binding, so every keystroke invalidated the root view
-    /// — the map, the side panel, three alerts and six `onChange` handlers —
-    /// for a string that only the sheet's own chrome and its hikes list draw.
-    /// A body pass per character, on the screen the map is on.
-    ///
-    /// **Stored raw rather than behind a coarser flag, and that is not this
-    /// type's rule being broken.** The rule is that a *reader* must not be
-    /// woken for a change it cannot see, and the readers of this one — the
-    /// field, the *Search Maps for "…"* row, and the ranking in
-    /// ``MapSheetHikes`` — want the characters themselves. What they were
-    /// paying for was a reader that wanted none of it. Observation is
-    /// per-property, so keeping it here is the whole fix: `OpenHikesView`
-    /// never reads it and is no longer woken by it, while everything that does
-    /// read it is woken exactly as before.
+    /// What is typed in the sheet's search field. Raw and not behind a flag,
+    /// because its readers draw the characters. `OpenHikesView` and `MapSheet`
+    /// must not read it in their bodies, or each keystroke re-runs them.
     var searchText = ""
 
-    /// Drives the search field's `TextField`, for the reason ``pathBinding``
-    /// drives the navigation stack: the text is written by the keyboard,
-    /// which no call site here would ever see.
+    /// Drives the search field's `TextField`.
     var searchTextBinding: Binding<String> {
         Binding(get: { self.searchText }, set: { self.searchText = $0 })
     }
 
-    /// Whether the recording screen is the one on top. Read by the map's route
-    /// selection, which draws a live recording differently from a saved hike —
-    /// and by nothing else.
+    /// Whether the recording screen is the one on top.
     private(set) var isRecordingPresented = false
 
     /// The hike whose own screen is the one on top, or `nil` while it is
-    /// anything else. Read by the map's activity capsule, which stands down
-    /// on the screen of the trail being walked, whose bar holds the same
-    /// controls — see ``MapActivityCapsule``.
+    /// anything else.
     private(set) var presentedHikeID: UUID?
 
-    /// Whether anything at all is pushed over the sheet's root. What the map's
-    /// camera pill and photo pins belong to: a screen, any screen, rather than
-    /// a particular one — and, inverted, what the trail maker's pill is
-    /// offered on, which is the whole of why those two can never both draw.
+    /// Whether anything at all is pushed over the sheet's root.
     private(set) var hasPushedScreen = false
 
-    /// Whether the trail maker is the screen on top, which is when the map is
-    /// its canvas and a tap on it means *put a point here*.
-    ///
-    /// Its own flag beside ``isRecordingPresented`` rather than a reading of
-    /// the path, and derived from the path rather than driven by a push event,
-    /// for the reason that one is: a pop's `onDisappear` arrives only after
-    /// the animation, so a tap during a back navigation would put a point on
-    /// a trail the hiker has just left.
+    /// Whether the trail maker is the screen on top, when a tap on the map puts
+    /// a point there. Derived from the path and not from the screen's
+    /// `onDisappear`, which comes only after a pop's animation: a tap during it
+    /// would add to a trail the hiker has just left.
     private(set) var isTrailDraftPresented = false
 
     /// True at the smallest detent, where only the search field shows. Never
-    /// true in a side panel, which has the height for the hikes list whatever
-    /// detent the sheet would have rested at.
+    /// true in a side panel.
     private(set) var isCompact: Bool
 
-    /// True where the sheet's contents have the full height available to them:
-    /// the largest detent, or a side panel, which is as tall as its screen
-    /// asks or as its window allows.
+    /// True where the contents have the full height available to them: the
+    /// largest detent, or a side panel.
     private(set) var isFullHeight: Bool
 
-    /// True at the middle detent — the only one ``SheetMetrics`` learns a
-    /// resting height for. A side panel rests at no detent and reports none.
+    /// True at the middle detent, the only one ``SheetMetrics`` learns a
+    /// resting height for. Never true in a side panel.
     private(set) var isAtMiddleDetent: Bool
 
-    /// Whether the sheet is up. Read only by the modifier that presents it —
-    /// see `MapSheetPresenter.swift` — and never by `OpenHikesView`, which
-    /// would re-run the whole map screen for it.
+    /// Whether the sheet is up. Read only by the modifier that presents it
+    /// (`MapSheetPresenter.swift`), never by `OpenHikesView`.
     ///
-    /// **Down until the window's shape is known.** It used to be `@State` on
-    /// the root view that started `true`, and the window is read only after
-    /// the first body pass — see ``SheetLayoutReader`` — so a launch into a
-    /// window that takes the side panel asked for the sheet before anything
-    /// knew better. The sheet rose beside the panel and dropped again about
-    /// a second later, and its hikes list, `@Query` and rows were built for
-    /// nothing. Measured on an iPad Pro 13-inch simulator.
-    ///
-    /// Raised by the first write of ``layout``, which is the reader's first
-    /// report. After that the modifier makes it follow the layout, one update
-    /// behind — see there for the cards that order keeps. Written back by
-    /// SwiftUI when the sheet is taken down from under it, and put back by the
-    /// same modifier.
+    /// **Down until the window's shape is known**, which is after the first
+    /// body pass (``SheetLayoutReader``), or a launch into a side panel's
+    /// window raises the sheet beside the panel for a second. The first write
+    /// of ``layout`` decides it, and the modifier follows the layout after that.
     var isSheetPresented = false
 
-    /// Whether ``layout`` has been written yet, which is what makes a write
-    /// the reader's first report.
+    /// Whether ``layout`` has been written yet.
     @ObservationIgnored private var hasReportedLayout = false
 
-    /// Which shape the contents are drawn in. Written by ``SheetLayoutReader``,
-    /// which is where the window's shape is read — a change to it is a
-    /// rotation, or an iPhone Duo opening or closing. Read by `OpenHikesView`,
-    /// which is why it is a published flag and not an environment value: see
-    /// that file for what the environment read cost when it was in the root
-    /// view's body.
+    /// Which shape the contents are drawn in. Written by ``SheetLayoutReader``
+    /// alone.
     var layout: SheetLayout {
         get {
             access(keyPath: \.layout)
             return storedLayout
         }
         set {
-            // Before the guard. A phone held upright starts in the shape it
-            // reports, so its first report changes nothing the root view reads
-            // and still puts the sheet up: the only reader woken is the
-            // modifier that presents it.
+            // Before the guard: a phone held upright starts in the shape it
+            // reports, and that first report still has to put the sheet up.
             if !hasReportedLayout {
                 hasReportedLayout = true
                 isSheetPresented = newValue == .bottomSheet
@@ -247,40 +148,31 @@ final class SheetPresentation {
             guard newValue != storedLayout else { return }
             withMutation(keyPath: \.layout) { storedLayout = newValue }
             recomputeDetentFlags()
-            // The panel went with the layout, and what its screens asked of
-            // it goes too — see ``SidePanelFit/forget()``.
+            // The panel went with the layout: see ``SidePanelFit/forget()``.
             if newValue != .sidePanel { panelFit.forget() }
         }
     }
 
     /// The full-screen gallery the sheet's photographs open in. Owned here
-    /// because it lies over the screen on top of ``path``, and goes when that
-    /// changes: a deleted hike's photographs go with its screens, and a shared
-    /// hike's with the preview whose downloads they are.
+    /// because it closes when ``path`` changes: the photographs can go with the
+    /// screen they were opened from.
     @ObservationIgnored let photoGallery: PhotoGallery
 
     /// How tall the side panel stands, which follows the screen on top of
-    /// ``path`` — see ``SidePanelFit``. Owned here because the path is, and
-    /// told of every change to it; read by ``MapSidePanel`` and by nothing in
-    /// this type, so it is no input of any flag above.
+    /// ``path``.
     @ObservationIgnored let panelFit = SidePanelFit()
     /// Whether the library's list is showing *History*, and the history it
-    /// shows. Here, beside the path, so it outlives the list: a rotation
-    /// builds the sheet's contents again, and a list that kept the switch
-    /// itself would come back as the hikes. See ``ShownHistory``.
+    /// shows. Here and not in the list, which a rotation builds again.
     @ObservationIgnored let history = ShownHistory()
 
-    /// The hosts are replaced on rotation, but their destinations keep these
-    /// objects until the corresponding route is popped — and the pop's own
-    /// last build of the screen is handed the one it was drawing; see
-    /// ``SheetRetained``. Untracked, because a lookup must not subscribe
-    /// `MapSheet` to a destination's interaction state.
+    /// What the pushed screens keep over a rotation, which replaces their host,
+    /// and until their routes are popped: see ``SheetRetained``. Untracked,
+    /// because a lookup must not subscribe `MapSheet` to a screen's state.
     @ObservationIgnored private var sessions = SheetRetained<SheetSessionKey, any SheetSession>()
     /// Apart from ``sessions``, because it is kept by hike and not by route:
     /// for as long as any screen about the hike is up.
     @ObservationIgnored private var hikeInteractions = SheetRetained<UUID, HikeDetailInteraction>()
-    /// The screens that have brought what they are about into view — see
-    /// ``claimsFirstFraming(of:)``.
+    /// The screens that have brought what they are about into view.
     @ObservationIgnored private var framedRoutes: Set<SheetRoute> = []
 
     func hikeInteraction(for hike: Hike) -> HikeDetailInteraction {
@@ -290,54 +182,25 @@ final class SheetPresentation {
         return interaction
     }
 
-    /// Opens a published hike's preview, from anywhere.
-    ///
-    /// Here rather than at the call sites because the rules it keeps belong to
-    /// the sheet rather than to whatever asked, and because there are two ways
-    /// in that must not disagree: the map's shared-hike pins and its line taps
-    /// — see ``OpenHikesView``'s `onAppear` — and the sheet's own community
-    /// rows, which reach this through ``MapSheet``'s `select(_:)`. Both are a
-    /// tap on the same hike, so both can arrive at one already open.
-    ///
-    /// **A listing is never on the stack twice**, and that is this method's
-    /// job rather than a happy accident. ``isPresentingCommunityHike(_:)`` is
-    /// what a disappearing preview asks to tell a push over it from the hiker
-    /// leaving, and it asks about the *listing*: a second copy of the same one
-    /// answers for the copy being popped, so that screen tells the map nothing,
-    /// and the two copies would be one visit — see ``communityPreview(of:)``.
-    /// Guarding only the top of the stack left that a gesture away — pin A,
-    /// pin B, pin A — and left `[A, A]`, where Back lands the hiker on the
-    /// screen they were already looking at.
-    ///
-    /// The stack it leaves is ``showCommunityPreview(_:)``'s, which the
-    /// Commons photographs' pins open theirs through too.
+    /// Opens a published hike's preview, on ``showCommunityPreview(_:)``'s
+    /// terms. **Every push of a listing comes through here**, which keeps it on
+    /// the stack once: ``isPresentingCommunityHike(_:)`` and
+    /// ``communityPreview(of:)`` go by the listing, and would take two copies
+    /// for one visit.
     func showCommunityHike(_ listing: CommunityListing) {
         showCommunityPreview(.communityHike(listing))
     }
 
-    /// Opens one of the *Community* tab's previews — a shared hike's, a
-    /// Commons photograph's or a group's grid — on the one rule all three
-    /// keep, because each is a pin on the same map and Back has to mean the
-    /// same thing over every one of them.
+    /// Opens a preview from a pin on the *Community* tab's map: a shared
+    /// hike's, a Commons photograph's or a group's grid.
     ///
-    /// The route already in front changes nothing. One already on the stack
-    /// is popped back to rather than pushed again, because the two are the
-    /// same answer to *show me this* and only one of them moves: a hiker who
-    /// taps A's pin over B's preview asked to see A, and a group's pin tapped
-    /// over a photograph opened from its grid comes back to the grid.
-    ///
-    /// A *different* preview replaces the open one, with whatever was pushed
-    /// over it, rather than stacking. Tapping B over A's preview left
-    /// `[A, B]`, where Back refit the map to A's route — a camera move for a
-    /// screen the hiker had already left. A tap is a jump to one trail rather
-    /// than a step deeper, exactly as ``MapSheet/open(_:)`` assigns for the
-    /// hiker's own hikes. The one step deeper there is — a photograph opened
-    /// from a group's grid — is the grid's own append, and does not come
-    /// through here: see `MapSheet+CommonsPhotos.swift`.
+    /// The one in front stays as it is, and one further down is popped back to.
+    /// Another replaces the open one and whatever is over it, because Back to a
+    /// preview the hiker had left would move the map to it. A photograph opened
+    /// from a group's grid is the grid's own append: see
+    /// `MapSheet+CommonsPhotos.swift`.
     func showCommunityPreview(_ route: SheetRoute) {
-        // Anything else on the stack — an owned hike, the recorder — stays,
-        // and Back from the new preview lands there rather than on the trail
-        // just left.
+        // Anything else on the stack stays: an owned hike, the recorder.
         show(route, replacing: \.isCommunityPreview)
     }
 
@@ -345,20 +208,10 @@ final class SheetPresentation {
     /// pushes it, in place of every screen `isReplaced` names.
     func show(_ route: SheetRoute, replacing isReplaced: (SheetRoute) -> Bool = { _ in false }) {
         guard path.last != route else { return }
-        // The compact detent is only tall enough for the search field, so a
-        // screen pushed into it would arrive with nowhere to draw — the same
-        // reason opening a recording moves the sheet. Before either branch,
-        // since a screen popped back to is as unreadable down there as one
-        // pushed: the hiker can have dragged the sheet down over it.
-        //
-        // Unconditional rather than only from compact. Opening a preview puts
-        // somebody else's line on the map and frames it, and the framing aims
-        // at the strip above the middle detent — so arriving at `.large`
-        // means the map moved to show a route under a sheet that covers it.
-        // The detent a reader chose is worth less than the thing they opened
-        // the screen to look at.
+        // Before either branch, because the hiker can have dragged the sheet
+        // down over a screen that is popped back to.
         makeRoomForTheMap()
-        // Built aside and assigned once — see ``path``.
+        // Built aside and assigned once: see ``path``.
         var next = path
         if let open = next.firstIndex(of: route) {
             next.removeSubrange((open + 1)...)
@@ -370,26 +223,13 @@ final class SheetPresentation {
     }
 
     /// Opens a published hike: the hiker's own copy of it when they have one,
-    /// and the stranger's preview when they do not.
+    /// and the preview when they do not. The map's pins and the sheet's rows
+    /// both come through here, so one hike opens one screen from either.
     ///
-    /// `imported` is that copy, resolved by the caller rather than here,
-    /// because the two doors already know it by different routes — the
-    /// sheet's rows read it out of the `@Query` they are drawn from, which is
-    /// the same fact that puts *Saved* on the row, and the map's pins fetch
-    /// it. What the two must not do is decide *what to open* separately: a
-    /// hiker who taps one trail on the map and then in the list would get two
-    /// different screens for the same hike.
-    ///
-    /// A hike already in the library goes to the library's own screen for it.
-    /// The preview is the page that asks whether to keep somebody else's
-    /// hike, and for a hike already kept it offered one control — *Open in My
-    /// Hikes* — which is a tap spent on the answer to the question the first
-    /// tap had already asked.
-    ///
-    /// The selection goes with it for the reason ``MapSheet``'s own `open`
-    /// sets one: it is what draws the route on the map behind the sheet, and
-    /// a hike reached from a community row has to land exactly as the same
-    /// hike reached from the hiker's own list does.
+    /// - Parameters:
+    ///   - imported: The hiker's copy, which the caller looks up.
+    ///   - selectedHike: Set to that copy, because the selection is what draws
+    ///     its route on the map.
     func open(
         _ listing: CommunityListing,
         importedAs imported: Hike?,
@@ -403,30 +243,10 @@ final class SheetPresentation {
         showDrawnRoute(imported)
     }
 
-    /// Opens the hike whose line was tapped on the map.
-    ///
-    /// The drawn route is always the selected hike's — see
-    /// ``DisplayedRoute/forSelection(_:cache:recordingPresented:)`` — so there
-    /// is no selection to make here and nothing to resolve: the tap already
-    /// identified the hike by pointing at its line.
-    ///
-    /// Here rather than at the call site for the reason
-    /// ``showCommunityHike(_:)`` is, and it answers the same two questions the
-    /// same way. **The sheet moves to the middle detent**, unconditionally: at
-    /// the compact detent there is only room for the search field, so a screen
-    /// pushed into it arrives with nowhere to draw, and at `.large` the sheet
-    /// covers the map the hiker just tapped. The detent a reader chose is
-    /// worth less than the thing they opened the screen to look at.
-    ///
-    /// **A jump rather than a step deeper**, so the path is assigned and not
-    /// appended — exactly as ``MapSheet``'s own `open(_:)` assigns for a
-    /// tapped row. A tap on a line is a request to see that trail, whatever
-    /// screen happened to be up.
-    ///
-    /// Which leaves a tap on the line of the hike already in front as a
-    /// request for nothing: the detent is dealt with above, and reassigning an
-    /// identical path would take a `NavigationStack` through a push it has
-    /// nowhere to go.
+    /// Opens the hike whose line was tapped on the map, which is the selected
+    /// one already. A jump and not a step deeper, so the path is assigned and
+    /// Back does not land on whatever screen was up. Not where that is the path
+    /// already, because an equal one still updates the stack.
     func showDrawnRoute(_ hike: Hike) {
         makeRoomForTheMap()
         let route = SheetRoute.hike(hike)
@@ -434,39 +254,18 @@ final class SheetPresentation {
         path = [route]
     }
 
-    /// Whether `listing`'s preview is the screen the hiker is on.
-    ///
-    /// What an import asks before it navigates. The save itself is already
-    /// authorized and finishes either way — see
-    /// ``CommunityHikeView``'s `performImport` — but the trip to the saved
-    /// hike belongs to the screen that asked for it, and a copy of somebody's
-    /// photographs can outlast the screen by seconds. Without this, going
-    /// Back and opening something else while one was running had the hiker's
-    /// newer choice replaced by the older one.
-    ///
-    /// The top of the stack rather than membership in it, because the
-    /// navigation this guards assigns the whole path: acting while another
-    /// screen sits over the preview would take that screen away too.
+    /// Whether `listing`'s preview is the screen the hiker is on, which an
+    /// import asks before it navigates. The top of the stack and not membership
+    /// in it, because that navigation assigns the whole path, and would take
+    /// away a screen opened over the preview since.
     func isShowingCommunityHike(_ listing: CommunityListing) -> Bool {
         path.last == .communityHike(listing)
     }
 
-    /// Whether `listing`'s preview is still *somewhere* in the sheet's stack.
-    ///
-    /// The other half of the question above, and the one a disappearing
-    /// screen asks. SwiftUI takes a pushed-over view out of the hierarchy
-    /// exactly as it takes a popped one out, and a community preview treated
-    /// both as the hiker leaving: it retired its line from the map and
-    /// deleted the stranger's photographs it had downloaded, while the screen
-    /// itself was still on the stack with its answer intact.
-    ///
-    /// Membership rather than the top of the stack, because that is precisely
-    /// what separates a push over this screen from this screen being popped.
-    ///
-    /// Which makes this an answer about the *listing* being asked by one
-    /// screen, and it is only the right one because a listing cannot be on the
-    /// stack twice — see ``showCommunityHike(_:)``, which is the single door
-    /// every push goes through and the reason that holds.
+    /// Whether `listing`'s preview is anywhere on the stack, which a
+    /// disappearing preview asks: SwiftUI takes a pushed-over screen out as it
+    /// does a popped one, and only a pop may clear the preview's line and
+    /// photographs.
     func isPresentingCommunityHike(_ listing: CommunityListing) -> Bool {
         path.contains(.communityHike(listing))
     }
@@ -487,45 +286,27 @@ final class SheetPresentation {
         return session
     }
 
-    /// The visit to `listing`'s preview. Keyed on the route
-    /// ``isPresentingCommunityHike(_:)`` asks about, which is the listing's
-    /// record name — so a listing is one visit for as long as it is on the
-    /// stack, which ``showCommunityHike(_:)`` keeps to once.
-    ///
-    /// A pop asks once more, for the screen it is taking away: the path has
-    /// lost the route by then, and a new visit handed over there made the
-    /// preview slide out showing *Loading route…*. So that screen gets the
-    /// visit it was drawing, ended, and the next open of the listing a new
-    /// one — see ``SheetRetained``.
+    /// The visit to `listing`'s preview.
     func communityPreview(of listing: CommunityListing) -> CommunityPreviewSession {
         session(for: .communityHike(listing)) { CommunityPreviewSession(listing: listing) }
     }
 
-    /// The review of a queued hike, kept for as long as its route is on the
-    /// stack, so the screen a turn of the phone builds in the other host goes
-    /// on with the review rather than starting it over — see
-    /// ``CommunityHikeReviewSession``.
+    /// The review of a queued hike.
     func review(of pending: CommunityPendingSubmission) -> CommunityHikeReviewSession {
         session(for: .pendingSubmission(pending)) { CommunityHikeReviewSession(pending: pending) }
     }
 
-    /// The same, for a queued set of contributed photographs, which have no
-    /// title to correct.
+    /// The same, for a queued set of contributed photographs.
     func review(of pending: CommunityPendingPhotos) -> CommunityReviewDecisions<CommunityPhotoContribution> {
         session(for: .pendingPhotos(pending)) {
             CommunityReviewDecisions(listing: pending.prospectiveListing)
         }
     }
 
-    /// Whether this is the first time since `route` was pushed that its
-    /// screen asks to bring what it is about into view: `true` once, then
-    /// `false` until the route is popped.
-    ///
-    /// Here rather than in the screen's own `@State` for the reason the
-    /// objects above are. A rotation replaces the host, and a Commons
-    /// photograph's screen built again in the new one asked again, taking the
-    /// camera off whatever the hiker had moved it to. See
-    /// ``CommonsPhotoView``.
+    /// Whether this is the first time since `route` was pushed that its screen
+    /// asks to bring what it is about into view. Not the screen's own `@State`,
+    /// which a rotation drops: the screen would ask again, and take the camera
+    /// off wherever the hiker had moved it.
     func claimsFirstFraming(of route: SheetRoute) -> Bool {
         framedRoutes.insert(route).inserted
     }
@@ -533,8 +314,8 @@ final class SheetPresentation {
     @ObservationIgnored private var storedPath: [SheetRoute] = []
     @ObservationIgnored private var storedDetent: PresentationDetent
     @ObservationIgnored private var storedLayout: SheetLayout = .bottomSheet
-    /// - Parameter photoGallery: The gallery photographs open in. One that
-    ///   puts nothing on screen by default, for the suites: the app's is
+    /// - Parameter photoGallery: The gallery photographs open in. The default
+    ///   puts nothing on screen, for the suites. The app's is
     ///   ``PhotoGallery/live()``.
     init(detent: PresentationDetent? = nil, photoGallery: PhotoGallery = PhotoGallery()) {
         self.photoGallery = photoGallery
@@ -546,44 +327,22 @@ final class SheetPresentation {
         isAtMiddleDetent = initial == .medium
     }
 
-    /// Drives `NavigationStack`. A binding rather than the property itself so
-    /// that the path is read where the stack reads it: the stack calls the
-    /// getter during its own update, which registers the dependency on the
-    /// stack and not on whichever body handed it the binding.
+    /// Drives `NavigationStack`, which calls the getter in its own update, so
+    /// the stack reads ``path`` and the body that hands it the binding does not.
     ///
-    /// **Except while it is being made**, which is why the getter answers
-    /// that one call from untracked storage. `Binding(get:set:)` calls the
-    /// getter it is given as it is built, to hold the value it starts from,
-    /// and this binding is first asked for inside `MapSheet`'s body — so a
-    /// getter reading ``path`` there made the body that builds the sheet's
-    /// navigation stack a reader of the path, and pushes ran that body again
-    /// for nothing — the first after launch, in every UI test that pushes.
-    /// Every call after the first is the stack's own, and tracked: that is how
-    /// a path written from outside the stack reaches it.
+    /// **Except while it is being made**: `Binding(get:set:)` calls its getter
+    /// at once, inside `MapSheet`'s body, so that call is answered from
+    /// untracked storage. Every later one must be tracked, or a path written
+    /// from outside never reaches the stack.
     ///
-    /// ``detentBinding`` is the opposite case and is left reading in the open
-    /// on purpose; see there.
-    ///
-    /// **Made once and kept**, rather than built by a computed property as
-    /// ``detentBinding`` is. `MapSheet`'s body hands this to the stack on every
-    /// pass, and a binding built afresh is a new input each time, so any pass
-    /// that happened to land in the same frame as a push — a selection
-    /// changing beside it, the sheet's height animating to make room — gave
-    /// the stack a second update of its path in one frame. SwiftUI says so, as
-    /// "Update NavigationRequestObserver tried to update multiple times per
-    /// frame" and "Update NavigationAuthority bound path tried to update
-    /// multiple times per frame". Measured on the two pushes that did it:
-    /// adding a published hike to the library, and opening a photo from its
-    /// pin on the map. Kept, the stack sees one path per push.
+    /// **Made once and kept.** A binding built on every pass is a new input to
+    /// the stack, and a pass in the same frame as a push then updates it twice:
+    /// see ``path``.
     @ObservationIgnored private(set) lazy var pathBinding = makePathBinding()
 
-    /// Builds ``pathBinding`` in a method rather than in the `lazy var`'s own
-    /// initializer. `Binding(get:set:)` takes `@_inheritActorContext
-    /// @isolated(any)` closures, and an initializer has no actor context to
-    /// hand them, so written there they need an explicit `@MainActor` — and
-    /// Swift 6.3 (Xcode 26.6, which CodeQL still builds with) crashes in IRGen
-    /// converting a `@MainActor` closure to `@isolated(any)`. In a
-    /// main-actor method they inherit the isolation, as ``detentBinding``'s do.
+    /// A method and not the `lazy var`'s initializer, where the closures would
+    /// need an explicit `@MainActor`: Swift 6.3, which CodeQL builds with,
+    /// crashes converting such a closure to `@isolated(any)`.
     private func makePathBinding() -> Binding<[SheetRoute]> {
         isMakingPathBinding = true
         defer { isMakingPathBinding = false }
@@ -596,46 +355,26 @@ final class SheetPresentation {
         )
     }
 
-    /// True only while ``makePathBinding()`` is running, which is when
-    /// `Binding(get:set:)` makes the one call to the getter that must not be
-    /// tracked. See ``pathBinding``.
+    /// True only while ``makePathBinding()`` is running.
     @ObservationIgnored private var isMakingPathBinding = false
 
-    /// Drives `.presentationDetents(_:selection:)`, which writes the detent
-    /// back through it when the sheet is dragged.
+    /// Drives `.presentationDetents(_:selection:)`.
     ///
-    /// **Built afresh on every pass and read as it is built, on purpose** —
-    /// the two things ``pathBinding`` does not do. The body that builds this
-    /// one is the `.sheet` modifier's, around the whole of the sheet's
-    /// content, and the read the binding makes as it is built makes that body
-    /// a reader of ``detent``: a detent written from code runs it again, and
-    /// the presentation is handed a binding made since. That is what moves
-    /// the sheet. Made once with that read hidden, as ``pathBinding`` is, the
-    /// model moved and the sheet did not — an imported hike was selected and
-    /// its row never shown, because the sheet stayed at the compact detent.
+    /// **Built afresh on every pass and read as it is built, on purpose**,
+    /// unlike ``pathBinding``. That read makes the `.sheet` modifier's body a
+    /// reader of ``detent``, so a detent written from code hands the
+    /// presentation a new binding. Without it the detent changes and the sheet
+    /// does not move.
     var detentBinding: Binding<PresentationDetent> {
         Binding(get: { self.detent }, set: { self.detent = $0 })
     }
 
-    /// Puts the sheet where the map's framing expects to find it.
+    /// Puts the sheet at its middle detent, where the map's framing measures it
+    /// (``MapView/Coordinator/obstructionInsets(in:)``). Whatever asks the
+    /// camera to move, or pushes a screen from the map, calls this first.
     ///
-    /// **The one rule every camera move in this app shares.** A zoom decides
-    /// what to show by measuring the map that is *not* behind the sheet — see
-    /// ``MapView/Coordinator/obstructionInsets(in:)`` — and that measurement
-    /// is taken against the middle detent, because the middle detent is where
-    /// the sheet is about to be. Anywhere the two disagree, the hiker gets a
-    /// camera move aimed at a strip of screen that is not the strip they can
-    /// see: too far down and half the route is under the sheet, too far up and
-    /// it is squeezed into the top third for no reason.
-    ///
-    /// Called by everything that asks the map to move and reaches this type —
-    /// a search, a preview, an imported hike, the hike screen's *Zoom*, a
-    /// walk's *Show on Map*, a photograph's.
-    ///
-    /// Unconditional, and that is the change rather than an oversight: this
-    /// used to move only a *compact* sheet, which left `.large` — a height a
-    /// reader chose, and one that covers the whole map — to swallow the thing
-    /// they had just asked to be shown.
+    /// From `.large` as well as from compact: the first covers the map, and the
+    /// second has room for the search field alone.
     func makeRoomForTheMap() {
         guard detent != .medium else { return }
         withAnimation { detent = .medium }
@@ -656,12 +395,9 @@ final class SheetPresentation {
         panelFit.show(depth: storedPath.count, keeping: kept)
     }
 
-    /// The three coarse flags, from the detent *and* the layout.
-    ///
-    /// A side panel keeps the detent it would have rested at — a rotation back
-    /// to portrait puts the sheet where it was — but none of the heights it
-    /// describes are true of a panel, so the answers are fixed rather than
-    /// read while one is on screen.
+    /// The three coarse flags, from the detent *and* the layout. A side panel
+    /// keeps the detent for the sheet to come back to, and answers for none of
+    /// it.
     private func recomputeDetentFlags() {
         let isPanel = storedLayout == .sidePanel
         isCompact = !isPanel && storedDetent == Self.compactDetent
