@@ -143,7 +143,7 @@ struct OfflineDownloadFootprintTests {
     func anInFlightRunClaimsItsPlan() async throws {
         let hike = try savedTrail()
         let planned = try await plannedDownload(of: hike)
-        let gate = Gate()
+        let gate = AsyncGate()
         let downloader = OfflineTileDownloader(
             isOnline: { true },
             registry: OfflineDownloadRegistry(),
@@ -184,23 +184,5 @@ struct OfflineDownloadFootprintTests {
 
         let plan = StoredTileDeletionPlan(doomed: TileOwnership(neighbor), survivors: [TileOwnership(redrawn)])
         #expect(try await offMain { try plan.exclusiveTileKeys() }.isEmpty)
-    }
-
-    /// Holds every tile save until the test has done what it needs to do
-    /// between the plan and the claim.
-    private actor Gate {
-        private var isOpen = false
-        private var waiters: [CheckedContinuation<Void, Never>] = []
-
-        func wait() async {
-            guard !isOpen else { return }
-            await withCheckedContinuation { waiters.append($0) }
-        }
-
-        func open() {
-            isOpen = true
-            for waiter in waiters { waiter.resume() }
-            waiters.removeAll()
-        }
     }
 }

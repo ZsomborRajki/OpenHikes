@@ -23,8 +23,6 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesShared
-import SwiftData
 import Testing
 
 private extension WeatherPollingPolicy {
@@ -47,40 +45,13 @@ struct WeatherPollAskTests {
     )
 
     private let forecasts = PromptForecasts()
-    private let manager: WeatherManager
-    private let model: OpenHikesModel
-    private let container: ModelContainer
-    private let sandbox: TileSandbox
+    private let harness: WeatherPollHarness
+
+    private var manager: WeatherManager { harness.manager }
+    private var model: OpenHikesModel { harness.model }
 
     init() throws {
-        let defaults = try #require(UserDefaults(suiteName: "weather-ask-\(UUID().uuidString)"))
-        manager = WeatherManager(
-            store: WeatherReadingStore(defaults: defaults),
-            widgetPublisher: WeatherWidgetPublisher(
-                reload: { /* no widget to redraw */ },
-                store: WeatherWidgetPublisher.Store(
-                    load: { nil },
-                    save: { _ in /* no widget to tell */ },
-                    clear: { /* nothing kept */ }
-                )
-            ),
-            readings: forecasts
-        )
-        container = try Fixture.modelContainer()
-        sandbox = TileSandbox()
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                defaults: defaults
-            ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
-            locationManager: LocationManager(),
-            weatherManager: manager,
-            defaults: defaults
-        )
+        harness = try WeatherPollHarness(forecasts: forecasts)
     }
 
     /// Whether the badge draws a reading about `subject`.

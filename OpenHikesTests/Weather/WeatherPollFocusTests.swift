@@ -26,7 +26,6 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import OpenHikesShared
 import RealModule
 import SwiftData
 import Testing
@@ -73,32 +72,6 @@ private final class HeldForecasts: WeatherReadingFetching {
     }
 }
 
-/// What reached the widget, in order: a temperature, or a `nil` for a clear.
-nonisolated private final class WidgetLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var written: [Double?] = []
-
-    var all: [Double?] {
-        lock.lock()
-        defer { lock.unlock() }
-        return written
-    }
-
-    private func record(_ write: Double?) {
-        lock.lock()
-        defer { lock.unlock() }
-        written.append(write)
-    }
-
-    var seam: WeatherWidgetPublisher.Store {
-        WeatherWidgetPublisher.Store(
-            load: { nil },
-            save: { self.record($0.temperatureCelsius) },
-            clear: { self.record(nil) }
-        )
-    }
-}
-
 private struct ForecastFailure: Error {}
 
 private extension WeatherPollingPolicy {
@@ -126,48 +99,16 @@ struct WeatherPollFocusTests {
     )
 
     private let forecasts = HeldForecasts()
-    private let widget = WidgetLog()
     private let notifier = StubMovementReminderNotifier()
-    private let store: WeatherReadingStore
-    private let manager: WeatherManager
-    private let model: OpenHikesModel
-    private let container: ModelContainer
-    private let sandbox: TileSandbox
+    private let harness: WeatherPollHarness
+
+    private var widget: WeatherWidgetLog { harness.widget }
+    private var store: WeatherReadingStore { harness.store }
+    private var manager: WeatherManager { harness.manager }
+    private var model: OpenHikesModel { harness.model }
 
     init() throws {
-        let defaults = try #require(UserDefaults(suiteName: "weather-poll-\(UUID().uuidString)"))
-        store = WeatherReadingStore(defaults: defaults)
-        manager = WeatherManager(
-            store: store,
-            notifier: notifier,
-            widgetPublisher: WeatherWidgetPublisher(reload: { /* no widget to redraw */ }, store: widget.seam),
-            readings: forecasts
-        )
-        container = try Fixture.modelContainer()
-        sandbox = TileSandbox()
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                defaults: defaults
-            ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
-            locationManager: LocationManager(),
-            weatherManager: manager,
-            defaults: defaults
-        )
-    }
-
-    private static func reading(celsius: Double) -> WeatherSnapshot {
-        WeatherSnapshot(
-            symbolName: "sun.max.fill",
-            temperature: Measurement(value: celsius, unit: UnitTemperature.celsius),
-            conditionDescription: "Clear",
-            capturedAt: Date(timeIntervalSinceReferenceDate: 1_000_000),
-            conditions: .preview
-        )
+        harness = try WeatherPollHarness(forecasts: forecasts, notifier: notifier)
     }
 
     /// One of several trails, told apart by latitude as ``HeldForecasts``
@@ -180,14 +121,14 @@ struct WeatherPollFocusTests {
     /// first, and then the second while the first's forecast is out. Returns
     /// the poll, and how many widget writes there were by then.
     private func openTheSecondWhileTheFirstIsOut() async -> (poll: Task<Void, Never>, writes: Int) {
-        manager.applyUITestSnapshot(Self.reading(celsius: Celsius.secondCached), subject: second)
+        manager.applyUITestSnapshot(.clear(celsius: Celsius.secondCached), subject: second)
         let poll = Task { await model.pollWeather() }
         model.weatherFocus.focus(on: first)
         await settleDelegateHop(until: "the first trail's forecast is out") { forecasts.isHolding(first) }
 
         model.weatherFocus.focus(on: second)
         await settleDelegateHop(until: "the second trail's cached reading is on the badge") {
-            manager.state == .reading(Self.reading(celsius: Celsius.secondCached), subject: second)
+            manager.state == .reading(.clear(celsius: Celsius.secondCached), subject: second)
         }
         await settleDelegateHop(until: "the second trail's own forecast is out") { forecasts.isHolding(second) }
         await manager.settleWidgetPublishing()
@@ -197,7 +138,7 @@ struct WeatherPollFocusTests {
     /// Lands the second trail's forecast, which the first's answered before,
     /// so the first's has been handled by the time this returns.
     private func landTheSecond() async {
-        let answer = Self.reading(celsius: Celsius.secondAnswer)
+        let answer = WeatherSnapshot.clear(celsius: Celsius.secondAnswer)
         forecasts.answer(second, with: .success(answer))
         await settleDelegateHop(until: "the second trail's forecast is on the badge") {
             manager.state == .reading(answer, subject: second)
@@ -216,7 +157,7 @@ struct WeatherPollFocusTests {
         let (poll, writes) = await openTheSecondWhileTheFirstIsOut()
         #expect(forecasts.isHolding(first), "the first trail's forecast is still out")
 
-        let firstAnswer = Self.reading(celsius: Celsius.firstAnswer)
+        let firstAnswer = WeatherSnapshot.clear(celsius: Celsius.firstAnswer)
         forecasts.answer(first, with: .success(firstAnswer))
         await landTheSecond()
         #expect(Array(widget.all.dropFirst(writes)) == [Celsius.secondAnswer], "the first's answer reached nothing")
@@ -253,7 +194,7 @@ struct WeatherPollFocusTests {
 
         model.weatherFocus.focus(on: first)
         await settleDelegateHop(until: "the first trail is loading again") { manager.state == .loading(first) }
-        let firstAnswer = Self.reading(celsius: Celsius.firstAnswer)
+        let firstAnswer = WeatherSnapshot.clear(celsius: Celsius.firstAnswer)
         forecasts.answer(first, with: .success(firstAnswer))
 
         await settleDelegateHop(until: "the first trail's answer is on the badge") {
@@ -267,14 +208,14 @@ struct WeatherPollFocusTests {
     /// the poll has not yet taken the wake for the second.
     @Test("an answer that lands as the hiker opens another trail stays off the badge")
     func anAnswerLandingAsTheHikerMovesOnStaysOff() async {
-        manager.applyUITestSnapshot(Self.reading(celsius: Celsius.secondCached), subject: second)
+        manager.applyUITestSnapshot(.clear(celsius: Celsius.secondCached), subject: second)
         let poll = Task { await model.pollWeather() }
         model.weatherFocus.focus(on: first)
         await settleDelegateHop(until: "the first trail's forecast is out") { forecasts.isHolding(first) }
         await manager.settleWidgetPublishing()
         let writes = widget.all.count
 
-        let firstAnswer = Self.reading(celsius: Celsius.firstAnswer)
+        let firstAnswer = WeatherSnapshot.clear(celsius: Celsius.firstAnswer)
         forecasts.answer(first, with: .success(firstAnswer))
         model.weatherFocus.focus(on: second)
         await settleDelegateHop(until: "the second trail's own forecast is out") { forecasts.isHolding(second) }
@@ -298,7 +239,7 @@ struct WeatherPollFocusTests {
     /// not when the loop gets to its end.
     @Test("a poll cancelled while it waits on a notification prompt takes its requests with it")
     func aCancelledPollsRequestsReachNothing() async {
-        let hike = Fixture.hike(in: container.mainContext)
+        let hike = Fixture.hike(in: harness.container.mainContext)
         model.walkSession.start(hike: hike, profile: RouteProfile(route: hike.route))
         let walked = WeatherSubject.trail(
             CLLocationCoordinate2D(latitude: 46.2, longitude: 7.4),
@@ -322,7 +263,7 @@ struct WeatherPollFocusTests {
         let writes = widget.all.count
 
         poll.cancel()
-        forecasts.answer(walked, with: .success(Self.reading(celsius: Celsius.firstAnswer)))
+        forecasts.answer(walked, with: .success(.clear(celsius: Celsius.firstAnswer)))
         notifier.answerPrompt(allowing: true)
         await poll.value
 
@@ -351,7 +292,7 @@ struct WeatherPollFocusTests {
             manager.state == .unavailable(inFront)
         }
         for trail in left {
-            forecasts.answer(trail, with: .success(Self.reading(celsius: Celsius.firstAnswer)))
+            forecasts.answer(trail, with: .success(.clear(celsius: Celsius.firstAnswer)))
         }
 
         await settleDelegateHop(until: "the trail in front is asked again once its backoff runs out") {
@@ -371,11 +312,11 @@ struct WeatherPollFocusTests {
             (left + [inFront]).allSatisfy(forecasts.isHolding)
         }
 
-        let answer = Self.reading(celsius: Celsius.secondAnswer)
+        let answer = WeatherSnapshot.clear(celsius: Celsius.secondAnswer)
         forecasts.answer(inFront, with: .success(answer))
         #expect(await current.value)
         for trail in left {
-            forecasts.answer(trail, with: .success(Self.reading(celsius: Celsius.firstAnswer)))
+            forecasts.answer(trail, with: .success(.clear(celsius: Celsius.firstAnswer)))
         }
         for request in late {
             #expect(await request.value)

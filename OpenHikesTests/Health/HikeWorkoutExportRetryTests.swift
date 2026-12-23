@@ -31,12 +31,12 @@ struct HikeWorkoutExportRetryTests {
         harness.writer.failure = .unavailable
 
         let hike = try harness.persist()
-        await Self.settle(hike, on: harness)
+        await harness.settle(hike)
         #expect(harness.writer.written.count == 1)
         #expect(!hike.isRecording, "the hike is kept whatever Health answered")
 
         harness.writer.failure = nil
-        await Self.retry(on: harness)
+        await harness.retry()
 
         #expect(harness.writer.written.count == 2)
         let request = try #require(harness.writer.written.last)
@@ -44,9 +44,9 @@ struct HikeWorkoutExportRetryTests {
         #expect(request.route == hike.route)
         #expect(request.distanceMeters == hike.distanceMeters)
         #expect(harness.writer.deletedToReplace == [hike.id], "out before in")
-        #expect(Self.isOwed(hike, on: harness) == false)
+        #expect(harness.isOwed(hike) == false)
 
-        await Self.retry(on: harness)
+        await harness.retry()
         #expect(harness.writer.written.count == 2, "nothing is owed once Health has it")
     }
 
@@ -63,9 +63,9 @@ struct HikeWorkoutExportRetryTests {
         let owed = HikeLocalState.existing(for: hike.id, in: ModelContext(harness.context.container))
         #expect(owed?.owedWorkoutRoute == hike.route)
         #expect(owed?.owedWorkoutDistanceMeters == hike.distanceMeters)
-        await Self.settle(hike, on: harness)
+        await harness.settle(hike)
         #expect(harness.writer.written.count == 1)
-        #expect(Self.isOwed(hike, on: harness) == false)
+        #expect(harness.isOwed(hike) == false)
     }
 
     /// The hiker's answer is not a failure that passes. A question the
@@ -79,11 +79,11 @@ struct HikeWorkoutExportRetryTests {
         harness.writer.failure = failure
 
         let hike = try harness.persist()
-        await Self.settle(hike, on: harness)
+        await harness.settle(hike)
 
-        #expect(Self.isOwed(hike, on: harness) == isOwed)
+        #expect(harness.isOwed(hike) == isOwed)
         harness.writer.failure = nil
-        await Self.retry(on: harness)
+        await harness.retry()
         #expect(harness.writer.written.count == (isOwed ? 2 : 1))
     }
 
@@ -92,18 +92,18 @@ struct HikeWorkoutExportRetryTests {
         let harness = try Self.harness()
         harness.writer.failure = .unavailable
         let hike = try harness.persist()
-        await Self.settle(hike, on: harness)
+        await harness.settle(hike)
         harness.writer.failure = nil
 
         harness.defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
-        await Self.retry(on: harness)
+        await harness.retry()
         #expect(harness.writer.written.count == 1)
-        #expect(Self.isOwed(hike, on: harness))
+        #expect(harness.isOwed(hike))
 
         harness.defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
-        await Self.retry(on: harness)
+        await harness.retry()
         #expect(harness.writer.written.count == 2)
-        #expect(Self.isOwed(hike, on: harness) == false)
+        #expect(harness.isOwed(hike) == false)
     }
 
     @Test("a recording saved with the switch off owes nothing")
@@ -111,11 +111,11 @@ struct HikeWorkoutExportRetryTests {
         let harness = try Harness(savesToHealth: .off, startedAt: Self.startedAt, weather: .idle, pausedSeconds: 0)
 
         let hike = try harness.persist()
-        await Self.settle(hike, on: harness)
+        await harness.settle(hike)
 
-        #expect(Self.isOwed(hike, on: harness) == false)
+        #expect(harness.isOwed(hike) == false)
         harness.defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
-        await Self.retry(on: harness)
+        await harness.retry()
         #expect(harness.writer.written.isEmpty, "turning it on is not a reason to write hikes saved before")
     }
 
@@ -127,7 +127,7 @@ struct HikeWorkoutExportRetryTests {
         let harness = try Self.harness()
 
         _ = try harness.persist()
-        await Self.retry(on: harness)
+        await harness.retry()
 
         #expect(harness.writer.written.count == 1)
         #expect(harness.writer.deletedToReplace.isEmpty)
@@ -137,31 +137,5 @@ struct HikeWorkoutExportRetryTests {
 
     private static func harness() throws -> Harness {
         try Harness(savesToHealth: .on, startedAt: startedAt, weather: .idle, pausedSeconds: 0)
-    }
-
-    /// Waits for everything asked of Health for `hike` so far.
-    private static func settle(_ hike: Hike, on harness: Harness) async {
-        await harness.recorder.workoutQueue.enqueue(for: hike.id) { /* a turn behind the export */ }.value
-    }
-
-    /// What a return to the foreground makes, waited for.
-    private static func retry(on harness: Harness) async {
-        guard let health = RouteEditWorkout.Health(
-            recorder: harness.recorder,
-            container: harness.context.container,
-            defaults: harness.defaults
-        ) else {
-            Issue.record("the harness's recorder has a writer")
-            return
-        }
-        for task in RouteEditWorkout.retryOwed(through: health) {
-            await task.value
-        }
-    }
-
-    /// Whether `hike` owes Health a workout, as the store has it.
-    private static func isOwed(_ hike: Hike, on harness: Harness) -> Bool {
-        HikeLocalState.existing(for: hike.id, in: ModelContext(harness.context.container))?
-            .owedWorkoutFiling != nil
     }
 }

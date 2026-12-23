@@ -19,17 +19,17 @@ struct HikeWorkoutQueueTests {
     @Test("a hike's operations run one at a time, in the order they were asked")
     func oneAtATime() async {
         let queue = HikeWorkoutQueue()
-        let gate = Gate()
+        let gate = TestGate()
         let log = Log()
         let hikeID = UUID()
 
         queue.enqueue(for: hikeID) {
             log.entries.append("first began")
-            await gate.pass()
+            await gate.wait()
             log.entries.append("first ended")
         }
         let second = queue.enqueue(for: hikeID) { log.entries.append("second") }
-        await gate.untilWaiting()
+        await settleDelegateHop(until: "the first operation is held up") { gate.isHolding }
         #expect(log.entries == ["first began"])
 
         gate.open()
@@ -40,14 +40,14 @@ struct HikeWorkoutQueueTests {
     @Test("another hike's operation does not wait for one held up", .timeLimit(.minutes(1)))
     func otherHikesDoNotWait() async {
         let queue = HikeWorkoutQueue()
-        let gate = Gate()
+        let gate = TestGate()
         let log = Log()
 
         let held = queue.enqueue(for: UUID()) {
-            await gate.pass()
+            await gate.wait()
             log.entries.append("held")
         }
-        await gate.untilWaiting()
+        await settleDelegateHop(until: "the first operation is held up") { gate.isHolding }
         await queue.enqueue(for: UUID()) { log.entries.append("other") }.value
         #expect(log.entries == ["other"])
 
@@ -59,34 +59,5 @@ struct HikeWorkoutQueueTests {
     @MainActor
     private final class Log {
         var entries: [String] = []
-    }
-
-    /// Holds whatever passes it until a suite opens it.
-    @MainActor
-    private final class Gate {
-        private var isOpen = false
-        private var isWaiting = false
-        private var waiter: CheckedContinuation<Void, Never>?
-        private var watcher: CheckedContinuation<Void, Never>?
-
-        func pass() async {
-            guard !isOpen else { return }
-            isWaiting = true
-            watcher?.resume()
-            watcher = nil
-            await withCheckedContinuation { waiter = $0 }
-        }
-
-        /// Returns once something is waiting at the gate.
-        func untilWaiting() async {
-            guard !isWaiting else { return }
-            await withCheckedContinuation { watcher = $0 }
-        }
-
-        func open() {
-            isOpen = true
-            waiter?.resume()
-            waiter = nil
-        }
     }
 }

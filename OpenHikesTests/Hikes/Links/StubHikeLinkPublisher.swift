@@ -28,13 +28,13 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
     private let accountFailure: HikeLinkFailure?
     private let publishFailure: HikeLinkFailure?
     private let withdrawFailure: HikeLinkFailure?
-    private let gate: HikeLinkPublishGate?
+    private let gate: TestGate?
 
     init(
         accountFailure: HikeLinkFailure? = nil,
         publishFailure: HikeLinkFailure? = nil,
         withdrawFailure: HikeLinkFailure? = nil,
-        gate: HikeLinkPublishGate? = nil
+        gate: TestGate? = nil
     ) {
         self.accountFailure = accountFailure
         self.publishFailure = publishFailure
@@ -73,7 +73,7 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
 
     @concurrent
     func publish(_: Data, as linkID: String) async throws(HikeLinkFailure) {
-        await gate?.arrive()
+        await gate?.wait()
         if let publishFailure { throw publishFailure }
         state.withLock { state in
             state.events.append(.published(linkID))
@@ -95,36 +95,5 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
         }
         if let withdrawFailure { return HikeLinkWithdrawal(gone: [], failure: withdrawFailure) }
         return HikeLinkWithdrawal(gone: Set(linkIDs))
-    }
-}
-
-/// Holds a save open: a suite waits for the save to arrive, does what it
-/// came to do, then lets the save go on.
-actor HikeLinkPublishGate {
-    private var hasArrived = false
-    private var arrival: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-    private var release: CheckedContinuation<Void, Never>?
-
-    /// Called by the save: waits for ``open()``.
-    func arrive() async {
-        hasArrived = true
-        arrival?.resume()
-        arrival = nil
-        guard !isOpen else { return }
-        await withCheckedContinuation { release = $0 }
-    }
-
-    /// Waits until a save is being held.
-    func waitForArrival() async {
-        guard !hasArrived else { return }
-        await withCheckedContinuation { arrival = $0 }
-    }
-
-    /// Lets the held save, and every later one, go on.
-    func open() {
-        isOpen = true
-        release?.resume()
-        release = nil
     }
 }
