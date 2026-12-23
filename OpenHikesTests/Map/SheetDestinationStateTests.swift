@@ -98,7 +98,8 @@ struct SheetDestinationStateTests {
             card: WalkShareCard(
                 figures: WalkShareFigures(walk: walk, title: "Hike", profile: nil),
                 shape: .empty,
-                tint: .green
+                tint: .green,
+                icon: .standard
             ),
             defaults: Scratch.defaults()
         )

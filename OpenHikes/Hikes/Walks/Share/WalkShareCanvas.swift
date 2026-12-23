@@ -24,6 +24,8 @@ nonisolated struct WalkShareCard: Sendable {
     var track = WalkShareTrack.empty
     /// For ``WalkShareLineColor/trail`` and for a card with no picture.
     let tint: Color
+    /// The one the app wore as the card was made, which signs it.
+    let icon: AppIconChoice
 }
 
 /// The card's one length: everything on it is a multiple of this.
@@ -81,6 +83,7 @@ struct WalkShareScrimKey: PreferenceKey {
 
 struct WalkShareCanvas<Picture: View, Frost: View, Box: View>: View {
     let size: CGSize
+    let icon: AppIconChoice
     @ViewBuilder let picture: () -> Picture
     /// What shows through each box's card backing, handed where each is.
     @ViewBuilder let frost: ([WalkShareFrostPlacement]) -> Frost
@@ -91,7 +94,7 @@ struct WalkShareCanvas<Picture: View, Frost: View, Box: View>: View {
             ForEach(WalkShareWidget.drawOrder, id: \.self) { widget in
                 box(widget)
             }
-            WalkShareWordmark(unit: WalkShareMetrics.signatureUnit(for: size))
+            WalkShareWordmark(icon: icon, unit: WalkShareMetrics.signatureUnit(for: size))
                 .position(x: size.width / 2, y: size.height * (1 - WalkShareLayout.wordmarkBand / 2))
         }
         .frame(width: size.width, height: size.height)
@@ -301,11 +304,10 @@ private struct WalkShareBoxPosition: Layout {
     }
 }
 
-/// The fixed signature along the card's bottom edge: the app's icon and its
-/// name. The icon is an image set of its own (`AppIconMark`), because an app
-/// icon set cannot be loaded as an image, and it is cut to an icon's corners
-/// here.
+/// The fixed signature along the card's bottom edge: the icon the hiker has
+/// chosen for the app, cut to an icon's corners, and the app's name.
 struct WalkShareWordmark: View {
+    let icon: AppIconChoice
     /// ``WalkShareMetrics/signatureUnit(for:)``.
     let unit: CGFloat
 
@@ -322,7 +324,7 @@ struct WalkShareWordmark: View {
     var body: some View {
         let corner = RoundedRectangle(cornerRadius: Self.iconCornerRadius * unit, style: .continuous)
         HStack(spacing: 8 * unit) {
-            Image(.appIconMark)
+            Image(icon.preview)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: Self.iconSize * unit, height: Self.iconSize * unit)

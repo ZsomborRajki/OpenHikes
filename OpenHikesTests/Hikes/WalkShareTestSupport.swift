@@ -44,13 +44,15 @@ nonisolated enum WalkShareFixture {
         elevation: WalkShareElevationShape = WalkShareElevationShape(
             profile: [[CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 0)]],
             walked: []
-        )
+        ),
+        icon: AppIconChoice = .standard
     ) -> WalkShareCard {
         WalkShareCard(
             figures: figures(title: title),
             shape: WalkShareRouteShape(trail: [[.zero, CGPoint(x: 1, y: 1)]], walked: []),
             elevation: elevation,
-            tint: .green
+            tint: .green,
+            icon: icon
         )
     }
 

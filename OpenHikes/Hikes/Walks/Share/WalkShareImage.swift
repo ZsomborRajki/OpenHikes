@@ -46,7 +46,7 @@ nonisolated struct WalkShareImage: Transferable, Sendable {
     @MainActor
     func render() -> Data? {
         guard canvas.width > 0, canvas.height > 0 else { return nil }
-        let renderer = ImageRenderer(content: WalkShareCanvas(size: canvas) {
+        let renderer = ImageRenderer(content: WalkShareCanvas(size: canvas, icon: card.icon) {
             WalkSharePictureLayer(picture: picture, frame: photoFrame, tint: card.tint, size: canvas)
         } frost: { patches in
             WalkShareFrostLayer(picture: picture, frame: photoFrame, tint: card.tint, size: canvas, patches: patches)
