@@ -9,22 +9,12 @@ import OpenHikesShared
 import Testing
 import UIKit
 
-/// Turning the feature off, against a panel this process does not own.
-///
-/// The switch has to be observed. Reading it on the next `update(_:)` is
-/// enough while a walk produces fixes, but an orphaned panel produces none,
-/// and its stale date does not take it down.
+/// Both switches have to be watched, and not only read at the next `update(_:)`:
+/// a panel left by a killed launch has no fixes behind it to bring one, and going
+/// stale does not take it down.
 @Suite("Hike Live Activity preference reconciliation")
 @MainActor
 struct LiveActivityPreferenceTests {
-    /// The headline case, and the one with no other way in: no walk, no fixes,
-    /// nothing that would ever call `update(_:)`.
-    ///
-    /// Goes red if `observePreferences()` is deleted from
-    /// `HikeLiveActivityController.init` — nothing else notices the write —
-    /// and equally if the `for kind in HikeActivityKind.allCases` loop is
-    /// deleted from `endAll()`, since `panel` is `nil` here and
-    /// the `finish` branch alone does nothing.
     @Test("turning the app's switch off takes down an orphaned recording")
     func switchOffTakesDownAnOrphanedRecording() async {
         let harness = LiveActivityHarness.harness()
@@ -39,15 +29,9 @@ struct LiveActivityPreferenceTests {
         #expect(harness.presenter.activeSubject == nil)
     }
 
-    /// The other kind, which is where this deliberately parts company with the
-    /// discard sweep in `HikeRecorder.endRecordingActivity(_:)`. That one is
-    /// `.recording`-only, because a followed trail left by a previous launch
-    /// is still a walk the tracker adopts back. This one is unconditional in
-    /// kind, because the hiker has said they want none of it.
-    ///
-    /// Goes red if `endAll()` sweeps `.recording` only — the
-    /// "make the two consistent" change a future reader is most likely to
-    /// reach for.
+    /// Both kinds, where `HikeRecorder.endRecordingActivity(_:)` sweeps recordings
+    /// alone and leaves a follow for the tracker to adopt: here the hiker has said
+    /// they want neither.
     @Test("turning the app's switch off takes down an orphaned follow")
     func switchOffTakesDownAnOrphanedFollow() async {
         let harness = LiveActivityHarness.harness()
@@ -62,13 +46,6 @@ struct LiveActivityPreferenceTests {
         #expect(harness.presenter.activeSubject == nil)
     }
 
-    /// The ordinary case. `UserDefaults.didChangeNotification` fires for every
-    /// key in the suite and for same-value rewrites, so this path runs far
-    /// more often than the switch changes and must cost nothing when there is
-    /// nothing on screen.
-    ///
-    /// Goes red if `guard kind.matches(presenter.activeSubject) else { return }`
-    /// is deleted from inside `endUnowned(_:)`'s enqueued work.
     @Test("turning the switch off with nothing running calls nothing")
     func switchOffWithNothingRunningCallsNothing() async {
         let harness = LiveActivityHarness.harness()
@@ -79,13 +56,6 @@ struct LiveActivityPreferenceTests {
         #expect(harness.presenter.calls.isEmpty)
     }
 
-    /// A walk this process *is* presenting comes down on the write itself,
-    /// without waiting for another fix. The pre-existing test for this drives
-    /// a second `update(_:)` afterwards, which hid the fact that the write
-    /// alone did nothing.
-    ///
-    /// Goes red if `observePreferences()` is deleted from
-    /// `HikeLiveActivityController.init`.
     @Test("turning the switch off ends a presented walk with no further fix")
     func switchOffEndsAPresentedWalkWithoutAnotherFix() async {
         let harness = LiveActivityHarness.harness()
@@ -101,12 +71,8 @@ struct LiveActivityPreferenceTests {
         #expect(harness.presenter.activeSubject == nil)
     }
 
-    /// The guard that makes the notification safe to subscribe to. It fires
-    /// for *every* key in the suite, so without this a hiker changing their
-    /// units mid-hike would lose the Lock Screen panel.
-    ///
-    /// Goes red if `guard !isEnabled else { return }` is deleted from
-    /// `reconcileWithPreferences()`.
+    /// `UserDefaults.didChangeNotification` fires for every key in the suite, and
+    /// for a rewrite of the same value.
     @Test("an unrelated defaults write leaves a running walk alone")
     func unrelatedDefaultsWriteLeavesTheWalkAlone() async {
         let harness = LiveActivityHarness.harness()
@@ -123,13 +89,6 @@ struct LiveActivityPreferenceTests {
         )
     }
 
-    /// The system's per-app switch, which is not a default and changes only in
-    /// iOS Settings — so returning to the foreground is the only moment the
-    /// app can re-ask. Driven through `reconcileWithPreferences()` directly,
-    /// which is the policy; ``theAppBecomingActiveTakesDownAnOrphan()`` is the
-    /// registration that reaches it.
-    ///
-    /// Goes red if `endAll()` is deleted from `reconcileWithPreferences()`.
     @Test("the system's switch going off takes down an orphan on return")
     func systemSwitchOffTakesDownAnOrphan() async {
         let harness = LiveActivityHarness.harness()
@@ -145,21 +104,8 @@ struct LiveActivityPreferenceTests {
         #expect(harness.presenter.activeSubject == nil)
     }
 
-    /// The other half of that, and the half the policy above cannot see: the
-    /// registration itself. `observePreferences` asks for
-    /// `UIApplication.DidBecomeActiveMessage`, and a wrong message type, a
-    /// dropped token or a legacy post that no longer bridges into a typed
-    /// observer would all leave every test above green while the hiker's
-    /// stale panel stayed on their Lock Screen forever.
-    ///
-    /// Posted on the controller's own centre rather than the process-wide one,
-    /// which is what makes this testable at all: the test host is a running
-    /// app, and posting `UIApplication.didBecomeActiveNotification` on
-    /// `.default` would reach into every other controller alive in it.
-    ///
-    /// Goes red if `observePreferences()`'s lifecycle observer is deleted, if
-    /// its token is dropped instead of appended to `lifecycleObservers`, or if
-    /// it is registered for a different message.
+    /// The registration itself, which every other test here passes without: the
+    /// one above calls `reconcileWithPreferences()` directly.
     @Test("the app becoming active is what re-asks the system's switch")
     func theAppBecomingActiveTakesDownAnOrphan() async {
         let harness = LiveActivityHarness.harness()
@@ -175,16 +121,9 @@ struct LiveActivityPreferenceTests {
         #expect(harness.presenter.activeSubject == nil)
     }
 
-    /// Teardown, which is the failure the app-hosted bundles would feel first:
-    /// they build hundreds of these controllers, and an observer that outlived
-    /// its controller would either keep the controller alive with it or go on
-    /// reconciling against a stub some earlier test has finished with.
-    ///
-    /// Two assertions rather than one, because they fail for different
-    /// reasons. That the controller is gone at all is the `[weak self]` in the
-    /// handler — a strong capture makes the centre the controller's owner. That
-    /// nothing was reconciled afterwards is the token's own lifetime, pinned
-    /// against Foundation in `LifecycleObservationTokenTests`.
+    /// Two assertions, because they fail for different reasons: a handler that
+    /// captured the controller strongly would keep it alive, and a token that
+    /// outlived it would go on reconciling.
     @Test("a released controller is not kept alive by its own observer")
     func aReleasedControllerObservesNothing() {
         let presenter = StubHikeActivityPresenter()
@@ -213,12 +152,7 @@ struct LiveActivityPreferenceTests {
         #expect(presenter.activeSubject != nil, "nothing is left to take the orphan down")
     }
 
-    /// Reconciling while both switches say yes must leave everything exactly
-    /// where it is, orphan included: an orphaned recording is what a resumed
-    /// walk is about to adopt.
-    ///
-    /// Goes red if `guard !isEnabled else { return }` is deleted from
-    /// `reconcileWithPreferences()`.
+    /// An orphaned recording is what a resumed walk is about to adopt.
     @Test("reconciling while enabled leaves an orphan for the walk to adopt")
     func reconcilingWhileEnabledLeavesTheOrphan() async {
         let harness = LiveActivityHarness.harness()

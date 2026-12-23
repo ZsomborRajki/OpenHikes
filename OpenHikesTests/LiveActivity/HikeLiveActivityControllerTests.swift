@@ -2,16 +2,10 @@
 //  HikeLiveActivityControllerTests.swift
 //  OpenHikesTests
 //
-//  What the app decides about the Lock Screen, without ActivityKit in the way.
-//
-//  ActivityKit cannot be exercised from a hosted unit test at all: under
-//  `xcodebuild test` `ActivityAuthorizationInfo` reports activities disabled
-//  and `Activity.request` throws, and nothing makes either say otherwise. A
-//  suite talking to the framework could therefore only assert that nothing
-//  happened. Everything worth asserting — precedence between a recording and a
-//  followed trail, what an update is worth, what is left on screen after a
-//  walk ends — is policy, and lives above the ``HikeActivityPresenting`` seam
-//  where a stub can watch it.
+//  What the app decides about the Lock Screen, above the ``HikeActivityPresenting``
+//  seam. Under `xcodebuild test` `ActivityAuthorizationInfo` reports activities
+//  disabled and `Activity.request` throws, so a suite that talked to ActivityKit
+//  could only assert that nothing happened.
 //
 
 import Foundation
@@ -19,14 +13,11 @@ import Foundation
 import OpenHikesShared
 import Testing
 
-/// Records what the controller asked ActivityKit to do, and answers the one
-/// question ActivityKit would: whether the hiker allows any of this.
+/// Records what the controller asked of ActivityKit.
 ///
-/// ``subject`` models the *system's* state rather than the stub's memory of
-/// its own calls, which is what the real presenter's `activeSubject` now
-/// reports — so ``simulatePreviousLaunch(_:)`` is enough to put this stub in
-/// the position a relaunch leaves the app in: a panel on screen that no
-/// object in this process holds a handle to.
+/// ``subject`` is what the *system* shows, not a memory of the calls made, so
+/// ``simulatePreviousLaunch(_:)`` leaves the app where a relaunch does: with a
+/// panel on screen that nothing in this process holds a handle to.
 @MainActor
 final class StubHikeActivityPresenter: HikeActivityPresenting {
     enum Call: Equatable {
@@ -43,9 +34,8 @@ final class StubHikeActivityPresenter: HikeActivityPresenting {
 
     var activeSubject: HikeActivityAttributes.Subject? { subject }
 
-    /// Puts an activity on screen that this process never started, which is
-    /// what a hiker sees after the app is killed mid-hike and relaunched.
-    /// Deliberately does not touch ``calls``: nothing in this process did it.
+    /// Puts up a panel that this process never started. Not in ``calls``, because
+    /// nothing here did it.
     func simulatePreviousLaunch(_ subject: HikeActivityAttributes.Subject) {
         self.subject = subject
     }
@@ -64,8 +54,6 @@ final class StubHikeActivityPresenter: HikeActivityPresenting {
         }
     }
 
-    /// The states that came with a `start`, kept beside the subjects so a
-    /// wiring test can assert on the first thing the hiker saw.
     private(set) var startedStates: [HikeActivityAttributes.ContentState] = []
 
     var endCount: Int {
@@ -83,8 +71,8 @@ final class StubHikeActivityPresenter: HikeActivityPresenting {
     }
 
     /// How many of the next starts the system refuses, as ActivityKit does a
-    /// request made from the background. A refused start is still recorded
-    /// in ``calls``, and puts nothing on screen.
+    /// request made from the background. A refused start is still in ``calls``, and
+    /// puts nothing on screen.
     var refusesStarts = 0
 
     func start(
@@ -139,8 +127,6 @@ struct HikeLiveActivityControllerTests {
         #expect(harness.controller.activeSubject == .recording(sessionID: LiveActivityHarness.sessionID))
     }
 
-    /// The app's own switch. Read on every call rather than captured, so this
-    /// also covers turning it off mid-walk — see below.
     @Test("the app's switch is respected")
     func disabledPreferenceStartsNothing() async {
         let harness = LiveActivityHarness.harness(liveActivities: false)
@@ -150,9 +136,6 @@ struct HikeLiveActivityControllerTests {
         #expect(!harness.controller.isEnabled)
     }
 
-    /// The system's switch is the hiker's veto and the app cannot argue with
-    /// it. Distinct from the app's own preference, which is why both are
-    /// consulted.
     @Test("the system's switch is respected")
     func systemDisabledStartsNothing() async {
         let harness = LiveActivityHarness.harness()
@@ -162,8 +145,6 @@ struct HikeLiveActivityControllerTests {
         #expect(harness.presenter.calls.isEmpty)
     }
 
-    /// An activity already on the Lock Screen has to come down when the switch
-    /// goes off, rather than freeze there reporting a walk nobody is watching.
     @Test("turning the switch off mid-walk takes the activity down")
     func disablingMidWalkEndsTheActivity() async {
         let presenter = StubHikeActivityPresenter()
@@ -186,8 +167,8 @@ struct HikeLiveActivityControllerTests {
 
     // MARK: Precedence
 
-    /// They genuinely overlap — a hiker records their own track along an
-    /// imported route — and the system shows one activity.
+    /// A hiker can record along the trail they follow, and the recording is the
+    /// one that would be lost.
     @Test("a recording takes the screen from a followed trail")
     func recordingOutranksFollowing() async {
         let harness = LiveActivityHarness.harness()
@@ -201,9 +182,8 @@ struct HikeLiveActivityControllerTests {
         #expect(harness.presenter.startedSubjects.last == .recording(sessionID: LiveActivityHarness.sessionID))
     }
 
-    /// The replacement is *ordered*: two activities of one attributes type can
-    /// be on the Lock Screen at once, so the follow has to be gone before the
-    /// recording arrives.
+    /// Two activities of one attributes type can be on the Lock Screen at once, so
+    /// the follow has to be gone before the recording arrives.
     @Test("the followed trail is ended before the recording starts")
     func replacementEndsBeforeItStarts() async throws {
         let harness = LiveActivityHarness.harness()
@@ -239,8 +219,6 @@ struct HikeLiveActivityControllerTests {
 
     // MARK: Throttling
 
-    /// The reason the callers can publish at fix rate without doing this
-    /// arithmetic themselves.
     @Test("a second update inside the interval is dropped")
     func updatesAreThrottled() async {
         let harness = LiveActivityHarness.harness()
@@ -271,9 +249,6 @@ struct HikeLiveActivityControllerTests {
         #expect(harness.presenter.updatedStates.count == 1)
     }
 
-    /// The interval alone is not enough: a hiker standing still for a minute
-    /// has nothing new to report, and spending the budget on it is what the
-    /// distance threshold exists to prevent.
     @Test("time alone does not buy an update")
     func standingStillIsNotWorthAnUpdate() async {
         let harness = LiveActivityHarness.harness()
@@ -288,8 +263,6 @@ struct HikeLiveActivityControllerTests {
         #expect(harness.presenter.updatedStates.isEmpty)
     }
 
-    /// Pausing changes what the activity *says*, so it must never wait out the
-    /// throttle.
     @Test("pausing bypasses the throttle")
     func pausingBypassesTheThrottle() async {
         let harness = LiveActivityHarness.harness()
@@ -319,9 +292,6 @@ struct HikeLiveActivityControllerTests {
         #expect(harness.presenter.updatedStates.last?.offRouteMeters == nil)
     }
 
-    /// Unbounded, the bypass is a hole straight through the throttle it
-    /// bypasses — a hiker flapping either side of the follow threshold would
-    /// take it on every fix. The first flip is free; a second one waits.
     @Test("a second status flip inside the floor waits")
     func flipBypassHasAFloor() async {
         let harness = LiveActivityHarness.harness()

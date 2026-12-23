@@ -2,26 +2,12 @@
 //  TrailWidgetWeatherTests+Subject.swift
 //  OpenWidgetTests
 //
-//  Which widget the temperature is drawn on (#1000).
+//  Which widget the temperature is drawn on: there is one reading, about whatever
+//  the app's badge last showed, and there can be several widgets. Each case is
+//  asserted of the entry and of what VoiceOver reads for it.
 //
-//  There is one reading and there can be several widgets: one following the
-//  selection, others pinned to trails of their own (#468). The reading is
-//  whatever the app's badge last showed, which follows the hiker's browsing —
-//  so before it said what it was about, a widget pinned to an Alpine ridge
-//  drew the temperature of whichever city the hiker had last searched, with
-//  no name beside it, and said it aloud as the ridge's.
-//
-//  So each entry keeps the reading only when it describes what that entry
-//  draws: the trail it was taken for, or the hiker a recording is following.
-//  Everything here is asserted twice, because a sighted reader and a VoiceOver
-//  reader are told by different halves of the widget: the corner the entry's
-//  `weather` puts a number in, and the single spoken value built from the
-//  same field.
-//
-//  An extension rather than a suite of its own, for the reason
-//  `TrailWidgetTests+Pinned.swift` is one: `init()` there resets the App
-//  Group before every test below, and the parent suite is what serializes
-//  them against the one container they all write.
+//  An extension, so that the parent's `init()` resets the App Group before each
+//  test and its trait runs them one at a time, against the one container.
 //
 
 import Foundation
@@ -39,8 +25,6 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
         title: "Gellért Hill"
     )
 
-    /// Both trails pinned, which is the arrangement the issue describes: two
-    /// widgets, one file.
     private static func pinBothTrails() {
         SharedStore.saveTrailSnapshot(ridge)
         SharedStore.saveTrailSnapshot(cityTrail)
@@ -55,9 +39,7 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
         return reading
     }
 
-    /// What VoiceOver reads for `entry`, built the way `TrailWidgetContent`
-    /// builds it: from the entry's own `weather`, so a reading the entry
-    /// dropped is a reading nobody hears either.
+    /// Built as `TrailWidgetContent` builds it, from the entry's own `weather`.
     private static func spoken(_ entry: TrailWidgetEntry) throws -> String {
         let snapshot = try #require(entry.snapshot)
         return TrailWidgetSpeech.spoken(
@@ -84,8 +66,6 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
         #expect(try !Self.spoken(cityEntry).contains(reading.spoken()))
     }
 
-    /// The app moving on — opening the other trail — moves the number with
-    /// it, and the trail it left keeps its map and loses the temperature.
     @Test("a new focus moves the temperature to the trail it is now about")
     func aNewFocusMovesTheTemperature() throws {
         Self.pinBothTrails()
@@ -101,11 +81,9 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
         #expect(try Self.spoken(cityEntry).contains(after.spoken()))
     }
 
-    /// The issue's own case: searching for a city takes the badge there, and
-    /// that is no trail's weather — neither a pinned one's nor the selected
-    /// one's. Nor is a reading about the hiker, whose position the widget
-    /// cannot compare with a trail; the app does, and a selected trail's
-    /// reading follows the hiker along it under the trail's own name.
+    /// A search for a city takes the badge there. And the widget cannot compare the
+    /// hiker's position with a trail: the app does, and files a reading along the
+    /// selected trail under the trail.
     @Test(
         "a searched place's reading, or the hiker's, is drawn beside no trail",
         arguments: [SharedWeatherReading.Subject.place, .hiker]
@@ -128,8 +106,6 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
         }
     }
 
-    /// A widget that drops the reading has nothing to drop later, so it
-    /// schedules no second entry for the moment the reading goes off.
     @Test("a reading about another trail schedules no emptying")
     func aReadingAboutAnotherTrailSchedulesNothing() throws {
         Self.pinBothTrails()
@@ -143,9 +119,8 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
 
     // MARK: The recording
 
-    /// A recording owns the badge and points it at the hiker, so a reading
-    /// about a trail or a place is one browsed before it began — still in the
-    /// file only because the first reading about the hiker is on its way.
+    /// A recording points the badge at the hiker, so a reading about a trail or a
+    /// place is one from before it began.
     @Test("a recording drops a reading about a trail or a place")
     func aRecordingDropsAReadingAboutSomewhereElse() throws {
         SharedStore.save(Self.ridge)

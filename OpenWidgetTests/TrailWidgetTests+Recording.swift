@@ -2,22 +2,11 @@
 //  TrailWidgetTests+Recording.swift
 //  OpenWidgetTests
 //
-//  The one contention this widget has, and the decision that settles it: a
-//  live recording always outranks the trail the hiker selected, and takes the
-//  whole widget rather than a badge or a secondary line.
+//  A live recording outranks the selected trail and takes the whole widget, as on
+//  every surface (*The app* in AGENTS.md).
 //
-//  The rule is the same one `HikeLiveActivityController.accepts(_:)` applies
-//  to the Lock Screen, and it is applied here so the two surfaces cannot
-//  disagree about which walk is under way. It is also *total* — a paused
-//  recording keeps the widget — which is the half a future reader is most
-//  likely to mistake for an oversight, because two neighbouring decisions in
-//  the same provider genuinely do turn on `isCapturingFixes`. These tests are
-//  where that difference is written down as policy.
-//
-//  An extension rather than more of `TrailWidgetTests` only because the suite
-//  had reached its body-length limit; `init()` there still resets the App
-//  Group before every test below, and the parent suite is what serializes them
-//  against the one payload they all write.
+//  An extension, so that the parent's `init()` resets the App Group before each
+//  test and its trait runs them one at a time, against the one container.
 //
 
 import Foundation
@@ -45,11 +34,9 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         )
     }
 
-    /// The takeover is on the recording's *existence*, not on whether it is
-    /// still capturing fixes. A hiker who pauses for lunch is still on the
-    /// walk, and handing the screen back to the trail underneath them —
-    /// then taking it away again on the resume — would be the rule flickering
-    /// rather than holding.
+    /// A hiker who pauses for lunch is still on the walk, and a widget that went to
+    /// the trail and back would flicker. So this turns on the recording existing,
+    /// where the reload and the Smart Stack below turn on `isCapturingFixes`.
     @Test("a paused recording keeps the widget rather than handing it back")
     func pausedRecordingKeepsTheWidget() throws {
         defer { try? SharedStore.clearRecording() }
@@ -66,14 +53,9 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         #expect(TrailWidgetDeepLink.destination(from: url) == .recording)
     }
 
-    /// The takeover is a projection and nothing else: the entry drops the
-    /// trail, the store keeps it.
-    ///
-    /// This is what lets the app go on writing the trail feed throughout a
-    /// recording while spending no reloads on it — see `TrailWidgetReload` in
-    /// the app target. If the takeover ever *cleared* the selection instead,
-    /// that gating would silently cost the hiker their trail at the end of
-    /// every walk, and this is the test that says so.
+    /// The entry drops the trail and the store keeps it. The app goes on writing
+    /// the trail's feed through a recording without asking for a redraw
+    /// (`TrailWidgetReload`), and counts on finding it here afterwards.
     @Test("the selected trail survives the takeover and returns when the walk ends")
     func selectionReturnsAfterTheRecordingClears() throws {
         let trail = Self.snapshot(title: "Selected Trail")
@@ -96,10 +78,6 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         #expect(TrailWidgetDeepLink.destination(from: url) == .hike(trail.hikeID))
     }
 
-    /// The widget and the Control Center button read the same payload and must
-    /// name the same owner: a button offering "Start Hike" over a widget
-    /// drawing a live trace is the two surfaces disagreeing about whether the
-    /// hiker is out walking.
     @Test("the widget and the recording control agree on who owns the walk")
     func controlAgreesWithTheWidget() throws {
         defer { try? SharedStore.clearRecording() }

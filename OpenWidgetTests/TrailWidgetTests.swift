@@ -2,18 +2,12 @@
 //  TrailWidgetTests.swift
 //  OpenWidgetTests
 //
-//  The widget target had no tests at all: only the shared payload underneath
-//  it was covered, which says what the app *wrote* and nothing about what the
-//  widget makes of it.
+//  What the widget makes of what the app wrote. `TimelineProviderContext` has no
+//  initializer outside WidgetKit, so the provider is reached through the static
+//  functions its own methods call.
 //
-//  What's checkable here is everything except the pixels. `TimelineProvider`'s
-//  own methods take a `TimelineProviderContext` that cannot be constructed
-//  outside WidgetKit, so the provider's decisions are reached through the
-//  static entry points those methods delegate to — which is why they exist.
-//
-//  This bundle is hosted by OpenHikes.app so it inherits the App Group
-//  entitlement the widget reads through; without it there is no container and
-//  nothing to read.
+//  The bundle is hosted by OpenHikes.app for its App Group entitlement, without
+//  which there is no container to read.
 //
 
 import CoreLocation
@@ -22,18 +16,14 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-/// Whether this process can reach the App Group container. Mirrors the app
-/// test target's probe: absent capability skips rather than fails for the
-/// wrong reason, and the precondition test below is what makes the skip
-/// visible.
+/// Whether this process can reach the App Group. Without it the suites skip, and
+/// `WidgetPreconditionTests` makes that visible.
 nonisolated enum WidgetStoreProbe {
     static var isAvailable: Bool {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedStore.appGroupID) != nil
     }
 
-    /// See `SuitePrecondition` in the app test target: the compilation
-    /// condition is the half that can be set from a command line, the
-    /// environment variable the half that can be set from Xcode.
+    /// See `SuitePrecondition` in the app's test target.
     static var isStrict: Bool {
         #if REQUIRE_ALL_SUITES
         return true
@@ -43,8 +33,7 @@ nonisolated enum WidgetStoreProbe {
     }
 }
 
-/// Everything below writes the one App Group payload, so it runs serialized —
-/// and nested, so it cannot run beside the other suite that writes it. See
+/// Nested, because every suite here writes the one App Group payload. See
 /// `TrailWidgetStoreSuites`.
 extension TrailWidgetStoreSuites {
 @Suite("Trail widget", .serialized)
@@ -110,21 +99,17 @@ struct TrailWidgetTests {
 
     init() {
         SharedStore.clear()
-        // No longer part of `clear()`: deselection spares a pinned trail's map.
+        // Not part of `clear()`: deselection spares a pinned trail's map.
         SharedStore.clearBasemaps()
         try? SharedStore.clearRecording()
         try? SharedStore.clearPendingRecordingFixes()
-        // The entry carries a temperature now, and a reading left behind by
-        // the weather suite would put one into the timeline this suite counts
-        // the entries of.
+        // A reading the weather suite left could add an entry to the timelines
+        // counted here.
         SharedStore.clearWeatherReading()
     }
 
     // MARK: The timeline
 
-    /// One entry, and a reload scheduled far enough out to be a safety net
-    /// rather than a schedule: the app pushes every real update itself, and a
-    /// widget that overruns its daily reload budget gets throttled.
     @Test("the timeline is one entry and a distant self-healing reload")
     func timelineIsOneEntryAndASafetyNet() throws {
         let stored = Self.snapshot()
@@ -138,8 +123,8 @@ struct TrailWidgetTests {
         #expect(entry.date == now)
         #expect(entry.snapshot?.hikeID == stored.hikeID)
 
-        // `TimelineReloadPolicy` is opaque, so the policy is checked by
-        // equality against the one the widget says it schedules.
+        // `TimelineReloadPolicy` is opaque, so it is compared with the one the
+        // widget says it schedules.
         let reload = TrailWidgetProvider.nextReload(after: now)
         #expect(timeline.policy == .after(reload), "a missed push would otherwise be permanent")
         #expect(
@@ -162,8 +147,6 @@ struct TrailWidgetTests {
         #expect(entry.snapshot?.title == "Second")
     }
 
-    /// Progress along the trail is precomputed by the app; the widget only
-    /// reads it. This is the line the user actually sees.
     @Test("a live fix arrives as progress, not as raw coordinates")
     func liveFixIsCarriedThrough() throws {
         let fix = SharedTrailSnapshot.LiveFix(
@@ -183,9 +166,6 @@ struct TrailWidgetTests {
 
     // MARK: The empty state
 
-    /// Nothing selected: the widget has a trail to draw only if the app gave
-    /// it one, and must not fall back to the gallery placeholder, which is not
-    /// the user's data.
     @Test("with nothing stored the entry is empty rather than invented")
     func emptyStoreProducesAnEmptyEntry() {
         SharedStore.clear()
@@ -198,8 +178,6 @@ struct TrailWidgetTests {
         #expect(entry.deepLinkURL == nil, "there is no trail to open, so a tap should just launch the app")
     }
 
-    /// Deselecting a trail in the app clears the payload, and the widget's
-    /// next timeline has to reflect that rather than the trail before it.
     @Test("clearing the store empties the next timeline")
     func clearingEmptiesTheTimeline() throws {
         SharedStore.save(Self.snapshot())
@@ -212,8 +190,6 @@ struct TrailWidgetTests {
         #expect(try #require(timeline.entries.first).snapshot == nil, "a deselected trail must not linger")
     }
 
-    /// The placeholder is what the widget gallery and a redacted widget show.
-    /// It has to be obviously generic — never a trail the user has.
     @Test("the placeholder is generic data, not whatever is stored")
     func placeholderIsNeverRealData() throws {
         let stored = Self.snapshot(title: "Somebody's real trail")
@@ -228,9 +204,6 @@ struct TrailWidgetTests {
 
     // MARK: Basemap pairing
 
-    /// The rendered map images are only ever valid for the hike they were
-    /// rendered for — pairing them with any other trail would draw one trail's
-    /// line over another's ground.
     @Test("an entry picks up the basemaps rendered for its own trail")
     func basemapsArePairedWithTheirTrail() throws {
         let stored = Self.snapshot()
@@ -253,8 +226,7 @@ struct TrailWidgetTests {
         #expect(TrailWidgetProvider.currentEntry().basemaps == nil)
     }
 
-    /// A trail selected offline has no images yet. The widget still draws it —
-    /// the line-only glyph — rather than showing nothing.
+    /// A trail selected offline has no images yet.
     @Test("a trail with no rendered map still produces an entry")
     func missingBasemapsStillDrawTheTrail() throws {
         SharedStore.save(Self.snapshot())
@@ -265,11 +237,6 @@ struct TrailWidgetTests {
         #expect(try #require(entry.snapshot).polyline.count > 1, "the trail is still there to draw")
     }
 
-    /// Deselecting takes the trail off an unconfigured widget, and its map
-    /// with it, but not off a widget pinned to that trail: the pinned widget's
-    /// snapshot and map both outlive the selection. Before sets were kept per
-    /// trail, selecting another trail left a pinned widget drawing its line on
-    /// a grey fill.
     @Test("deselecting leaves a widget pinned to the trail its map")
     func deselectingSparesAPinnedTrailsMap() throws {
         let stored = Self.snapshot()
@@ -285,9 +252,6 @@ struct TrailWidgetTests {
 
     // MARK: Families
 
-    /// The list the system reads to decide where this widget may be placed.
-    /// Every entry has to be reachable on every device family the app ships
-    /// for, and every entry has to have something to draw.
     @Test("the widget offers the iPhone Home Screen and Lock Screen sizes")
     func supportedFamiliesMatchTheiPhoneSurface() {
         #expect(TrailWidget.systemFamilies == [.systemSmall, .systemMedium, .systemLarge])
@@ -307,17 +271,13 @@ struct TrailWidgetTests {
         #expect(Set(TrailWidget.supportedFamilies).count == TrailWidget.supportedFamilies.count)
     }
 
-    /// The two halves are drawn by different files and must not overlap — an
-    /// accessory family reaching `systemContent` would ask for a map layout
-    /// and a container background that a Lock Screen slot has no room for.
+    /// An accessory family in `systemContent` would ask for a map layout and a
+    /// container background that a Lock Screen slot has no room for.
     @Test("no family is both a Home Screen and a Lock Screen size")
     func theTwoHalvesDoNotOverlap() {
         #expect(Set(TrailWidget.systemFamilies).isDisjoint(with: TrailWidget.accessoryFamilies))
     }
 
-    /// Every Home Screen size has to have a layout to draw its map with. The
-    /// accessory families are deliberately not asked: they draw no map and no
-    /// chips, so `TrailWidgetLayout` decides nothing for them.
     @Test("every Home Screen family has a layout")
     func everyFamilyHasALayout() {
         #expect(TrailWidget.systemFamilies.contains(.systemSmall))
@@ -329,9 +289,6 @@ struct TrailWidgetTests {
         }
     }
 
-    /// The small widget draws a thinner line, tighter padding and one chip
-    /// fewer — it is the same trail in less space than any of the larger
-    /// families.
     @Test("the small family is drawn more tightly than the larger ones")
     func smallFamilyIsTighter() {
         let small = TrailWidgetLayout(family: .systemSmall)
@@ -347,9 +304,6 @@ struct TrailWidgetTests {
         }
     }
 
-    /// Chips are ordered most-useful-first and truncated to the width, so the
-    /// limit is what decides which fact a size gives up — a square 155 pt
-    /// widget is mostly map, and the third figure is the one it can spare.
     @Test("wider families carry more stat chips than the small one")
     func widerFamiliesCarryMoreChips() {
         let limits = [WidgetFamily.systemSmall, .systemMedium, .systemLarge]
@@ -364,8 +318,6 @@ struct TrailWidgetTests {
         )
     }
 
-    /// The chips are the widget's only elevation reporting; the map behind
-    /// them draws a shape, not a height.
     @Test("a trail with elevations draws elevation chips on every Home Screen family")
     func elevationsAreDrawnOnEveryFamily() throws {
         let stored = Self.snapshot()
@@ -377,10 +329,6 @@ struct TrailWidgetTests {
         }
     }
 
-    /// The widget draws no title, no status line and no elapsed-time text;
-    /// what it says in words is at most three chips across its top-right
-    /// corner. Nothing here can check pixels, so the cap the layout hands the
-    /// builder is the pin.
     @Test("no Home Screen family asks for more than the three chips there are")
     func noFamilyAsksForMoreThanTheThree() {
         let live = Self.snapshot(
@@ -401,8 +349,6 @@ struct TrailWidgetTests {
 
     // MARK: Deep linking
 
-    /// Tapping the widget opens the app straight to the trail it is showing —
-    /// which only works if the entry's URL names that trail.
     @Test("tapping a shown trail opens that trail")
     func deepLinkNamesTheShownTrail() throws {
         let stored = Self.snapshot()
@@ -415,9 +361,6 @@ struct TrailWidgetTests {
 
     // MARK: The stats the entry carries
 
-    /// The widget recomputes nothing — the app precomputes every figure and
-    /// writes it — so a stat that doesn't survive the App Group is a stat the
-    /// widget can never draw.
     @Test("the elevation figures survive the trip through the App Group")
     func elevationsSurviveTheStore() throws {
         let stored = Self.snapshot()
@@ -431,9 +374,6 @@ struct TrailWidgetTests {
         #expect(loaded.metrics(limit: 4) == stored.metrics(limit: 4))
     }
 
-    /// The gallery is where a widget is chosen. A placeholder drawn emptier
-    /// than the real thing undersells it — and the followed variant is the one
-    /// preview arrangement where every chip is drawn at once.
     @Test("the gallery placeholder shows the chips a real trail would")
     func placeholderIsRepresentative() {
         let limit = TrailWidgetLayout(family: .systemMedium).metricLimit
