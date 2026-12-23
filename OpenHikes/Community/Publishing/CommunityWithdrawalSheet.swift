@@ -3,34 +3,16 @@
 //  OpenHikes
 //
 //  The screen a hiker asks for their own shared hike, or the photographs they
-//  added to a trail, to be taken down from. What it says about either is
-//  ``CommunityWithdrawal``'s.
+//  added to a trail, to be taken down from. The words are
+//  ``CommunityWithdrawal``'s. Otherwise it is ``CommunityReportSheet``'s
+//  mirror, and that file's header says what a handoff to the mail app does and
+//  does not mean.
 //
-//  ``CommunityReportSheet``'s mirror, and deliberately the same screen in the
-//  other direction: a form that names what is being asked about, a place to
-//  say why, a handoff to the device's mail app, and a copyable fallback that
-//  neither outcome can take away. Every argument in that file's header applies
-//  here unchanged, including the one that matters most — `openURL`'s `accepted`
-//  says something opened the `mailto:`, not that a message exists — so this
-//  screen says *opened in* rather than *waiting in* too, and never becomes a
-//  dead end.
+//  **Nothing here says that anything has been taken down**, and nothing changes
+//  on the hike, because the app cannot delete a public record.
 //
-//  ## What this does not claim
-//
-//  Nothing here says the hike has been taken down, and nothing changes on the
-//  hike: the app cannot delete a public record, and a screen that said
-//  "Withdrawn" would be a lie told at the one moment a hiker most needs the
-//  truth. What it does is compose the message the privacy policy and the terms
-//  already ask for, with the two record names a reviewer needs — the names
-//  that live only on the `Hike` row and go when it does.
-//
-//  ## Why the reason is a free-text note and not a picker
-//
-//  ``CommunityReportSheet`` has a picker because a reviewer judging somebody
-//  else's hike needs to know which of five different things to look at. A
-//  hiker asking for their own hike back needs no grounds at all — it is their
-//  route and their photographs — so there is nothing to pick from, and a
-//  picker would read as a bar to clear.
+//  There is a note and no picker of reasons: a hiker needs no grounds to ask
+//  for their own hike back.
 //
 
 import Foundation
@@ -79,10 +61,8 @@ struct CommunityWithdrawalSheet: View {
 // MARK: - Filling it in
 
 private extension CommunityWithdrawalSheet {
-    /// Which hike or which hike's photographs, said before anything is sent — the
-    /// same first section the report sheet opens with, and for the same
-    /// reason: a hiker who reached this from the wrong row should find that
-    /// out here.
+    /// Which hike this is about, so that a hiker who came from the wrong row
+    /// finds out before anything is sent.
     var subjectSection: some View {
         Section {
             LabeledContent(withdrawal.titleLabel, value: withdrawal.title)
@@ -106,7 +86,6 @@ private extension CommunityWithdrawalSheet {
         }
     }
 
-    /// What happens next, in the words the published pages use.
     var whatHappensSection: some View {
         Section {
             CommunityFootnoteLabel(
@@ -123,8 +102,6 @@ private extension CommunityWithdrawalSheet {
 // MARK: - After the handoff
 
 private extension CommunityWithdrawalSheet {
-    /// Shared with ``CommunityReportSheet`` — see
-    /// ``CommunityMailOutcomeSections``.
     var outcomeSections: some View {
         CommunityMailOutcomeSections(
             phase: phase,

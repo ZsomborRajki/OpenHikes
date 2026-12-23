@@ -2,19 +2,11 @@
 //  SeededCommunitySpread.swift
 //  OpenHikes
 //
-//  Where each seeded hike stands on the map.
+//  Where each seeded hike stands on the map, so that their pins do not draw as
+//  one.
 //
-//  Its own file because this is one idea rather than a corner of
-//  ``SeededCommunityTransport``: the seeded listings all began at exactly
-//  ``SeededCommunityTransport/startLatitude``, and the map pins for them —
-//  which are allowed to declutter, see `MapCommunityAnnotations.swift` —
-//  therefore drew as a single marker at every zoom. Three hikes sharing one
-//  pin is not what the pins are for.
-//
-//  Two coordinates come out of this and they are not the same coordinate. The
-//  pin's is a stored field on the listing, set where the listing is built; the
-//  line's comes from `route(of:)`. Both were the trailhead, so moving only one
-//  of them would put a hike's marker somewhere its own line is not.
+//  A pin's coordinate is a stored field on the listing and its line's comes
+//  from `route(of:)`, so both have to move by this.
 //
 
 import Foundation
@@ -22,27 +14,19 @@ import Foundation
 #if DEBUG
 
 nonisolated extension SeededCommunityTransport {
-    /// How far apart two seeded hikes start: about 550 m of latitude and
-    /// 220 m of longitude per step along the spread.
+    /// How far apart two seeded hikes start: about 550 m of latitude and 220 m
+    /// of longitude a step.
     ///
-    /// Far enough that the markers do not declutter into one, close enough
-    /// that the whole set fits the band of map a half-height sheet leaves.
-    ///
-    /// Well inside ``CommunityQueryPolicy/minimumRadiusMeters``, so a nearby
-    /// search still answers with all of them, and far short of the eight
-    /// kilometres the curated routes sit at — so the merged answer's
-    /// nearest-first order is what it always was.
+    /// Far enough that the markers do not declutter into one, and close enough
+    /// that the set fits above a half-height sheet. Well inside
+    /// ``CommunityQueryPolicy/minimumRadiusMeters``, and nearer than the
+    /// curated routes, which keeps the merged answer's order.
     static let listingSpreadLatitude = 0.005
     static let listingSpreadLongitude = 0.003
 
-    /// The seeded titles in the order their start points are spread.
-    ///
-    /// An explicit list rather than a hash of the id, which is what this was:
-    /// `abs(listing.id.hashValue % 5)` is wrong twice over. Swift seeds its
-    /// hasher per process, so the hikes moved on every launch — invisible to
-    /// an assertion about a row, and obvious in a screenshot of the map — and
-    /// five buckets collide often enough that two of them regularly landed on
-    /// the same point anyway.
+    /// The seeded titles in the order their start points are spread. A list and
+    /// not a hash of the id, because Swift seeds its hasher per process and the
+    /// hikes would move on every launch.
     static let spreadOrder = [
         ridgeTitle, lakeTitle, scrambleTitle, queuedTitle, queuedPhotographedTitle,
     ]
@@ -58,8 +42,7 @@ nonisolated extension SeededCommunityTransport {
         Double(spreadIndex(title: title)) * listingSpreadLatitude
     }
 
-    /// Staggered across two columns rather than strung out along one line, so
-    /// the pins read as hikes in a valley rather than as a list drawn sideways.
+    /// In two columns, so that the pins do not stand along one line.
     static func spreadLongitude(of title: String) -> Double {
         Double(spreadIndex(title: title) % 2) * listingSpreadLongitude
     }

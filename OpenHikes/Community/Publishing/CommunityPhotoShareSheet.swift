@@ -3,52 +3,17 @@
 //  OpenHikes
 //
 //  What the publish button opens when the trail is already in the list: the
-//  screen where a hiker decides to put their photographs on somebody else's
-//  walk.
+//  form that puts a hiker's photographs on it, and sends nothing else of the
+//  hike.
 //
-//  ## Why this is not the share form with rows hidden
-//
-//  ``CommunityShareSheet`` asks for a title, notes and a credit, warns about a
-//  route that starts at a front door, and promises what a whole hike carries.
-//  Here **none of that is being sent**. The route stays on this device, the
-//  title belongs to whoever published the trail, and the notes describe a walk
-//  that already has a description. A form with four of its six rows greyed out
-//  would be the app pretending to still be considering them — the same
-//  argument the refusal section already makes one screen over, where a refusal
-//  *replaces* the form rather than sitting above it.
-//
-//  What the two screens do share is the strip — see
-//  ``CommunitySharePhotoStrip`` — because striking a photograph off means
-//  exactly the same thing in both, and the publisher behind them applies the
-//  exclusion the same way.
-//
-//  ## What this screen has to say that the other does not
-//
-//  **Where they are going.** A contribution is the one thing this app
-//  publishes that lands on somebody else's record, so the trail is named at
-//  the top and the reason the route is staying behind is kept underneath it.
-//  Naming it is also the only defence against the one mistake this flow can
-//  make: a hiker who imported the wrong trail and photographed a different
-//  one.
-//
-//  **That the pictures are the whole of it.** The disclosure below is
-//  ``CommunityShareDisclosure``'s sibling and is held to the same standard —
-//  it is a separate type from this view for the reason that one is, and
-//  `CommunityPhotoDisclosureTests` asserts its wording against a real draft,
-//  so a field added to ``CommunityPhotoDraft`` that nobody discloses fails a
-//  test rather than shipping.
-//
-//  **That nothing has happened yet.** The success state says *sent*, which is
-//  the only thing true at the moment an upload lands. Whether a reviewer said
-//  yes is asked later and elsewhere — see ``CommunityContributionCheck``.
-//
-//  **That an upload can land without anybody being told about it.** A send is
-//  two writes — see ``CommunityQueueingFailure`` — and when the second fails
-//  the pictures are already in the public database with nobody on the way to
-//  look at them. The form is then replaced rather than reset, and opens on
-//  ``CommunityFinishSendingSection`` on a later launch as well, because the
-//  hike remembers (``Hike/pendingCommunityPhotoQueueing``). Putting the strip
-//  back would be offering the same photographs again.
+//  - **The trail is named at the top**, the one defence against photographs of
+//    another walk.
+//  - **The pictures already sent start struck off**, unlike in
+//    ``CommunityShareSheet``, where everything is included.
+//  - **It never says the photographs are visible**, and it opens on
+//    ``CommunityFinishSendingSection`` for a set that was uploaded and not
+//    queued (``Hike/pendingCommunityPhotoQueueing``), for the reasons in
+//    `CommunityShareSheet.swift`.
 //
 
 import OpenHikesData
@@ -57,43 +22,27 @@ import SwiftUI
 
 struct CommunityPhotoShareSheet: View {
     let hike: Hike
-    /// The trail the photographs go on. Handed in rather than worked out here,
-    /// because working it out is ``CommunityPublishingCheck``'s job and this
-    /// screen must not be able to reach a second opinion about it.
+    /// The trail the photographs go on, as ``CommunityPublishingCheck``
+    /// decided.
     let target: CommunityPhotoTarget
     let transport: any CommunityTransporting
-    /// Where the photo files are, so the form can ask which of this hike's
-    /// pictures this device actually holds.
+    /// Where the photo files are, and so which pictures this device can send.
     var store: HikePhotoStore = .shared
 
     @AppStorage(SettingsKey.communityAuthorName) private var authorName = ""
     @State private var phase: CommunitySendPhase
-    /// The photographs struck off the strip, by id.
-    ///
-    /// Seeded rather than empty, which is this form's one departure from the
-    /// rule ``CommunitySharePhotoStrip`` states — *everything is included to
-    /// begin with*. That rule is about a hike being sent for the first time,
-    /// where a strip that started empty would silently publish walks with no
-    /// pictures. Here the picture that is already up there is the one nobody
-    /// wants sent again: neither this app nor a reviewer can replace a
-    /// submission, so a second copy is a second copy in the same gallery,
-    /// forever, beside the first. The ones already sent therefore start struck
-    /// off and say so — see ``HikePhoto/sentToCommunityAt`` — and a hiker who
-    /// really does want one again can put it back with the same tap that takes
-    /// any other out.
+    /// The photographs struck off the strip, by id. The ones already sent start
+    /// here, because a submission cannot be replaced and a second copy would
+    /// stand beside the first. A tap puts one back.
     @State private var excludedPhotoIDs: Set<UUID>
     /// The photograph the full-screen gallery was opened at, while it is
-    /// pushed. See ``CommunitySharePhotoViewer``.
+    /// pushed.
     @State private var viewedPhotoID: UUID?
-    /// Which of this hike's photographs this device holds the files of, once
-    /// the disk has been asked. Kept and written here rather than inside
-    /// ``CommunitySharePhotoTally`` because it is the answer to a `.task`,
-    /// which is this view's to own — see
-    /// ``SwiftUI/View/findsPhotosOnThisDevice(among:store:into:)``.
+    /// Which of this hike's photographs this device has the files of, once the
+    /// disk has been asked.
     @State private var photoFiles: CommunityPhotoFiles = .unasked
 
-    /// - Parameter hike: The walk the photographs came from, and the only
-    ///   thing this screen reads a `@Model` for.
+    /// - Parameter hike: The walk the photographs came from.
     init(
         hike: Hike,
         target: CommunityPhotoTarget,
@@ -104,21 +53,17 @@ struct CommunityPhotoShareSheet: View {
         self.target = target
         self.transport = transport
         self.store = store
-        // Read here rather than in a `.task`, so the strip is drawn right the
-        // first time: a form that opened with everything ticked and corrected
-        // itself a frame later would be telling the hiker, briefly, that it
-        // was about to send the lot.
+        // Read here and not in a `.task`, so that the strip never shows for a
+        // frame that everything would be sent.
         _excludedPhotoIDs = State(initialValue: CommunityPublisher.alreadySentPhotoIDs(of: hike))
-        // Likewise the phase: a set of photographs that was uploaded and never
-        // queued opens on the one thing left to do, not on a strip that offers
-        // to send them again a frame before it corrects itself.
+        // Likewise, so that an uploaded set opens on the one thing left to do.
         _phase = State(
             initialValue: hike.pendingCommunityPhotoQueueing == nil ? .editing : .awaitingQueue(nil)
         )
     }
 
-    /// Where these photographs already are on the way to being published,
-    /// which decides whether the form warns about adding a second set.
+    /// Where these photographs are on the way to being published, which decides
+    /// whether the form warns about a second set.
     private var contribution: CommunityContributionState {
         CommunityContributionState(
             submissionID: hike.communityPhotoSubmissionID,
@@ -126,60 +71,36 @@ struct CommunityPhotoShareSheet: View {
         )
     }
 
-    /// Whether the trail these are joining is *this* hike's own listing.
-    ///
-    /// Narrower than ``CommunityPhotoTarget/isYours``, and the difference is
-    /// the retread: walking a published route a second time produces a target
-    /// the hiker owns, aimed at the **earlier** hike's listing, while this
-    /// walk has never been published at all. Both are `isYours`; only one of
-    /// them can be told *you've already published this walk*, which is what
-    /// ``publishedExplanation`` says. The retread's own footer is the
-    /// ``CommunityPublishingEligibility/Reason`` the screen behind it quotes.
+    /// Whether the trail these are joining is this hike's own listing. Narrower
+    /// than ``CommunityPhotoTarget/isYours``, which is also true of a retread
+    /// aimed at an earlier hike, while this walk was never published.
     private var isOwnListing: Bool {
         target.isYours && hike.communityListingID == target.listingID
     }
 
-    /// How many of this hike's pictures are being left out because a copy of
-    /// them is already in the public database.
-    ///
-    /// Counted over what is *currently* struck off rather than over what was
-    /// sent, so the sentence under the strip stops as soon as the hiker puts
-    /// the last one back: it explains a state of the form, and a form that
-    /// went on explaining a state it is no longer in would be describing a
-    /// decision the hiker has already reversed.
-    ///
-    /// Counted over the strip's list as `body` read it, which is
-    /// ``CommunityPublisher/ownPhotos(of:)`` in the strip's order: the count
-    /// is the same, and asking for the list again would be another sort.
+    /// How many of this hike's pictures are left out because they were already
+    /// sent. Of the ones struck off now, so that the sentence goes when the
+    /// hiker puts the last one back.
     private func alreadySentPhotoCount(of offered: [HikePhoto]) -> Int {
         offered.count { $0.hasBeenSentToCommunity && excludedPhotoIDs.contains($0.id) }
     }
 
-    /// The name this contribution is credited to, bounded the way every other
-    /// piece of free text reaching the public database is.
+    /// The name this contribution is credited to, bounded because a stranger's
+    /// screen draws it.
     private var boundedAuthorName: String {
         BoundedText.boundedOrEmpty(authorName, to: .credit)
     }
 
     var body: some View {
         // Read once for the whole pass and handed down, because it is a sort
-        // that looks like a field: the gallery, the strip, the tally, the
-        // already-sent count and the disk lookup all draw from this one array.
-        // Every helper below is inlined into this body, so each of them asking
-        // for its own copy was eight sorts a pass. See
-        // ``CommunitySharePhotoTally``.
+        // that looks like a field.
         let offered = CommunityPublisher.shareablePhotos(of: hike)
         let choices = CommunitySharePhotoChoices(
             photos: offered,
             excluding: excludedPhotoIDs,
             files: photoFiles
         )
-        // What this send would actually carry, and what it would leave behind.
-        //
-        // ``CommunitySharePhotoTally``, which ``CommunityShareSheet`` asks too:
-        // the two forms are deliberately different screens — see this file's
-        // header — but this number is about the same files on the same disk
-        // and the two must not be able to disagree about it.
+        // What this send would carry, and what it would leave behind.
         let photos = CommunitySharePhotoTally(
             offered: offered,
             excluding: excludedPhotoIDs,
@@ -233,12 +154,6 @@ struct CommunityPhotoShareSheet: View {
 
 private extension CommunityPhotoShareSheet {
     /// Which trail these are going on, and why the walk itself is not.
-    ///
-    /// The headline is the trail's name rather than the reason's, because the
-    /// hiker is here to do something and the thing they are about to do has a
-    /// subject. The reason follows as the footer — it is context now rather
-    /// than a verdict, which is the whole difference between this screen and
-    /// the refusal it replaced.
     var targetSection: some View {
         Section {
             Label {
@@ -307,14 +222,9 @@ private extension CommunityPhotoShareSheet {
         }
     }
 
-    /// Shown only when photographs from this hike have already been sent.
-    ///
-    /// A warning rather than a refusal, because a submission is write-once and
-    /// so a second send never replaces the first. It is a second set beside
-    /// it, a record of its own that the hiker can ask to have removed through
-    /// *Ask for Photo Removal* like the first — which is a perfectly good
-    /// thing to want, since it is the only way to add the pictures from
-    /// today's walk to a trail somebody contributed to in the spring.
+    /// Shown only when photographs from this hike have already been sent. A
+    /// warning and not a refusal: a second set stands beside the first, which
+    /// is how today's pictures join a trail somebody added to in the spring.
     var duplicateSection: some View {
         Section {
             CommunityFootnoteLabel(
@@ -332,15 +242,8 @@ private extension CommunityPhotoShareSheet {
         }
     }
 
-    /// What the photographs are credited to.
-    ///
-    /// The same ``SettingsKey/communityAuthorName`` a shared hike is published
-    /// under, asked for with the same ``CommunityCreditSection``: it is one
-    /// person's one credit, and two settings — or two spellings of one — would
-    /// let somebody be two people by accident. It matters more here than
-    /// there, which is what the footer says: these pictures sit among a
-    /// stranger's on a screen headed with the stranger's name, so the credit
-    /// is the only thing saying whose they are.
+    /// What the photographs are credited to: the same setting a hike is shared
+    /// under, so that nobody is two people by accident.
     var nameSection: some View {
         CommunityCreditSection(
             authorName: $authorName,
@@ -351,13 +254,6 @@ private extension CommunityPhotoShareSheet {
     }
 
     /// That a person looks at these first, and what sending them agrees to.
-    ///
-    /// The terms are linked here for the reason they are linked on the share
-    /// form: they are the rules this screen is an entry point to, and a page
-    /// nobody can reach from the screen it governs is a page nobody has agreed
-    /// to. One rule of the four is doing most of the work here — *publish only
-    /// what is yours to publish* — because the whole point of this screen is
-    /// that the walk is somebody else's and the pictures are not.
     var reviewSection: some View {
         CommunityTermsSection(
             reviewNotice: Text("Every photo is checked by a person before anyone else can see it."),
@@ -404,18 +300,8 @@ private extension CommunityPhotoShareSheet {
         CommunitySendToolbar(
             phase: phase,
             confirmIdentifier: "community-photos-confirm",
-            // The same floor ``CommunityPhotoPublisher/contribute`` refuses
-            // below, so a hike with nothing to send cannot start an upload
-            // that was always going to come back as a failure. Held while the
-            // disk has not answered, which is the one window a tap could start
-            // a send the next line of this screen is about to forbid.
-            //
-            // Asked of the *files* once the disk has answered, and of the rows
-            // before then — see ``CommunitySharePhotoTally/hasSomethingToSend``.
-            // A hike somebody saved and has not photographed yet reaches this
-            // screen perfectly legitimately — it is the ordinary state of a
-            // trail waiting to be walked — so the empty case is a sentence
-            // rather than a failure. See ``CommunityFailure/noPhotosToShare``.
+            // The floor ``CommunityPhotoPublisher`` refuses below, and no send
+            // while the disk has not answered.
             canConfirm: photos.hasSomethingToSend && photos.hasCounted,
             offersConfirmation: true,
             beforeCancel: nil,
@@ -469,14 +355,8 @@ private extension CommunityPhotoShareSheet {
         return String(localized: "Shared by \(author).")
     }
 
-    /// Why the walk itself is staying put, for the one target that has no
-    /// ``CommunityPublishingEligibility/Reason`` behind it.
-    ///
-    /// A hike the hiker published is *eligible* — it passed this gate once,
-    /// which is how it came to be live — so there is no refusal to quote and
-    /// the footer would otherwise be empty on the screen that most needs it.
-    /// What it has to say is not a rule but a consequence: the listing is
-    /// already there and cannot be amended, so this is an addition to it.
+    /// Why the walk itself stays, for a hike of the hiker's own listing. It is
+    /// eligible, so no ``CommunityPublishingEligibility/Reason`` says it.
     static var publishedExplanation: String {
         String(
             localized: """
@@ -487,11 +367,6 @@ private extension CommunityPhotoShareSheet {
     }
 
     /// What to say about the pictures a previous send already carried.
-    ///
-    /// Number-neutral after the count, like every other sentence here, and it
-    /// names the undo: the tap that put them out is the tap that puts them
-    /// back, and a hiker who genuinely wants a second copy is allowed one. The
-    /// catalog's singular variation says "One photo has already been sent".
     static func alreadySent(count: Int) -> String {
         String(
             localized: """
@@ -501,13 +376,8 @@ private extension CommunityPhotoShareSheet {
         )
     }
 
-    /// Why the route is staying behind, read off the hike the same way the
-    /// button that opened this screen read it.
-    ///
-    /// Re-derived rather than carried on ``CommunityPhotoTarget``, because it
-    /// is a sentence about the hike rather than about the target — and a
-    /// target that carried its own copy would be a second place for the two to
-    /// disagree.
+    /// Why the route is staying behind, worked out from the hike as the button
+    /// that opened this screen did.
     static func reason(for hike: Hike) -> CommunityPublishingEligibility.Reason? {
         CommunityPublishingEligibility.of(
             importedFromListingID: hike.importedFromListingID,
@@ -521,19 +391,9 @@ private extension CommunityPhotoShareSheet {
 
 // MARK: - What the footer promises
 
-/// The sentence under *What gets added*, worked out apart from the view that
-/// draws it.
-///
-/// ``CommunityShareDisclosure``'s sibling, its own type for the same reason:
-/// the promise and the payload are written in different files, and a wording
-/// that cannot be tested is a wording that drifts the next time a field is
-/// added to ``CommunityPhotoDraft``.
-///
-/// The sentence it has to keep is the short one at the end. A contribution
-/// carries the pictures, where each was taken and when — and **not** the
-/// route, the walk's name, its length, its date or the notes, every one of
-/// which the hike share does carry. That asymmetry is the feature, so it is
-/// the thing the footer says out loud.
+/// The sentence under *What gets added*, apart from its view so that
+/// `CommunityPhotoDisclosureTests` can hold it to the draft. A field added to
+/// ``CommunityPhotoDraft`` has to be said here.
 nonisolated enum CommunityPhotoDisclosure {
     static func text(photoCount: Int, trailTitle: String) -> String {
         guard photoCount > 0 else {
@@ -544,9 +404,6 @@ nonisolated enum CommunityPhotoDisclosure {
                 """
             )
         }
-        // Number-neutral after the count, like every other sentence in this
-        // feature that quotes one: the catalog's singular variation says "One
-        // photo goes on", and names the trail by position (`%2$@`).
         let photos = String(
             localized: """
             \(photoCount) photos go on \(trailTitle), each with the spot on the \

@@ -3,25 +3,12 @@
 //  OpenHikes
 //
 //  What a sheet shows after it has handed a message to the mail app, or found
-//  that nothing would take it.
+//  that nothing would take it, and the toolbar of such a sheet. For
+//  ``CommunityReportSheet`` and ``CommunityWithdrawalSheet``.
 //
-//  Both sheets that mail the reviewer — ``CommunityReportSheet`` and
-//  ``CommunityWithdrawalSheet`` — end the same way, and they ended it twice.
-//  Same envelope, same wording, same *"Nothing on this device offered to write
-//  the message"*, same monospaced copy of the text with the same footer under
-//  it, same way back to the form. What genuinely differed between the two
-//  copies was one noun and five accessibility identifiers.
-//
-//  The noun is a parameter, and so is the one sentence that names it, whole:
-//  English lowercases the noun mid-sentence and German, which capitalizes
-//  every noun, must not. The identifiers are passed in one by one rather
-//  than built from a prefix, deliberately: `community-withdrawal-fallback-text`
-//  is what two UI test files look for, and a `"\(prefix)-fallback-text"` here
-//  would mean the string they search for exists nowhere in the app.
-//
-//  ``CommunityMailRequestToolbar``, which is Cancel-or-Done on one side and
-//  Send on the other, is here too. The trip from form to handoff, and the
-//  handoff itself, are ``CommunityMailPhase``'s.
+//  The sentence that names the message is passed whole, because English writes
+//  the noun in lower case there and German must not. The identifiers are passed
+//  one by one, so that a search for the string a UI test uses finds it.
 //
 
 import OpenHikesShared
@@ -31,10 +18,8 @@ import UIKit
 #endif
 
 /// What became of the handoff. Both answers leave the hiker holding the
-/// message, which is why they share everything below the first section.
+/// message.
 struct CommunityMailOutcomeSections: View {
-    /// Spelled out per screen so every one of them is greppable from the
-    /// automation that looks for it.
     struct Identifiers {
         let handedOff: String
         let noMailApp: String
@@ -44,9 +29,9 @@ struct CommunityMailOutcomeSections: View {
     }
 
     /// Either outcome. A sheet still ``CommunityMailPhase/editing`` shows its
-    /// form instead of these sections.
+    /// form instead.
     let phase: CommunityMailPhase
-    /// What this sheet calls the thing it is sending, capitalised: "Report",
+    /// What this sheet calls the thing it is sending, capitalized: "Report",
     /// "Request". Used on two buttons.
     let noun: String
     /// The line under a handoff, which names the thing sent in a sentence.
@@ -84,21 +69,14 @@ struct CommunityMailOutcomeSections: View {
             headline: Text("No mail app answered"),
             detail: Text("Nothing on this device offered to write the message."),
             identifier: identifiers.noMailApp,
-            // The one ending in this family that is not good news: nothing on
-            // the device would write the message, so the report has not gone
-            // anywhere.
+            // Nothing would write the message, so it has not gone anywhere.
             moment: .outcomeFailed
         )
     }
 
-    /// The message itself, kept reachable after *either* outcome.
-    ///
-    /// Shown after a successful handoff too, and that is the point rather than
-    /// clutter: no message may have been composed at all, and a hiker who
-    /// finds their mail app asking them to set up an account has otherwise
-    /// lost everything they typed. On the withdrawal sheet it also carries the
-    /// two record names, which is the one thing there a hiker cannot
-    /// reconstruct from memory.
+    /// The message itself, kept within reach after *either* outcome, because a
+    /// mail app that opened may not have composed anything
+    /// (``CommunityReportSheet``).
     private var messageSection: some View {
         Section {
             Text(plainText)
@@ -123,9 +101,7 @@ struct CommunityMailOutcomeSections: View {
         }
     }
 
-    /// The way back to the form, so a second attempt does not mean typing it
-    /// again. What the hiker wrote is `@State` on the sheet and survives the
-    /// round trip, so this really is the message they already have.
+    /// The way back to the form, with what the hiker typed still in it.
     private var editAgainSection: some View {
         Section {
             Button("Back to the \(noun)", action: editAgain)
@@ -134,23 +110,14 @@ struct CommunityMailOutcomeSections: View {
     }
 }
 
-/// Cancel-or-Done on one side, Send on the other, for a sheet that mails the
+/// Cancel or Done on one side, Send on the other, for a sheet that mails the
 /// reviewer.
 ///
-/// ``DismissButton`` rather than `Button("Done") { dismiss() }`, because a
-/// `.toolbar` closure is inlined into the body that declares it — so an
-/// `@Environment(\.dismiss)` on the sheet would belong to its whole form and
-/// rebuild it on every scene-phase transition. **The mail handoff *is* a
-/// scene-phase transition**, which makes these two screens the shape that rule
-/// was measured on. See ``DismissButton``.
-///
-/// Send disappears once the handoff has happened rather than being disabled:
-/// there is nothing left to send from here, and what replaces the form is the
-/// message itself with a way back to it.
+/// ``DismissButton``, because an `@Environment(\.dismiss)` on the sheet would
+/// rebuild its whole form on every scene-phase change, and the mail handoff is
+/// one.
 struct CommunityMailRequestToolbar: ToolbarContent {
     let phase: CommunityMailPhase
-    /// Spelled out per screen rather than built from a prefix, for the reason
-    /// ``CommunityMailOutcomeSections/Identifiers`` gives.
     let sendIdentifier: String
     let send: () -> Void
 

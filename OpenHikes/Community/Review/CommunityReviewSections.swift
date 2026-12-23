@@ -2,23 +2,14 @@
 //  CommunityReviewSections.swift
 //  OpenHikes
 //
-//  The parts of a hike's review that read what the rest of the form does
-//  not, each a view of its own.
+//  The parts of a hike's review that read what the rest of the form does not,
+//  each a view of its own, because only a `View` is a boundary (*Render
+//  isolation, in practice* in `AGENTS.md`).
 //
-//  The form's body used to read the title, for the line under the field and
-//  for whether *Publish* may be pressed, and it held the field's focus — and
-//  in the same pass it ordered the submission's places along its route, which
-//  projects every place onto every leg of the line (#1367). So every
-//  keystroke and every time the keyboard came or went did that again on the
-//  main thread: forty places on a day's recording measured at over a hundred
-//  and fifty milliseconds a pass in a Debug build.
-//
-//  Only a `View` is a boundary — see *Render isolation, in practice* in
-//  `AGENTS.md` — so each of these reads its own: the submission section the
-//  title, its field the field's focus, the decision section the title again for what
-//  Publish may do, and the place section the rows
-//  ``CommunityHikeReviewSession`` keeps. What the form reads itself changes
-//  when a download lands and when a decision is made.
+//  In one body, every keystroke in the title and every move of the keyboard put
+//  the places in order again, which projects each place onto every leg of the
+//  route: forty places on a day's recording took over 150 ms a pass in a Debug
+//  build.
 //
 
 import Foundation
@@ -26,11 +17,8 @@ import OpenHikesData
 import OpenHikesShared
 import SwiftUI
 
-/// The title and credit, which are what a listing is found and read by.
-///
-/// The title is a field rather than a label, and it is the only editable
-/// thing on the review that is not a photograph — see
-/// ``CommunityReviewView``'s header.
+/// The title and credit, which are what a listing is found and read by. The
+/// title is a field, for the reviewer to correct.
 struct CommunityReviewSubmissionSection: View {
     let pending: CommunityPendingSubmission
     let review: CommunityHikeReviewSession
@@ -41,9 +29,7 @@ struct CommunityReviewSubmissionSection: View {
                 CommunityReviewTitleField(review: review)
             }
             LabeledContent("Credit") {
-                // An empty credit is ordinary rather than wrong — the field is
-                // optional on the share form — so it says so rather than
-                // leaving a blank the reviewer has to interpret.
+                // An empty credit is ordinary, so it says so.
                 Text(pending.authorName.isEmpty ? String(localized: "None given") : pending.authorName)
                     .foregroundStyle(pending.authorName.isEmpty ? .secondary : .primary)
             }
@@ -51,9 +37,8 @@ struct CommunityReviewSubmissionSection: View {
                 Text(pending.hikeDate.formatted(date: .abbreviated, time: .omitted))
             }
             LabeledContent("Distance") {
-                // The same measurement, width and usage ``CommunityHikeRow``
-                // formats with, so the figure a reviewer approves reads
-                // identically to the one the row will show.
+                // Formatted as ``CommunityHikeRow`` does, so that the reviewer
+                // approves the figure the row will show.
                 Text(
                     Measurement(value: pending.distanceMeters, unit: UnitLength.meters)
                         .formatted(.measurement(width: .abbreviated, usage: .road))
@@ -65,11 +50,8 @@ struct CommunityReviewSubmissionSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Sent \(pending.noticedAt.formatted(date: .abbreviated, time: .shortened))")
                 if review.publishedTitle != pending.title {
-                    // What the hiker called it, kept in front of the reviewer
-                    // rather than replaced by the edit. It is the thing being
-                    // corrected, so it is the thing an edit has to be judged
-                    // against — and a reviewer who has second thoughts should
-                    // not have to leave the screen to recover it.
+                    // What the hiker called it stays in front of the reviewer,
+                    // because an edit is judged against it.
                     Text("Sent as “\(pending.title)”")
                         .accessibilityIdentifier("review-original-title")
                 }
@@ -78,23 +60,18 @@ struct CommunityReviewSubmissionSection: View {
     }
 }
 
-/// The title, as a field the reviewer can correct.
-///
-/// A view of its own because it holds the field's focus, and a view's focus
-/// re-runs that view whenever the keyboard comes or goes: here that is the
-/// field, rather than the section around it or the form.
+/// The title, as a field the reviewer can correct. A view of its own, because
+/// it holds the field's focus, which runs its view again whenever the keyboard
+/// comes or goes.
 private struct CommunityReviewTitleField: View {
     let review: CommunityHikeReviewSession
 
-    /// Whether the title field has the keyboard.
-    ///
-    /// Written by the *Done* button above the keyboard and by nothing else —
-    /// see below for why that button is here rather than being a
-    /// convenience.
+    /// Whether the title field has the keyboard. Written by the *Done* button
+    /// alone.
     @FocusState private var isEditingTitle: Bool
 
-    /// Written out because ``isEditingTitle`` is private, which would make
-    /// the memberwise initializer private too.
+    /// Written out because ``isEditingTitle`` is private, which would make the
+    /// memberwise initializer private too.
     init(review: CommunityHikeReviewSession) {
         self.review = review
     }
@@ -105,27 +82,15 @@ private struct CommunityReviewTitleField: View {
             .disabled(review.decisions.isDeciding)
             .focused($isEditingTitle)
             .submitLabel(.done)
-            // The hike's own title field used to carry the same
-            // *Done* and does not any more — a keyboard accessory that
-            // arrives and leaves with its field stops the app ever
-            // reporting itself idle, at 60 seconds a gesture, which is
-            // what issue #539 was. This one is safe for the reason
-            // that one was not, and it was measured rather than
-            // assumed: the field and the accessory are both always in
-            // this hierarchy, and
-            // `testAReviewerCanCorrectTheTitleBeforePublishing` runs
-            // clean at 20.5s on the simulator that took 677.9s over
-            // the rename.
+            // Without this button a reviewer who has corrected a name cannot
+            // reach the decision: the keyboard covers what is left of a sheet
+            // at half height, and a `Form` builds its rows lazily, so *Publish*
+            // and *Decline* are not there to scroll to.
             //
-            // It stays because here it is the difference between
-            // reaching the decision and not. This screen is a `Form` in a sheet that rests
-            // at half height: the keyboard covers what is left of it,
-            // *Publish* and *Decline* are at the foot, and a `Form`
-            // builds its rows lazily — so a reviewer who has just
-            // corrected a name can be left with neither the room to
-            // scroll to the decision nor a row down there to scroll
-            // to. `CommunityReviewUITests` failed on both halves of
-            // that before this button existed.
+            // A keyboard accessory that comes and goes with its field stops the
+            // app from ever reporting itself idle, which costs a UI test 60
+            // seconds a gesture. Here the field and the accessory are both
+            // always in the hierarchy.
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -137,17 +102,11 @@ private struct CommunityReviewTitleField: View {
     }
 }
 
-/// Every place's name and note, which is text the author wrote and is shown
-/// to everybody who opens the hike once it is published — so it is read here,
-/// like the description, or it is the one published field nobody checked.
+/// Every place's name and note. The author wrote them and everybody who opens
+/// the hike will read them, so they are reviewed like the description.
 ///
-/// In the order the places are met along the route, which is what the
-/// published hike will list them in. Finding that order projects every place
-/// onto every leg of the line, so it is measured once for the review, through
-/// ``CommunityHikeReviewSession/orderedPlaces(_:along:)``, and off the main
-/// actor past ``HikePlaceRows``'s budget: a long submission lists its places
-/// as they were marked for a moment, and then in order, with this section
-/// alone drawn again when the answer lands.
+/// In the order they are met along the route, which is measured once for the
+/// review (``CommunityHikeReviewSession/orderedPlaces(_:along:)``).
 struct CommunityReviewPlaceSection: View {
     let places: [TrailPlace]
     let route: [RouteCoordinate]
@@ -163,12 +122,9 @@ struct CommunityReviewPlaceSection: View {
     }
 }
 
-/// *Publish* and *Decline* for a hike, and what the footer says about them.
-///
-/// Its own view because whether *Publish* may be pressed turns on the title,
-/// which changes with every keystroke. The decision itself stays on
-/// ``CommunityReviewView``, which holds the transport, the queue and the way
-/// back; this only reads whether it may be asked for.
+/// *Publish* and *Decline* for a hike, and what the footer says about them. A
+/// view of its own, because whether *Publish* may be pressed changes with the
+/// title's every keystroke.
 struct CommunityHikeDecisionSection: View {
     let pending: CommunityPendingSubmission
     let review: CommunityHikeReviewSession
@@ -188,10 +144,8 @@ struct CommunityHikeDecisionSection: View {
 
     @ViewBuilder private var footer: some View {
         if pending.authorID.isEmpty {
-            // Reachable only from a submission CloudKit did not stamp with
-            // a creator, which should be impossible — the type grants
-            // create to `_icloud` and nothing else. Saying so beats a
-            // disabled button with no explanation.
+            // Should be impossible, because only a signed-in account can create
+            // a submission.
             Text(
                 """
                 This submission has no creator recorded, so a published \
@@ -200,14 +154,11 @@ struct CommunityHikeDecisionSection: View {
                 """
             )
         } else if !review.decisions.hasLoaded {
-            // The same rule the button is disabled by, said out loud —
-            // see ``CommunityHikeReviewSession/canPublish(_:)``. Declining
-            // stays available, because a submission that will not load is a
-            // perfectly good reason to.
+            // What the button is disabled by
+            // (``CommunityHikeReviewSession/canPublish(_:)``). Declining stays
+            // available.
             Text("Publishing waits for the description and photographs to load.")
         } else if review.publishedTitle.isEmpty {
-            // A reviewer mid-edit rather than a submission with a problem,
-            // which is why it says what to do rather than what is wrong.
             Text("A hike needs a title. Put one back to publish this.")
         } else {
             Text("Publishing makes this visible to everybody, immediately.")

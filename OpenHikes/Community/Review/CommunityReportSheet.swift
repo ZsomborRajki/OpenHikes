@@ -2,39 +2,19 @@
 //  CommunityReportSheet.swift
 //  OpenHikes
 //
-//  The screen a hiker reports somebody else's published hike from.
+//  The screen a hiker reports somebody else's published hike from: a form, so
+//  that the report names what it is about and says what is wrong. Why it is
+//  mail is in ``CommunityReport``.
 //
-//  A form rather than an alert, for the same reason ``CommunityShareSheet`` is
-//  one: a report that arrives saying only "reported" is a report a reviewer
-//  cannot act on inside a day, and the two fields that make it actionable —
-//  what is wrong, and anything the hiker wants to add — need somewhere to be
-//  typed. It also has to *name what is being reported*, which an alert over a
-//  list could not: the hiker sees the title and the author they are
-//  complaining about before they send anything.
+//  **What `openURL`'s completion reports is narrower than it looks.**
+//  `accepted` says that something opened the `mailto:`. It does not say that a
+//  draft was composed, or that the device has a mail account at all: Mail takes
+//  the URL without one and offers account setup. A hiker may discard the draft
+//  too.
 //
-//  ## What this does not claim
-//
-//  It hands the report to the device's mail app and stops. See
-//  ``CommunityReport`` for why this is mail at all rather than a record type;
-//  the short version is that browsing works signed out and a public-database
-//  write does not.
-//
-//  What `openURL`'s completion reports is **narrower than it looks**, and the
-//  wording here is held to the narrow reading. `accepted` says the system
-//  found something willing to open the `mailto:` — it does not say a draft was
-//  composed, and it does not say the device has a mail account at all. Mail is
-//  installed on every iPhone and registered for the scheme, so a phone with no
-//  account configured takes the URL, opens, and offers account setup: accepted
-//  is `true` and no message exists. A hiker who discards the composer lands in
-//  the same place from the other direction.
-//
-//  So the handed-off screen says the report was *opened in* the mail app
-//  rather than that one is waiting in it, and — the part that matters — it
-//  never becomes a dead end. The message stays copyable and the form stays
-//  reachable from **both** outcomes, because the two cases this app cannot
-//  tell apart are exactly the ones where a hiker needs the text back. A
-//  screen that offered only *Done* would have taken the complaint away from
-//  the person who typed it.
+//  So the screen says that the report was *opened in* the mail app, and both
+//  outcomes keep the message copyable and the form within reach, because the
+//  app cannot tell them apart.
 //
 
 import Foundation
@@ -42,8 +22,8 @@ import SwiftUI
 
 struct CommunityReportSheet: View {
     let listing: CommunityListing
-    /// The contributed set, when what is being reported is one photograph on
-    /// the hike rather than the hike itself. `nil` is the ordinary report.
+    /// The contributed set, when one photograph on the hike is being reported.
+    /// `nil` is the ordinary report.
     var contribution: CommunityPhotoAttribution?
 
     @Environment(\.openURL) private var openURL
@@ -91,20 +71,14 @@ struct CommunityReportSheet: View {
 // MARK: - Filling it in
 
 private extension CommunityReportSheet {
-    /// What is being reported, said before anything is sent.
-    ///
-    /// The first section rather than assumed context: this sheet can be opened
-    /// from a preview whose contents are still loading, and a hiker who
-    /// reached it from the wrong row should find that out here.
+    /// What is being reported, so that a hiker who came from the wrong row
+    /// finds out before anything is sent.
     var reportedSection: some View {
         Section {
             if let contribution {
-                // The photograph first, because it is what is being reported.
-                // The hike is named underneath as the place it was found, and
-                // the footer says plainly that it is not part of the request —
-                // a hiker reporting a stranger's picture must not be left
-                // wondering whether they have just asked for the trail to come
-                // down as well.
+                // The photograph first, because it is what is reported. The
+                // hike is where it was found, and the footer says that it is
+                // not part of the request.
                 LabeledContent(
                     "Photo added by",
                     value: contribution.credit ?? String(localized: "Someone")
@@ -127,12 +101,7 @@ private extension CommunityReportSheet {
 
     var reasonSection: some View {
         Section {
-            // Inline rather than a menu: five short choices are quicker to
-            // read down than to open, and a menu would hide the one the
-            // hiker is looking for behind a tap.
-            // ``pickerOrder`` rather than `allCases`: the cases are declared
-            // alphabetically to satisfy the linter, and that is not the order
-            // to read five choices in.
+            // Inline: five short choices are quicker to read down than to open.
             Picker("Reason", selection: $reason) {
                 ForEach(CommunityReportReason.pickerOrder) { option in
                     Text(option.title).tag(option)
@@ -158,8 +127,6 @@ private extension CommunityReportSheet {
         }
     }
 
-    /// The promise, made on the screen that asks for the report rather than
-    /// only in the privacy policy.
     var commitmentSection: some View {
         Section {
             CommunityFootnoteLabel(
@@ -168,9 +135,7 @@ private extension CommunityReportSheet {
                 tint: AnyShapeStyle(.tint)
             )
         } footer: {
-            // Said because the hiker is about to watch their mail app open,
-            // which is surprising if nobody warned them, and because a report
-            // needing no account is the part that is worth knowing.
+            // The mail app opening is surprising if nobody warned them.
             Text("""
             Your report opens in your mail app so you can send it. \
             You don’t need an account to report a hike.
@@ -182,8 +147,6 @@ private extension CommunityReportSheet {
 // MARK: - After the handoff
 
 private extension CommunityReportSheet {
-    /// Shared with ``CommunityWithdrawalSheet`` — see
-    /// ``CommunityMailOutcomeSections``.
     var outcomeSections: some View {
         CommunityMailOutcomeSections(
             phase: phase,

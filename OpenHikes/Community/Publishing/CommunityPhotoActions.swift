@@ -2,58 +2,20 @@
 //  CommunityPhotoActions.swift
 //  OpenHikes
 //
-//  Report, Block and Take Down, about one photograph rather than about a hike.
+//  Report, Block and Take Down, about one photograph and not about a hike.
 //
-//  ## Why these have to exist at all
+//  A contributed photograph is not the hike author's, so all three name the
+//  contribution's records and its contributor. The hike's own menu is
+//  untouched.
 //
-//  Guideline 1.2's two halves are already built for a shared hike: reporting
-//  (#248) and blocking (#249), both in ``CommunityHikeView``'s toolbar menu,
-//  both keyed on the hike's author. A contributed photograph breaks the
-//  assumption every one of those rests on — that a hike's content has one
-//  author. It does not any more: the trail is one person's and the picture on
-//  it is somebody else's, so blocking the hike's author hides nothing about
-//  the photograph, and reporting the hike points a reviewer at the wrong two
-//  records.
+//  A view of its own, so that what the menu needs is not on every page
+//  ``CommunityPhotoViewer`` draws.
 //
-//  So the affordances follow the content. A photograph somebody contributed
-//  gets its own Report, its own Block and — for a reviewer — its own Take
-//  Down, and all three name the contribution's records rather than the hike's.
-//  The hike's own menu is untouched and still means what it meant.
-//
-//  ## Why it is a view rather than three closures
-//
-//  Because the three actions need four things between them that the gallery
-//  has no other use for — the block list, the transport, whether this account
-//  reviews, and the listing the photograph sits on — and threading four
-//  dependencies through ``CommunityPhotoViewer`` for a menu that is absent on
-//  most photographs would put them on every page the viewer draws. A view
-//  takes them where they are used.
-//
-//  It is also where `@Environment(\.dismiss)` belongs if it is ever needed:
-//  that property invalidates the view declaring it whether or not its body
-//  reads it, which is the reason ``ShowPhotoSpotButton`` is its own type on a
-//  screen that re-decodes a photograph on every pass.
-//
-//  ## What a block does here, and what it deliberately does not
-//
-//  It hides that contributor's photographs, everywhere, for this hiker —
-//  ``CommunityBlockList`` is keyed on the creator CloudKit stamps, and
-//  ``CommunityTransporting/contributedPhotos(for:excluding:downloadingInto:)``
-//  takes the set. What it does not do is pop the screen the way blocking a
-//  hike's author does. Blocking there leaves the hiker looking at the whole of
-//  what they just hid; here the hike is somebody else's and stays perfectly
-//  visible, so the honest behaviour is to go back one screen to the trail and
-//  let the reopened gallery come back without those pictures.
-//
-//  **Going back is not a refetch, and that is why both actions here are read
-//  on the far side too.** The trail's detail was downloaded when it opened and
-//  is not asked for again, so a block or a takedown decided in this gallery
-//  would otherwise leave the pictures drawn in the strip behind it and the
-//  gallery one tap from reopening on them. ``CommunityHikeView`` filters what
-//  it draws against the block list and
-//  ``CommunityReviewQueue/takenDownContributions`` for exactly this reason —
-//  the exclusion the *request* takes cannot help a screen that is not going to
-//  make one.
+//  **A block or a takedown goes back to the trail, and going back fetches
+//  nothing.** The trail's detail was downloaded when it opened, so
+//  ``CommunityHikeView`` filters what it draws against the block list and
+//  ``CommunityReviewQueue/takenDownContributions``, or the pictures would still
+//  be in its strip.
 //
 
 import OpenHikesShared
@@ -67,17 +29,12 @@ struct CommunityPhotoActions: View {
     let listing: CommunityListing
     /// The hiker's own block list.
     let blockList: CommunityBlockList
-    /// Needed only by the takedown, which only a reviewer can perform.
+    /// Needed only by the takedown.
     let transport: any CommunityTransporting
-    /// The reviewer's own state: whether this account may take a contribution
-    /// down, and where a takedown is recorded once the server has accepted
-    /// one.
-    ///
-    /// A fact about the account rather than about this photograph — see
-    /// ``CommunityReviewQueue/isReviewer``, and note that forging it buys
-    /// nothing, since the server refuses the write.
+    /// Whether this account may take a contribution down, and where a takedown
+    /// is recorded. The server decides, so forging it buys nothing.
     var review: CommunityReviewQueue?
-    /// Leaves the gallery, because what it is showing has just been hidden or
+    /// Leaves the gallery, because what it shows has just been hidden or
     /// removed.
     let onLeave: () -> Void
 
@@ -86,12 +43,9 @@ struct CommunityPhotoActions: View {
     @State private var isConfirmingTakeDown = false
     @State private var isTakingDown = false
     @State private var takeDownFailure: CommunityFailure?
-    /// What was left over when a take-down unlisted the photographs and then
-    /// could not delete the submission behind them.
-    ///
-    /// Its own state beside ``takeDownFailure`` because it is the opposite
-    /// claim: that one says nothing was removed, this one says the photographs
-    /// are already gone for everybody.
+    /// What was left over when a take-down unlisted the photographs and could
+    /// not delete the submission behind them. Apart from ``takeDownFailure``,
+    /// which says that nothing was removed.
     @State private var unlistedCleanupFailure: CommunityFailure?
 
     var body: some View {
@@ -131,10 +85,8 @@ struct CommunityPhotoActions: View {
         .sheet(isPresented: $isReporting) {
             CommunityReportSheet(listing: listing, contribution: contribution)
         }
-        // Presented from here rather than from inside the menu's closure: a
-        // `.confirmationDialog` attached within a `Menu` goes with the menu
-        // when it dismisses, which is the moment the item is tapped. The same
-        // lesson ``CommunityHikeView`` records.
+        // Out here, because a `.confirmationDialog` attached inside a `Menu`
+        // goes with the menu, which is as soon as its item is tapped.
         .confirmationDialog(
             blockPrompt,
             isPresented: $isConfirmingBlock,
@@ -165,9 +117,9 @@ struct CommunityPhotoActions: View {
         }
         .communityFailureAlert("Couldn’t take them down", failure: $takeDownFailure)
         .unlistedCleanupAlert(failure: $unlistedCleanupFailure) { failure in
-            // This menu is the only way back to the submission: the trail
-            // stops drawing these photographs once they are unlisted, so a
-            // reopened gallery has no page for them.
+            // This menu is the only way back to the submission: once the
+            // photographs are unlisted, a reopened gallery has no page for
+            // them.
             Text("""
             The photos are off the hike for everybody, but the copy stored with their \
             submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
@@ -182,13 +134,8 @@ struct CommunityPhotoActions: View {
 
 private extension CommunityPhotoActions {
     /// "Block Anna", or "Block This Hiker" when they contributed without a
-    /// name.
-    ///
-    /// The name is a credit rather than an identity — the block is keyed on
-    /// ``CommunityPhotoAttribution/authorID`` — but it is what the hiker
-    /// recognises, and the fallback avoids an item reading "Block This Hiker"
-    /// about nobody. The rule ``CommunityHikeView`` already applies to a hike's
-    /// author.
+    /// name. The name is only a credit: the block is keyed on
+    /// ``CommunityPhotoAttribution/authorID``.
     var blockTitle: String {
         contribution.credit.map { String(localized: "Block \($0)") }
             ?? String(localized: "Block This Hiker")
@@ -203,39 +150,24 @@ private extension CommunityPhotoActions {
 // MARK: - Doing it
 
 private extension CommunityPhotoActions {
-    /// Hides this contributor, then leaves the gallery.
-    ///
-    /// The gallery is the one screen still showing what was just hidden, and
-    /// everything behind it filters on read — the lists, and now the trail's
-    /// own strip and pins. So going back is what makes the block visible
-    /// rather than a refresh, which is just as well: nothing refetches.
+    /// Hides this contributor, then leaves the gallery, the one screen still
+    /// showing them.
     func block() {
         blockList.block(contribution.authorID, name: contribution.credit)
         onLeave()
     }
 
-    /// Deletes the contribution and its submission, then leaves — unless the
-    /// second delete could not finish.
+    /// Deletes the contribution and its submission, then leaves, unless the
+    /// second delete failed.
     ///
-    /// A reviewer's action and gated by the server rather than by
-    /// ``isReviewer``: a build that forced the item on gets a permission
-    /// failure, which is reported here on the screen that asked — the rule
-    /// ``CommunityReviewView`` states about a reviewer's actions, as against
-    /// the queue's deliberate silence.
-    ///
-    /// Three ends, because the two deletes are not one claim. A throw means
-    /// nothing was removed, so the screen stays and says so.
-    /// ``CommunityTakedownOutcome/complete`` leaves.
-    /// ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` is the one
-    /// in between: the photographs are already off the hike for everybody,
-    /// which is recorded on the way through the queue, but the submission
-    /// behind them is still there. The screen stays for that one too,
-    /// deliberately, because its menu is the only way to ask again — the
-    /// transport tolerates the published record being gone, so a second try
-    /// goes straight to the part that failed.
+    /// The server refuses it to anybody but a reviewer. A throw means that
+    /// nothing was removed, so the screen stays and says so. After
+    /// ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` the photographs
+    /// are off the hike for everybody and the submission is still there. The
+    /// screen stays for that too, because its menu is the only way to ask
+    /// again, and a second try goes straight to the part that failed.
     func takeDown() {
-        // The item that leads here is drawn only for a reviewer, who always has
-        // a queue; without one there is nothing to record against.
+        // The item is drawn only for a reviewer, who always has a queue.
         guard let review else { return }
         isTakingDown = true
         Task {
@@ -251,15 +183,8 @@ private extension CommunityPhotoActions {
             isTakingDown = false
             switch outcome {
             case .complete:
-                // Said here rather than left to the screen that follows: the
-                // success of a take-down *is* this screen going away, and a
-                // screen on its way out is no place to hang a confirmation.
+                // Here, because success is this screen going away.
                 HapticMoment.outcomeSucceeded.play()
-                // The queue has already recorded the takedown, which is what
-                // the screen this goes back to needs: it is the one still
-                // drawing these photographs, because the trail's detail was
-                // downloaded when it opened and nothing fetches it again. See
-                // ``CommunityReviewQueue/takeDown(_:through:)``.
                 onLeave()
             case .unlisted(let cleanupFailure):
                 unlistedCleanupFailure = cleanupFailure
