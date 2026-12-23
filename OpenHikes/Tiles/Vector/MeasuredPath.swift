@@ -2,9 +2,8 @@
 //  MeasuredPath.swift
 //  OpenHikes
 //
-//  A line measured for the names set along it: the distance to each of its
-//  points, the point at a distance, and the line that runs beside it at an
-//  offset, which a name written beside its line is set along.
+//  A line measured for the names set along it, and the line that runs beside
+//  it.
 //
 
 import Algorithms
@@ -25,10 +24,9 @@ nonisolated struct MeasuredPath {
         }
     }
 
-    /// The point `distance` along the line, held to its ends. Looked up by
-    /// bisection, which the distances allow because they never fall: a name
-    /// asks for a few points for each of its letters, along lines of
-    /// hundreds of points where a tile is drawn from a wider archive tile.
+    /// The point `distance` along the line, held to its ends. Found by
+    /// bisection: a name asks for a few points for each of its letters, along
+    /// lines of hundreds of points.
     func point(at distance: CGFloat) -> CGPoint {
         guard let first = points.first else { return .zero }
         guard distance > 0 else { return first }
@@ -41,9 +39,8 @@ nonisolated struct MeasuredPath {
         return CGPoint(x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction)
     }
 
-    /// The line as far as `distance` along it: its points up to there, and
-    /// the point there. The whole line where it is no longer than that, and
-    /// nothing for no distance at all.
+    /// The line as far as `distance` along it: its points up to there, and the
+    /// point there.
     func prefix(_ distance: CGFloat) -> [CGPoint] {
         guard distance > 0 else { return [] }
         guard distance < length else { return points }
@@ -51,13 +48,12 @@ nonisolated struct MeasuredPath {
         return Array(points[..<index]) + [point(at: distance)]
     }
 
-    /// The line `distance` to the side of `points`: to the right of the way
-    /// they run on a picture whose y runs down, which is below a name that
-    /// reads along them. Each corner is moved out along the two sides'
-    /// shared slant, no further than ``sharpestMiter`` times the distance,
-    /// and a stretch the move turns back on itself, inside a tight bend, is
-    /// left out, so letters set along the result keep their spacing where
-    /// letters shifted off the middle line would crowd or spread.
+    /// The line `distance` to the right of the way `points` run on a picture
+    /// whose y runs down, which is below a name that reads along them. Each
+    /// corner is moved out along the two sides' shared slant, and a stretch the
+    /// move turns back on itself is left out, so letters set along the result
+    /// keep their spacing, where letters shifted off the middle line would
+    /// crowd or spread.
     static func offset(_ points: [CGPoint], by distance: CGFloat) -> [CGPoint] {
         let line = points.reduce(into: [CGPoint]()) { kept, point in
             if kept.last != point { kept.append(point) }

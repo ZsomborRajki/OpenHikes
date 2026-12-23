@@ -2,41 +2,18 @@
 //  VectorTilePointStyle.swift
 //  OpenHikes
 //
-//  How each kind of point in the archive's `pois` layer is drawn: its icon
-//  and color, the zoom it appears from, and the name written under it. The
-//  figures are OpenStreetMap Carto's, the style tile.openstreetmap.org draws,
-//  read out of its rules by `Scripts/carto-points.sh` into
-//  `VectorTilePoints.json`, with the icons they name in `CartoIcons.xcassets`.
-//  Carto's style and icons are CC0. Re-run the script to move to another
-//  Carto release. OpenHikes shows a few of those icons earlier on a walk
-//  (``trailIcons``), without changing the table.
+//  How each kind of point in the archive's `pois` layer is drawn: its icon and
+//  color, the zoom it appears from, and its name. The figures are OpenStreetMap
+//  Carto's, read out of its rules by `Scripts/carto-points.sh` into
+//  `VectorTilePoints.json`, with the icons they name in `CartoIcons.xcassets`;
+//  both are CC0. Re-run the script to move to another Carto release.
+//  ``trailIcons`` shows a few icons earlier without changing the table.
 //
-//  The archive names a point by its tag's value alone (`parking`, not
-//  `amenity=parking`), and the table is keyed the same way. A kind can come
-//  in variants: a place of worship's religion and a pitch's sport, which the
-//  archive keeps in `kind_detail`, a car park's `parking`, which the vector
-//  extras keep there, and, for the few kinds Carto draws differently once
-//  named, whether it has a name.
-//
-//  The stops Carto draws in a layer of its own, `stations.mss` — railway
-//  stations and halts, tram stops and subway entrances — are in the same
-//  table, each marked with its place in that layer's order.
-//
-//  Carto draws some points differently where their `access` is one its
-//  queries count as restricted (`private`, `customers`…): a private car
-//  park's icon and name faded, a private toilet only from a deeper zoom, a
-//  private elevator not at all. Those kinds carry a second set of bands, and
-//  the table lists the values, both read out of Carto as the rest is.
-//
-//  An area is drawn at a point inside it, and Carto also looks at its size
-//  on the screen: a forest is named from zoom 8 once it covers 3,000 square
-//  pixels, and in a larger size the larger it is; a car park is marked from
-//  zoom 14 once it covers 750. The kinds Carto draws by their size carry a
-//  set of bands for each range of sizes its rules tell apart. The vector
-//  extras give an area's size; a point the basemap gives has none, and is
-//  drawn as a point is. An area past ``areaLimit`` is not drawn at a point at
-//  all, as in Carto, which names a protected area that large along its edge
-//  instead (`VectorTileLineLabels+Areas.swift`).
+//  The table is keyed by a tag's value alone (`parking`), as the archive names
+//  a point, with variants by `kind_detail` and by whether the point has a name.
+//  A kind carries a second set of bands where Carto draws it differently under
+//  restricted access, and one for each range of area sizes its rules tell
+//  apart. A point without a size is drawn as a point is.
 //
 
 import CoreGraphics
@@ -48,7 +25,8 @@ nonisolated struct VectorTilePointStyle: Sendable {
     /// The `access` values Carto draws a point as restricted for.
     private let restrictedAccess: Set<String>
     /// The largest area Carto draws at a point, in the square pixels of a
-    /// 256-pixel tile at the zoom drawn.
+    /// 256-pixel tile at the zoom drawn. A larger protected area is named along
+    /// its edge (`VectorTileLineLabels+Areas.swift`).
     let areaLimit: Double
     private let entries: [String: [Entry]]
 
@@ -57,24 +35,20 @@ nonisolated struct VectorTilePointStyle: Sendable {
         /// Drawn after everything else, and only where room is left: benches,
         /// bins, gates and wayside crosses.
         let lowPriority: Bool
-        /// Where one of Carto's stations — a railway station or halt, a tram
-        /// stop or a subway entrance — stands in the order of their own
-        /// layer, which places them right after the names of places: a
-        /// station before a halt or a tram stop, and those before a subway
-        /// entrance. `nil` for every other point.
+        /// Where one of Carto's stations stands in the order of their own layer
+        /// (`stations.mss`), or `nil` for every other point.
         let stationOrder: Int?
-        /// Whether the name carries the point's height under it, as a
-        /// summit's, a pass's or a hut's does.
+        /// Whether the name carries the point's height under it.
         let showsElevation: Bool
         let icons: [Icon]
         let text: Text?
 
-        /// Within the last layer, leave room for gates and stiles first,
-        /// then take the trail icons in the order they came into view.
-        /// Keep that order up close too, so a bin cannot replace its bench.
+        /// Order within the last layer: gates and stiles first, then the trail
+        /// icons in the order they came into view, so a bin cannot replace its
+        /// bench up close.
         var trailIconZoom: Int?
-        /// A borrowed icon has to leave even the last layer's names alone.
-        /// At its normal zoom the same point keeps its place in Carto's layer.
+        /// Shown before Carto's first zoom for it, and placed last, so it takes
+        /// no name's room.
         var isEarlyIcon = false
 
         var isStation: Bool { stationOrder != nil }
@@ -111,9 +85,9 @@ nonisolated struct VectorTilePointStyle: Sendable {
         let opacity: CGFloat
     }
 
-    /// Where an explicit grant is needed, an absent tag says nothing.
-    /// The basemap drops even `access=customers` from toilets. Newer extras
-    /// keep the tag on the same element (``VectorTilePoints``).
+    /// When a trail icon is shown early. Where an explicit grant is needed an
+    /// absent tag says nothing, because the basemap drops even
+    /// `access=customers` from toilets.
     struct TrailIcon: Sendable {
         let zoom: Int
         /// Empty when Carto's usual access check is enough.
@@ -124,14 +98,13 @@ nonisolated struct VectorTilePointStyle: Sendable {
         }
     }
 
-    /// At zoom 17 a tile in Passau covers about 200 meters. The basemap
-    /// already offers benches there, beside drinking water and picnic
-    /// tables, but Carto waits until a tile covers only 50 meters. Show
-    /// places to rest and signs while the next junction is still in view.
-    /// Bins and boards often stand beside them and can wait another zoom.
+    /// Icons shown earlier than Carto shows them, so places to rest and signs
+    /// come up while the next junction is still in view: at zoom 17 a tile
+    /// covers about 200 meters, and at Carto's zoom 50. Bins and boards often
+    /// stand beside them and wait one zoom more.
     ///
     /// Keyed by the table's kind and, for information points, its detail.
-    /// Resolved once when the table loads, also read by ``VectorTileDrawing``.
+    /// ``VectorTileDrawing`` reads it too.
     static let trailIcons = [
         "bench": TrailIcon(zoom: VectorTileStyle.z17),
         "toilets": TrailIcon(zoom: VectorTileStyle.z17, allowedAccess: ["yes", "permissive", "public"]),
@@ -145,11 +118,8 @@ nonisolated struct VectorTilePointStyle: Sendable {
     /// How a point of `kind` is drawn at zoom `z`, or `nil` where it is hidden.
     /// - Parameters:
     ///   - detail: the archive's `kind_detail`: a religion, a sport, a car
-    ///     park's `parking` or a protected area's class.
-    ///   - named: whether the point has a name.
-    ///   - access: the point's `access` tag, where the archive carries it.
-    ///   - pixels: the size of the area the point stands for, at zoom `z`,
-    ///     where the archive gives one.
+    ///     park's `parking`.
+    ///   - pixels: the size of the area the point stands for, at zoom `z`.
     func look(
         kind: String,
         detail: String?,
@@ -170,8 +140,8 @@ nonisolated struct VectorTilePointStyle: Sendable {
             if let range = areas.last(where: { $0.above < pixels }) { bands = range.bands }
         }
         guard let band = bands.first(where: { $0.zooms.contains(z) }) else {
-            // Before Carto's first band, borrow only its icon and only
-            // in spare room. Keep every restriction and every later gap.
+            // Before Carto's first band, borrow only its icon, and keep every
+            // restriction and every later gap.
             guard !restricted, let trail = entry.trailIcon, z >= trail.zoom, trail.admits(access),
                   let first = bands.first, z < first.zooms.lowerBound, !first.icons.isEmpty
             else { return nil }
@@ -210,7 +180,6 @@ nonisolated struct VectorTilePointStyle: Sendable {
         return Set(bands.flatMap(\.icons).compactMap(\.asset))
     }
 
-    /// How many kinds the table draws.
     var kindCount: Int { entries.count }
 
     private struct Entry: Sendable {
@@ -221,12 +190,12 @@ nonisolated struct VectorTilePointStyle: Sendable {
         let stationOrder: Int?
         let showsElevation: Bool
         let bands: [Band]
-        /// How Carto draws the point where its access is restricted: the
-        /// same as `bands` for most kinds, and nothing where it is empty.
+        /// Where access is restricted: the same as `bands` for most kinds, and
+        /// nothing where empty.
         let restricted: [Band]
-        /// How an area of the kind is drawn, by its size, smallest range
-        /// first: empty for a kind Carto draws the same at any size, and an
-        /// area smaller than the first range is drawn as a point is.
+        /// How an area is drawn, by its size, smallest range first. Empty for a
+        /// kind drawn the same at any size; an area below the first range is
+        /// drawn as a point is.
         let areas: [AreaBands]
         /// The same where its access is restricted.
         let restrictedAreas: [AreaBands]
@@ -245,8 +214,7 @@ nonisolated struct VectorTilePointStyle: Sendable {
         let text: Text?
     }
 
-    /// Which points a variant is for: the few kinds Carto draws differently
-    /// once named have one of each.
+    /// Which points a variant is for.
     private enum Naming: Sendable {
         case either
         case named
@@ -265,12 +233,11 @@ nonisolated struct VectorTilePointStyle: Sendable {
 // MARK: - Named squares
 
 nonisolated extension VectorTilePointStyle {
-    /// How the name of a street or a square mapped as an area is written
-    /// inside it, as Carto's `roads-area-text-name` writes one
-    /// (`roads.mss`): in a street name's ink, from zoom 17, or from zoom 15
-    /// where the area covers 3,000 square pixels. The basemap gives no area,
-    /// only the zoom it first offers the name at, which it grades by the
-    /// area: one offered before zoom 15 is taken for large enough.
+    /// The name of a street or a square mapped as an area, as Carto's
+    /// `roads-area-text-name` writes it (`roads.mss`): from zoom 17, or from
+    /// zoom 15 where it covers 3,000 square pixels. The basemap gives no area,
+    /// only the zoom it first offers the name at, graded by area: one before
+    /// zoom 15 is taken for large enough.
     /// - Parameter firstZoom: the archive's `min_zoom` for the point.
     static func square(z: Int, firstZoom: Double?) -> Look? {
         let isLarge = (firstZoom ?? .infinity) < Double(squareNameZ)
@@ -336,7 +303,6 @@ nonisolated extension VectorTilePointStyle {
         }
     }
 
-    /// The file as the script writes it.
     private struct File: Decodable {
         let source: String
         let restrictedAccess: [String]
@@ -344,11 +310,8 @@ nonisolated extension VectorTilePointStyle {
         let entries: [FileEntry]
     }
 
-    /// An entry as written, where `named`, `station`, `elevation`,
-    /// `restricted`, `areas` and `restrictedAreas` are left out rather than
-    /// written for the many kinds they do not concern: a kind without
-    /// `restricted` is drawn the same whatever its access, and one without
-    /// `areas` the same whatever its size.
+    /// An entry as written. A kind without `restricted` is drawn the same
+    /// whatever its access, and one without `areas` whatever its size.
     private struct FileEntry: Decodable {
         let kind: String
         let detail: String?

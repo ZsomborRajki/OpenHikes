@@ -2,33 +2,26 @@
 //  VectorTileDarkening.swift
 //  OpenHikes
 //
-//  The dark map's color for one of OpenStreetMap Carto's that its palette
-//  does not name (`VectorTileDarkPalette.swift`): the same hue, as light as
-//  the first was dark. Worked out in Oklab, where a step in lightness looks
-//  the same size whatever the hue, so a green and a purple that Carto draws
-//  equally dark come out equally light.
+//  The dark maps' color for one of OpenStreetMap Carto's that their palette
+//  does not name (`VectorTileDarkPalette.swift`): the same hue, as light as the
+//  first was dark. Worked out in Oklab, where a step in lightness looks the
+//  same size whatever the hue.
 //
-//  What a color is put down as decides how light. The ground and whatever
-//  fills an area stay within a narrow dark range, so that no field or car
-//  park outshines the names on it: Carto's lightest ground is the darkest
-//  here. A line, an icon or a name is read against that ground, so its range
-//  is wide: Carto's black is nearly white here, and a pale gray, which Carto
-//  uses for what matters least, is a dim one.
+//  The ground and whatever fills an area stay within a narrow dark range, so
+//  that none outshines the names on it. A line, an icon or a name is read
+//  against that ground, so its range is wide.
 //
 
 import Foundation
 
 nonisolated enum VectorTileDarkening {
-    /// The dark map's `0xRRGGBB` for Carto's `rgb` put down as `role`.
     static func darkened(_ rgb: UInt32, as role: VectorTilePalette.Role) -> UInt32 {
         let carto = Oklch(rgb: rgb)
         let range = Self.range(of: role)
-        // Carto's white is the range's darkest, and its black the lightest.
         let lightness = range.darkest + (range.lightest - range.darkest) * pow(1 - carto.lightness, range.bend)
         return Oklch(lightness: lightness, chroma: carto.chroma * range.chroma, hue: carto.hue).rgb
     }
 
-    /// How light a role's colors are on the dark map.
     private struct Range {
         /// What Carto's white comes out as, and its black.
         let darkest: Double
@@ -55,8 +48,8 @@ nonisolated enum VectorTileDarkening {
     )
     private static let ink = Range(darkest: inkDarkest, lightest: inkLightest, bend: inkBend, chroma: inkChroma)
 
-    // Oklab lightness, from none to one. The land is the palette's own
-    // 0.23 or so, and a name's white 0.94.
+    // Oklab lightness, from none to one: the land is about 0.23, and a name's
+    // white 0.94.
     private static let groundDarkest = 0.21
     private static let groundLightest = 0.62
     private static let groundBend = 0.82
@@ -67,8 +60,7 @@ nonisolated enum VectorTileDarkening {
     private static let inkChroma = 0.9
 }
 
-/// A color as its lightness, its strength and its hue, in Oklab's
-/// cylinder (Björn Ottosson's, 2020).
+/// A color in Oklab's cylinder (Björn Ottosson's, 2020).
 nonisolated private struct Oklch {
     let lightness: Double
     let chroma: Double
@@ -146,12 +138,10 @@ nonisolated private struct Oklch {
     private static let curveGamma = 2.4
     /// How far outside sRGB a channel may fall and still count as in it.
     private static let gamutSlack = 0.0005
-    /// Halvings of the strength that find the most sRGB can show.
     private static let halvings = 12
 
-    // Oklab's matrices, as published: linear sRGB to the cones' responses
-    // and those, cube-rooted, to Lab; and both back. Thirty-three figures
-    // that have no names but their places in these.
+    // Oklab's matrices, as published: linear sRGB to the cones' responses and
+    // those, cube-rooted, to Lab; and both back.
     // swiftlint:disable no_magic_numbers
     private static let conesFromLinear: [[Double]] = [
         [0.4122214708, 0.5363325363, 0.0514459929],

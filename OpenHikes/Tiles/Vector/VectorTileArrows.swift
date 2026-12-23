@@ -2,30 +2,16 @@
 //  VectorTileArrows.swift
 //  OpenHikes
 //
-//  The arrows along a one-way street or path, pointing the way it may be
-//  travelled, as OpenStreetMap Carto draws them from zoom 16 (`roads.mss`,
-//  its `directions`): along a street, Carto's marker in a darker shade of the
-//  street's casing; along a path, a barbed arrow in a darker shade of the
-//  path, with a halo.
+//  The arrows along a one-way street or path, as OpenStreetMap Carto draws them
+//  from zoom 16 (`directions` in `roads.mss`).
 //
-//  The arrows come from the vector extras' `oneways` layer, where every
-//  one-way street and path is a line of its own, its nodes in OpenStreetMap's
-//  order (`Scripts/lib/vector-extras.yml`). The basemap's roads carry
-//  `oneway` too, but Planetiler merges a road's pieces into one line to build
-//  them, and turns a piece around where that joins it, so an arrow along the
-//  basemap's line can point back. An arrow points along the way where it is
-//  `yes` and against it where it is `-1`, and a roundabout is one-way unless
-//  tagged otherwise, as Carto takes one. A tile drawn without its extras has
-//  no arrows.
+//  They come from the vector extras' `oneways` layer, where each way keeps
+//  OpenStreetMap's node order. The basemap's roads carry `oneway` too, but
+//  Planetiler turns a piece around where that joins it to the next, so an arrow
+//  along one could point back. A tile without its extras has no arrows.
 //
-//  Carto spaces the two kinds of arrow differently, because Mapnik places a
-//  marker and a line's text by different rules (``Arrow/Style``), and both
-//  rules are kept: a short one-way street has no arrow, and a short one-way
-//  path has one. Each way is spaced on its own, as Mapnik spaces each of
-//  Carto's lines. As with a name along a line, a tile draws only the arrows
-//  whose marks lie inside it, and an arrow only where it lies wholly inside
-//  the tile, clear of everything that claimed room before it — the streets'
-//  names, which Carto places first — so no arrow is cut at a tile's edge.
+//  Each way is spaced on its own, as Mapnik spaces Carto's lines, by the two
+//  rules of ``Arrow/Style``.
 //
 
 import CoreGraphics
@@ -40,8 +26,7 @@ nonisolated enum VectorTileArrows {
     /// tile: Carto's `marker-spacing` and `text-spacing`.
     static let spacing: CGFloat = 180
 
-    /// What an arrow stands along: a kind of street or path, each with its
-    /// arrow. Ordered by ``importance``.
+    /// What an arrow stands along. Ordered by ``importance``.
     enum Kind: Sendable {
         case bridleway
         case cycleway
@@ -142,8 +127,8 @@ nonisolated enum VectorTileArrows {
             color = VectorTileStyle.color(hex)
         }
 
-        /// The arrow's outline. The text's character is drawn as an outline
-        /// of its size, because no font on the device need have it.
+        /// The arrow's outline. The text's character is drawn as one because no
+        /// font on the device need have it.
         var outline: Outline {
             switch style {
             case .marker: .marker
@@ -236,10 +221,9 @@ nonisolated enum VectorTileArrows {
 
     // MARK: Placing
 
-    /// Where along a line `length` long an arrow `width` long in `style` is
-    /// tried, `spacing` apart as that style spaces them, each mark with the
-    /// spots it may slide to `step` apart, nearest first, where the whole
-    /// arrow lies on the line.
+    /// Where along a line an arrow is tried, `spacing` apart as `style` spaces
+    /// them, each mark with the spots it may slide to `step` apart, nearest
+    /// first, where the whole arrow lies on the line.
     static func marks(
         _ style: Arrow.Style,
         length: CGFloat,
@@ -283,8 +267,7 @@ nonisolated enum VectorTileArrows {
 
         /// The arrow `distance` along `path`, turned as Mapnik turns it: a
         /// marker to the segment under its middle, and a line's text to the
-        /// line between its tail and its head, which is that segment's way
-        /// wherever the arrow lies along one.
+        /// line between its tail and its head.
         init(arrow: Arrow, along path: MeasuredPath, at distance: CGFloat, unit: CGFloat) {
             let half = arrow.outline.width * unit / 2
             self.arrow = arrow
@@ -340,8 +323,7 @@ nonisolated enum VectorTileArrows {
             }
         }
 
-        /// Each arrow in `palette`'s color for it: an arrow is read as a
-        /// letter is, so it is inked as one.
+        /// An arrow is read as a letter is, so it is inked as one.
         func draw(into context: CGContext, unit: CGFloat, palette: VectorTilePalette = .carto) {
             for placement in placements {
                 let arrow = placement.arrow

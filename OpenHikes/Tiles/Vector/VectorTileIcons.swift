@@ -2,19 +2,14 @@
 //  VectorTileIcons.swift
 //  OpenHikes
 //
-//  The icons a drawn tile's points carry, made into pictures the rasterizer
-//  can draw. Each of Carto's icons is vector art in `CartoIcons.xcassets`,
-//  set once at the size and in the color a point asks for and kept for every
-//  tile after: a tile draws a few dozen icons, a session of panning a few
-//  hundred different ones. Tinted the way Mapnik tints an SVG with
-//  `marker-fill`, every part of it in the one color, unless the point keeps
-//  the icon's own colors.
+//  The icons and the patterns (``VectorTilePatterns``) a tile is drawn with,
+//  made into pictures from Carto's vector art in `CartoIcons.xcassets` and kept
+//  for the tiles after. An icon is tinted the way Mapnik tints an SVG with
+//  `marker-fill`, every part of it in the one color, unless the point keeps the
+//  icon's own colors.
 //
-//  The pictures Carto fills an area with (``VectorTilePatterns``) are in the
-//  same catalog, and are made the same way, each at its own size. One is a
-//  megabyte or four where an icon is a kilobyte, so they are kept apart, in
-//  a cache that lets go of the ones not drawn lately once it holds more than
-//  a couple of dozen megabytes, or when memory runs short.
+//  A pattern is a megabyte or four where an icon is a kilobyte, so the patterns
+//  are in a cache that lets go of them.
 //
 
 import CoreGraphics
@@ -24,23 +19,19 @@ import Synchronization
 import UIKit
 #endif
 
-/// Turns an icon's name into a picture, for ``VectorTileRasterizer``.
 nonisolated protocol VectorTileIconDrawing: Sendable {
     /// The icon `asset`, `size` pixels, in `fill` or, where that is `nil`, in
     /// its own colors; `nil` where there is no such icon.
     func image(asset: String, fill: CGColor?, size: CGSize) -> CGImage?
 
-    /// The pattern `asset` in its own colors, `unit` pixels for each of the
-    /// 256-pixel tile's it is drawn for; `nil` where there is no such
-    /// pattern.
+    /// The pattern `asset` in its own colors, `unit` pixels for each of a
+    /// 256-pixel tile's; `nil` where there is no such pattern.
     func pattern(asset: String, unit: CGFloat) -> CGImage?
 }
 
-/// The icons the app ships, from its asset catalog.
 nonisolated final class CatalogIcons: VectorTileIconDrawing, @unchecked Sendable {
     static let shared = CatalogIcons()
 
-    /// Draws an icon that is not kept yet: the catalog's, or a suite's stand-in.
     private let render: @Sendable (_ asset: String, _ fill: CGColor?, _ size: CGSize) -> CGImage?
     private let made = Mutex<[Key: CGImage]>([:])
     // swiftlint:disable:next legacy_objc_type
@@ -51,20 +42,16 @@ nonisolated final class CatalogIcons: VectorTileIconDrawing, @unchecked Sendable
         return cache
     }()
 
-    /// The most the patterns kept may take, in bytes: half a dozen of the
-    /// largest, or every one a mountain tile draws.
+    /// In bytes: half a dozen of the largest patterns, or every one a mountain
+    /// tile draws.
     static let patternByteLimit = 24 * 1024 * 1024
 
     /// Held while an icon or a pattern is drawn, so one tile at a time reads
-    /// the asset catalog off the main thread.
-    ///
-    /// CoreUI, which keeps the catalog's SVG renditions, is not safe to read
-    /// from two threads at once: tiles drawn side by side released one of its
-    /// objects twice, and the app crashed later, when a job's autorelease
-    /// pool was drained, with nothing of the app's on the stack. Reproduced on
-    /// a Mac and in the iOS simulator by drawing cold tiles with points six at
-    /// a time. An icon is drawn once for each size and color and kept, so
-    /// the wait is a tile's first few icons.
+    /// the asset catalog off the main thread. CoreUI, which keeps the catalog's
+    /// SVG renditions, is not safe to read from two threads at once: tiles
+    /// drawn side by side released one of its objects twice, and the app
+    /// crashed later, when a job's autorelease pool was drained, with nothing
+    /// of the app's on the stack.
     private let drawing = Mutex(())
 
     convenience init() {
@@ -119,8 +106,8 @@ nonisolated final class CatalogIcons: VectorTileIconDrawing, @unchecked Sendable
         #endif
     }
 
-    /// Draws through UIKit into a context of its own, rather than through
-    /// `UIGraphicsImageRenderer`, whose default format asks the screen for its
+    /// Draws through UIKit into a context of its own:
+    /// `UIGraphicsImageRenderer`'s default format asks the screen for its
     /// scale, which is not to be asked off the main thread.
     private static func render(asset: String, fill: CGColor?, size: CGSize) -> CGImage? {
         #if canImport(UIKit)

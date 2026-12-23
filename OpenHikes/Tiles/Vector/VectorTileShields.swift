@@ -2,24 +2,13 @@
 //  VectorTileShields.swift
 //  OpenHikes
 //
-//  The numbers of roads on a drawn tile: “A 3”, “B 43”, “NY 495”, each in a
-//  small plate on its road, as OpenStreetMap Carto's `roads-text-ref` layers
-//  draw them (`roads.mss`). A plate takes its road's colors, a motorway's
-//  from zoom 10, a trunk or a primary road's from 11, a secondary road's
-//  from 12 and a tertiary road's from 13, and a road that carries two
-//  numbers shows one under the other.
+//  The numbers of roads on a drawn tile, each in a small plate on its road, as
+//  OpenStreetMap Carto's `roads-text-ref` layers draw them (`roads.mss`).
 //
-//  A road arrives as many short ways. Pieces with the same number that meet
-//  end to end are joined first, as the names along lines are
-//  (``VectorTileLineLabels``). Carto sets a road's plates a fixed distance
-//  apart along it, on a picture many tiles wide; a tile here is drawn alone,
-//  and sees only the stretch of road that crosses it. So a plate stands
-//  where its road crosses a line of a grid laid over the whole world
-//  (``spacing``), which every tile works out alike: a road keeps an even
-//  spacing however it is cut into tiles, and no tile needs to know what the
-//  next one placed. A plate slides along its road to stay clear of what was
-//  placed before it and of the tile's edge, which none crosses, and stands
-//  upright whichever way its road runs.
+//  Carto sets plates a fixed distance apart along a road, on a picture many
+//  tiles wide; a tile here sees only the stretch that crosses it. So a plate
+//  stands where its road crosses a line of a grid laid over the whole world
+//  (``spacing``), which every tile works out alike.
 //
 
 import Algorithms
@@ -88,8 +77,8 @@ nonisolated enum VectorTileShields {
     }
 
     /// The numbers a road's `ref` holds, one for each line of its plate, or
-    /// none where Carto draws no plate: more than ``mostNumbers`` of them,
-    /// or one longer than ``longestNumber``.
+    /// none where Carto has no plate that large (``mostNumbers``,
+    /// ``longestNumber``).
     static func numbers(in ref: String) -> [String] {
         let numbers = ref.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard !numbers.isEmpty, numbers.count <= mostNumbers, numbers.allSatisfy({ $0.count <= longestNumber }) else {
@@ -139,10 +128,9 @@ nonisolated enum VectorTileShields {
     /// largest plate Carto has a picture for.
     static let mostNumbers = 4
     static let longestNumber = 11
-    /// How far apart the lines of the grid stand that a road gets a plate
-    /// for crossing: half Carto's `@shield-spacing` of 760. Carto's suits a
-    /// desktop's window; a phone shows a tile and a half across, and at
-    /// Carto's spacing most of its screens would show a road no number.
+    /// How far apart the grid's lines stand: half Carto's `@shield-spacing` of
+    /// 760, because a phone shows a tile and a half across, and most of its
+    /// screens would show a road no number.
     static let spacing: CGFloat = 380
     /// Carto's `@shield-repeat-distance`: the least distance between two
     /// plates of one number, which keeps a motorway's two carriageways from
@@ -160,18 +148,16 @@ nonisolated enum VectorTileShields {
         let distance: CGFloat
         /// Whether the grid's line it crosses runs down the map.
         let isDown: Bool
-        /// Where that grid line lies, across the map for one that runs down
-        /// it and down the map for one across, in the world's pixels at the
-        /// zoom drawn: a whole multiple of the spacing, and exact where the
-        /// crossing worked out along the line is not.
+        /// Where that grid line lies on its own axis, in the world's pixels at
+        /// the zoom drawn: exact, where a crossing worked out along the line is
+        /// not.
         let line: CGFloat
 
-        /// Whether the tile whose picture has its corner at `origin` on the
-        /// grid and its frame at `bounds` holds the crossing, which stands
-        /// at `point` on that picture. On the grid line's own axis the
-        /// line's exact place decides: every so many tiles a grid line runs
-        /// along a seam, and the point worked out along the line lands a
-        /// rounding either side of it, so both tiles beside the seam, or
+        /// Whether the tile with its picture's corner at `origin` on the grid
+        /// holds the crossing, which stands at `point` on that picture. On the
+        /// grid line's own axis the line's exact place decides: every so many
+        /// tiles a grid line runs along a seam, and a point worked out along
+        /// the line lands a rounding either side of it, so both tiles, or
         /// neither, would take it.
         func isHeld(at point: CGPoint, origin: CGPoint, in bounds: CGRect) -> Bool {
             let exact = isDown ? CGPoint(x: line - origin.x, y: point.y) : CGPoint(x: point.x, y: line - origin.y)
@@ -179,10 +165,10 @@ nonisolated enum VectorTileShields {
         }
     }
 
-    /// Each place along `points` where the line crosses the grid: the lines
-    /// `spacing` apart, across and down, of a grid whose origin lies
-    /// `origin` before the points' own, so that two tiles that hold the same
-    /// road agree on its crossings. Nearest the line's start first.
+    /// Each place along `points` where the line crosses the grid, nearest the
+    /// line's start first: lines `spacing` apart, across and down, with
+    /// `origin` the picture's corner on it, so that two tiles that hold one
+    /// road agree on its crossings.
     static func gridCrossings(of points: [CGPoint], origin: CGPoint, every spacing: CGFloat) -> [GridCrossing] {
         guard spacing > 0 else { return [] }
         var found: [GridCrossing] = []
@@ -223,9 +209,8 @@ nonisolated extension VectorTileShields {
         /// Where each plate stands, in the picture's pixels.
         var frames: [CGRect] { plates.map(\.frame) }
 
-        /// Each line's plates where it crosses the world's grid inside the
-        /// tile `target` and finds room, with `unit` pixels for each pixel of
-        /// the style's tile.
+        /// Each line's plates where it crosses the grid inside the tile and
+        /// finds room, with `unit` pixels for each pixel of the style's tile.
         init(
             _ lines: [NumberedLine],
             target: VectorTileAddress,

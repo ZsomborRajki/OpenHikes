@@ -3,29 +3,14 @@
 //  OpenHikes
 //
 //  What the vector extras say of an area the basemap has: a wood's leaves, a
-//  wetland's kind, a beach's surface, a cemetery's religion, each of which
-//  OpenStreetMap Carto picks the area's symbols by and the basemap drops.
+//  wetland's kind, a beach's surface, a cemetery's religion, which
+//  OpenStreetMap Carto picks the area's symbols by and the basemap drops. The
+//  extras' `area_details` layer gives the basemap's id for the area with the
+//  tag's value as its `kind_detail`; its own shape only carries the id to this
+//  tile and is never drawn.
 //
-//  The extras do not send the area again, which for the woods alone made
-//  them five times the size. The basemap gives each of its features the id
-//  OpenStreetMap does, with whether it is a way or a relation above it, and
-//  the extras' `area_details` layer gives the same id with the tag's value
-//  as its `kind_detail`. Its own shape is only what carried the id to this
-//  tile, cut rough, and is never drawn.
-//
-//  An area the extras say nothing of is drawn as Carto draws one with no
-//  such tag: a wood with the trees of unknown leaves, a wetland with the
-//  plain marks. So is every area on a tile whose extras did not arrive.
-//
-//  The extras also say which of the basemap's forests is none. The basemap
-//  files the boundary of a forest the United States Forest Service or its
-//  like administers, a protected area of class 6, under the kind it files a
-//  mapped forest under, so a National Forest was filled as woodland from
-//  edge to edge, with trees over its tundra and its towns. OpenStreetMap
-//  Carto draws such a boundary as a border and nothing more. The extras
-//  outline the same element in their `protected_areas` layer, under the id
-//  Planetiler gives one, so a forest whose element is among those is the
-//  boundary, and is left to that outline (``isBoundary(_:)``).
+//  An area the extras say nothing of, as on a tile without them, is drawn as
+//  Carto draws one with no such tag.
 //
 
 import Foundation
@@ -55,18 +40,16 @@ nonisolated struct VectorTileAreaDetails: Sendable {
         )
     }
 
-    /// The detail of `feature`: its own `kind_detail`, as the extras' own
-    /// areas carry one, or what the extras say of the basemap's area with
-    /// its id.
+    /// The detail of `feature`: its own `kind_detail`, or what the extras say
+    /// of the area with its id.
     func detail(of feature: MapboxVectorTile.Feature) -> String? {
         feature.string("kind_detail") ?? feature.id.flatMap { details[$0] }
     }
 
-    /// Whether `feature` is the boundary of a protected area that the
-    /// basemap filed as a forest: one of its forests whose element the
-    /// extras outline as protected. Not filled and given no trees, on a tile
-    /// whose extras arrived with the outline; without them it is drawn as
-    /// the forest the basemap says it is.
+    /// Whether `feature` is the boundary of a protected area that the basemap
+    /// files as a forest, as it does a National Forest's. Carto draws such a
+    /// boundary as a border and nothing more, so it is not filled and given no
+    /// trees.
     func isBoundary(_ feature: MapboxVectorTile.Feature) -> Bool {
         guard !feature.isFromExtras, feature.string("kind") == Self.forestKind, let id = feature.id else {
             return false

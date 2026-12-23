@@ -3,29 +3,22 @@
 //  OpenHikes
 //
 //  The roads of a drawn tile and the paths among them, in the order
-//  OpenStreetMap Carto draws them: tunnels under the ground, bridges over
-//  it, and at each level every casing before any surface, so a junction
-//  reads as one road. The paths come first of the surfaces, under every
-//  road they meet, each on Carto's pale band where it has one.
+//  OpenStreetMap Carto draws them: tunnels, then the ground, then bridges, and
+//  at each level every casing before any surface, so a junction reads as one
+//  road. The paths come first of the surfaces, under every road they meet.
 //
-//  Three kinds of way are drawn from the vector extras where a tile has
-//  them, in place of the basemap's own, because the basemap drops what
-//  Carto draws each by and joins a road's ways into one line, so nothing
-//  can be said of them by their ids: the paths and tracks
-//  (``VectorTileRasterizer/pathsLayer``), the service roads
-//  (``VectorTileRasterizer/serviceRoadsLayer``), which is what tells a
-//  driveway from the road that serves a place, and the roads being built,
-//  which the basemap leaves out. A tile whose extras did not arrive draws
-//  the basemap's, as far as it describes them. The paths and the service
-//  roads each hold every way of their kind from the zoom the map first
-//  draws one, the driveways too, so a tile with extras and no such layer
-//  has none of that kind for the basemap's to stand in for.
+//  The paths and the service roads are the vector extras' where a tile has
+//  them, in place of the basemap's, which drops what Carto draws each by and
+//  joins a road's ways into one line, so nothing can be said of them by their
+//  ids. The roads being built are the extras' alone. The extras' layers of
+//  paths and service roads hold every way of their kind from the zoom the map
+//  first draws one, so the basemap's stand in only on a tile without that
+//  layer.
 //
 
 import CoreGraphics
 
 nonisolated extension VectorTilePainter {
-    /// Where a way runs: under the ground, on it, or over it.
     private enum Level: CaseIterable {
         case tunnel
         case ground
@@ -64,21 +57,18 @@ nonisolated extension VectorTilePainter {
             for road in surfaces {
                 var line = road.road.line(at: z)
                 if level == .tunnel { line.alpha *= VectorTileRasterizer.tunnelAlpha }
-                // A way with a casing is a street, and its color a surface;
-                // a railway, a lift or a ferry is a line.
+                // A way with a casing is a street, and its color a surface; a
+                // railway, a lift or a ferry is a line.
                 strokeWithCenter(road.outline, line, as: line.casing == nil ? .line : .surface)
             }
         }
     }
 
-    /// What the tile's ways cover of its ground, for
-    /// ``VectorTileGroundCover``: each road, railway, path and road being
-    /// built on the ground or over it, solid and as wide as it is drawn at
-    /// this zoom, its casing or band included. Not the strokes
-    /// ``paintRoads()`` draws, which leave a path broken and see-through, a
-    /// bridleway at zoom 13 less than a pixel of the picture, and stroke a
-    /// tunnel's casing solid; and no tunnel, which is drawn faint, as ground
-    /// with a way under it, however many of them run over one another.
+    /// What the tile's ways cover of its ground, for ``VectorTileGroundCover``:
+    /// each way on the ground or over it, solid and as wide as it is drawn at
+    /// this zoom, its casing or band included. The strokes ``paintRoads()``
+    /// draws would not do: they leave a path broken and see-through, and stroke
+    /// a tunnel, which covers nothing.
     func paintWayCover() {
         for road in styledRoads() where road.level != .tunnel {
             let line = road.road.line(at: z)
@@ -103,7 +93,6 @@ nonisolated extension VectorTilePainter {
         }
     }
 
-    /// `path` stroked solid, `width` pixels of a 256-pixel tile wide.
     private func strokeCover(_ path: CGPath, width: CGFloat) {
         guard width > 0 else { return }
         context.saveGState()
@@ -118,8 +107,8 @@ nonisolated extension VectorTilePainter {
 
     // MARK: Roads
 
-    /// The basemap's roads, with the extras' service roads in place of its
-    /// own where the tile has them.
+    /// The basemap's roads, with the extras' service roads in place of its own
+    /// where the tile has them.
     private func styledRoads() -> [StyledRoad] {
         let service = features(in: VectorTileRasterizer.serviceRoadsLayer, type: .line)
         let basemap = features(in: "roads", type: .line).compactMap { feature, geometry -> StyledRoad? in
@@ -138,9 +127,9 @@ nonisolated extension VectorTilePainter {
         return basemap + own
     }
 
-    /// No casing for a road not drawn at this zoom: the casing starts at
-    /// zoom 12, a service road at 14 and a pedestrian street at 13, and a
-    /// casing with no road inside it would draw as a gray line of its own.
+    /// No casing for a road not drawn at this zoom: a service road starts at
+    /// zoom 14 and the casing at 12, and with no road inside it would draw as a
+    /// gray line of its own.
     private func strokeCasing(_ path: CGPath, _ line: VectorTileStyle.Line, cap: CGLineCap) {
         let edge = VectorTileStyle.casingWidth.value(at: z)
         let fill = line.width.value(at: z)
@@ -149,8 +138,6 @@ nonisolated extension VectorTilePainter {
         stroke(path, VectorTileStyle.Line(color: casing, width: width), cap: cap, as: .casing)
     }
 
-    /// Roads being built: the color of the road each is to be, with dashes
-    /// down it in the color of its surface.
     private func paintConstruction() {
         for (feature, geometry) in features(in: VectorTileRasterizer.constructionLayer, type: .line) {
             guard let line = VectorTileStyle.construction(
@@ -166,8 +153,7 @@ nonisolated extension VectorTilePainter {
 
     // MARK: Paths
 
-    /// The tile's paths as they are drawn at this zoom: the extras' where
-    /// it has them, and the basemap's where it does not.
+    /// The extras' paths where the tile has them, and otherwise the basemap's.
     private func styledPaths() -> [StyledPath] {
         let own = features(in: VectorTileRasterizer.pathsLayer, type: .line)
         let basemap = features(in: "roads", type: .line).filter { $0.0.string("kind") == VectorTileStyle.pathKind }
@@ -185,10 +171,10 @@ nonisolated extension VectorTilePainter {
         }
     }
 
-    /// One level's paths: the casings of the bridges and the tunnels, then
-    /// the band under each path, then the paths. On the ground the band
-    /// lets the ground through and begins at zoom 15; on a bridge and in a
-    /// tunnel it is solid, and is what the casing is the edge of.
+    /// One level's paths: the casings of the bridges and the tunnels, then the
+    /// band under each path, then the paths. On the ground the band lets the
+    /// ground through; on a bridge and in a tunnel it is solid, and is what the
+    /// casing is the edge of.
     private func paint(_ paths: [StyledPath], on level: Level) {
         let isCased = level == .tunnel || (level == .bridge && z >= VectorTileStyle.pathBridgeZ)
         for path in paths where isCased {
@@ -228,9 +214,8 @@ nonisolated extension VectorTilePainter {
     }
 
     /// A line of `width` pixels of a 256-pixel tile, its dashes in the same
-    /// pixels: Carto's own units for a path, whose dashes do not widen with
-    /// it as a ``VectorTileStyle/Line``'s do. `role` is what the palette
-    /// takes `color` as.
+    /// pixels: Carto's units for a path, whose dashes do not widen with it as a
+    /// ``VectorTileStyle/Line``'s do.
     func strokePixels(
         _ path: CGPath,
         _ color: CGColor,

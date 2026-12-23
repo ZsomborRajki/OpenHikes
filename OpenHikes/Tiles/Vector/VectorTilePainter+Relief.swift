@@ -2,26 +2,18 @@
 //  VectorTilePainter+Relief.swift
 //  OpenHikes
 //
-//  The relief of a drawn tile, on a map that shades it: the light and shadow
-//  of its ground (``ReliefShading``) and the lines along which the ground is
-//  at one height (``ReliefContours``), over the ground and what grows on it
-//  and under the water, the roads and the names. A lake is level, and its
-//  heights are the noisiest Copernicus has, so the water is drawn over both.
-//  The heights written along the lines are names, and wait for the names'
-//  turn (``VectorTileContourFigures``).
+//  The relief of a drawn tile, on a map that shades it (``ReliefShading``,
+//  ``ReliefContours``): over the ground's fills and under the water, the roads
+//  and the names. A lake is level, and its heights are the noisiest Copernicus
+//  has, so the water is drawn over both the light and the lines.
 //
 
 import CoreGraphics
 
-/// What a tile's relief is drawn from: the heights of its ground, and how
-/// the map lights them.
 nonisolated struct VectorTileRelief: Sendable {
-    /// How a map draws its relief. A provider names one
-    /// (``TileProvider/relief``), and a map with none draws no relief.
+    /// How a map draws its relief (``TileProvider/relief``).
     enum Style: Sendable, Hashable {
-        /// A dark map's: OpenHikes Terrain Dark's, lit for a dark page.
         case dark
-        /// A light map's: OpenHikes Terrain's.
         case light
 
         var shading: ReliefShading.Look {
@@ -41,10 +33,9 @@ nonisolated struct VectorTileRelief: Sendable {
 
     let heights: ReliefHeights
     let shading: ReliefShading.Look
-    /// The lines of equal height drawn over the shading, or `nil` for none.
     let contours: ReliefContours.Look?
-    /// What the lines are spaced in and their heights written in: the
-    /// reader's, as a summit's height on the map is.
+    /// What the lines are spaced in and their heights written in: the reader's,
+    /// as a summit's height on the map is.
     let unit: ReliefContours.Unit
 
     init(
@@ -65,9 +56,9 @@ nonisolated struct VectorTileRelief: Sendable {
 }
 
 nonisolated extension VectorTilePainter {
-    /// Draws the relief, and hands back the lines that may carry their
-    /// heights on this tile, for the names' turn
-    /// (``VectorTileContourFigures``): they are traced once, here.
+    /// Draws the relief, and hands back the lines that may carry their heights
+    /// on this tile, for ``paintLabels(contours:)``: they are traced once,
+    /// here.
     func paintRelief() -> [VectorTileContourFigures.Line] {
         guard let relief else { return [] }
         // Pixels of this picture to a sample of the heights.
@@ -90,10 +81,10 @@ nonisolated extension VectorTilePainter {
         return paintContours(of: relief.heights, look: look, counted: relief.unit, scale: scale)
     }
 
-    /// A copy of the picture's pixels as they are, where they can be read
-    /// as ``ReliefShading/holdLight(_:over:width:height:bytesPerRow:below:)``
-    /// reads them, as the tile's own picture can: none for any other kind
-    /// of context, whose light is left as the shading drew it.
+    /// A copy of the picture's pixels as they are, or none where their layout
+    /// is not the one
+    /// ``ReliefShading/holdLight(_:over:width:height:bytesPerRow:below:)``
+    /// reads: the light is then left as the shading drew it.
     private func pixels() -> [UInt8] {
         let alpha = CGImageAlphaInfo(rawValue: context.bitmapInfo.rawValue & CGBitmapInfo.alphaInfoMask.rawValue)
         let order = context.bitmapInfo.rawValue & CGBitmapInfo.byteOrderMask.rawValue
@@ -106,8 +97,8 @@ nonisolated extension VectorTilePainter {
         return Array(UnsafeRawBufferPointer(start: data, count: context.bytesPerRow * context.height))
     }
 
-    /// Holds the light just laid under `ceiling`, against `ground`, the
-    /// pixels before it (``ReliefShading/holdLight(_:over:width:height:bytesPerRow:below:)``).
+    /// Holds the light just laid under `ceiling`, against `ground`, the pixels
+    /// before it.
     private func holdLight(over ground: [UInt8], below ceiling: Double) {
         guard let data = context.data else { return }
         let lit = UnsafeMutableRawBufferPointer(start: data, count: ground.count)

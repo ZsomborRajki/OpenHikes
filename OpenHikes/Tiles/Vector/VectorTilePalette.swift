@@ -2,34 +2,17 @@
 //  VectorTilePalette.swift
 //  OpenHikes
 //
-//  The colors a tile is drawn in. The style is OpenStreetMap Carto's, and so
-//  are its colors (``VectorTileStyle``); a palette says what each of them is
-//  on the picture. Carto's own palette changes none of them. The dark map's
-//  (`VectorTileDarkPalette.swift`) gives each a dark counterpart, so the dark
-//  map is the light map's drawing, every width, zoom, dash and order of it,
-//  in other colors, and a rule added to the style is drawn on both maps with
-//  nothing said here.
+//  The colors a tile is drawn in. The style names OpenStreetMap Carto's
+//  (``VectorTileStyle``), and a palette says what each of them is on the
+//  picture, asked where a color meets it, as a fill, a stroke or a name's ink
+//  is set.
 //
-//  A color is translated where it meets the picture, never in the style:
-//  ``VectorTilePainter`` and the layouts it draws ask the palette as they set
-//  a fill, a stroke or a name's ink. So the style's own figures stay Carto's,
-//  and every test of them holds for both maps.
-//
-//  One of Carto's colors can be two things. White is a street's surface, the
-//  halo round a name and the dashes down a railway, and on a dark map the
-//  first is the lightest thing on the ground and the other two the darkest.
-//  So a color is translated by what it is put down as (``Role``): by the
-//  role's own table where it has the color, then by the table every role
-//  shares, and for a color neither names, by the palette's rule: the dark
-//  map's keeps a color's hue and makes it light where it was dark and dark
-//  where it was light (``VectorTileDarkening``). The rule is what keeps a
-//  color Carto adds readable until someone picks a color for it.
-//
-//  The pictures Carto fills an area with, a wood's leaves and the dots of
-//  scree, are translated too, each of the few colors in one to its
-//  counterpart, and kept as the pictures themselves are
-//  (``pattern(_:unit:from:)``). An icon is vector art set in one color, so a
-//  dark map's icon is the same art in the palette's color for it.
+//  A color is translated by what it is put down as (``Role``), because one of
+//  Carto's can be two things: white is a street's surface and the halo round a
+//  name, and on a dark map the first is lighter than the ground and the other
+//  darker. The role's own table comes first, then the one every role shares,
+//  and then the palette's rule, which covers whatever no table names, a color
+//  Carto adds included.
 //
 
 import CoreGraphics
@@ -61,22 +44,20 @@ nonisolated struct VectorTilePalette: Sendable, Hashable {
     /// OpenStreetMap Carto's own colors, as the style names them.
     static let carto = Self(name: "carto", isDark: false, translation: nil)
 
-    /// What tells one palette from another.
     let name: String
-    /// Whether the map it draws is a dark page: what the controls over the
-    /// map take their appearance from (``MapChrome``).
+    /// Whether the map it draws is a dark page, which the controls over the map
+    /// take their appearance from (``MapChrome``).
     let isDark: Bool
     private let translation: Translation?
 
-    /// Whether this is Carto's own palette, which the raster tiles of
+    /// Whether this is Carto's own palette, which the tiles of
     /// tile.openstreetmap.org are drawn in too.
     var isCarto: Bool { translation == nil }
 
     /// A palette that draws each of `shared`'s colors as its counterpart,
-    /// whatever it is put down as, except where `roles` gives the role
-    /// another, and any color neither names as `rule` works it out. Colors
-    /// are `#RRGGBB`, and `rule`'s `0xRRGGBB`; an entry that is not a color
-    /// is left out.
+    /// except where `roles` gives a role another, and works out any color
+    /// neither names by `rule`. Colors are `#RRGGBB`, and `rule`'s `0xRRGGBB`;
+    /// an entry that is not a color is left out.
     init(
         name: String,
         isDark: Bool,
@@ -107,18 +88,15 @@ nonisolated struct VectorTilePalette: Sendable, Hashable {
         translation?.color(color, as: role) ?? color
     }
 
-    /// Whether the palette names a color of its own for `color` as `role`,
-    /// rather than working one out: what a suite asks of the colors a map is
-    /// mostly made of.
+    /// Whether a table names a color of its own for `color` as `role`, rather
+    /// than the rule working one out.
     func names(_ color: CGColor, as role: Role) -> Bool {
         guard let translation, let rgb = Self.components(of: color)?.rgb else { return true }
         return translation.named(rgb, as: role) != nil
     }
 
-    /// The colors this palette's tables name, as text that is the same in
-    /// every launch of every build that draws in the same colors: what
-    /// tells a tile drawn in them from one drawn in others
-    /// (``VectorTileDrawing``). What the rule works out is not in it.
+    /// The colors this palette's tables name, as text that is the same in every
+    /// launch, for ``VectorTileDrawing``. What the rule works out is not in it.
     var tables: String {
         "\(name):\(translation?.listed ?? "")"
     }
@@ -146,13 +124,11 @@ nonisolated struct VectorTilePalette: Sendable, Hashable {
         }
     }
 
-    /// The number `#RRGGBB` writes, or `nil` for anything else.
     static func rgb(hex: String) -> UInt32? {
         guard hex.hasPrefix("#"), hex.count == hexLength else { return nil }
         return UInt32(hex.dropFirst(), radix: hexRadix)
     }
 
-    /// The opaque sRGB color `rgb` is.
     static func color(rgb: UInt32) -> CGColor {
         let channel = { (shift: UInt32) in CGFloat((rgb >> shift) & channelMask) / CGFloat(channelMask) }
         return CGColor(srgbRed: channel(redShift), green: channel(greenShift), blue: channel(0), alpha: 1)
@@ -175,9 +151,8 @@ nonisolated struct VectorTilePalette: Sendable, Hashable {
 
 private extension VectorTilePalette {
     /// One palette's tables, and what it has worked out or drawn since.
-    ///
     /// `@unchecked` for the `NSCache`, which is safe from any thread and not
-    /// declared so; everything else is immutable or behind a `Mutex`.
+    /// declared so.
     nonisolated final class Translation: @unchecked Sendable {
         private let shared: [UInt32: UInt32]
         private let roles: [Role: [UInt32: UInt32]]
@@ -218,7 +193,7 @@ private extension VectorTilePalette {
             return table
         }
 
-        /// Both tables, each in the order of its Carto colors.
+        /// In the order of Carto's colors, so that it is always the same.
         var listed: String {
             let roleTables = Role.allCases.compactMap { role in roles[role].map { "\(role)=\(Self.text(of: $0))" } }
             return ([Self.text(of: shared)] + roleTables).joined(separator: ";")
@@ -230,7 +205,6 @@ private extension VectorTilePalette {
                 .joined(separator: ",")
         }
 
-        /// The color the tables name for `rgb` as `role`, if either does.
         func named(_ rgb: UInt32, as role: Role) -> UInt32? {
             roles[role]?[rgb] ?? shared[rgb]
         }
@@ -247,8 +221,6 @@ private extension VectorTilePalette {
             return alpha < 1 ? opaque.copy(alpha: alpha) ?? opaque : opaque
         }
 
-        /// This palette's color for `rgb` as `role`: the one a table names,
-        /// or the one the rule works out.
         private func own(_ rgb: UInt32, as role: Role) -> UInt32 {
             named(rgb, as: role) ?? rule(rgb, role)
         }
@@ -260,19 +232,17 @@ private extension VectorTilePalette {
             let key = "\(asset)@\(unit)" as NSString
             if let kept = patterns.object(forKey: key) { return kept }
             guard let carto = icons.pattern(asset: asset, unit: unit) else { return nil }
-            // Two tiles may both find it missing and both draw it: the same
-            // picture twice, and the second one kept.
+            // Two tiles may both draw it: the same picture twice.
             guard let own = recolored(carto) else { return carto }
             patterns.setObject(own, forKey: key, cost: own.bytesPerRow * own.height)
             return own
         }
 
-        /// `picture` with each of its colors as this palette has it, as
-        /// see-through at every pixel as it was. A pattern is a few colors
-        /// and the soft edges between them and nothing, so each pixel takes
-        /// the counterpart of the color it is nearest to: translated one at
-        /// a time, the edge pixels, whose color is known only roughly, would
-        /// come out as a fringe of their own.
+        /// `picture` in this palette's colors, as see-through at every pixel as
+        /// it was. Each pixel takes the counterpart of the pattern's main color
+        /// it is nearest to: translated one at a time, the soft edges, whose
+        /// color is known only roughly, would come out as a fringe of their
+        /// own.
         private func recolored(_ picture: CGImage) -> CGImage? {
             guard var bitmap = PatternBitmap(picture) else { return nil }
             let colors = bitmap.mainColors()
@@ -281,9 +251,9 @@ private extension VectorTilePalette {
             return bitmap.image
         }
 
-        /// This palette's color for one of a pattern's: the tables' for it,
-        /// or for a color they name within a rounding of it, a pattern's
-        /// color being read back off its pixels, or the rule's.
+        /// This palette's color for one read back off a pattern's pixels: a
+        /// table's for it, or for a color within a rounding of it, or the
+        /// rule's.
         private func nearest(to rgb: UInt32) -> UInt32 {
             if let named = named(rgb, as: .pattern) { return named }
             let tables = [roles[.pattern] ?? [:], shared]
@@ -299,8 +269,8 @@ private extension VectorTilePalette {
     }
 }
 
-/// A pattern's pixels, to be read and written in place: four bytes each,
-/// red, green, blue and how opaque, the colors already multiplied by that.
+/// A pattern's pixels, to be read and written in place: four bytes each, the
+/// colors already multiplied by the opacity.
 nonisolated private struct PatternBitmap {
     private var bytes: [UInt8]
     private let width: Int
@@ -311,15 +281,14 @@ nonisolated private struct PatternBitmap {
     /// A pixel fainter than this says too little of its color to be counted
     /// among a pattern's colors.
     private static let faintest = 48
-    /// The colors told apart are sixteen levels of each of red, green and
-    /// blue: what a soft edge's rounding cannot move a color across.
+    /// The colors told apart are sixteen levels of each of red, green and blue.
     private static let levelShift: UInt32 = 4
     /// A pattern's main colors are at most this many, each at least this
     /// share of its pixels.
     private static let mostColors = 4
     private static let leastShare = 0.04
-    /// How far a color read off a pattern's pixels may be from the color the
-    /// pattern was drawn in: a level of each channel.
+    /// How far a color read off the pixels may be from the one the pattern was
+    /// drawn in.
     static let rounding = 16
 
     init?(_ picture: CGImage) {
@@ -368,7 +337,6 @@ nonisolated private struct PatternBitmap {
         return max(abs(left.red - right.red), abs(left.green - right.green), abs(left.blue - right.blue))
     }
 
-    /// A color's red, green and blue, each out of 255, or sums of them.
     private struct Channels {
         var red: Int
         var green: Int
@@ -385,9 +353,9 @@ nonisolated private struct PatternBitmap {
         }
     }
 
-    /// The pixel at `offset`'s color with its opacity divided back out, or
-    /// `nil` for one fainter than `faintest`. Asked once for every pixel, so
-    /// nothing here is made that has to be let go.
+    /// The color of the pixel at `offset` with its opacity divided back out, or
+    /// `nil` for one fainter than `faintest`. Asked for every pixel, so nothing
+    /// made here has to be let go.
     private func color(at offset: Int, faintest: Int) -> UInt32? {
         let alpha = Int(bytes[offset + 3])
         guard alpha >= faintest, alpha > 0 else { return nil }
@@ -402,9 +370,9 @@ nonisolated private struct PatternBitmap {
         return rgb & (mask << VectorTilePalette.redShift | mask << VectorTilePalette.greenShift | mask)
     }
 
-    /// The colors most of the pattern is drawn in, the commonest first:
-    /// each the mean of the pixels at its level. A pattern faint all over,
-    /// as Carto's red hatch is, is read from every pixel it has.
+    /// The colors most of the pattern is drawn in, the commonest first, each
+    /// the mean of the pixels at its level. A pattern faint all over, as
+    /// Carto's red hatch is, is read from every pixel it has.
     func mainColors() -> [UInt32] {
         let colors = mainColors(faintest: Self.faintest)
         return colors.isEmpty ? mainColors(faintest: 1) : colors
@@ -440,7 +408,7 @@ nonisolated private struct PatternBitmap {
     }
 
     /// Every pixel in the one of `replacements` that stands for the one of
-    /// `colors` it is nearest to, as opaque as it was.
+    /// `colors` it is nearest to.
     mutating func replace(_ colors: [UInt32], with replacements: [UInt32]) {
         var nearest: [UInt32: Channels] = [:]
         for offset in stride(from: 0, to: bytes.count, by: Self.bytesPerPixel) {

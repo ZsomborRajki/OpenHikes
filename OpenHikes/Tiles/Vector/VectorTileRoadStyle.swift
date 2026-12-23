@@ -2,32 +2,28 @@
 //  VectorTileRoadStyle.swift
 //  OpenHikes
 //
-//  What the map draws each road, railway and lift as: the `roads` layer of
-//  the Protomaps basemap, and the lifts, the light railways, the service
-//  roads and the roads being built that the vector extras add to it. Colors
-//  and widths are OpenStreetMap Carto's (`roads.mss`, `aerialways.mss`,
-//  `power.mss`), in the pixels of a 256-pixel tile, as the rest of
-//  ``VectorTileStyle`` is. The paths are `VectorTilePathStyle.swift`'s.
+//  What the map draws each road, railway and lift as, from the basemap's
+//  `roads` layer and what the vector extras add to it. The figures are
+//  OpenStreetMap Carto's (`roads.mss`, `aerialways.mss`, `power.mss`). The
+//  paths are in `VectorTilePathStyle.swift`.
 //
 
 import CoreGraphics
 
 nonisolated extension VectorTileStyle {
-    /// Each side of a road's casing, which separates a road from the ground
-    /// and from the road beside it. None below zoom 12, where a road is
+    /// Each side of a road's casing. None below zoom 12, where a road is
     /// narrower than its casing would be.
     static let casingWidth = ZoomCurve([(12, 0.5), (14, 0.75), (16, 1), (20, 2)])
 
-    /// A road's look, and its place among the roads of its level: a road
-    /// with a higher ``order`` is drawn over one with a lower.
+    /// A road's look, and its place among the roads of its level: a higher
+    /// ``order`` is drawn over a lower.
     struct Road: Sendable {
         let line: Line
         let order: Int
-        /// The look before ``casingWidth``'s first zoom, for the classes
-        /// Carto draws in the gray of an unimportant road until then.
+        /// The look before ``surfacedRoadZ``, for the classes Carto draws in
+        /// the gray of an unimportant road until then.
         var far: Line?
 
-        /// The look at zoom `z`.
         func line(at z: Int) -> Line {
             z < VectorTileStyle.surfacedRoadZ ? far ?? line : line
         }
@@ -37,13 +33,10 @@ nonisolated extension VectorTileStyle {
     static let surfacedRoadZ = 12
 
     /// The style of a feature in the `roads` layer, or `nil` for one not drawn
-    /// as a road: its `kind` and `kind_detail` first, then its `kind` alone.
-    /// A pier is drawn with the water (``isPier(kind:detail:)``), and a path
-    /// with the paths (``pathTraits(detail:access:)``): only a pedestrian
-    /// street among the basemap's paths is a road. A service road whose
-    /// `service` makes it a minor one is drawn as Carto draws those; the
-    /// basemap keeps no `service` on a road, so that is said of the extras'
-    /// service roads alone (``serviceRoad(service:)``).
+    /// as a road: a pier (``isPier(kind:detail:)``), and every path but a
+    /// pedestrian street (``pathTraits(detail:access:)``). Its `service` makes
+    /// a service road or a railway a minor one; the basemap keeps none on a
+    /// road, so a road's is the extras'.
     static func road(kind: String, detail: String?, service: String? = nil) -> Road? {
         guard !isPier(kind: kind, detail: detail),
               let listed = roads["\(kind)/\(detail ?? "")"] ?? roads["\(kind)/*"]
@@ -58,39 +51,31 @@ nonisolated extension VectorTileStyle {
         return road
     }
 
-    /// The basemap's kind for every path, track and flight of steps, and
-    /// for a pedestrian street.
+    /// The basemap's kind for every path, track, flight of steps and pedestrian
+    /// street.
     static let pathKind = "path"
 
-    /// Whether the basemap files a road as a service road, which the
-    /// extras' `service_roads` layer stands in for where a tile has it.
-    /// The basemap gives every `highway=service` the detail `service`,
-    /// whatever its own `service` tag says. A minor road with another
-    /// detail is a street: a street with a `service` tag of its own has
-    /// that tag's value as its detail, a residential street's `driveway`
-    /// among them, and Carto draws it as the street it is.
+    /// Whether the basemap files a road as a service road, which the extras'
+    /// `service_roads` layer stands in for. Every `highway=service` has the
+    /// detail `service`. A street with a `service` tag of its own has that
+    /// tag's value as its detail, `driveway` say, and is drawn as the street it
+    /// is.
     static func isServiceRoad(kind: String, detail: String?) -> Bool {
         kind == "minor_road" && detail == "service"
     }
 
-    /// The style of one of the extras' service roads, by its `service`:
-    /// absent on a road that serves a place.
+    /// The style of one of the extras' service roads, by its `service`.
     static func serviceRoad(service: String?) -> Road? {
         road(kind: "minor_road", detail: "service", service: service)
     }
 
-    /// The `service` values of a service road Carto draws as a minor one:
-    /// narrower, and not before zoom 16.
+    /// The `service` values of a service road Carto draws as a minor one.
     static let minorServices: Set<String> = ["parking_aisle", "driveway", "drive-through"]
 
-    /// The `service` values of a railway's minor trackage, which Carto draws
-    /// lighter and thinner than the line it serves, and not before zoom 13:
-    /// a station's sidings, a yard, the spur into a works.
+    /// The `service` values of a railway's minor trackage: a station's sidings,
+    /// a yard, the spur into a works.
     static let sidingServices: Set<String> = ["spur", "siding", "yard"]
 
-    /// The look of each class of railway's minor trackage: a main line's
-    /// keeps its dashes, in a paler gray; every other class shares one thin
-    /// line, a tram's from zoom 15 and the rest from 14.
     private static let sidings: [String: Line] = [
         "rail": railSiding,
         "tram": tramSiding,
@@ -104,28 +89,23 @@ nonisolated extension VectorTileStyle {
     /// Carto draws a closed path from this zoom, and an open one before it.
     static let closedPathZ = 15
 
-    /// The `access` values that close a way to the public, as Carto reads
-    /// them (`carto_int_access` in its `functions.sql`).
+    /// The `access` values that close a way to the public (`carto_int_access`
+    /// in Carto's `functions.sql`).
     static let closingAccess: Set<String> = [
         "no", "private", "permit", "agricultural", "forestry", "agricultural;forestry",
     ]
 
-    /// Keyed `kind/kind_detail`, with `kind/*` for every detail not listed,
-    /// and listed in the order they are drawn: OpenStreetMap Carto's
-    /// `z_order`, so the more important road's surface runs through a
-    /// junction. The archive cannot say this: it gives every road the same
-    /// `sort_rank`.
+    /// Keyed `kind/kind_detail`, with `kind/*` for every detail not listed, in
+    /// the order they are drawn: OpenStreetMap Carto's `z_order`, so the more
+    /// important road's surface runs through a junction. The archive gives
+    /// every road the same `sort_rank`.
     ///
-    /// Links come under every street, as Carto has them, and runways,
-    /// railways and lifts over the roads they cross. The archive files a
-    /// highway it has no kind for as `other`, with the highway as its detail:
-    /// of those only the living street, a street people walk down, is drawn.
+    /// The archive files a highway it has no kind for as `other`, with the
+    /// highway as its detail: of those only the living street is drawn.
     ///
-    /// The archive files every way with a `railway` tag as `rail`, with the
-    /// tag's value as its detail: a station's outline, a turntable, a
-    /// ventilation shaft. Only the details that are track are listed, so the
-    /// rest is not drawn as track. A lift is drawn by its kind too: the
-    /// basemap keeps the cable cars and the vector extras bring the rest.
+    /// It files every way with a `railway` tag as `rail`, with the tag's value
+    /// as its detail, a station's outline and a turntable among them, so only
+    /// the details that are track are listed.
     private static let roads: [String: Road] = Dictionary(
         uniqueKeysWithValues: [
             ("ferry/*", ferry),
@@ -165,9 +145,8 @@ nonisolated extension VectorTileStyle {
         }
     )
 
-    /// Carto's look for a secondary and a tertiary road before zoom 12: a
-    /// thin line in the gray of an unimportant road, where their own pale
-    /// yellow and white would be lost on the ground.
+    /// Carto's look for a secondary and a tertiary road before zoom 12, where
+    /// their own pale yellow and white would be lost on the ground.
     private static let farRoads: [String: Line] = [
         "major_road/secondary": Line(
             color: unimportantRoad,
@@ -181,13 +160,11 @@ nonisolated extension VectorTileStyle {
 
     // MARK: Roads being built
 
-    /// A road being built, from the extras' `construction` layer: the color
-    /// of the road it is to be, a minor one's in gray, with dashes down it
-    /// in the color of the road's own surface (`roads.mss`'s
-    /// `highway_construction`). A service road's `service` is given where it
-    /// makes it a minor one, which Carto draws narrower and not before zoom
-    /// 17. `nil` for a kind Carto draws no such line for, and before the
-    /// zoom it first draws one.
+    /// A road being built, from the extras' `construction` layer: the color of
+    /// the road it is to be, a minor one's in gray, with dashes down it in the
+    /// color of its surface (`highway_construction` in `roads.mss`). `nil` for
+    /// a kind Carto draws no such line for, and before the zoom it first draws
+    /// one.
     static func construction(kind: String?, z: Int, service: String? = nil) -> Line? {
         guard let kind, let listed = constructionClasses[kind] else { return nil }
         let shapes = kind == "service" && service.map(minorServices.contains) == true
@@ -205,8 +182,7 @@ nonisolated extension VectorTileStyle {
         )
     }
 
-    /// The look of one class of road being built: the line's color, its
-    /// dashes', and its shape from each zoom.
+    /// The line's color, its dashes', and its shape from each zoom.
     private struct ConstructionClass {
         let color: CGColor
         var center = VectorTileStyle.color("#FFFFFF")
@@ -245,11 +221,10 @@ nonisolated extension VectorTileStyle {
             "raceway": ConstructionClass(color: constructionGray, center: unpavedRoad, shapes: serviceConstruction),
         ]
     }()
-    /// Carto's `@road-fill`, the surface of a road of unknown class.
     private static let unpavedRoad = color("#DDDDDD")
 
-    /// From zoom `z`: the line's width, the width of the dashes down it,
-    /// and their dash and gap, in pixels.
+    /// From zoom `z`: the line's width, the width of the dashes down it, and
+    /// their dash and gap, in pixels.
     private struct ConstructionShape {
         let z: Int
         let width: CGFloat
@@ -269,15 +244,14 @@ nonisolated extension VectorTileStyle {
         ConstructionShape(z: 16, width: 6, dashes: minorDashesZ16, dash: 8, gap: 6),
         ConstructionShape(z: z17, width: 8, dashes: 7, dash: 8, gap: 6),
     ]
-    /// A service road's and a road's of unknown class, from zoom 15, the
-    /// dashes as wide as the line at first.
+    /// A service road's and a road's of unknown class.
     private static let serviceConstruction = [
         ConstructionShape(z: 15, width: 2, dashes: 2, dash: 6, gap: 4),
         ConstructionShape(z: 16, width: serviceZ16.width, dashes: serviceZ16.dashes, dash: 8, gap: 6),
         ConstructionShape(z: z17, width: 7, dashes: serviceZ17Dashes, dash: 8, gap: 6),
         ConstructionShape(z: z18, width: 8, dashes: 7, dash: 8, gap: 6),
     ]
-    /// A driveway's, a parking aisle's and a drive-through's, from zoom 17.
+    /// A driveway's, a parking aisle's and a drive-through's.
     private static let minorServiceConstruction = [
         ConstructionShape(z: z17, width: minorServiceZ17.width, dashes: minorServiceZ17.dashes, dash: 8, gap: 6),
         ConstructionShape(z: z18, width: minorServiceZ18.width, dashes: minorServiceZ18.dashes, dash: 8, gap: 6),
@@ -294,12 +268,11 @@ nonisolated extension VectorTileStyle {
 
     // MARK: Power lines' towers
 
-    /// A tower or a pole of a power line, as a square of `side` pixels: a
-    /// tower's with Carto's white eye, and from zoom 15 its cross.
+    /// A tower or a pole of a power line: a square of `side` pixels, a tower's
+    /// with a white eye and, from zoom 15, a cross.
     struct PowerPoint: Sendable {
         let color: CGColor
         let side: CGFloat
-        /// The white eye's width, or zero for none.
         let eye: CGFloat
         let hasCross: Bool
     }
@@ -308,9 +281,7 @@ nonisolated extension VectorTileStyle {
     /// How many of the cross's strokes side by side would fill the square.
     static let powerPointCrossShare: CGFloat = 13
 
-    /// The mark of a feature in the extras' `power_points` layer
-    /// (`power.mss`): a tower from zoom 14, larger from 15 and from 17, and
-    /// a pole from 16.
+    /// The mark of a feature in the extras' `power_points` layer (`power.mss`).
     static func powerPoint(kind: String?, z: Int) -> PowerPoint? {
         switch kind {
         case "tower" where z == towerZ:
@@ -327,8 +298,7 @@ nonisolated extension VectorTileStyle {
     private static let towerZ = 14
     private static let poleZ = 16
     private static let towerGray = color("#868686")
-    /// The eye of a tower five pixels across: five sevenths of it, as the
-    /// seven-pixel one's is.
+    /// Five sevenths of the tower, as the seven-pixel one's is.
     private static let towerEye: CGFloat = 3.6
 }
 
@@ -361,7 +331,6 @@ nonisolated private extension VectorTileStyle {
         width: ZoomCurve([(10, 0.5), (12, 1), (14, 4), (16, 7), (20, 25)]),
         casing: color("#8F8F8F")
     )
-    /// From zoom 14, where Carto first draws one.
     static let service = Line(
         color: color("#FFFFFF"),
         width: ZoomCurve([(14, 1), (16, 3), (20, 12)]),
@@ -372,7 +341,6 @@ nonisolated private extension VectorTileStyle {
         width: ZoomCurve([(12, 0.5), (13, 1), (14, 2), (16, 6), (20, 24)]),
         casing: color("#BBBBBB")
     )
-    /// A minor road in Carto's paler gray.
     static let livingStreet = Line(
         color: color("#EDEDED"),
         width: ZoomCurve([(12, 0.5), (13, 1), (14, 2), (16, 6), (20, 24)]),
@@ -384,8 +352,8 @@ nonisolated private extension VectorTileStyle {
         casing: color("#999999")
     )
     static let subway = Line(color: color("#999999"), width: ZoomCurve([(12, 0.5), (16, 1)]), alpha: 0.5)
-    /// Carto's railway: a gray line with white dashes down it from zoom 12,
-    /// a thin gray one before.
+    /// A gray line with white dashes down it from zoom 12, a thin gray one
+    /// before.
     static let railway = Line(
         color: color("#707070"),
         width: ZoomCurve([(10, 0.5), (11, 1), (12, 2), (13, 3), (z17, 3), (z18, 4)]),
@@ -396,7 +364,6 @@ nonisolated private extension VectorTileStyle {
         )
     )
     static let tram = Line(color: color("#6E6E6E"), width: ZoomCurve([(12, 0.75), (14, 1), (z17, 2)]))
-    /// A main line's sidings: paler, a pixel narrower, the dashes kept.
     static let railSiding = Line(
         color: color("#AAAAAA"),
         width: ZoomCurve([(13, 2), (z17, 2), (z18, 3)]),
@@ -416,11 +383,10 @@ nonisolated private extension VectorTileStyle {
         color: color("#999999"),
         width: ZoomCurve([(14, 0.75), (16, 0.75), (z17, 1), (z18, minorTrackageZ18), (z19, 2)])
     )
-    /// Carto draws an unused line light and broken, and only up close.
     static let disusedRailway = Line(color: color("#AAAAAA"), width: ZoomCurve([(15, 2)]), dash: [1, 2])
     static let ferry = Line(color: color("#6666FF"), width: ZoomCurve([(8, 0.5), (12, 1), (16, 2)]), dash: [6, 4])
 
-    /// A service road Carto draws as a minor one (`@minor-service-width`).
+    /// Carto's `@minor-service-width`.
     static let minorServiceWidthZ17: CGFloat = 3.5
     static let minorServiceWidthZ18: CGFloat = 4.75
     static let minorServiceWidthZ19: CGFloat = 5.5
@@ -432,8 +398,7 @@ nonisolated private extension VectorTileStyle {
         casing: color("#BBBBBB")
     )
 
-    /// Carto's `#aeroways`: a runway and a taxiway in one blue-gray, from
-    /// zoom 11.
+    /// Carto's `#aeroways`.
     static let aerowayFill = color("#BBBBCC")
     static let runwayWidthZ15: CGFloat = 18
     static let runway = Line(
@@ -445,15 +410,12 @@ nonisolated private extension VectorTileStyle {
         width: ZoomCurve([(11, 1), (12, 1), (13, 2), (14, 4), (15, 6), (16, 8)])
     )
 
-    /// A light railway, a narrow-gauge line or a funicular: a plain gray
-    /// line, paler the wider the map.
     static let lightRail = Line(color: color("#666666"), width: ZoomCurve([(10, 0.75), (12, 1), (13, 2)]))
     static let miniatureRailway = Line(color: color("#999999"), width: ZoomCurve([(15, 1), (z17, 2)]))
 
-    /// Carto's lifts (`aerialways.mss`), each a thin gray line from zoom 12
-    /// with marks along it: dots for the cabins of a cable car or a gondola,
-    /// long gray marks for a goods lift, and ticks for the chairs and bars
-    /// of every other kind.
+    /// Carto's lifts (`aerialways.mss`), each a thin gray line with marks along
+    /// it: dots for the cabins of a cable car or a gondola, long marks for a
+    /// goods lift, and ticks for the chairs and bars of every other kind.
     static let liftGray = color("#808080")
     static let liftInk = color("#000000")
     static let liftWidth = ZoomCurve([(12, 1)])

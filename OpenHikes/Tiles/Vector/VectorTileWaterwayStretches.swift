@@ -3,28 +3,23 @@
 //  OpenHikes
 //
 //  Which stretches of the basemap's waterways run along one of the vector
-//  extras' lines. The basemap joins a stream's pieces into one line, and keeps
-//  neither whether a piece runs all year nor whether it goes underground, so
-//  the extras give those pieces again: the `intermittent` layer the ones that
-//  do not always run, drawn broken, and the `culverts` layer the ones through
-//  a tunnel or a culvert, drawn as Carto draws a tunnel. A waterway is parted
-//  where it runs along one of those lines, and the rest is drawn whole. A
-//  river a seasonal stream or a culvert crosses lies across the line's band,
-//  not along it, and so stays whole.
+//  extras' lines: the `intermittent` layer's, which do not always run, or the
+//  `culverts` layer's, which are underground. The basemap joins a stream's
+//  pieces into one line and keeps neither.
 //
 //  A waterway is judged a short piece at a time, since the basemap may run one
-//  straight line through where a stream stops running all year or goes into a
-//  culvert. A piece runs along a line where both its ends lie within that
-//  line's band, and its middle too, beside a piece of the line running the
-//  same way. The two archives simplify a line apart, so neither's points are
-//  the other's, but each lies within the band of the other's line.
+//  straight line through where a stream goes into a culvert. A piece runs along
+//  a line where both its ends lie within that line's band, and its middle too,
+//  beside a piece of the line running the same way: a river the line only
+//  crosses stays whole. The two archives simplify a line apart, so neither's
+//  points are the other's, but each lies within the band of the other's line.
 //
 
 import Algorithms
 import CoreGraphics
 
 nonisolated struct VectorTileWaterwayStretches {
-    /// One piece of one of the extras' lines, and half its band.
+    /// A piece of one of the extras' lines, and half its band.
     private struct Segment {
         let start: CGPoint
         let end: CGPoint
@@ -41,8 +36,8 @@ nonisolated struct VectorTileWaterwayStretches {
             return hypot(point.x - (start.x + along * line.dx), point.y - (start.y + along * line.dy))
         }
 
-        /// Whether `other` runs within ``VectorTileWaterwayStretches/turn``
-        /// of this piece, either way along it.
+        /// Whether `other` runs within ``VectorTileWaterwayStretches/turn`` of
+        /// this piece, either way along it.
         func runs(as other: CGVector) -> Bool {
             let lengths = hypot(run.dx, run.dy) * hypot(other.dx, other.dy)
             let sine = abs(run.dx * other.dy - run.dy * other.dx)
@@ -55,15 +50,15 @@ nonisolated struct VectorTileWaterwayStretches {
         let y: Int
     }
 
-    /// The sine of the widest angle a stretch may make with one of the
-    /// lines and still run along it: 30°.
+    /// The sine of the widest angle a stretch may make with a line and still
+    /// run along it: 30°.
     private static let turn: CGFloat = 0.5
     /// How many squares the pieces are filed in along each side of the
     /// archive's tile.
     private static let cellsAcross: CGFloat = 16
 
-    /// How many pieces one straight line of a waterway is judged in at
-    /// most, however long a tile off the network makes it.
+    /// The most pieces one straight line is judged in, however long a tile off
+    /// the network makes it.
     private static let mostPieces = 1024
 
     private let cells: [Cell: [Segment]]
@@ -72,15 +67,13 @@ nonisolated struct VectorTileWaterwayStretches {
     private let bounds: CGRect
 
     /// - Parameters:
-    ///   - lines: each of the extras' lines' parts in the picture's pixels,
-    ///     with half the band a waterway along it lies within.
+    ///   - lines: the extras' lines in the picture's pixels, each with half the
+    ///     band a waterway along it lies within.
     ///   - frame: the archive's tile on the picture. A piece is filed only
-    ///     within it and a square's width around it, which holds the buffer
-    ///     the archive draws past its edge, so a tile off the network that
-    ///     says otherwise costs no more than one that does not.
+    ///     within it and a square's width around it, which holds the archive's
+    ///     buffer, so a tile off the network that says otherwise costs no more.
     ///   - piece: the length a waterway is judged in pieces of.
-    ///   - bounds: the picture. A stretch that is nowhere near it is drawn
-    ///     nowhere, and is never asked about.
+    ///   - bounds: the picture. A stretch nowhere near it is never asked about.
     init(_ lines: [(parts: [[CGPoint]], reach: CGFloat)], frame: CGRect, piece: CGFloat, bounds: CGRect) {
         let square = frame.width / Self.cellsAcross
         let filed = (
@@ -112,8 +105,8 @@ nonisolated struct VectorTileWaterwayStretches {
         self.bounds = bounds
     }
 
-    /// `parts` divided into the stretches along one of the lines and the
-    /// rest, or `nil` where no stretch runs along one.
+    /// `parts` divided into the stretches along one of the lines and the rest,
+    /// or `nil` where no stretch runs along one.
     func split(_ parts: [[CGPoint]]) -> (along: [[CGPoint]], rest: [[CGPoint]])? {
         guard !cells.isEmpty else { return nil }
         var along: [[CGPoint]] = []
@@ -144,8 +137,8 @@ nonisolated struct VectorTileWaterwayStretches {
         return (along, rest)
     }
 
-    /// The line from `start` to `end` in pieces of about ``piece``, or
-    /// whole where it is nowhere near the picture.
+    /// The line from `start` to `end` in pieces of about ``piece``, or whole
+    /// where it is nowhere near the picture.
     private func pieces(from start: CGPoint, to end: CGPoint) -> [(CGPoint, CGPoint)] {
         let run = CGVector(dx: end.x - start.x, dy: end.y - start.y)
         guard isNearPicture(start, run) else { return [(start, end)] }
@@ -170,8 +163,8 @@ nonisolated struct VectorTileWaterwayStretches {
             .intersects(bounds)
     }
 
-    /// Whether `point` lies within the band of one of the lines, beside a
-    /// piece of it running as `run` does where one is given.
+    /// Whether `point` lies within the band of one of the lines, beside a piece
+    /// of it running as `run` does where one is given.
     private func lies(_ point: CGPoint, running run: CGVector? = nil) -> Bool {
         let cell = Cell(x: Self.index(point.x, side), y: Self.index(point.y, side))
         return cells[cell]?.contains { segment in

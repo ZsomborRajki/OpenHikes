@@ -2,8 +2,7 @@
 //  VectorTileReading.swift
 //  OpenHikes
 //
-//  An archive tile read as the tile that is drawn of it: what the painter
-//  and the choosers of names, icons, plates and arrows all ask it for.
+//  An archive tile read as the tile that is drawn of it.
 //
 
 import CoreGraphics
@@ -24,8 +23,8 @@ nonisolated struct VectorTileReading {
     )
 
     /// The features of `type` in `layerName`, each with where it goes on the
-    /// picture. Read as they are walked: a dense tile's layers are walked
-    /// several times over, for a few features each time.
+    /// picture. Lazy, because a dense tile's layers are walked several times
+    /// over for a few features each time.
     func features(
         in layerName: String,
         type: MapboxVectorTile.GeometryType

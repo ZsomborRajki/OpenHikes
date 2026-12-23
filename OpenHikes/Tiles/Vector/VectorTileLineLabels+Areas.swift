@@ -2,52 +2,21 @@
 //  VectorTileLineLabels+Areas.swift
 //  OpenHikes
 //
-//  A protected area's name along the inside of its edge, as OpenStreetMap
-//  Carto writes a national park's, a nature reserve's or aboriginal lands'
-//  from zoom 13 once the area covers 192,000 square pixels
-//  (`protected-areas-text` in `admin.mss`): in the green of its border, or
-//  the brown of aboriginal lands', 10 pixels inside the edge, and about every
-//  750 pixels along it. The name stays on the area's side of the edge however
-//  it reads, so two areas that share an edge are named on either side of it.
+//  A protected area's name along the inside of its edge, as OpenStreetMap Carto
+//  writes one from zoom 13 once the area covers 192,000 square pixels
+//  (`protected-areas-text` in `admin.mss`). It stays on the area's side of the
+//  edge however it reads, so two areas that share an edge are named on either
+//  side of it.
+//
 //  Carto spaces the names along the whole edge, which no tile here sees, so a
-//  name stands where the edge crosses a grid laid over the world 750 pixels
-//  apart, as a road's number does (`VectorTileShields`): the tiles on either
-//  side of an edge between two agree on where the names go.
+//  name stands where the edge crosses a grid laid over the world, as a road's
+//  number does (`VectorTileShields`), and the tiles on either side of a seam
+//  agree (``edgeCrossings(of:origin:every:clearance:)``).
 //
-//  Near a corner of the grid an edge crosses a line down it and a line across
-//  it close together, and two tiles either side of a seam would each name
-//  the crossing on their side, nearer each other than Carto's 250 pixels.
-//  So a crossing of a line across gives way to a crossing of a line down
-//  near it along the edge. An edge that runs along a line of the grid, back
-//  and forth across it, would be named at each crossing, so a crossing with
-//  two more of the same line that near it gives way, and the edge is named
-//  as an edge beside the line would be. A ring that crosses a line and back
-//  keeps both crossings. A tile sees only its own stretch of
-//  the edge, so past the ends of that stretch it takes the edge to run
-//  straight on: an edge that turns beyond what a tile sees can still be
-//  named on both sides of a seam nearer than Carto would.
-//
-//  Every 375th tile a line of the grid runs along a seam, and where an edge
-//  crosses it, worked out along the stretch each tile sees, lands a rounding
-//  either side. The grid line's own place decides which tile names it
-//  (`VectorTileShields.GridCrossing`).
-//
-//  The vector extras' `protected_areas` layer gives an area its size and its
-//  names from zoom 13 where it is that large by then, and every area its own
-//  at zoom 14, the deepest zoom every offline download holds. So the size is
-//  read again at each zoom drawn: at the archive's zooms, and at those drawn
-//  deeper than it goes.
-//
-//  The archive cuts an area along a square its buffer outside its tile, and
-//  that cut is no edge of the area, so a ring's sides along the cut are not
-//  named. The rest of the ring is, the buffer's stretch too: an edge just
-//  outside the tile has its name 10 pixels inside it, where the tile the edge
-//  runs in has no room to set it. A ring keeps the archive's winding, which
-//  puts the area on its right as it runs, the side the name goes.
-//
-//  An edge that follows field boundaries turns sharper from letter to letter
-//  than a name may bend, so most of the tiles an edge crosses fit no name.
-//  Mapnik refuses those the same way.
+//  The archive cuts an area along a square its buffer outside its tile. That
+//  cut is no edge of the area, so a ring's sides along it are not named. The
+//  rest of the buffer's stretch is: an edge just outside the tile has its name
+//  10 pixels inside. A ring keeps the archive's winding, the area on its right.
 //
 
 import Algorithms
@@ -58,9 +27,9 @@ import RealModule
 nonisolated extension VectorTileLineLabels {
     /// Carto names a protected area along its edge from this zoom.
     static let areaEdgeZ = 13
-    /// The zoom the extras give every protected area its size and its names
-    /// at, however small: the deepest zoom every offline download holds,
-    /// which the map draws each deeper zoom from where it has no zoom 15.
+    /// The zoom the extras give every protected area its size and its names at,
+    /// however small: the deepest zoom every offline download holds, which
+    /// deeper ones are then drawn from.
     static let areaEdgeEveryAreaZ = 14
     /// The least size of an area named along its edge, in the square pixels
     /// of a 256-pixel tile at the zoom drawn: Carto's `way_pixels`.
@@ -68,13 +37,14 @@ nonisolated extension VectorTileLineLabels {
     /// How far outside its tile the archive cuts a protected area, in the
     /// pixels of a 256-pixel tile: the extras' `buffer` for the layer.
     static let areaEdgeBuffer: CGFloat = 8
-    /// The extras' kind for aboriginal lands, whose border and name are
-    /// brown where every other protected area's are green.
+    /// The extras' kind for aboriginal lands, drawn brown where every other
+    /// protected area is green.
     static let aboriginalLandsKind = "aboriginal_lands"
 
     /// The edges of the protected areas `reading` names at its zoom: the
-    /// stretches of each large enough area's rings between the archive's
-    /// cuts, each running as its ring does.
+    /// stretches of each large enough area's rings between the archive's cuts.
+    /// The size is read at the zoom drawn, which can be deeper than the
+    /// archive's.
     static func areaEdges(in reading: VectorTileReading, language: String) -> [NamedLine] {
         guard reading.target.z >= areaEdgeZ else { return [] }
         let layerName = VectorTileRasterizer.protectedAreasLayer
@@ -100,14 +70,11 @@ nonisolated extension VectorTileLineLabels {
     }
 
     /// Where along `path` a name `width` wide is tried, on a line each tile
-    /// sees only a stretch of: where it crosses a line of a grid laid over
-    /// the whole world, `spacing` apart, with `origin` the picture's corner
-    /// on it (``edgeCrossings(of:origin:every:clearance:)``). Each mark may
-    /// slide by `step` either way, no further than a quarter of `spacing`,
-    /// and only as far as the name stays on the line. Marks stand far enough
-    /// apart along the line that two names at neighbouring marks stand at
-    /// least `apart` from each other however each slid, in the same tile or
-    /// on either side of a seam, where the line runs on as the tile sees it.
+    /// sees only a stretch of: at its
+    /// ``edgeCrossings(of:origin:every:clearance:)``. Each mark may slide by
+    /// `step` either way, no further than a quarter of `spacing`. Marks stand
+    /// far enough apart that two names stand at least `apart` from each other
+    /// however each slid, in one tile or either side of a seam.
     static func marks(
         along path: MeasuredPath,
         origin: CGPoint,
@@ -127,25 +94,24 @@ nonisolated extension VectorTileLineLabels {
         }
     }
 
-    /// Where along `points` the line crosses the world's grid, `spacing`
-    /// apart with `origin` the picture's corner on it, at which a name may
-    /// stand. A crossing with two more of the same grid line within
-    /// `clearance` of it along the line is none: the line runs along that
-    /// grid line, back and forth across it, where a ring that crosses one
-    /// and back keeps both crossings. Of the rest, every crossing of a line
-    /// down the map stands, and a crossing of a line across the map only
-    /// where it is no nearer than `clearance` to one down. Past its first and
-    /// last points the line is taken to run straight on, so a tile that sees
-    /// only its own stretch of an edge gives way to a crossing just beyond
-    /// it, as the tile that holds that crossing names it.
+    /// Where along `points` a name may stand: the crossings of a grid laid over
+    /// the world, `spacing` apart with `origin` the picture's corner on it,
+    /// less two kinds.
     ///
-    /// The crossings come nearest the line's start first, and each grid
-    /// line's keep that order, so each rule asks only the crossings nearest
-    /// the one it weighs (``crowded(_:within:)``,
-    /// ``hasNeighbor(of:among:within:)``). A park's boundary that follows
-    /// field edges along a grid line crosses it again and again, and asking
-    /// every crossing about every other took time in the square of their
-    /// number, on every tile drawn from the archive's tile.
+    /// - A crossing with two more of the same grid line within `clearance`
+    ///   along the line: the edge runs along that grid line, back and forth
+    ///   across it. A ring that crosses one and back keeps both.
+    /// - A crossing of a line across the map nearer than `clearance` to one of
+    ///   a line down it: near a corner of the grid, two tiles either side of a
+    ///   seam would each name one.
+    ///
+    /// Past its ends the line is taken to run straight on, so a tile gives way
+    /// to a crossing just beyond its stretch, as the tile that holds it names
+    /// it. An edge that turns there can still be named on both sides of a seam.
+    ///
+    /// Each grid line's crossings come in order along the line, so each rule
+    /// asks only the nearest ones: a boundary that follows a grid line crosses
+    /// it again and again, and asking every one about every other is quadratic.
     static func edgeCrossings(
         of points: [CGPoint],
         origin: CGPoint,
@@ -174,11 +140,9 @@ nonisolated extension VectorTileLineLabels {
         }
     }
 
-    /// Which of `distances`, one grid line's crossings nearest the line's
-    /// start first, have two more of that line within `clearance` along the
-    /// line. Those within `clearance` of a crossing stand next to it in that
-    /// order, on either side, so the two nearest on each side decide: either
-    /// two on one side, or one on each.
+    /// Which of `distances`, one grid line's crossings in order, have two more
+    /// within `clearance`. Those stand next to it, so the two nearest on each
+    /// side decide.
     static func crowded<Distances: RandomAccessCollection<CGFloat>>(
         _ distances: Distances,
         within clearance: CGFloat
@@ -193,9 +157,8 @@ nonisolated extension VectorTileLineLabels {
         }
     }
 
-    /// Whether any of `sorted`, nearest the line's start first, stands
-    /// within `clearance` of `distance` along the line. Only the nearest on
-    /// either side of it can, found by halving.
+    /// Whether any of `sorted` stands within `clearance` of `distance`. Only
+    /// the nearest on either side can.
     static func hasNeighbor<Distances: RandomAccessCollection<CGFloat>>(
         of distance: CGFloat,
         among sorted: Distances,
@@ -216,12 +179,11 @@ nonisolated extension VectorTileLineLabels {
         }
     }
 
-    /// The stretches of the closed `ring` between the sides along the
-    /// archive's `cut`, a square around its tile, each running as the ring
-    /// does: a side lies along the cut where both its ends lie on one of the
-    /// square's sides, `within` the arithmetic's error. A stretch that runs
-    /// on across the ring's first point is one stretch, and a ring the cut
-    /// leaves whole is one stretch back to its start.
+    /// The stretches of the closed `ring` between its sides along the archive's
+    /// `cut`. A side lies along the cut where both its ends lie on one of the
+    /// square's sides, to `tolerance`. A stretch that runs on across the ring's
+    /// first point is one stretch, and a ring the cut leaves whole is one back
+    /// to its start.
     static func stretches(of ring: [CGPoint], cutAlong cut: CGRect, within tolerance: CGFloat) -> [[CGPoint]] {
         guard let start = ring.first, ring.count > 2 else { return [] }
         var stretches: [[CGPoint]] = []
@@ -243,8 +205,7 @@ nonisolated extension VectorTileLineLabels {
         return stretches
     }
 
-    /// The line of the grid a crossing crosses, which gathers one line's
-    /// crossings.
+    /// The grid line a crossing is of.
     private struct GridLine: Hashable {
         let isDown: Bool
         let line: CGFloat
@@ -255,12 +216,9 @@ nonisolated extension VectorTileLineLabels {
         }
     }
 
-    /// Whether the side from `from` to `to` lies along one of `cut`'s sides:
-    /// both its ends on that side's line, to `tolerance` and inclusive.
-    ///
-    /// Never where an end or the line is not finite, even an end at the
-    /// line's own infinity: `isApproximatelyEqual` calls two equal
-    /// infinities equal, and an end at infinity lies along no cut.
+    /// Whether the side from `from` to `to` lies along one of `cut`'s sides.
+    /// Never for one that is not finite: `isApproximatelyEqual` calls two equal
+    /// infinities equal.
     private static func runs(from: CGPoint, to: CGPoint, along cut: CGRect, within tolerance: CGFloat) -> Bool {
         let lines: [(CGFloat, CGFloat, CGFloat)] = [
             (from.x, to.x, cut.minX), (from.x, to.x, cut.maxX),

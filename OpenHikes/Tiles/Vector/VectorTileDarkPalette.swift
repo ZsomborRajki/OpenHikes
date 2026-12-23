@@ -2,45 +2,26 @@
 //  VectorTileDarkPalette.swift
 //  OpenHikes
 //
-//  The dark maps' colors: for each color OpenStreetMap Carto draws the
-//  light map in, the color OpenHikes Dark draws the same thing in
-//  (``VectorTilePalette``). The left of each pair is Carto's, as the style
-//  and `VectorTilePoints.json` spell it, and is only ever a name here; the
-//  right is this map's own. OpenHikes Terrain Dark is drawn in the same
-//  colors, with its relief over the ground (``ReliefShading/Look/dark``):
-//  where the ground is level the two maps are one picture.
+//  The dark maps' colors: OpenHikes Dark's, and OpenHikes Terrain Dark's, whose
+//  relief lies over them (``ReliefShading/Look/dark``). The left of each pair
+//  is Carto's, as the style and `VectorTilePoints.json` spell it, and only a
+//  name here.
 //
 //  What the colors are chosen by:
-//  - The ground is dark and nearly without color, and what grows on it
-//    keeps Carto's order: a wood is darker than a meadow, and both are
-//    greener than a field. Carto's lightest ground, the land itself, is the
-//    darkest here, so the pairs are no inversion.
-//  - Water is the one large thing lighter than the land, so a stream a
-//    pixel wide is still found in a wood and in a meadow, and the sea is
-//    told from a beach by more than its hue. It is as light as it can be
-//    and leave a place's name 7:1 on it. Ice is darker than a lake, where
-//    Carto's is lighter, so the two stay apart and a path over a glacier
-//    is read as easily as one over rock.
-//  - A street is lighter than the ground it crosses and cased darker than
-//    it, where Carto's is white cased gray. The classed roads keep Carto's
-//    hues, a motorway's red through a secondary's yellow, dimmed.
-//  - Whatever is read rather than seen, a name, a path, an icon, a
-//    border, is light: Carto's black is nearly white, and its pale grays,
-//    which mark what is closed or matters least, are dim.
-//  - A road's number has no halo and stands on the road's own surface, so
-//    its ink is nearly white, tinted with the road's hue, and keeps 4.5:1
-//    against the plate as a street's name keeps it against the ground.
-//  - A halo is the color of the dark ground, so a name is cut out of
-//    whatever it crosses as Carto's white halo cuts one out.
-//  - The lines of equal height on a map that draws its relief, and the
-//    heights written along them, are a pale brown where the light map's
-//    are a dark one, so a line is found on a slope in shadow and on one
-//    in the light.
+//  - The land is the darkest ground, a wood is darker than a meadow, and water
+//    is lighter than both, so that a stream a pixel wide is found in either.
+//    Water is as light as leaves a place's name 7:1 on it. Ice is darker than a
+//    lake, where Carto's is lighter, so a path over it is read easily.
+//  - A street is lighter than the ground it crosses. The classed roads keep
+//    Carto's hues, dimmed.
+//  - Whatever is read, a name, a path, an icon or a border, is light, and what
+//    Carto marks in a pale gray as closed or minor is dim.
+//  - A road's number has no halo and stands on the road's surface, so its ink
+//    keeps 4.5:1 against the plate.
+//  - A line of equal height is a pale brown, found on a slope in shadow and on
+//    one in the light.
 //
-//  A color Carto adds, or one of the few not listed, is drawn by rule
-//  (``VectorTileDarkening``), so nothing here has to be complete for the
-//  map to be readable. `VectorTileDarkPaletteTests` holds the table to the
-//  colors the map is mostly made of.
+//  A color not listed is drawn by rule (``VectorTileDarkening``).
 //
 
 nonisolated extension VectorTilePalette {
@@ -66,7 +47,6 @@ nonisolated enum VectorTileDarkPalette {
 
     // MARK: Whatever it is put down as
 
-    /// The ground, the water and what stands on them.
     static let ground: [Pair] = [
         ("#F2EFE9", "#1C1E20"), // land
         ("#AAD3DF", "#215275"), // water, the sea, a salt pond
@@ -173,7 +153,6 @@ nonisolated enum VectorTileDarkPalette {
         ("#AAAAAA", "#55585C"), // a breakwater
     ]
 
-    /// A street's surface, and its plate's.
     static let surfaces: [Pair] = [
         ("#E892A2", "#93405A"), // a motorway
         ("#F9B29C", "#9B5338"), // a trunk road
@@ -186,7 +165,8 @@ nonisolated enum VectorTileDarkPalette {
         ("#AAAAAA", "#55585C"), // a minor road being built
     ]
 
-    /// Its casing, darker than the ground it crosses.
+    /// Its casing: darker than its surface, and a street's darker than the
+    /// ground.
     static let casings: [Pair] = [
         ("#DC2A67", "#4F1A2B"), // a motorway
         ("#C84E2F", "#532513"), // a trunk road
@@ -198,7 +178,7 @@ nonisolated enum VectorTileDarkPalette {
     ]
 
     /// The edge round a name, the band under a path and the glow under a
-    /// stream: the dark ground, so each is cut out of what it crosses.
+    /// stream: darker than the land, so each is cut out of what it crosses.
     static let halos: [Pair] = [
         ("#FFFFFF", "#0F1113"),
     ]
@@ -234,8 +214,8 @@ nonisolated enum VectorTileDarkPalette {
         ("#735237", "#D9BE9E"), // the height written along a line of equal height
     ]
 
-    /// The colors of the pictures an area is filled with, each a little
-    /// lighter than the ground it lies on, as Carto's are a little darker.
+    /// The colors of the pictures an area is filled with, most a little lighter
+    /// than the ground they lie on, where Carto's are a little darker.
     static let patterns: [Pair] = [
         ("#F2EFE9", "#1C1E20"), // the paths between allotments: the land
         ("#AAD3DF", "#215275"), // water that is not always there

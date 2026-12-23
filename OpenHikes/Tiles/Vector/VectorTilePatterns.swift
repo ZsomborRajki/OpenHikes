@@ -2,37 +2,27 @@
 //  VectorTilePatterns.swift
 //  OpenHikes
 //
-//  The pictures OpenStreetMap Carto fills an area with — a wood's trees by
-//  their leaves, a wetland's reeds, scree, a quarry's hammers, the red hatch
-//  over a firing range — and the dots it lays along a ridge. The pictures are
-//  Carto's own (CC0), copied into `CartoIcons.xcassets` by
-//  `Scripts/carto-points.sh` under `carto-pattern-` and the name Carto's style
-//  calls each by.
+//  The pictures OpenStreetMap Carto fills an area with, and the dots it lays
+//  along a ridge: Carto's own (CC0), copied into `CartoIcons.xcassets` by
+//  `Scripts/carto-points.sh` under `carto-pattern-` and Carto's name for each.
 //
 //  A pattern is laid from the corner of the world, as Carto lays one
-//  (`polygon-pattern-alignment: global`), and a tile draws the part of it
-//  that falls on its own ground: a wood across two tiles has whole trees
-//  along their shared edge, with neither tile having seen the other.
+//  (`polygon-pattern-alignment: global`), so a wood across two tiles has whole
+//  trees along their shared edge.
 //
-//  Carto draws a pattern at one of two moments. Most go straight over the
-//  fill of the area they belong to (`landcover.mss`), so a smaller area drawn
-//  after it covers them: ``ground(kind:detail:z:)``. The woods, wetlands,
-//  beaches, scrub and reefs go on after all the ground and the water
-//  (`landcover-area-symbols`), over whatever lies inside them:
-//  ``symbols(kind:detail:z:)``.
+//  Carto draws most straight over the fill of their area (`landcover.mss`), so
+//  a smaller area drawn after it covers them: ``ground(kind:detail:z:)``. The
+//  woods, wetlands, beaches, scrub and reefs go on after all the ground and the
+//  water (`landcover-area-symbols`): ``symbols(kind:detail:z:)``.
 //
-//  What picks a wood's trees or a wetland's reeds is a tag the basemap drops,
-//  which the vector extras bring back as the area's `kind_detail`
-//  (``VectorTileAreaDetails``). Without it a wood has the trees Carto gives
-//  one whose leaves nobody mapped.
+//  What picks a wood's trees or a wetland's reeds is a tag the basemap drops
+//  and the vector extras bring back (``VectorTileAreaDetails``).
 //
 
 import CoreGraphics
 
 nonisolated enum VectorTilePatterns {
-    /// One of Carto's pictures, and how strongly it is drawn.
     struct Pattern: Equatable, Sendable {
-        /// The picture in `CartoIcons.xcassets`.
         let asset: String
         let opacity: CGFloat
 
@@ -42,15 +32,15 @@ nonisolated enum VectorTilePatterns {
             self.opacity = opacity
         }
 
-        /// The same picture at full strength, for drawing into a layer
-        /// that is itself faded.
+        /// The same picture at full strength, for drawing into a layer that is
+        /// itself faded.
         var solid: Self { Self(String(asset.dropFirst(VectorTilePatterns.assetPrefix.count))) }
     }
 
     static let assetPrefix = "carto-pattern-"
 
-    /// Carto draws most patterns from this zoom, a quarry's, a wetland's
-    /// plain marks and a reef's from ``wideZ``, and a dog park's paws from
+    /// Carto draws most patterns from this zoom, a quarry's, a wetland's plain
+    /// marks and a reef's from ``wideZ``, and a dog park's paws from
     /// ``dogParkZ``.
     static let firstZ = 13
     static let wideZ = 10
@@ -59,7 +49,7 @@ nonisolated enum VectorTilePatterns {
     // MARK: Which pattern
 
     /// The pattern drawn straight over the fill of an area of `kind` in the
-    /// `landuse` layer at zoom `z`, or `nil` for an area with none there.
+    /// `landuse` layer, or `nil` for none.
     /// - Parameter detail: a cemetery's religion.
     static func ground(kind: String, detail: String?, z: Int) -> Pattern? {
         if cemeteries.contains(kind) {
@@ -70,8 +60,8 @@ nonisolated enum VectorTilePatterns {
         return Pattern(entry.name, opacity: entry.opacity)
     }
 
-    /// The symbols drawn over an area of `kind` after the ground and the
-    /// water, at zoom `z`, or `nil` for an area with none there.
+    /// The symbols drawn over an area of `kind` after the ground and the water,
+    /// or `nil` for none.
     /// - Parameter detail: a wood's `leaf_type`, a wetland's `wetland` or a
     ///   beach's `surface`.
     static func symbols(kind: String, detail: String?, z: Int) -> Pattern? {
@@ -95,27 +85,24 @@ nonisolated enum VectorTilePatterns {
         }
     }
 
-    /// The red hatch Carto lays over military land and over a danger area,
-    /// with everything else it draws there
+    /// The hatch Carto lays over military land and over a danger area
     /// (``VectorTileStyle/restricted(kind:z:)``).
     static func hatch(kind: String) -> Pattern {
         Pattern(kind == "danger_area" ? "danger_red_hatch" : "military_red_hatch")
     }
 
-    /// The lines Carto draws over water that is not always there, in the
-    /// place of its fill.
+    /// The lines Carto draws over water that is not always there, in the place
+    /// of its fill.
     static let intermittentWater = Pattern("intermittent_water")
 
-    /// The dots along a ridge or an arête at zoom `z`: closer and darker
-    /// from zoom 15.
+    /// The dots along a ridge or an arête: closer and darker from zoom 15.
     static func ridge(kind: String?, z: Int) -> Pattern {
         let name = kind == "arete" ? "arete" : "ridge"
         return Pattern(z >= deepRidgeZ ? name + "2" : name + "-mid")
     }
 
     private static let deepRidgeZ = 15
-    /// Carto draws a wood's trees as one layer at this strength, so two
-    /// woods mapped over each other show the trees once.
+    /// The strength Carto draws a wood's trees at, as one layer.
     static let woodOpacity: CGFloat = 0.4
     private static let gardenOpacity: CGFloat = 0.6
 
@@ -153,8 +140,8 @@ nonisolated enum VectorTilePatterns {
     // MARK: Drawing
 
     /// `image` laid over the whole picture of the tile at `target`, from the
-    /// corner of the world, in the pixels it has: whatever clip the context
-    /// holds decides where it shows.
+    /// corner of the world: whatever clip the context holds decides where it
+    /// shows.
     static func lay(_ image: CGImage, in context: CGContext, target: VectorTileAddress) {
         let side = CGFloat(VectorTileRasterizer.pixelSize)
         let size = CGSize(width: image.width, height: image.height)
@@ -200,9 +187,9 @@ nonisolated enum VectorTilePatterns {
     // MARK: Teeth
 
     /// A cliff's or an embankment's line as Carto draws one (`cliff.svg`,
-    /// `cliff2.svg`, `embankment.svg`): a thin line with a tooth every so
-    /// often on the side that falls away, which is the right of the way the
-    /// line was mapped. Sizes are in the pixels of a 256-pixel tile.
+    /// `cliff2.svg`, `embankment.svg`): a tooth every so often on the side that
+    /// falls away, which is the right of the way the line was mapped. Sizes are
+    /// in the pixels of a 256-pixel tile.
     struct Teeth: Equatable, Sendable {
         let color: CGColor
         /// From one tooth to the next.
@@ -212,7 +199,6 @@ nonisolated enum VectorTilePatterns {
         let tip: CGFloat
         let height: CGFloat
 
-        /// The same teeth in `color`, as a palette has theirs.
         func colored(_ color: CGColor) -> Self {
             Self(color: color, spacing: spacing, base: base, tip: tip, height: height)
         }
@@ -231,12 +217,11 @@ nonisolated enum VectorTilePatterns {
         return z >= deepCliffZ ? deepCliff : cliff
     }
 
-    /// The width of the line the teeth stand on.
     static let teethLineWidth: CGFloat = 1
 
-    /// `teeth` along `line`, in a picture `unit` pixels to each of the
-    /// style's: the line, then each tooth where the line has room for the
-    /// whole of it, standing square to the line under it.
+    /// The line, then each tooth where the line has room for the whole of it,
+    /// standing square to the line under it, in a picture `unit` pixels to each
+    /// of the style's.
     static func draw(_ teeth: Teeth, along line: [CGPoint], in context: CGContext, unit: CGFloat) {
         let path = MeasuredPath(line)
         guard line.count > 1, path.length > 0 else { return }
@@ -256,8 +241,7 @@ nonisolated enum VectorTilePatterns {
             let run = hypot(to.x - from.x, to.y - from.y)
             guard run > 0 else { continue }
             let along = CGVector(dx: (to.x - from.x) / run, dy: (to.y - from.y) / run)
-            // To the right of the way the line runs, on a picture whose y
-            // runs down.
+            // To the right of the way the line runs: the picture's y runs down.
             let down = CGVector(dx: -along.dy, dy: along.dx)
             let center = path.point(at: middle)
             let corner = { (across: CGFloat, out: CGFloat) -> CGPoint in

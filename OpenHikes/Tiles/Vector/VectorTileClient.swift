@@ -2,64 +2,23 @@
 //  VectorTileClient.swift
 //  OpenHikes
 //
-//  Turns a cache key into a drawn tile, for the providers that have a
-//  ``VectorTileSource``: the archive tile off the OpenHikes tile server, drawn
-//  by ``VectorTileRasterizer``, as PNG bytes the cache files like any tile.
+//  Turns a cache key into a drawn tile, for the providers drawn from vector
+//  tiles, as PNG bytes the cache files like any tile.
 //
-//  ``Drawing/fallBack`` is the fallback, never a blank tile. ``TileCache``
-//  goes on to the provider's raster template, tile.openstreetmap.org for
-//  OpenStreetMap, so a hiker sees the old map where the new one cannot be
-//  drawn. That covers three cases:
-//  - the server is down or failing: a transport error, a timeout, a 5xx or
-//    a 429. The archive that failed is then passed over for
-//    ``failurePause``, or for as long as its `Retry-After` asks where
-//    ``RetryAfterHeader`` honors one, so a screenful of tiles does not each
-//    wait on it before falling back. That archive alone: the extras failing
-//    leave the basemap asked.
-//  - the archive has no tile there.
-//  - the tile could not be read or drawn. Bytes that could not be read are
-//    not kept, so the next tile that needs them asks for them again.
+//  What a tile comes to when it is not simply drawn (``Drawing``):
+//  - The server is failing: the saved copy stays the tile, or the raster
+//    template stands in (``Drawing/unavailable``).
+//  - The archive has nothing there, or its bytes cannot be read: the raster
+//    template (``Drawing/fallBack``).
+//  - The device has no connection: nothing, or a raster tile would be filed for
+//    a week among the drawn ones (``Drawing/offline``).
+//  - The archive is gone (410): the manifest is read again
+//    (``VectorTileArchives``) and the tile drawn from what it names now.
+//  - The extras or the heights are missing: drawn without them and never filed
+//    (``Drawing/provisional(_:)``). They are never a reason to fall back.
 //
-//  A saved copy is the exception to the first (``Drawing/unavailable``).
-//  While the server is failing, the copy stays the tile, past its age or
-//  drawn before a move or a launch in another language, and is drawn again
-//  once the server can draw it: a raster tile would replace the hiker's
-//  coverage for a week, in another look and with the local names.
-//
-//  A failure of the device's own connection is not the server's: no route,
-//  cellular data off for the app. It pauses nothing and falls back to
-//  nothing (``Drawing/offline``), because the raster template would fail the
-//  same way, and a raster tile that came back would be filed for a week
-//  among the drawn ones. A connection lost mid-request is either's: the
-//  server may have dropped it, or the phone moved between networks. It is
-//  asked again at once, as Apple advises for a request that can be repeated
-//  (QA1941), and a second loss is the server's.
-//
-//  A tile deeper than the archive is drawn from the archive tile that
-//  contains it, so the sixteen tiles of zoom 17 inside one of zoom 15 share
-//  one request: archive tiles are kept here for a while, and so is an
-//  archive's answer that it has nothing there, both drawn from even while
-//  the archive is passed over, and a request already out for one is waited
-//  on rather than made again.
-//
-//  Where the source has extras (``VectorTileSource/Extras``), their tile is
-//  asked for beside the basemap's and drawn into it, unless the basemap's is
-//  already known to fall back. The extras add to the map and are never its
-//  reason to fall back: a tile they do not have adds nothing, and one the
-//  server fails to give, or the device loses on the way, leaves the
-//  basemap's as it is. That drawing is provisional
-//  (``Drawing/provisional(_:)``): shown, never filed, and drawn again once
-//  the extras can be asked for again, so an outage of a minute does not
-//  leave a week of tiles without their gates and car parks.
-//
-//  Which archives those are is the tile server's manifest's to say
-//  (``VectorTileArchives``), and an archive it no longer serves answers 410.
-//  A tile that meets one waits while the manifest is read again and is drawn
-//  from the archive it names now, rather than falling back: a 410 is a build
-//  retired since the manifest was last read, not a server in trouble. Where
-//  the manifest names nothing newer, the basemap's 410 falls back and the
-//  extras' leaves the drawing provisional, as any refusal does. Where the
-//  manifest could not be read, the basemap's 410 is the server failing.
+//  A tile deeper than the archive is drawn from the archive tile containing it,
+//  so sixteen tiles of zoom 17 share one of zoom 15.
 //
 
 import Foundation
@@ -70,22 +29,21 @@ import Synchronization
 nonisolated final class VectorTileClient: Sendable {
     static let logger = Logger(subsystem: "OpenHikes", category: "VectorTiles")
 
-    /// How long an archive is passed over after it fails, at the least.
+    /// How long an archive is passed over after it fails, at the least, so a
+    /// screenful of tiles does not wait on it. That archive alone: extras that
+    /// fail leave the basemap asked.
     static let failurePause: Duration = .seconds(60)
     /// How long one request may take before it counts as the server failing:
-    /// well under the session's own minute, because every tile waiting on
-    /// this server is a tile not yet drawn from the fallback.
+    /// well under the session's own minute, because every tile that waits here
+    /// is not yet drawn from the fallback.
     static let requestTimeout: TimeInterval = 10
-    /// Archive tiles kept in memory, as served, the extras' among them, with
-    /// the tiles an archive answered it has nothing at. A zoom-15 tile is
-    /// tens of kilobytes, so this is a few megabytes at most.
+    /// Archive tiles kept in memory, as served, and the answers that there is
+    /// none. A zoom-15 tile is tens of kilobytes, so a few megabytes at most.
     static let keptArchiveTiles = 128
 
-    /// What each provider is drawn from, which the tile server's manifest
-    /// moves.
     let archives: VectorTileArchives
-    /// Where the heights of a tile's ground are read, for the providers
-    /// that draw their relief, or `nil` for a client that draws none.
+    /// Where the heights of a tile's ground are read, or `nil` for a client
+    /// that draws no relief.
     private let relief: ReliefSquares?
     private let session: URLSession
     private let language: String
@@ -95,44 +53,44 @@ nonisolated final class VectorTileClient: Sendable {
     private struct State {
         /// Until when each archive is passed over, by its address.
         var pausedUntil: [URL: ContinuousClock.Instant] = [:]
-        /// By the archive tile's address on the server: its bytes, or the
-        /// archive's answer that it has nothing there (``Fetch/missing``).
-        /// The one kept longest first, which goes first once more than
-        /// ``VectorTileClient/keptArchiveTiles`` are kept.
+        /// By the archive tile's address: its bytes, or the answer that there
+        /// is none (``Fetch/missing``). The one kept longest is first, and the
+        /// first to go.
         var kept: OrderedDictionary<URL, Fetch> = [:]
         var inFlight: [URL: Task<Fetch, Never>] = [:]
     }
 
-    /// What the tile server made of one tile.
+    /// What the tile server made of one tile. Where the raster template stands
+    /// in, it does so for a map in Carto's colors alone
+    /// (``TileProvider/fallsBackToRasterTiles``); another map's tile fails and
+    /// is tried again.
     enum Drawing: Sendable, Equatable {
         /// The tile, drawn, as PNG bytes.
         case png(Data)
-        /// The tile drawn without the extras the server failed to give, or
-        /// gave unreadable, or without the relief whose heights could not
-        /// be had: drawn, and not to be kept as the tile.
+        /// Drawn without the extras or the heights that could not be had:
+        /// shown, never filed, and drawn again once they can be asked for, or
+        /// an outage of a minute would leave a week of tiles without their
+        /// gates and car parks.
         case provisional(Data)
-        /// Not drawn: the provider's raster template is asked instead.
+        /// The provider's raster template draws the tile instead.
         case fallBack
-        /// Not drawn, because the server is failing or its archive is passed
-        /// over after a failure: the raster template stands in, except for a
-        /// tile saved on the device, whose copy is kept as the tile instead.
+        /// The server is failing, or its archive is passed over after a
+        /// failure. A saved copy stays the tile, or a raster tile in another
+        /// look and with the local names would take its place for a week. Where
+        /// there is none, the raster template stands in.
         case unavailable
-        /// The device reached no server, so the raster template is not asked
-        /// either: the load fails, and is tried again as any failed load is.
+        /// The device reached no server: the load fails, and is tried again.
         case offline
     }
 
     /// What one request for an archive tile came to.
     enum Fetch: Sendable, Equatable {
         case tile(Data)
-        /// The archive has nothing there. Kept as a tile is, so the tiles
-        /// that share it do not ask again; the fallback draws a basemap's.
+        /// The archive has nothing there. Kept as a tile is.
         case missing
-        /// The server refused this one tile: the fallback draws it, and the
-        /// server is still asked for the next.
+        /// The server refused this one tile, and is still asked for the next.
         case refused
-        /// The server has no such archive any more. Neither kept nor a reason
-        /// to pass the archive over: the manifest is read again instead.
+        /// The server has no such archive any more: the manifest is read again.
         case retired
         /// The server is down or failing, and the archive is passed over for
         /// `pause`.
@@ -148,8 +106,7 @@ nonisolated final class VectorTileClient: Sendable {
         case fetching(Task<Fetch, Never>)
         case paused
 
-        /// Whether this can still come to a tile: it is neither an archive
-        /// passed over nor one that has answered it has nothing there.
+        /// Whether this can still come to a tile.
         var mayBeATile: Bool {
             switch self {
             case .kept(.missing), .paused: false
@@ -169,15 +126,11 @@ nonisolated final class VectorTileClient: Sendable {
     }
 
     /// - Parameters:
-    ///   - archives: what each provider that is drawn from vector tiles is
-    ///     drawn from.
-    ///   - session: the cache's own, so the tile server is told who is asking
-    ///     as every tile server is.
-    ///   - relief: where the heights of a tile's ground are read.
+    ///   - session: the cache's own, so the tile server is told who is asking.
     ///   - now: the clock ``failurePause`` is measured on, injected for tests.
     ///
-    /// The names are drawn in the archives' language, which is what the
-    /// cache's copies are kept current by (``VectorTileArchives/language``).
+    /// The names are drawn in the archives' language, which the cache's copies
+    /// are kept current by (``VectorTileArchives/language``).
     init(
         archives: VectorTileArchives,
         session: URLSession,
@@ -196,8 +149,7 @@ nonisolated final class VectorTileClient: Sendable {
         TileCacheKey.named(key).map { archives.source(for: $0.providerID) != nil } ?? false
     }
 
-    /// The tile `key` names, drawn, or what to do instead: ``Drawing/fallBack``
-    /// when the provider has no vector source or the tile could not be drawn.
+    /// The tile `key` names, drawn, or what to do instead.
     ///
     /// `@concurrent`, because reading and drawing a tile is tens of
     /// milliseconds of work that must not land on whichever actor asked.
@@ -208,8 +160,8 @@ nonisolated final class VectorTileClient: Sendable {
         else { return .fallBack }
         let target = VectorTileAddress(z: named.z, x: named.x, y: named.y)
         let dataTile = source.dataTile(for: target)
-        // Both asked for before either is waited on, unless the basemap
-        // already says it will fall back, which nothing the extras hold changes.
+        // Both asked for before either is waited on, unless the basemap already
+        // says it will not come to a tile.
         let basemapURL = source.url(of: dataTile)
         let basemap = lookUp(basemapURL, in: source.archiveURL)
         var extras: (url: URL, lookup: Lookup)?
@@ -218,23 +170,18 @@ nonisolated final class VectorTileClient: Sendable {
         }
         switch await Self.result(of: basemap) {
         case let .tile(bytes):
-            // Read before the extras are waited on: an unreadable basemap
-            // falls back at once, whatever the extras hold or however long
-            // they take.
+            // Read before the extras are waited on: an unreadable basemap falls
+            // back at once, however long they take.
             let served = Served(url: basemapURL, bytes: bytes)
             guard let tile = VectorTileRasterizer.archiveTile(served.archiveBytes, of: .basemap, language: language)
             else {
                 forget(served)
                 return .fallBack
             }
-            // The heights, where the provider shades its relief: asked for
-            // only now that there is a basemap to draw them into, and read
-            // while the extras are waited on. Nothing stops a square once it
-            // is asked for, and each is a hundred kilobytes, so a tile the
-            // archive has nothing at, or a server that is failing, is not to
-            // cost any.
+            // Asked for only now that there is a basemap to draw them into:
+            // nothing stops a square once it is asked for, and each is a
+            // hundred kilobytes.
             let heights = heights(under: target, providerID: named.providerID)
-            // Whatever became of the extras, the basemap is drawn.
             let added = await extrasTile(extras)
             if added.isRetired, await archives.moved(from: source, for: named.providerID) {
                 return await drawing(forKey: key)
@@ -260,12 +207,10 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// The tile `key` names after the server answered that `source`'s
-    /// basemap is gone: drawn again from the archive the manifest names now,
-    /// once, because a move away from that one waits out a read just made.
-    /// Where the manifest still names it, the raster template draws the
-    /// tile; where it could not be read, the server is failing, and a saved
-    /// copy stays the tile (``Drawing/unavailable``).
+    /// The tile `key` names after the server answered that `source`'s basemap
+    /// is gone: drawn again, once, from the archive the manifest names now,
+    /// because a move away from that one waits out a read just made. Where the
+    /// manifest could not be read, the server is failing.
     private func drawingAfterRetirement(
         forKey key: String,
         of source: VectorTileSource,
@@ -284,11 +229,9 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// The extras' tile to draw into the basemap's, as served, and whether
-    /// the drawing has all of them: not where the server failed to give
-    /// them, the device lost them, or the archive is passed over or gone,
-    /// each of which the next request may put right. A tile they have
-    /// nothing at, or a tile too wide for them, is complete.
+    /// The extras' tile as served, and whether the drawing has all it will get:
+    /// not after a failure, which the next request may put right. A tile they
+    /// have nothing at, or one too wide for them, is complete.
     private func extrasTile(
         _ extras: (url: URL, lookup: Lookup)?
     ) async -> (served: Served?, isComplete: Bool, isRetired: Bool) {
@@ -305,9 +248,8 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// The read of the heights under `target`, begun, for a provider that
-    /// draws its relief: `nil` for one that draws none, for a client with
-    /// nowhere to read them, and for a tile too wide to be shaded.
+    /// The read of the heights under `target`, begun, or `nil` where the tile
+    /// is given no relief.
     private func heights(
         under target: VectorTileAddress,
         providerID: String
@@ -317,22 +259,17 @@ nonisolated final class VectorTileClient: Sendable {
         return Task { await relief.heights(under: target) }
     }
 
-    /// The tile a drawing is of: its address, the key it is filed under and
-    /// the provider whose map it is.
+    /// What a drawing is of: the tile, its cache key and its provider.
     private struct Target {
         let tile: VectorTileAddress
         let key: String
         let providerID: String
     }
 
-    /// The basemap's tile, read from the bytes served, with the extras'
-    /// merged into it, drawn as `target` by
-    /// ``VectorTileRasterizer/png(basemap:extras:from:drawing:language:providerID:heights:)``.
-    /// Extras it could not read are forgotten: an HTML page served as a
-    /// tile, say, which the server may not send twice. They leave the
-    /// drawing provisional, and so do heights that could not all be had: the
-    /// tile is drawn with the relief of the squares that could, or none,
-    /// and not kept as the tile.
+    /// The basemap's tile with the extras' merged into it, drawn as `target`.
+    /// Unreadable extras are forgotten, and leave the drawing provisional, as
+    /// heights that could not all be had do: it has the relief of the squares
+    /// that could.
     private func draw(
         _ basemap: (tile: MapboxVectorTile, served: Served),
         extras: (served: Served?, isComplete: Bool, isRetired: Bool),
@@ -382,8 +319,8 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// One tile of `archive`, by its address on the server: kept, already
-    /// being fetched, or fetched now unless the archive is being passed over.
+    /// One tile of `archive`: kept, already being fetched, or fetched now
+    /// unless the archive is being passed over.
     private func lookUp(_ url: URL, in archive: URL) -> Lookup {
         let paused = isPaused(archive)
         return state.withLock { state -> Lookup in
@@ -414,8 +351,8 @@ nonisolated final class VectorTileClient: Sendable {
                     state.kept.removeFirst(state.kept.count - Self.keptArchiveTiles)
                 }
             case let .unavailable(pause):
-                // Two requests can fail together, and the one that comes back
-                // last must not cut short the longer wait the first was told.
+                // Two requests can fail together, and the last back must not
+                // cut short the longer wait the first was told.
                 state.pausedUntil[archive] = max(state.pausedUntil[archive] ?? instant, instant + pause)
             case .refused, .retired, .offline:
                 break
@@ -423,9 +360,9 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// Drops bytes that could not be read, so the next tile that needs them
-    /// asks the server again rather than falling back for as long as they
-    /// would be kept. Bytes fetched again since are left alone.
+    /// Drops bytes that could not be read, such as an HTML page served as a
+    /// tile, so the next tile that needs them asks the server again. Bytes
+    /// fetched again since are left alone.
     private func forget(_ served: Served) {
         state.withLock { state in
             guard state.kept[served.url] == .tile(served.bytes) else { return }
@@ -433,8 +370,10 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// The archive tile at `url`, asked for again at once where the
-    /// connection is lost mid-request: see the header.
+    /// The archive tile at `url`. A connection lost mid-request can be the
+    /// server's doing or the phone's, so it is asked again once, as Apple
+    /// advises for a request that can be repeated (QA1941); a second loss is
+    /// the server's.
     private func request(_ url: URL) async -> Fetch {
         let request = URLRequest(url: url, timeoutInterval: Self.requestTimeout)
         do {
@@ -465,7 +404,6 @@ nonisolated final class VectorTileClient: Sendable {
         return fetched
     }
 
-    /// A request that failed before any response, logged and read.
     private static func failure(_ error: any Error, for url: URL) -> Fetch {
         #if DEBUG
         let reason = error.localizedDescription
@@ -474,8 +412,8 @@ nonisolated final class VectorTileClient: Sendable {
         return outcome(of: error)
     }
 
-    /// A request that failed before any response, read as the server's
-    /// failure or the device's.
+    /// A request that failed before any response, read as the server's failure
+    /// or the device's.
     static func outcome(of error: any Error) -> Fetch {
         guard let failure = error as? URLError, deviceFailures.contains(failure.code) else {
             return .unavailable(pause: failurePause)
@@ -483,18 +421,16 @@ nonisolated final class VectorTileClient: Sendable {
         return .offline
     }
 
-    /// The failures of the device's own connection: no route at all, and
-    /// cellular data refused to the app, abroad or during a call. A timeout
-    /// is not among them, because a server that hangs times out too, and nor
-    /// is a connection lost mid-request, because a server can drop one.
+    /// The failures of the device's own connection. A timeout is not among
+    /// them, because a server that hangs times out too, nor is a connection
+    /// lost mid-request, because a server can drop one.
     private static let deviceFailures: Set<URLError.Code> = [
         .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive,
     ]
 
-    /// A response read as the server's health and the tile's: a tile, a tile
-    /// the archive does not have, an archive the server no longer has, one
-    /// refused, or a server to pass over, for ``failurePause`` or the longer
-    /// `retryAfter` it asked for.
+    /// A response read as the server's health and the tile's. A failing server
+    /// is passed over for ``failurePause``, or the longer `retryAfter` it asked
+    /// for.
     static func outcome(status: Int, data: Data, retryAfter: Duration? = nil) -> Fetch {
         if status == httpOK, !data.isEmpty { return .tile(data) }
         if httpNothingThere.contains(status) { return .missing }
@@ -506,9 +442,9 @@ nonisolated final class VectorTileClient: Sendable {
     }
 
     private static let httpOK = 200
-    /// How the OpenHikes tile server says an archive has nothing at a tile:
-    /// a 204 inside the archive's zooms, a 404 outside them, and an empty 200
-    /// as another server might.
+    /// How the OpenHikes tile server says an archive has nothing at a tile: a
+    /// 204 inside the archive's zooms, a 404 outside them. An empty 200 is read
+    /// so too.
     private static let httpNothingThere: Set<Int> = [httpOK, httpNoContent, httpNotFound]
     private static let httpNoContent = 204
     private static let httpNotFound = 404
@@ -520,10 +456,9 @@ nonisolated final class VectorTileClient: Sendable {
 
 #if DEBUG
 extension VectorTileClient {
-    /// Test seam: whether a request for `url` is out, or its answer is kept.
-    /// A lookup leaves one or the other behind as it starts, where a count of
-    /// requests would race the request it starts, so this is what a test
-    /// that proves an archive tile was not asked for reads.
+    /// Test seam: whether a request for `url` is out, or its answer is kept. A
+    /// lookup leaves one or the other as it starts, where a count of requests
+    /// would race it.
     func isAskingOrHolding(_ url: URL) -> Bool {
         state.withLock { $0.inFlight[url] != nil || $0.kept[url] != nil }
     }

@@ -3,8 +3,7 @@
 //  OpenHikes
 //
 //  A vector tile layer's grid placed on the picture drawn of it, and a
-//  feature's commands read into the paths, lines, points and areas the
-//  rasterizer and the names ask for.
+//  feature's commands read into paths, lines, points and areas.
 //
 
 import CoreGraphics
@@ -14,11 +13,11 @@ nonisolated struct VectorTileGeometry {
     let scale: CGFloat
     let offset: CGPoint
     /// The archive's tile on the picture: the picture itself, or the square
-    /// around it that it is a part of when drawn deeper than the archive goes.
+    /// around it when drawn deeper than the archive goes.
     let frame: CGRect
 
-    /// The grid of `source`, whose side is `extent`, placed so that the part
-    /// of it `target` covers fills a ``VectorTileRasterizer/pixelSize`` picture.
+    /// The grid of `source`, whose side is `extent`, placed so that the part of
+    /// it `target` covers fills a ``VectorTileRasterizer/pixelSize`` picture.
     init(extent: Int, source: VectorTileAddress, target: VectorTileAddress) {
         let factor = CGFloat(1 << max(target.z - source.z, 0))
         let size = CGFloat(VectorTileRasterizer.pixelSize)
@@ -44,9 +43,8 @@ nonisolated struct VectorTileGeometry {
         return path
     }
 
-    /// A line feature's parts, each the points of one run between moves. A
-    /// line drawn before any move, which the spec forbids and a tile off the
-    /// network may still hold, belongs to no part and is left out.
+    /// A line feature's parts. A line drawn before any move, which the spec
+    /// forbids and a tile off the network may still hold, is left out.
     func lines(of feature: MapboxVectorTile.Feature) -> [[CGPoint]] {
         var lines: [[CGPoint]] = []
         walk(feature.geometry) { command, point in
@@ -82,7 +80,6 @@ nonisolated struct VectorTileGeometry {
         return abs(twice) / 2
     }
 
-    /// A point feature's points.
     func points(of feature: MapboxVectorTile.Feature) -> [CGPoint] {
         var points: [CGPoint] = []
         walk(feature.geometry) { command, point in

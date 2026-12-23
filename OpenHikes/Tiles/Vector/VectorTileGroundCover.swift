@@ -2,33 +2,12 @@
 //  VectorTileGroundCover.swift
 //  OpenHikes
 //
-//  Where a drawn tile's ground is no longer seen: under the water, what
-//  stands in it, the buildings, the roads, railways and paths, and every
-//  line and mark drawn over the ground: cliffs and ridges, fences, walls
-//  and hedges, power lines, borders and trees. A height written along a
-//  line of the relief stands on the ground the line is drawn on
-//  (``VectorTileContourFigures``), and one set down on a road, or afloat on
-//  a lake over a line the water hides, reads as the road's or the lake's,
-//  while its halo rubs out a stretch of a cliff's teeth or a fence.
-//
-//  An area is ground, whatever the style tints or patterns it with, the
-//  band along a park's or a military area's edge included: a figure may
-//  stand in a wood as on a meadow.
-//
-//  The painter draws the water, the buildings and the lines and marks over
-//  the ground once more, into a picture that keeps only how much of each
-//  pixel they cover, so whatever the style draws a river or a cliff as is
-//  what the figure keeps off. The ways are drawn into it solid, each as
-//  wide as the style draws it at the zoom
-//  (``VectorTilePainter/paintWayCover()``), because their own strokes are
-//  no measure of where they are: a path is drawn broken and see-through,
-//  and a tunnel, drawn faint as ground with a way under it, is drawn with
-//  a solid casing. No tunnel covers anything, a stream's culvert
+//  Where a drawn tile's ground is no longer seen, for the heights written along
+//  a relief map's lines (``VectorTileContourFigures``): one set down on a road,
+//  or afloat on a lake, reads as the road's or the lake's. Water, buildings and
+//  ways cover the ground, and so does every line and mark over it. An area,
+//  however tinted, is ground. No tunnel covers anything, a stream's culvert
 //  included.
-//
-//  A pixel any of which is covered is covered: a bridleway at zoom 13 is
-//  drawn less than a pixel of the picture wide, and along the edge between
-//  two rows of pixels covers less than half of either.
 //
 
 import Algorithms
@@ -43,8 +22,9 @@ nonisolated struct VectorTileGroundCover: Sendable {
     let coverage: [UInt8]
 
     /// Whether anything covers the ground inside `frame`, in the picture's
-    /// pixels: any of any pixel it touches. Nothing does beyond the
-    /// picture's edges.
+    /// pixels. A pixel any of which is covered is covered: a bridleway at zoom
+    /// 13 is less than a pixel wide, and between two rows covers less than half
+    /// of either.
     func covers(_ frame: CGRect) -> Bool {
         guard let columns = pixels(from: frame.minX, to: frame.maxX),
               let rows = pixels(from: frame.minY, to: frame.maxY)

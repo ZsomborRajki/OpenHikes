@@ -2,18 +2,14 @@
 //  VectorTileRasterizer.swift
 //  OpenHikes
 //
-//  Draws a Mapbox Vector Tile into a picture the raster pipeline can cache
-//  and MapKit can show, in the order a map is read: water under land, land
-//  under what grows and is built on it, roads over that, borders over all.
-//  ``VectorTileStyle`` says what each kind looks like. ``VectorTilePainter``
-//  is one drawing: the ground and the water are in
-//  `VectorTilePainter+Ground.swift`, and the names, icons and arrows in
-//  `VectorTilePainter+Labels.swift`.
+//  Draws a Mapbox Vector Tile into a picture the raster pipeline can cache and
+//  MapKit can show. ``VectorTileStyle`` says what each kind looks like, and
+//  ``VectorTilePainter`` is one drawing.
 //
 //  A tile deeper than the archive goes is drawn from the archive tile that
 //  contains it, scaled so the part it covers fills the picture. The archive's
 //  deepest tile carries every vertex OpenStreetMap has, so the deeper picture
-//  is as sharp as a tile of its own would be, with no request of its own.
+//  is as sharp as a tile of its own would be.
 //
 
 import CoreGraphics
@@ -24,15 +20,13 @@ import UniformTypeIdentifiers
 nonisolated enum VectorTileRasterizer {
     /// Pixels on a side of a drawn tile: twice the 256 points MapKit lays a
     /// tile out at, so lines are sharp on a 2× screen and nearly so on a 3×
-    /// one. Four times the memory of a 256-pixel tile, which
-    /// ``TileCache/decodedByteCost(of:)`` charges.
+    /// one, for four times the memory of a 256-pixel tile.
     static let pixelSize = 512
     /// The tile size the style's widths are given for.
     static let styleTileSize: CGFloat = 256
     /// How much a tunnel is faded under the ground above it.
     static let tunnelAlpha: CGFloat = 0.45
 
-    /// The layers drawn.
     static let layerNames: Set<String> = [
         "earth", "landcover", "landuse", "water", "buildings", "roads", "boundaries", "pois", "places",
         // The vector extras' own layers.
@@ -42,12 +36,7 @@ nonisolated enum VectorTileRasterizer {
         powerPointsLayer, culvertsLayer,
     ]
 
-    /// The vector extras' layers of their own that the rasterizer fills or
-    /// strokes: the parks, the protected areas whose borders are drawn, the
-    /// power lines, the dams and weirs mapped as lines, the breakwaters and
-    /// groynes, the ridges, the cliffs and embankments, the lines cut
-    /// through a forest, the trees and their rows, and the water that is
-    /// not always there.
+    /// The vector extras' layers of their own that are filled or stroked.
     static let parksLayer = "parks"
     static let protectedAreasLayer = "protected_areas"
     static let powerLayer = "power"
@@ -58,16 +47,15 @@ nonisolated enum VectorTileRasterizer {
     static let cutlinesLayer = "cutlines"
     static let treesLayer = "trees"
     static let intermittentLayer = "intermittent"
-    /// And the ways the extras give again, with what Carto draws each by:
-    /// the paths and tracks, the service roads and the roads being built
-    /// (`VectorTilePainter+Roads.swift`), and the towers and poles of the
-    /// power lines.
+    /// And the ways the extras give again, with what Carto draws each by
+    /// (`VectorTilePainter+Roads.swift`), and the towers and poles of the power
+    /// lines.
     static let pathsLayer = "paths"
     static let serviceRoadsLayer = "service_roads"
     static let constructionLayer = "construction"
     static let powerPointsLayer = "power_points"
-    /// And the stretches of waterways through a tunnel or a culvert, which
-    /// the basemap draws as open water (`VectorTilePainter+Ground.swift`).
+    /// And the stretches of waterways through a tunnel or a culvert
+    /// (`VectorTilePainter+Ground.swift`).
     static let culvertsLayer = "culverts"
 
     /// The properties read, the names in `language` among them.
@@ -78,16 +66,13 @@ nonisolated enum VectorTileRasterizer {
         ])
     }
 
-    /// `tile`, the archive tile at `source`, drawn as the tile at `target`
-    /// and encoded as a PNG, or `nil` if a picture could not be made.
-    /// `target` is `source` or a tile inside it.
+    /// `tile`, the archive tile at `source`, drawn as the tile at `target`,
+    /// which is `source` or a tile inside it, and encoded as a PNG, or `nil` if
+    /// a picture could not be made.
     /// - Parameters:
     ///   - language: the language whose names the map prefers.
-    ///   - height: a summit's height in meters as the reader reads one.
-    ///   - points: what the points are drawn with.
-    ///   - palette: the colors it is drawn in: Carto's own, or the dark map's.
-    ///   - relief: the heights of `target`'s ground and how they are lit, for
-    ///     a map that shades its relief.
+    ///   - height: a height in meters as the reader reads one.
+    ///   - relief: for a map that shades its relief.
     static func png(
         of tile: MapboxVectorTile,
         from source: VectorTileAddress,
@@ -158,20 +143,17 @@ nonisolated enum VectorTileRasterizer {
     }
 }
 
-/// One drawing of one tile.
 nonisolated struct VectorTilePainter {
     let context: CGContext
     let reading: VectorTileReading
-    /// What the vector extras say of the basemap's areas.
     let details: VectorTileAreaDetails
     let language: String
     let height: (Double) -> String
     let points: VectorTilePointSet
-    /// What each of the style's colors is on this picture. Every color goes
-    /// through it on its way to the context, by what it is put down as.
+    /// Every color goes through it on its way to the context, by what it is put
+    /// down as.
     let palette: VectorTilePalette
-    /// The heights of the tile's ground and how they are lit, on a map that
-    /// shades its relief (`VectorTilePainter+Relief.swift`).
+    /// Set on a map that shades its relief.
     var relief: VectorTileRelief?
     /// Pixels per pixel of a 256-pixel tile, the unit the style's widths are in.
     let unit = CGFloat(VectorTileRasterizer.pixelSize) / VectorTileRasterizer.styleTileSize
@@ -227,9 +209,7 @@ nonisolated struct VectorTilePainter {
         }
     }
 
-    /// Power lines over the roads they cross, where Carto draws them, and
-    /// then the towers and poles they hang from: a gray square each, a
-    /// tower's with Carto's white eye.
+    /// Power lines, and then the towers and poles they hang from.
     func paintPowerLines() {
         for (feature, geometry) in features(in: VectorTileRasterizer.powerLayer, type: .line) {
             stroke(geometry.path(of: feature), VectorTileStyle.powerLine(kind: feature.string("kind")), cap: .butt)
@@ -257,11 +237,10 @@ nonisolated struct VectorTilePainter {
         }
     }
 
-    /// The borders of national parks, nature reserves and protected areas,
-    /// from the vector extras: a line along each and, from zoom 10, Carto's
-    /// pale band just inside it. The band is the border stroked twice as
-    /// wide and cut to the area's inside. An area that runs past the tile is
-    /// cut beyond its edge, further out than the band is wide.
+    /// The borders of protected areas, from the vector extras. The band just
+    /// inside one is the border stroked twice as wide and cut to the area's
+    /// inside. An area that runs past the tile is cut beyond its edge, further
+    /// out than the band is wide.
     private func paintProtectedAreas() {
         guard z >= VectorTileStyle.protectedAreaZ else { return }
         for (feature, geometry) in features(in: VectorTileRasterizer.protectedAreasLayer, type: .polygon) {
@@ -288,10 +267,9 @@ nonisolated struct VectorTilePainter {
         context.fillPath(using: .evenOdd)
     }
 
-    /// `pattern` over the inside of `path`, laid from the corner of the
-    /// world so that the tile beside this one carries it on
-    /// (``VectorTilePatterns/lay(_:in:target:)``). Nothing where the picture
-    /// is not to be had.
+    /// `pattern` over the inside of `path`
+    /// (``VectorTilePatterns/lay(_:in:target:)``). Nothing where the picture is
+    /// not to be had.
     func fill(_ path: CGPath, with pattern: VectorTilePatterns.Pattern) {
         guard let image = palette.pattern(pattern.asset, unit: unit, from: points.icons) else { return }
         context.saveGState()
@@ -331,9 +309,8 @@ nonisolated struct VectorTilePainter {
         context.restoreGState()
     }
 
-    /// A line, and then what it carries down its middle: a railway's white
-    /// dashes, a lift's cabins, a city wall's dark line. `role` is the
-    /// line's own; what it carries is a line whatever it runs down.
+    /// A line, and then what it carries down its middle, which is a line to the
+    /// palette whatever `role` the line itself has.
     func strokeWithCenter(
         _ path: CGPath,
         _ line: VectorTileStyle.Line,
@@ -352,8 +329,8 @@ nonisolated struct VectorTilePainter {
 
     // MARK: Reading
 
-    /// ``VectorTileReading/features(in:type:)`` gathered, for the layers
-    /// asked whether they hold any before they are drawn.
+    /// ``VectorTileReading/features(in:type:)`` gathered, for the layers asked
+    /// whether they hold any before they are drawn.
     func features(
         in layerName: String,
         type: MapboxVectorTile.GeometryType
