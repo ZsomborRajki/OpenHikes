@@ -10,35 +10,31 @@ import SwiftUI
 
 struct RecordingView: View {
     let recorder: HikeRecorder
-    /// What the bar's idle Start goes through, so that it asks before ending
-    /// a walk as the map's record button does — see ``RecordingEntry``.
+    /// What the bar's idle Start goes through, so that it asks before ending a
+    /// walk as the map's record button does: see ``RecordingEntry``.
     let entry: RecordingEntry
-    /// What the bar's Stop asks, which the map's capsule asks too — see
-    /// ``RecordingStopQuestion``.
+    /// What the bar's Stop asks, which the map's capsule asks too.
     let stopQuestion: RecordingStopQuestion
     var mapController: MapController
-    /// Offers the map's camera pill while a walk is being recorded. Optional
-    /// so previews and tests can build this view without one.
+    /// Offers the map's camera pill while a walk is being recorded. `nil` in a
+    /// preview.
     var photoCapture: PhotoCaptureController?
-    /// Draws the photos already taken on this walk as pins on the live track,
-    /// the same way a saved hike's detail screen draws its own. Optional for
-    /// the same reason as above.
+    /// Draws the photos already taken on this walk as pins on the live track.
     var photoPins: PhotoMapPinController?
     /// Pushes the gallery when one of those pins is tapped. Carries the draft
-    /// with it because the caller builds a route out of the pair, and the
-    /// recorder's hike is this screen's to know, not the sheet's.
+    /// with it, because the recorder's hike is this screen's to know.
     var onOpenPhoto: (Hike, HikePhoto) -> Void = { _, _ in /* no-op default */ }
-    /// Draws the places added on this walk. See ``RecordingPlaceSheet``.
+    /// Draws the places added on this walk.
     var placePins: TrailPlacePinController?
-    /// Where the camera pill's *Add Place* asks OpenStreetMap what is here,
-    /// or `nil` for a launch that must not ask.
+    /// Where the camera pill's *Add Place* asks OpenStreetMap what is here, or
+    /// `nil` for a launch that must not ask.
     var placeSource: (any TrailPointSourcing)?
     /// Pushes one of the walk's places, where its photographs are taken.
     var onOpenPlace: (Hike, UUID) -> Void = { _, _ in /* no-op default */ }
-    /// Pushes *Add Place* for a place of the hiker's own at where they stood —
-    /// see ``HikePlaceAdder``.
+    /// Pushes ``HikePlaceAdder`` for a place of the hiker's own at where they
+    /// stood.
     var onAddOwnPlace: (Hike, CLLocationCoordinate2D) -> Void = { _, _ in /* no-op default */ }
-    /// Pushes *Places Nearby* for the walk — see ``HikePlacesNearbyView``.
+    /// Pushes ``HikePlacesNearbyView`` for the walk.
     var onFindPlacesNearby: (Hike) -> Void = { _ in /* no-op default */ }
 
     private var recordingFailure: RecordingFailure? {
@@ -65,13 +61,11 @@ struct RecordingView: View {
 
     var body: some View {
         ScrollView {
-            // The first-run tip about *Add Place*, on the camera pill — see
-            // ``RecordingPlaceTips``.
             RecordingPlaceTips(recorder: recorder)
             RecordingCard(recorder: recorder, question: stopQuestion)
                 .padding()
             // The places added so far on this walk, each opening its own
-            // screen. Nothing at all until the first one.
+            // screen.
             if let hike = recorder.currentHike {
                 HikePlaceSection(hike: hike, mapPins: placePins, onOpen: { placeID in
                     onOpenPlace(hike, placeID)
@@ -84,24 +78,18 @@ struct RecordingView: View {
                 }
             }
         }
-        // What the side panel stands as tall as — see ``SidePanelFit``.
+        // What the side panel stands as tall as: see ``SidePanelFit``.
         .fitsSidePanel()
         .navigationTitle("Record Hike")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .softScrollEdgeEffect(for: .top)
-        // Status, Pause or Resume, and Stop, at every detent — see
-        // ``RecordingBar``.
         .toolbar {
             RecordingBar(recorder: recorder, entry: entry, question: stopQuestion)
         }
-        // *Add Place* on the camera pill while a walk is under way, and
-        // *Places Nearby* in the sheet it opens — see
-        // ``RecordingPlaceSheet``. Nearby only where the map can ask
-        // OpenStreetMap, which a test launch cannot. It claims the pill for
-        // the photographs too, which are pinned where the walk was when the
-        // shutter fired.
+        // *Places Nearby* only where the map can ask OpenStreetMap, which a
+        // test launch cannot.
         .recordingAddPlace(
             recorder: recorder,
             photoCapture: photoCapture,
@@ -113,18 +101,11 @@ struct RecordingView: View {
         .onAppear {
             mapController.followUser()
         }
-        // A recording being read on this screen is the case the switch exists
-        // for — see ``ScreenWakePolicy``. `isActive` rather than
-        // `isCapturingFixes`, because a hiker who paused at a junction to
-        // work out where they are is precisely the one asking not to have the
-        // screen dim on them. The read is in the closure so it belongs to the
-        // modifier's body, though this one is free either way: the body above
-        // already reads `phase`.
+        // `isActive` and not `isCapturingFixes`, because a hiker who paused to
+        // work out where they are is the one asking for the screen to stay on.
         .keepsScreenAwake { recorder.isActive }
-        // …and each one stands on the map as soon as it is taken, rather than
-        // only once the walk has been saved. A background because the claim is
-        // all this draws — see ``HikePhotoPinClaim`` for why it is a separate
-        // view rather than a modifier on this one.
+        // A background because the claim is all this draws: see
+        // ``HikePhotoPinClaim`` for why it is a view of its own.
         .background {
             if let hike = recorder.currentHike {
                 HikePhotoPinClaim(hike: hike, controller: photoPins) { photo in
@@ -132,8 +113,8 @@ struct RecordingView: View {
                 }
             }
         }
-        // The phase is a coloured dot and a word in the bar, so a change
-        // nobody is looking at is a change nobody hears.
+        // The phase is a coloured dot and a word in the bar, so nobody hears
+        // it change.
         .onChange(of: recorder.phase) { _, phase in
             AccessibilityNotification.Announcement(phase.accessibilityTitle)
                 .post()

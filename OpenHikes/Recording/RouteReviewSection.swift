@@ -2,19 +2,13 @@
 //  RouteReviewSection.swift
 //  OpenHikes
 //
-//  Turns the matcher's per-fix legs into the handful of sections a hiker can
-//  actually review. A leg spans two consecutive fixes, so a walked hour is
-//  thousands of them; what a person can answer for is "this stretch, where
-//  matching moved my line — trail or GPS?".
+//  Turns the matcher's per-fix legs, thousands of them in a walked hour, into
+//  the handful of sections a hiker can answer for: this stretch, where
+//  matching moved my line, trail or GPS?
 //
-//  Stop saves each section at its ``defaultChoice`` and keeps the question
-//  with the hike, where *Edit Route* asks it — see `RecordingAssembly.swift`.
-//
-//  A section is walking, so a pause is never in one: the leg from the fix
-//  the recording paused at to the one it resumed at is no trail and no
-//  distance (`RouteBoundary`), and a question that held it would hold the
-//  walking on both sides with it — see ``sections(in:)``.
-//
+//  Stop saves each section at its ``RouteReviewSection/defaultChoice`` and
+//  keeps the question with the hike, where *Edit Route* asks it: see
+//  `RecordingAssembly.swift`.
 
 import Foundation
 import OpenHikesData
@@ -26,17 +20,12 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
         /// More than one plausible route fits the gap.
         case ambiguous
         /// The recording lost its fixes across this stretch. Whatever is drawn
-        /// there — a mapped trail the matcher bridged the gap with, or a
-        /// straight line where it found none — is an inference, and until this
-        /// existed the second case produced no section at all: a straight line
-        /// through unobserved ground, presented exactly like walked ground.
+        /// there, a mapped trail or a straight line, is an inference.
         case gap
     }
 
     /// How far the matched line has to sit from the recorded fix before the
-    /// leg counts as moved. Applied only by ``pointsMoved(_:from:)``, which
-    /// preparation and review both call, so "moved" means one thing across
-    /// them.
+    /// leg counts as moved. Applied only by ``pointsMoved(_:from:)``.
     static let movedThresholdMeters = 1.0
 
     /// A run stays open across short stretches the matcher left alone, so a
@@ -48,13 +37,11 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
     let legIndices: [Int]
     let alternatives: [TrailMatchAlternative]
     let trailNames: [String]
-    /// How long the recording went without a fix across this section, when
-    /// that is what made it reviewable. `nil` for a section that spans ground
-    /// the recording watched continuously.
+    /// How long the recording went without a fix across this section, or `nil`
+    /// for ground it watched continuously.
     let unobservedDuration: TimeInterval?
     /// Whether the matcher found a mapped route across an unobserved stretch.
-    /// Always `true` for a section that isn't a gap — there was nothing to
-    /// bridge.
+    /// Always `true` for a section that isn't a gap.
     let isBridged: Bool
 
     init(
@@ -76,10 +63,10 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
     }
 
     /// What the section is saved as until the hiker says otherwise: an
-    /// ambiguous stretch keeps the measurement, a confident one keeps the
-    /// trail the matcher found, and a gap keeps the mapped route when there
-    /// was one — a bridged trail is a better answer than a straight line
-    /// through the same unobserved ground, and the hiker can still say no.
+    /// ambiguous stretch keeps the measurement, a confident one the trail the
+    /// matcher found, and a gap the mapped route when there was one, which is
+    /// a better answer than a straight line through the same unobserved
+    /// ground.
     var defaultChoice: TrailRouteChoice {
         switch kind {
         case .ambiguous: .gps
@@ -96,16 +83,13 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
 // MARK: - Building
 
 nonisolated extension RouteReviewSection {
-    /// Groups the legs matching actually changed into reviewable sections.
-    /// Legs the matcher left on the recorded line offer no choice, so they
-    /// never become a section of their own — with one exception: a leg that
-    /// spans unobserved ground is always its own section even when its
-    /// geometry is unremarkable, because "nothing was recorded here" is the
-    /// fact worth surfacing and a straight line is exactly how it hides.
+    /// Groups the legs matching changed into reviewable sections. Legs the
+    /// matcher left on the recorded line offer no choice, so they are never a
+    /// section of their own. A leg across unobserved ground always is one,
+    /// because a straight line there would pass for walked ground.
     ///
     /// A paused leg (``legIsPause(_:)``) is in no section, whatever matching
-    /// drew. It ends the run before it and is saved as it was drawn, kept
-    /// ground between two questions rather than inside one.
+    /// drew: it ends the run before it and is saved as it was drawn.
     static func sections(in result: TrailMatchResult) -> [Self] {
         var sections: [Self] = []
         var run = Run()
@@ -119,10 +103,10 @@ nonisolated extension RouteReviewSection {
 
         for leg in result.legs {
             if legIsPause(leg) {
-                // Drawn straight between its anchors, and those are on the
-                // trail when the walking either side was snapped, so it reads
-                // as moved. Folded into the run, one check would span both
-                // pieces of walking and the jump between them.
+                // Drawn straight between its anchors, which are on the trail
+                // when the walking either side was snapped, so it reads as
+                // moved. In the run, one check would span both pieces of
+                // walking and the jump between them.
                 flush()
                 continue
             }
@@ -141,10 +125,9 @@ nonisolated extension RouteReviewSection {
                 continue
             }
             if leg.isInferred {
-                // Never folded into a neighbouring run. A gap absorbed into a
-                // `.snapped` section would be described as having been moved
-                // onto a mapped trail, which says nothing about the half hour
-                // of walking nobody recorded.
+                // Never folded into a neighbouring run, which would describe
+                // it as moved onto a mapped trail and say nothing of the
+                // walking nobody recorded.
                 flush()
                 sections.append(
                     Self(
@@ -174,9 +157,7 @@ nonisolated extension RouteReviewSection {
     }
 
     /// Whether a leg counts as moved for review. A leg with no recorded fixes
-    /// has nothing to hand back to GPS, so it is never offered as moved — a
-    /// classification decision of the review's own, kept out of
-    /// ``pointsMoved(_:from:)``.
+    /// has nothing to hand back to GPS, so it is never offered as moved.
     static func legMoved(_ leg: TrailMatchLeg) -> Bool {
         guard !leg.rawPoints.isEmpty else { return false }
         return pointsMoved(leg.defaultPoints, from: leg.rawPoints)
@@ -186,11 +167,10 @@ nonisolated extension RouteReviewSection {
     /// for: a different count, or any corresponding pair further apart than
     /// ``movedThresholdMeters``.
     ///
-    /// The one rule for "moved", read by ``legMoved(_:)`` to pick the legs a
-    /// hiker reviews and by ``RecordingPreparation`` to decide whether a saved
-    /// hike keeps its raw trace beside the matched line. Two copies of the
-    /// comparison could drift apart, so a leg review called moved would save
-    /// without the trace it was moved from, or the reverse.
+    /// The one rule for "moved": ``legMoved(_:)`` picks the legs a hiker
+    /// reviews by it, and ``RecordingPreparation`` decides by it whether a
+    /// saved hike keeps its raw trace. Two rules could save a leg review
+    /// called moved without its trace.
     static func pointsMoved(
         _ points: [RecordingPoint],
         from raw: [RecordingPoint]
@@ -205,9 +185,8 @@ nonisolated extension RouteReviewSection {
     }
 
     /// Whether `leg` is the jump a pause leaves: it ends at the fix the
-    /// recording resumed at. The matcher never routes across one (the
-    /// `.resumed` guard in `TrailMatcherLegs.swift`), so there is no trail on
-    /// it to ask about, and nobody walked it.
+    /// recording resumed at. The matcher never routes across one, so there is
+    /// no trail on it to ask about, and nobody walked it.
     private static func legIsPause(_ leg: TrailMatchLeg) -> Bool {
         (leg.rawPoints.last ?? leg.defaultPoints.last)?.flags.contains(.resumed) == true
     }

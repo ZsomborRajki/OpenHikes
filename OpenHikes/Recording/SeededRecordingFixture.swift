@@ -2,23 +2,14 @@
 //  SeededRecordingFixture.swift
 //  OpenHikes
 //
-//  A recording under way, behind `--ui-test-seed-recording=<GPX name>`.
+//  A recording under way, behind `--ui-test-seed-recording=<GPX name>`,
+//  because the recording screen's figures are worth reading only after minutes
+//  of fixes at a walk's pace.
 //
-//  The recording screen is a screen of figures, and a recording a test starts
-//  has none worth reading: everything is zero until a walk's worth of fixes
-//  has gone in at a walk's pace, which is minutes a scenario does not have.
-//  Fed faster, the figures read as a run — the App Store frame of this screen
-//  walked twenty fixes 22 m apart at four seconds each, and said 18 km/h with
-//  no climb at all.
-//
-//  So this writes what a crash would have left behind: a ``TrackJournal``
-//  holding the opening stretch of a bundled GPX, re-timed to end a moment
-//  ago, and lets ``HikeRecorder``'s own recovery resume it. Nothing about the
-//  screen is a stand-in — the distance, the climb, the moving time and both
-//  speeds are what the recorder's accumulator makes of the points, and the
-//  line is the recorder's trace — only the walk is borrowed. Mirrors
-//  ``SeededWalkFixture``, and like it is compiled only into `DEBUG`.
-//
+//  This writes what a crash would have left behind, a ``TrackJournal`` holding
+//  the opening stretch of a bundled GPX re-timed to end a moment ago, and
+//  ``HikeRecorder``'s own recovery resumes it. So every figure on the screen
+//  is the recorder's own. Compiled only into `DEBUG`.
 
 import CoreLocation
 import Foundation
@@ -26,19 +17,16 @@ import OpenHikesData
 
 #if DEBUG
 nonisolated enum SeededRecordingFixture {
-    /// How far into the route the walker has got: up the switchbacks to just
-    /// short of the Kühroint alm on the Königssee fixture, two hours and some
-    /// seven hundred metres of climb in.
+    /// How far into the route the walker has got: just short of the Kühroint
+    /// alm on the Königssee fixture, some seven hundred metres of climb in.
     static let walkedMeters = 4200.0
-    /// How long ago the last point was taken.
-    ///
-    /// Recent enough that recovery resumes the recording rather than parking
-    /// it for a decision — ``HikeRecorder/finishRecovery(session:journal:recoveryLastUpdatedAt:automaticallyResume:)``
-    /// asks for five minutes — and long enough that the scenario's first live
-    /// fix, a few metres on, reads as a walk rather than a sprint.
+    /// How long ago the last point was taken. Recent enough that recovery
+    /// resumes the recording instead of asking
+    /// (``HikeRecorder/finishRecovery(session:journal:recoveryLastUpdatedAt:automaticallyResume:)``),
+    /// and long enough that the scenario's first live fix reads as a walk.
     static let lastPointAge: TimeInterval = 15
-    /// The accuracy every point is given: a good fix in open forest, the same
-    /// figure the UI tests' simulated locations carry.
+    /// The accuracy every point is given, the figure the UI tests' simulated
+    /// locations carry.
     static let horizontalAccuracy = 5.0
 
     /// Writes the recording into `directory`, the recorder's journal directory
@@ -65,10 +53,9 @@ nonisolated enum SeededRecordingFixture {
     /// The route's points up to `meters` along it, each moved by the same
     /// amount so the last of them was taken at `end`.
     ///
-    /// The file's own clock is kept rather than invented: its pace and its
-    /// rest stops are what make the moving time and the two speeds differ the
-    /// way a walk's do. A route with a point that carries no time has no clock
-    /// to keep, and gives nothing.
+    /// The file's own clock is kept, because its pace and its rests are what
+    /// make the moving time and the two speeds differ as a walk's do. A route
+    /// with a point that carries no time gives nothing.
     static func recordedPoints(
         of route: [RouteCoordinate],
         upTo meters: Double,
@@ -94,10 +81,8 @@ nonisolated enum SeededRecordingFixture {
 
 nonisolated extension [RouteCoordinate] {
     /// The route as far as `meters` along it: its first point, and every one
-    /// after it up to the last that is no further than that. How the seeded
-    /// fixtures cut a bundled GPX short — this file's recording in progress,
-    /// and the out-and-back walk ``SeededCommunityTransport``'s showcase
-    /// publishes.
+    /// after it up to the last that is no further than that.
+    /// ``SeededCommunityTransport`` cuts its walk by it too.
     func prefix(walking meters: Double) -> Self {
         var walked = 0.0
         var kept: Self = []

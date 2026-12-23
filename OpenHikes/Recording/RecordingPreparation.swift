@@ -12,83 +12,57 @@ nonisolated struct PreparedRecording: Sendable {
     /// The unmatched trace, kept once matching makes `route` differ from it.
     let rawRoute: [RouteCoordinate]
     let distanceMeters: Double
-    /// The saved line's own length: the plain sum along `route`, with none of
-    /// the stationary windows ``distanceMeters`` retracts — and, like it and
-    /// like every sum along a stored route, none of the legs a pause opened
-    /// (see ``RouteBoundary``).
+    /// The saved line's own length: the plain sum along `route`, without the
+    /// stationary windows ``distanceMeters`` retracts and, like it, without
+    /// the legs a pause opened (``RouteBoundary``).
     ///
-    /// Not a second opinion about how far the hiker went — `distanceMeters`
-    /// is that, and is the figure the hike shows. This is the *axis* a walk's
-    /// coverage is measured on, which is `RouteProfile.totalDistanceMeters`
-    /// and nothing else: `TrailWalkSession` starts every followed walk
-    /// against that number, and the summary draws its covered stretches on
-    /// that axis once the route revision agrees. So the recording's own
-    /// walk — see ``HikeWalk/recorded(_:prepared:)`` — has to use the same
-    /// scale, or its stretches would end before or beyond the saved line.
-    ///
-    /// Measured here, off the main thread, rather than by building a
-    /// `RouteProfile` at save time: that is twenty thousand points of
-    /// trigonometry on the main actor, at the one moment a hiker is waiting
-    /// for their hike to appear.
+    /// It is the axis a walk's coverage is measured on,
+    /// `RouteProfile.totalDistanceMeters`, and never the distance the hike
+    /// shows. ``HikeWalk/recorded(_:prepared:)`` has to use it, or the walk's
+    /// stretches would end short of the saved line or past it. Measured here,
+    /// off the main thread, while the hiker waits for the save.
     let routeLengthMeters: Double
-    /// How long the recording was actually recording: the sum of the gaps
-    /// between consecutive saved points, with the leg a pause opened left
-    /// out — ``RecordingDistanceAccumulator/recordedDuration``, the same
-    /// figure the live average speed is divided by.
+    /// How long the recording was recording: the gaps between consecutive
+    /// saved points, without the leg a pause opened.
+    /// ``RecordingDistanceAccumulator/recordedDuration``, which the live
+    /// average speed is divided by.
     ///
-    /// The evidence is the points rather than the clock, because the clock
-    /// counts time nothing was recorded. `TrackJournalMetadata.pausedIntervals`
-    /// is not the whole record of when a recording was not running:
-    /// `HikeRecorder.finishRecovery` parks a session recovered at launch in
-    /// `.paused` / `.needsDecision` without writing a pause, and no interval
-    /// exists at all for the stretch between the process being killed and the
-    /// relaunch that found the journal. A walk measured on wall-clock minus
-    /// those intervals reported a walk of one minute, recovered an hour later,
-    /// as an hour and eleven minutes of walking.
-    ///
-    /// A gap the hiker *did* walk still counts: a lost signal is an ordinary
-    /// gap between two consecutive points and is summed like any other. Only a
-    /// pause boundary — see ``RouteBoundary`` — takes its leg out.
+    /// Never the wall clock minus `TrackJournalMetadata.pausedIntervals`,
+    /// which is incomplete: a session recovered at launch is parked without a
+    /// pause being written, and the time between the process being killed and
+    /// the relaunch is in no interval. A gap the hiker walked with no signal
+    /// still counts.
     let recordedSeconds: TimeInterval
     let startedAt: Date
     let matchedTrailName: String?
     let matchResult: TrailMatchResult?
     /// What the line was put together from, where trail matching left a
-    /// stretch the hiker can still answer for — see ``RouteAssembly``. Set
-    /// by ``RecordingPreparation/prepare(points:startedAt:graph:gapDistances:)``.
+    /// stretch the hiker can still answer for: see ``RouteAssembly``.
     var assembly: RouteAssembly?
-    /// The ends of the line that were not walked, for the saved hike to say
-    /// so — see ``RouteEdit/NotOnFoot``.
+    /// The ends of the line that were not walked: see ``RouteEdit/NotOnFoot``.
     var notOnFoot: RouteEdit.NotOnFoot?
-    /// What kind of line the saved route is — see ``RouteShape`` — for a
-    /// name made at the save. Read here, off the main thread with the rest of
-    /// the walk, rather than in ``HikeRecorder/persist(_:prepared:customName:)``.
+    /// What kind of line the saved route is, for a name made at the save. Read
+    /// here, off the main thread.
     let shape: RouteShape?
 }
 
 nonisolated enum RecordingPreparation {
     /// Whether a recording's points, once normalized, make a line it can be
-    /// saved with: whether a leg of them was walked —
-    /// ``TrailRuns/hasWalkedLeg(arrivingAcrossPause:)``.
+    /// saved with: whether a leg of them was walked
+    /// (``TrailRuns/hasWalkedLeg(arrivingAcrossPause:)``).
     ///
-    /// One point is a place, not a line, and so are two with a pause between
-    /// them: a paused leg is neither distance nor trail (``RouteBoundary``),
-    /// so the hike would be saved with 0 m and no map would draw it. Two
-    /// points used to be enough, which saved a fix, a pause and a fix as just
-    /// that (#1973). Stop asks the same before it offers a name, of the live
-    /// figures and then of the journal — see ``RecordingStopStep``.
+    /// Never a count of points: two with a pause between them are no line,
+    /// because a paused leg is neither distance nor trail (``RouteBoundary``),
+    /// and the hike would be saved with 0 m and drawn on no map. Stop asks the
+    /// same before it offers a name.
     static func hasWalkedLeg(_ points: some Sequence<RecordingPoint>) -> Bool {
         TrailRuns.hasWalkedLeg(arrivingAcrossPause: points.lazy.map { $0.flags.contains(.resumed) })
     }
 
     /// Everything a Stop saves: the line with each stretch trail matching
-    /// touched at its default, the pieces that line was put together from,
-    /// and whether its ends were walked.
-    ///
-    /// The defaults are ``RouteReviewSection/defaultChoice``: an ambiguous
-    /// stretch keeps the measurement, a confident one the trail, a gap the
-    /// mapped route where there is one. ``PreparedRecording/assembly`` is what
-    /// lets the hiker change them afterwards.
+    /// touched at its ``RouteReviewSection/defaultChoice``, the pieces it was
+    /// put together from, which let the hiker change those answers later, and
+    /// whether its ends were walked.
     ///
     /// - Parameter points: the recording's fixes, already through
     ///   ``normalizedPoints(_:)``. `gapDistances` names them by index, so
@@ -117,15 +91,7 @@ nonisolated enum RecordingPreparation {
         return prepared
     }
 
-    /// ``prepare(points:startedAt:graph:gapDistances:)`` without occupying the
-    /// main actor.
-    ///
-    /// `@concurrent` rather than a detached task: the matching and distance
-    /// work stays in the caller's task, so the caller's priority carries
-    /// through, and — because the typed `throws(RecordingFailure)` survives —
-    /// the failure propagates as itself. A detached task erases it to
-    /// `any Error`, which forced the caller to re-catch and re-wrap a value
-    /// it had already typed.
+    /// ``prepare(points:startedAt:graph:gapDistances:)`` off the main actor.
     @concurrent
     static func forSave(
         points: [RecordingPoint],
@@ -138,8 +104,8 @@ nonisolated enum RecordingPreparation {
     }
 
     /// The pieces of `prepared`'s line, kept only if they put that very line
-    /// together again: a hike whose pieces describe some other line would
-    /// have its answers changed on ground they are not about.
+    /// together again: otherwise an answer would change ground it is not
+    /// about.
     private static func assembly(
         of match: TrailMatchResult,
         sections: [RouteReviewSection],
@@ -168,20 +134,17 @@ nonisolated enum RecordingPreparation {
             from: points
         )
 
-        // One distance rule, whether or not matching moved the line: the same
-        // accumulator the hiker watched tick during the recording, replayed
-        // over whatever geometry is being saved. A plain sum over the matched
-        // legs is not the same rule — it hands back the stationary windows the
-        // live readout retracted — so the hike came out longer than the walk
-        // the hiker watched, with nothing to say which figure to believe.
+        // Whether or not matching moved the line, the accumulator the hiker
+        // watched is replayed over what is saved. A plain sum over the legs
+        // hands back the stationary windows it retracted, and the hike would
+        // come out longer than the walk.
         var accumulator = RecordingDistanceAccumulator()
         for point in preparedPoints { accumulator.append(point) }
         let route = preparedPoints.map(\.routeCoordinate)
         let distances = RouteTrim.distances(along: route)
         return PreparedRecording(
             route: route,
-            // No match means `route` already is the raw trace; a second copy
-            // would double the row without preserving any additional fact.
+            // No match means `route` already is the raw trace.
             rawRoute: usesMatchedRoute ? points.map(\.routeCoordinate) : [],
             distanceMeters: accumulator.distanceMeters,
             routeLengthMeters: distances.last ?? 0,
@@ -196,11 +159,7 @@ nonisolated enum RecordingPreparation {
         )
     }
 
-    /// Normalizes without occupying the main actor.
-    ///
-    /// `@concurrent` rather than a detached task: the sort and dedup stay in
-    /// the caller's task, so abandoning a recovery or a resync cancels them
-    /// and the caller's priority carries through instead of being pinned here.
+    /// ``normalizedPoints(_:)`` off the main actor.
     @concurrent
     static func normalizedPointsOffMain(
         _ points: [RecordingPoint]
@@ -212,9 +171,9 @@ nonisolated enum RecordingPreparation {
     }
 
     /// How near a fix of the phone's a widget fix is taken for the same
-    /// moment, and dropped in its favour by ``normalizedPoints(_:)``: the
-    /// phone's is the better fix of the two. Either side, ends included.
-    /// ``TrackJournal/mergeWidgetFixes(_:)`` keeps no fix this near another.
+    /// moment, and dropped in its favour by ``normalizedPoints(_:)``. Either
+    /// side, ends included. ``TrackJournal/mergeWidgetFixes(_:)`` keeps no fix
+    /// this near another.
     static let widgetDuplicateSeconds: TimeInterval = 5
 
     static func normalizedPoints(

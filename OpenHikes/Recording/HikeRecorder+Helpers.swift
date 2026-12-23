@@ -41,10 +41,9 @@ extension HikeRecorder {
         let retainedStart = Self.liveWindowRetainedStart(in: points)
         let taskID = UUID()
         liveMatchingTaskID = taskID
-        // `.utility` on the whole task rather than pinned to the match alone:
-        // matching is now `@concurrent`, so it takes its priority from here.
-        // Graph loading is the same background work by the same deadline, so
-        // it belongs at the same priority rather than at the main actor's.
+        // `.utility` on the whole task: loading the graph is the same
+        // background work, and the `@concurrent` match takes its priority from
+        // here.
         liveMatchingTask = Task(priority: .utility) { [weak self] in
             await self?.performLiveMatchTask(
                 points: points,
@@ -118,15 +117,11 @@ extension HikeRecorder {
 
     /// Publishes what a finished match found about the trail underfoot.
     ///
-    /// `isCurrent` is false when fixes arrived while the match was running, so
-    /// its verdict describes ground the hiker has already left. That used to
-    /// blank the trail outright, which is why the name flickered: matching a
-    /// window takes long enough that on any densely-sampled walk a fix lands
-    /// mid-match routinely, so the readout spent much of the hike alternating
-    /// between the trail and nothing. The overtaken verdict is kept and
-    /// marked instead — a trail from thirty seconds ago is still very likely
-    /// the trail — and only a match that *is* current may clear it, which is
-    /// what still lets stepping off the path say so.
+    /// `isCurrent` is false when fixes arrived while the match was running,
+    /// which is routine on a densely sampled walk. An overtaken verdict is
+    /// kept and marked, or the name would flicker between the trail and
+    /// nothing. Only a current match may clear it, which is how stepping off
+    /// the path shows.
     func applyCurrentTrail(
         _ trail: RecordingTrailContext?,
         isCurrent: Bool
@@ -136,9 +131,7 @@ extension HikeRecorder {
             stats.isCurrentTrailStale = false
             return
         }
-        // A stale match that found *something* still beats holding an older
-        // answer, and it beats holding none at all on the first match of a
-        // walk that started with fixes already arriving.
+        // A stale match that found a trail beats an older answer, or none.
         stats.currentTrail = trail ?? stats.currentTrail
         stats.isCurrentTrailStale = stats.currentTrail != nil
     }
@@ -234,15 +227,11 @@ extension HikeRecorder {
 
     // MARK: Gap distances
 
-    /// The pedometer distance for each leg that needs corroborating, gathered
-    /// concurrently.
+    /// The pedometer distance for each leg that needs corroborating.
     ///
-    /// `distanceEvidenceSource` is an actor wrapping `CMPedometer`, and a query
-    /// is a real round-trip to the motion daemon. Asked one leg at a time this
-    /// was n serial suspensions on the Stop path, with the hiker watching a
-    /// spinner for the sum of them; a task group makes it the slowest one. The
-    /// results are keyed by index, so the group's arbitrary completion order
-    /// does not matter.
+    /// Asked for all at once, because each is a round trip to the motion
+    /// daemon and the hiker is watching Stop's spinner. Keyed by index,
+    /// because a task group finishes in any order.
     func gapDistances(for points: [RecordingPoint]) async -> [Int: Double] {
         guard let distanceEvidenceSource, points.count > 1 else { return [:] }
         let legs = (1..<points.count).filter { index in
@@ -278,14 +267,10 @@ extension HikeRecorder {
 
     // MARK: Sensors
 
-    /// Releases the sensors a session holds, for a recording that is over:
-    /// stopped, discarded or failed.
-    ///
-    /// Also where the reminders end, and every caller means it. A *pause* is
-    /// no longer one of them — see ``parkLocationSensors()`` — so what is left
-    /// here is a recording with no state left to remind anybody about, and a
-    /// banner asking a hiker to resume a hike they have already saved is the
-    /// app disagreeing with its own store.
+    /// Releases the sensors of a recording that is over: stopped, discarded or
+    /// failed. The reminders end with it, because no recording is left to
+    /// remind anybody about. A pause goes through ``parkLocationSensors()``
+    /// instead.
     func stopLocationSensors() {
         source.stopRecordingUpdates()
         elevationSource?.stop()
@@ -362,10 +347,9 @@ extension HikeRecorder {
         }
         guard !fixes.isEmpty else { return }
 
-        // Every fix accepted before now is on disk once the queue drains, so
-        // the merge sees a settled journal. A fix arriving after this point is
-        // genuinely later than the widget's, and `mergeWidgetFixes`
-        // deduplicates by timestamp, so it needs no ordering of its own.
+        // Once the queue drains, every fix accepted before now is on disk. One
+        // arriving later needs no ordering, because the merge deduplicates by
+        // timestamp.
         await journalQueue.drain()
         guard sessionID == expectedSessionID else { return }
         if case .failed = phase { return }
@@ -384,8 +368,8 @@ extension HikeRecorder {
                 ids: Set(fixes.map(\.id))
             )
         } catch {
-            // The journal merge is already durable. Leaving the shared copies
-            // behind is safe because the next merge deduplicates by timestamp.
+            // The merge is already durable, and the next one deduplicates by
+            // timestamp, so leaving the shared copies behind is safe.
             Self.logger.error(
                 "Merged widget fixes could not be cleared: \(error.localizedDescription, privacy: .public)"
             )
@@ -398,27 +382,19 @@ extension HikeRecorder {
         )
     }
 
-    /// How many times ``refreshLiveStateAfterJournalMerge(expectedSessionID:journal:)``
-    /// re-reads the journal when a fix lands inside the window it is reading.
+    /// How many times
+    /// ``refreshLiveStateAfterJournalMerge(expectedSessionID:journal:)``
+    /// re-reads the journal when a fix lands while it is reading.
     ///
-    /// The retry is real work — drain the queue, load the whole session from
-    /// disk, normalize every point — so it costs O(points), and the window it
-    /// occupies therefore *widens* as the hike gets longer. That makes another
-    /// fix landing inside it more likely the longer the recording runs, which
-    /// is the wrong direction for a loop to have no cap in.
-    ///
-    /// Three, because fixes are distance-filtered and the common case
-    /// converges on the first pass; the count exists for the pathological one,
-    /// not the ordinary one. Giving up is not a failure state: the live state
-    /// keeps the values it already had, the merged points are durable
-    /// regardless, and the next accepted fix rebuilds from the merged journal.
+    /// Each pass loads and normalizes every point, so the longer the hike, the
+    /// likelier another fix lands inside it, and the loop needs a cap. Giving
+    /// up is safe: the live state keeps its values, the merged points are
+    /// durable, and the next merge or Stop reads them.
     static let journalMergeRefreshAttemptLimit = 3
 
     /// Rebuilds the live stats and trace from the journal after widget fixes
-    /// were merged into it.
-    ///
-    /// Retries when a fix is accepted while the load is in flight, because the
-    /// state rebuilt from that load would be missing it — but only
+    /// were merged into it. A fix accepted while the load is in flight would
+    /// be missing from it, so it loads again, up to
     /// ``journalMergeRefreshAttemptLimit`` times.
     func refreshLiveStateAfterJournalMerge(
         expectedSessionID: UUID,
@@ -440,9 +416,8 @@ extension HikeRecorder {
                       sessionID == expectedSessionID else { continue }
                 lastAcceptedPoint = normalized.last
                 rebuildLiveState(from: normalized)
-                // A widget fix the merge marked as the run's opener takes
-                // the mark from the phone's next fix — see
-                // ``RecordingResumeMark``.
+                // A widget fix the merge marked as the run's opener takes the
+                // mark from the phone's next fix: see ``RecordingResumeMark``.
                 resumeMark.read(merged: normalized)
                 publishSharedRecordingSnapshot(force: true)
                 return
@@ -461,11 +436,10 @@ extension HikeRecorder {
     func publishSharedRecordingSnapshot(force: Bool) {
         guard let sessionID, let sessionStartedAt else { return }
         let now = clock()
-        // Built without the route on purpose. Decimating the trace is real
-        // work and this runs once per accepted fix, while the Live Activity
-        // draws no map at all — so the polyline is attached below, on the path
-        // that actually renders one and only once the widget's own throttle
-        // has decided the write is happening.
+        // Without the route: this runs once per accepted fix, the Live
+        // Activity draws no map, and decimating the trace is real work. The
+        // line is attached below, once the widget's throttle has let the write
+        // through.
         var snapshot = SharedRecordingSnapshot(
             sessionID: sessionID,
             startedAt: sessionStartedAt,
@@ -500,27 +474,16 @@ extension HikeRecorder {
         }
     }
 
-    /// Hands the same figures the widget gets to the Lock Screen.
-    ///
-    /// Called on every publish rather than only on the ones that reach the
-    /// App Group, because the two surfaces answer different questions: the
-    /// widget is a glance at a phone in a pocket and can be a quarter of an
-    /// hour old, while an activity is on screen *during* the walk. The rate
-    /// this is called at is deliberately not this function's problem —
-    /// ``HikeLiveActivityController`` owns the throttle, so there is one place
-    /// that decides what an update is worth.
+    /// Hands the Lock Screen the figures the widget gets, on every publish.
+    /// ``HikeLiveActivityController`` owns the throttle.
     private func publishRecordingActivity(_ snapshot: SharedRecordingSnapshot) {
         guard let liveActivityController else { return }
-        // A failed session has no panel to feed, and must not be handed a new
-        // one. `fail(_:endLocationUpdates:endsActivity:)` takes the activity
-        // down, except for a refused resume, but the recorder stays `isActive`
-        // afterwards, so the next scene transition still publishes — for the
-        // widget, which does want to hear that the fixes stopped. Reaching
-        // the controller with that publish would find nothing running and
-        // *start* a second activity, reporting a recording that failed as
-        // merely paused: exactly the panel `fail` just removed.
-        // Resuming leaves `.failed` before it publishes, so the walk gets its
-        // activity back the moment it is a walk again.
+        // A failed session has no panel:
+        // `fail(_:endLocationUpdates:endsActivity:)` took it down, or a
+        // refused resume left its own up as it was. The recorder stays
+        // `isActive`, so a scene transition still publishes for the widget,
+        // and a publish let through here would start a second panel reporting
+        // the failed recording as paused.
         if case .failed = phase { return }
         liveActivityController.update(
             HikeActivityRequest(
@@ -533,11 +496,9 @@ extension HikeRecorder {
         )
     }
 
-    /// The draft hike is the title and tint the rest of the app already shows
-    /// for this recording, so the activity uses it rather than inventing a
-    /// second name. It exists from session activation onward; the snapshot's
-    /// own generic title covers the window before that and a session recovered
-    /// from a journal whose hike has not been re-read yet.
+    /// The draft hike's title and tint, which the rest of the app shows for
+    /// this recording. The generic title covers the time before the draft
+    /// exists or has been read again.
     func recordingActivityAttributes(
         for snapshot: SharedRecordingSnapshot
     ) -> HikeActivityAttributes {
@@ -581,44 +542,28 @@ extension HikeRecorder {
         lastSharedSnapshotPointCount = 0
     }
 
-    /// Takes the recording's activity off the Lock Screen — this process's own,
-    /// or one left behind by an earlier launch.
+    /// Takes the recording's activity off the Lock Screen, one left behind by
+    /// an earlier launch included.
     ///
-    /// Deliberately separate from ``clearSharedRecordingState(sessionID:)``,
-    /// which it is always called beside: that one has to await a queue drain
-    /// and can return early when the app has no App Group, and an activity
-    /// that outlived its recording because a container was unprovisioned
-    /// would be the worst of both.
+    /// Separate from ``clearSharedRecordingState(sessionID:)``, which waits on
+    /// a queue and returns early without an App Group: the panel must come
+    /// down either way.
     ///
-    /// - Parameter outcome: what to leave behind. `.finished` shows the walk's
-    ///   totals for a few minutes; `.abandoned` removes the activity at once,
-    ///   which is the only honest answer for a recording the hiker discarded
-    ///   or one whose session turned out not to exist. An unowned panel is
-    ///   always removed outright whichever is passed — see below.
+    /// - Parameter outcome: `.finished` leaves the walk's totals up for a few
+    ///   minutes; `.abandoned` removes the activity at once. An unowned panel
+    ///   is always removed at once.
     func endRecordingActivity(_ outcome: RecordingActivityOutcome) {
         guard let liveActivityController else { return }
         guard let subject = liveActivityController.activeSubject,
               subject.isRecording else {
-            // Nothing *this process* is presenting — which is not the same as
-            // nothing on screen. A Live Activity outlives its process, so a
-            // launch that concludes there is no recording reaches here holding
-            // no handle to the panel the previous launch left up: a journal
-            // that has gone by the time `recoverOpenSession` looks for it, or
-            // a `fail(_:endLocationUpdates:endsActivity:)` that lands before a
-            // session ever exists. Left alone, the panel would stay for its
-            // full ten-minute stale window, reporting a walk that no longer
-            // exists. (Recovering and *then* discarding is not one of them:
-            // `finishRecovery` republishes on the way through, so the
-            // controller has adopted the panel by the time Discard is tapped
-            // and the ordinary branch below takes it.)
+            // A Live Activity outlives its process, so a launch that finds no
+            // recording can hold no handle to the panel the last one left up.
+            // Left alone, it would go on reporting a walk that no longer
+            // exists.
             //
-            // `.recording` rather than everything: a followed trail from the
-            // previous launch is still a walk the hiker is on, and the
-            // tracker adopts it back on the next matched fix. The controller
-            // refuses the sweep when there is nothing of that kind up, so this
-            // is a cheap no-op on the ordinary paths that reach it — including
-            // `fail(_:endLocationUpdates:endsActivity:)`, which calls this for
-            // every failure but a refused resume.
+            // `.recording` alone, because a followed trail from the previous
+            // launch is still a walk the hiker is on. A no-op when no such
+            // panel is up.
             liveActivityController.endUnowned(.recording)
             return
         }
@@ -643,10 +588,8 @@ extension HikeRecorder {
         case abandoned
     }
 
-    /// The final panel's figures, read from the recorder rather than from the
-    /// last state the activity happened to receive — which is up to a throttle
-    /// interval old, and would round a finished walk down by a few dozen
-    /// metres in front of the hiker who just watched it happen.
+    /// Read from the recorder, because the state the activity last received is
+    /// up to a throttle interval old and would round a finished walk down.
     private func finishedRecordingState() -> HikeActivityAttributes.ContentState {
         HikeActivityAttributes.ContentState(
             distanceMeters: stats.distanceMeters,

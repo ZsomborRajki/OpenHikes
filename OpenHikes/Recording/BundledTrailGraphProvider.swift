@@ -2,11 +2,9 @@
 //  BundledTrailGraphProvider.swift
 //  OpenHikes
 //
-//  A trail graph that ships with the app instead of arriving from Overpass.
-//  UI automation needs trail matching to answer the same way every run, and
-//  a network round trip is neither offline-safe nor deterministic. In the app
-//  it is only reachable through the `--ui-test-trail-graph=` launch argument.
-//
+//  A trail graph that ships with the app, so that trail matching answers a UI
+//  test the same way every run. Reachable only through the
+//  `--ui-test-trail-graph=` launch argument.
 
 import CoreLocation
 import Foundation
@@ -25,8 +23,7 @@ nonisolated struct BundledTrailGraphProvider: TrailGraphProviding {
         graph = decoded
     }
 
-    /// No region bookkeeping: the fixture covers wherever the test walks, so
-    /// there is nothing to prefetch and nothing to key a prefetch by.
+    /// No regions: the fixture covers wherever the test walks.
     func region(
         containing coordinate: CLLocationCoordinate2D
     ) -> TrailGraphRegion? {
@@ -43,8 +40,7 @@ nonisolated struct BundledTrailGraphProvider: TrailGraphProviding {
         graph
     }
 
-    /// Always complete: the fixture is the whole world this provider knows,
-    /// and there is no network behind it to fill a gap from.
+    /// Always complete: the fixture is the whole world this provider knows.
     func hasCompleteCachedGraph(
         covering coordinates: [CLLocationCoordinate2D]
     ) -> Bool {

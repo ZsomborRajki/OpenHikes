@@ -2,61 +2,34 @@
 //  RecordingTitle.swift
 //  OpenHikes
 //
-//  The name a recording is offered, put together from what the walk knows of
-//  itself: the town it started in, the trail it mostly followed, a word for a
-//  loop, and the day. "Schönau am Königssee – Malerwinkel Loop – 20 Nov 2026".
+//  The name a recording is offered: the town it started in, the trail it
+//  mostly followed, a word for a loop, and the day, in the owner's order.
+//  "Schönau am Königssee – Malerwinkel Loop – 20 Nov 2026".
+//  `HikeRecorder+PlaceName.swift` finds the parts. One the walk does not have
+//  is left out, and with neither a town nor a trail the answer is `nil`.
 //
-//  The parts are ``HikeRecorder``'s to find — see `HikeRecorder+PlaceName.swift`
-//  — and this is only their order and their words. A part the walk does not
-//  have is left out, down to the town and the day, which is the name a walk
-//  no trail named has always had. With neither a town nor a trail there is
-//  nothing to say that the time of day does not, and the answer is `nil`.
+//  **The word for a loop** is said only of a walk ``RouteShape`` calls one,
+//  and never twice: a trail called "Malerwinkel-Rundweg" has said it, in the
+//  language of its country. ``saysLoop(_:)`` listens widely, because a name it
+//  misses says it twice and one it mishears only goes without. Each language
+//  sets the word beside the trail's name without changing the name, whose
+//  gender and case nothing here knows.
 //
-//  ## The word for a loop
-//
-//  Said only of a walk that came back by other ground than it went out on —
-//  see ``RouteShape`` — and never twice: a trail called "Malerwinkel-Rundweg"
-//  has said it already, in the language of the country it is in, which is
-//  rarely the app's. ``saysLoop(_:)`` reads a name for the word in the
-//  languages a trail is likely to be named in. A name it misses gets the word
-//  a second time, in a field the hiker is shown selected; one it wrongly
-//  hears the word in only goes without. So it listens widely.
-//
-//  Each language sets the word beside the trail's name in a way that leaves
-//  the name as it is, for the reason every catalogued sentence that names
-//  something does: a trail's name is somebody else's text, and nothing here
-//  knows its gender or its case.
-//
-//  ## A name too long for a title
-//
-//  A title is bounded, and the cut is made from the end (``HikeTitle``). A
-//  route relation's name can be a paragraph, and cut whole, it took the
-//  loop's word and the day with it, so two walks of the same trail on two
-//  days were offered one name. So the day, the loop's word and the
-//  separators take their room first, and the town and the trail share what
-//  is left. A title that fits is cut nowhere. One that does not cuts the
-//  town only to leave the trail what it needs, or half the room when the
-//  trail needs more, and then cuts the trail, whose name is the one that
-//  runs long.
-//
+//  **A name too long for a title.** ``HikeTitle`` cuts from the end, and a
+//  route relation's name can be a paragraph. So the day, the loop's word and
+//  the separators take their room first, or two walks of one trail would be
+//  offered one name. The town and the trail share what is left.
 
 import Foundation
 import OpenHikesData
 
 nonisolated enum RecordingTitle {
-    /// What stands between two parts of a name, as it always has between the
-    /// time of day and the date.
+    /// What stands between two parts of a name.
     static let separator = " – "
 
     /// The name of a walk with these parts, or `nil` when it has neither a
-    /// town nor a trail to be named for.
-    ///
-    /// Bounded through ``HikeTitle``, like every name this app did not get
-    /// from a keyboard: the town is MapKit's text and the trail's name is
-    /// OpenStreetMap's, both arriving over the network, and a route
-    /// relation's name is occasionally a paragraph. What a long name gives
-    /// up is its own end, never the loop's word or the day — see *A name too
-    /// long for a title* above.
+    /// town nor a trail to be named for. Bounded through ``HikeTitle``,
+    /// because both names arrive over the network.
     ///
     /// - Parameters:
     ///   - city: The town the walk started in.
@@ -72,8 +45,7 @@ nonisolated enum RecordingTitle {
         calendar: Calendar = .current
     ) -> String? {
         let trailName = named(trail)
-        // A trail named for its town, or whose name says it, says the town
-        // once.
+        // A trail whose name says the town says it once.
         let town = named(city).flatMap { town in
             trailName.map { says($0, town) } == true ? nil : town
         }
@@ -102,8 +74,7 @@ nonisolated enum RecordingTitle {
         String(localized: "\(name) Loop")
     }
 
-    /// What is left of a title's bound, in both its units, as the parts are
-    /// given their room.
+    /// What is left of a title's bound, in both its units.
     private struct Room {
         /// The bytes a bound allows each of its characters.
         private static let bytesPerCharacter = HikeTitle.maximumUTF8Bytes / HikeTitle.maximumCharacters
@@ -111,26 +82,20 @@ nonisolated enum RecordingTitle {
         private var characters = HikeTitle.maximumCharacters
         private var utf8Bytes = HikeTitle.maximumUTF8Bytes
 
-        /// Gives `text` its room whole.
-        ///
-        /// A sum of the parts' counts, which the joined text can only come in
-        /// under: a part that opens with a combining mark joins the character
-        /// before it rather than adding one.
+        /// Gives `text` its room whole. The parts' counts can only overstate
+        /// the joined text, where an opening combining mark joins the
+        /// character before it.
         mutating func take(_ text: String) {
             characters -= text.count
             utf8Bytes -= text.utf8.count
         }
 
-        /// As much of `name` as fits, trimmed, and `nil` when none of it
-        /// does. Whatever it takes is taken.
+        /// As much of `name` as fits, trimmed, and `nil` when none of it does.
+        /// Whatever it takes is taken.
         ///
         /// - Parameter other: The part still to come, which is left what it
-        ///   needs, or half the room when it needs more: a short name never
-        ///   cuts a long one, and a long one never crowds a short one out.
-        ///
-        /// Cut by ``BoundedText``, as every title is, to a bound whose bytes
-        /// fit too: a bound allows each character
-        /// ``bytesPerCharacter``, so it is held to the bytes left as well.
+        ///   needs, or half the room when it needs more, so that neither name
+        ///   crowds the other out.
         mutating func fit(_ name: String, leavingRoomFor other: String? = nil) -> String? {
             let characterRoom = other.map { max(characters / 2, characters - $0.count) } ?? characters
             let byteRoom = other.map { max(utf8Bytes / 2, utf8Bytes - $0.utf8.count) } ?? utf8Bytes
@@ -142,22 +107,12 @@ nonisolated enum RecordingTitle {
     }
 
     /// The day every default name ends with.
-    ///
-    /// `Date.FormatStyle` rather than `DateFormatter`: the old formatter is an
-    /// `NSObject` that had to be built and configured on every call, and this
-    /// runs once per saved recording. A format style is a `Sendable` value,
-    /// which is also what lets this stay `nonisolated` without parking a
-    /// shared mutable formatter somewhere.
-    ///
-    /// `.abbreviated` is `DateFormatter`'s `.medium`. Locale and time zone stay
-    /// at the system's, as they were.
     static func day(_ date: Date, calendar: Calendar = .current) -> String {
         date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar))
     }
 
-    /// Whether a trail's name says `town` in it, as whole words —
-    /// "Zermatt Höhenweg", "Bad Ischl Soleweg" — and not inside another
-    /// word, as "Au" is in "Aurach".
+    /// Whether a trail's name says `town` in it, as whole words ("Zermatt
+    /// Höhenweg") and not inside another, as "Au" is in "Aurach".
     static func says(_ trail: String, _ town: String) -> Bool {
         let townWords = words(of: town)
         let trailWords = words(of: trail)
@@ -189,8 +144,8 @@ nonisolated enum RecordingTitle {
         return name
     }
 
-    /// A name as the lists below are compared with it: without case or
-    /// accents, so "Pętla", "PĘTLA" and "petla" are one word.
+    /// A name without case or accents, so that "Pętla", "PĘTLA" and "petla"
+    /// are one word.
     private static func folded(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
@@ -211,8 +166,8 @@ nonisolated enum RecordingTitle {
     )
 
     /// Pieces of a word that mean a loop wherever they stand in it, for the
-    /// languages that build the word into a longer one ("Seerundweg") or
-    /// decline it ("кольцевой", "pętli").
+    /// languages that build it into a longer one ("Seerundweg") or decline it
+    /// ("кольцевой", "pętli").
     private static let loopStems = [
         "rundweg", "rundwander", "rundtour", "rundgang", "rundkurs", "rundstrecke", "rundtur",
         "кольц", "круг",

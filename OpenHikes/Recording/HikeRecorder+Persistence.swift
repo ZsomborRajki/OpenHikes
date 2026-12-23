@@ -31,9 +31,6 @@ extension HikeRecorder {
         )) }
 
         let (normalized, graph, gapEvidence) = await normalizeSession(session)
-        // `forSave` is typed `throws(RecordingFailure)` and `@concurrent`
-        // preserves that, so the failure propagates as itself — no re-catch,
-        // no `localizedDescription` round-trip through `any Error`.
         let prepared = try await RecordingPreparation.forSave(
             points: normalized,
             startedAt: session.metadata.startedAt,
@@ -66,30 +63,20 @@ extension HikeRecorder {
 
     /// The trail graph this recording is matched against.
     ///
-    /// A finished recording is the one moment where reaching the network for a
-    /// graph earns its cost. Prefetching during the walk can only name regions
-    /// a fix arrived in, so the stretches that lost their fixes — the ones
-    /// that most need a mapped route to be reconstructed from — are precisely
-    /// the ones no region was ever requested for. Left at the cached graph,
-    /// the matcher arrives at the gap with nothing to route through and draws
-    /// a straight line. The fixes either side of such a stretch are often
-    /// the ones that arrived with no signal, so their regions are asked for
-    /// again, after the ones between — see
+    /// Prefetching during the walk names only regions a fix arrived in, so the
+    /// stretches that lost their fixes, which most need a mapped route, are
+    /// the ones nobody asked for. So Stop asks for them, and again for the
+    /// regions either side, whose fixes often arrived with no signal: see
     /// ``TrailGraphCorridor/coordinates(bridging:)``.
     ///
-    /// Bounded on both sides: nothing is downloaded for a recording without
-    /// gaps, and the download as a whole is abandoned after
-    /// ``gapGraphDownloadBudget`` so a stop on a dead connection isn't held
-    /// open by per-region timeouts. Whatever landed inside the budget is used
-    /// and the rest of the route keeps its GPS geometry, which is the same
-    /// partial answer this pipeline gives everywhere else.
+    /// Nothing is downloaded for a recording without gaps, and the download is
+    /// abandoned after ``gapGraphDownloadBudget``. A stretch whose region did
+    /// not come keeps its GPS line.
     ///
-    /// A region a downloaded area holds is no download: it is read off the
-    /// device first, with or without a connection, and spends neither the
-    /// cap nor the budget, which are left to the regions that need a request
-    /// — see ``downloadedTrailGraph(corridor:provider:)``. A stretch lost in
-    /// a valley the hiker downloaded is the likeliest to be stopped with no
-    /// signal, and with none the network policy refuses every request.
+    /// A region a downloaded area holds is read first, with or without a
+    /// connection, and spends neither the cap nor the budget: see
+    /// ``downloadedTrailGraph(corridor:provider:)``. A walk ending in a
+    /// downloaded valley is the likeliest to be stopped with no signal.
     private func trailGraph(
         covering points: [RecordingPoint]
     ) async -> TrailGraph? {
@@ -105,10 +92,9 @@ extension HikeRecorder {
                 provider: trailGraphProvider
             )
         }
-        // A region read out of a download is the download's, never a copy the
-        // provider kept from before it came (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``),
-        // so the cache is asked for the rest alone, and the two merge on
-        // OpenStreetMap's node ids.
+        // The cache is asked for the rest alone, because the copy it keeps of
+        // a region can be from before the download came
+        // (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``).
         let covering = points.map(\.coordinate) + corridor
         let elsewhere = downloaded.regions.isEmpty ? covering : covering.filter { coordinate in
             trailGraphProvider.region(containing: coordinate)
@@ -128,28 +114,22 @@ extension HikeRecorder {
     }
 
     /// `graphs` as one graph, the last one's copy where several hold an id
-    /// (``TrailGraph/init(merging:)``), without occupying the main actor:
-    /// there can be ``TrailGraphProviding/maximumAssembledRegions`` of them,
-    /// and Stop's progress is on screen. `@concurrent` as
-    /// ``RecordingPreparation/normalizedPointsOffMain(_:)`` is, so the work
-    /// stays in the caller's task.
+    /// (``TrailGraph/init(merging:)``), off the main actor: there can be
+    /// ``TrailGraphProviding/maximumAssembledRegions`` of them, and Stop's
+    /// progress is on screen.
     @concurrent
     nonisolated private static func trailGraphOffMain(merging graphs: [TrailGraph]) async -> TrailGraph {
         assertOffMainThread("A recording's trail graph must be merged off the main thread")
         return TrailGraph(merging: graphs)
     }
 
-    /// The graph of each region of `corridor` a downloaded area holds, read
-    /// off the device, for the caller to merge once and off the main actor
-    /// (``trailGraphOffMain(merging:)``); which regions those were; and a
-    /// point in each of the others, in the corridor's order, for
-    /// ``downloadTrailGraph(corridor:provider:)`` to ask the network about.
+    /// The graph of each region of `corridor` a downloaded area holds, for the
+    /// caller to merge once; which regions those were; and a point in each of
+    /// the others, in the corridor's order, for
+    /// ``downloadTrailGraph(corridor:provider:)``.
     ///
-    /// Asks no network policy, because it makes no request
-    /// (``TrailGraphProviding/downloadedGraph(around:)``), and keeps nothing
-    /// in the provider's cache, as a route's regions past the network's
-    /// budget are not kept (``TrailGraphProviding/assembledGraph(covering:)``).
-    /// Bounded as those are, by
+    /// Asks no network policy, because it makes no request, and keeps nothing
+    /// in the provider's cache. Bounded by
     /// ``TrailGraphProviding/maximumAssembledRegions``, because every region
     /// read is held in memory at once.
     private func downloadedTrailGraph(
@@ -194,9 +174,8 @@ extension HikeRecorder {
             "Downloading \(coordinates.count, privacy: .public) trail graph region(s) to close recording gaps"
         )
         let budget = Self.gapGraphDownloadBudget
-        // A race rather than a per-request timeout: the budget covers the
-        // whole run, so eight regions that each take three seconds still fit
-        // while one region on a dead connection cannot consume it alone.
+        // The budget covers the whole run, so that several slow regions still
+        // fit and one on a dead connection cannot hold the Stop open.
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
                 try? await Task.sleep(for: budget)
@@ -221,13 +200,10 @@ extension HikeRecorder {
     ) throws(RecordingFailure) -> Hike {
         let hikeID = session.metadata.sessionID
         stats.dominantTrailName = prepared.matchedTrailName
-        // The name the stop alert showed, when the hiker was shown one — see
-        // ``HikeRecorder/stop(customName:offeredTitle:)``. Otherwise — Siri,
-        // the watch, a recovered walk — measured against the prepared distance
-        // rather than the live one: this is the last word on how long the
-        // walk was, and the share the floor is applied to should be a share
-        // of it. Its shape is the prepared route's for the same reason, read
-        // off the main thread when it was prepared.
+        // Where no name was shown (Siri, the watch, a recovered walk),
+        // measured against the prepared distance and shape, which are the last
+        // word on the walk: see
+        // ``HikeRecorder/stop(customName:offeredTitle:)``.
         let suggestedTitle = offeredTitle ?? suggestedTitle(
             forDistance: prepared.distanceMeters,
             shape: prepared.shape,
@@ -278,25 +254,16 @@ extension HikeRecorder {
     /// Files the workout the hike owes Health, if the hiker asked for that,
     /// for the save that keeps the hike to commit with it.
     ///
-    /// **Owed before it is asked for** (#1990), so a write Health could not
-    /// take, or one this process never finished, is made again at the next
-    /// return to the foreground — see *Owed until it lands* in
-    /// `HikeWorkoutExport.swift`. Staged in the hike's own save, never one
-    /// after it: a process ended between the two would leave a saved hike
-    /// owing nothing, which the next launch's recovery does not write
-    /// either. Each caller takes it back with the hike if that save is
-    /// refused (``HikeWorkoutExport/FirstWrite/rollBack(in:)``).
+    /// Staged in the hike's own save, never one after it: a process ended
+    /// between the two would leave a saved hike owing nothing. Each caller
+    /// takes it back if that save is refused
+    /// (``HikeWorkoutExport/FirstWrite/rollBack(in:)``). See *Owed until it
+    /// lands* in `HikeWorkoutExport.swift`.
     ///
-    /// The ascent and descent come off the accumulator rather than from the
-    /// saved line: they are barometrically fused where the device had a
-    /// barometer, and re-deriving them from route altitudes would be a second
-    /// opinion that could only disagree with the figures the hike itself
-    /// shows. The weather is read here, at save, and only kept if it is
-    /// about this walk — see ``HikeWorkoutWeather``.
-    ///
-    /// The workout ends when the hiker pressed Stop, and its pauses come off
-    /// the saved line — see ``HikeWorkoutPauses`` for why not off the
-    /// journal's own pause list.
+    /// The ascent and descent come off the accumulator, where they are fused
+    /// with the barometer. The pauses come off the saved line and not the
+    /// journal's list: see ``HikeWorkoutPauses``. The weather is kept only if
+    /// it is about this walk: see ``HikeWorkoutWeather``.
     private func oweHealth(
         _ hikeID: UUID,
         session: TrackJournalSession,
@@ -326,19 +293,14 @@ extension HikeRecorder {
         return HikeWorkoutExport.FirstWrite(staging: request, in: container.mainContext)
     }
 
-    /// Writes the hike to Health, once the save that filed what it owes
-    /// Health has landed.
+    /// Writes the hike to Health, only after the save has landed: Health must
+    /// never hold a walk this app does not.
     ///
-    /// **After** the save, and only after a successful one: Health is a second
-    /// store and it must never hold a walk this app does not. Fire-and-forget
-    /// because the hiker is waiting for their hike to appear and a Health
-    /// round trip is not something to make them wait on — and because there is
-    /// nothing to report. A failed write can still leave something in Health,
-    /// and unlike a file written outside SwiftData nothing can sweep for it,
-    /// because Health cannot be read. So its owner is filed first:
+    /// Nobody waits for it, and a write that fails can still leave something
+    /// in Health, which cannot be read or swept. So
     /// ``HikeWorkoutExport/write(_:with:filingInto:)`` marks the hike before
-    /// Health hears anything, and the hike's deletion takes back whatever the
-    /// write left, by the hike's own identifier.
+    /// Health hears anything, and the hike's deletion takes back whatever was
+    /// left.
     private func exportToHealth(_ firstWrite: HikeWorkoutExport.FirstWrite?) {
         guard let firstWrite, let workoutWriter else { return }
         let request = firstWrite.request
@@ -349,14 +311,11 @@ extension HikeRecorder {
     }
 
     /// Finishes the draft this recording has been writing into, in the one
-    /// commit that also writes the walk it was and the workout it owes
-    /// Health.
+    /// commit that also writes the walk it was and the workout it owes Health.
     ///
-    /// Every field it touches is read back first, because a refused save has
-    /// to leave a draft that is still recordable — see the rollback below and
-    /// ``aRefusedSaveLeavesNoWalk``. A half-finalized draft is worse than a
-    /// failed save: it is a hike the recorder no longer owns and the hiker
-    /// cannot finish.
+    /// Every field it touches is read first, because a refused save has to
+    /// leave a draft that is still recordable: a half-finalized one is a hike
+    /// the recorder no longer owns and the hiker cannot finish.
     private func finalizeDraft(
         _ existing: Hike,
         session: TrackJournalSession,
@@ -378,21 +337,13 @@ extension HikeRecorder {
         existing.rawRoute = prepared.rawRoute
         existing.routeEdit = Self.routeEdit(of: prepared)
         existing.customName = customName
-        // The draft was named for the time of day before the first fix
-        // arrived, because that was all there was to go on. Replaced here
-        // rather than while the walk was running: the draft is a mirrored row
-        // and it is what the Live Activity draws, so a name that changed
-        // every time one trail overtook another would be a CloudKit export
-        // per flip and a Lock Screen renaming itself under the hiker.
-        //
-        // Into `title` and never `customName`. `customName` is the name a
-        // person typed and `displayTitle` prefers it, so a hiker who typed
-        // one in the stop alert keeps it — what is replaced here is only ever
-        // a default this app chose for them.
+        // Replaced at the save and never during the walk: the draft is a
+        // mirrored row and the Live Activity's title, so each change would be
+        // an upload and a Lock Screen renaming itself. Into `title`, never
+        // `customName`, which is what the hiker typed.
         if let suggestedTitle { existing.title = suggestedTitle }
         existing.isRecording = false
-        // The walk this recording was, in the same commit as the hike it
-        // finalizes — see ``RecordedWalk``.
+        // In the same commit as the hike: see ``RecordedWalk``.
         let walk = insertRecordedWalk(
             for: existing,
             session: session,
@@ -418,22 +369,17 @@ extension HikeRecorder {
         }
     }
 
-    /// What a recording keeps about its line beside the line: the stretches
-    /// trail matching left a question on, and the ends that were not walked.
-    /// `nil` for a walk with neither, which keeps no column.
+    /// What a recording keeps beside its line: the stretches trail matching
+    /// left a question on, and the ends that were not walked. `nil` for a walk
+    /// with neither.
     private static func routeEdit(of prepared: PreparedRecording) -> RouteEdit? {
         let edit = RouteEdit(assembly: prepared.assembly, notOnFoot: prepared.notOnFoot)
         return edit.isEmpty ? nil : edit
     }
 
-    /// Saves a stopped recording, at once.
-    ///
-    /// A recording trail matching had moved, bridged or found ambiguous used
-    /// to stop here in a review, and was a hike only once the hiker had
-    /// answered for every such stretch. It is saved now with each stretch at
-    /// its default and the questions kept on the hike — see
-    /// ``RouteAssembly`` — so Stop finishes wherever it is pressed: on a
-    /// screen, by Siri, from the watch.
+    /// Saves a stopped recording at once, each stretch trail matching left a
+    /// question on at its default, with the questions kept on the hike: see
+    /// ``RouteAssembly``. So Stop finishes wherever it is pressed.
     func finishPreparedSession(
         _ session: TrackJournalSession,
         journal: TrackJournal,
@@ -476,8 +422,8 @@ extension HikeRecorder {
         _ session: TrackJournalSession,
         journal: TrackJournal
     ) async {
-        // First, before anything here suspends: once `resetSession()` lets go
-        // of the draft, nothing else stops a fix from starting a walk on it.
+        // Before anything here suspends: once `resetSession()` lets go of the
+        // draft, nothing else stops a fix from starting a walk on it.
         recordingDidSave?(session.metadata.sessionID)
         endRecordingActivity(.finished)
         await clearSharedRecordingState(
@@ -510,32 +456,21 @@ extension HikeRecorder {
         journalFlushTask = nil
         failureIsRefusedResume = false
         // A handoff whose start failed before a session took its walk keeps
-        // the walk for a retry — see ``unclaimedSeed``.
+        // the walk for a retry: see ``unclaimedSeed``.
         if sessionID == nil, let carriedSeed { unclaimedSeed = carriedSeed }
         phase = .failed(failure)
         startRequested = false
         if sessionID != nil {
             publishSharedRecordingSnapshot(force: true)
         }
-        // From every one of its call sites but a refused resume's — see
-        // `HikeRecorder.refuseResume(_:)` — because no failure leaves a
-        // recording still taking fixes. The flag
-        // `endLocationUpdates: false` does not mean "it carries on" — it means
-        // the sensors are already off or were never started: `stop()` and
-        // `discard()` stop them first, and the activation and recovery paths
-        // fail before `initializeSessionState(id:startedAt:)` starts them. So
-        // the last state the panel holds says `isCapturingFixes: false`, which
-        // it draws as *Paused*, and nothing publishes again to correct it: the
-        // panel goes on saying the walk is waiting for the hiker until the
-        // system's stale date makes it merely look old, and then goes on
-        // saying it.
+        // No failure but a refused resume's leaves a panel up
+        // (`HikeRecorder.refuseResume(_:)`). `endLocationUpdates: false` means
+        // the sensors are already off or never started, not that the recording
+        // carries on, and nothing publishes again, so a panel left here would
+        // go on saying *Paused*.
         //
-        // `.abandoned` rather than `.finished` even where `canRetrySave` is
-        // true: no `Hike` stands behind those figures yet, and a lingering
-        // final panel claims one that was saved. A hiker who retries and
-        // succeeds is looking at the app, not at the Lock Screen. Harmless
-        // where no recording panel is up — `endRecordingActivity(_:)` checks —
-        // so a followed trail's activity is left where it is.
+        // `.abandoned` even where `canRetrySave` is true: no `Hike` stands
+        // behind those figures yet, and a lingering final panel claims one.
         if endsActivity { endRecordingActivity(.abandoned) }
     }
 
@@ -555,17 +490,10 @@ extension HikeRecorder {
         carriedSeed = nil
     }
 
-    /// Lets go of everything a recording session owns, so the next session
-    /// begins with none of the last one's: its figures and trace, its fixes,
-    /// its live matching, the trail names, start place and title it would
-    /// offer, its tasks and its widget throttle.
-    ///
-    /// The one list of it, for both ``resetSession()`` and
-    /// ``initializeSessionState(id:startedAt:)``, so a start that some day
-    /// skipped the reset would still not carry the last walk's names into the
-    /// next, and a new field is cleared by adding it here alone (#1757). Each
-    /// of the two keeps only what is its own: the phase, the sensors, the
-    /// session's ids and the requests waiting on one.
+    /// Lets go of everything a recording session owns, so that the next begins
+    /// with none of the last one's. The one list of it, for both
+    /// ``resetSession()`` and ``initializeSessionState(id:startedAt:)``: a new
+    /// field is cleared here alone.
     func clearSessionScopedState() {
         cancelTrailGraphPrefetches()
         recoveryState = .absent
@@ -612,7 +540,7 @@ extension HikeRecorder {
         default: timeOfDay = String(localized: "Hike")
         }
         // The shape every offered name has, with the time of day where the
-        // town and the trail would be — see ``RecordingTitle``.
+        // town and the trail would be: see ``RecordingTitle``.
         return timeOfDay + RecordingTitle.separator + RecordingTitle.day(date, calendar: calendar)
     }
 
@@ -644,12 +572,8 @@ extension HikeRecorder {
         publishSharedRecordingSnapshot(force: true)
     }
 
-    /// The name the hiker typed into the Stop alert, as it should be stored.
-    ///
-    /// Its own name rather than a bare ``HikeTitle/bounded(_:)`` call because
-    /// this is the recorder's vocabulary and `RecordingView` reasons about it
-    /// by that name — but the rule itself lives in one place, so the alert's
-    /// field and the rename field cannot drift apart.
+    /// The name the hiker typed into the Stop alert, as it should be stored:
+    /// bounded by ``HikeTitle/bounded(_:)``, as a rename is.
     nonisolated static func normalizedCustomName(
         _ customName: String?
     ) -> String? {

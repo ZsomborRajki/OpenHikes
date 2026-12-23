@@ -19,16 +19,10 @@ nonisolated extension TrailMatcher {
 
     /// What to say about the trail the hiker is on at the end of the window.
     ///
-    /// Gated on the *last* leg being confidently matched, which is the same
-    /// bar the trail name has always been held to: a hiker who has stepped
-    /// off the path should be told nothing rather than told about the path
-    /// they left. The tags are read from the way under the final fix rather
-    /// than from the leg, for the reason ``RecordingTrailContext`` gives.
-    ///
-    /// A confident leg whose ways are all unnamed still produces a context —
-    /// "gravel, T2, no name" is a real answer about real ground — so the
-    /// caller asks ``RecordingTrailContext/isEmpty`` rather than assuming a
-    /// name is what makes one worth drawing.
+    /// Gated on the last leg being confidently matched, because a hiker who
+    /// has stepped off the path should be told nothing. A confident leg with
+    /// no name still gives a context, so the caller asks
+    /// ``RecordingTrailContext/isEmpty``.
     static func currentTrail(
         legs: [MatchLeg],
         selected: [TrailMatcherCandidate?],
@@ -82,16 +76,10 @@ nonisolated extension TrailMatcher {
         let evidenceBound = evidenceDistance.map { dist in
             dist * evidenceDistanceMarginFactor + accuracyAllowance
         } ?? 0
-        // Capped, not merely floored. The reachability bound grows without
-        // limit in `interval`, and a multi-hour silence turns it into a search
-        // radius no amount of Viterbi makes meaningful — see
-        // ``maximumBridgeDistanceMeters``.
-        //
-        // Distance evidence lifts the cap to whatever it vouches for, because
-        // it is the thing that makes a longer search meaningful: it narrows
-        // the question from "anywhere reachable" to "a path about this long".
-        // The absolute ceiling still applies, so a pedometer that reports a
-        // continent cannot ask for one.
+        // Capped, because the reachability bound grows without limit in
+        // `interval`: see ``maximumBridgeDistanceMeters``. Distance evidence
+        // lifts the cap to what it vouches for, up to the absolute ceiling,
+        // which stops a broken pedometer reading.
         let ceiling = min(
             absoluteBridgeDistanceMeters,
             max(maximumBridgeDistanceMeters, evidenceBound)

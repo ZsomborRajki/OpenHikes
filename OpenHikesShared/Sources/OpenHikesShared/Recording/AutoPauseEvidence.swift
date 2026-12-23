@@ -3,29 +3,23 @@
 //  OpenHikesShared
 //
 //  What a recording was shown, written down so that ``AutoPauseWatch`` can be
-//  shown it again (#1470).
+//  shown it again.
 //
-//  The recording's journal keeps the fixes that joined the track and nothing
-//  else, so no recording says what the inside of a shop looked like to Core
-//  Location: the fixes too loose to keep, the ones that never came, and what
-//  the motion sensors made of it. The radius and the minutes in
-//  ``AutoPausePolicy`` are a first guess until some real stops have been
-//  looked at. A `DEBUG` build of the app writes one line here for every fix
-//  it is delivered and every change of motion, and ``replay(_:policy:)`` runs
-//  a candidate policy over them, timer included, so a threshold is chosen
-//  from walks that happened and held to them by a test.
+//  The recording's journal keeps only the fixes that joined the track, not the
+//  ones too loose to keep nor what the motion sensors said. A `DEBUG` build
+//  writes one line here for every fix delivered and every change of motion,
+//  and ``AutoPauseEvidence/replay(_:policy:)`` runs a candidate policy over
+//  them, so that a threshold is chosen from walks that happened.
 //
-//  Lines of text, one record each, because the file is read by a person
-//  first: comma-separated, times as seconds since 1970, an absent figure left
-//  empty.
-//
+//  One record a line, comma-separated, times as seconds since 1970, an absent
+//  figure left empty.
 
 import Foundation
 
 public enum AutoPauseEvidence {
     public enum Record: Sendable, Equatable {
-        /// A fix as it was delivered, and whether the recorder kept it for
-        /// the track.
+        /// A fix as it was delivered, and whether the recorder kept it for the
+        /// track.
         case fix(AutoPauseWatch.Fix, kept: Bool)
         /// The motion sensors' answer changed.
         case motion(AutoPauseWatch.Motion, at: Date)
@@ -70,8 +64,8 @@ public enum AutoPauseEvidence {
         }
     }
 
-    /// The record a line holds, or `nil` for one that is not a record: a
-    /// blank line, a heading, a line cut short by the process ending.
+    /// The record a line holds, or `nil` for one that is not a record: a blank
+    /// line, a heading, a line cut short by the process ending.
     public static func record(from line: String) -> Record? {
         let fields = line.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
         switch fields.first {
@@ -133,8 +127,7 @@ public enum AutoPauseEvidence {
         return decisions
     }
 
-    /// Every digit a `Double` has, so a replayed position is the recorded
-    /// one.
+    /// Every digit a `Double` has, so a replayed position is the recorded one.
     private static func number(_ value: Double) -> String {
         "\(value)"
     }

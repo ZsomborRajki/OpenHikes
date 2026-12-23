@@ -4,43 +4,21 @@
 //
 //  HMM candidate index used by TrailMatcher.
 //
-//  A transition with no measured distance never turns round on an edge. A
-//  path through nodes leaves the start's edge through either of its nodes and
-//  joins the end's through either of its, and every pairing is routed, so one
-//  pairing can walk on to a node and straight back over what it just walked:
-//  from a candidate a few metres short of a node, on to it, the empty path
-//  from the node to itself, and back to a candidate beside the first. Its
-//  signature is not the walk along the edge's, so both were ranked, and when
-//  two fixes scattered either side of the trail put the expected distance
-//  nearer twice those few metres than nothing, the turn won and the saved line
-//  had a spur nobody walked. A path's first edge could do the same to the
-//  start's edge, and its last edge to the end's.
+//  A transition with no measured distance never turns round on an edge
+//  (``TrailMatcherGraphIndex/doublesBack(_:)``). A path through nodes can walk
+//  on to a node and straight back over what it just walked, and the fixes'
+//  scatter alone can make that the likelier length: a spur nobody walked. With
+//  a pedometer's count the turn stays, because the hiker may have walked a
+//  dead end and back.
 //
-//  Without distance evidence the expected distance is the straight line
-//  between the two fixes, and a walk that turns back ends nearer where it
-//  began, so that line favours a turn only through the fixes' scatter. Such an
-//  option is dropped there (``doublesBack(_:)``). A pedometer's count is
-//  another matter: it can say the hiker walked to the end of a dead end and
-//  back between two fixes, and then the turn is the answer, so a leg with one
-//  keeps its turns. Beside each turn stands an option shorter by twice the
-//  stretch turned on (the walk along the edge, or the pairing through the
-//  edge's other node), so the shortest option is never one, and no transition
-//  loses its answer by the rule but the one below.
+//  A turn is told by the two nodes walked between, never by the edge, because
+//  OpenStreetMap can draw one stretch twice, as two edges over the same two
+//  nodes. Between two such edges every option can be a turn, and the
+//  transition may offer nothing.
 //
-//  A turn is told by the two nodes walked between, never by the edge.
-//  OpenStreetMap can draw one stretch twice, as two ways over the same two
-//  nodes or as one way out to a node and back over them, and each drawing is
-//  an edge of its own, so on to the node along one and back along the other is
-//  the same spur. Between two such edges every option turns, unless it goes
-//  round a loop, and the transition may offer nothing; the walk between the
-//  two spots is the one along either edge, onto which both fixes project. The
-//  signature still tells options apart by edge.
-//
-//  The turn is looked for over every metre walked, to a tolerance of rounding
-//  rather than of GPS. The signature options are told apart by leaves out a
-//  stretch of the start's or the end's edge within its fix's accuracy, so a
-//  fix 8 m short of the node with 10 m accuracy would hide the turn there.
-//
+//  It is looked for to a tolerance of rounding and not of GPS: the signature
+//  options are told apart by leaves out a stretch within a fix's accuracy, and
+//  would hide a turn there.
 
 import Algorithms
 import CoreLocation
@@ -129,9 +107,8 @@ nonisolated struct TrailMatcherGraphIndex {
         /// Trails only, each metre costing a metre. What a recording is
         /// matched against and a breakdown measured over.
         case trails
-        /// Trails and the roads joining them, roads costing more — so a
-        /// drawn leg takes a path wherever one goes and a lane only to
-        /// reach the next.
+        /// Trails and the roads joining them, roads costing more, so that a
+        /// drawn leg takes a lane only to reach the next path.
         case walking
     }
 
@@ -157,20 +134,17 @@ nonisolated struct TrailMatcherGraphIndex {
             validEdges.append(edge)
             endpoints.append(EdgeEndpoints(start: start, end: end))
         }
-        // Only the nodes a kept edge touches, so a trails index built from a
-        // graph with roads in it holds what one built from a trails-only
-        // graph always did.
+        // Only the nodes a kept edge touches, so that a trails index holds the
+        // same whether or not its graph has roads in it.
         if network == .walking {
             nodes = nodeMap
         } else {
             let touched = Set(validEdges.flatMap { [$0.fromNodeID, $0.toNodeID] })
             nodes = nodeMap.filter { id, _ in touched.contains(id) }
         }
-        // Every edge kept — every edge of a graph the decoders made, whose
-        // edges always have both their nodes — is the graph's own array, in
-        // its own order, so it is shared rather than copied: whoever keeps
-        // the graph beside this index, as the hiking router does to know when
-        // to reuse it, then keeps one array of edges and not two.
+        // The graph's own array where every edge is kept, so that whoever
+        // keeps the graph beside this index, as the hiking router does, holds
+        // one array of edges and not two.
         edges = validEdges.count == graph.edges.count ? graph.edges : validEdges
         edgeEndpoints = endpoints
         edgeWeights = validEdges.map { edge in
@@ -228,7 +202,7 @@ nonisolated extension TrailMatcherGraphIndex {
 nonisolated extension TrailMatcherGraphIndex {
     private static let similarityThresholdFraction = 0.15
     /// How short a stretch of the start's or the end's edge still counts as
-    /// walked when looking for a turn: rounding, not GPS (see the header).
+    /// walked when looking for a turn: rounding, not GPS.
     private static let turnToleranceMeters = 1e-6
 
     mutating func transition(
@@ -392,7 +366,7 @@ nonisolated extension TrailMatcherGraphIndex {
     ///
     /// Asked twice of each option: with each fix's accuracy, for the signature
     /// that tells options apart, and with rounding alone, for the turn that
-    /// rules one out (see the header).
+    /// rules one out.
     func pathSignature(
         start: TrailMatcherCandidate,
         startEndpoint: Endpoint,
@@ -431,8 +405,7 @@ nonisolated extension TrailMatcherGraphIndex {
     }
 
     /// Whether `traversals` walks between two nodes and then straight back
-    /// between them, along the same edge or another over the same two nodes,
-    /// which the header argues no option may without distance evidence.
+    /// between them, along the same edge or another over the same two nodes.
     func doublesBack(_ traversals: [Traversal]) -> Bool {
         zip(traversals, traversals.dropFirst()).contains { walked, next in
             let (walkedFrom, walkedTo) = ends(of: walked)

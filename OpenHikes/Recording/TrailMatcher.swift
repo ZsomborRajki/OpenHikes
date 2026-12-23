@@ -27,63 +27,39 @@ nonisolated enum TrailMatcher {
     static let denseMaximumSpeedMPS = 3.5
     static let minimumTransitionDistanceMeters = 75.0
     static let evidenceDistanceMarginFactor = 1.2
-    /// How much longer the trail a dense leg *declined* has to be than the
-    /// line it drew instead before the hiker is asked about it.
+    /// How much longer the trail a dense leg declined has to be than the line
+    /// it drew before the hiker is asked about it.
     ///
-    /// A dense leg is routed exactly one way — `optionLimit` is 1 off the
-    /// sparse path — so when the matcher is unsure about one it has no second
-    /// route to offer, only the trail it found against the raw GPS it fell
-    /// back to drawing. Offering that pair unconditionally is far too noisy to
-    /// ship: measured over the bundled 330-point walk, ordinary consumer noise
-    /// leaves 51–94 of 329 legs non-confident, which is a review screen of
-    /// 74–130 sections after every walk against 4–8 today.
+    /// A dense leg is routed one way, so all it can offer is the trail it
+    /// found against the raw line it drew, and asked every time that is 74 to
+    /// 130 sections after a walk. For an ordinary noisy leg the declined trail
+    /// is typically the shorter, and at the 90th percentile under 5 m longer
+    /// at 8 m accuracy. A cut switchback corner loses 29 m.
     ///
-    /// What separates the ones worth asking about is whether abstaining
-    /// actually cost the hiker any distance. For an ordinary noisy leg it
-    /// costs nothing — the declined trail is a median 0.4–1.5 m *shorter* than
-    /// the zig-zag the noise drew, and the 90th percentile is under 5 m at
-    /// 8 m accuracy. A cut switchback corner is a different quantity
-    /// altogether: the trail rounds the apex for 46 m where the fixes stepped
-    /// 17.5 m straight across it, so the recording silently loses 29 m.
-    ///
-    /// This sits above the whole observed noise distribution and well below
-    /// that, so the corner is surfaced and the noise is not. Raising it hides
-    /// real lost distance; lowering it towards 10 m starts admitting ordinary
-    /// legs again — 11 of them at a pessimistic 12 m accuracy.
+    /// This sits above the noise and below the corner. Higher hides lost
+    /// distance, and towards 10 m ordinary legs come back.
     static let minimumDeclinedDetourMeters = 20.0
     static let widgetSourcedAccuracyWeight = 1.5
 
-    /// When a leg stops being a stretch the matcher has to think harder about
-    /// and becomes one it has no evidence across at all.
-    ///
-    /// Deliberately well above ``sparseInterval``. A sparse leg still has
-    /// fixes close enough on either side that the ground between them is
-    /// bounded; past these thresholds the recording simply stopped observing —
-    /// a phone in a pack, a suspended app, a wooded valley — and whatever gets
-    /// drawn there is an inference rather than a measurement.
+    /// When the matcher has no evidence across a leg at all. Well above
+    /// ``sparseInterval``, whose fixes are still close enough to bound the
+    /// ground between them. Past these the recording stopped observing, and
+    /// whatever is drawn is an inference.
     static let gapInterval: TimeInterval = 240
     static let gapDisplacement: CLLocationDistance = 400
 
     /// Hard ceiling on how far the matcher will route between two consecutive
-    /// fixes, however long the silence between them.
+    /// fixes, however long the silence.
     ///
-    /// Without it the bound is `interval * sparseMaximumSpeedMPS`, which is
-    /// reasonable for a minute and absurd for an afternoon: a phone that spent
-    /// two hours in a pack asks for an 18 km Dijkstra radius with Yen's
-    /// k-shortest paths layered on top, inside a save the hiker is waiting
-    /// on. Past this distance a shortest path is not weak evidence, it is
-    /// none — there are far too many ways to walk that far — so the matcher
-    /// abstains and the leg is reported as the gap it is.
+    /// `interval * sparseMaximumSpeedMPS` alone lets a phone that spent two
+    /// hours in a pack ask for an 18 km search inside a save the hiker is
+    /// waiting on. That far apart a shortest path is no evidence, so the
+    /// matcher abstains and the leg is reported as a gap.
     static let maximumBridgeDistanceMeters: CLLocationDistance = 3000
 
     /// The same ceiling when the pedometer can say how far the walk across the
-    /// gap actually was.
-    ///
-    /// Step-derived distance narrows the question from "anywhere you could
-    /// have reached" to "a path about this long", so the evidence itself is
-    /// what bounds the search and this only has to stop a broken reading. A
-    /// pedometer in a pack under-reports rather than over-reports, so the
-    /// number it has to survive is an implausible large one.
+    /// gap was. The evidence then bounds the search, and this only has to stop
+    /// a broken reading, implausibly large.
     static let absoluteBridgeDistanceMeters: CLLocationDistance = 20_000
 
     static func needsDistanceEvidence(
@@ -102,11 +78,9 @@ nonisolated enum TrailMatcher {
     }
 
     /// Whether two consecutive fixes are more than `interval` or
-    /// `displacement` apart with the recording running between them.
-    ///
-    /// The two sides of a deliberate pause never are: the hiker chose to stop
-    /// recording, so nothing is missing and nothing should be inferred across
-    /// it.
+    /// `displacement` apart with the recording running between them. The two
+    /// sides of a pause never are: nothing is missing, and nothing should be
+    /// inferred across it.
     private static func areApart(
         _ previous: RecordingPoint,
         _ current: RecordingPoint,
@@ -121,13 +95,8 @@ nonisolated enum TrailMatcher {
             ) > displacement
     }
 
-    /// Matches without occupying the main actor.
-    ///
-    /// `@concurrent` rather than a detached task: the match stays in the
-    /// caller's task, so cancelling it — which live matching does on every
-    /// reschedule — actually stops the work. A detached match ran to
-    /// completion regardless, burning Viterbi passes on a window whose result
-    /// the caller had already decided to discard.
+    /// Matches without occupying the main actor, in the caller's own task, so
+    /// that live matching's cancel on every reschedule stops the work.
     @concurrent
     static func matchOffMain(
         points: [RecordingPoint],
@@ -187,10 +156,9 @@ nonisolated extension TrailMatcher {
     struct MatchLeg {
         let transition: Transition?
         let isConfident: Bool
-        /// Whether the ground this leg spans went unobserved — see
-        /// ``TrailMatcher/isGap(from:to:)``. Independent of confidence: a gap
-        /// the matcher bridged along a mapped trail is still a gap, and what
-        /// it drew across it is still an inference.
+        /// Whether the ground this leg spans went unobserved: see
+        /// ``TrailMatcher/isGap(from:to:)``. Independent of confidence,
+        /// because a gap bridged along a mapped trail is still a gap.
         let isGap: Bool
     }
 
@@ -203,9 +171,7 @@ nonisolated extension TrailMatcher {
 
     /// Everything the Viterbi pass decided, per fix: the state it settled on,
     /// how much better that state was than its runner-up, and which contiguous
-    /// run of fixes it belongs to. Carried together because the leg building
-    /// reads all three at the same two indices and would otherwise take three
-    /// parallel arrays everywhere.
+    /// run of fixes it belongs to.
     struct ViterbiSelection {
         let selected: [Candidate?]
         let scoreMargins: [Double]

@@ -2,98 +2,50 @@
 //  OverpassRequest.swift
 //  OpenHikes
 //
-//  How this app asks Overpass anything, in one place.
-//
-//  There are three callers and they are unrelated —
-//  ``OverpassTrailGraphProvider`` fetching the walking graph a recording is
-//  matched against, ``CuratedTrailSource`` fetching the waymarked routes the
-//  community list offers, and ``TrailPointSource`` fetching the places along a
-//  trail. What they share is not logic but *manners*: the same identifying
-//  `User-Agent`, the same form encoding, the same arithmetic behind how long
-//  to wait, the same reading of a `429` and its `Retry-After` — and the same
-//  reading of the failure that arrives dressed as a success, see
-//  ``abort(_:)``.
-//
-//  Those are the half a volunteer-run API notices, and the half that would
-//  drift silently if it were written twice. A second copy that forgot the
-//  `User-Agent` would not fail a test or a build; it would make this app
-//  anonymous traffic against a service that asks not to be, and nothing in the
-//  tree would say so.
-//
+//  How this app asks Overpass anything, in one place: the `User-Agent` that
+//  identifies it, the form encoding, how long to wait, and the reading of a
+//  refusal. A second copy that forgot the `User-Agent` would fail no test, and
+//  make this app anonymous traffic against a volunteer-run service that asks
+//  not to have any.
 
 import Foundation
 
-/// The shape of every Overpass request this app makes, and the reading of
-/// every response.
 nonisolated enum OverpassRequest {
     /// The public Overpass instance every caller asks by default.
-    ///
-    /// Here rather than spelled at each `init` for the reason the rest of this
-    /// file is here: two copies of a host name is the drift nobody notices.
-    /// Changing mirrors by editing one of two literals leaves the other
-    /// pointed at the old one, and nothing fails a test or a build until a
-    /// hiker's request 404s.
     static let defaultEndpoint = URL(string: "https://overpass-api.de/api/interpreter")!
 
     /// How long to wait after a `429` that names no `Retry-After`, in seconds.
     static let defaultRetryDelay: TimeInterval = 60
 
-    /// The longest Overpass holds a request before a slot frees, in seconds.
-    ///
-    /// Its own figure: "requests stay enqueued up to 15 seconds on the server
-    /// if not yet a slot is available to them". It is dead time on the wire —
-    /// the query has not started, so nothing is sent — which is exactly the
-    /// time a client idle timeout is counting.
+    /// The longest Overpass keeps a request queued before a slot frees, in
+    /// seconds, by its own documentation. It sends nothing meanwhile.
     static let queueAllowance: TimeInterval = 15
 
-    /// What the answer itself is allowed to take once the query is done, in
-    /// seconds.
-    ///
-    /// A geometry page is 420 KB to 1.4 MB — see
-    /// ``CuratedTrailQuery/geometryBatchLimit`` — and the hiker asking for it
-    /// is by disposition somewhere with one bar of signal.
+    /// What the answer itself may take once the query is done, in seconds: up
+    /// to 1.4 MB for a geometry page
+    /// (``CuratedTrailQuery/geometryBatchLimit``), on one bar of signal.
     static let transferAllowance: TimeInterval = 20
 
     /// How long to leave a request that has gone quiet, for a query that asked
     /// the server for `serverTimeout` seconds.
     ///
-    /// **Derived rather than flat, because a flat one was below the sum it has
-    /// to cover.** `URLRequest.timeoutInterval` is an *idle* timeout, and
-    /// Overpass sends nothing at all until the query is finished: the silence
-    /// a client sits through is the queue wait plus the whole execution. The
-    /// old 35 seconds sat under a `[timeout:30]` query with 15 seconds of
-    /// queue in front of it, so the socket could be cancelled while the server
-    /// was still working — and a cancelled socket says nothing, where the
-    /// answer that was coming would have said *rate-limited*, *busy*, or here
-    /// are your trails.
-    ///
-    /// The server also overruns its own limit: measured against
-    /// `overpass-api.de` (0.7.62.11) on 2026-09-17, a `[timeout:2]` query was
-    /// aborted after 39 seconds, because the limit is checked where the
-    /// evaluation reaches a boundary rather than on a timer. That is what the
-    /// transfer allowance is really buying on top of the queue — slack for a
-    /// server clock that is not a clock.
+    /// `URLRequest.timeoutInterval` is an idle timeout, and Overpass sends
+    /// nothing until the query is finished. So it has to cover the queue and
+    /// the whole execution, or the socket is cancelled while an answer is
+    /// coming. The transfer allowance is also slack for a server that overruns
+    /// its own limit: a `[timeout:2]` query was once aborted after 39 seconds.
     static func idleTimeout(forServerTimeout serverTimeout: Int) -> TimeInterval {
         queueAllowance + TimeInterval(serverTimeout) + transferAllowance
     }
 
     /// How long to leave a server that answered *busy* before asking again.
-    ///
-    /// Short, because the condition it is about is short: a dispatcher
-    /// refusal means every slot was taken at the instant we knocked, which is
-    /// the ordinary weather of a shared instance rather than a state that
-    /// takes a minute to clear. The `429` this is deliberately *not* used for
-    /// is the one that takes a minute, and it names its own wait.
+    /// Short, because a dispatcher's refusal means only that every slot was
+    /// taken at that instant.
     static let busyRetryDelay: TimeInterval = 2
 
-    /// Whether `error` is Overpass saying *not this second*, as opposed to
-    /// *not you* or *not at all*.
-    ///
-    /// The three that qualify are a gateway refusing before the query starts,
-    /// an overloaded dispatcher, and a query the server abandoned — all of
-    /// which the next request may well be admitted for. A `429` is excluded on
-    /// purpose: it is a request to stop asking for a named number of seconds,
-    /// and asking again inside it is what turns one rate limit into a block.
+    /// Whether `error` is Overpass saying *not this second*. A `429` is not:
+    /// it asks to be left alone for a named time, and asking inside it is what
+    /// turns a rate limit into a block.
     static func isMomentarilyBusy(_ error: any Error) -> Bool {
         guard let overpass = error as? TrailGraphProviderError else { return false }
         switch overpass {
@@ -106,11 +58,8 @@ nonisolated enum OverpassRequest {
         }
     }
 
-    /// What a gateway in front of a busy Overpass answers with.
-    ///
-    /// `504` is the measured one — the dispatcher refusing before the query
-    /// starts — and the other two are its neighbours: every one of them is a
-    /// server saying it cannot serve this *now*.
+    /// What a gateway in front of a busy Overpass answers with. `504` is the
+    /// one measured.
     static let busyStatusCodes: Set<Int> = [badGatewayCode, serviceUnavailableCode, gatewayTimeoutCode]
 
     private static let successRange = 200..<300
@@ -119,18 +68,14 @@ nonisolated enum OverpassRequest {
     private static let serviceUnavailableCode = 503
     private static let gatewayTimeoutCode = 504
 
-    /// A POST of `query` to `endpoint`, formed the way Overpass expects.
+    /// A POST of `query` to `endpoint`.
     ///
-    /// The body goes through `URLComponents.percentEncodedQuery` rather than
-    /// being assembled by hand, because an Overpass query is full of
-    /// characters that are structural in a form body — `;`, `=`, `&`, `+` all
-    /// appear in ordinary filters, and one of them unescaped truncates the
-    /// query into something that parses and means something else.
-    /// - Parameter serverTimeout: The `[timeout:]` the query itself carries,
-    ///   which is what the client's own patience is derived from — see
-    ///   ``idleTimeout(forServerTimeout:)``. Passed rather than parsed out of
-    ///   the query so that the caller that wrote the number is the one that
-    ///   states it.
+    /// The body goes through `URLComponents.percentEncodedQuery`, because `;`,
+    /// `=`, `&` and `+` all appear in ordinary filters, and one left unescaped
+    /// truncates the query into something that still parses.
+    ///
+    /// - Parameter serverTimeout: The `[timeout:]` the query itself carries:
+    ///   see ``idleTimeout(forServerTimeout:)``.
     static func post(
         _ query: String,
         to endpoint: URL,
@@ -144,9 +89,7 @@ nonisolated enum OverpassRequest {
             forHTTPHeaderField: "Content-Type"
         )
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        // The one header a volunteer-run API asks for by name. See
-        // ``TileCache/userAgent``, which is where the string is built and
-        // which `TileUserAgentTests` holds to its shape.
+        // The one header a volunteer-run API asks for by name.
         request.setValue(TileCache.userAgent, forHTTPHeaderField: "User-Agent")
         var components = URLComponents()
         components.queryItems = [URLQueryItem(name: "data", value: query)]
@@ -155,18 +98,13 @@ nonisolated enum OverpassRequest {
     }
 
     /// The body of a successful response, or the typed failure it was.
-    ///
-    /// A `429` becomes ``TrailGraphProviderError/rateLimited(retryAfter:)``
-    /// carrying whatever `Retry-After` said, which is what lets a caller stop
-    /// asking rather than retry into the same refusal.
     static func body(of response: OverpassHTTPResponse) throws -> Data {
         switch response.statusCode {
         case successRange:
             return response.data
         case rateLimitCode:
-            // The tile path's reader: bounded, so `inf` and `1e30` are no
-            // advice and a day is fifteen minutes, and it takes the HTTP-date
-            // form too.
+            // Bounded, so that `inf` and `1e30` are no advice and a day is
+            // fifteen minutes. It takes the HTTP-date form too.
             let delay = response.headers["retry-after"]
                 .flatMap { RetryAfterHeader.delay(from: $0) }
                 .map { TimeInterval($0.components.seconds) } ?? defaultRetryDelay
@@ -178,55 +116,25 @@ nonisolated enum OverpassRequest {
 
     /// The failure a `200` is carrying, if it is carrying one.
     ///
-    /// **An aborted query answers with HTTP 200 and well-formed JSON.**
-    /// Measured against `overpass-api.de` (0.7.62.11) on 2026-09-17: a query
-    /// the server gave up on came back `200`, with `"elements": []` and
+    /// **A query the server gave up on answers with HTTP 200 and well-formed
+    /// JSON**: an empty or partial `elements`, and a `remark` such as "runtime
+    /// error: Query timed out". Read blind, that is *there is nothing here*: a
+    /// tile cached as trailless, or a caption telling a hiker there are no
+    /// trails where they stand.
     ///
-    ///     "remark": "runtime error: Query timed out in \"query\" at line 1
-    ///                after 39 seconds."
-    ///
-    /// Nothing about the status line or the shape of the body says anything is
-    /// wrong, which is why this has to be read explicitly: a caller that only
-    /// decodes `elements` reads *the server gave up* as *there is nothing
-    /// here*, and in this app that is the difference between a caption saying
-    /// OpenStreetMap is busy and one telling a hiker there are no trails where
-    /// they are standing.
-    ///
-    /// A partial answer wears the same remark — the elements are whatever had
-    /// been collected when the clock ran out, which is a biased slice of an
-    /// area rather than a short answer about it — so this is read *instead of*
-    /// the rows rather than beside them. What the caller draws in their place
-    /// is its own decision; see ``MergedCommunityTransport``'s fall back to
-    /// the routes already on the device.
-    ///
-    /// The other runtime errors arrive the same way and are the same kind of
-    /// thing: `Query run out of memory` for one past `[maxsize:]`, and the
-    /// dispatcher's `request_read_and_idx::timeout` when the server is too
-    /// busy to start at all. They are one case here because there is one thing
-    /// a hiker can do about any of them.
+    /// Read instead of the rows and never beside them, because a partial
+    /// answer is a biased slice of the area. Running out of memory and a
+    /// dispatcher too busy to start arrive the same way.
     static func abort(_ remark: String?) -> TrailGraphProviderError? {
         guard let remark, !remark.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return nil }
         return .aborted(remark)
     }
 
-    /// `data` read as an Overpass answer, or the error that says it is not one.
-    ///
-    /// Two failures arrive here dressed as successes, and they are the two
-    /// ordinary weathers of a volunteer-run API. An overloaded Overpass
-    /// answers with an **HTML** page carrying HTTP 200, which fails to decode
-    /// and leaves as ``TrailGraphProviderError/malformedGraph(_:)``. A query
-    /// it started and gave up on answers with **valid JSON** carrying HTTP
-    /// 200, an empty or partial `elements` and a `remark` saying so, and
-    /// leaves as ``abort(_:)``'s error. Neither is a bug, both are normal on
-    /// an ordinary afternoon, and the second is the one with teeth: decoded
-    /// blind it is indistinguishable from an area with nothing in it — a tile
-    /// cached as trailless, or a caption telling a hiker there are no trails
-    /// where they are standing. See ``CuratedTrailNotice``.
-    ///
-    /// Every decoder of an Overpass body starts here — the walking graph, the
-    /// waymarked routes and the places — so none of them can read the first
-    /// failure differently from the others, or forget to read the second.
+    /// `data` read as an Overpass answer, or the error that says it is not
+    /// one: an overloaded Overpass answers with an HTML page carrying HTTP
+    /// 200, and one that gave up with a remark (``abort(_:)``). Every decoder
+    /// of an Overpass body starts here, so that none can forget either.
     static func decode<Answer: OverpassAnswer>(
         _: Answer.Type,
         from data: Data
@@ -241,20 +149,10 @@ nonisolated enum OverpassRequest {
         return answer
     }
 
-    /// The live transport every caller uses unless a suite hands it one of
-    /// its own — see *Deliberate test seams* in the repository instructions.
-    ///
-    /// It is three steps and the middle one is the reason this is here rather
-    /// than written at each `init`: an Overpass mirror that answers something
-    /// other than HTTP, or a proxy that answers nothing at all, arrives as a
-    /// `URLResponse` that is not an `HTTPURLResponse`, and a caller that
-    /// force-cast it would trap on a bad network instead of reporting one. The
-    /// `guard` is the whole difference and it was written twice.
-    ///
-    /// Reading the headers here rather than at the call site is the other
-    /// half: ``headers(of:)`` exists because mirrors vary in the case they
-    /// send, and a transport that skipped it would hand its caller a
-    /// dictionary the rate-limit reader cannot look anything up in.
+    /// The live transport every caller uses unless a suite hands it one of its
+    /// own (*Deliberate test seams* in AGENTS.md). A proxy can answer
+    /// something that is no `HTTPURLResponse`, which a force-cast would trap
+    /// on.
     static func liveTransport() -> @Sendable (URLRequest) async throws -> OverpassHTTPResponse {
         { request in
             let (data, urlResponse) = try await URLSession.shared.data(for: request)
@@ -269,12 +167,9 @@ nonisolated enum OverpassRequest {
         }
     }
 
-    /// Lowercased header names, the way ``body(of:)`` looks one up.
-    ///
-    /// `HTTPURLResponse.allHeaderFields` preserves whatever case the server
-    /// sent, and Overpass mirrors vary — a lookup for `"retry-after"` against
-    /// an unnormalised dictionary misses a `Retry-After` and turns a
-    /// rate-limit into a sixty-second guess.
+    /// Lowercased header names, the way ``body(of:)`` looks one up. Mirrors
+    /// vary in the case they send, and a missed `Retry-After` turns a rate
+    /// limit into a sixty-second guess.
     static func headers(of response: HTTPURLResponse) -> [String: String] {
         var headers: [String: String] = [:]
         for (key, value) in response.allHeaderFields {
@@ -284,10 +179,8 @@ nonisolated enum OverpassRequest {
     }
 }
 
-/// A body Overpass answered with: whatever it carries, and the `remark` a query
-/// the server gave up on comes back with. Read through
-/// ``OverpassRequest/decode(_:from:)``, which is what makes reading the
-/// remark not optional.
+/// A body Overpass answered with, whose `remark`
+/// ``OverpassRequest/decode(_:from:)`` always reads.
 nonisolated protocol OverpassAnswer: Decodable {
     var remark: String? { get }
 }

@@ -2,25 +2,13 @@
 //  AutoPauseEvidenceFile.swift
 //  OpenHikes
 //
-//  Where a `DEBUG` build writes down what its recordings were shown: one
-//  line for every fix delivered and every change of motion, in
-//  ``AutoPauseEvidence``'s format.
+//  Where a `DEBUG` build writes down every fix delivered and every change of
+//  motion, in ``AutoPauseEvidence``'s format, for settling Auto-Pause's
+//  thresholds through ``AutoPauseEvidence/replay(_:policy:)``.
 //
-//  Auto-Pause's radius and minutes are a first guess (#1470). A few real
-//  stops recorded with a debug build, read here and replayed through
-//  ``AutoPauseEvidence/replay(_:policy:)``, are what they are to be settled
-//  from. The file stays on the device, in Application Support, where the
-//  app's container can be downloaded from Xcode's Devices window; nothing
-//  sends it anywhere, and a release build has none.
-//
-//  The file is opened at the first record and kept open until the process
-//  ends, because a record comes with every fix for the whole of a walk, and
-//  opening, seeking and closing for each one was four file-system calls
-//  where one write does. Each launch that records starts a file of its own,
-//  so a launch keeps only the newest few before it (`keptEarlierFiles`): a
-//  development phone carried for a season would otherwise keep every walk's,
-//  in its backups too.
-//
+//  The file stays in Application Support, where Xcode's Devices window can
+//  download it; nothing sends it anywhere. It is kept open for the launch,
+//  because a record comes with every fix of a walk.
 
 #if DEBUG
 import Foundation
@@ -33,23 +21,20 @@ nonisolated final class AutoPauseEvidenceFile: Sendable {
     private static let directoryName = "AutoPauseEvidence"
     private static let namePrefix = "evidence-"
     private static let nameSuffix = ".csv"
-    /// How many earlier launches' files a launch leaves in place. Enough for
-    /// the last few walks to be downloaded after the fact, and few enough
-    /// that a season of them never piles up.
+    /// How many earlier launches' files a launch leaves in place: the last few
+    /// walks, and not a season of them.
     static let keptEarlierFiles = 4
 
     let url: URL
-    /// Appends in the order the records were handed over, off the main
-    /// thread: the recorder calls from its fix path.
+    /// Appends in the order the records were handed over, off the main thread:
+    /// the recorder calls from its fix path.
     private let queue = SerialAsyncQueue()
-    /// The file, open from the first record until the process ends. Touched
-    /// only by operations on ``queue``, which run one at a time; the lock is
-    /// what lets a `Sendable` class hold it.
+    /// The file, open from the first record. Touched only by operations on
+    /// ``queue``; the lock is what lets a `Sendable` class hold it.
     private let handle = Mutex<FileHandle?>(nil)
 
     /// One file a launch, named for when the launch began. `nil` when the
-    /// directory cannot be made, which costs a debug build its evidence and
-    /// nothing else.
+    /// directory cannot be made.
     init?(
         applicationSupport: URL? = FileManager.default.urls(
             for: .applicationSupportDirectory,
@@ -67,9 +52,8 @@ nonisolated final class AutoPauseEvidenceFile: Sendable {
         let name = Int(now.timeIntervalSince1970)
         let file = directory.appendingPathComponent("\(Self.namePrefix)\(name)\(Self.nameSuffix)")
         url = file
-        // First on the queue, so it is done before this launch's file exists
-        // and never counts it among the earlier ones; off the main thread,
-        // because it lists a directory.
+        // First on the queue, so that it never counts this launch's file among
+        // the earlier ones.
         queue.enqueue {
             Self.pruneEarlierFiles(in: directory, keeping: file)
         }
@@ -112,10 +96,9 @@ nonisolated final class AutoPauseEvidenceFile: Sendable {
         return opened
     }
 
-    /// Deletes every evidence file but the newest ``keptEarlierFiles``, by
-    /// the launch time in its name, leaving `current` alone. Only a regular
-    /// file is one: a directory under such a name would otherwise take a
-    /// kept file's place, or be deleted with everything in it.
+    /// Deletes every evidence file but the newest ``keptEarlierFiles``, by the
+    /// launch time in its name, leaving `current` alone. Only regular files: a
+    /// directory under such a name would be deleted with everything in it.
     private static func pruneEarlierFiles(in directory: URL, keeping current: URL) {
         let entries: [URL]
         do {

@@ -46,10 +46,8 @@ extension OverpassTrailGraphProvider {
 
     nonisolated struct OverpassResponse: OverpassAnswer {
         let elements: [OverpassElement]
-        /// What the server has to say about a query it did not finish — see
-        /// ``OverpassRequest/abort(_:)``. Read by ``decodeGraph(from:)``,
-        /// where the stake is a tile cached as trailless because Overpass ran
-        /// out of time on it.
+        /// What the server says about a query it did not finish: see
+        /// ``OverpassRequest/abort(_:)``.
         let remark: String?
     }
 }

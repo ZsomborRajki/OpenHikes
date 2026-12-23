@@ -2,11 +2,9 @@
 //  HikeRecorder+PhaseWording.swift
 //  OpenHikes
 //
-//  How a recording's phase is said and coloured, wherever it is shown: the
-//  recording screen's bar, the map's capsule, and the announcement the screen
-//  makes when the phase moves. A file of its own so the words stay measured
-//  while the views that draw them are not — see
-//  `Scripts/coverage-exclusions.txt`.
+//  How a recording's phase is said and coloured, wherever it is shown. A file
+//  of its own so the words stay measured while the views that draw them are
+//  not: see `Scripts/coverage-exclusions.txt`.
 //
 
 import SwiftUI
