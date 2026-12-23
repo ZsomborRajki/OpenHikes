@@ -242,6 +242,35 @@ extension HikeRecorderTests {
         #expect(points.last?.flags.contains(.widgetSourced) == false, "the phone's fix is kept")
     }
 
+    /// ``RecordingPreparation/prepare(points:startedAt:graph:gapDistances:)``
+    /// takes its points in order and each once, and this is what sees to it.
+    @Test("a journal out of order, with a widget fix beside the phone's, is saved in order without it")
+    func theSavePutsTheJournalInOrder() async throws {
+        func point(_ seconds: TimeInterval, flags: RecordingPointFlags = []) -> RecordingPoint {
+            RecordingPoint(
+                latitude: 47.63 + seconds * 1.5 / 111_000,
+                longitude: 12.86,
+                timestamp: clock.now.addingTimeInterval(seconds),
+                horizontalAccuracy: 8,
+                flags: flags
+            )
+        }
+        let session = TrackJournalSession(
+            metadata: TrackJournalMetadata(
+                sessionID: UUID(),
+                startedAt: clock.now,
+                endedAt: clock.now.addingTimeInterval(60),
+                lastUpdatedAt: clock.now,
+                pausedIntervals: []
+            ),
+            points: [point(40), point(0), point(20), point(22, flags: .widgetSourced), point(20)]
+        )
+
+        let prepared = try await makeRecorder().prepareForSave(session)
+
+        #expect(prepared.route == [point(0), point(20), point(40)].map(\.routeCoordinate))
+    }
+
     @Test("a second tap on Stop while the first is counting is not a second stop")
     func stopIgnoresATapWhileCounting() async {
         let recorder = makeRecorder()

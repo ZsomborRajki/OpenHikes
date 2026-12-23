@@ -3,7 +3,6 @@
 //  OpenHikes
 //
 
-import CoreLocation
 import Foundation
 import OpenHikesData
 import OpenHikesShared
@@ -27,10 +26,10 @@ nonisolated struct PreparedRecording: Sendable {
     /// walk — see ``HikeWalk/recorded(_:prepared:)`` — has to use the same
     /// scale, or its stretches would end before or beyond the saved line.
     ///
-    /// Summed here, where the points are already being walked off the main
-    /// thread, rather than by building a `RouteProfile` at save time: that is
-    /// twenty thousand points of trigonometry on the main actor, at the one
-    /// moment a hiker is waiting for their hike to appear.
+    /// Measured here, off the main thread, rather than by building a
+    /// `RouteProfile` at save time: that is twenty thousand points of
+    /// trigonometry on the main actor, at the one moment a hiker is waiting
+    /// for their hike to appear.
     let routeLengthMeters: Double
     /// How long the recording was actually recording: the sum of the gaps
     /// between consecutive saved points, with the leg a pause opened left
@@ -56,7 +55,7 @@ nonisolated struct PreparedRecording: Sendable {
     let matchResult: TrailMatchResult?
     /// What the line was put together from, where trail matching left a
     /// stretch the hiker can still answer for — see ``RouteAssembly``. Set
-    /// by ``RecordingPreparation/forSave(points:startedAt:graph:gapDistances:)``.
+    /// by ``RecordingPreparation/prepare(points:startedAt:graph:gapDistances:)``.
     var assembly: RouteAssembly?
     /// The ends of the line that were not walked, for the saved hike to say
     /// so — see ``RouteEdit/NotOnFoot``.
@@ -82,41 +81,44 @@ nonisolated enum RecordingPreparation {
         TrailRuns.hasWalkedLeg(arrivingAcrossPause: points.lazy.map { $0.flags.contains(.resumed) })
     }
 
-    /// Turns journalled fixes into the values a `Hike` is built from.
+    /// Everything a Stop saves: the line with each stretch trail matching
+    /// touched at its default, the pieces that line was put together from,
+    /// and whether its ends were walked.
+    ///
+    /// The defaults are ``RouteReviewSection/defaultChoice``: an ambiguous
+    /// stretch keeps the measurement, a confident one the trail, a gap the
+    /// mapped route where there is one. ``PreparedRecording/assembly`` is what
+    /// lets the hiker change them afterwards.
+    ///
+    /// - Parameter points: the recording's fixes, already through
+    ///   ``normalizedPoints(_:)``. `gapDistances` names them by index, so
+    ///   normalizing here could leave it describing other legs.
     static func prepare(
         points: [RecordingPoint],
         startedAt: Date,
         graph: TrailGraph? = nil,
-        gapDistances: [Int: Double] = [:],
-        routeChoices: [Int: TrailRouteChoice] = [:]
+        gapDistances: [Int: Double] = [:]
     ) throws(RecordingFailure) -> PreparedRecording {
-        let deduplicated = normalizedPoints(points)
-        guard hasWalkedLeg(deduplicated) else { throw .tooShort }
+        guard hasWalkedLeg(points) else { throw .tooShort }
 
         let match = graph.map { trailGraph in
-            TrailMatcher.match(
-                points: deduplicated,
-                graph: trailGraph,
-                gapDistances: gapDistances
-            )
+            TrailMatcher.match(points: points, graph: trailGraph, gapDistances: gapDistances)
         }
-        return preparedRecording(
-            points: deduplicated,
+        let sections = match.map(RouteReviewSection.sections(in:)) ?? []
+        var prepared = preparedRecording(
+            points: points,
             startedAt: startedAt,
             match: match,
-            routeChoices: routeChoices
+            routeChoices: RouteReviewSection.defaultLegChoices(of: sections)
         )
+        if let match, !sections.isEmpty {
+            prepared.assembly = assembly(of: match, sections: sections, rebuilding: prepared)
+        }
+        return prepared
     }
 
-    /// Everything a Stop saves, without occupying the main actor: the line
-    /// with each stretch trail matching touched at its default, the pieces
-    /// that line was put together from, and whether its ends were walked.
-    ///
-    /// The defaults are ``RouteReviewSection/defaultChoice``: an ambiguous
-    /// stretch keeps the measurement, a confident one the trail, a gap the
-    /// mapped route where there is one. That is the line a hiker who changed
-    /// nothing used to save from the review this replaces, and
-    /// ``PreparedRecording/assembly`` is what lets them change it afterwards.
+    /// ``prepare(points:startedAt:graph:gapDistances:)`` without occupying the
+    /// main actor.
     ///
     /// `@concurrent` rather than a detached task: the matching and distance
     /// work stays in the caller's task, so the caller's priority carries
@@ -132,22 +134,7 @@ nonisolated enum RecordingPreparation {
         gapDistances: [Int: Double]
     ) async throws(RecordingFailure) -> PreparedRecording {
         assertOffMainThread("Recording preparation must stay off the main thread")
-        var prepared = try prepare(points: points, startedAt: startedAt, graph: graph, gapDistances: gapDistances)
-        if graph != nil, let match = prepared.matchResult {
-            let sections = RouteReviewSection.sections(in: match)
-            if !sections.isEmpty {
-                prepared = try prepareResolved(
-                    points: points,
-                    startedAt: startedAt,
-                    matchResult: match,
-                    choices: RouteReviewSection.defaultLegChoices(of: sections)
-                )
-                prepared.assembly = assembly(of: match, sections: sections, rebuilding: prepared)
-            }
-        }
-        let distances = RouteTrim.distances(along: prepared.route)
-        prepared.notOnFoot = RouteEdit.NotOnFoot(RouteCarriedEnds.found(in: prepared.route, distances: distances))
-        return prepared
+        return try prepare(points: points, startedAt: startedAt, graph: graph, gapDistances: gapDistances)
     }
 
     /// The pieces of `prepared`'s line, kept only if they put that very line
@@ -164,38 +151,21 @@ nonisolated enum RecordingPreparation {
         return assembly
     }
 
-    static func prepareResolved(
-        points: [RecordingPoint],
-        startedAt: Date,
-        matchResult: TrailMatchResult,
-        choices: [Int: TrailRouteChoice]
-    ) throws(RecordingFailure) -> PreparedRecording {
-        let deduplicated = normalizedPoints(points)
-        guard hasWalkedLeg(deduplicated) else { throw .tooShort }
-        return preparedRecording(
-            points: deduplicated,
-            startedAt: startedAt,
-            match: matchResult,
-            routeChoices: choices
-        )
-    }
-
     private static func preparedRecording(
-        points deduplicated: [RecordingPoint],
+        points: [RecordingPoint],
         startedAt: Date,
         match: TrailMatchResult?,
         routeChoices: [Int: TrailRouteChoice]
     ) -> PreparedRecording {
-        let rawRoute = deduplicated.map(\.routeCoordinate)
         let preparedPoints: [RecordingPoint]
         if let match, !routeChoices.isEmpty {
             preparedPoints = match.points(resolving: routeChoices)
         } else {
-            preparedPoints = match?.points ?? deduplicated
+            preparedPoints = match?.points ?? points
         }
         let usesMatchedRoute = RouteReviewSection.pointsMoved(
             preparedPoints,
-            from: deduplicated
+            from: points
         )
 
         // One distance rule, whether or not matching moved the line: the same
@@ -205,37 +175,23 @@ nonisolated enum RecordingPreparation {
         // live readout retracted — so the hike came out longer than the walk
         // the hiker watched, with nothing to say which figure to believe.
         var accumulator = RecordingDistanceAccumulator()
-        // The geometric length rides along in the same pass, by the same
-        // arithmetic `RouteProfile` uses on the saved row — see
-        // ``PreparedRecording/routeLengthMeters``.
-        var routeLength = 0.0
-        var previousCoordinate: CLLocationCoordinate2D?
-        for point in preparedPoints {
-            accumulator.append(point)
-            // `.resumed` is what the saved route carries as a pause boundary,
-            // and a paused leg is no distance on the profile either.
-            if let previousCoordinate, !point.flags.contains(.resumed) {
-                routeLength += RouteGeometry.distanceMeters(
-                    from: previousCoordinate,
-                    to: point.coordinate
-                )
-            }
-            previousCoordinate = point.coordinate
-        }
+        for point in preparedPoints { accumulator.append(point) }
         let route = preparedPoints.map(\.routeCoordinate)
+        let distances = RouteTrim.distances(along: route)
         return PreparedRecording(
             route: route,
             // No match means `route` already is the raw trace; a second copy
             // would double the row without preserving any additional fact.
-            rawRoute: usesMatchedRoute ? rawRoute : [],
+            rawRoute: usesMatchedRoute ? points.map(\.routeCoordinate) : [],
             distanceMeters: accumulator.distanceMeters,
-            routeLengthMeters: routeLength,
+            routeLengthMeters: distances.last ?? 0,
             recordedSeconds: accumulator.recordedDuration,
             startedAt: startedAt,
             matchedTrailName: usesMatchedRoute
                 ? match?.matchedTrailName
                 : nil,
             matchResult: match,
+            notOnFoot: RouteEdit.NotOnFoot(RouteCarriedEnds.found(in: route, distances: distances)),
             shape: RouteShape.of(route: route)
         )
     }
