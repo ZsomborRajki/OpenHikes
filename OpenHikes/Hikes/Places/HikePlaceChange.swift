@@ -2,21 +2,13 @@
 //  HikePlaceChange.swift
 //  OpenHikes
 //
-//  Adding, editing and removing one of a saved hike's places by hand, and
-//  saving it — or, when the store refuses, putting the hike back as it was.
+//  Adding, editing and removing one of a saved hike's places by hand.
 //
-//  The four screens that do this — *Add Place* from the pill and while
-//  recording, a place's *Edit* and its *Remove* — each used to save with
-//  `try?` and carry on as though the change were kept (#719). A place that is
-//  only pending is not one the hiker has: it is gone at the next launch unless
-//  a later autosave happens to succeed. So every change here saves before it
-//  answers, and a refusal undoes the change by hand and throws, leaving the
-//  screen up with what the hiker entered so they can try again.
-//
-//  Undone by hand rather than through `ModelContext.rollback()`, for the
-//  reason ``TrailWalkSession`` gives: the context is the
-//  shared main one, and a rollback would also discard every other pending edit
-//  in it.
+//  Every change is saved before it answers, because a place that is only
+//  pending is gone at the next launch. When the store refuses, the change is
+//  undone and the screen stays up with what the hiker entered. Undone by hand
+//  and never through `ModelContext.rollback()`, which would discard every other
+//  pending edit in the shared main context.
 //
 
 import OpenHikesData
@@ -24,10 +16,6 @@ import os
 import SwiftData
 import SwiftUI
 
-/// Why a place was not added, edited or removed.
-///
-/// Carries no diagnostic, for the reason ``TrailDraftRefusal/notSaved``
-/// carries none.
 enum HikePlaceRefusal: LocalizedError, Equatable {
     case notAdded
     case notEdited
@@ -41,8 +29,8 @@ enum HikePlaceRefusal: LocalizedError, Equatable {
         }
     }
 
-    // Says what was entered is still there, because the obvious reading of a
-    // failed save is that it is gone.
+    // Says what was entered is still there, because a failed save reads as if
+    // it were gone.
     var recoverySuggestion: String? {
         switch self {
         case .notAdded, .notEdited:
@@ -61,12 +49,9 @@ enum HikePlaceChange {
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "Places")
 
-    /// Puts `place` on `hike` and saves it, answering whether it went in —
-    /// `false`, with nothing saved, for an OpenStreetMap element the hike
-    /// already has. See ``Hike/addPlace(_:in:now:)``.
-    ///
-    /// A refused save takes the row back out, so trying again cannot leave
-    /// the place on the hike twice.
+    /// Puts `place` on `hike` and saves it. `false`, with nothing saved, for an
+    /// OpenStreetMap element the hike already has. A refused save takes the row
+    /// back out, so trying again cannot add the place twice.
     @discardableResult static func add(
         _ place: TrailPlace,
         to hike: Hike,
@@ -77,7 +62,7 @@ enum HikePlaceChange {
         do {
             try save(context)
         } catch {
-            // A row's id is its place's — see ``TrailPoint``.
+            // A row's id is its place's.
             let inserted = hike.trailPoints?.first { $0.id == place.id }
             hike.trailPoints?.removeAll { $0.id == place.id }
             if let inserted { context.delete(inserted) }
@@ -87,11 +72,9 @@ enum HikePlaceChange {
         return true
     }
 
-    /// Renames, re-kinds and re-describes one of the hiker's own places and
-    /// saves it. Nothing is saved for a place that is not theirs to edit —
-    /// see ``Hike/editPlace(id:name:symbol:note:)``.
-    ///
-    /// A refused save writes back what the place said before.
+    /// Changes one of the hiker's own places and saves it: see
+    /// ``Hike/editPlace(id:name:symbol:note:)``. A refused save writes back
+    /// what the place said before.
     static func edit(
         id: UUID,
         on hike: Hike,
@@ -113,11 +96,9 @@ enum HikePlaceChange {
         }
     }
 
-    /// Takes one place off `hike`, returning its photographs to the hike's
-    /// gallery, and saves it. See ``Hike/removePlace(id:in:)``.
-    ///
-    /// A refused save puts the place back, and files the same photographs
-    /// under it again.
+    /// Takes one place off `hike` and saves it: see
+    /// ``Hike/removePlace(id:in:)``. A refused save puts the place back and
+    /// files the same photographs under it again.
     static func remove(
         id: UUID,
         from hike: Hike,
@@ -132,9 +113,9 @@ enum HikePlaceChange {
         do {
             try save(context)
         } catch {
-            // A new row rather than the deleted one: a row deleted from a
-            // context cannot be taken back into it. The deleted one goes at
-            // the next save, and this one, with the same id, stays.
+            // A new row, because one deleted from a context cannot be taken
+            // back into it. The deleted one goes at the next save, and this
+            // one, with the same id, stays.
             let restored = TrailPoint(hikeID: hike.id, place: place, createdAt: createdAt)
             context.insert(restored)
             hike.trailPoints = (hike.trailPoints ?? []) + [restored]
@@ -154,9 +135,8 @@ enum HikePlaceChange {
 }
 
 extension View {
-    /// The alert for a place change the store refused. Dismissing it is all
-    /// it does: the screen under it is still up, so trying again is the
-    /// retry.
+    /// The alert for a place change the store refused. The screen under it is
+    /// still up, so trying again is the retry.
     func hikePlaceRefusalAlert(_ refusal: Binding<HikePlaceRefusal?>) -> some View {
         alert(
             isPresented: refusal.isPresent(),

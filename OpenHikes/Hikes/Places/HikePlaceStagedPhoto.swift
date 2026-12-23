@@ -2,12 +2,9 @@
 //  HikePlaceStagedPhoto.swift
 //  OpenHikes
 //
-//  A photograph *Add Place* is holding until the place it is of exists — see
-//  ``HikePlaceAdder`` for why nothing reaches the hike before *Add*.
-//
-//  Its own file rather than inside the form's, because filing it is logic the
-//  unit suites can reach, and a view's file is one the coverage floor does not
-//  measure.
+//  A photograph *Add Place* is holding until the place it is of exists: see
+//  ``HikePlaceAdder``. Apart from the form, because the coverage floor does not
+//  measure a view's file and filing is logic.
 //
 
 import Foundation
@@ -19,7 +16,6 @@ import UIKit
 import AppKit
 #endif
 
-/// A photograph held by *Add Place* until the place exists.
 struct HikePlaceStagedPhoto: Identifiable {
     enum Source {
         case captured(CapturedFrame)
@@ -31,13 +27,11 @@ struct HikePlaceStagedPhoto: Identifiable {
     let thumbnail: PhotoImage?
 
     /// Files it under `place` through the path every photograph takes,
-    /// answering what went wrong — `nil` when it is on the hike.
+    /// answering what went wrong, or `nil` when it is on the hike.
     ///
-    /// A frame goes the camera's way and a pick the picker's, so each is
-    /// dated as the pill would date it — by the shutter where the picture
-    /// says — and a new one is pinned at the place either way. A pick the
-    /// hike already holds is only filed under it, keeping its own date and
-    /// pin.
+    /// A new one is pinned at the place and dated by its shutter where the
+    /// picture says. A pick the hike already holds is only filed under the
+    /// place, keeping its own date and pin.
     func file(
         under place: TrailPlace,
         of hike: Hike,
@@ -58,9 +52,9 @@ struct HikePlaceStagedPhoto: Identifiable {
             )
             return stored == nil ? .captureNotStored : nil
         case let .picked(data, identifier):
-            // Dated by its own file rather than by this call, which for *Add
-            // Place* is the tap on *Add* (#1188). No plan: a new pick is
-            // pinned at the place, whatever the camera's GPS says.
+            // Dated by its own file and not by this call, which for *Add Place*
+            // is the tap on *Add*. No plan: a new pick is pinned at the place,
+            // whatever the camera's GPS says.
             var noPlan: HikePhotoSearchPlan?
             let stored = await HikePhotoImport.addPicked(
                 data,
@@ -81,8 +75,8 @@ struct HikePlaceStagedPhoto: Identifiable {
         height: PhotoTileMetrics.stripTileSize * 3
     )
 
-    /// A strip-sized copy, decoded off the main actor: a camera frame is
-    /// twelve megapixels and the strip draws it at seventy-six points.
+    /// A strip-sized copy, decoded off the main actor: a camera frame is twelve
+    /// megapixels.
     static func thumbnail(of image: PhotoImage) async -> PhotoImage? {
         #if canImport(UIKit)
         await image.byPreparingThumbnail(ofSize: thumbnailPixels)

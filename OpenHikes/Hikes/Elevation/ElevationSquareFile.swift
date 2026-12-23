@@ -2,46 +2,25 @@
 //  ElevationSquareFile.swift
 //  OpenHikes
 //
-//  One square of heights, as the tile server holds it: Copernicus' posts in
-//  whole metres, packed small enough that a valley's worth arrives in a
-//  second. See ``ElevationSquareGrid`` for which posts a square holds.
+//  One square of heights, as the tile server holds it. ``ElevationSquareGrid``
+//  says which posts it holds. Also compiled by `Scripts/trail-cells.sh`:
+//  imports Foundation only.
 //
-//  ## Whole metres
-//
-//  A profile's climb and its steepness colors are read off differences of
-//  tens of metres between readings a hundred metres apart, and the vertical
-//  accuracy Copernicus states is a few metres, so a fraction of a metre is
-//  noise the file would pay for: half-metres made the world 27% larger. The
-//  service the app used before answered in whole metres too.
-//
-//  ## Packed as the plane they lie on
-//
-//  Each post is written as how far it is from the plane through its three
-//  neighbors to the west, the north and the north-west (`west + north −
-//  north-west`), which on a slope is a few metres or none. Those differences,
-//  zigzagged so that small ones of either sign are small numbers, go in as
-//  two planes — every low byte, then every high byte — and the envelope
-//  deflates the lot (``PackedEnvelope``). Measured on four tiles (the Alps
-//  twice, the Rockies, the Netherlands), the plane made the mountains 10–13%
-//  smaller than a difference from the western post alone, and the flat one
-//  7% larger, which is the right way round: the mountains are most of the
-//  bytes, and the hikes.
-//
-//  The arithmetic wraps at 16 bits, both ways, so a post with no height
-//  beside one with a height is a difference like any other and every square
-//  reads back exactly as it was written.
-//
-//  ## No height
-//
-//  ``unknown`` is a post with no height: a square of nothing else stands for
-//  ground whose heights Copernicus does not give away — see
-//  `Scripts/lib/trail-cells/ElevationBuild.swift`. A height read from any
-//  post that has none is no height, never a guess.
-//
-//  ## Compiled twice
-//
-//  By the app and by the tool that writes the squares, like
-//  ``ElevationSquareGrid``.
+//  - **Whole meters.** Copernicus states an accuracy of a few meters, so a
+//    fraction is noise. Half meters made the world 27% larger.
+//  - **Each post is written as its distance from the plane through its three
+//    neighbors**, `west + north − north-west`, or from the one neighbor it has
+//    along an edge. The differences are zigzagged and go in as two planes,
+//    every low byte and then every high byte, after the rows and columns, and
+//    ``PackedEnvelope`` deflates it all. On four tiles the plane made
+//    mountains, which are most of the bytes, 10 to 13% smaller than a
+//    difference from the western post alone.
+//  - **The arithmetic wraps at 16 bits, both ways**, so a post with no height
+//    is a difference like any other and every square reads back exactly.
+//  - **``ElevationSquareFile/unknown`` is a post with no height**, on ground
+//    whose heights Copernicus withholds
+//    (`Scripts/lib/trail-cells/ElevationBuild.swift`). A height read from any
+//    such post is no height, never a guess.
 //
 
 import Foundation
@@ -49,14 +28,13 @@ import Foundation
 nonisolated struct ElevationSquareFile: Equatable, Sendable {
     static let formatVersion: UInt8 = 1
 
-    /// A post with no height.
     static let unknown = Int16.min
 
-    /// Rows of posts, north to south.
+    /// North to south.
     let rows: Int
-    /// Columns of posts, west to east.
+    /// West to east.
     let columns: Int
-    /// Every post's height in whole metres, row by row from the north-west
+    /// Every post's height in whole meters, row by row from the north-west
     /// post, or ``unknown``.
     let heights: [Int16]
 
@@ -68,15 +46,14 @@ nonisolated struct ElevationSquareFile: Equatable, Sendable {
         self.heights = heights
     }
 
-    /// The height of the post at `index`, row by row, or `nil` for one with
-    /// none.
+    /// The height of the post at `index`, or `nil` for one with none.
     func height(at index: Int) -> Double? {
         let height = heights[index]
         return height == Self.unknown ? nil : Double(height)
     }
 
-    /// Whether every post is at sea level, which the archive holds as no
-    /// square at all.
+    /// Whether every post is at sea level: such a square is left out of the
+    /// archive.
     var isSeaLevel: Bool { heights.allSatisfy { $0 == 0 } }
 
     private static let magic: [UInt8] = Array("OHEL".utf8)
@@ -110,9 +87,7 @@ nonisolated extension ElevationSquareFile {
         return body
     }
 
-    /// What the posts already written say the post at `index` is: the plane
-    /// through its western, northern and north-western neighbors, or the one
-    /// neighbor it has along an edge.
+    /// What the posts already written say the post at `index` is.
     private static func predicted(_ index: Int, in posts: UnsafeBufferPointer<Int16>, columns: Int) -> Int16 {
         let column = index % columns
         switch (index < columns, column == 0) {
@@ -127,9 +102,7 @@ nonisolated extension ElevationSquareFile {
 // MARK: - Reading
 
 nonisolated extension ElevationSquareFile {
-    /// Reads a square. Bytes that are not one — of another format or
-    /// version, cut short, or naming more posts than they hold — throw, as
-    /// every square's reader does: what arrives here came over a network.
+    /// Reads a square. Bytes that are not one throw: they came over a network.
     init(decoding file: Data) throws {
         let body = try PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion)
         var reader = PackedReader(bytes: body)
@@ -153,7 +126,6 @@ nonisolated extension ElevationSquareFile {
         self.init(rows: rows, columns: columns, heights: heights)
     }
 
-    /// The most posts a side of a square can have: Copernicus' rows of a
-    /// tile. A file claiming more is not one.
+    /// The most posts a side can have: Copernicus' rows of a tile.
     private static let maximumSide = ElevationSquareGrid.postsPerDegreeOfLatitude
 }

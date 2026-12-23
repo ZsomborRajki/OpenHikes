@@ -2,48 +2,23 @@
 //  MapPlacePlacement.swift
 //  OpenHikes
 //
-//  Putting a new place exactly where it is: its pin stands still in the
-//  middle of the map, and the hiker moves the map under it.
+//  Putting a new place exactly where it is: while ``HikePlaceAdder`` is up its
+//  pin is a view fixed at the middle of the map the sheet leaves
+//  (``MapView/Coordinator/focusPoint(in:)``), and wherever the map comes to
+//  rest under it is where the place goes. Never snapped to the line, by the
+//  owner's decision.
 //
-//  *Add Place* opens at a spot read off the walk — the live match, the
-//  elevation graph's tracker, a recording's last fix, a press on the map —
-//  and a spot read off a walk is where the hiker was, which is not always
-//  where the place is: they noticed the viewpoint after they had walked past
-//  it. So while ``HikePlaceAdder`` is up, its pin is not an annotation among
-//  the others. It is a view of its own, fixed at the middle of the map the
-//  sheet leaves — ``MapView/Coordinator/focusPoint(in:)`` — and wherever the
-//  map comes to rest under it is where the place goes, the way Apple Maps'
-//  *Add a Place* works. Exactly where it points: it is not snapped to the
-//  line, because a spring a few metres off the path is off the path (the
-//  user's choice, 2026-10-06).
-//
-//  ## One camera move, then every settle is read
-//
-//  The map is moved once, when a placeholder first appears, to put its spot
-//  under the pin — in to a photograph's span if the map is wider than that,
-//  at the hiker's own zoom if it is already closer. The move is made here
-//  rather than by whoever opened the form, so it happens in the same pass the
-//  pin appears in, and no settle of the map can come in between and be read
-//  as the hiker having moved it.
-//
-//  From then on every settle is read, and the coordinate under the pin goes
-//  to ``TrailPlacePinController/movePlaceholder(to:)``, which the form reads
-//  at *Add*. A move no finger made — the tracking button's — is read too,
-//  because the pin is showing it, and a place that went anywhere other than
-//  where its pin stood would be the one thing this must not do. Following the
-//  hiker is switched off for the same reason: on a recording, a map that
-//  followed every fix would carry the place along the trail with them.
-//
-//  ## When the middle moves
-//
-//  The middle of the visible map moves with rotation, and once more when the
-//  sheet's middle detent is first measured — which is the next time the sheet
-//  is dragged, not the moment it comes to rest. Whenever it is found to have
-//  moved, the pin goes to the new middle and the map moves with it, so the
-//  place stays under the pin. That is checked on every settle, every redraw
-//  of the placeholder and every report from the sheet, because a pin moved
-//  on its own would point at ground the place is not being added at, and a
-//  middle found moved only at the next settle would undo that settle's pan.
+//  - **The camera is moved once**, in the pass the placeholder first appears
+//    in, so that no settle in between is read as the hiker's move.
+//  - **From then on every settle is read**, one no finger made included,
+//    because a place must never go anywhere but under its pin. Following the
+//    hiker is switched off for the same reason: a map that followed each fix
+//    would carry the place along.
+//  - **When the middle moves, the map moves with the pin.** Rotation moves it,
+//    and so does the sheet's middle detent when it is first measured, which is
+//    at the next drag. So it is checked on every settle, every redraw of the
+//    placeholder and every report from the sheet. A middle found moved only at
+//    the next settle would undo that settle's pan.
 //
 
 import MapKit
@@ -53,13 +28,13 @@ import SwiftUI
 import UIKit
 #endif
 
-/// What the map holds of a placement, as one stored property of the
-/// coordinator — see ``MapView/Coordinator/placePlacement``.
+/// What the map holds of a placement: see
+/// ``MapView/Coordinator/placePlacement``.
 struct PlacePlacementState {
-    /// The placeholder the camera was moved for, so a redraw of the same one
-    /// — its kind changing — does not move it again.
+    /// The placeholder the camera was moved for, so a redraw of the same one,
+    /// as when its kind changes, does not move it again.
     var placeholderID: UUID?
-    /// Where the pin stood at the last read — see *When the middle moves*.
+    /// Where the pin stood at the last read.
     var focus: CGPoint?
 
     #if canImport(UIKit)
@@ -69,13 +44,12 @@ struct PlacePlacementState {
 
 extension MapView.Coordinator {
     /// How far the middle of the map may move between two reads before it
-    /// counts as having moved. Under a point is the sheet's measured rest
-    /// wobbling, and a fraction of a metre at any zoom a place is put at.
+    /// counts as having moved. Less is the sheet's measured rest wobbling.
     private static let placementFocusTolerance: CGFloat = 1
 
     /// Stands the pin for the controller's placeholder, moving the map to put
     /// its spot under it the first time, or takes it down. Called whenever a
-    /// saved hike's places are redrawn — which a kind picked in the form is.
+    /// saved hike's places are redrawn.
     func applyPlacePlacement(_ controller: TrailPlacePinController, on mapView: MKMapView) {
         #if canImport(UIKit)
         guard let spot = Self.heldSpot(of: controller) else {
@@ -102,8 +76,7 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// Reads where the map came to rest under the pin. Called from
-    /// `regionDidChangeAnimated`.
+    /// Reads where the map came to rest under the pin.
     func placePlacementRegionDidSettle(on mapView: MKMapView) {
         #if canImport(UIKit)
         guard let pin = placePlacement.pin, let controller = hikePlaceController,
@@ -116,7 +89,7 @@ extension MapView.Coordinator {
     }
 
     /// Keeps the place under the pin when the sheet's measured rest moves the
-    /// middle of the map. Called on every report from the sheet.
+    /// middle of the map.
     func placePlacementSheetDidMove(on mapView: MKMapView) {
         #if canImport(UIKit)
         guard placePlacement.placeholderID != nil, let controller = hikePlaceController,
@@ -126,9 +99,8 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// Stands the pin on the middle of the map and moves the map to keep
-    /// `spot` under it, if the middle has moved since the pin was stood —
-    /// see *When the middle moves*. Returns whether it had.
+    /// Stands the pin on the middle of the map and moves the map to keep `spot`
+    /// under it, answering whether the middle had moved.
     @discardableResult private func keepPlacementUnderPin(_ spot: HikePlaceSpot, on mapView: MKMapView) -> Bool {
         let focus = focusPoint(in: mapView)
         guard let held = placePlacement.focus,
@@ -142,17 +114,14 @@ extension MapView.Coordinator {
         return true
     }
 
-    /// Lifts the pin off the map while the map moves under it. The only use
-    /// of this callback, so it lives here rather than beside its settle in
-    /// `MapCoordinator.swift`.
+    /// Lifts the pin off the map while the map moves under it.
     func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
         #if canImport(UIKit)
         placePlacement.pin?.lift()
         #endif
     }
 
-    /// The placeholder's spot as it stands now: where the map last left it,
-    /// or where the form opened it.
+    /// Where the map last left the placeholder, or where the form opened it.
     private static func heldSpot(of controller: TrailPlacePinController) -> HikePlaceSpot? {
         guard let id = controller.placeholderID,
               let row = controller.rows.first(where: { $0.id == id })
@@ -160,9 +129,9 @@ extension MapView.Coordinator {
         return controller.placement(of: HikePlaceSpot(row.place.clCoordinate, id: id))
     }
 
-    /// Moves the map so `coordinate` is under the pin: through the focus area
-    /// at a photograph's span when the map shows more than that, otherwise by
-    /// sliding it there at the zoom the hiker chose.
+    /// Moves the map so `coordinate` is under the pin: at a photograph's span
+    /// when the map shows more than that, and otherwise at the zoom the hiker
+    /// chose.
     private func bringUnderPin(_ coordinate: CLLocationCoordinate2D, on mapView: MKMapView, animated: Bool) {
         let span = MapController.photoSpotSpanMeters
         let shownMeters = mapView.visibleMapRect.width / MKMapPointsPerMeterAtLatitude(coordinate.latitude)
@@ -174,8 +143,8 @@ extension MapView.Coordinator {
             )
             return
         }
-        // Measured on the map as it is drawn, rather than in map points, so a
-        // map the hiker has turned slides the right way.
+        // Measured on the map as it is drawn and not in map points, so a map
+        // the hiker has turned slides the right way.
         let point = mapView.convert(coordinate, toPointTo: mapView)
         let focus = focusPoint(in: mapView)
         let center = CGPoint(
@@ -196,14 +165,9 @@ extension MapView.Coordinator {
 }
 
 #if canImport(UIKit)
-/// The pin a new place is put down with: its kind's glyph on its kind's
-/// colour, held up on a stem over a dot that is the exact spot.
-///
-/// Not a marker annotation view: those are drawn by MapKit, at a coordinate,
-/// and this one stays at a point on the screen while the coordinates move
-/// under it. The dot is what the place is put at; the balloon lifts while the
-/// map moves and comes down on it when the map stops, so what is being
-/// pointed at is never hidden under a thumb-sized badge.
+/// The pin a new place is put down with: its kind's glyph held up on a stem
+/// over a dot, which is the exact spot. Not an annotation view, because it
+/// stays at a point on the screen while the coordinates move under it.
 final class PlacePlacementPinView: UIView {
     private static let badgeSize: CGFloat = 36
     private static let glyphSize: CGFloat = 16
@@ -245,8 +209,8 @@ final class PlacePlacementPinView: UIView {
         dot.layer.borderColor = UIColor.white.cgColor
         dot.layer.borderWidth = 1
 
-        // From the badge's middle down to the dot's, so the badge can rise
-        // off it without leaving a gap.
+        // From the badge's middle down to the dot's, so the badge can rise off
+        // it without leaving a gap.
         stem.frame = CGRect(
             x: (Self.badgeSize - Self.stemWidth) / 2,
             y: Self.badgeSize / 2,
@@ -283,8 +247,6 @@ final class PlacePlacementPinView: UIView {
         fatalError("PlacePlacementPinView is created in code only")
     }
 
-    /// Draws the badge as `place`'s kind — the glyph and colour its pin will
-    /// have once it is added.
     func show(_ place: TrailPlace) {
         guard shownSymbol != .some(place.symbol) else { return }
         shownSymbol = .some(place.symbol)
@@ -299,12 +261,10 @@ final class PlacePlacementPinView: UIView {
         center = CGPoint(x: point.x, y: point.y - bounds.height / 2 + Self.dotSize / 2)
     }
 
-    /// Raises the balloon off its dot while the map moves.
     func lift() {
         setLifted(true)
     }
 
-    /// Brings the balloon back down onto its dot.
     func lower() {
         setLifted(false)
     }

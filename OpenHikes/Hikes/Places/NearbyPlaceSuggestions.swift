@@ -2,23 +2,13 @@
 //  NearbyPlaceSuggestions.swift
 //  OpenHikes
 //
-//  What OpenStreetMap has mapped where the hiker is standing — the first thing
-//  the recording screen's *Add Place* offers, before a place of their own.
+//  What OpenStreetMap has mapped where the hiker is standing: the first thing
+//  the recording screen's *Add Place* offers, so that a hiker at a hut gets the
+//  hut and need not type its name.
 //
-//  A hiker who stops at a hut to mark it should get *the hut*: its name, its
-//  kind, its height and its link, from the map, rather than a pin they type a
-//  name into. So the sheet asks what is within ``matchRadiusMeters`` and
-//  offers that first; *add my own* is the fallback for everything the map does
-//  not have — the good bivouac rock, the ford that was up.
-//
-//  ## The device's store first, then the network, and neither may block
-//
-//  A hiker is usually somewhere the signal is poor. So what this device
-//  already keeps near here — ``TrailPointSourcing/cachedPlaces(near:showing:limit:)``,
-//  filled by every earlier search — is offered at once, and a live answer
-//  replaces it if one arrives. A refused or slow search leaves *add my own*
-//  exactly as usable as it was; a place added then can be matched later from
-//  nowhere but this sheet, which is the honest limit of doing it offline.
+//  What the device already keeps near here is offered at once, and a live
+//  answer replaces it if one arrives. Neither may block *add my own*, because
+//  the signal is often poor.
 //
 
 import Algorithms
@@ -28,33 +18,24 @@ import Observation
 import OpenHikesData
 
 nonisolated enum NearbyPlaceSuggestions {
-    /// How close a mapped place must be to count as *here*.
-    ///
-    /// Wider than ``TrailPlaceAnchor/touchedOffRouteMeters``, because this is
-    /// measured from where a hiker happens to be standing when they tap, which
-    /// is the hut's terrace rather than the centre of its roof, or the far side
-    /// of a summit cairn.
+    /// How close a mapped place must be to count as *here*. Wider than
+    /// ``TrailPlaceAnchor/touchedOffRouteMeters``, because it is measured from
+    /// where the hiker stands, which is the hut's terrace and not the center of
+    /// its roof.
     static let matchRadiusMeters: Double = 150
 
-    /// How many to offer. A short list: these are what is *here*.
     static let maximumSuggestions = 8
 
-    /// The circle asked about.
     static func area(around coordinate: CLLocationCoordinate2D) -> CommunitySearchArea {
         CommunitySearchArea(coordinate: coordinate, radiusMeters: matchRadiusMeters)
     }
 
-    /// Of `found`, one of each element within reach of `coordinate` that
-    /// `held` does not already have, nearest first.
+    /// Of `found`, one of each element within reach of `coordinate` that `held`
+    /// does not already have, nearest first.
     ///
-    /// *Already has* is the same OpenStreetMap element only, not the 25 m the
-    /// other searches use: two different things a few metres apart — the hut
-    /// and its spring — are exactly what a hiker standing between them wants
-    /// to choose from.
-    ///
-    /// One of each is the first copy of an element in `found`, picked before
-    /// anything is measured: a later copy is no second chance for an element
-    /// whose first was out of reach.
+    /// *Already has* is the same element only, not the 25 m the other searches
+    /// use: a hiker between the hut and its spring wants to choose. One of each
+    /// is the first copy in `found`, picked before anything is measured.
     static func suggestions(
         from found: [TrailPlace],
         around coordinate: CLLocationCoordinate2D,
@@ -75,23 +56,19 @@ nonisolated enum NearbyPlaceSuggestions {
     }
 }
 
-/// One *Add Place*'s suggestions, for the sheet that shows them.
 @MainActor
 @Observable
 final class NearbyPlaceFinder {
-    /// What is offered now: the stored answer, then the live one.
+    /// The stored answer, then the live one.
     private(set) var suggestions: [TrailPlace] = []
-    /// Whether the live search is still out.
     private(set) var isSearching = false
-    /// Why the live search did not answer, if it did not.
     private(set) var outage: CuratedTrailOutage?
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
     nonisolated deinit { /* intentionally empty */ }
 
-    /// Asks what is around `coordinate`. Answers the search, which a test
-    /// awaits rather than yielding until ``isSearching`` moves.
+    /// Asks what is around `coordinate`.
     @discardableResult func start(
         around coordinate: CLLocationCoordinate2D,
         excluding held: [TrailPlace],

@@ -3,25 +3,11 @@
 //  OpenHikes
 //
 //  *Places Around Trail*: what OpenStreetMap has mapped on and around a saved
-//  hike, on the map and in a list, to add to it one at a time.
+//  hike, on the map and in a list, to add to it one place at a time.
 //
-//  Apple Maps' search results, for a trail. The map behind the sheet carries
-//  every place found — the hike's own at full strength, the rest pale — and the
-//  sheet carries the kind chips, how far off the line to look, and the same
-//  places as a list in two sections: what the line passes, and what is near
-//  it. ⊕ adds a place straight away, and a tap on any pin or row opens its
-//  card over the sheet — see ``HikePlaceAroundCard`` — whether or not the hike
-//  has it yet, so the map stays in view and nothing is pushed over this
-//  screen but *Add Place*.
-//
-//  A place that is not on the trail is still worth having on it: the hut up
-//  the side path the hiker walked to for lunch, the summit they took a
-//  photograph of from the ridge. And where OpenStreetMap has mapped nothing, a
-//  press and hold on the map adds a place of the hiker's own right there,
-//  through the same form as *Add Place* from the camera pill.
-//
-//  Pushed rather than raised as a sheet, because the map is the point of it: a
-//  sheet over the sheet would cover the places it is about.
+//  Pushed and not raised as a sheet, because the map behind it is the point. A
+//  tap on a pin or a row opens a card over the sheet (``HikePlaceAroundCard``),
+//  and a press on the map adds a place of the hiker's own.
 //
 
 import OpenHikesData
@@ -29,21 +15,18 @@ import SwiftUI
 
 struct HikePlacesAroundView: View {
     let hike: Hike
-    /// The hike's line, which the screen under this one has read already: what
-    /// the screen lists its places along and asks about — see ``ShownLine``.
+    /// The hike's line, which the screen under this one has read already: see
+    /// ``ShownLine``.
     let line: ShownLine
     let around: TrailPlacesAround
     let mapController: MapController
     var placePins: TrailPlacePinController?
     var photoPins: PhotoMapPinController?
-    /// What the screen has found and the card open on it, kept for it so a
-    /// turn of the phone keeps them — see ``HikePlacesAroundSearch``.
+    /// What the screen has found: see ``HikePlacesAroundSearch``.
     let search: HikePlacesAroundSearch
     /// Brings the sheet down to its middle, so the map is in view.
     var onShowMap: () -> Void = { /* no-op default */ }
-    /// Opens one of the hike's photographs, from a place's card.
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
-    /// Opens *Add Place* at a spot the hiker pressed on the map.
     var onAddPlace: (HikePlaceSpot) -> Void = { _ in /* no-op default */ }
 
     private var filter: TrailPlaceFilter { around.finder.filter }
@@ -144,8 +127,8 @@ struct HikePlacesAroundView: View {
             } description: {
                 Text(TrailPointNotice.outage(outage).caption.text)
             } actions: {
-                // The community page's retry, and for the reason it has one: a
-                // bare text button here is a 64 × 18 pt target (#662).
+                // A glass button, because a bare text button here is a 64 × 18
+                // pt target.
                 Button("Try Again") { searchNow() }
                     .glassButtonStyle()
             }
@@ -213,14 +196,12 @@ struct HikePlacesAroundView: View {
     }
 }
 
-/// One place in the list: the row every place list draws, and ⊕ to add it or
-/// a tick for one the hike already has. *Places Nearby* draws it too — see
-/// ``HikePlacesNearbyView`` — with how far away each place is.
+/// One place in the list, with ⊕ to add it or a tick for one the hike already
+/// has.
 struct TrailPlaceAroundRow: View {
     let entry: TrailPlaceAroundEntry
-    /// How far the place is from the hiker, where there is no line to measure
-    /// along — *Places Nearby*'s rows. `nil` on *Places Around Trail*, whose
-    /// row already says how far along the trail it is.
+    /// How far the place is from the hiker, on *Places Nearby*. `nil` on
+    /// *Places Around Trail*, whose row says how far along the trail it is.
     var distance: String?
     let onOpen: () -> Void
     let onAdd: () -> Void

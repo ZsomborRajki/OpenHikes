@@ -2,31 +2,15 @@
 //  HikePlaceView.swift
 //  OpenHikes
 //
-//  One of a saved hike's places, on its own screen.
+//  One of a saved hike's places, on its own screen, built from
+//  `TrailPlaceCardParts.swift`. What the hiker may change is
+//  ``TrailPlace/isHikersOwn``'s: photographs on every place, and the name, kind
+//  and note of their own. A removed place's photographs go back to the hike's
+//  gallery.
 //
-//  The maker's place card, for a trail that is finished: the same header, the
-//  same OpenStreetMap facts and the same location rows — see
-//  `TrailPlaceCardParts.swift` — with the photographs of the place where the
-//  maker has *Add Stop*. Pushed rather than raised as a sheet, because it is a
-//  screen of the hike's in the way the photo viewer and a walk's summary are:
-//  back goes to the trail, and the map behind it keeps drawing the trail.
-//
-//  ## What the hiker can change, and why it is so little
-//
-//  **Photographs, on every place.** A place from OpenStreetMap is otherwise
-//  read-only — its name and kind are the map's to state, and its card links to
-//  where they are corrected. A place the hiker made (added while recording, or
-//  read out of a `.gpx`) can also be renamed, re-kinded and annotated. Both
-//  kinds can be removed, which returns their photographs to the hike's gallery
-//  rather than deleting them. See ``TrailPlace/isHikersOwn``.
-//
-//  ## Photographs go through the camera pill's own path
-//
-//  The screen claims the map's camera pill with its place — see
-//  ``PhotoCaptureController/Subject/placeID`` — so a picture taken from the
-//  pill, or from the two buttons here that ask the pill's own questions, is
-//  filed under the place by the one path every photograph already takes.
-//  There is no second importer to drift from the first.
+//  The screen claims the map's camera pill with its place
+//  (``PhotoCaptureController/Subject/placeID``), and its two photo buttons ask
+//  the pill's own questions, so every photograph is filed by one path.
 //
 
 import Algorithms
@@ -37,8 +21,7 @@ import SwiftUI
 struct HikePlaceView: View {
     let hike: Hike
     let placeID: UUID
-    /// The hike's line, which the screen under this one has usually read
-    /// already, so the place's distance along it needs no read here — see
+    /// The hike's line, usually read already by the screen under this one: see
     /// ``ShownLine``.
     let line: ShownLine
     let mapController: MapController
@@ -49,14 +32,13 @@ struct HikePlaceView: View {
     /// Collapses the sheet so the place is in view when the map frames it.
     var onShowOnMap: () -> Void = { /* no-op default */ }
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
-    /// Opens another of the hike's places, from its pin.
     var onOpenPlace: (UUID) -> Void = { _ in /* no-op default */ }
 
     @Environment(\.modelContext) private var modelContext
     @State private var isEditing = false
     @State private var isConfirmingRemoval = false
-    /// Set when *Remove*'s save was refused. The place is back on the screen
-    /// under it, so removing again is the retry.
+    /// Set when *Remove*'s save was refused. The place is back on the screen,
+    /// so removing again is the retry.
     @State private var refusal: HikePlaceRefusal?
 
     var body: some View {
@@ -64,7 +46,7 @@ struct HikePlaceView: View {
             if let card = HikePlaceCard(hike: hike, placeID: placeID, on: line, preparedBy: placePins?.placeRows) {
                 content(card)
             } else {
-                // Removed — here, or on another device while this was open.
+                // Removed here, or on another device while this was open.
                 DismissOnAppear()
             }
         }
@@ -72,8 +54,7 @@ struct HikePlaceView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // Every place of the trail stays on the map while one of them is
-        // open, so the hiker can see where this one sits and tap the next.
+        // Every place of the trail stays on the map while one of them is open.
         .trailPlacePins(
             placePins,
             rows: hike.orderedPlaces(on: line, preparedBy: placePins?.placeRows),
@@ -82,7 +63,6 @@ struct HikePlaceView: View {
     }
 
     private func content(_ card: HikePlaceCard) -> some View {
-        // Read once for the strip and the pins, which show the same ones.
         let photos = hike.photos(ofPlace: placeID)
         return ScrollView {
             VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
@@ -109,7 +89,6 @@ struct HikePlaceView: View {
             .padding()
         }
         .softScrollEdgeEffect(for: .top)
-        // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel()
         .toolbar {
             if card.isEditable {
@@ -133,8 +112,7 @@ struct HikePlaceView: View {
             Text("Its photos stay in this hike’s gallery.")
         }
         .hikePlaceRefusalAlert($refusal)
-        // A photograph taken now is of this place, pinned where it stands —
-        // whenever its shutter fired.
+        // A photograph taken now is of this place and pinned where it stands.
         .photoCaptureSubject(photoCapture, for: hike, place: placeID) { _ in card.coordinate }
         .photoMapPins(photoPins, photos: .place(placeID, photos, of: hike)) { photoID in
             guard let photo = hike.photos.first(where: { $0.id == photoID }) else { return }
@@ -195,16 +173,15 @@ struct HikePlaceView: View {
         .accessibilityIdentifier("hike-place-remove")
     }
 
-    /// Saves the editor's answers. A refusal is the editor's to show: it
-    /// stays up with them.
+    /// Saves the editor's answers. A refusal is the editor's to show.
     private func edit(name: String, symbol: TrailPlaceSymbol?, note: String) throws(HikePlaceRefusal) {
         try HikePlaceChange.edit(id: placeID, on: hike, name: name, symbol: symbol, note: note, in: modelContext)
     }
 
-    /// Takes the place off the hike. The screen closes itself once the card
-    /// has nothing to show — see `body` — rather than here as well, which
-    /// would pop the screen underneath it too. A refused save puts the place
-    /// back before the screen can see it gone, so it stays open.
+    /// Takes the place off the hike. The screen closes itself once the card has
+    /// nothing to show, and never here as well, which would pop the screen
+    /// underneath too. A refused save puts the place back first, so the screen
+    /// stays open.
     private func remove() {
         do throws(HikePlaceRefusal) {
             try HikePlaceChange.remove(id: placeID, from: hike, in: modelContext)
@@ -214,11 +191,8 @@ struct HikePlaceView: View {
     }
 }
 
-/// The photographs filed under one place, and what to do when there are none.
-///
-/// Its own view so the strip's `LazyHStack` and the thumbnails' decodes belong
-/// to it rather than to the whole screen — the shape ``HikePhotoSection``
-/// takes, and for its reasons.
+/// The photographs filed under one place. Its own view, so the thumbnails'
+/// decodes belong to it and not to the whole screen.
 struct HikePlacePhotoStrip: View {
     let photos: [HikePhoto]
     let store: HikePhotoStore

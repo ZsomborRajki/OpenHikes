@@ -2,31 +2,24 @@
 //  ElevationCredit.swift
 //  OpenHikes
 //
-//  What the licence of the heights asks to be said, word for word.
+//  What the license of the heights asks to be said, word for word: the
+//  Copernicus DEM's GLO-30, under the license its tiles ship with
+//  (`INFO/eula_F.pdf`). Article 6 binds anybody who gives the data on, as the
+//  tile server and the app do:
 //
-//  The heights are the Copernicus DEM's GLO-30, under the licence its tiles
-//  ship with (`INFO/eula_F.pdf`, "Licence for Copernicus DEM instance
-//  COP-DEM-GLO-30-F"). Article 6 asks three things of anybody who gives the
-//  data on, and the squares are given on twice: by the tile server to anyone
-//  who asks, and by the app as a profile.
+//  - (b) Adapted data, as a square in whole meters is, carries
+//    ``ElevationCredit/notice``. The archive's metadata carries it, and *About*
+//    in Settings shows it, linked to the product's page.
+//  - (c) A legal notice covering it carries ``ElevationCredit/liability``, "or
+//    its translation in any language": the terms, in every language they are
+//    published in, which the OpenHikes Web repository's documents test holds to
+//    both sentences.
+//  - (d) Nothing may suggest that Copernicus or Airbus endorses the app.
 //
-//  - (b) Data that has been adapted, as a square in whole metres is, carries
-//    ``notice``. The archive's metadata carries it, and *About* in Settings
-//    shows it, linked to the product's page.
-//  - (c) A licence or legal notice covering it carries ``liability``, "or its
-//    translation in any language": the terms, in every language they are
-//    published in.
-//  - (d) Nothing may suggest that Copernicus or Airbus endorses the app,
-//    which a credit worded as theirs does not.
+//  Neither sentence is localized here, because it is the licensor's wording.
 //
-//  The OpenHikes Web repository, which publishes the terms, holds every
-//  language's page to both sentences in its documents test.
-//
-//  Neither sentence is localized, as no data credit in the app is (see
-//  ``TileAttribution``): it is the licensor's wording, not ours to translate.
-//  The terms translate ``liability``, which the licence allows.
-//
-//  Compiled by the tool too, which writes ``notice`` into the archive.
+//  Also compiled by `Scripts/trail-cells.sh`, which writes
+//  ``ElevationCredit/notice`` into the archive: imports Foundation only.
 //
 
 import Foundation
@@ -44,8 +37,7 @@ nonisolated enum ElevationCredit {
         liability for any use of the Copernicus WorldDEM-30
         """
 
-    /// The source's short name, for a caption under a chart drawn from it:
-    /// "Elevation from Copernicus DEM."
+    /// The source's short name, for a caption: "Elevation from Copernicus DEM."
     static let sourceName = "Copernicus DEM"
 
     /// The product's page, which the credit links to.
