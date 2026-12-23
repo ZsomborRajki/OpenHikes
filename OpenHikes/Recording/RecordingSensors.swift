@@ -216,42 +216,14 @@ nonisolated struct RecordingElevationFilter: Sendable {
 
     mutating func elevation(for location: CLLocation) -> Double? {
         let gpsAltitude = Self.trustedAltitude(of: location)
-
         guard let relativeAltitude = latestRelativeAltitude else { return gpsAltitude }
-
-        guard let relativeAnchor else {
-            if let elevationAnchor {
-                relativeAnchor = relativeAltitude
-                guard let gpsAltitude else { return elevationAnchor }
-                let corrected = elevationAnchor
-                    + (gpsAltitude - elevationAnchor)
-                        * Self.gpsCorrectionWeight
-                self.elevationAnchor = corrected
-                return corrected
-            }
-            // Nothing to anchor the barometer against yet: with no elevation
-            // carried in from a previous leg, only a trusted GPS altitude can
-            // seed one. Leaving `relativeAnchor` unset here is the whole point.
-            // Committing it before this guard meant a first fix with loose
-            // vertical accuracy — routine for a cold start — left the anchor
-            // set and the elevation anchor `nil`, so every later fix took the
-            // `guard let elevationAnchor` exit below, which never assigns one.
-            // Barometric fusion was then off for the rest of the recording,
-            // silently, and `resume()` re-entered the same state because it
-            // restarts from a `nil` elevation.
-            guard let gpsAltitude else { return nil }
-            relativeAnchor = relativeAltitude
-            elevationAnchor = gpsAltitude
-            return gpsAltitude
-        }
-
-        guard let elevationAnchor else { return gpsAltitude }
-        var fused = elevationAnchor + relativeAltitude - relativeAnchor
-        if let gpsAltitude {
-            fused += (gpsAltitude - fused) * Self.gpsCorrectionWeight
-            self.relativeAnchor = relativeAltitude
-            self.elevationAnchor = fused
-        }
+        // Nothing to measure from until GPS gives a trusted height once or a height was carried in.
+        guard let anchor = elevationAnchor ?? gpsAltitude else { return nil }
+        var fused = anchor + relativeAltitude - (relativeAnchor ?? relativeAltitude)
+        if let gpsAltitude { fused += (gpsAltitude - fused) * Self.gpsCorrectionWeight }
+        // Both on every fix: moving only the relative one while GPS is untrusted loses that climb.
+        relativeAnchor = relativeAltitude
+        elevationAnchor = fused
         return fused
     }
 }
