@@ -155,14 +155,6 @@ struct TrailWidgetFooterTests {
         }
     }
 
-    @Test("a finished walk says so, and nothing about what is left")
-    func finishedWalk() throws {
-        let footer = try #require(Self.footer(Self.trail(fix: true, walk: Self.walk(state: .finished))))
-        #expect(footer.lead == .text("Finished"))
-        #expect(footer.arrival == nil)
-        #expect(footer.spoken == [.words("Finished")])
-    }
-
     /// Before a first match there is no position, so no distance left, and
     /// without an estimate the line would have only the trail's length to
     /// say, which is a chip already.
@@ -218,15 +210,15 @@ struct TrailWidgetFooterTests {
     func speechOrder() {
         let recording = Self.recording()
         let footer = TrailWidgetFooter(recording: recording, shown: 2, locale: Self.locale)
-        let spoken = TrailWidgetSpeech.value(
+        let spoken = TrailWidgetSpeech.spoken(
             status: "300 pts",
-            metrics: recording.metricsAccessibilityText(limit: 2, locale: Self.locale),
+            metrics: TrailWidgetMetric.accessibilityText(for: recording.metrics(limit: 2, locale: Self.locale)),
             weather: nil,
             footer: footer
         )
         let chips = recording.metrics(limit: 3, locale: Self.locale).map(\.accessibilityPhrase)
         let elapsed = "Elapsed \(WidgetFormat.duration(seconds: 1740))"
-        #expect(spoken == (["300 pts", elapsed] + chips).joined(separator: ", "))
+        #expect(spoken.words == (["300 pts", elapsed] + chips).joined(separator: ", "))
     }
 
     /// A paused recording is redrawn hours apart, and its clock is drawn
@@ -236,7 +228,7 @@ struct TrailWidgetFooterTests {
         let recording = Self.recording()
         let spoken = TrailWidgetSpeech.spoken(
             status: "300 pts",
-            metrics: recording.metricsAccessibilityText(limit: 2, locale: Self.locale),
+            metrics: TrailWidgetMetric.accessibilityText(for: recording.metrics(limit: 2, locale: Self.locale)),
             weather: nil,
             footer: TrailWidgetFooter(recording: recording, shown: 2, locale: Self.locale)
         )
@@ -263,7 +255,7 @@ struct TrailWidgetFooterTests {
 
     @Test("a widget with no bottom line is spoken as it was")
     func speechWithNoFooter() {
-        let spoken = TrailWidgetSpeech.value(status: "2.6 km", metrics: "Ascent 420 m", weather: nil)
-        #expect(spoken == "2.6 km, Ascent 420 m")
+        let spoken = TrailWidgetSpeech.spoken(status: "2.6 km", metrics: "Ascent 420 m", weather: nil)
+        #expect(spoken.words == "2.6 km, Ascent 420 m")
     }
 }

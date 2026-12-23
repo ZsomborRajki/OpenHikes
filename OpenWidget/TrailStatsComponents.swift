@@ -256,7 +256,7 @@ struct TrailStatsProfileChart: View {
     var body: some View {
         Canvas { context, size in
             for run in profile.runs {
-                let points = Self.points(of: run, of: profile, in: size)
+                let points = Self.frame.points(of: run, of: profile, in: size)
                 guard let outline = TrailProfileOutline(through: points, floor: size.height) else { continue }
                 context.fill(
                     outline.ground,
@@ -276,24 +276,15 @@ struct TrailStatsProfileChart: View {
                 )
             }
             if let position = profile.position {
-                Self.drawMark(at: Self.point(at: position, of: profile, in: size), tint: tint, size: size, in: &context)
+                let mark = Self.frame.point(at: position, of: profile, in: size)
+                Self.drawMark(at: mark, tint: tint, size: size, in: &context)
             }
         }
         .frame(minHeight: Metrics.leastHeight, maxHeight: .infinity)
         .accessibilityHidden(true)
     }
 
-    private static let frame = TrailProfileFrame(topInset: Metrics.topInset, floorInset: Metrics.floorInset)
-
-    /// Where `fraction` of the way along the route is drawn.
-    static func point(at fraction: Double, of profile: TrailStatsProfile, in size: CGSize) -> CGPoint {
-        frame.point(at: fraction, of: profile, in: size)
-    }
-
-    /// Where the heights of one walked piece are drawn, in order.
-    static func points(of run: Range<Int>, of profile: TrailStatsProfile, in size: CGSize) -> [CGPoint] {
-        frame.points(of: run, of: profile, in: size)
-    }
+    static let frame = TrailProfileFrame(topInset: Metrics.topInset, floorInset: Metrics.floorInset)
 
     /// The hiker: a dot on the line, and a hairline down to the foot of the
     /// chart so the eye finds how far along it is.

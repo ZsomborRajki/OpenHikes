@@ -118,7 +118,7 @@ nonisolated extension HikeActivityAttributes {
                 : .figure(value: elapsed, caption: String(localized: "Elapsed")),
             metrics: metrics,
             progress: nil,
-            accessibilityLabel: status.label.map { "\(title), \($0.lowercased())" }
+            accessibilityLabel: status.label.map { "\(title), \($0)" }
                 ?? title,
             accessibilityValue: Self.spoken(
                 [String(localized: "\(distance) hiked"), elapsed],
@@ -205,7 +205,7 @@ nonisolated extension HikeActivityAttributes {
             secondary: secondary,
             metrics: metrics,
             progress: progress,
-            accessibilityLabel: status.label.map { "\(title), \($0.lowercased())" }
+            accessibilityLabel: status.label.map { "\(title), \($0)" }
                 ?? title,
             accessibilityValue: Self.spoken(
                 [

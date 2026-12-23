@@ -60,11 +60,11 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
     /// dropped is a reading nobody hears either.
     private static func spoken(_ entry: TrailWidgetEntry) throws -> String {
         let snapshot = try #require(entry.snapshot)
-        return TrailWidgetSpeech.value(
+        return TrailWidgetSpeech.spoken(
             status: snapshot.progressStatusText,
-            metrics: snapshot.metricsAccessibilityText(limit: 2),
+            metrics: TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 2)),
             weather: entry.weather
-        )
+        ).words
     }
 
     // MARK: Two pinned trails, one reading

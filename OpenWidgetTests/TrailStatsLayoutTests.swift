@@ -137,9 +137,9 @@ struct TrailStatsLayoutTests {
         let profile = try #require(TrailStatsProfile(heights: [600, 1000, 800]))
         let size = CGSize(width: 300, height: 60)
 
-        let start = TrailStatsProfileChart.point(at: 0, of: profile, in: size)
-        let summit = TrailStatsProfileChart.point(at: 0.5, of: profile, in: size)
-        let end = TrailStatsProfileChart.point(at: 1, of: profile, in: size)
+        let start = TrailStatsProfileChart.frame.point(at: 0, of: profile, in: size)
+        let summit = TrailStatsProfileChart.frame.point(at: 0.5, of: profile, in: size)
+        let end = TrailStatsProfileChart.frame.point(at: 1, of: profile, in: size)
 
         #expect(start.x == 0)
         #expect(summit.x == 150)
@@ -149,8 +149,8 @@ struct TrailStatsLayoutTests {
         #expect(summit.y >= 0)
         #expect(start.y <= size.height)
         // Past either end is the end.
-        #expect(TrailStatsProfileChart.point(at: 4, of: profile, in: size) == end)
-        #expect(TrailStatsProfileChart.point(at: -1, of: profile, in: size) == start)
+        #expect(TrailStatsProfileChart.frame.point(at: 4, of: profile, in: size) == end)
+        #expect(TrailStatsProfileChart.frame.point(at: -1, of: profile, in: size) == start)
     }
 
     /// A lift between two walks is a gap in the line. Drawn through, it
@@ -163,8 +163,8 @@ struct TrailStatsLayoutTests {
         let size = CGSize(width: 400, height: 60)
         #expect(profile.runs.count == 2)
 
-        let lower = TrailStatsProfileChart.points(of: profile.runs[0], of: profile, in: size)
-        let upper = TrailStatsProfileChart.points(of: profile.runs[1], of: profile, in: size)
+        let lower = TrailStatsProfileChart.frame.points(of: profile.runs[0], of: profile, in: size)
+        let upper = TrailStatsProfileChart.frame.points(of: profile.runs[1], of: profile, in: size)
         #expect(lower.map(\.x) == [0, 100, 200])
         #expect(upper.map(\.x) == [300, 400])
         // Each piece is level, and the second stands above the first.
@@ -175,7 +175,7 @@ struct TrailStatsLayoutTests {
         // other's, never between them.
         let heights = Set(lower.map(\.y) + upper.map(\.y))
         for fraction in stride(from: 0.5, through: 0.75, by: 0.05) {
-            #expect(heights.contains(TrailStatsProfileChart.point(at: fraction, of: profile, in: size).y))
+            #expect(heights.contains(TrailStatsProfileChart.frame.point(at: fraction, of: profile, in: size).y))
         }
     }
 

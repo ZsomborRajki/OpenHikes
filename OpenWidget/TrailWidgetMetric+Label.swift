@@ -30,11 +30,3 @@ nonisolated extension TrailWidgetMetric {
         metrics.map(\.accessibilityPhrase).joined(separator: ", ")
     }
 }
-
-nonisolated extension TrailWidgetMetricSource {
-    /// The same chips as one phrase, for the widget's single accessibility
-    /// element.
-    func metricsAccessibilityText(limit: Int, locale: Locale = .current) -> String {
-        TrailWidgetMetric.accessibilityText(for: metrics(limit: limit, locale: locale))
-    }
-}

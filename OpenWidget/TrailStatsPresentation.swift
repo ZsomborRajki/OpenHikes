@@ -91,7 +91,8 @@ nonisolated struct TrailStatsPresentation: Equatable {
     /// recording's clock goes on counting there as it does on screen.
     private let spokenLead: [WidgetSpokenValue.Part]
     /// What VoiceOver hears for ``detail`` where ``spokenLead`` has not
-    /// already said it.
+    /// already said it. Spoken with the lines alone: a recording's grid
+    /// repeats it (``gridRepeatsDetail``).
     private let spokenDetail: [String]
 }
 
@@ -128,7 +129,7 @@ nonisolated extension TrailStatsPresentation {
         // the heading is the distance left (`secondsLeft(asOf:)`).
         let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))?.value
         let arrival = snapshot.arrival.flatMap { $0 > now ? WalkWords.arrival($0, locale: locale) : nil }
-        let headingText = Self.walkHeading(walk: walk, timeLeft: timeLeft, remaining: remaining, length: length)
+        let headingText = Self.walkHeading(timeLeft: timeLeft, remaining: remaining, length: length)
 
         stateGlyph = walk?.state == .paused ? .paused : nil
         heading = .text(headingText)
@@ -153,14 +154,12 @@ nonisolated extension TrailStatsPresentation {
     }
 
     /// The time left, then the distance left, then the trail's length: the
-    /// first of them there is anything to say for. A finished walk says so.
+    /// first of them there is anything to say for.
     private static func walkHeading(
-        walk: SharedTrailSnapshot.Walk?,
         timeLeft: String?,
         remaining: String?,
         length: String
     ) -> String {
-        if walk?.state == .finished { return WalkWords.finished }
         if let left = timeLeft ?? remaining { return WalkWords.left(left) }
         return length
     }
@@ -262,16 +261,11 @@ nonisolated extension TrailStatsPresentation {
     /// heading, then the figures the size draws, then the temperature.
     func spokenValue(showing detail: Detail, weather: SharedWeatherReading?) -> WidgetSpokenValue {
         let figures: [String] = switch detail {
-        case .grid: (gridRepeatsDetail ? [] : spokenDetail) + grid.map(\.accessibilityPhrase)
+        case .grid: grid.map(\.accessibilityPhrase)
         case .lines: spokenDetail + lines.map(\.text)
         }
         let words = chips.map(\.accessibilityPhrase) + figures + [weather?.spoken()].compactMap(\.self)
         return WidgetSpokenValue(spokenLead + words.map { .words($0) })
-    }
-
-    /// The same as words alone, a recording's clock as it was written.
-    func accessibilityValue(showing detail: Detail, weather: SharedWeatherReading?) -> String {
-        spokenValue(showing: detail, weather: weather).words
     }
 
     /// The parts there are, with a dot between them, or `nil` for none.

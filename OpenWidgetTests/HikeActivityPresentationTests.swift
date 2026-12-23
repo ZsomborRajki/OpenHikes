@@ -65,7 +65,7 @@ struct HikeActivityPresentationTests {
         )
         #expect(presentation.secondary == .figure(value: "1:00:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Paused")
-        #expect(presentation.accessibilityLabel.contains("paused"))
+        #expect(presentation.accessibilityLabel.hasSuffix(", Paused"))
     }
 
     /// The panel a saved hike leaves behind. It has to be distinguishable
@@ -83,7 +83,7 @@ struct HikeActivityPresentationTests {
         #expect(presentation.secondary == .figure(value: "1:00:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Finished")
         #expect(presentation.symbolName == "checkmark.circle.fill")
-        #expect(presentation.accessibilityLabel.contains("finished"))
+        #expect(presentation.accessibilityLabel.hasSuffix(", Finished"))
     }
 
     /// `finished()` marks, it does not recompute — the figures on the final
@@ -193,7 +193,7 @@ struct HikeActivityPresentationTests {
         #expect(presentation.symbolName == "exclamationmark.triangle.fill")
         #expect(presentation.primaryCaption == "Trail length")
         #expect(presentation.secondary == nil)
-        #expect(presentation.accessibilityLabel.contains("off trail"))
+        #expect(presentation.accessibilityLabel.hasSuffix(", Off trail"))
     }
 
     /// A follow has no clock of its own: the trail may have been open for

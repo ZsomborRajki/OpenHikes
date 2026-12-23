@@ -62,7 +62,7 @@ extension TrailWidgetEntryView {
         private var accessibilityValue: WidgetSpokenValue {
             TrailWidgetSpeech.spoken(
                 status: snapshot.pointCountText,
-                metrics: snapshot.metricsAccessibilityText(limit: layout.metricLimit),
+                metrics: TrailWidgetMetric.accessibilityText(for: metrics),
                 weather: weather,
                 footer: footer
             )

@@ -42,7 +42,6 @@ struct OpenHikeIntentTests {
         await settleDelegateHop(until: "the link to be read") { !reader.received.isEmpty }
 
         let url = try #require(reader.received.last)
-        #expect(TrailWidgetDeepLink.hikeID(from: url) == id)
         #expect(TrailWidgetDeepLink.destination(from: url) == .hike(id))
     }
 
@@ -62,7 +61,8 @@ struct OpenHikeIntentTests {
         requests.open(hikeID: second)
         await settleDelegateHop(until: "all three links to be read") { reader.received.count == 3 }
 
-        #expect(reader.received.map(TrailWidgetDeepLink.hikeID(from:)) == [first, first, second])
+        let destinations = reader.received.map(TrailWidgetDeepLink.destination(from:))
+        #expect(destinations == [.hike(first), .hike(first), .hike(second)])
     }
 
     /// Nothing asked before the view tree started reading reaches it, so a
@@ -79,7 +79,7 @@ struct OpenHikeIntentTests {
         requests.open(hikeID: late)
         await settleDelegateHop(until: "the later link to be read") { !reader.received.isEmpty }
 
-        #expect(reader.received.map(TrailWidgetDeepLink.hikeID(from:)) == [late])
+        #expect(reader.received.map(TrailWidgetDeepLink.destination(from:)) == [.hike(late)])
     }
     /// Asking for a dependency nothing registered traps, so the override has
     /// to be read first, in both of the intents that open a hike.

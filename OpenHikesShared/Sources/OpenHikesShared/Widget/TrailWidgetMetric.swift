@@ -455,20 +455,6 @@ public extension TrailWidgetMetric {
 
 }
 
-extension SharedTrailSnapshot: TrailWidgetMetricSource {}
-extension SharedRecordingSnapshot: TrailWidgetMetricSource {}
-
-/// Something a widget can draw a band of stat chips for.
-///
-/// The package decides which figures a snapshot offers and formats their
-/// values. The widget target supplies localized labels and joins them into
-/// its single accessibility element.
-public protocol TrailWidgetMetricSource {
-    /// This snapshot's chips, most useful first, truncated to whatever the
-    /// widget family has width for.
-    func metrics(limit: Int, locale: Locale) -> [TrailWidgetMetric]
-}
-
 public extension SharedTrailSnapshot {
     /// The stat chips for this trail, most useful first: one for each slot
     /// below that this snapshot has a figure for, cut to the `limit` the

@@ -180,11 +180,12 @@ struct HikeDeletionTests {
     func deepLinkToDeletedHikeResolvesToNothing() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let url = try #require(TrailWidgetDeepLink.url(hikeID: hike.id))
+        let id = hike.id
+        let url = try #require(TrailWidgetDeepLink.url(hikeID: id))
         context.delete(hike)
         try context.save()
 
-        let id = try #require(TrailWidgetDeepLink.hikeID(from: url))
+        #expect(TrailWidgetDeepLink.destination(from: url) == .hike(id))
         let descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
         #expect(try context.fetch(descriptor).first == nil)
     }
