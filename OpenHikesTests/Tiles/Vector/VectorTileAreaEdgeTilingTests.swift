@@ -164,15 +164,8 @@ struct VectorTileAreaEdgeTilingTests {
                 name: "Narodni park",
                 points: [CGPoint(x: 0, y: 256), CGPoint(x: side, y: 256)]
             )
-            return VectorTileLineLabels.Layout(
-                [line],
-                target: VectorTileAddress(z: 13, x: column, y: 0),
-                unit: 2,
-                bounds: frame,
-                occupied: [],
-                language: "sl"
-            )
-            .count
+            let target = VectorTileAddress(z: 13, x: column, y: 0)
+            return VectorTileFixture.lineNames([line], on: target, in: frame, language: "sl").count
         }
 
         #expect(placed == [1, 0, 1, 0, 0, 1])
@@ -215,17 +208,15 @@ struct VectorTileAreaEdgeTilingTests {
                     CGPoint(x: point.x - corner.x, y: point.y - corner.y)
                 }
                 guard !stretch.isEmpty else { continue }
-                let layout = VectorTileLineLabels.Layout(
+                let layout = VectorTileFixture.lineNames(
                     [.init(category: .protectedArea, name: "Narodni park", points: stretch)],
-                    target: VectorTileAddress(z: 13, x: column, y: row),
-                    unit: 2,
-                    bounds: frame,
-                    occupied: [],
+                    on: VectorTileAddress(z: 13, x: column, y: row),
+                    in: frame,
                     language: "sl"
                 )
                 guard layout.count > 0 else { continue }
                 try #require(layout.count == 1)
-                let boxes = layout.taken
+                let boxes = layout.boxes
                 let count = CGFloat(boxes.count)
                 middles.append(CGPoint(
                     x: boxes.map(\.midX).reduce(0, +) / count + corner.x,
@@ -265,15 +256,8 @@ struct VectorTileAreaEdgeTilingTests {
                         CGPoint(x: ((point.x - corner) * 8).rounded() / 8, y: (point.y * 8).rounded() / 8)
                     }
                 )
-                return VectorTileLineLabels.Layout(
-                    [line],
-                    target: VectorTileAddress(z: 13, x: column, y: 0),
-                    unit: 2,
-                    bounds: frame,
-                    occupied: [],
-                    language: "sl"
-                )
-                .count
+                let target = VectorTileAddress(z: 13, x: column, y: 0)
+                return VectorTileFixture.lineNames([line], on: target, in: frame, language: "sl").count
             }
 
             #expect(placed.reduce(0, +) == 1, "edge \(index): \(placed)")
@@ -333,15 +317,7 @@ struct VectorTileAreaEdgeTilingTests {
     private func placed(_ feature: VectorTileFixture.Feature, at address: VectorTileAddress) throws -> Int {
         let tile = try protectedAreas([feature])
         let lines = VectorTileLineLabels.lines(in: tile.read(at: address), language: "sl")
-        return VectorTileLineLabels.Layout(
-            lines,
-            target: address,
-            unit: 2,
-            bounds: frame,
-            occupied: [],
-            language: "sl"
-        )
-        .count
+        return VectorTileFixture.lineNames(lines, on: address, in: frame, language: "sl").count
     }
 
     /// The part of the straight line from `start` to `end` inside `rect`.

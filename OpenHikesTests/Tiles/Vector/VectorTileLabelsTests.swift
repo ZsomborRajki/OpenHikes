@@ -233,11 +233,12 @@ struct VectorTileLabelsTests {
     }
 
     private func place(_ candidates: [VectorTileLabels.Candidate], size: CGSize) -> [VectorTileLabels.Placement] {
-        VectorTileLabels.place(
+        var room = VectorTilePoints.Room(bounds: bounds, taken: [])
+        return VectorTileLabels.place(
             candidates,
             sizes: Array(repeating: size, count: candidates.count),
-            bounds: bounds,
-            spacing: 4
+            spacing: 4,
+            room: &room
         )
     }
 
@@ -409,14 +410,11 @@ extension VectorTileLabelsTests {
         let name = [VectorTileLabels.Candidate(category: .locality, name: "Kessel", anchor: spot, rank: 0)]
         let size = [CGSize(width: 80, height: 20)]
 
-        let free = VectorTileLabels.place(name, sizes: size, bounds: bounds, spacing: 4)
-        let taken = VectorTileLabels.place(
-            name,
-            sizes: size,
-            bounds: bounds,
-            spacing: 4,
-            occupied: [CGRect(x: 250, y: 250, width: 12, height: 12)]
-        )
+        var empty = VectorTilePoints.Room(bounds: bounds, taken: [])
+        var crowded = VectorTilePoints.Room(bounds: bounds, taken: [CGRect(x: 250, y: 250, width: 12, height: 12)])
+
+        let free = VectorTileLabels.place(name, sizes: size, spacing: 4, room: &empty)
+        let taken = VectorTileLabels.place(name, sizes: size, spacing: 4, room: &crowded)
 
         #expect(free.count == 1)
         #expect(taken.isEmpty)
@@ -468,6 +466,8 @@ extension VectorTileLabelsTests {
     }
 
     private func layout(_ candidates: [VectorTileLabels.Candidate]) -> VectorTileLabels.Layout {
-        VectorTileLabels.Layout(candidates, z: 12, unit: 2, bounds: bounds, language: "en")
+        var room = VectorTilePoints.Room(bounds: bounds, taken: [])
+        var fonts = LabelFonts(language: "en")
+        return VectorTileLabels.Layout(candidates, z: 12, unit: 2, room: &room, fonts: &fonts)
     }
 }
