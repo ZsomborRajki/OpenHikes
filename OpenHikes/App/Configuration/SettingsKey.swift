@@ -19,6 +19,10 @@ import Foundation
 /// UserDefaults / `@AppStorage` key shared between the settings UI and the map.
 nonisolated enum SettingsKey {
     static let tileProviderID = "settings.tileProviderID"
+    /// The chosen map's id where it does not follow the phone's appearance, and
+    /// empty or absent otherwise. See ``MapChoice``, which reads and writes
+    /// both.
+    static let keptTileProviderID = "settings.keptTileProviderID"
     /// How the hike list is ordered — see ``HikeListSort``. A preference about
     /// this screen on this device rather than a fact about the library, so it
     /// sits here with the other settings rather than traveling with the

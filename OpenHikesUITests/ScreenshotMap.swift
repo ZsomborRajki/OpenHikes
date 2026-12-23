@@ -44,8 +44,8 @@ extension ScreenshotUITests.Frame {
     /// - The recording is on OpenHikes Terrain Dark and the followed trail on
     ///   OpenHikes Dark, the two frames whose sheet covers half the screen
     ///   in dark appearance, so each is one dark picture from edge to edge.
-    /// - Everything else keeps the OpenHikes map a new hiker starts on.
-    ///   Frames 08 to 10 are a sheet, a sheet and a photograph, and show no
+    /// - Everything else is on the OpenHikes map a hiker with a light phone
+    ///   starts on. Frames 08 to 10 are a sheet, a sheet and a photograph, and show no
     ///   map to speak of.
     var map: ScreenshotMap {
         switch self {

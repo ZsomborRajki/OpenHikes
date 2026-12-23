@@ -146,12 +146,40 @@ struct SyncedSettingsMergeTests {
         #expect(backOn.pull == [key: .boolean(false)], "an opt-out made elsewhere is adopted as before")
     }
 
+    /// A map picked in the phone's other appearance is named beside the map.
+    /// iCloud's map without that name follows the phone (``MapChoice``), and
+    /// has to go on doing so.
+    @Test("At adoption, iCloud's map comes without what this device kept beside its own")
+    func keptMapIsAdoptedWithItsMap() {
+        let map = SettingsKey.tileProviderID
+        let kept = SettingsKey.keptTileProviderID
+        let pinnedHere: [String: SyncedSettingValue] = [map: .text("osm"), kept: .text("osm")]
+
+        let follows = SyncedSettingsMerge.adopting(local: pinnedHere, remote: [map: .text("osm")])
+        #expect(follows.pull == [kept: .text("")])
+        #expect(follows.push.isEmpty)
+
+        let empty = SyncedSettingsMerge.adopting(local: pinnedHere, remote: [:])
+        #expect(empty.pull.isEmpty)
+        #expect(empty.push == pinnedHere, "with no map in iCloud, this device's choice is the only one")
+
+        let settled = SyncedSettingsMerge.adopting(
+            local: [map: .text("osm"), kept: .text("")],
+            remote: [map: .text("osm")]
+        )
+        #expect(settled.pull.isEmpty && settled.push.isEmpty)
+
+        let pinnedThere = SyncedSettingsMerge.adopting(local: [map: .text("osm")], remote: pinnedHere)
+        #expect(pinnedThere.pull == [kept: .text("osm")])
+    }
+
     @Test("The allowlist holds exactly the device-independent preferences")
     func allowlistContents() {
         let keys = Set(SyncedSetting.all.map(\.key))
 
         #expect(keys == [
             SettingsKey.tileProviderID,
+            SettingsKey.keptTileProviderID,
             SettingsSwitch.hikingRoutes.key,
             SettingsSwitch.savePhotosToLibrary.key,
             SettingsSwitch.commonsPhotos.key,

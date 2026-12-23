@@ -52,17 +52,24 @@ nonisolated struct SyncedSetting: Equatable, Sendable {
     /// resumes. The cost is a newer `true` made elsewhere, which the hiker
     /// turns on again here.
     let keepsOptOut: Bool
+    /// The key of the setting this one is a part of, for a text setting that
+    /// says nothing alone. Where the two stores are first compared and iCloud
+    /// has that setting without this one, this one is empty there, and not
+    /// missing: what this device has beside its own value is not iCloud's.
+    let partOf: String?
 
-    init(key: String, kind: Kind, keepsOptOut: Bool = false) {
+    init(key: String, kind: Kind, keepsOptOut: Bool = false, partOf: String? = nil) {
         self.key = key
         self.kind = kind
         self.keepsOptOut = keepsOptOut
+        self.partOf = partOf
     }
 
     /// The allowlist, spelled with the settings' own constants, because a
     /// second copy of a key is a second thing to get wrong.
     static let all: [Self] = [
         Self(key: SettingsKey.tileProviderID, kind: .text),
+        Self(key: SettingsKey.keptTileProviderID, kind: .text, partOf: SettingsKey.tileProviderID),
         Self(key: SettingsSwitch.hikingRoutes.key, kind: .boolean),
         Self(key: SettingsSwitch.savePhotosToLibrary.key, kind: .boolean),
         // Its `true` sends a hike's line to Wikimedia: see
@@ -94,6 +101,8 @@ nonisolated enum SyncedSettingsMerge {
                 push[setting.key] = .boolean(false)
             case (_, .some(let value)) where localValue != remoteValue:
                 pull[setting.key] = value
+            case (.some(let value), .none) where setting.partOf.map({ remote[$0] != nil }) == true:
+                if value != .text("") { pull[setting.key] = .text("") }
             case (.some(let value), .none):
                 push[setting.key] = value
             default:

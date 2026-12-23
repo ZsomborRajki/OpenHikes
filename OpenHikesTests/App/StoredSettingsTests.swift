@@ -84,13 +84,53 @@ struct StoredSettingsTests {
         #expect(StoredSettings(defaults: defaults).hikeListSort == HikeListSort.longest.rawValue)
     }
 
+    @Test("the map turns with the phone, and the choice stays as it was made")
+    func mapFollowsThePhone() throws {
+        let defaults = try defaults()
+        let settings = StoredSettings(defaults: defaults)
+        settings.chooseMap(.openHikesTerrain)
+
+        settings.phoneAppearanceDidChange(isDark: true)
+        #expect(settings.tileProviderID == TileProvider.openHikesTerrainDark.id)
+        #expect(
+            defaults.string(forKey: SettingsKey.tileProviderID) == TileProvider.openHikesTerrain.id,
+            "it travels through iCloud, to devices that may be light"
+        )
+
+        settings.phoneAppearanceDidChange(isDark: false)
+        #expect(settings.tileProviderID == TileProvider.openHikesTerrain.id)
+    }
+
+    @Test("a tapped card is the map drawn, suiting the phone or not", arguments: TileProvider.all, [false, true])
+    func anyCardCanBeChosen(provider: TileProvider, isPhoneDark: Bool) throws {
+        let settings = StoredSettings(defaults: try defaults())
+        settings.phoneAppearanceDidChange(isDark: isPhoneDark)
+
+        settings.chooseMap(provider)
+
+        #expect(settings.tileProviderID == provider.id)
+    }
+
+    @Test("the OpenHikes map is chosen as the phone is, and follows it")
+    func openHikesMapSuitsThePhone() throws {
+        let settings = StoredSettings(defaults: try defaults())
+        settings.phoneAppearanceDidChange(isDark: true)
+        settings.chooseMap(.appleMaps)
+
+        settings.chooseOpenHikesMap()
+        #expect(settings.tileProviderID == TileProvider.openHikesDark.id)
+
+        settings.phoneAppearanceDidChange(isDark: false)
+        #expect(settings.tileProviderID == TileProvider.openStreetMap.id)
+    }
+
     @Test("a map chosen here is the one Map Modes and the next launch read")
     func mapIsWrittenThrough() throws {
         let defaults = try defaults()
         defaults.set(TileProvider.openHikesTerrain.id, forKey: SettingsKey.tileProviderID)
         let settings = StoredSettings(defaults: defaults)
 
-        settings.setTileProviderID(TileProvider.openStreetMap.id)
+        settings.chooseMap(.openStreetMap)
 
         #expect(settings.tileProviderID == TileProvider.openStreetMap.id)
         #expect(defaults.string(forKey: SettingsKey.tileProviderID) == TileProvider.openStreetMap.id)

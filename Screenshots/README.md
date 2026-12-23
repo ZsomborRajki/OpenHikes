@@ -72,7 +72,8 @@ the four in one row with their names, which is as many cards as the 6.9"
 phone's row shows. `OpenHikesUITests/ScreenshotMap.swift` is the table, and
 changing which frame shows which map is a change to it and to nothing else:
 a frame chooses its map on *Map Modes* as a hiker does, and waits for its
-tiles by that map's colours.
+tiles by that map's colours. Only the frame on OpenHikes Dark chooses none,
+because a dark phone starts on it.
 
 **A walk, then getting ready for one, then what is kept of it.** Frames 01
 to 04 are the walk: its map, recording it, finding one, following it. Frames

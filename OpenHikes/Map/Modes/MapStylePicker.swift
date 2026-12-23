@@ -11,10 +11,10 @@ import SwiftUI
 import UIKit
 
 struct MapStylePicker: View {
-    @Binding var tileProviderID: String
     /// The provider the map is really drawing with, which the ring and the summary
     /// follow and not the stored id.
     let selected: TileProvider
+    let onChoose: (TileProvider) -> Void
     /// Read once, in a task, for where to draw the cards, and never from a body.
     let locationManager: LocationManager
 
@@ -73,7 +73,7 @@ struct MapStylePicker: View {
 
     private func card(for provider: TileProvider) -> some View {
         MapStyleCard(provider: provider, frame: frame, isSelected: provider.id == selected.id) {
-            tileProviderID = provider.id
+            onChoose(provider)
         }
     }
 }

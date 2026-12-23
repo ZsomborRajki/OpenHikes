@@ -98,6 +98,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
             "--ui-test-weather",
             Self.routeHueArgument,
         ]))
+        showMap(of: .photos, in: app)
         openHikeDetail(in: app, titled: Self.routeTitle)
         try importDiscoveredPhotos(in: app)
         // Beside the map the import leaves the panel scrolled to its
@@ -141,6 +142,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
         setSimulatedLocation(Self.schoenau)
         defer { XCUIDevice.shared.location = nil }
         launch(app)
+        showMap(of: .nearby, in: app)
         selectCommunityTab(in: app)
         let anyRow = app.descendants(matching: .any)
             .matching(identifier: "community-hike-row")
@@ -178,6 +180,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
             Self.routeHueArgument,
             Self.hikingRoutesArgument,
         ]))
+        showMap(of: .mapModes, in: app)
         openHikeDetail(in: app, titled: Self.routeTitle)
         showRouteUnderMapModes(in: app)
         capture(as: .mapModes, of: app)
@@ -197,6 +200,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
             "--ui-test-weather",
             Self.routeHueArgument,
         ]))
+        showMap(of: .weather, in: app)
         openHikeDetail(in: app, titled: Self.routeTitle)
         let badge = element("weather-badge", in: app)
         XCTAssertTrue(
@@ -256,10 +260,11 @@ extension ScreenshotUITests {
     }
 
     /// Chooses `frame`'s map on *Map Modes*, as a hiker does. Nothing for a
-    /// frame on the OpenHikes map, which every launch starts on.
+    /// frame on OpenHikes Dark, which every launch starts on: the set is shot
+    /// in dark appearance, and the map suits the phone until one is chosen.
     @MainActor
     func showMap(of frame: Frame, in app: XCUIApplication) {
-        guard frame.map != .openHikes else { return }
+        guard frame.map != .dark else { return }
         selectMap(frame.map.rawValue, in: app)
     }
 

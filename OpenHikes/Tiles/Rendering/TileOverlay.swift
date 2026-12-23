@@ -22,6 +22,10 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
     /// providers never collide.
     let providerID: String
 
+    /// The provider that draws this map in its other colors, if one does: see
+    /// ``drawsStandIns``.
+    let otherAppearanceID: String?
+
     /// Where a drawn tile is offered for auto-save. A test hands over its own,
     /// or its tiles are claimed for the hike the app has active.
     let autoSaveStore: AutoSaveTileStore
@@ -33,6 +37,7 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
         autoSaveStore: AutoSaveTileStore = .shared
     ) {
         self.providerID = providerID
+        otherAppearanceID = TileProvider.otherAppearance(ofProviderID: providerID)?.id
         self.cache = cache
         self.autoSaveStore = autoSaveStore
         super.init(urlTemplate: urlTemplate)
@@ -100,13 +105,18 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
     /// in memory, so the memory tier holds them all. A path past ``maximumZ``
     /// counts as its ancestor there, which is the tile in memory.
     func noteDrawn(_ paths: [MKTileOverlayPath]) {
-        let maximumZ = maximumZ
-        cache.noteDrawn(paths.map { cacheKey(for: $0.z > maximumZ ? $0.ancestor(atZoom: maximumZ) : $0) })
+        cache.noteDrawn(paths.map { cacheKey(for: source(of: $0)) })
+    }
+
+    /// The tile `path` is drawn from: itself, or past ``maximumZ`` its ancestor
+    /// there.
+    func source(of path: MKTileOverlayPath) -> MKTileOverlayPath {
+        path.z > maximumZ ? path.ancestor(atZoom: maximumZ) : path
     }
 
     /// Provider-namespaced cache key, without `contentScaleFactor`: see
     /// ``TileCacheKey``.
-    private func cacheKey(for path: MKTileOverlayPath) -> String {
+    func cacheKey(for path: MKTileOverlayPath) -> String {
         TileCacheKey.namespaced(
             providerID: providerID,
             z: path.z,

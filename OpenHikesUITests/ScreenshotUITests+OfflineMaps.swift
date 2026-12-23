@@ -76,6 +76,7 @@ extension ScreenshotUITests {
         setSimulatedLocation(Self.schoenau)
         defer { XCUIDevice.shared.location = nil }
         launch(app)
+        showMap(of: .offlineMaps, in: app)
         XCTAssertTrue(
             screenshotUserLocation(in: app).waitForExistence(timeout: UITestTimeout.trace),
             "the map should show where the hiker is before Offline Maps opens over it"

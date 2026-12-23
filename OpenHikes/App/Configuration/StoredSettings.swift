@@ -26,17 +26,16 @@ import OpenHikesData
 /// ones that moved, so a screen reading one re-runs when that setting changes and not
 /// when something else is written beside it.
 ///
-/// Who writes these is unchanged. *Map Modes* and the settings screen keep
-/// their `@AppStorage` bindings — a screen that is only up while it is being
-/// used can afford them — and their writes reach this through the
-/// notification, as iCloud's copy does through ``SyncedSettingsMirror``. Two
-/// are written here: the list's order, by the list's own menu, and the map,
-/// by the row on *Offline Maps* that goes back to the one its downloads are
-/// for.
+/// The settings screen keeps its `@AppStorage` bindings — a screen that is only
+/// up while it is being used can afford them — as *Map Modes* does for the
+/// hiking routes, and their writes reach this through the notification, as
+/// iCloud's copy does through ``SyncedSettingsMirror``. Two are written here:
+/// the list's order, by the list's own menu, and the map, which *Map Modes* and
+/// the row on *Offline Maps* choose.
 @Observable
 final class StoredSettings {
-    /// The chosen map — see ``TileProvider/provider(id:)`` for the one
-    /// actually drawn.
+    /// The map drawn: the chosen one, light or dark as the phone is. See
+    /// ``MapChoice``.
     private(set) var tileProviderID = TileProvider.default.id
     /// Whether OpenStreetMap's hiking routes are drawn over it.
     private(set) var showsHikingRoutes = SettingsSwitch.hikingRoutes.initial
@@ -54,6 +53,9 @@ final class StoredSettings {
     /// Read by the hike's photo section, and by nothing above it.
     private(set) var addsCommonsPhotos = SettingsSwitch.commonsPhotos.initial
 
+    /// Whether the phone is in its dark appearance, as
+    /// ``PhoneAppearanceReader`` last reported it.
+    @ObservationIgnored private var isPhoneDark = false
     @ObservationIgnored private let defaults: UserDefaults
     /// Holds the suite's change notification, and takes it down with this —
     /// the app-hosted test bundles build a model, and so one of these, per
@@ -72,11 +74,22 @@ final class StoredSettings {
         }
     }
 
-    /// Chooses another map, as a card on *Map Modes* does.
-    func setTileProviderID(_ id: String) {
-        guard id != tileProviderID else { return }
-        tileProviderID = id
-        defaults.set(id, forKey: SettingsKey.tileProviderID)
+    /// Chooses `provider`, as its card on *Map Modes* does.
+    func chooseMap(_ provider: TileProvider) {
+        MapChoice(picking: provider, onDarkPhone: isPhoneDark).store(in: defaults)
+        readMap()
+    }
+
+    /// Chooses the OpenHikes map, light or dark as the phone is.
+    func chooseOpenHikesMap() {
+        chooseMap(TileProvider.openStreetMap.drawn(onDarkPhone: isPhoneDark))
+    }
+
+    /// The phone turned dark or light, or the first window has said which it
+    /// is.
+    func phoneAppearanceDidChange(isDark: Bool) {
+        isPhoneDark = isDark
+        readMap()
     }
 
     /// Puts the hikes list in another order, and remembers it.
@@ -90,11 +103,15 @@ final class StoredSettings {
     /// because the notification names no key. The values that did not move wake
     /// no reader: `@Observable` drops an equal write to an `Equatable` property.
     private func refresh() {
-        tileProviderID = defaults.string(forKey: SettingsKey.tileProviderID) ?? TileProvider.default.id
+        readMap()
         showsHikingRoutes = defaults.isOn(.hikingRoutes)
         hikeListSort = defaults.string(forKey: SettingsKey.hikeListSort) ?? HikeListSort.newest.rawValue
         savesPhotosToLibrary = defaults.isOn(.savePhotosToLibrary)
         autoSavesTiles = defaults.isOn(.autoSaveTiles)
         addsCommonsPhotos = defaults.isOn(.commonsPhotos)
+    }
+
+    private func readMap() {
+        tileProviderID = MapChoice(in: defaults).provider(onDarkPhone: isPhoneDark).id
     }
 }

@@ -42,6 +42,7 @@ struct SettingsSwitchTests {
 
     @Test("the keys that are not switches keep their strings", arguments: [
         (SettingsKey.tileProviderID, "settings.tileProviderID"),
+        (SettingsKey.keptTileProviderID, "settings.keptTileProviderID"),
         (SettingsKey.hikeListSort, "settings.hikeListSort"),
         (SettingsKey.lastSelectedHikeID, "selection.lastHikeID"),
         (SettingsKey.lastMatchedDistance, "trailTracking.lastMatchedDistance"),

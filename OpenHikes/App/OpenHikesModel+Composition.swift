@@ -563,7 +563,9 @@ private extension OpenHikesModel {
         AutoSaveController(
             lines: lines,
             isSwitchedOn: { defaults.isOn(.autoSaveTiles) },
-            mapRendersTiles: { !TileProvider.selected(in: defaults).usesSystemBaseMap }
+            // The phone's appearance is beside the point: a map drawn from
+            // tiles is so in both.
+            mapRendersTiles: { !TileProvider.provider(id: MapChoice(in: defaults).providerID).usesSystemBaseMap }
         )
     }
 }
