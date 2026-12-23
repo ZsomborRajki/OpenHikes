@@ -191,14 +191,14 @@ struct TrailDraftControllerTests {
     @Test("a draft left behind comes back when the maker is opened again")
     func draftIsRestored() throws {
         let store = TrailDraftStore(context: try Fixture.modelContext())
-        store.save(
+        store.save(.drawing(
             waypoints: [
                 TrailWaypoint(coordinate: Self.coordinate(Line.south)),
                 TrailWaypoint(coordinate: Self.coordinate(Line.north)),
             ],
             places: [],
             snapsToPaths: true
-        )
+        ))
         // A fresh launch: a controller with nothing in memory.
         let maker = TrailDraftController(store: store)
 

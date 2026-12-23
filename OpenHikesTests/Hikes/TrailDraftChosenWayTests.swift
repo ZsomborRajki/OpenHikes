@@ -75,12 +75,12 @@ struct TrailDraftChosenWayTests {
     /// a drawing as a restore hands it over, before anything is asked.
     private static func restored(choosing chosen: TrailLegPath) -> TrailDraft {
         let draft = TrailDraft()
-        draft.replace(
-            with: [Line.south, Line.north].map { TrailWaypoint(coordinate: coordinate($0)) },
+        draft.replace(with: .drawing(
+            waypoints: [Line.south, Line.north].map { TrailWaypoint(coordinate: coordinate($0)) },
             places: [],
             snapsToPaths: true,
             chosenLegs: [TrailLegChoice(chosen, between: ends)]
-        )
+        ))
         return draft
     }
 
@@ -159,11 +159,11 @@ struct TrailDraftChosenWayTests {
     )
     func aRememberedWayKeepsItsAccessWarning(hasUncheckedAccess: Bool) throws {
         let draft = TrailDraft()
-        draft.replace(
-            with: [Line.south, Line.north].map { TrailWaypoint(coordinate: Self.coordinate($0)) },
+        draft.replace(with: .drawing(
+            waypoints: [Line.south, Line.north].map { TrailWaypoint(coordinate: Self.coordinate($0)) },
             places: [],
             snapsToPaths: true
-        )
+        ))
         let chosenSnap: TrailLegSnap = hasUncheckedAccess ? .unmapped(.endpointOffNetwork) : .snapped
         draft.beginRouting([Self.ends])
         draft.apply(
@@ -181,12 +181,12 @@ struct TrailDraftChosenWayTests {
         // Through JSON, as the stored draft keeps its choices.
         let saved = try JSONEncoder().encode(draft.chosenLegs)
         let reopened = TrailDraft()
-        reopened.replace(
-            with: draft.waypoints,
+        reopened.replace(with: .drawing(
+            waypoints: draft.waypoints,
             places: [],
             snapsToPaths: true,
             chosenLegs: try JSONDecoder().decode([TrailLegChoice].self, from: saved)
-        )
+        ))
         reopened.beginRouting([Self.ends])
         reopened.apply(
             TrailLegRoute(
@@ -214,12 +214,12 @@ struct TrailDraftChosenWayTests {
         let routerSnap: TrailLegSnap = routerHasUncheckedAccess ? .unmapped(.endpointOffNetwork) : .snapped
         let choiceSnap: TrailLegSnap = routerHasUncheckedAccess ? .snapped : .unmapped(.endpointOffNetwork)
         let draft = TrailDraft()
-        draft.replace(
-            with: [Line.south, Line.north].map { TrailWaypoint(coordinate: Self.coordinate($0)) },
+        draft.replace(with: .drawing(
+            waypoints: [Line.south, Line.north].map { TrailWaypoint(coordinate: Self.coordinate($0)) },
             places: [],
             snapsToPaths: true,
             chosenLegs: [choice]
-        )
+        ))
         draft.beginRouting([Self.ends])
         draft.apply(
             TrailLegRoute(

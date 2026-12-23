@@ -53,23 +53,7 @@ public final class TrailDraftRecord {
     /// (``TrailLegChoice``).
     public var chosenLegs: [TrailLegChoice] = []
 
-    public init(
-        waypoints: [RouteCoordinate],
-        waypointNames: [String],
-        places: [TrailPlace],
-        snapsToPaths: Bool,
-        travelMode: TrailTravelMode = .hiking,
-        startIsOpen: Bool = false,
-        chosenLegs: [TrailLegChoice] = [],
-        returnsToStart: Bool = false
-    ) {
-        self.returnsToStart = returnsToStart
-        self.chosenLegs = chosenLegs
-        self.waypoints = waypoints
-        self.waypointNames = waypointNames
-        self.places = places
-        self.snapsToPaths = snapsToPaths
-        self.travelMode = travelMode
-        self.startIsOpen = startIsOpen
+    public init() {
+        // Every column begins at its default, and `TrailDraftStore` fills it.
     }
 }

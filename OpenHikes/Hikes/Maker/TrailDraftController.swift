@@ -559,16 +559,7 @@ final class TrailDraftController {
             store?.clear()
             return
         }
-        guard let store else { return }
-        store.save(
-            waypoints: draft.waypoints,
-            places: draft.places,
-            snapsToPaths: draft.snapsToPaths,
-            travelMode: draft.travelMode,
-            startIsOpen: draft.startIsOpen,
-            chosenLegs: draft.chosenLegs,
-            returnsToStart: draft.returnsToStart
-        )
+        store?.save(draft.stored)
     }
 
     private func refreshAvailability() {
@@ -779,15 +770,7 @@ extension TrailDraftController {
         // Only into an empty draft: coming back within a launch finds the line
         // in memory, and the copy on disk must not replace it.
         guard draft.isEmpty, let stored = store?.load(), !stored.isEmpty else { return }
-        draft.replace(
-            with: stored.waypoints,
-            places: stored.places,
-            snapsToPaths: stored.snapsToPaths,
-            travelMode: stored.travelMode,
-            startIsOpen: stored.startIsOpen,
-            chosenLegs: stored.chosenLegs,
-            returnsToStart: stored.returnsToStart
-        )
+        draft.replace(with: stored)
     }
 }
 

@@ -350,14 +350,14 @@ struct TrailDraftRoutingTests {
     func restoredDraftsAreRouted() async throws {
         let router = StubTrailLegRouter(answering: .snapped)
         let store = TrailDraftStore(context: try Fixture.modelContext())
-        store.save(
+        store.save(.drawing(
             waypoints: [
                 TrailWaypoint(coordinate: Self.coordinate(Line.south)),
                 TrailWaypoint(coordinate: Self.coordinate(Line.north)),
             ],
             places: [],
             snapsToPaths: true
-        )
+        ))
         let maker = TrailDraftController(store: store, router: router)
 
         maker.setEditing(true)
@@ -373,14 +373,14 @@ struct TrailDraftRoutingTests {
     func restoredDraftsKeepTheirSetting() async throws {
         let router = StubTrailLegRouter(answering: .snapped)
         let store = TrailDraftStore(context: try Fixture.modelContext())
-        store.save(
+        store.save(.drawing(
             waypoints: [
                 TrailWaypoint(coordinate: Self.coordinate(Line.south)),
                 TrailWaypoint(coordinate: Self.coordinate(Line.north)),
             ],
             places: [],
             snapsToPaths: false
-        )
+        ))
         let maker = TrailDraftController(store: store, router: router)
 
         maker.setEditing(true)
