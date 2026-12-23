@@ -88,13 +88,6 @@
             ReferencedContainer = "container:OpenHikes.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
-      <EnvironmentVariables>
-         <EnvironmentVariable
-            key = "RENDER_SIGNPOST_LOG"
-            value = "0"
-            isEnabled = "YES">
-         </EnvironmentVariable>
-      </EnvironmentVariables>
       <StoreKitConfigurationFileReference
          identifier = "../../OpenHikes.storekit">
       </StoreKitConfigurationFileReference>

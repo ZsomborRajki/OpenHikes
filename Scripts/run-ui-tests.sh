@@ -521,10 +521,8 @@ if [[ "$run_all" == true ]]; then
     # second build and launch to buy nothing.
     if [[ -n "$parallel_workers" ]]; then
         for entry in "${serial_tests[@]}"; do
-            if [[ -z "$suite" || "${entry%%/*}" == "$suite" ]]; then
-                skip_testing+=(-skip-testing:"$bundle/$entry")
-                pinned_testing+=(-only-testing:"$bundle/$entry")
-            fi
+            skip_testing+=(-skip-testing:"$bundle/$entry")
+            pinned_testing+=(-only-testing:"$bundle/$entry")
         done
     fi
 else

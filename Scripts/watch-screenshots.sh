@@ -164,7 +164,6 @@ Options:
   --output <dir>     Output root (default: Screenshots/Output). Raw PNGs
                      go in a device/locale/date folder.
   --clean            Remove previously marked capture sets after warm-up.
-  --append           Keep other capture sets (the default; cancels --clean).
   --device <name>    Simulator name to create and reuse
   --device-type <t>  Simulator device type
                      (default: Apple Watch Ultra 4 (49mm))
@@ -192,7 +191,6 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --output) output_root="${2:?--output needs a directory}"; shift 2 ;;
-        --append) clean_output=false; shift ;;
         --clean) clean_output=true; shift ;;
         --device) device_name="${2:?--device needs a name}"; shift 2 ;;
         --device-type) device_type="${2:?--device-type needs a type}"; shift 2 ;;
