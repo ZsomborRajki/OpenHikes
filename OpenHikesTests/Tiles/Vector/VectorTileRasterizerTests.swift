@@ -266,13 +266,14 @@ struct VectorTileRasterizerTests {
     @Test("the PNG handed to the cache is the size it was drawn at")
     func pngKeepsItsSize() throws {
         let decoded = try VectorTileFixture.decoded([land])
-        let png = try #require(VectorTileRasterizer.png(
+        let drawn = try #require(VectorTileRasterizer.image(
             of: decoded,
             from: tile,
             drawing: tile,
             language: "en",
             height: VectorTileFixture.height
         ))
+        let png = try #require(VectorTileRasterizer.png(drawn))
         let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
 

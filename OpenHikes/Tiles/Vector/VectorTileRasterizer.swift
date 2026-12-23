@@ -66,36 +66,9 @@ nonisolated enum VectorTileRasterizer {
         ])
     }
 
-    /// `tile`, the archive tile at `source`, drawn as the tile at `target`,
-    /// which is `source` or a tile inside it, and encoded as a PNG, or `nil` if
-    /// a picture could not be made.
-    /// - Parameters:
-    ///   - language: the language whose names the map prefers.
-    ///   - height: a height in meters as the reader reads one.
-    ///   - relief: for a map that shades its relief.
-    static func png(
-        of tile: MapboxVectorTile,
-        from source: VectorTileAddress,
-        drawing target: VectorTileAddress,
-        language: String,
-        height: @escaping (Double) -> String,
-        points: VectorTilePointSet = .standard,
-        palette: VectorTilePalette = .carto,
-        relief: VectorTileRelief? = nil
-    ) -> Data? {
-        let image = image(
-            of: tile,
-            from: source,
-            drawing: target,
-            language: language,
-            height: height,
-            points: points,
-            palette: palette,
-            relief: relief
-        )
-        guard let image else { return nil }
-        let data = CFDataCreateMutable(nil, 0)
-        guard let data,
+    /// `image` encoded as a PNG, or `nil` if it could not be.
+    static func png(_ image: CGImage) -> Data? {
+        guard let data = CFDataCreateMutable(nil, 0),
               let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
         else { return nil }
         CGImageDestinationAddImage(destination, image, nil)
@@ -103,6 +76,13 @@ nonisolated enum VectorTileRasterizer {
         return data as Data
     }
 
+    /// `tile`, the archive tile at `source`, drawn as the tile at `target`,
+    /// which is `source` or a tile inside it, or `nil` if a picture could not
+    /// be made.
+    /// - Parameters:
+    ///   - language: the language whose names the map prefers.
+    ///   - height: a height in meters as the reader reads one.
+    ///   - relief: for a map that shades its relief.
     static func image(
         of tile: MapboxVectorTile,
         from source: VectorTileAddress,
@@ -292,21 +272,15 @@ nonisolated struct VectorTilePainter {
         as role: VectorTilePalette.Role = .line
     ) {
         let width = line.width.value(at: z)
-        guard width > 0 else { return }
-        context.saveGState()
-        context.setAlpha(line.alpha)
-        context.addPath(path)
-        context.setStrokeColor(palette.color(line.color, as: role))
-        context.setLineWidth(width * unit)
-        context.setLineJoin(.round)
-        if line.dash.isEmpty {
-            context.setLineCap(cap)
-        } else {
-            context.setLineCap(dashCap)
-            context.setLineDash(phase: 0, lengths: line.dash.map { $0 * width * unit })
-        }
-        context.strokePath()
-        context.restoreGState()
+        strokePixels(
+            path,
+            line.color,
+            width: width,
+            dash: line.dash.map { $0 * width },
+            cap: line.dash.isEmpty ? cap : dashCap,
+            alpha: line.alpha,
+            as: role
+        )
     }
 
     /// A line, and then what it carries down its middle, which is a line to the

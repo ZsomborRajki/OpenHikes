@@ -314,24 +314,7 @@ nonisolated private struct PatternBitmap {
         guard drawn else { return nil }
     }
 
-    var image: CGImage? {
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let provider = CGDataProvider(data: Data(bytes) as CFData)
-        else { return nil }
-        return CGImage(
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bitsPerPixel: 8 * Self.bytesPerPixel,
-            bytesPerRow: width * Self.bytesPerPixel,
-            space: space,
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: provider,
-            decode: nil,
-            shouldInterpolate: true,
-            intent: .defaultIntent
-        )
-    }
+    var image: CGImage? { .rgba(bytes, width: width, height: height) }
 
     /// The largest difference between two colors' channels.
     static func distance(_ lhs: UInt32, _ rhs: UInt32) -> Int {

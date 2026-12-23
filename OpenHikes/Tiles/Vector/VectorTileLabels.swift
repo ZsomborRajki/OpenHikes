@@ -168,7 +168,7 @@ nonisolated enum VectorTileLabels {
 
     /// The names placed on one tile, set in their fonts and ready to draw.
     struct Layout {
-        private let blocks: [Block]
+        private let blocks: [InkedLines]
         let placements: [Placement]
 
         /// `candidates` set at `z` and placed where they find room, with
@@ -184,7 +184,13 @@ nonisolated enum VectorTileLabels {
                 let look = VectorTileLabelStyle.look(of: candidate.category)
                 let size = (candidate.size ?? look.size.value(at: z)) * unit
                 let font = fonts.font(size: size, face: look.face)
-                return Block(candidate.name, font: font, color: look.color, unit: unit, palette: fonts.palette)
+                return VectorTileLabels.block(
+                    candidate.name,
+                    font: font,
+                    color: look.color,
+                    unit: unit,
+                    palette: fonts.palette
+                )
             }
             placements = VectorTileLabels.place(
                 candidates,
@@ -207,26 +213,22 @@ nonisolated enum VectorTileLabels {
 
     /// A place's name, broken between words at
     /// ``VectorTileLabelStyle/placeWrapEms`` of its size, as Mapnik breaks one.
-    private struct Block {
-        let lines: InkedLines
-
-        var size: CGSize { lines.size }
-
-        init(_ name: String, font: CTFont, color: CGColor, unit: CGFloat, palette: VectorTilePalette) {
-            let em = CTFontGetSize(font)
-            let broken = VectorTilePoints.wrapped(name, width: em * VectorTileLabelStyle.placeWrapEms) { line in
-                InkedText.width(of: line, font: font)
-            }
-            // Each line after the first is pulled up into the one above.
-            lines = InkedLines(
-                broken.map { InkedText($0, font: font, color: color, unit: unit, palette: palette) },
-                spacing: -em * VectorTileLabelStyle.placeLineSqueeze
-            )
+    private static func block(
+        _ name: String,
+        font: CTFont,
+        color: CGColor,
+        unit: CGFloat,
+        palette: VectorTilePalette
+    ) -> InkedLines {
+        let em = CTFontGetSize(font)
+        let broken = VectorTilePoints.wrapped(name, width: em * VectorTileLabelStyle.placeWrapEms) { line in
+            InkedText.width(of: line, font: font)
         }
-
-        func draw(in frame: CGRect, context: CGContext) {
-            lines.draw(in: frame, context: context)
-        }
+        // Each line after the first is pulled up into the one above.
+        return InkedLines(
+            broken.map { InkedText($0, font: font, color: color, unit: unit, palette: palette) },
+            spacing: -em * VectorTileLabelStyle.placeLineSqueeze
+        )
     }
 }
 

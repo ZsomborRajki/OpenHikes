@@ -60,9 +60,7 @@ nonisolated struct TileStandInSearches: Sendable {
         guard !absent.contains(key) else { return false }
         let isNew = underWay[key] == nil
         var showing = underWay[key] ?? []
-        for rect in rects where !showing.contains(where: { MKMapRectEqualToRect($0, rect) }) {
-            showing.append(rect)
-        }
+        for rect in rects { showing.appendUnlessListed(rect) }
         underWay[key] = showing
         return isNew
     }

@@ -217,16 +217,13 @@ nonisolated extension VectorTileLineLabels {
     }
 
     /// Whether the side from `from` to `to` lies along one of `cut`'s sides.
-    /// Never for one that is not finite: `isApproximatelyEqual` calls two equal
-    /// infinities equal.
     private static func runs(from: CGPoint, to: CGPoint, along cut: CGRect, within tolerance: CGFloat) -> Bool {
         let lines: [(CGFloat, CGFloat, CGFloat)] = [
             (from.x, to.x, cut.minX), (from.x, to.x, cut.maxX),
             (from.y, to.y, cut.minY), (from.y, to.y, cut.maxY),
         ]
         return lines.contains { from, to, line in
-            guard from.isFinite, to.isFinite, line.isFinite else { return false }
-            return from.isApproximatelyEqual(to: line, absoluteTolerance: tolerance)
+            from.isApproximatelyEqual(to: line, absoluteTolerance: tolerance)
                 && to.isApproximatelyEqual(to: line, absoluteTolerance: tolerance)
         }
     }

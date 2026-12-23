@@ -19,7 +19,6 @@ import Algorithms
 import CoreGraphics
 import CoreText
 import Foundation
-import RealModule
 
 nonisolated enum VectorTileLineLabels {
     /// One or more of the archive's ways, joined end to end, in the picture's
@@ -105,27 +104,11 @@ nonisolated enum VectorTileLineLabels {
 
     // MARK: Setting letters
 
-    /// The letters of a name `advances` wide, centred at `middle` along
-    /// `points`, reading left to right: along the line, or along it reversed
-    /// where it was drawn leftward. Empty where the name runs off the line or
-    /// turns more than `maximumBend` from one letter to the next.
-    static func letters(
-        along points: [CGPoint],
-        advances: [CGFloat],
-        centeredAt middle: CGFloat,
-        maximumBend: CGFloat
-    ) -> [Letter] {
-        letters(
-            along: MeasuredPath(points),
-            reversed: MeasuredPath(points.reversed()),
-            advances: advances,
-            centeredAt: middle,
-            maximumBend: maximumBend
-        )
-    }
-
-    /// ``letters(along:advances:centeredAt:maximumBend:)`` on a line measured
-    /// once, both ways, for the many spots tried along it.
+    /// The letters of a name `advances` wide, centred at `middle` along `path`,
+    /// reading left to right: along the line, or along `reversed`, the line
+    /// read the other way, where it was drawn leftward. Empty where the name
+    /// runs off the line or turns more than `maximumBend` from one letter to
+    /// the next.
     static func letters(
         along path: MeasuredPath,
         reversed: MeasuredPath,
@@ -254,14 +237,10 @@ nonisolated enum VectorTileLineLabels {
         return position.x
     }
 
-    /// Whether two ends are one node, to ``joinTolerance`` on each axis. Never
-    /// for one that is not finite: `isApproximatelyEqual` calls two equal
-    /// infinities equal.
+    /// Whether two ends are one node, to ``joinTolerance`` on each axis.
     private static func close(_ lhs: CGPoint?, _ rhs: CGPoint?) -> Bool {
-        guard let lhs, let rhs,
-              lhs.x.isFinite, lhs.y.isFinite, rhs.x.isFinite, rhs.y.isFinite else { return false }
-        return lhs.x.isApproximatelyEqual(to: rhs.x, absoluteTolerance: joinTolerance)
-            && lhs.y.isApproximatelyEqual(to: rhs.y, absoluteTolerance: joinTolerance)
+        guard let lhs, let rhs else { return false }
+        return lhs.isNear(rhs, within: joinTolerance)
     }
 
     private static func touches(_ part: [CGPoint], _ line: [CGPoint]) -> Bool {

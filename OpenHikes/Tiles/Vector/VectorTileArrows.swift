@@ -244,10 +244,7 @@ nonisolated enum VectorTileArrows {
             distances = (0..<count).map { interval / 2 + CGFloat($0) * interval }
             reach = interval / 2
         }
-        var slides: [CGFloat] = [0]
-        for slide in stride(from: step, through: reach, by: step) {
-            slides += [slide, -slide]
-        }
+        let slides = VectorTileLineLabels.slides(by: step, upTo: reach)
         let fits = (width / 2)...(length - width / 2)
         return distances.compactMap { distance in
             let spots = slides.map { distance + $0 }.filter(fits.contains)

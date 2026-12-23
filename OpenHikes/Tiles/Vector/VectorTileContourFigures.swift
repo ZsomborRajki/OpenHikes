@@ -158,9 +158,10 @@ nonisolated enum VectorTileContourFigures {
 nonisolated extension VectorTileContourFigures {
     /// The figure placed on one tile, or none.
     struct Layout {
-        private var figures: [VectorTileLineLabels.SetName] = []
-        private(set) var placed: [Line] = []
-        /// Where each of their letters stands, in the picture's pixels.
+        private var figure: VectorTileLineLabels.SetName?
+        /// The line the figure stands on.
+        private(set) var placed: Line?
+        /// Where each of its letters stands, in the picture's pixels.
         private(set) var frames: [CGRect] = []
 
         /// The tile's figure, on the line that passes nearest its mark and has
@@ -180,13 +181,8 @@ nonisolated extension VectorTileContourFigures {
         ) {
             guard !lines.isEmpty, let mark = mark(of: target, in: room.bounds) else { return }
             let spacing = VectorTileLabelStyle.spacing * unit
-            var ground: VectorTileGroundCover?
-            var isGroundRead = false
+            lazy var ground = cover()
             func isOpenGround(_ boxes: [CGRect]) -> Bool {
-                if !isGroundRead {
-                    ground = cover()
-                    isGroundRead = true
-                }
                 guard let ground else { return false }
                 return !boxes.contains { ground.covers($0.insetBy(dx: -spacing, dy: -spacing)) }
             }
@@ -225,19 +221,20 @@ nonisolated extension VectorTileContourFigures {
                           isOpenGround(boxes)
                     else { continue }
                     for box in boxes { room.take(box) }
-                    figures.append(VectorTileLineLabels.SetName(text: text, letters: letters))
-                    placed.append(line)
-                    frames += boxes
+                    figure = VectorTileLineLabels.SetName(text: text, letters: letters)
+                    placed = line
+                    frames = boxes
                     return
                 }
             }
         }
 
         func draw(into context: CGContext) {
+            guard let figure else { return }
             context.saveGState()
             context.setLineJoin(.round)
-            for figure in figures { figure.draw(into: context, halo: true) }
-            for figure in figures { figure.draw(into: context, halo: false) }
+            figure.draw(into: context, halo: true)
+            figure.draw(into: context, halo: false)
             context.restoreGState()
         }
 

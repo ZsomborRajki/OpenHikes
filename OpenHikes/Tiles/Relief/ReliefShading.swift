@@ -55,7 +55,7 @@ nonisolated enum ReliefShading {
 
         func exaggeration(atZoom zoom: Int) -> Double {
             let index = min(max(zoom - ReliefHeights.minimumZoom, 0), exaggeration.count - 1)
-            return exaggeration.isEmpty ? 1 : exaggeration[index]
+            return exaggeration[index]
         }
 
         /// The light map's: a wood in shadow is still a green, and the names on
@@ -109,7 +109,7 @@ nonisolated enum ReliefShading {
             }
             write(tint, opacity: opacity, to: &pixels, at: index)
         }
-        return image(pixels, width: width)
+        return .rgba(pixels, width: width, height: width)
     }
 
     private static func write(_ tint: Tint, opacity: Double, to pixels: inout [UInt8], at index: Int) {
@@ -123,25 +123,6 @@ nonisolated enum ReliefShading {
     }
 
     private static let bytesPerPixel = 4
-
-    private static func image(_ pixels: [UInt8], width: Int) -> CGImage? {
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let provider = CGDataProvider(data: Data(pixels) as CFData)
-        else { return nil }
-        return CGImage(
-            width: width,
-            height: width,
-            bitsPerComponent: 8,
-            bitsPerPixel: 8 * bytesPerPixel,
-            bytesPerRow: width * bytesPerPixel,
-            space: space,
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: provider,
-            decode: nil,
-            shouldInterpolate: true,
-            intent: .defaultIntent
-        )
-    }
 }
 
 // MARK: - The light on a surface
@@ -155,9 +136,9 @@ nonisolated extension ReliefShading {
         let width = heights.width
         let exaggeration = Float(look.exaggeration(atZoom: heights.tile.z))
         let sun = Sun(look)
-        let fine = Surface(heights.heights, width: width)
+        let fine = Surface(heights: heights.heights, width: width)
         let broadShare = Float(look.broadShare)
-        let broad = broadShare > 0 ? Surface(heights.broad, width: width) : nil
+        let broad = Surface(heights: heights.broad, width: width)
         var result = [(shade: Float, steep: Float)](repeating: (.nan, 0), count: width * width)
         for row in 1..<width - 1 {
             let run = exaggeration / (2 * heights.metersPerSample[row])
@@ -168,11 +149,9 @@ nonisolated extension ReliefShading {
                 // height is asked about too.
                 guard !fine.heights[index].isNaN, !slope.east.isNaN, !slope.south.isNaN else { continue }
                 var shade = sun.shade(slope)
-                if let broad {
-                    let wide = broad.slope(at: index, run: run)
-                    if !wide.east.isNaN, !wide.south.isNaN {
-                        shade += (sun.shade(wide) - shade) * broadShare
-                    }
+                let wide = broad.slope(at: index, run: run)
+                if !wide.east.isNaN, !wide.south.isNaN {
+                    shade += (sun.shade(wide) - shade) * broadShare
                 }
                 let rise = slope.east * slope.east + slope.south * slope.south
                 let steep = 1 - 1 / (1 + rise).squareRoot()
@@ -185,11 +164,6 @@ nonisolated extension ReliefShading {
     private struct Surface {
         let heights: [Float]
         let width: Int
-
-        init(_ heights: [Float], width: Int) {
-            self.heights = heights
-            self.width = width
-        }
 
         /// How fast the ground rises eastward and southward at `index`: the
         /// rise between its two neighbors each way, times `run`.
