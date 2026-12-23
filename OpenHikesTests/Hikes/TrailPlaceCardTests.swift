@@ -66,6 +66,22 @@ struct TrailPlaceCardTests {
         #expect(items["q"] == "St. Bartholomä")
     }
 
+    @Test("A place is shared as its name, its address where there is one, and its coordinates")
+    func sharedWords() {
+        let coordinates = TrailPlaceCoordinates.text(Self.bartholomae)
+        func shared(address: String?) -> String {
+            TrailPlaceShareButton(
+                title: "St. Bartholomä",
+                coordinate: Self.bartholomae,
+                identifier: "share",
+                address: address
+            ).message
+        }
+
+        #expect(shared(address: nil) == "St. Bartholomä\n\(coordinates)")
+        #expect(shared(address: "Schönau am Königssee") == "St. Bartholomä\nSchönau am Königssee\n\(coordinates)")
+    }
+
     @Test("An OpenStreetMap elevation is shown in the reader's unit")
     func elevationInTheReadersUnit() {
         let fact = TrailPlaceFact(kind: .elevation, value: "1250 m")

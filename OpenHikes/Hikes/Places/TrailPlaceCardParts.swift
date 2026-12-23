@@ -8,6 +8,7 @@
 //  ``HikePlaceAdder``).
 //
 
+import Algorithms
 import CoreLocation
 import OpenHikesData
 import SwiftUI
@@ -132,6 +133,41 @@ struct TrailPlaceActionLabelStyle: LabelStyle {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 6)
+    }
+}
+
+/// *Share*, as every card about a spot offers it: an Apple Maps link to the
+/// spot, with what it is and where in words beside it.
+struct TrailPlaceShareButton: View {
+    let title: String
+    let coordinate: CLLocationCoordinate2D
+    let message: String
+    let identifier: String
+
+    var body: some View {
+        ShareLink(
+            item: TrailPlaceCoordinates.mapsURL(coordinate, named: title),
+            subject: Text(title),
+            message: Text(message)
+        ) {
+            Label("Share", systemImage: "square.and.arrow.up")
+                .labelStyle(TrailPlaceActionLabelStyle())
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+extension TrailPlaceShareButton {
+    /// A place's: its name, the address where the maker has found one, and its
+    /// coordinates, a line each.
+    init(title: String, coordinate: CLLocationCoordinate2D, identifier: String, address: String? = nil) {
+        self.init(
+            title: title,
+            coordinate: coordinate,
+            message: [title, address, TrailPlaceCoordinates.text(coordinate)].compacted().joined(separator: "\n"),
+            identifier: identifier
+        )
     }
 }
 

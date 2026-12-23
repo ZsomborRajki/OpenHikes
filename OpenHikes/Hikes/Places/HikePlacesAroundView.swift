@@ -113,36 +113,16 @@ struct HikePlacesAroundView: View {
         case .idle:
             EmptyView()
         case .searching:
-            HStack(spacing: 8) {
-                ProgressView()
-                Text("Looking around the trail…")
-                    .foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("places-around-searching")
+            PlacesSearchingRow(title: "Looking around the trail…", identifier: "places-around-searching")
         case .failed(let outage):
-            ContentUnavailableView {
-                Label("Couldn’t Search", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(TrailPointNotice.outage(outage).caption.text)
-            } actions: {
-                // A glass button, because a bare text button here is a 64 × 18
-                // pt target.
-                Button("Try Again") { searchNow() }
-                    .glassButtonStyle()
-            }
+            PlacesSearchFailedView(outage: outage, onRetry: searchNow)
         case .found:
             if let outage = search.outage {
-                Label(TrailPointNotice.outage(outage).caption.text, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
+                PlacesSearchOutageRow(outage: outage)
             }
             if listing.isEmpty {
-                ContentUnavailableView(
-                    "Nothing Mapped",
-                    systemImage: "mappin.slash",
-                    description: Text("OpenStreetMap has nothing of these kinds this close to the trail.")
+                PlacesNothingMappedView(
+                    description: "OpenStreetMap has nothing of these kinds this close to the trail."
                 )
             }
         }

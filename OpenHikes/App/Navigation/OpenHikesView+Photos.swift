@@ -19,16 +19,8 @@ import SwiftUI
 
 extension OpenHikesView {
     /// Opens the camera, asking for access first if this is the first time.
-    ///
-    /// The unavailable case is silent on purpose: it is a simulator, where an
-    /// alert saying "no camera" would be shown to a developer and to nobody
-    /// else.
     func presentCamera() async {
-        switch await CameraAccess.request() {
-        case .granted: photoPresentation.showCamera = true
-        case .denied: photoPresentation.cameraAccessDenied = true
-        case .unavailable: break
-        }
+        $photoPresentation.openCamera(await CameraAccess.request())
     }
 
     /// Files a frame from the camera under whichever screen offered the pill.

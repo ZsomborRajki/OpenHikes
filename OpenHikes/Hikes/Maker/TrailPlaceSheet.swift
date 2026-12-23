@@ -13,7 +13,6 @@
 //  so tapping another pin moves the card there.
 //
 
-import Algorithms
 import CoreLocation
 import MapKit
 import OpenHikesShared
@@ -197,7 +196,12 @@ private struct TrailPlaceCardView: View {
                 }
                 if card.offersClosingLoop { closeLoopButton(prominent: false) }
             }
-            shareButton
+            TrailPlaceShareButton(
+                title: card.title,
+                coordinate: card.coordinate,
+                identifier: "trail-place-share",
+                address: address
+            )
             // A photograph is not the maker's to remove: the *Photos* chip
             // takes them off the map.
             if case .addStop = card.primary, card.photo == nil { removeButton }
@@ -239,25 +243,6 @@ private struct TrailPlaceCardView: View {
                 maker.removeDroppedPin()
             }
         }
-    }
-
-    private var shareButton: some View {
-        ShareLink(
-            item: TrailPlaceCoordinates.mapsURL(card.coordinate, named: card.title),
-            subject: Text(card.title),
-            message: Text(shareMessage)
-        ) {
-            Label("Share", systemImage: "square.and.arrow.up")
-                .labelStyle(TrailPlaceActionLabelStyle())
-        }
-        .buttonStyle(.bordered)
-        .accessibilityIdentifier("trail-place-share")
-    }
-
-    private var shareMessage: String {
-        [card.title, address, TrailPlaceCoordinates.text(card.coordinate)]
-            .compacted()
-            .joined(separator: "\n")
     }
 
     @ViewBuilder

@@ -54,13 +54,10 @@ nonisolated enum TrailPointRanking {
                 RouteGeometry.distanceMeters(
                     from: marked.clCoordinate,
                     to: candidate.clCoordinate
-                ) <= alreadyMarkedMeters
+                ) <= TrailPlace.alreadyMarkedMeters
             }
         }
     }
-
-    /// See ``TrailPlace/alreadyMarkedMeters``.
-    static let alreadyMarkedMeters = TrailPlace.alreadyMarkedMeters
 
     /// The `limit` places of `found` nearest the line, or nearest `center`
     /// where there is no line. With neither, which nothing in the app is, the

@@ -245,34 +245,16 @@ private struct PlacesNearbyStatus: View {
         if finder.needsKind {
             TrailPlaceKindPrompt()
         } else if finder.isSearching {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text("Looking around here…")
-                    .foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("places-nearby-searching")
+            PlacesSearchingRow(title: "Looking around here…", identifier: "places-nearby-searching")
         } else if case .outage(let outage) = finder.notice {
             if isEmpty {
-                ContentUnavailableView {
-                    Label("Couldn’t Search", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(TrailPointNotice.outage(outage).caption.text)
-                } actions: {
-                    Button("Try Again", action: onRetry)
-                        .glassButtonStyle()
-                }
+                PlacesSearchFailedView(outage: outage, onRetry: onRetry)
             } else {
-                Label(TrailPointNotice.outage(outage).caption.text, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
+                PlacesSearchOutageRow(outage: outage)
             }
         } else if isEmpty, finder.notice == .nothingHere {
-            ContentUnavailableView(
-                "Nothing Mapped",
-                systemImage: "mappin.slash",
-                description: Text("OpenStreetMap has nothing of these kinds here. Move the map to look somewhere else.")
+            PlacesNothingMappedView(
+                description: "OpenStreetMap has nothing of these kinds here. Move the map to look somewhere else."
             )
         } else if isEmpty, finder.notice == .everythingHeld {
             Label(TrailPointNotice.everythingHeld.caption.text, systemImage: "checkmark.circle")

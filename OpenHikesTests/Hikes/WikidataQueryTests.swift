@@ -211,6 +211,14 @@ struct WikidataQueryTests {
         #expect(try WikidataQuery.entity(from: missing) == WikidataEntity())
     }
 
+    @Test("an answer without its items is one with nothing in it", arguments: [
+        #"{"success":1}"#,
+        #"{"entities":null,"success":1}"#,
+    ])
+    func anAnswerWithoutItemsIsEmpty(json: String) throws {
+        #expect(try WikidataQuery.entity(from: Data(json.utf8)) == WikidataEntity())
+    }
+
     @Test("any other error is a refusal naming its code")
     func anyOtherErrorIsARefusal() {
         let lagging = Data(#"{"error":{"code":"maxlag","info":"Waiting for a database server."}}"#.utf8)

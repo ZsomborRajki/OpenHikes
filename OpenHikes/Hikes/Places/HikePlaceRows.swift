@@ -77,12 +77,6 @@ final class HikePlaceRows {
         return rows(of: hike.places, along: hike.route, for: hike.id)
     }
 
-    /// One of `hike`'s places with where it sits, or `nil` for one that has
-    /// gone.
-    func row(_ id: UUID, of hike: Hike) -> TrailPlaceRow? {
-        rows(of: hike).first { $0.id == id }
-    }
-
     /// `places` in the order they are met along `route`, reusing the anchors
     /// kept for `owner`.
     func rows(of places: [TrailPlace], along route: [RouteCoordinate], for owner: UUID) -> [TrailPlaceRow] {
@@ -227,13 +221,9 @@ extension Hike {
         return orderedPlaces(along: line.current?.route ?? [], preparedBy: rows)
     }
 
-    func placeRow(id: UUID, preparedBy rows: HikePlaceRows?) -> TrailPlaceRow? {
-        guard let rows else { return placeRow(id: id) }
-        return rows.row(id, of: self)
-    }
-
+    /// One of the hike's places with where it sits, or `nil` for one that has
+    /// gone, which closes its card.
     func placeRow(id: UUID, on line: ShownLine?, preparedBy rows: HikePlaceRows?) -> TrailPlaceRow? {
-        guard line != nil else { return placeRow(id: id, preparedBy: rows) }
-        return orderedPlaces(on: line, preparedBy: rows).first { $0.id == id }
+        orderedPlaces(on: line, preparedBy: rows).first { $0.id == id }
     }
 }

@@ -127,18 +127,6 @@ extension Hike {
         return (trailPoints ?? []).map(\.place)
     }
 
-    /// One place with where it sits on the route, or `nil` for one that has
-    /// gone, which closes its card.
-    public func placeRow(id: UUID) -> TrailPlaceRow? {
-        guard isAttached, let place = trailPoints?.first(where: { $0.id == id })?.place else { return nil }
-        let anchor = TrailPlaceOrder.anchors(of: [place], along: route)[id]
-        return TrailPlaceRow(
-            place: place,
-            anchor: anchor?.describesTheRoute == true ? anchor : nil,
-            offRouteMeters: anchor?.offRouteMeters
-        )
-    }
-
     /// Replaces this hike's places with `places`: what a save and an import do.
     /// The rows that go are deleted here, because the cascade fires only when
     /// the hike goes.
