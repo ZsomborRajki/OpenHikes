@@ -28,10 +28,8 @@ struct VectorTileDarkMapTests {
     private let vectorHost = "vector.example.invalid"
     // swiftlint:disable force_unwrapping
     private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5700.png")!
-    /// Both providers on the one archive, as the app's own are.
-    private var sources: [String: VectorTileSource] {
-        let planet = VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
-        return [Self.light: planet, Self.dark: planet]
+    private var source: VectorTileSource {
+        VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
     }
     // swiftlint:enable force_unwrapping
 
@@ -64,8 +62,7 @@ struct VectorTileDarkMapTests {
 
     @Test("the catalog's two OpenHikes maps are drawn from the same archive, each in its own colors")
     func catalog() {
-        #expect(TileProvider.openHikesDark.vectorSource == TileProvider.openStreetMap.vectorSource)
-        #expect(Set(TileProvider.vectorSources.keys) == Self.drawnMaps)
+        #expect(TileProvider.vectorProviderIDs == Self.drawnMaps)
         #expect(TileProvider.vectorPalette(forProviderID: Self.light) == .carto)
         #expect(TileProvider.vectorPalette(forProviderID: Self.dark) == .dark)
         #expect(TileProvider.vectorPalette(forProviderID: "stadia_outdoors") == .carto)
@@ -78,7 +75,7 @@ struct VectorTileDarkMapTests {
 
     @Test("one archive tile is the light map's picture under one key and the dark map's under the other")
     func oneTileTwoPictures() async throws {
-        let stub = TileSandbox(scripted: true, vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
         script(vector: .init(data: landTile))
 
@@ -96,7 +93,7 @@ struct VectorTileDarkMapTests {
         503, 404, 403,
     ])
     func noRasterBehindTheDarkMap(status: Int) async {
-        let stub = TileSandbox(scripted: true, vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
         script(vector: .status(status))
 
@@ -111,7 +108,7 @@ struct VectorTileDarkMapTests {
     /// as they always did: the template draws that map.
     @Test("the same failing server still hands the light map's tile to the raster template")
     func lightMapStillFallsBack() async throws {
-        let stub = TileSandbox(scripted: true, vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
         script(vector: .status(503))
 
@@ -136,7 +133,7 @@ struct VectorTileDarkMapTests {
 
     @Test("a dark tile saved on the device stays the tile while the server fails")
     func savedDarkTileOutlastsAFailingServer() async throws {
-        let stub = TileSandbox(scripted: true, vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSource: source)
         defer { stub.tearDown() }
         script(vector: .status(503))
         try stub.place(in: stub.savedFile(for: Self.key(Self.dark)), agedByDays: 8)

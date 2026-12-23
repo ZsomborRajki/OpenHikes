@@ -223,7 +223,9 @@ struct VectorTileArchivesTests {
     /// back, by archives or in a language nothing says.
     @Test("a copy stored later than now is drawn again, whenever the providers moved")
     func copyFromAheadOfTheClock() throws {
-        let archives = VectorTileArchives(sources: ["osm": try source(of: bundled)], language: "en", server: server)
+        let archives = VectorTileArchives(
+            source: try source(of: bundled), providerIDs: ["osm"], language: "en", server: server
+        )
         let now = Date()
 
         #expect(archives.redraws("osm/14/1/1", drawnAt: now.addingTimeInterval(3600), now: now))
@@ -272,7 +274,9 @@ struct VectorTileArchivesTests {
     @Test("a manifest older than the one drawn from moves nothing")
     func olderManifestMovesNothing() async throws {
         let manifests = StubVectorTileManifests(bundled)
-        let archives = VectorTileArchives(sources: ["osm": try source(of: newer)], server: server, manifests: manifests)
+        let archives = VectorTileArchives(
+            source: try source(of: newer), providerIDs: ["osm"], server: server, manifests: manifests
+        )
         archives.adopt(newer)
 
         #expect(await archives.moved(from: try source(of: newer), for: "osm") == false)
@@ -307,7 +311,7 @@ struct VectorTileArchivesTests {
         let manifests = StubVectorTileManifests(bundled)
         let old = try source(of: bundled)
         let archives = VectorTileArchives(
-            sources: ["osm": old], server: server, manifests: manifests, now: { clock.now }
+            source: old, providerIDs: ["osm"], server: server, manifests: manifests, now: { clock.now }
         )
 
         #expect(await archives.moved(from: old, for: "osm") == false)
@@ -326,7 +330,11 @@ struct VectorTileArchivesTests {
         let clock = SteppingClock()
         let manifests = StubVectorTileManifests(newer)
         let archives = VectorTileArchives(
-            sources: ["osm": try source(of: bundled)], server: server, manifests: manifests, now: { clock.now }
+            source: try source(of: bundled),
+            providerIDs: ["osm"],
+            server: server,
+            manifests: manifests,
+            now: { clock.now }
         )
 
         await archives.refresh()?.value

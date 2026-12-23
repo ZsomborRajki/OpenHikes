@@ -48,7 +48,8 @@ struct VectorTileRetirementTests {
         )
         let manifests = StubVectorTileManifests(answer)
         let archives = VectorTileArchives(
-            sources: ["osm": try #require(first.source(on: server))],
+            source: try #require(first.source(on: server)),
+            providerIDs: ["osm"],
             server: server,
             manifests: manifests
         )

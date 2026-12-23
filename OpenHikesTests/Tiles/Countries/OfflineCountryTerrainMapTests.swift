@@ -28,9 +28,8 @@ struct OfflineCountryTerrainMapTests {
     private static let ownLand = "#F4F3EC"
     // swiftlint:disable force_unwrapping
     private let rasterURL = URL(string: "https://raster.example.invalid/tile.png")!
-    private var sources: [String: VectorTileSource] {
-        let planet = VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)
-        return [TileProvider.openStreetMap.id: planet, TileProvider.openHikesTerrain.id: planet]
+    private var source: VectorTileSource {
+        VectorTileSource(archiveURL: URL(string: "https://vector.example.invalid/planet")!, maximumZ: 15)
     }
     // swiftlint:enable force_unwrapping
 
@@ -83,7 +82,7 @@ struct OfflineCountryTerrainMapTests {
             let stub = TileSandbox(
                 reachable: reachable,
                 scripted: true,
-                vectorSources: sources,
+                vectorSource: source,
                 power: power,
                 countryArchives: archives,
                 relief: relief
@@ -306,7 +305,7 @@ struct OfflineCountryTerrainMapTests {
             let (library, _) = ReliefFixture.library(holding: Self.ground)
             let relief = ReliefSquares(library: library)
             let drawing = OfflineCountryDrawing(
-                sources: VectorTileArchives(sources: sources),
+                sources: VectorTileArchives(source: source, providerIDs: TileProvider.vectorProviderIDs),
                 archives: archives,
                 relief: relief
             )

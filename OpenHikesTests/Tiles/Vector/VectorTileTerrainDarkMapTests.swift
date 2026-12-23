@@ -84,8 +84,7 @@ struct VectorTileTerrainDarkMapTests {
     @Test("the catalog's dark terrain map is the dark map's drawing of the same archive, with a dark map's relief")
     func catalog() {
         let provider = TileProvider.openHikesTerrainDark
-        #expect(provider.vectorSource == TileProvider.openStreetMap.vectorSource)
-        #expect(TileProvider.vectorSources.keys.contains(Self.terrainDark))
+        #expect(TileProvider.vectorProviderIDs.contains(Self.terrainDark))
         #expect(TileProvider.vectorPalette(forProviderID: Self.terrainDark) == .dark)
         #expect(provider.vectorPalette == TileProvider.openHikesDark.vectorPalette, "on level ground, one picture")
         #expect(TileProvider.relief(forProviderID: Self.terrainDark) == .dark)
@@ -119,7 +118,7 @@ struct VectorTileTerrainDarkMapTests {
         // Its template is never asked, and could reach nobody's server but
         // the app's own if it were.
         #expect(provider.urlTemplate.hasPrefix(VectorTileArchives.server.absoluteString))
-        let templates = Set(TileProvider.all.filter { $0.vectorSource != nil }.map(\.urlTemplate))
+        let templates = Set(TileProvider.all.filter(\.isDrawnFromVectorTiles).map(\.urlTemplate))
         #expect(templates.count == 4, "each of the four maps names its tile at an address of its own")
     }
 
@@ -202,9 +201,8 @@ struct VectorTileTerrainDarkMapTests {
     private let vectorHost = "vector.example.invalid"
     // swiftlint:disable force_unwrapping
     private let rasterURL = URL(string: "https://raster.example.invalid/11/1100/712.png")!
-    private var sources: [String: VectorTileSource] {
-        let planet = VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
-        return [Self.dark: planet, Self.terrainDark: planet]
+    private var source: VectorTileSource {
+        VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
     }
     // swiftlint:enable force_unwrapping
 
@@ -222,7 +220,7 @@ struct VectorTileTerrainDarkMapTests {
     func tileIsShaded() async throws {
         let ground = ReliefFixture.squares(under: Self.wide, height: ReliefFixture.hillside)
         let (library, database) = ReliefFixture.library(holding: ground)
-        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSource: source, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         let host = vectorHost
         let tileBytes = VectorTileFixture.data([Self.earth])

@@ -26,7 +26,7 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     let summary: String
     /// URL template with `{z}/{x}/{y}` and an optional `{key}` placeholder.
     ///
-    /// For a provider with a ``vectorSource`` this is the fallback: what a
+    /// For a provider that ``isDrawnFromVectorTiles`` this is the fallback: what a
     /// tile is fetched from when the tile server cannot draw it.
     let urlTemplate: String
     /// Highest real zoom level the source serves. Deeper zooms are overzoomed.
@@ -73,17 +73,18 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     /// offline controls are offered at all, and which configuration the map
     /// is given in place of an overlay.
     let systemStyle: SystemMapStyle?
-    /// The archive on the OpenHikes tile server this provider's tiles are
-    /// drawn from, or `nil` for one whose tiles come from ``urlTemplate``
-    /// alone. See `VectorTileClient` for when the template still answers.
-    let vectorSource: VectorTileSource?
-    /// The colors a provider with a ``vectorSource`` is drawn in:
-    /// OpenStreetMap Carto's own, or another map's. Two providers can share
-    /// an archive, and the downloaded countries with it, and differ only
+    /// Whether this provider's tiles are drawn from the OpenHikes tile
+    /// server's archives, which `VectorTileArchives` names, rather than
+    /// coming from ``urlTemplate`` alone. See `VectorTileClient` for when
+    /// the template still answers.
+    let isDrawnFromVectorTiles: Bool
+    /// The colors a provider that ``isDrawnFromVectorTiles`` is drawn in:
+    /// OpenStreetMap Carto's own, or another map's. Such providers share the
+    /// archives, and the downloaded countries with them, and differ only
     /// here or in their ``relief``: the data is fetched and kept once, and
     /// each draws its own pictures of it under its own id.
     var vectorPalette: VectorTilePalette = .carto
-    /// How a provider with a ``vectorSource`` draws the relief of its
+    /// How a provider that ``isDrawnFromVectorTiles`` draws the relief of its
     /// ground, from the elevation squares (`ReliefSquares`), or `nil` for a
     /// map that draws none.
     var relief: VectorTileRelief.Style?
@@ -204,7 +205,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: false,
         apiKeyPlistKey: nil,
         systemStyle: nil,
-        vectorSource: .openHikesPlanet
+        isDrawnFromVectorTiles: true
     )
 
     /// The OSMF's raster tiles alone, as ``openStreetMap`` drew before its
@@ -230,7 +231,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: false,
         apiKeyPlistKey: nil,
         systemStyle: nil,
-        vectorSource: nil
+        isDrawnFromVectorTiles: false
     )
 
     /// The OpenHikes map in dark colors: the same vector tiles, off the tile
@@ -270,7 +271,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: true,
         apiKeyPlistKey: nil,
         systemStyle: nil,
-        vectorSource: .openHikesPlanet,
+        isDrawnFromVectorTiles: true,
         vectorPalette: .dark
     )
 
@@ -310,7 +311,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: false,
         apiKeyPlistKey: nil,
         systemStyle: nil,
-        vectorSource: .openHikesPlanet,
+        isDrawnFromVectorTiles: true,
         vectorPalette: .terrain,
         relief: .light
     )
@@ -349,7 +350,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: true,
         apiKeyPlistKey: nil,
         systemStyle: nil,
-        vectorSource: .openHikesPlanet,
+        isDrawnFromVectorTiles: true,
         vectorPalette: .dark,
         relief: .dark
     )
@@ -382,7 +383,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: false,
         apiKeyPlistKey: nil,
         systemStyle: .standard,
-        vectorSource: nil
+        isDrawnFromVectorTiles: false
     )
 
     /// Apple's satellite imagery, with its road, place and peak labels drawn
@@ -414,7 +415,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: false,
         apiKeyPlistKey: nil,
         systemStyle: .hybrid,
-        vectorSource: nil
+        isDrawnFromVectorTiles: false
     )
 
     private static let stadiaMaximumZ = 20
@@ -436,7 +437,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: true,
         apiKeyPlistKey: "StadiaAPIKey",
         systemStyle: nil,
-        vectorSource: nil
+        isDrawnFromVectorTiles: false
     )
 
     /// Stamen Design's terrain style, served by Stadia: hillshading in natural
@@ -460,7 +461,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: true,
         apiKeyPlistKey: "StadiaAPIKey",
         systemStyle: nil,
-        vectorSource: nil
+        isDrawnFromVectorTiles: false
     )
 
     /// A hiking-focused source with deep native zoom, so close-in views stay sharp.
@@ -488,7 +489,7 @@ nonisolated extension TileProvider {
         requiresPaidAccess: true,
         apiKeyPlistKey: "ThunderforestAPIKey",
         systemStyle: nil,
-        vectorSource: nil
+        isDrawnFromVectorTiles: false
     )
 
     /// All selectable providers, in display order.
@@ -497,11 +498,8 @@ nonisolated extension TileProvider {
         openStreetMapRaster, stadiaOutdoors, stamenTerrain, thunderforestOutdoors,
     ]
 
-    /// The vector source of every provider that has one, by provider id: what
-    /// ``TileCache/shared`` draws from before it fetches a raster tile.
-    static let vectorSources: [String: VectorTileSource] = Dictionary(
-        uniqueKeysWithValues: all.compactMap { provider in provider.vectorSource.map { (provider.id, $0) } }
-    )
+    /// The ids of the providers that are drawn from vector tiles.
+    static let vectorProviderIDs = Set(all.filter(\.isDrawnFromVectorTiles).map(\.id))
 
     /// The palette of every provider drawn in one that is not Carto's, by
     /// provider id.

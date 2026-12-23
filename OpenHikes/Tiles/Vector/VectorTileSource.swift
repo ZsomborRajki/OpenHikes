@@ -69,13 +69,3 @@ nonisolated struct VectorTileAddress: Hashable, Sendable {
     let x: Int
     let y: Int
 }
-
-nonisolated extension VectorTileSource {
-    /// The OpenHikes planet on `tiles.openhikes.app`, as the manifest this
-    /// build was made with names it: Protomaps' basemap, OpenStreetMap's data
-    /// under the ODbL, with the extras. The tile cache draws from what the
-    /// server's manifest names now (`VectorTileArchives`), which this is only
-    /// the first of; a provider asks this whether it is drawn from vector
-    /// tiles at all.
-    static let openHikesPlanet = VectorTileArchiveManifest.bundled?.source(on: VectorTileArchives.server)
-}
