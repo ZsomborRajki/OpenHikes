@@ -10,9 +10,6 @@
 //  the last wait before it is attached. If the plan no longer describes the
 //  line, the photograph is placed and written again on a new one.
 //
-//  The steps are closures only so a suite can see which thread they ran on.
-//  Nothing but ``standard`` is used by the app.
-//
 
 import CoreLocation
 import Foundation

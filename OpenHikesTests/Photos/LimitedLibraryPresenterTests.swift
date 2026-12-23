@@ -2,9 +2,8 @@
 //  LimitedLibraryPresenterTests.swift
 //  OpenHikesTests
 //
-//  The one place this app hands UIKit a view controller and asks it to present
-//  something, and the only part of the limited-access flow whose failure is
-//  completely silent.
+//  The controller PhotoKit's limited-library picker is presented from, the only
+//  part of the limited-access flow whose failure is completely silent.
 //
 //  `PHPhotoLibrary.presentLimitedLibraryPicker(from:)` asked to present from
 //  the wrong controller does not throw, does not return an error and does not

@@ -313,9 +313,8 @@ private struct PhotoMapPinsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // `onAppear` rather than a `.task`: coming back from a screen
-            // pushed over this one re-appears without re-running a keyed task,
-            // and the pins have to be back on the map when it does.
+            // On every appearance: a screen pushed over this one makes it
+            // disappear, and the pins have to be back when that one pops.
             .onAppear { claim() }
             .onDisappear { release() }
             .onChange(of: photos) { _, updated in
