@@ -261,10 +261,10 @@ struct PhotoCaptureControllerTests {
         #expect(second.finished)
     }
 
-    /// A pop is routinely transient — pushing the photo viewer over a hike
-    /// releases and re-claims the same walk — so cancellation hangs off the
-    /// sheet's path and not off `detach`, which would kill an import every
-    /// time the user opened one of the photos it had already filed.
+    /// A detach is routinely transient — a hike's screen gives up its claim
+    /// when another is pushed over it, and claims again when that one pops —
+    /// so cancellation hangs off the sheet's path and not off `detach`, which
+    /// would kill an import every time the hiker opened one of its places.
     @Test("opening a photo over the hike does not cancel its import")
     func detachAloneDoesNotCancelAnImport() async throws {
         let context = try Fixture.modelContext()

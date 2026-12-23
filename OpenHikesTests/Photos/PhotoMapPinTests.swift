@@ -175,7 +175,7 @@ struct PhotoMapPinTests {
         controller.open(photo.id)
         #expect(opened == [photo.id])
 
-        // A tap that lands after the screen has gone has nowhere to push.
+        // A tap that lands after the screen has gone has no gallery to open.
         controller.detach(token: token)
         controller.open(photo.id)
         #expect(opened == [photo.id])

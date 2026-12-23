@@ -252,7 +252,7 @@ extension ScreenshotUITests {
 
     /// Attaches the stamped library photographs to the open hike, through the
     /// real discovery sheet. Not with `--ui-test-seed-photos`, which draws
-    /// gradients and shapes.
+    /// shapes on a flat color.
     @MainActor
     func importDiscoveredPhotos(
         in app: XCUIApplication,
