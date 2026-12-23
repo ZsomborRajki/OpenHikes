@@ -214,7 +214,7 @@ extension OfflineDownloadStateTests {
 /// holds — keeps every request open so a cancellation lands while tiles are
 /// genuinely in flight rather than between them.
 ///
-/// Continuation-based rather than timed, for the reason `HeldSaves` is: a
+/// Continuation-based rather than timed, for the reason `AsyncGate` is: a
 /// sleep only makes the overlap likely, and charges every run for it.
 private actor SaveProbe {
     private(set) var requestedKeys: [String] = []

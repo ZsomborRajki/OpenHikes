@@ -152,7 +152,7 @@ final class SelectedLineTests {
         #expect(hike.route.count == 1)
         let sibling = ModelContext(container)
         let id = hike.id
-        let stored = try #require(try sibling.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first)
+        let stored = try Fixture.hike(id, in: sibling)
         stored.replaceRoute(with: Self.movedRoute)
         stored.distanceMeters = Self.movedLength
         try sibling.save()
@@ -377,7 +377,7 @@ final class SelectedLineTests {
 
         let sibling = ModelContext(container)
         let id = hike.id
-        let stored = try #require(try sibling.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first)
+        let stored = try Fixture.hike(id, in: sibling)
         stored.replaceRoute(with: Self.movedRoute)
         try sibling.save()
         lines.refresh()
@@ -432,7 +432,7 @@ final class SelectedLineTests {
         try context.save()
         let sibling = ModelContext(container)
         let id = hike.id
-        let stored = try #require(try sibling.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first)
+        let stored = try Fixture.hike(id, in: sibling)
         sibling.delete(stored)
         try sibling.save()
 

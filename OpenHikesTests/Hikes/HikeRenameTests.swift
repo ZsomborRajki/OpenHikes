@@ -147,9 +147,7 @@ struct HikeRenameTests {
         context.insert(hike)
         try context.save()
 
-        let fetched = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let fetched = try Fixture.hike(id, in: context)
         #expect(fetched.customName == "Persisted Name")
         #expect(fetched.displayTitle == "Persisted Name")
     }
@@ -162,9 +160,7 @@ struct HikeRenameTests {
         context.insert(Hike(title: "No Rename", distanceMeters: 500, id: id))
         try context.save()
 
-        let fetched = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let fetched = try Fixture.hike(id, in: context)
         #expect(fetched.customName == nil)
         #expect(fetched.displayTitle == "No Rename")
     }

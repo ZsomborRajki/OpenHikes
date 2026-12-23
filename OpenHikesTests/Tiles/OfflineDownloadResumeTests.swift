@@ -41,7 +41,7 @@ struct OfflineDownloadResumeTests {
     /// test cancels it. It also has to comfortably exceed
     /// ``OfflineTileDownloader/claimBatchSize``, which is what makes a batch
     /// fire at all. Zoom 16 over this route plans fewer tiles than the longest
-    /// stall; see `lossIsBoundedByOneBatch`.
+    /// stall; see `stoppedRun`.
     private static let source = ActiveTileSource(
         providerID: TileProvider.stadiaOutdoors.id,
         urlTemplate: "https://example.invalid/{z}/{x}/{y}.png",
@@ -86,26 +86,6 @@ struct OfflineDownloadResumeTests {
         { record in try OfflineDownloadClaim.commit(record, for: hike) }
     }
 
-    private func seedHike(in sandbox: StoreSandbox) throws -> UUID {
-        try sandbox.withStore { context in
-            let hike = Fixture.hike(in: context)
-            try context.save()
-            return hike.id
-        }
-    }
-
-    private func committedCoverage(
-        for id: UUID,
-        in sandbox: StoreSandbox
-    ) throws -> [OfflineDownloadRecord] {
-        try sandbox.withStore { context in
-            try context
-                .fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id }))
-                .first?
-                .offlineDownloads ?? []
-        }
-    }
-
     /// Counts the tile requests a run actually put on the wire, which is what
     /// "does not pay for them twice" means in the only terms the provider
     /// cares about.
@@ -115,7 +95,7 @@ struct OfflineDownloadResumeTests {
         func increment() { value += 1 }
     }
 
-    /// Waits for the run's first batch claim without polling.
+    /// Waits for the run's batch claims without polling.
     ///
     /// Continuation-based for the same reason
     /// ``OfflineTileDownloader/waitForPlanning()`` is: this is awaited from the
@@ -133,13 +113,8 @@ struct OfflineDownloadResumeTests {
             waiter = nil
         }
 
-        /// Returns once at least one claim has been made, immediately if one
-        /// already has.
-        func firstClaim() async {
-            await claims(atLeast: 1)
-        }
-
-        /// Returns once `count` claims have been made.
+        /// Returns once `count` claims have been made, immediately if they
+        /// already have.
         func claims(atLeast count: Int) async {
             while claims.count < count {
                 await withCheckedContinuation { continuation in waiter = continuation }
@@ -167,36 +142,10 @@ struct OfflineDownloadResumeTests {
     @Test("tiles already fetched are claimed before the run ends")
     func partialCoverageIsCommittedMidRun() async throws {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
-        let saves = SavesThenStalls(limit: Self.batchSize * 2)
-        let signal = BatchSignal()
+        let id = try sandbox.seedHike()
+        try await stoppedRun(of: id, in: sandbox)
 
-        try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
-            let downloader = downloader(saveTile: { _, _ in await saves.save() })
-            downloader.start(
-                route: started.route,
-                source: Self.source,
-                claim: claim(for: started, signalling: signal)
-            )
-            await downloader.waitForPlanning()
-            #expect(
-                downloader.total > Self.batchSize,
-                "precondition: the plan has to be big enough for a batch to fire"
-            )
-            // Waits on the effect rather than on a duration: the run has got
-            // far enough the moment its first batch has been committed.
-            await signal.firstClaim()
-            downloader.cancel()
-            await saves.release()
-            await downloader.waitForCurrentRun()
-        }
-
-        let claimed = try committedCoverage(for: id, in: sandbox)
+        let claimed = try sandbox.committedCoverage(for: id)
         let keys = try #require(claimed.first?.savedTileKeys)
         #expect(!keys.isEmpty, "a run stopped in the middle keeps what it fetched")
         #expect(
@@ -215,43 +164,13 @@ struct OfflineDownloadResumeTests {
     @Test("what a stopped run loses is a fixed handful, not the run")
     func lossIsBoundedByOneBatch() async throws {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
-        let landed = Self.batchSize * 3
-        let saves = SavesThenStalls(limit: landed)
-        let signal = BatchSignal()
+        let id = try sandbox.seedHike()
+        // Two batches in, so the third is the one in progress when the run
+        // stops — which is the window the bound is about.
+        let stopped = try await stoppedRun(of: id, in: sandbox, landing: Self.batchSize * 3, claims: 2)
 
-        try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
-            let downloader = downloader(saveTile: { _, _ in await saves.save() })
-            downloader.start(
-                route: started.route,
-                source: Self.source,
-                claim: claim(for: started, signalling: signal)
-            )
-            await downloader.waitForPlanning()
-            // The stall has to be reachable. Were fewer tiles planned than the
-            // stub lets land, nothing would ever park, and the run could take
-            // the last tile and `finalize` before the cancel below arrives — a
-            // complete record, empty of keys, which replaces the very batches
-            // this test then goes to count.
-            #expect(
-                downloader.total > landed,
-                "precondition: the plan has to outlast the stall, or the run can finish before the cancel"
-            )
-            // Two batches in, so the third is the one in progress when the run
-            // stops — which is the window the bound is about.
-            await signal.claims(atLeast: 2)
-            downloader.cancel()
-            await saves.release()
-            await downloader.waitForCurrentRun()
-        }
-
-        let keys = try #require(try committedCoverage(for: id, in: sandbox).first?.savedTileKeys)
-        let unclaimed = await saves.savedCount - keys.count
+        let keys = try #require(try sandbox.committedCoverage(for: id).first?.savedTileKeys)
+        let unclaimed = stopped.landed - keys.count
         #expect(
             unclaimed < Self.batchSize + OfflineTileDownloader.inFlightWindow,
             "what a stopped run leaves unclaimed does not grow with the run"
@@ -267,65 +186,22 @@ struct OfflineDownloadResumeTests {
     @Test("a resumed run fetches only the tiles that are missing")
     func aResumedRunFetchesOnlyTheGap() async throws {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
+        let id = try sandbox.seedHike()
 
-        let (planned, alreadySaved) = try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
-            let saves = SavesThenStalls(limit: Self.batchSize * 2)
-            let signal = BatchSignal()
-            let downloader = downloader(saveTile: { _, _ in await saves.save() })
-            downloader.start(
-                route: started.route,
-                source: Self.source,
-                claim: claim(for: started, signalling: signal)
-            )
-            await downloader.waitForPlanning()
-            let total = downloader.total
-            await signal.firstClaim()
-            downloader.cancel()
-            await saves.release()
-            await downloader.waitForCurrentRun()
-            let kept = signal.claims.reduce(into: Set<String>()) { keys, record in
-                keys.formUnion(record.savedTileKeys)
-            }
-            return (total, kept.count)
-        }
-
-        #expect(alreadySaved > 0, "precondition: the first run kept something")
+        let stopped = try await stoppedRun(of: id, in: sandbox)
+        #expect(!stopped.claimed.isEmpty, "precondition: the first run kept something")
 
         let requested = Counter()
-        try await sandbox.withStore { context in
-            let resumed = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
-            let downloader = downloader { _, _ in
-                await requested.increment()
-                return true
-            }
-            downloader.start(
-                route: resumed.route,
-                source: Self.source,
-                alreadySaved: OfflineTileDownloader.resumableKeys(
-                    from: resumed.offlineDownloads,
-                    source: Self.source
-                ),
-                claim: claim(for: resumed)
-            )
-            await downloader.waitForPlanning()
-            // The map is still the whole map, which is what the bar measures.
-            #expect(downloader.total == planned)
-            await downloader.waitForCurrentRun()
+        let resumed = try await resumedRun(of: id, in: sandbox) { _, _ in
+            await requested.increment()
+            return true
         }
+        // The map is still the whole map, which is what the bar measures.
+        #expect(resumed.planned == stopped.planned)
 
         let fetched = await requested.value
         #expect(
-            fetched == planned - alreadySaved,
+            fetched == stopped.planned - stopped.claimed.count,
             "the second run asks the tile host only for what is missing"
         )
     }
@@ -336,50 +212,13 @@ struct OfflineDownloadResumeTests {
     @Test("a resumed run that closes the gap commits a complete record")
     func aClosedGapBecomesACompleteRecord() async throws {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
+        let id = try sandbox.seedHike()
 
-        try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
-            let saves = SavesThenStalls(limit: Self.batchSize * 2)
-            let signal = BatchSignal()
-            let downloader = downloader(saveTile: { _, _ in await saves.save() })
-            downloader.start(
-                route: started.route,
-                source: Self.source,
-                claim: claim(for: started, signalling: signal)
-            )
-            await downloader.waitForPlanning()
-            await signal.firstClaim()
-            downloader.cancel()
-            await saves.release()
-            await downloader.waitForCurrentRun()
-        }
+        try await stoppedRun(of: id, in: sandbox)
+        let resumed = try await resumedRun(of: id, in: sandbox) { _, _ in true }
+        #expect(resumed.phase == .finished)
 
-        try await sandbox.withStore { context in
-            let resumed = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
-            let downloader = downloader(saveTile: { _, _ in true })
-            downloader.start(
-                route: resumed.route,
-                source: Self.source,
-                alreadySaved: OfflineTileDownloader.resumableKeys(
-                    from: resumed.offlineDownloads,
-                    source: Self.source
-                ),
-                claim: claim(for: resumed)
-            )
-            await downloader.waitForCurrentRun()
-            #expect(downloader.phase == .finished)
-        }
-
-        let claimed = try committedCoverage(for: id, in: sandbox)
+        let claimed = try sandbox.committedCoverage(for: id)
         #expect(claimed.count == 1)
         #expect(
             claimed.first?.savedTileKeys.isEmpty == true,
@@ -465,15 +304,55 @@ extension OfflineDownloadResumeTests {
     /// the bar's last figures and the message the resumed run failed with.
     private func failedResume(landing: Int) async throws -> (completed: Int, total: Int, message: String) {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
+        let id = try sandbox.seedHike()
 
-        let alreadySaved = try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
-            let saves = SavesThenStalls(limit: Self.batchSize * 2)
+        let stopped = try await stoppedRun(of: id, in: sandbox)
+        #expect(!stopped.claimed.isEmpty, "precondition: the first run kept something")
+
+        let saves = SavesThenFails(limit: landing)
+        let resumed = try await resumedRun(of: id, in: sandbox) { _, _ in await saves.save() }
+        #expect(
+            resumed.completed == stopped.claimed.count + landing,
+            "precondition: the bar counts the earlier run's tiles and this run's"
+        )
+        #expect(resumed.total > resumed.completed, "precondition: the resumed run did not finish")
+        guard case .failed(let message) = resumed.phase else {
+            Issue.record("the resumed run should have failed, not ended \(resumed.phase)")
+            return (resumed.completed, resumed.total, "")
+        }
+        return (resumed.completed, resumed.total, message)
+    }
+}
+
+// MARK: - The two runs
+
+private extension OfflineDownloadResumeTests {
+    /// What a stopped run planned, let land, and claimed.
+    struct StoppedRun {
+        let planned: Int
+        let landed: Int
+        let claimed: Set<String>
+    }
+
+    /// What a resumed run planned, and where it ended.
+    struct ResumedRun {
+        let planned: Int
+        let completed: Int
+        let total: Int
+        let phase: OfflineTileDownloader.Phase
+    }
+
+    /// Starts a run of the hike `id` that stalls once `landing` tiles have
+    /// landed, and stops it once it has made `claims` batch claims.
+    @discardableResult func stoppedRun(
+        of id: UUID,
+        in sandbox: StoreSandbox,
+        landing: Int = batchSize * 2,
+        claims: Int = 1
+    ) async throws -> StoppedRun {
+        try await sandbox.withStore { context in
+            let started = try Fixture.hike(id, in: context)
+            let saves = SavesThenStalls(limit: landing)
             let signal = BatchSignal()
             let downloader = downloader(saveTile: { _, _ in await saves.save() })
             downloader.start(
@@ -482,24 +361,40 @@ extension OfflineDownloadResumeTests {
                 claim: claim(for: started, signalling: signal)
             )
             await downloader.waitForPlanning()
-            await signal.firstClaim()
+            let planned = downloader.total
+            // The stall has to be reachable. Were fewer tiles planned than the
+            // stub lets land, nothing would ever park, and the run could take
+            // the last tile and `finalize` before the cancel below arrives — a
+            // complete record, empty of keys, which replaces the very batches
+            // a test then goes to count.
+            #expect(
+                planned > landing,
+                "precondition: the plan has to outlast the stall, or the run can finish before the cancel"
+            )
+            // Waits on the effect rather than on a duration: the run has got
+            // far enough the moment its batches have been committed.
+            await signal.claims(atLeast: claims)
             downloader.cancel()
             await saves.release()
             await downloader.waitForCurrentRun()
-            return signal.claims.reduce(into: Set<String>()) { keys, record in
-                keys.formUnion(record.savedTileKeys)
-            }.count
-        }
-        #expect(alreadySaved > 0, "precondition: the first run kept something")
-
-        return try await sandbox.withStore { context in
-            let resumed = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
+            return StoppedRun(
+                planned: planned,
+                landed: await saves.savedCount,
+                claimed: signal.claims.reduce(into: []) { keys, record in keys.formUnion(record.savedTileKeys) }
             )
-            let saves = SavesThenFails(limit: landing)
-            let downloader = downloader(saveTile: { _, _ in await saves.save() })
+        }
+    }
+
+    /// Runs the download of the hike `id` again to its end, from the tiles an
+    /// earlier run claimed.
+    func resumedRun(
+        of id: UUID,
+        in sandbox: StoreSandbox,
+        saveTile: @escaping @Sendable (String, URL) async -> Bool
+    ) async throws -> ResumedRun {
+        try await sandbox.withStore { context in
+            let resumed = try Fixture.hike(id, in: context)
+            let downloader = downloader(saveTile: saveTile)
             downloader.start(
                 route: resumed.route,
                 source: Self.source,
@@ -509,22 +404,18 @@ extension OfflineDownloadResumeTests {
                 ),
                 claim: claim(for: resumed)
             )
+            await downloader.waitForPlanning()
+            let planned = downloader.total
             await downloader.waitForCurrentRun()
-            #expect(
-                downloader.completed == alreadySaved + landing,
-                "precondition: the bar counts the earlier run's tiles and this run's"
+            return ResumedRun(
+                planned: planned,
+                completed: downloader.completed,
+                total: downloader.total,
+                phase: downloader.phase
             )
-            #expect(downloader.total > downloader.completed, "precondition: the resumed run did not finish")
-            guard case .failed(let message) = downloader.phase else {
-                Issue.record("the resumed run should have failed, not ended \(downloader.phase)")
-                return (downloader.completed, downloader.total, "")
-            }
-            return (downloader.completed, downloader.total, message)
         }
     }
-}
 
-private extension OfflineDownloadResumeTests {
     /// Lets a fixed number of tiles land and then blocks until `release()`, so
     /// a run can be caught in the middle rather than raced.
     actor SavesThenStalls {

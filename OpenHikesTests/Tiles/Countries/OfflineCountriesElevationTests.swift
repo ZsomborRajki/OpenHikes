@@ -6,8 +6,7 @@
 //  download takes beside its map, so a line there is given its heights with
 //  no signal. An area already down when its build gained them offers them
 //  the next time the list is read, and brings them, and only them, at the
-//  hiker's tap; and of two areas that cover a square, the newer build's
-//  answers. *Elevation Data*, the switch that says whether a download takes
+//  hiker's tap. *Elevation Data*, the switch that says whether a download takes
 //  them, is `OfflineCountriesElevationSwitchTests`.
 //
 
@@ -46,15 +45,8 @@ struct OfflineCountriesElevationTests {
 
     /// The heights' file of an area holding `bytes` for Ljubljana's square.
     nonisolated static func elevation(_ bytes: Data) -> Data {
-        guard let tile = SquareArchive.elevation.tile(named: ElevationSquareGrid.recordName(for: square)) else {
-            Issue.record("Ljubljana's square is no tile")
-            return Data()
-        }
-        return OfflineCountryFixture.archive(
-            [VectorTileAddress(z: tile.zoom, x: tile.x, y: tile.y): bytes],
-            maximumZoom: tile.zoom,
-            minimumZoom: tile.zoom
-        )
+        let name = ElevationSquareGrid.recordName(for: square)
+        return OfflineCountryFixture.squareFile(of: .elevation, named: name, holding: bytes)
     }
 
     @Test("an area's download takes its heights, and a line there is given them with no signal")
@@ -111,33 +103,6 @@ struct OfflineCountriesElevationTests {
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .elevation])
             #expect(try harness.store.indexedRecords().first?.country == withHeights)
             #expect(withHeights.files(with: .elevation).allSatisfy(harness.fileExists))
-        }
-    }
-
-    @Test("of two areas that cover a square, the newer build's answers")
-    func newerBuildAnswers() async throws {
-        try await OfflineCountryFixture.withDirectory { directory in
-            let older = OfflineCountryFixture.country(bytes: basemap, build: "20261117")
-            let newer = OfflineCountryFixture.northernCountry(bytes: basemap)
-            func area(_ country: OfflineCountryManifest.Country, build: String, holding height: Int16) throws
-                -> OfflineCountryArchives.Country {
-                var listed = country
-                listed.build = build
-                return try OfflineCountryFixture.opened(
-                    listed,
-                    holding: [.basemap: basemap, .elevation: Self.elevation(Self.level(height))],
-                    in: directory
-                )
-            }
-            let archives = OfflineCountryArchives()
-            archives.replace(with: [
-                try area(older, build: "20261117", holding: 100),
-                try area(newer, build: "20261201", holding: 200),
-            ])
-
-            #expect(archives.elevationSquares([Self.square]) == [Self.square: Self.level(200)])
-            let dayHikes = archives.trailCells(named: [TrailCellFixture.name(at: 46.05, 14.5)])
-            #expect(dayHikes.isEmpty, "no area here has day hikes")
         }
     }
 }

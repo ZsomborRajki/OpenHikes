@@ -143,8 +143,7 @@ struct SelectedLineStoreWatchTests {
     ) async throws {
         let context = ModelContext(container)
         context.author = "NSCloudKitMirroringDelegate.import"
-        let descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
-        let hike = try #require(try context.fetch(descriptor).first)
+        let hike = try Fixture.hike(hikeID, in: context)
         edit(hike)
         try context.save()
     }
@@ -154,8 +153,7 @@ struct SelectedLineStoreWatchTests {
         of hikeID: UUID,
         in container: ModelContainer
     ) async throws -> [RouteCoordinate] {
-        let descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
-        return try #require(try ModelContext(container).fetch(descriptor).first).route
+        try Fixture.hike(hikeID, in: ModelContext(container)).route
     }
 
     /// Waits until a check has landed after the `checks` that had landed

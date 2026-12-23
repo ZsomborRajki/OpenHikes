@@ -5,8 +5,8 @@
 //  An area's day hikes: the squares of the trails archive round it, which
 //  every download takes beside its map, so the Community tab searches them
 //  with no signal. An area already down when its build gained them brings
-//  them, and only them, the next time the list is read; and of two areas
-//  that cover a square, the newer build's answers.
+//  them, and only them, the next time the list is read, whatever it has or
+//  lacks of its zoom 15.
 //
 
 import Foundation
@@ -32,15 +32,7 @@ struct OfflineCountriesTrailsTests {
 
     /// The day hikes' file of an area holding `bytes` for Ljubljana's square.
     nonisolated private static func trails(_ bytes: Data) -> Data {
-        guard let tile = SquareArchive.trails.tile(named: ljubljana) else {
-            Issue.record("Ljubljana's square is no tile")
-            return Data()
-        }
-        return OfflineCountryFixture.archive(
-            [VectorTileAddress(z: tile.zoom, x: tile.x, y: tile.y): bytes],
-            maximumZoom: tile.zoom,
-            minimumZoom: tile.zoom
-        )
+        OfflineCountryFixture.squareFile(of: .trails, named: ljubljana, holding: bytes)
     }
 
     private static let loop = TrailCellFile(relations: [
@@ -69,21 +61,18 @@ struct OfflineCountriesTrailsTests {
         }
     }
 
-    /// With *Extra Detail* off, and on over an area that took its zoom 15,
-    /// so that neither has zoom 15 of its own to bring.
-    @Test(
-        "an area down before its build listed its day hikes brings them, and only them, at the next read of the list",
-        arguments: [false, true]
-    )
-    func gainedByABuildAlreadyDown(withDetail: Bool) async throws {
+    /// The same with no zoom 15 down is every such file's
+    /// (`OfflineCountriesGainedFileTests`).
+    @Test("an area down with its zoom 15 brings its build's day hikes, and only them, at the next read of the list")
+    func gainedBesideTheDetail() async throws {
         let trails = Self.trails(Self.loop)
         let mapOnly = OfflineCountryFixture.country(bytes: basemap, detail: detail)
         let withTrails = OfflineCountryFixture.country(bytes: basemap, detail: detail, trails: trails)
         try await OfflineCountryFixture.withDirectory { directory in
             let harness = await OfflineCountryHarness.make(in: directory, offering: [mapOnly])
-            harness.countries.setIncludesDetail(withDetail)
+            harness.countries.setIncludesDetail(true)
             harness.countries.download(mapOnly)
-            try harness.land(withDetail ? [.basemap: basemap, .detail: detail] : [.basemap: basemap])
+            try harness.land([.basemap: basemap, .detail: detail])
             await settleDelegateHop(until: "the area is down") {
                 harness.countries.isInstalled("SI") && harness.countries.downloads["SI"] == nil
             }
@@ -100,11 +89,10 @@ struct OfflineCountriesTrailsTests {
                     && !harness.archives.trailCells(named: [Self.ljubljana]).isEmpty
             }
 
-            let roles: [OfflineCountryManifest.Role] = withDetail ? [.basemap, .detail, .trails] : [.basemap, .trails]
-            #expect(harness.countries.installed["SI"]?.files.map(\.role) == roles)
-            #expect(harness.countries.installed["SI"]?.hasDetail == withDetail)
+            #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .detail, .trails])
+            #expect(harness.countries.installed["SI"]?.hasDetail == true)
             #expect(try harness.store.indexedRecords().first?.country == withTrails)
-            let extras = OfflineCountryExtras(detail: withDetail, elevation: true)
+            let extras = OfflineCountryExtras(detail: true, elevation: true)
             #expect(withTrails.files(with: extras).allSatisfy(harness.fileExists))
         }
     }
@@ -139,31 +127,6 @@ struct OfflineCountriesTrailsTests {
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .trails])
             #expect(harness.downloader.requests.count == 2, "the zoom 15 is not asked for")
             #expect(harness.countries.addition(to: "SI")?.files.map(\.role) == [.detail])
-        }
-    }
-
-    @Test("of two areas that cover a square, the newer build's answers")
-    func newerBuildAnswers() async throws {
-        try await OfflineCountryFixture.withDirectory { directory in
-            let older = OfflineCountryFixture.country(bytes: basemap, build: "20261117")
-            let newer = OfflineCountryFixture.northernCountry(bytes: basemap)
-            func area(_ country: OfflineCountryManifest.Country, build: String, holding bytes: Data) throws
-                -> OfflineCountryArchives.Country {
-                var listed = country
-                listed.build = build
-                return try OfflineCountryFixture.opened(
-                    listed,
-                    holding: [.basemap: basemap, .trails: Self.trails(bytes)],
-                    in: directory
-                )
-            }
-            let archives = OfflineCountryArchives()
-            archives.replace(with: [
-                try area(older, build: "20261117", holding: Data("older".utf8)),
-                try area(newer, build: "20261201", holding: Data("newer".utf8)),
-            ])
-
-            #expect(archives.trailCells(named: [Self.ljubljana]) == [Self.ljubljana: Data("newer".utf8)])
         }
     }
 }

@@ -45,9 +45,7 @@ struct OfflineDownloadClaimRetryTests {
         }
 
         try sandbox.withStore { context in
-            let hike = try #require(
-                try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-            )
+            let hike = try Fixture.hike(id, in: context)
             #expect(hike.offlineDownloads == [Self.record])
             #expect(try context.fetch(FetchDescriptor<HikeLocalState>()).count == 1)
         }

@@ -15,31 +15,6 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-/// Holds every stubbed save open until the test lets it go.
-///
-/// What a cancellation test needs is fetches that are genuinely still in
-/// flight when `cancel()` lands, and then a way to know their tail has
-/// finished unwinding. Sleeping supplies neither: it only makes both *likely*,
-/// at the cost of the sleep on every run.
-private actor HeldSaves {
-    private var isReleased = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func save() async -> Bool {
-        if !isReleased {
-            await withCheckedContinuation { waiting.append($0) }
-        }
-        return true
-    }
-
-    func release() {
-        isReleased = true
-        let resumed = waiting
-        waiting.removeAll()
-        for continuation in resumed { continuation.resume() }
-    }
-}
-
 private actor AttemptCounter {
     private var attempts = 0
 
@@ -246,10 +221,13 @@ struct OfflineDownloadStateTests {
     /// once the abandoned run has actually finished unwinding.
     @Test("a cancelled download stays cancelled while its tail unwinds")
     func cancelIsFinal() async {
-        let held = HeldSaves()
+        let held = AsyncGate()
         let downloader = OfflineTileDownloader(
             isOnline: { true },
-            saveTile: { _, _ in await held.save() }
+            saveTile: { _, _ in
+                await held.wait()
+                return true
+            }
         )
         downloader.start(route: Fixture.ridgeRoute, source: unreachable, claim: Fixture.unrecordedClaim)
         #expect(downloader.phase == .downloading)
@@ -259,7 +237,7 @@ struct OfflineDownloadStateTests {
         #expect(downloader.completed == 0)
         #expect(downloader.total == 0)
 
-        await held.release()
+        await held.open()
         await downloader.waitForCurrentRun()
         #expect(downloader.phase == .idle, "the abandoned run must not report over a cancellation")
         #expect(downloader.total == 0)
@@ -269,10 +247,13 @@ struct OfflineDownloadStateTests {
     /// second download's state must survive the first one's tail.
     @Test("restarting after a cancel isn't clobbered by the abandoned run")
     func restartAfterCancel() async {
-        let held = HeldSaves()
+        let held = AsyncGate()
         let downloader = OfflineTileDownloader(
             isOnline: { true },
-            saveTile: { _, _ in await held.save() }
+            saveTile: { _, _ in
+                await held.wait()
+                return true
+            }
         )
         let route = Fixture.ridgeRoute
         downloader.start(route: route, source: unreachable, claim: Fixture.unrecordedClaim)
@@ -282,7 +263,7 @@ struct OfflineDownloadStateTests {
 
         // Both runs' saves complete now, so the abandoned one's tail unwinds
         // alongside the live one rather than after it.
-        await held.release()
+        await held.open()
         await downloader.waitForCurrentRun()
 
         // Finished on its own terms — but never knocked back to idle by the

@@ -190,6 +190,18 @@ enum Fixture {
     /// ``OfflineDownloadClaim`` and is pinned by `OfflineDownloadClaimTests`.
     static let unrecordedClaim: OfflineTileDownloader.Claim = { _ in /* no-op */ }
 
+    /// The hike `id` as `context` reads it. Fails the test, at the caller's
+    /// line, when there is none.
+    nonisolated static func hike(
+        _ id: UUID,
+        in context: ModelContext,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Hike {
+        var descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try #require(try context.fetch(descriptor).first, sourceLocation: sourceLocation)
+    }
+
     static func modelContainer() throws -> ModelContainer {
         try ModelContainer.openHikes(isStoredInMemoryOnly: true)
     }

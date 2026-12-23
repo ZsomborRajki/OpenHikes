@@ -35,7 +35,7 @@ struct HikeListMetricsTests {
 
         _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
-        let climb = try #require(refetched(hike.id, in: container)?.climbMeters)
+        let climb = try #require(try refetched(hike.id, in: container).climbMeters)
         #expect(climb < 10)
     }
 
@@ -48,7 +48,7 @@ struct HikeListMetricsTests {
 
         _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
-        let saved = try #require(refetched(hike.id, in: container))
+        let saved = try refetched(hike.id, in: container)
         let climb = try #require(saved.climbMeters)
         // Five hundred metres of genuine ascent, which no deadband should eat.
         #expect(climb > 400)
@@ -67,7 +67,7 @@ struct HikeListMetricsTests {
 
         _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
-        let saved = try #require(refetched(hike.id, in: container))
+        let saved = try refetched(hike.id, in: container)
         #expect(saved.climbMeters == nil)
         #expect(saved.descentMeters == nil)
     }
@@ -83,11 +83,8 @@ struct HikeListMetricsTests {
     /// found and runs 27 now, so the name is no longer load-bearing — it stays
     /// because a helper that says what it fetches beats one that collides with
     /// every caller's local.
-    private func refetched(_ hikeID: UUID, in container: ModelContainer) -> Hike? {
-        let context = ModelContext(container)
-        var descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
-        descriptor.fetchLimit = 1
-        return try? context.fetch(descriptor).first
+    private func refetched(_ hikeID: UUID, in container: ModelContainer) throws -> Hike {
+        try Fixture.hike(hikeID, in: ModelContext(container))
     }
 
     /// Two hundred points wandering inside a metre of one height.

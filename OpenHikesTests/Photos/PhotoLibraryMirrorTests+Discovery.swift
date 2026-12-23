@@ -96,9 +96,7 @@ extension PhotoLibraryMirrorTests {
 
         let container = try ModelContainer.openHikes(url: storeURL, localURL: localURL)
         let context = ModelContext(container)
-        let reopened = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })).first
-        )
+        let reopened = try Fixture.hike(hikeID, in: context)
         let asset = try #require(writer.saves.last?.createdAsset)
         #expect(reopened.photos.map(\.id) == [photoID])
         #expect(reopened.photos.first?.assetLocalIdentifier == asset)
