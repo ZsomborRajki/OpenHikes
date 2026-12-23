@@ -100,7 +100,7 @@ struct SheetDestinationStateTests {
                 shape: .empty,
                 tint: .green
             ),
-            defaults: try #require(UserDefaults(suiteName: "SheetDestinationStateTests.walkShare"))
+            defaults: Scratch.defaults()
         )
         let shown = share.generation
         share.closed()

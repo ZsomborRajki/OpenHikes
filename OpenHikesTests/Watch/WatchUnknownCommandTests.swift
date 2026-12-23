@@ -17,7 +17,7 @@ import WatchConnectivity
 struct WatchUnknownCommandTests {
     @Test("a command this phone does not know is answered, with a reply the watch reads as no outcome")
     func anUnknownCommandIsAnswered() throws {
-        let defaults = try #require(UserDefaults(suiteName: "watch-unknown-command-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         let coordinator = WatchSessionCoordinator(container: try Fixture.modelContainer(), defaults: defaults)
         var message = try WatchLink.message(WatchRecordingCommand(action: .pause))
         let body = try #require(message[WatchLink.bodyKey] as? Data)

@@ -68,17 +68,13 @@ struct AppStorageInvalidationTests {
     /// hiker's position.
     private static let unrelatedWrites = 5
 
-    private func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "AppStorageInvalidationTests-\(UUID().uuidString)"))
-    }
-
     private func host(_ view: some View, defaults: UserDefaults) throws -> HostedWindow {
         try HostedWindow(view.defaultAppStorage(defaults))
     }
 
     @Test("a write to any key re-runs a body holding @AppStorage")
     func appStorageWakesForEveryWrite() async throws {
-        let defaults = try defaults()
+        let defaults = Scratch.defaults()
         let counter = BodyCounter()
         let window = try host(AppStorageProbe(counter: counter), defaults: defaults)
         defer { window.dismiss() }
@@ -101,7 +97,7 @@ struct AppStorageInvalidationTests {
 
     @Test("a switch bound with @AppStorage follows the store the view is given, both ways")
     func switchFollowsTheGivenStore() async throws {
-        let defaults = try defaults()
+        let defaults = Scratch.defaults()
         defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         let log = SwitchLog()
         let window = try host(SwitchProbe(log: log), defaults: defaults)
@@ -123,7 +119,7 @@ struct AppStorageInvalidationTests {
 
     @Test("a body reading stored settings re-runs only for its own key")
     func storedSettingsWakeForTheirOwnKey() async throws {
-        let defaults = try defaults()
+        let defaults = Scratch.defaults()
         let settings = StoredSettings(defaults: defaults)
         let counter = BodyCounter()
         let window = try host(StoredSettingsProbe(counter: counter, settings: settings), defaults: defaults)

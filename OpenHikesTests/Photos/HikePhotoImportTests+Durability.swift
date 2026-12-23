@@ -29,7 +29,7 @@ extension HikePhotoImportTests {
     /// not been written yet.
     @Test("an added photo's attach is on disk before the library copy is made")
     func addSavesBeforeMirroring() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let writer = StubPhotoLibraryWriter()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
@@ -66,7 +66,7 @@ extension HikePhotoImportTests {
 
     @Test("an attach that cannot be saved keeps neither the row nor the file")
     func addRollsBackWhenTheSaveFails() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let writer = StubPhotoLibraryWriter()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
@@ -99,7 +99,7 @@ extension HikePhotoImportTests {
     /// moved on from takes the attempt back as a refused commit does (#1280).
     @Test("a pin that no longer holds keeps neither the row nor the file")
     func addTakesBackAPinThatNoLongerHolds() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
@@ -130,27 +130,13 @@ extension HikePhotoImportTests {
     /// from a committed one.
     @Test("a photo reported as added is still attached in a fresh context")
     func addSurvivesAReopen() async throws {
-        let sandbox = Sandbox()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "photo-import-store-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let storeURL = directory.appendingPathComponent("OpenHikes.store")
-        let localURL = directory.appendingPathComponent("OpenHikesLocal.store")
+        let sandbox = PhotoStoreSandbox()
+        let directory = try Scratch.folder()
 
         let hikeID: UUID
         let photoID: UUID
         do {
-            let container = try ModelContainer.openHikes(
-                url: storeURL,
-                localURL: localURL
-            )
+            let container = try Scratch.container(in: directory)
             let context = ModelContext(container)
             let hike = Fixture.hike(in: context)
             // Deliberately the only commit in this block: if `add` does not
@@ -167,10 +153,7 @@ extension HikePhotoImportTests {
             photoID = photo.id
         }
 
-        let container = try ModelContainer.openHikes(
-            url: storeURL,
-            localURL: localURL
-        )
+        let container = try Scratch.container(in: directory)
         let context = ModelContext(container)
         let reopened = try Fixture.hike(hikeID, in: context)
 

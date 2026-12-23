@@ -278,11 +278,7 @@ final class HikeRecorderTests {
     let context: ModelContext
     let source = StubRecordingLocationSource()
     let clock = TestClock()
-    let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent(
-            "recording-sandbox-\(UUID().uuidString)",
-            isDirectory: true
-        )
+    let directory: URL
     // periphery:ignore - the strong reference that keeps the recorder alive
     // for the length of the test; never read back.
     var recorder: HikeRecorder?
@@ -290,14 +286,7 @@ final class HikeRecorderTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: directory)
+        directory = try Scratch.folder()
     }
 
     func makeRecorder(
@@ -328,9 +317,7 @@ final class HikeRecorderTests {
         autoPauseEvidence: (@Sendable (AutoPauseEvidence.Record) -> Void)? = nil,
         configureDefaults: (UserDefaults) -> Void = { _ in /* no-op */ }
     ) -> HikeRecorder {
-        let defaults = UserDefaults(
-            suiteName: "hike-recorder-settings-\(UUID().uuidString)"
-        ) ?? UserDefaults.standard
+        let defaults = Scratch.defaults()
         // Off unless a test asks for it, though the app's switch starts on:
         // most of this suite scripts a recorder that stays where it is while
         // the clock is moved, which is a stop to Auto-Pause, and each of

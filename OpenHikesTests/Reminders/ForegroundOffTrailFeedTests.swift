@@ -52,7 +52,7 @@ final class ForegroundOffTrailFeedTests {
         clock = TestClock()
         let container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
         tracker = BackgroundTrailTracker(
             container: container,
             monitor: StubLocationMonitor(),

@@ -38,9 +38,8 @@ struct SyncedSettingsMirrorDeliveryTests {
         SettingsSwitch.savePhotosToLibrary.key: true,
     ]
 
-    private static func defaults(holding values: [String: Any]) throws -> UserDefaults {
-        let name = "SyncedSettingsMirrorDeliveryTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+    private static func defaults(holding values: [String: Any]) -> UserDefaults {
+        let defaults = Scratch.defaults()
         for (key, value) in values { defaults.set(value, forKey: key) }
         return defaults
     }
@@ -55,8 +54,8 @@ struct SyncedSettingsMirrorDeliveryTests {
     /// `defaults`, and the notification each write posts arrives while the
     /// others are still this device's old values; none of those may go up.
     @Test("Starting over a store that disagrees takes iCloud's values and sends nothing")
-    func startSendsNothingStale() throws {
-        let defaults = try Self.defaults(holding: Self.local)
+    func startSendsNothingStale() {
+        let defaults = Self.defaults(holding: Self.local)
         let store = InMemoryCloudSettingsStore(Self.remote)
         let mirror = SyncedSettingsMirror(defaults: defaults, store: store, notificationCenter: .default)
 
@@ -74,13 +73,13 @@ struct SyncedSettingsMirrorDeliveryTests {
     /// change, so whichever the pull writes first, the other two are still
     /// this device's when its notification arrives.
     @Test("Starting again after a stop takes iCloud's values and sends nothing")
-    func restartSendsNothingStale() throws {
+    func restartSendsNothingStale() {
         let agreed: [String: Any] = [
             SettingsKey.tileProviderID: Constants.osm,
             SettingsSwitch.hikingRoutes.key: true,
             SettingsSwitch.savePhotosToLibrary.key: true,
         ]
-        let defaults = try Self.defaults(holding: agreed)
+        let defaults = Self.defaults(holding: agreed)
         let store = InMemoryCloudSettingsStore(agreed)
         let mirror = SyncedSettingsMirror(defaults: defaults, store: store, notificationCenter: .default)
         mirror.start()
@@ -101,8 +100,8 @@ struct SyncedSettingsMirrorDeliveryTests {
     /// its `set` returns, which is why an edit on the main thread is never
     /// left pending behind an incoming change.
     @Test("A choice made here is sent before its write returns")
-    func localEditIsSentAtOnce() throws {
-        let defaults = try Self.defaults(holding: Self.local)
+    func localEditIsSentAtOnce() {
+        let defaults = Self.defaults(holding: Self.local)
         let store = InMemoryCloudSettingsStore(Self.local)
         let mirror = SyncedSettingsMirror(defaults: defaults, store: store, notificationCenter: .default)
         mirror.start()

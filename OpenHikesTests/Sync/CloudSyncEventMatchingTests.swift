@@ -26,9 +26,8 @@ import Testing
 struct CloudSyncEventMatchingTests {
     /// Its own defaults suite, as `CloudSyncCoordinatorTests` gives each of
     /// its cases, and an account that can sync.
-    private static func coordinator() throws -> CloudSyncCoordinator {
-        let name = "CloudSyncEventMatchingTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+    private static func coordinator() -> CloudSyncCoordinator {
+        let defaults = Scratch.defaults()
         let coordinator = CloudSyncCoordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
         return coordinator
@@ -37,8 +36,8 @@ struct CloudSyncEventMatchingTests {
     /// The order the issue reproduced: the export ends first, while the
     /// import is still running.
     @Test("an export that ends while an import runs leaves the row syncing")
-    func anEndLeavesTheOtherEventRunning() throws {
-        let coordinator = try Self.coordinator()
+    func anEndLeavesTheOtherEventRunning() {
+        let coordinator = Self.coordinator()
         let anImport = MirroringEvent(.import)
         let anExport = MirroringEvent(.export)
 
@@ -61,8 +60,8 @@ struct CloudSyncEventMatchingTests {
         "a failure beside a success comes to the same row whichever ends first",
         arguments: [true, false]
     )
-    func failureBesideASuccess(importEndsFirst: Bool) throws {
-        let coordinator = try Self.coordinator()
+    func failureBesideASuccess(importEndsFirst: Bool) {
+        let coordinator = Self.coordinator()
         let anImport = MirroringEvent(.import)
         let anExport = MirroringEvent(.export)
         let refusal = CKError(.permissionFailure)
@@ -86,8 +85,8 @@ struct CloudSyncEventMatchingTests {
     /// A dropped connection under the import, while the export went through:
     /// the row waits for iCloud, and says when this device last synced.
     @Test("a transient failure beside a success waits for iCloud under the time the success earned")
-    func transientBesideASuccess() throws {
-        let coordinator = try Self.coordinator()
+    func transientBesideASuccess() {
+        let coordinator = Self.coordinator()
         let anImport = MirroringEvent(.import)
         let anExport = MirroringEvent(.export)
 
@@ -105,8 +104,8 @@ struct CloudSyncEventMatchingTests {
         "a finished import or export stamps the time, and a finished setup does not",
         arguments: [NSPersistentCloudKitContainer.EventType.import, .export, .setup]
     )
-    func onlyAnImportOrAnExportStamps(type: NSPersistentCloudKitContainer.EventType) throws {
-        let coordinator = try Self.coordinator()
+    func onlyAnImportOrAnExportStamps(type: NSPersistentCloudKitContainer.EventType) {
+        let coordinator = Self.coordinator()
         let event = MirroringEvent(type)
 
         coordinator.apply(event.began)
@@ -119,8 +118,8 @@ struct CloudSyncEventMatchingTests {
     /// A setup is not a sync, and its end says nothing about the import
     /// still running beside it.
     @Test("a setup that ends beside an import stamps nothing and leaves the import running")
-    func setUpBesideAnImport() throws {
-        let coordinator = try Self.coordinator()
+    func setUpBesideAnImport() {
+        let coordinator = Self.coordinator()
         let setup = MirroringEvent(.setup)
         let anImport = MirroringEvent(.import)
 
@@ -141,8 +140,8 @@ struct CloudSyncEventMatchingTests {
     /// ended is a later attempt whose beginning went unheard: over a row at
     /// rest, it is a round of its own, as its beginning would have made it.
     @Test("an end whose beginning was never heard, begun after the last round, settles the row by itself")
-    func anUnheardLaterAttempt() throws {
-        let coordinator = try Self.coordinator()
+    func anUnheardLaterAttempt() {
+        let coordinator = Self.coordinator()
         let refused = MirroringEvent(.export)
         coordinator.apply(refused.began)
         coordinator.apply(refused.ended(error: CKError(.permissionFailure)))
@@ -160,8 +159,8 @@ struct CloudSyncEventMatchingTests {
     /// flight. It ran beside the failed round, so its success joins that
     /// round rather than clearing what it raised.
     @Test("an end whose beginning was never heard, begun before the last round ended, keeps its failure")
-    func anUnheardEarlierEventJoinsTheLastRound() throws {
-        let coordinator = try Self.coordinator()
+    func anUnheardEarlierEventJoinsTheLastRound() {
+        let coordinator = Self.coordinator()
         let earlierImport = MirroringEvent(.import, startDate: .now.addingTimeInterval(-60))
         let refused = MirroringEvent(.export)
         let refusal = CKError(.permissionFailure)
@@ -177,8 +176,8 @@ struct CloudSyncEventMatchingTests {
     /// And while events are in flight, it joins them rather than closing
     /// the round under them.
     @Test("an end whose beginning was never heard does not settle a round still running")
-    func anUnheardBeginningJoinsTheRound() throws {
-        let coordinator = try Self.coordinator()
+    func anUnheardBeginningJoinsTheRound() {
+        let coordinator = Self.coordinator()
         let anImport = MirroringEvent(.import)
 
         coordinator.apply(anImport.began)
@@ -196,8 +195,8 @@ struct CloudSyncEventMatchingTests {
     /// never did, kept, would hold the row on "Syncing…" through every round
     /// after it.
     @Test("losing the account forgets the events in flight")
-    func pausingForgetsTheEventsInFlight() throws {
-        let coordinator = try Self.coordinator()
+    func pausingForgetsTheEventsInFlight() {
+        let coordinator = Self.coordinator()
         coordinator.apply(MirroringEvent(.export).began)
 
         coordinator.status.paused()

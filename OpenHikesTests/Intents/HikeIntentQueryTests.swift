@@ -265,9 +265,7 @@ final class HikeIntentQueryTests {
         let instance = HikeRecorder(
             container: container,
             source: StubRecordingLocationSource(),
-            defaults: UserDefaults(
-                suiteName: "hike-intent-queries-\(UUID().uuidString)"
-            ) ?? .standard,
+            defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(
                 read: { PowerState() },
                 observesNotifications: false

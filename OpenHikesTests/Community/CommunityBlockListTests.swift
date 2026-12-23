@@ -12,20 +12,16 @@ import Testing
 @MainActor
 @Suite("Community block list")
 struct CommunityBlockListTests {
-    private static func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "CommunityBlockListTests-\(UUID().uuidString)"))
-    }
-
     @Test("a fresh device blocks nobody")
-    func startsEmpty() throws {
-        let blocks = CommunityBlockList(defaults: try Self.defaults())
+    func startsEmpty() {
+        let blocks = CommunityBlockList(defaults: Scratch.defaults())
         #expect(blocks.isEmpty)
         #expect(!blocks.isBlocked(.stub()))
     }
 
     @Test("blocking hides every hike that author published")
-    func blockingHidesTheAuthor() throws {
-        let blocks = CommunityBlockList(defaults: try Self.defaults())
+    func blockingHidesTheAuthor() {
+        let blocks = CommunityBlockList(defaults: Scratch.defaults())
         let reported = CommunityListing.stub(id: "listing-1", authorID: "author-1")
         let theirOther = CommunityListing.stub(id: "listing-2", authorID: "author-1")
         let somebodyElse = CommunityListing.stub(id: "listing-3", authorID: "author-2")
@@ -45,8 +41,8 @@ struct CommunityBlockListTests {
     /// string — and would fail open for the one person it is meant to stop,
     /// who need only type something else next time.
     @Test("a block follows the author and not the name they typed")
-    func blockingIsKeyedOnIdentityRatherThanName() throws {
-        let blocks = CommunityBlockList(defaults: try Self.defaults())
+    func blockingIsKeyedOnIdentityRatherThanName() {
+        let blocks = CommunityBlockList(defaults: Scratch.defaults())
         blocks.block(.stub(id: "listing-1", authorName: "Anna", authorID: "author-1"))
 
         // Same person, a different name on the next submission: still blocked.
@@ -56,8 +52,8 @@ struct CommunityBlockListTests {
     }
 
     @Test("unblocking gives their hikes back")
-    func unblockingIsReversible() throws {
-        let blocks = CommunityBlockList(defaults: try Self.defaults())
+    func unblockingIsReversible() {
+        let blocks = CommunityBlockList(defaults: Scratch.defaults())
         let listing = CommunityListing.stub(authorID: "author-1")
         blocks.block(listing)
         blocks.unblock("author-1")
@@ -68,8 +64,8 @@ struct CommunityBlockListTests {
     }
 
     @Test("unblocking everyone empties the list")
-    func unblockAllClearsIt() throws {
-        let blocks = CommunityBlockList(defaults: try Self.defaults())
+    func unblockAllClearsIt() {
+        let blocks = CommunityBlockList(defaults: Scratch.defaults())
         blocks.block(.stub(id: "listing-1", authorID: "author-1"))
         blocks.block(.stub(id: "listing-2", authorID: "author-2"))
         blocks.unblockAll()
@@ -79,8 +75,8 @@ struct CommunityBlockListTests {
     }
 
     @Test("a repeated block keeps its original name, date and position")
-    func blockingIsIdempotent() throws {
-        let defaults = try Self.defaults()
+    func blockingIsIdempotent() {
+        let defaults = Scratch.defaults()
         let blocks = CommunityBlockList(defaults: defaults)
         let earlier = Date(timeIntervalSince1970: 1_750_000_000)
         blocks.block(.stub(authorName: "Anna", authorID: "author-1"), at: earlier)
@@ -93,8 +89,8 @@ struct CommunityBlockListTests {
     }
 
     @Test("removing a middle block preserves order and reblocking puts it first")
-    func removalAndReblockingPreserveOrder() throws {
-        let defaults = try Self.defaults()
+    func removalAndReblockingPreserveOrder() {
+        let defaults = Scratch.defaults()
         let blocks = CommunityBlockList(defaults: defaults)
         for id in ["author-1", "author-2", "author-3"] {
             blocks.block(.stub(authorID: id))
@@ -117,7 +113,7 @@ struct CommunityBlockListTests {
 
     @Test("storage stays an ordered array of blocked authors")
     func storageKeepsItsArrayShape() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         let stored = [
             CommunityBlockList.BlockedAuthor(id: "author-2", name: "Bence", blockedAt: .distantFuture),
             CommunityBlockList.BlockedAuthor(id: "author-1", name: "Anna", blockedAt: .distantPast),
@@ -137,8 +133,8 @@ struct CommunityBlockListTests {
     /// Settings draws this list, and the entry a hiker just made is the one
     /// they are most likely to have made by accident.
     @Test("the newest block is listed first, with the name and the day")
-    func theListIsOrderedForUndoing() throws {
-        let blocks = CommunityBlockList(defaults: try Self.defaults())
+    func theListIsOrderedForUndoing() {
+        let blocks = CommunityBlockList(defaults: Scratch.defaults())
         let earlier = Date(timeIntervalSince1970: 1_750_000_000)
         blocks.block(.stub(authorName: "Anna", authorID: "author-1"), at: earlier)
         blocks.block(
@@ -153,8 +149,8 @@ struct CommunityBlockListTests {
     /// A block list that forgot itself on the next launch would be a block
     /// that quietly stopped working — and the hiker would never be told.
     @Test("a block survives the launch it was made in")
-    func blocksArePersisted() throws {
-        let defaults = try Self.defaults()
+    func blocksArePersisted() {
+        let defaults = Scratch.defaults()
         CommunityBlockList(defaults: defaults).block(.stub(authorName: "Anna", authorID: "author-1"))
 
         let reopened = CommunityBlockList(defaults: defaults)
@@ -167,8 +163,8 @@ struct CommunityBlockListTests {
     /// record — but if one ever did, adding an empty key would hide every
     /// *other* listing missing the same field.
     @Test("a listing naming no author cannot be blocked")
-    func anEmptyAuthorIsRefused() throws {
-        let blocks = CommunityBlockList(defaults: try Self.defaults())
+    func anEmptyAuthorIsRefused() {
+        let blocks = CommunityBlockList(defaults: Scratch.defaults())
         blocks.block(.stub(id: "listing-1", authorID: ""))
 
         #expect(blocks.isEmpty)
@@ -180,8 +176,8 @@ struct CommunityBlockListTests {
     /// least not take the app down with it, and must not erase what it could
     /// not read.
     @Test("unreadable stored blocks leave the list empty rather than failing")
-    func corruptStorageIsSurvivable() throws {
-        let defaults = try Self.defaults()
+    func corruptStorageIsSurvivable() {
+        let defaults = Scratch.defaults()
         defaults.set(Data("not json".utf8), forKey: SettingsKey.communityBlockedAuthors)
 
         #expect(CommunityBlockList(defaults: defaults).isEmpty)

@@ -32,7 +32,7 @@ struct WatchSentTrailRecoveryTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try #require(UserDefaults(suiteName: "watch-sent-trail-recovery-\(UUID().uuidString)"))
+        defaults = Scratch.defaults()
     }
 
     /// A hike in the store, sent, and handed over long ago, as the list

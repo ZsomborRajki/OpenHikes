@@ -34,7 +34,7 @@ extension MapCoordinatorTests {
         )
         let route = try GPXImport.load(from: url).route
         let provider = try #require(BundledTrailGraphProvider(fixtureName: UITestTrailTagFixture.trailGraphName))
-        let defaults = try #require(UserDefaults(suiteName: "MapCoordinatorTests-difficulty-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.difficulty.rawValue, forKey: SettingsKey.routeColoring)
         return GradedFixture(
             hike: Fixture.hike(in: context, route: route),

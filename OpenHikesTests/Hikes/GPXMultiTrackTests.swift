@@ -42,12 +42,7 @@ struct GPXMultiTrackTests {
     """
 
     private func openStore(in directory: URL) throws -> ModelContext {
-        ModelContext(
-            try ModelContainer.openHikes(
-                url: directory.appending(path: "OpenHikes.store"),
-                localURL: directory.appending(path: "OpenHikesLocal.store")
-            )
-        )
+        ModelContext(try Scratch.container(in: directory))
     }
 
     // MARK: The parse

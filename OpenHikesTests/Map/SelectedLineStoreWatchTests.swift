@@ -74,26 +74,6 @@ struct SelectedLineStoreWatchTests {
         let checked: Int
     }
 
-    /// Where the stores go: emptied once per run, never during one — see
-    /// `StoreSandbox` for why.
-    private static let sandbox: URL = {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "selected-line-watch", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: root)
-        return root
-    }()
-
-    /// Both stores on disk, as the app opens them: the in-memory store was
-    /// measured to keep a different history of an identical write.
-    private static func container() throws -> ModelContainer {
-        let directory = sandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
-    }
-
     /// A saved hike selected as the app selects one: read by a reader, then
     /// followed from the moment that read began, with a neighbor in the same
     /// store. Autosave is off, so an unsaved edit stays unsaved until a test
@@ -103,9 +83,10 @@ struct SelectedLineStoreWatchTests {
         making: StoreHistoryCheck.Making? = nil,
         holding: Set<Int> = []
     ) async throws -> Stage {
-        let container = try Self.container()
+        // On disk, as the app opens them: the in-memory store was measured to
+        // keep a different history of an identical write.
+        let container = try Scratch.container()
         let main = container.mainContext
-        main.autosaveEnabled = false
         let hike = Fixture.hike(in: main, title: "Followed", route: Self.original)
         let neighbor = Fixture.hike(in: main, title: "Neighbor", route: Self.original)
         try await RemoteChangeLog.save(main, settling: hike)

@@ -160,9 +160,8 @@ struct WalkShareLayoutTests {
     }
 
     @Test("the layout comes back as it was left")
-    func remembersTheLayout() throws {
-        let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.remembers"))
-        defaults.removePersistentDomain(forName: "WalkShareLayoutTests.remembers")
+    func remembersTheLayout() {
+        let defaults = Scratch.defaults()
         var layout = WalkShareLayout.standard
         layout.format = .square
         layout[.stats].center = CGPoint(x: 0.25, y: 0.75)
@@ -177,9 +176,8 @@ struct WalkShareLayoutTests {
     }
 
     @Test("nothing remembered, or nothing readable, is the standard layout")
-    func unreadableIsStandard() throws {
-        let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.unreadable"))
-        defaults.removePersistentDomain(forName: "WalkShareLayoutTests.unreadable")
+    func unreadableIsStandard() {
+        let defaults = Scratch.defaults()
         #expect(WalkShareLayout.remembered(in: defaults) == .standard)
         #expect(!WalkShareLayout.isRemembered(in: defaults))
 
@@ -192,9 +190,8 @@ struct WalkShareLayoutTests {
     /// card the shape of its screen, and could count the date among the
     /// figures. That is another card's arrangement, so it is left behind.
     @Test("a layout an earlier build remembered reads as none")
-    func earlierLayoutIsStandard() throws {
-        let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.earlier"))
-        defaults.removePersistentDomain(forName: "WalkShareLayoutTests.earlier")
+    func earlierLayoutIsStandard() {
+        let defaults = Scratch.defaults()
         let earlier = """
         {"stats":{"center":[0.5,0.27],"scale":1},"route":{"center":[0.7,0.72],"scale":1.4},\
         "statsStyle":"card","routeStyle":"bare","lineColor":"trail",\
@@ -207,9 +204,8 @@ struct WalkShareLayoutTests {
     }
 
     @Test("a remembered value outside the rules is brought back inside them")
-    func rememberedValuesAreClamped() throws {
-        let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.clamped"))
-        defaults.removePersistentDomain(forName: "WalkShareLayoutTests.clamped")
+    func rememberedValuesAreClamped() {
+        let defaults = Scratch.defaults()
         var layout = WalkShareLayout.standard
         layout[.route].scale = 40
         layout.square.stats.scale = 0

@@ -146,7 +146,7 @@ extension MapCoordinatorTests {
         let route = try GPXImport.load(from: url).route
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, title: "Coloured", route: route)
-        let defaults = try #require(UserDefaults(suiteName: "MapCoordinatorTests-elevation-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
         let shading = RouteShading(provider: nil, defaults: defaults)
         let cache = DisplayedRouteCoordinateCache()

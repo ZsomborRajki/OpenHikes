@@ -92,15 +92,12 @@ struct WikimediaCommonsCacheTests {
         }
     }
 
-    private final class Scratch {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WikimediaCommonsCacheTests-\(UUID().uuidString)", isDirectory: true)
+    private struct CommonsFolder {
+        let root = Scratch.path()
 
         var store: CommonsPhotoStore { CommonsPhotoStore(directory: root.appending(path: "store")) }
 
         func downloads() -> URL { root.appending(path: UUID().uuidString) }
-
-        deinit { try? FileManager.default.removeItem(at: root) }
     }
 
     private static let geosearch = "list=geosearch"
@@ -112,14 +109,14 @@ struct WikimediaCommonsCacheTests {
         radiusMeters: 1500
     )
 
-    private static func source(_ commons: StubCommons, _ scratch: Scratch) -> WikimediaCommonsSource {
+    private static func source(_ commons: StubCommons, _ scratch: CommonsFolder) -> WikimediaCommonsSource {
         WikimediaCommonsSource(transport: commons.transport, pause: { _ in /* never busy */ }, store: scratch.store)
     }
 
     @Test("a second search over the same area asks for no file details")
     func knownFilesAreNotAskedAbout() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         let source = Self.source(commons, scratch)
 
         let first = try await source.photos(in: Self.area, avoiding: [], downloadingInto: scratch.downloads())
@@ -137,7 +134,7 @@ struct WikimediaCommonsCacheTests {
     @Test("a file this app may not show is not asked about again either")
     func refusedFilesAreRemembered() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         let source = Self.source(commons, scratch)
 
         _ = try await source.photos(in: Self.area, avoiding: [], downloadingInto: scratch.downloads())
@@ -153,7 +150,7 @@ struct WikimediaCommonsCacheTests {
     @Test("a page the answer says nothing about is not remembered, and is asked about again")
     func silentPagesAreAskedAgain() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         let source = Self.source(commons, scratch)
         commons.sayNothing(about: 2)
 
@@ -174,7 +171,7 @@ struct WikimediaCommonsCacheTests {
     @Test("a geosearch that fails falls back to the files found there before")
     func failedGeosearchUsesWhatWasFound() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         let source = Self.source(commons, scratch)
         let first = try await source.photos(in: Self.area, avoiding: [], downloadingInto: scratch.downloads())
 
@@ -188,7 +185,7 @@ struct WikimediaCommonsCacheTests {
     @Test("with nothing kept, a geosearch that fails finds nothing")
     func failedGeosearchWithNothingKept() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         commons.refuse(Self.geosearch)
 
         let photos = try await Self.source(commons, scratch)
@@ -201,7 +198,7 @@ struct WikimediaCommonsCacheTests {
     @Test("a photograph's thumbnail is fetched again from where it came, and nothing else is asked")
     func downloadAgain() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         let source = Self.source(commons, scratch)
         let found = try await source.photos(in: Self.area, avoiding: [], downloadingInto: scratch.downloads())
         let first = try #require(found.first)
@@ -221,7 +218,7 @@ struct WikimediaCommonsCacheTests {
     @Test("a photograph with nowhere to fetch from is not fetched again")
     func noThumbnailNoDownload() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         let source = Self.source(commons, scratch)
         let found = try await source.photos(in: Self.area, avoiding: [], downloadingInto: scratch.downloads())
         var first = try #require(found.first)
@@ -234,7 +231,7 @@ struct WikimediaCommonsCacheTests {
     @Test("without a store, every search asks for the details again")
     func noStoreKeepsNothing() async throws {
         let commons = StubCommons()
-        let scratch = Scratch()
+        let scratch = CommonsFolder()
         let source = WikimediaCommonsSource(transport: commons.transport, pause: { _ in /* never busy */ })
 
         _ = try await source.photos(in: Self.area, avoiding: [], downloadingInto: scratch.downloads())

@@ -62,7 +62,7 @@ final class TrailWalkEndBoundaryTests {
         monitor = StubLocationMonitor()
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
         defaults.set(true, forKey: SettingsSwitch.liveActivities.key)
         presenter = StubHikeActivityPresenter()
         controller = HikeLiveActivityController(

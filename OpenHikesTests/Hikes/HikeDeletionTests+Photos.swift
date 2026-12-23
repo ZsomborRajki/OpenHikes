@@ -54,7 +54,7 @@ extension HikeDeletionTests {
     /// survives it.
     @Test("a deleted hike is on disk before its photo files are erased")
     func deletionSavesBeforeErasing() async throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = try await Self.savedHike(
             withPhotos: 3,
@@ -87,7 +87,7 @@ extension HikeDeletionTests {
 
     @Test("a deletion that cannot be saved keeps the hike and every file")
     func deletionRestoresWhenTheSaveFails() async throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = try await Self.savedHike(
             withPhotos: 2,
@@ -122,7 +122,7 @@ extension HikeDeletionTests {
     /// and nothing erased until it lands.
     @Test("deleting several hikes at once erases all of their files, after the save")
     func deletingSeveralHikesErasesAllOfTheirFiles() async throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let first = try await Self.savedHike(
             withPhotos: 2,
@@ -151,7 +151,7 @@ extension HikeDeletionTests {
 
     @Test("deleting a hike with no photos commits and erases nothing")
     func deletingAHikeWithNoPhotos() throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         try context.save()

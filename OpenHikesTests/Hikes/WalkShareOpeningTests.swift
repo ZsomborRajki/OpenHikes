@@ -41,9 +41,9 @@ struct WalkShareOpeningTests {
     }
 
     @Test("a turn of the phone while the first photo loads leaves the card on that photo, and opens nothing twice")
-    func aTurnKeepsTheFirstPhoto() async throws {
+    func aTurnKeepsTheFirstPhoto() async {
         let asked = WalkShareMapAsks()
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareOpeningTests.turn", mapRenderer: asked.renderer)
+        let (model, _) = WalkShareFixture.model(mapRenderer: asked.renderer)
         let held = HeldLoad()
         defer { held.release() }
         let photo = WalkShareFixture.photo()
@@ -66,9 +66,9 @@ struct WalkShareOpeningTests {
     }
 
     @Test("with no photograph, or one that cannot be opened, the card opens on the map and says nothing")
-    func noPhotoOpensOnTheMap() async throws {
+    func noPhotoOpensOnTheMap() async {
         for first in [nil, WalkSharePictureSource.photo(UUID())] {
-            let (model, _) = try WalkShareFixture.model(suite: "WalkShareOpeningTests.map")
+            let (model, _) = WalkShareFixture.model()
 
             model.openOnFirstPicture(first) { nil }
             await model.opening?.value
@@ -79,9 +79,9 @@ struct WalkShareOpeningTests {
     }
 
     @Test("a picture chosen while the first one loads is the card's, and no map follows it")
-    func aChoiceWinsOverTheFirstPicture() async throws {
+    func aChoiceWinsOverTheFirstPicture() async {
         let asked = WalkShareMapAsks()
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareOpeningTests.choice", mapRenderer: asked.renderer)
+        let (model, _) = WalkShareFixture.model(mapRenderer: asked.renderer)
         let held = HeldLoad()
         defer { held.release() }
 
@@ -96,8 +96,8 @@ struct WalkShareOpeningTests {
     }
 
     @Test("a gesture whose view went away ends as a lifted finger would, keeping what it did")
-    func endingGesturesKeepsWhatTheyDid() async throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareOpeningTests.gestures")
+    func endingGesturesKeepsWhatTheyDid() async {
+        let (model, _) = WalkShareFixture.model()
         await model.show(.library) { WalkShareFixture.photo() }
 
         model.framePicture(movedBy: CGSize(width: 40, height: 0), zoomedBy: 1.5)

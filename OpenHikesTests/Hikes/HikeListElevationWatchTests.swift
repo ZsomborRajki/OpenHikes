@@ -199,15 +199,6 @@ final class HikeListElevationStage {
     /// How near two climbs are to count as one.
     private static let tolerance = 0.001
 
-    /// Where the stores go: emptied once per run, never during one — see
-    /// `StoreSandbox` for why.
-    private static let sandbox: URL = {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "hike-list-elevation", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: root)
-        return root
-    }()
-
     let container: ModelContainer
     let hikes: [Hike]
     private let window: HostedWindow?
@@ -219,14 +210,8 @@ final class HikeListElevationStage {
     /// Saves the library, and waits for its remote change to be delivered
     /// before the list's task can be started to hear it.
     init(hostingTheList: Bool) async throws {
-        let directory = Self.sandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
+        container = try Scratch.container()
         let main = container.mainContext
-        main.autosaveEnabled = false
         let library = (0..<6).map { index in
             Fixture.hike(in: main, title: "Trail \(index)", route: Self.line(index, climb: Self.climb(index)))
         }

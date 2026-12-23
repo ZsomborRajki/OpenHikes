@@ -221,7 +221,7 @@ struct WatchWalkHealthExportTests {
         }
 
         static func defaults(savesToHealth: Switch) -> UserDefaults {
-            let defaults = UserDefaults(suiteName: "watch-health-export-\(UUID().uuidString)") ?? .standard
+            let defaults = Scratch.defaults()
             switch savesToHealth {
             case .neverSet: break
             case .off: defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)

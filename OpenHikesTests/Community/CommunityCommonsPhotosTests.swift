@@ -94,14 +94,6 @@ struct CommunityCommonsPhotosTests {
         )
     }
 
-    /// A root of the suite's own, so its sweep never reaches another's.
-    private final class Root {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityCommonsPhotosTests-\(UUID().uuidString)", isDirectory: true)
-
-        deinit { try? FileManager.default.removeItem(at: url) }
-    }
-
     private static func area(latitude: Double) -> CommunitySearchArea {
         CommunitySearchArea(coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: 13.0), radiusMeters: 3000)
     }
@@ -110,8 +102,8 @@ struct CommunityCommonsPhotosTests {
 
     @Test("a search shows what it found, and the next area's answer replaces it")
     func answersReplace() async throws {
-        let root = Root()
-        let photos = CommunityCommonsPhotos(source: StubSource(), root: root.url)
+        let root = Scratch.path()
+        let photos = CommunityCommonsPhotos(source: StubSource(), root: root)
 
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
@@ -129,8 +121,8 @@ struct CommunityCommonsPhotosTests {
     /// tapped again, and its viewer and *Plan a Trail Here* read the file.
     @Test("the answer before stays on disk until the next one lands", .timeLimit(.minutes(1)))
     func previousFilesOutliveOneAnswer() async throws {
-        let root = Root()
-        let photos = CommunityCommonsPhotos(source: StubSource(), root: root.url)
+        let root = Scratch.path()
+        let photos = CommunityCommonsPhotos(source: StubSource(), root: root)
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
         let first = try #require(photos.photos.first).fileURL
@@ -152,12 +144,12 @@ struct CommunityCommonsPhotosTests {
     /// answer's — which it has no name for yet.
     @Test("a launch sweeps what an earlier one left, and keeps its own answers", .timeLimit(.minutes(1)))
     func launchSweepsEarlierLaunches() async throws {
-        let root = Root()
-        let earlier = root.url.appendingPathComponent("earlier", isDirectory: true)
+        let root = Scratch.path()
+        let earlier = root.appendingPathComponent("earlier", isDirectory: true)
         try FileManager.default.createDirectory(at: earlier, withIntermediateDirectories: true)
         try PhotoDiscoveryFixture.sampleImageData().write(to: earlier.appendingPathComponent("left.jpeg"))
 
-        let photos = CommunityCommonsPhotos(source: StubSource(), root: root.url)
+        let photos = CommunityCommonsPhotos(source: StubSource(), root: root)
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
         let answer = try #require(photos.photos.first).fileURL
@@ -170,9 +162,9 @@ struct CommunityCommonsPhotosTests {
 
     @Test("a newer search supersedes one still out")
     func newerSearchWins() async {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root.url)
+        let photos = CommunityCommonsPhotos(source: source, root: root)
 
         photos.search(in: Self.area(latitude: StubSource.held + 1))
         await settleDelegateHop(until: "the held search to reach the source") { !source.asked.isEmpty }
@@ -185,10 +177,10 @@ struct CommunityCommonsPhotosTests {
 
     @Test("with the Photos chip off, nothing is asked and what was shown goes")
     func chipOffAsksNothing() async {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
         let filter = TrailPlaceFilter(defaults: nil)
-        let photos = CommunityCommonsPhotos(source: source, filter: filter, root: root.url)
+        let photos = CommunityCommonsPhotos(source: source, filter: filter, root: root)
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
 
@@ -204,12 +196,12 @@ struct CommunityCommonsPhotosTests {
 
     @Test("the map draws none while the maker is up")
     func hiddenWhileDrawing() async {
-        let root = Root()
+        let root = Scratch.path()
         let drawing = Mutex(false)
         let photos = CommunityCommonsPhotos(
             source: StubSource(),
             isHidden: { drawing.withLock { $0 } },
-            root: root.url
+            root: root
         )
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
@@ -225,9 +217,9 @@ struct CommunityCommonsPhotosTests {
 
     @Test("a photograph whose answer is still kept is used as it is")
     func keptFileIsUsedAsItIs() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root.url)
+        let photos = CommunityCommonsPhotos(source: source, root: root)
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
         let first = try #require(photos.photos.first)
@@ -242,9 +234,9 @@ struct CommunityCommonsPhotosTests {
     /// possibly not yet — and a screen still showing it needs another.
     @Test("a photograph two answers old is downloaded again, once")
     func deletedFileIsDownloadedAgain() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root.url)
+        let photos = CommunityCommonsPhotos(source: source, root: root)
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
         let first = try #require(photos.photos.first)
@@ -267,9 +259,9 @@ struct CommunityCommonsPhotosTests {
     /// file is gone.
     @Test("each photograph is downloaded again once, however many ask and in whatever order")
     func eachPageIsDownloadedAgainOnce() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root.url)
+        let photos = CommunityCommonsPhotos(source: source, root: root)
         var old: [CommonsPhoto] = []
         for latitude in [47.6, 47.65] {
             photos.search(in: Self.area(latitude: latitude))
@@ -296,9 +288,9 @@ struct CommunityCommonsPhotosTests {
 
     @Test("a photograph the newest answer found again is taken from it")
     func samePageFromTheNewestAnswer() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root.url)
+        let photos = CommunityCommonsPhotos(source: source, root: root)
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
         let first = try #require(photos.photos.first)
@@ -317,12 +309,12 @@ struct CommunityCommonsPhotosTests {
 
     @Test("opening the tab asks Commons about the same area, and the pins go with the tab")
     func theTabAsks() async {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
         let browser = CommunityBrowser(
             transport: StubCommunityTransport(),
             blockList: .scratch(),
-            areaPhotos: CommunityCommonsPhotos(source: source, root: root.url)
+            areaPhotos: CommunityCommonsPhotos(source: source, root: root)
         )
         browser.regionDidSettle(communityRegion())
 
@@ -342,12 +334,12 @@ struct CommunityCommonsPhotosTests {
     /// shows a sliver of that, and a photograph off screen is worth nothing.
     @Test("Commons is asked about the part of the area the map shows")
     func theVisiblePartIsAsked() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
         let browser = CommunityBrowser(
             transport: StubCommunityTransport(),
             blockList: .scratch(),
-            areaPhotos: CommunityCommonsPhotos(source: source, root: root.url)
+            areaPhotos: CommunityCommonsPhotos(source: source, root: root)
         )
         let zoomedIn = communityRegion(spanMeters: 3000)
         browser.regionDidSettle(zoomedIn)
@@ -362,13 +354,13 @@ struct CommunityCommonsPhotosTests {
 
     @Test("a refill after a block asks Commons nothing")
     func blockRefillAsksNothing() async {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource()
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(
             transport: transport,
             blockList: .scratch(),
-            areaPhotos: CommunityCommonsPhotos(source: source, root: root.url)
+            areaPhotos: CommunityCommonsPhotos(source: source, root: root)
         )
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
@@ -383,7 +375,7 @@ struct CommunityCommonsPhotosTests {
     @Test("a tapped photo pin goes where the sheet said")
     func pinTapOpens() {
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
-        let photo = Self.photo(at: Self.area(latitude: 47.6).coordinate, in: Root().url)
+        let photo = Self.photo(at: Self.area(latitude: 47.6).coordinate, in: Scratch.path())
         var opened: [CommonsPhoto] = []
         browser.onOpenCommonsPhoto { opened.append($0) }
 

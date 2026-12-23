@@ -193,7 +193,7 @@ struct HealthKitWorkoutWriterTests {
             harness.hike,
             with: harness.request.route,
             distanceMeters: Self.walkMeters / 2,
-            through: try harness.health()
+            through: harness.health()
         ).value
 
         #expect(store.held.count { $0.type == Self.workout } == 1, "Health holds \(store.heldTypes)")
@@ -285,8 +285,8 @@ struct HealthKitWorkoutWriterTests {
 
         /// What an edit replaces this hike's workout through, with the
         /// switch on, as a replacement needs it.
-        func health() throws -> RouteEditWorkout.Health {
-            let defaults = try #require(UserDefaults(suiteName: "HealthKitWorkoutWriterTests-\(UUID().uuidString)"))
+        func health() -> RouteEditWorkout.Health {
+            let defaults = Scratch.defaults()
             defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
             return RouteEditWorkout.Health(
                 writer: writer,

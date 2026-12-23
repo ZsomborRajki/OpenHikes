@@ -27,14 +27,7 @@ extension WatchWalkHealthExportTests {
     @available(iOS 27.0, *)
     @Test("a long walk is written from the line its import handed on, decoding none of it on the main actor")
     func aLongWalkDecodesNothing() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "watch-health-line/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let harness = try Harness(savesToHealth: .on, container: ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        ))
+        let harness = try Harness(savesToHealth: .on, container: Scratch.container())
         let walk = Self.longWalk(fixes: HikeDetailLineTests.longPoints)
         let outcome = await WatchWalkImport.store(walk, in: harness.container)
         let hike = try Self.savedHike(from: outcome, in: harness.container.mainContext)

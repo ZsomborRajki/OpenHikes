@@ -34,14 +34,14 @@ struct SelectedHikeStoreFollowTests {
             container = try Fixture.modelContainer()
             let tiles = TileSandbox()
             sandbox = tiles
-            let modelDefaults = try Self.isolatedDefaults()
+            let modelDefaults = Scratch.defaults()
             modelDefaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
             model = OpenHikesModel(
                 container: container,
                 backgroundTracker: BackgroundTrailTracker(
                     container: container,
                     monitor: StubLocationMonitor(),
-                    defaults: try Self.isolatedDefaults()
+                    defaults: Scratch.defaults()
                 ),
                 autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
                 hikeRecorder: HikeRecorder(container: container),
@@ -49,13 +49,6 @@ struct SelectedHikeStoreFollowTests {
                 weatherManager: WeatherManager(widgetPublisher: .inert),
                 defaults: modelDefaults
             )
-        }
-
-        private static func isolatedDefaults() throws -> UserDefaults {
-            let name = "com.openhikes.tests.store-follow-\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: name))
-            defaults.removePersistentDomain(forName: name)
-            return defaults
         }
     }
 

@@ -38,7 +38,7 @@ struct PhotoViewerDeletionTests {
 
     @Test("a gallery of one has no page left once its photograph has gone")
     func lastPhotoLeavesNoPage() throws {
-        let sandbox = HikePhotoImportTests.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 1, in: context)
 
@@ -57,7 +57,7 @@ struct PhotoViewerDeletionTests {
 
     @Test("a gallery of one stays on its photograph when the store refuses")
     func refusedLastPhotoStaysOnIt() throws {
-        let sandbox = HikePhotoImportTests.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 1, in: context)
 
@@ -78,7 +78,7 @@ struct PhotoViewerDeletionTests {
 
     @Test("a deleted photograph hands the gallery to the one after it, or before it at the end")
     func deletedPhotoMovesToANeighbor() throws {
-        let sandbox = HikePhotoImportTests.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 3, in: context)
 
@@ -107,7 +107,7 @@ struct PhotoViewerDeletionTests {
 
     @Test("a refused delete keeps the gallery on the photograph, not on its neighbor")
     func refusedPhotoKeepsItsPage() throws {
-        let sandbox = HikePhotoImportTests.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 2, in: context)
 

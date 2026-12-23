@@ -38,7 +38,7 @@ struct HikeDetailViewEqualityTests {
 
         init() throws {
             container = try Fixture.modelContainer()
-            let defaults = try #require(UserDefaults(suiteName: "HikeDetailViewEqualityTests-\(UUID().uuidString)"))
+            let defaults = Scratch.defaults()
             autoSave = AutoSaveController(store: sandbox.store, drainInterval: nil)
             entitlement = MapEntitlementStore(defaults: defaults, currentEntitlements: { false })
             settings = StoredSettings(defaults: defaults)

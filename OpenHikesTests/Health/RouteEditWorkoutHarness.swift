@@ -50,7 +50,7 @@ struct RouteEditWorkoutHarness {
     init(savesToHealth: Bool = true, wroteToHealth: Bool = true) throws {
         container = try Fixture.modelContainer()
         hike = Fixture.hike(in: container.mainContext, route: Self.route)
-        defaults = try #require(UserDefaults(suiteName: "RouteEditWorkoutHarness-\(UUID().uuidString)"))
+        defaults = Scratch.defaults()
         defaults.set(savesToHealth, forKey: SettingsSwitch.saveHikesToHealth.key)
         if wroteToHealth {
             try HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true

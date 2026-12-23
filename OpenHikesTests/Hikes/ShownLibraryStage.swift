@@ -31,12 +31,7 @@ final class ShownLibraryStage<Value: Equatable & Sendable> {
         onDisk: Bool = false
     ) throws {
         if onDisk {
-            let directory = shownLibrarySandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            container = try ModelContainer.openHikes(
-                url: directory.appending(path: "OpenHikes.store"),
-                localURL: directory.appending(path: "OpenHikesLocal.store")
-            )
+            container = try Scratch.container()
         } else {
             container = try Fixture.modelContainer()
         }
@@ -78,15 +73,6 @@ final class ShownLibraryStage<Value: Equatable & Sendable> {
         }
     }
 }
-
-/// Where on-disk stores go: emptied once per run, never during one, for the
-/// reason `HikeListElevationStage` gives.
-private let shownLibrarySandbox: URL = {
-    let root = FileManager.default.temporaryDirectory
-        .appending(path: "shown-library", directoryHint: .isDirectory)
-    try? FileManager.default.removeItem(at: root)
-    return root
-}()
 
 nonisolated private struct ReadFailure: Error {}
 

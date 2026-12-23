@@ -135,9 +135,7 @@ final class HikeIntentLibrarySweepTests {
         let instance = HikeRecorder(
             container: container,
             source: StubRecordingLocationSource(),
-            defaults: UserDefaults(
-                suiteName: "hike-intent-library-sweep-\(UUID().uuidString)"
-            ) ?? .standard,
+            defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(
                 read: { PowerState() },
                 observesNotifications: false

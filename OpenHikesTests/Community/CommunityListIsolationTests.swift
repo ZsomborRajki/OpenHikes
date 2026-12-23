@@ -55,7 +55,7 @@ struct CommunityListIsolationTests {
     /// The list of hikes the sheet draws, over `browser`.
     private func hikes(over browser: CommunityBrowser) throws -> MapSheetHikes {
         let container = try Fixture.modelContainer()
-        let defaults = try #require(UserDefaults(suiteName: "CommunityListIsolationTests-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         return MapSheetHikes(
             searchText: "",
             isSearchFocused: false,

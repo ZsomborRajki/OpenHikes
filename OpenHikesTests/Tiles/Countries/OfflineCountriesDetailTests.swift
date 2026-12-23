@@ -200,9 +200,7 @@ struct OfflineCountriesDetailTests {
 
     @Test("Extra Detail is kept for the next launch")
     func kept() async throws {
-        let suite = "offline-countries-detail-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = Scratch.defaults()
         try await OfflineCountryFixture.withDirectory { directory in
             let first = await OfflineCountryHarness.make(in: directory, offering: [slovenia], defaults: defaults)
             #expect(first.countries.includesDetail)

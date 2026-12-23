@@ -19,7 +19,7 @@ import Testing
 extension WidgetFeedSuites.SelectedLineTests {
     @Test("a refresh asked for before a hike is deleted here reads it as gone")
     func aRefreshQueuedBeforeADeletionReadsTheHikeAsGone() async throws {
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
         try context.save()
         let lines = SelectedLine()
@@ -39,7 +39,7 @@ extension WidgetFeedSuites.SelectedLineTests {
     /// a deletion it has not heard of yet.
     @Test("a hike deleted here reads as an empty line")
     func aHikeDeletedHereReadsAsNothing() async throws {
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
         try context.save()
         try HikeDeletion.delete([hike], store: photos.store)

@@ -109,8 +109,8 @@ struct WeatherAlertStateTests {
     /// The distinction the whole feature turns on, held across a launch.
     @Test("the all-clear and nobody-watching survive the store apart")
     func theTwoEmptiesSurviveTheStoreApart() throws {
-        let clearDefaults = try #require(UserDefaults(suiteName: "alerts-\(UUID().uuidString)"))
-        let unwatchedDefaults = try #require(UserDefaults(suiteName: "alerts-\(UUID().uuidString)"))
+        let clearDefaults = Scratch.defaults()
+        let unwatchedDefaults = Scratch.defaults()
 
         let clearStore = WeatherReadingStore(defaults: clearDefaults)
         clearStore.save(snapshot: Self.snapshot(alerts: .clear), subject: .uiTestFixtureSubject)
@@ -126,7 +126,7 @@ struct WeatherAlertStateTests {
 
     @Test("a standing alert keeps its link and its source across a relaunch")
     func anActiveAlertSurvivesTheStore() throws {
-        let defaults = try #require(UserDefaults(suiteName: "alerts-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let alerts = WeatherAlerts.active([Self.summary()])
 
@@ -145,7 +145,7 @@ struct WeatherAlertStateTests {
     /// again rather than restored as either.
     @Test("a reading that never carried alerts is dropped, not given an answer")
     func aBlobWithNoAlertStateIsDiscarded() throws {
-        let defaults = try #require(UserDefaults(suiteName: "alerts-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         store.save(snapshot: Self.snapshot(alerts: .clear), subject: .uiTestFixtureSubject)
         let written = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))

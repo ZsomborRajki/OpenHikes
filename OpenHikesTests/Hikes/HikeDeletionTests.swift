@@ -60,7 +60,7 @@ struct HikeDeletionTests {
     /// ``Hike/resolveDecodedColumns()``.
     @Test("a hike deleted with a change of its own unsaved still answers what its screen reads")
     func deletionKeepsWhatItsScreenReads() throws {
-        let sandbox = HikePhotoImportTests.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context) { hike in
             hike.photos = [HikePhoto(coordinate: CLLocationCoordinate2D(latitude: 47.5, longitude: 11))]

@@ -19,17 +19,13 @@ import Testing
 @MainActor
 @Suite("Hikes sent to the watch, on the phone")
 struct WatchSentHikesPublicationTests {
-    private static func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "watch-sent-hikes-\(UUID().uuidString)"))
-    }
-
     private static func row(_ id: UUID = UUID(), name: String = "Last season's ridge") -> SharedHikeSummary {
         SharedHikeSummary(id: id, name: name, date: .now.addingTimeInterval(-86_400 * 400), distanceMeters: 12_000)
     }
 
     @Test("a hike sent is listed on every library the watch is sent from then on, past the newest fifty")
     func sentHikeIsListed() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         let coordinator = WatchSessionCoordinator(container: try Fixture.modelContainer(), defaults: defaults)
         let old = Self.row()
         let newest = (0 ..< WatchLibraryDigest.hikeBudget).map { _ in Self.row(name: "Recent") }
@@ -47,7 +43,7 @@ struct WatchSentHikesPublicationTests {
 
     @Test("a send outlasts the launch, still owing its trail, and a removal takes the hike off the next library")
     func sendIsKeptAndRemoved() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         let container = try Fixture.modelContainer()
         let hike = Self.row()
         WatchSessionCoordinator(container: container, defaults: defaults).sendToWatch(hike)
@@ -67,7 +63,7 @@ struct WatchSentHikesPublicationTests {
 
     @Test("a deleted hike leaves the library once a sweep after the send no longer holds it")
     func deletedHikeLeavesTheLibrary() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         let coordinator = WatchSessionCoordinator(container: try Fixture.modelContainer(), defaults: defaults)
         let hike = Self.row()
         coordinator.sendToWatch(hike)
@@ -80,7 +76,7 @@ struct WatchSentHikesPublicationTests {
 
     @Test("a change to the hikes sent makes a library already offered pending, and nothing before one")
     func sentHikesChangeResendsTheLibrary() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         var publication = WatchLibraryPublication()
         publication.sentHikesChanged()
         #expect(!publication.isPending, "no library to send yet; the first one reads the list anyway")

@@ -71,9 +71,7 @@ nonisolated enum ReliefFixture {
             cells[ElevationSquareGrid.recordName(for: square)] = file.map { .found($0.encoded()) } ?? .absent
         }
         let database = StubTrailCellDatabase(cells: cells)
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("relief-squares-\(UUID().uuidString)", isDirectory: true)
-        return (ElevationSquareLibrary(database: database, directory: directory), database)
+        return (ElevationSquareLibrary(database: database, directory: Scratch.path()), database)
     }
 
     /// Heights on a tile's own grid, `height` of each sample's column and

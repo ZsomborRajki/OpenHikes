@@ -96,14 +96,7 @@ final class HikeDetailLineTests {
     let lineFetches = HeldFetch()
 
     init() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "hike-detail-line/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
-        container.mainContext.autosaveEnabled = false
+        container = try Scratch.container()
         let lines = SelectedLine(fetch: lineFetches.fetch)
         model = OpenHikesModel(
             container: container,
@@ -111,7 +104,7 @@ final class HikeDetailLineTests {
                 container: container,
                 monitor: StubLocationMonitor(),
                 regionMonitor: FakeTrailRegionMonitor(),
-                defaults: try makeScratchDefaults(),
+                defaults: Scratch.defaults(),
                 lines: lines
             ),
             autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil, lines: lines),
@@ -119,7 +112,7 @@ final class HikeDetailLineTests {
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
             selectedLine: lines,
-            defaults: try makeScratchDefaults()
+            defaults: Scratch.defaults()
         )
     }
 

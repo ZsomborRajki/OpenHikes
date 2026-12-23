@@ -48,13 +48,13 @@ struct WalkDaylightCacheTests {
     }
 
     @Test("moving focus does not move a cached or restored reading", arguments: [false, true], [false, true])
-    func movingFocusKeepsTheReadingsLocation(isTrail: Bool, restored: Bool) throws {
+    func movingFocusKeepsTheReadingsLocation(isTrail: Bool, restored: Bool) {
         let subject: WeatherSubject = isTrail
             ? .trail(Self.vienna, hikeID: UUID(), name: "Elsewhere")
             : .me(Self.vienna)
         let manager: WeatherManager
         if restored {
-            let defaults = try #require(UserDefaults(suiteName: "walk-daylight-\(UUID().uuidString)"))
+            let defaults = Scratch.defaults()
             let store = WeatherReadingStore(defaults: defaults)
             store.save(snapshot: Self.snapshot, subject: subject)
             manager = WeatherManager(store: store, widgetPublisher: .inert)
@@ -79,8 +79,8 @@ struct WalkDaylightCacheTests {
     }
 
     @Test("a deferred restore keeps the source of a reading that arrived first")
-    func restoreKeepsAnArrivedReading() throws {
-        let defaults = try #require(UserDefaults(suiteName: "walk-daylight-\(UUID().uuidString)"))
+    func restoreKeepsAnArrivedReading() {
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         store.save(snapshot: Self.snapshot, subject: .me(Self.vienna))
         let manager = WeatherManager(store: store, widgetPublisher: .inert)

@@ -147,7 +147,7 @@ struct SheetQueryIsolationTests {
             "the sheet is the navigation stack the detail view's sliders write from"
         )
 
-        let defaults = try #require(UserDefaults(suiteName: "SheetQueryIsolationTests-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         let leaf = MapSheetHikes(
             searchText: "",
             isSearchFocused: false,

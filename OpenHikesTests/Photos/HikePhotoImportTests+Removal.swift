@@ -23,7 +23,7 @@ import Testing
 extension HikePhotoImportTests {
     @Test("removing a photo detaches it and deletes its file")
     func removeDetachesAndErases() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let photo = try #require(
@@ -51,7 +51,7 @@ extension HikePhotoImportTests {
     /// order of the two survives it.
     @Test("a removed photo's detach is on disk before its file is erased")
     func removeSavesBeforeErasing() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let photo = try #require(
@@ -86,7 +86,7 @@ extension HikePhotoImportTests {
 
     @Test("a removal that cannot be saved keeps the photo and its file")
     func removeRestoresWhenTheSaveFails() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let photo = try #require(
@@ -118,7 +118,7 @@ extension HikePhotoImportTests {
 
     @Test("removing a photo that isn't attached leaves the rest alone")
     func removeIgnoresAStranger() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let kept = try #require(

@@ -23,8 +23,8 @@ struct WatchAutoPauseParityTests {
     }
 
     @Test("the library the watch is sent carries the phone's switch")
-    func libraryCarriesTheSwitch() throws {
-        let defaults = try #require(UserDefaults(suiteName: "WatchAutoPauseParityTests-\(UUID().uuidString)"))
+    func libraryCarriesTheSwitch() {
+        let defaults = Scratch.defaults()
         let catalog = SharedHikeCatalog(hikes: [])
         #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).autoPauseEnabled == true)
 

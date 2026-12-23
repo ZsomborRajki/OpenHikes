@@ -33,7 +33,7 @@ final class WidgetFeedBudgetTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
         tracker = BackgroundTrailTracker(container: container, defaults: defaults)
         SharedStore.clear()
         try? SharedStore.clearRecording()

@@ -59,7 +59,7 @@ extension WeatherReadingStoreTests {
 
     @Test("a reading 1.8.1 stored is dropped whole, and the next one replaces it", arguments: readingsStoredBy181)
     func aReadingStoredBy181IsDropped(stored: String) throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let data = Data(stored.utf8)
         #expect(throws: Never.self, "precondition: the blob is JSON") { try JSONSerialization.jsonObject(with: data) }
         defaults.set(data, forKey: SettingsKey.lastWeatherReading)
@@ -76,8 +76,8 @@ extension WeatherReadingStoreTests {
     }
 
     @Test("a reading about nowhere on Earth is discarded")
-    func anInvalidCoordinateIsRefused() throws {
-        let defaults = try makeDefaults()
+    func anInvalidCoordinateIsRefused() {
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         store.save(
             snapshot: snapshot(celsius: 4),
@@ -93,7 +93,7 @@ extension WeatherReadingStoreTests {
     /// have to know it all the same.
     @Test("a restored reading prints as it did", arguments: ["en_US", "en_GB", "de_DE", "ja_JP"])
     func aRestoredReadingPrintsAsItDid(identifier: String) throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let saved = snapshot(celsius: 4)
         store.save(snapshot: saved, subject: .me(budapest))

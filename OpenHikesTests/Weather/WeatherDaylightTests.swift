@@ -114,7 +114,7 @@ struct WeatherDaylightTests {
 
     @Test("a stored reading keeps its day's light across a relaunch")
     func daylightSurvivesTheStore() throws {
-        let defaults = try #require(UserDefaults(suiteName: "daylight-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let day = Self.day(
             sunrise: Self.noon,
@@ -132,7 +132,7 @@ struct WeatherDaylightTests {
     /// What a provider with no daily data for the point answers.
     @Test("a reading with no day still restores, with no light")
     func anAbsentDaylightStillRestores() throws {
-        let defaults = try #require(UserDefaults(suiteName: "daylight-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
 
         store.save(snapshot: Self.snapshot(days: []), subject: .uiTestFixtureSubject)

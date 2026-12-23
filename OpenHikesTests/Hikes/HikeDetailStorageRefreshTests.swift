@@ -20,8 +20,8 @@ struct HikeDetailStorageRefreshTests {
     private let clock = CommunitySearchClock()
     private let quietPeriod = Duration.seconds(5)
 
-    private func screen(for hike: Hike, in context: ModelContext) throws -> HikeDetailView {
-        let defaults = try #require(UserDefaults(suiteName: "HikeDetailStorageRefreshTests-\(UUID())"))
+    private func screen(for hike: Hike, in context: ModelContext) -> HikeDetailView {
+        let defaults = Scratch.defaults()
         let time = TestClock()
         return HikeDetailView(
             hike: hike,
@@ -48,7 +48,7 @@ struct HikeDetailStorageRefreshTests {
     func restartedReaderMeasuresLaterDrains() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let detail = try screen(for: hike, in: context)
+        let detail = screen(for: hike, in: context)
         let firstKey = "osm/16/9/9"
         let secondKey = "osm/16/9/10"
         try sandbox.save(key: firstKey)

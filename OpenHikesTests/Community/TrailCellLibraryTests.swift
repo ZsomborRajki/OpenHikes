@@ -66,8 +66,7 @@ struct TrailCellLibraryTests {
     /// Internal rather than private, like the two helpers below, because
     /// `TrailCellLibraryTests+Pages` drives the same library.
     static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-cells-\(UUID().uuidString)")
+        Scratch.path()
     }
 
     /// - Parameter directory: Where the library keeps squares. `nil`, the

@@ -19,10 +19,6 @@ import Testing
 @MainActor
 @Suite("Trail place filter")
 struct TrailPlaceFilterTests {
-    private static func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "TrailPlaceFilterTests-\(UUID().uuidString)"))
-    }
-
     private enum Line {
         static let longitude: Double = 12.86
         static let south: Double = 47.6300
@@ -37,8 +33,8 @@ struct TrailPlaceFilterTests {
 
     /// The current list is the default: nobody has to turn anything on.
     @Test("every kind starts switched on")
-    func everyKindStartsOn() throws {
-        let filter = TrailPlaceFilter(defaults: try Self.defaults())
+    func everyKindStartsOn() {
+        let filter = TrailPlaceFilter(defaults: Scratch.defaults())
 
         #expect(filter.hidden.isEmpty)
         #expect(filter.shown == Set(TrailPointQuery.searchableSymbols))
@@ -47,8 +43,8 @@ struct TrailPlaceFilterTests {
     /// App-wide: a hiker who turned shelters off once finds them off on the
     /// next trail and after the next launch.
     @Test("a switch turned off stays off for the next maker")
-    func theChoiceIsKept() throws {
-        let defaults = try Self.defaults()
+    func theChoiceIsKept() {
+        let defaults = Scratch.defaults()
         let first = TrailPlaceFilter(defaults: defaults)
         first.setShows(false, .shelter)
         first.setShows(false, .parking)
@@ -65,8 +61,8 @@ struct TrailPlaceFilterTests {
     /// know — a symbol a later version added, then downgraded — reads as
     /// nothing rather than failing the whole list.
     @Test("a stored name this build does not know is ignored")
-    func anUnknownStoredNameIsIgnored() throws {
-        let defaults = try Self.defaults()
+    func anUnknownStoredNameIsIgnored() {
+        let defaults = Scratch.defaults()
         defaults.set(["Shelter", "Glacier"], forKey: SettingsKey.trailPlaceHiddenSymbols)
 
         #expect(TrailPlaceFilter(defaults: defaults).hidden == [.shelter])
@@ -75,8 +71,8 @@ struct TrailPlaceFilterTests {
     /// The switch beside the heading starts on and, like the kinds, stays
     /// where it was left for the next maker.
     @Test("the places switch starts on and is kept")
-    func thePlacesSwitchIsKept() throws {
-        let defaults = try Self.defaults()
+    func thePlacesSwitchIsKept() {
+        let defaults = Scratch.defaults()
         let first = TrailPlaceFilter(defaults: defaults)
         #expect(first.placesShown)
 
@@ -88,8 +84,8 @@ struct TrailPlaceFilterTests {
     /// The maker's *Photos* chip starts on — the user's call — and is kept
     /// like the kinds beside it.
     @Test("the photos chip starts on and is kept")
-    func thePhotosChipIsKept() throws {
-        let defaults = try Self.defaults()
+    func thePhotosChipIsKept() {
+        let defaults = Scratch.defaults()
         let first = TrailPlaceFilter(defaults: defaults)
         #expect(first.photosShown)
 

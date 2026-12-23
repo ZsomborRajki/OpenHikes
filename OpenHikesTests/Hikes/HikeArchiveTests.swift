@@ -28,7 +28,7 @@ import UIKit
 #endif
 
 /// A store and an output directory, both removed when the test that made them
-/// ends. A class so `deinit` can do the cleanup, as `PhotoSandbox` is.
+/// ends. A class so `deinit` can do the cleanup.
 nonisolated private final class ArchiveSandbox: Sendable {
     let root: URL
     let output: URL

@@ -336,24 +336,17 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
     // swiftlint:enable async_without_await
 }
 
-/// A photo store with its own directory, removed when the test ends.
+/// A photo store with a directory of its own.
 ///
 /// Never `HikePhotoStore.shared`: both unit bundles are hosted by the app, so
 /// it is running and writing into the real one while these suites read.
-nonisolated final class PhotoStoreSandbox: Sendable {
-    let root: URL
+nonisolated struct PhotoStoreSandbox: Sendable {
+    let root = Scratch.path()
     let store: HikePhotoStore
 
     init() {
-        root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "photo-discovery-\(UUID().uuidString)",
-                isDirectory: true
-            )
         store = HikePhotoStore(storageRoot: root)
     }
-
-    deinit { try? FileManager.default.removeItem(at: root) }
 
     /// Attaches a photograph for each capture time, its picture in this store,
     /// and returns those that were kept.

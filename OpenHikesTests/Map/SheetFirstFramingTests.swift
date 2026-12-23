@@ -35,13 +35,13 @@ struct SheetFirstFramingTests {
             backgroundTracker: BackgroundTrailTracker(
                 container: container,
                 monitor: StubLocationMonitor(),
-                defaults: try makeScratchDefaults()
+                defaults: Scratch.defaults()
             ),
             autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
             hikeRecorder: HikeRecorder(container: container),
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
-            defaults: try makeScratchDefaults()
+            defaults: Scratch.defaults()
         )
     }
 

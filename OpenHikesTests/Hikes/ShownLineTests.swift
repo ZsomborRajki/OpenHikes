@@ -97,14 +97,7 @@ final class ShownLineTests {
     let container: ModelContainer
 
     init() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "shown-line/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
-        container.mainContext.autosaveEnabled = false
+        container = try Scratch.container()
     }
 
     /// The ridge moved half a degree north, with its heights.

@@ -34,7 +34,7 @@ final class BackgroundDeliveryTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
         SharedStore.clear()
     }
 

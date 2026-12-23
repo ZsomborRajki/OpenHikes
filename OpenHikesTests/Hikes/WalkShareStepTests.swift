@@ -22,8 +22,8 @@ struct WalkShareStepTests {
     /// A twentieth of the card's shorter side.
     private static let step: CGFloat = 20
 
-    private static func model(suite: String) throws -> WalkShareEditorModel {
-        try WalkShareFixture.model(suite: suite).model
+    private static func model() -> WalkShareEditorModel {
+        WalkShareFixture.model().model
     }
 
     @Test("each step moves a box a twentieth of the card's width", arguments: WalkShareStep.allCases)
@@ -93,8 +93,8 @@ struct WalkShareStepTests {
     }
 
     @Test("a step through the model is stored as a share of the card")
-    func modelSteps() throws {
-        let model = try Self.model(suite: "WalkShareStepTests.step")
+    func modelSteps() {
+        let model = Self.model()
         model.place(.stats, at: CGPoint(x: 200, y: 300))
         let before = model.layout[.stats].center
 
@@ -108,8 +108,8 @@ struct WalkShareStepTests {
     }
 
     @Test("Larger and Smaller step the scale and stop at its limits")
-    func rescaleStepsAndClamps() throws {
-        let model = try Self.model(suite: "WalkShareStepTests.rescale")
+    func rescaleStepsAndClamps() {
+        let model = Self.model()
         let range = WalkShareWidgetPlacement.scaleRange
 
         model.rescale(.route, larger: true, boxSize: Self.box)
@@ -121,8 +121,8 @@ struct WalkShareStepTests {
     }
 
     @Test("a box grown against an edge is pulled back onto the card at its new size")
-    func rescalePullsBackFromTheEdge() throws {
-        let model = try Self.model(suite: "WalkShareStepTests.edge")
+    func rescalePullsBackFromTheEdge() {
+        let model = Self.model()
         model.place(.route, at: CGPoint(x: 350, y: 400))
 
         model.rescale(.route, larger: true, boxSize: Self.box)
@@ -136,7 +136,7 @@ struct WalkShareStepTests {
 
     @Test("a box held against a margin stays held when it is resized")
     func rescaleKeepsAHeldBoxHeld() throws {
-        let model = try Self.model(suite: "WalkShareStepTests.held")
+        let model = Self.model()
         let held = model.layout[.stats].center
         try #require(held == CGPoint(x: 0, y: 1), "a first card's figures are held bottom left")
 
@@ -147,8 +147,8 @@ struct WalkShareStepTests {
     }
 
     @Test("the photograph steps and zooms, and never shows past its edge")
-    func photoStepsAndZooms() async throws {
-        let model = try Self.model(suite: "WalkShareStepTests.photo")
+    func photoStepsAndZooms() async {
+        let model = Self.model()
         await model.show(.library) { WalkShareFixture.photo() }
 
         // A landscape photograph on an upright card fills its height exactly.
@@ -171,8 +171,8 @@ struct WalkShareStepTests {
     }
 
     @Test("a map is neither stepped nor zoomed, since it carries its maker's mark")
-    func mapStaysPut() async throws {
-        let model = try Self.model(suite: "WalkShareStepTests.map")
+    func mapStaysPut() async {
+        let model = Self.model()
         await model.showMap()
 
         model.stepPhoto(.left)
@@ -183,8 +183,8 @@ struct WalkShareStepTests {
     }
 
     @Test("what VoiceOver says after a step names the ninth and the size")
-    func spokenPlacement() throws {
-        let model = try Self.model(suite: "WalkShareStepTests.spoken")
+    func spokenPlacement() {
+        let model = Self.model()
         model.place(.stats, at: CGPoint(x: 60, y: 40))
         model.resize(.stats, to: 1.5)
 

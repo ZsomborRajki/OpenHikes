@@ -100,7 +100,7 @@ extension PhotoDiscoveryControllerTests {
         let store = FailingStore()
         let library = StubPhotoLibraryFixture(assets: [PhotoDiscoveryFixture.asset("a", atStep: 2)])
         let controller = PhotoDiscoveryController(reader: library, work: store.work)
-        let container = try Self.containerOnDisk()
+        let container = try Scratch.container()
         let hike = try Self.savedHike(in: container.mainContext)
         let sheet = Self.sheetTask(controller, on: hike)
         await settleDelegateHop(until: "the watch's first look has failed too") { store.fetches >= 2 }

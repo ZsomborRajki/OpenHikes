@@ -82,10 +82,6 @@ struct WeatherDailyForecastTests {
         }
     }
 
-    private func makeDefaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "weather-daily-\(UUID().uuidString)"))
-    }
-
     private func snapshot(days: [WeatherDaySummary]) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "cloud.rain.fill",
@@ -122,7 +118,7 @@ struct WeatherDailyForecastTests {
 
     @Test("the week survives the trip through the stored blob")
     func roundTripsThroughTheStore() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let week = days(WeatherDailyPolicy.horizon, from: capturedAt)
         WeatherReadingStore(defaults: defaults)
             .save(snapshot: snapshot(days: week), subject: .me(anywhere))
@@ -143,7 +139,7 @@ struct WeatherDailyForecastTests {
     /// is allowed to mean.
     @Test("an empty week is stored as an empty week")
     func anEmptyWeekSurvivesAsEmpty() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults)
             .save(snapshot: snapshot(days: []), subject: .me(anywhere))
 
@@ -157,7 +153,7 @@ struct WeatherDailyForecastTests {
     /// that draws no badge for the few seconds until WeatherKit answers.
     @Test("a reading stored before the week existed is dropped, not patched")
     func aBlobWithNoWeekIsDiscarded() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults)
             .save(snapshot: snapshot(days: days(3, from: capturedAt)), subject: .me(anywhere))
         let written = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
@@ -181,7 +177,7 @@ struct WeatherDailyForecastTests {
     /// fetched again, and the *Daylight* card has a day's own light to draw.
     @Test("a reading stored before its days carried their sun is dropped, not patched")
     func aBlobWithNoSunIsDiscarded() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults)
             .save(snapshot: snapshot(days: days(3, from: capturedAt)), subject: .me(anywhere))
         let written = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
@@ -205,7 +201,7 @@ struct WeatherDailyForecastTests {
     /// once it is read in another.
     @Test("a day's range comes back as the same reading in the reader's units")
     func temperaturesSurviveTheUnitFix() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let fahrenheit = WeatherDaySummary(
             date: capturedAt,
             symbolName: "sun.max.fill",

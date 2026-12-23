@@ -61,27 +61,6 @@ extension PhotoDiscoveryControllerTests {
         case matching = "matching"
     }
 
-    /// Where a store on disk goes: emptied once per run, never during one —
-    /// see `StoreSandbox` for why.
-    private static let storesRoot: URL = {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "photo-discovery-line-edits", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: root)
-        return root
-    }()
-
-    /// Both stores on disk, as the app opens them. A test keeps the container
-    /// for as long as it keeps a hike in it. Shared with the read-failure
-    /// half, whose sheet follows saves as this one's does.
-    static func containerOnDisk() throws -> ModelContainer {
-        let directory = storesRoot.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
-    }
-
     /// A search and the watch that follows it, as the sheet's task runs them.
     static func sheetTask(_ controller: PhotoDiscoveryController, on hike: Hike) -> Task<Void, Never> {
         Task { @MainActor in
@@ -278,7 +257,7 @@ extension PhotoDiscoveryControllerTests {
     func lineReceivedWithTheGridUp(edit: PhotoLineEdit) async throws {
         let library = StubPhotoLibraryFixture(assets: [PhotoDiscoveryFixture.asset("a", atStep: 2)])
         let controller = PhotoDiscoveryController(reader: library)
-        let container = try Self.containerOnDisk()
+        let container = try Scratch.container()
         let hike = try Self.savedHike(in: container.mainContext)
         let sheet = Self.sheetTask(controller, on: hike)
         await settleDelegateHop(until: "the grid is up") { controller.phase == .results }
@@ -300,7 +279,7 @@ extension PhotoDiscoveryControllerTests {
     func walkReceivedIsSearched() async throws {
         let library = StubPhotoLibraryFixture(assets: [PhotoDiscoveryFixture.asset("a", atStep: 4.5)])
         let controller = PhotoDiscoveryController(reader: library)
-        let container = try Self.containerOnDisk()
+        let container = try Scratch.container()
         let hike = try Self.savedHike(in: container.mainContext, route: PhotoDiscoveryFixture.unstampedRoute)
         let sheet = Self.sheetTask(controller, on: hike)
         await settleDelegateHop(until: "the sheet says the route has no clock") { controller.phase == .unsupported }
@@ -320,7 +299,7 @@ extension PhotoDiscoveryControllerTests {
         let sandbox = PhotoStoreSandbox()
         let library = StubPhotoLibraryFixture(assets: [PhotoDiscoveryFixture.asset("a", atStep: 4.5)])
         let controller = PhotoDiscoveryController(reader: library)
-        let container = try Self.containerOnDisk()
+        let container = try Scratch.container()
         let hike = try Self.savedHike(in: container.mainContext, route: PhotoDiscoveryFixture.unstampedRoute)
         try await Self.saveWalk(on: hike, in: container)
         await controller.search(in: hike)
@@ -369,7 +348,7 @@ extension PhotoDiscoveryControllerTests {
             ]
         )
         let controller = PhotoDiscoveryController(reader: library, work: log.work)
-        let container = try Self.containerOnDisk()
+        let container = try Scratch.container()
         let hike = try Self.savedHike(in: container.mainContext)
         let hikeID = hike.id
         let sheet = Self.sheetTask(controller, on: hike)

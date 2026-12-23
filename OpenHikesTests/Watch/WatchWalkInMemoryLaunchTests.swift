@@ -20,21 +20,17 @@ import Testing
 struct WatchWalkInMemoryLaunchTests {
     private typealias Fixture = WatchWalkImportTests.Fixture
 
-    private static func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "watch-walk-in-memory-\(UUID().uuidString)"))
-    }
-
     @Test("an in-memory launch takes no walk, so no receipt has the watch delete it")
     func inMemoryLaunchLeavesTheWalkOnTheWatch() async throws {
         let walk = Fixture.walk()
         let fallback = try Fixture.modelContainer()
         let inMemory = WatchSessionCoordinator(
             container: fallback,
-            defaults: try Self.defaults(),
+            defaults: Scratch.defaults(),
             storageIsDurable: false
         )
         let durableStore = try Fixture.modelContainer()
-        let durable = WatchSessionCoordinator(container: durableStore, defaults: try Self.defaults())
+        let durable = WatchSessionCoordinator(container: durableStore, defaults: Scratch.defaults())
 
         #expect(!inMemory.keep(walk), "refused: the import and its receipt never start")
         #expect(durable.keep(walk))

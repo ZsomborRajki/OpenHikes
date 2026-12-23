@@ -59,20 +59,15 @@ struct WatchWalkDeletionTests {
 
     @Test("the deletion is remembered across a reopen of both stores")
     func theDeletionSurvivesAReopen() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("watch-walk-deletion-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let storeURL = directory.appendingPathComponent("OpenHikes.store")
-        let localURL = directory.appendingPathComponent("OpenHikesLocal.store")
+        let directory = try Scratch.folder()
         let walk = Fixture.walk()
 
         do {
-            let container = try ModelContainer.openHikes(url: storeURL, localURL: localURL)
+            let container = try Scratch.container(in: directory)
             _ = try await importThenDelete(walk, in: container)
         }
 
-        let reopened = try ModelContainer.openHikes(url: storeURL, localURL: localURL)
+        let reopened = try Scratch.container(in: directory)
         let again = await WatchWalkImport.store(walk, in: reopened)
 
         #expect(try Fixture.hikeCount(in: reopened) == 0)

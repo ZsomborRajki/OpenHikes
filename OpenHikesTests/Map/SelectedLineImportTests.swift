@@ -77,15 +77,8 @@ final class SelectedLineImportTests {
     private let reloads = WidgetReloadSpy()
 
     init() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "selected-line-import/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
-        container.mainContext.autosaveEnabled = false
-        defaults = try makeScratchDefaults()
+        container = try Scratch.container()
+        defaults = Scratch.defaults()
         defaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
         SharedStore.clear()
     }
@@ -257,7 +250,7 @@ final class SelectedLineImportTests {
         let provider = try #require(BundledTrailGraphProvider(fixtureName: UITestTrailTagFixture.trailGraphName))
         let hike = Fixture.hike(in: container.mainContext, route: route)
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
-        let byDifficulty = try makeScratchDefaults()
+        let byDifficulty = Scratch.defaults()
         byDifficulty.set(RouteColoring.difficulty.rawValue, forKey: SettingsKey.routeColoring)
         let lines = SelectedLine()
         let shading = RouteShading(provider: provider, defaults: byDifficulty, lines: lines)

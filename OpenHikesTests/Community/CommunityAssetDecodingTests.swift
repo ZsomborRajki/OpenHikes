@@ -32,13 +32,10 @@ import Testing
 struct CommunityAssetDecodingTests {
     private static let hikeDate = Date(timeIntervalSince1970: 1_700_000_000)
 
-    /// A scratch directory per test, removed when the test leaves.
     private let directory: URL
 
     init() throws {
-        directory = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            .appendingPathComponent("community-assets-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        directory = try Scratch.folder()
     }
 
     private func pins(_ count: Int) -> [CommunityPhotoPin] {

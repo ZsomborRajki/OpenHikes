@@ -34,14 +34,10 @@ struct RouteShadingTests {
         try #require(BundledTrailGraphProvider(fixtureName: UITestTrailTagFixture.trailGraphName))
     }
 
-    private func scratchDefaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "RouteShadingTests-\(UUID().uuidString)"))
-    }
-
     /// Scratch defaults with the control at *Difficulty*, which is what most
     /// of these are about and is not the default.
-    private func difficultyDefaults() throws -> UserDefaults {
-        let defaults = try scratchDefaults()
+    private func difficultyDefaults() -> UserDefaults {
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.difficulty.rawValue, forKey: SettingsKey.routeColoring)
         return defaults
     }
@@ -50,7 +46,7 @@ struct RouteShadingTests {
     func followingMeasuresTheHike() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
-        let shading = RouteShading(provider: try fixtureProvider(), defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: try fixtureProvider(), defaults: difficultyDefaults())
 
         shading.follow(hike)
         await shading.measurement?.value
@@ -67,7 +63,7 @@ struct RouteShadingTests {
         let provider = try fixtureProvider()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: route)
-        let shading = RouteShading(provider: provider, defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: provider, defaults: difficultyDefaults())
 
         shading.follow(hike)
         await shading.measurement?.value
@@ -85,8 +81,8 @@ struct RouteShadingTests {
     }
 
     @Test("colouring is by elevation until it is changed, and the change outlives the launch")
-    func theColoringIsRemembered() throws {
-        let defaults = try scratchDefaults()
+    func theColoringIsRemembered() {
+        let defaults = Scratch.defaults()
         let shading = RouteShading(provider: nil, defaults: defaults)
         #expect(shading.coloring == .elevation)
 
@@ -99,12 +95,12 @@ struct RouteShadingTests {
     /// The control replaced an on/off switch; a hiker who had turned that
     /// off should not find the colours back on after updating.
     @Test("the old switch, turned off, reads as None until the control is moved")
-    func theOldSwitchCarriesOver() throws {
-        let off = try scratchDefaults()
+    func theOldSwitchCarriesOver() {
+        let off = Scratch.defaults()
         off.set(false, forKey: SettingsKey.legacyRouteDifficultyColors)
         #expect(RouteShading(provider: nil, defaults: off).coloring == .off)
 
-        let on = try scratchDefaults()
+        let on = Scratch.defaults()
         on.set(true, forKey: SettingsKey.legacyRouteDifficultyColors)
         #expect(RouteShading(provider: nil, defaults: on).coloring == RouteColoring.initial)
 
@@ -116,7 +112,7 @@ struct RouteShadingTests {
     func noneClearsAndDifficultyRestores() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
-        let shading = RouteShading(provider: try fixtureProvider(), defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: try fixtureProvider(), defaults: difficultyDefaults())
         shading.follow(hike)
         await shading.measurement?.value
         let revision = shading.revision
@@ -136,7 +132,7 @@ struct RouteShadingTests {
 
     @Test("at None, following a hike measures nothing")
     func noneMeansNoFetch() throws {
-        let defaults = try scratchDefaults()
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.off.rawValue, forKey: SettingsKey.routeColoring)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
@@ -152,7 +148,7 @@ struct RouteShadingTests {
     func followingNilClears() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
-        let shading = RouteShading(provider: try fixtureProvider(), defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: try fixtureProvider(), defaults: difficultyDefaults())
         shading.follow(hike)
         await shading.measurement?.value
 
@@ -172,7 +168,7 @@ struct RouteShadingTests {
         let route = try fixtureRoute()
         let first = Fixture.hike(in: context, route: route)
         let second = Fixture.hike(in: context, title: "Second", route: route)
-        let shading = RouteShading(provider: try fixtureProvider(), defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: try fixtureProvider(), defaults: difficultyDefaults())
         shading.follow(first)
         await shading.measurement?.value
 
@@ -189,7 +185,7 @@ struct RouteShadingTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
         hike.difficultyBreakdown = TrailDifficultyBreakdown(metersByCategory: [.unknown: 800, .unmapped: 200])
-        let shading = RouteShading(provider: try fixtureProvider(), defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: try fixtureProvider(), defaults: difficultyDefaults())
 
         shading.follow(hike)
 
@@ -203,7 +199,7 @@ struct RouteShadingTests {
     func refollowingAnUngradedHikeClears() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
-        let shading = RouteShading(provider: try fixtureProvider(), defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: try fixtureProvider(), defaults: difficultyDefaults())
         shading.follow(hike)
         await shading.measurement?.value
         #expect(!shading.stretches.isEmpty)
@@ -223,7 +219,7 @@ struct RouteShadingTests {
         let route = try fixtureRoute()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: route)
-        let defaults = try scratchDefaults()
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
         let shading = RouteShading(provider: nil, defaults: defaults)
 
@@ -243,7 +239,7 @@ struct RouteShadingTests {
     func changingModeClearsFirst() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
-        let shading = RouteShading(provider: try fixtureProvider(), defaults: try difficultyDefaults())
+        let shading = RouteShading(provider: try fixtureProvider(), defaults: difficultyDefaults())
         shading.follow(hike)
         await shading.measurement?.value
         #expect(!shading.stretches.isEmpty)
@@ -264,7 +260,7 @@ struct RouteShadingTests {
     func replacedLineIsMeasuredAgain() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
-        let defaults = try scratchDefaults()
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
         let shading = RouteShading(provider: nil, defaults: defaults)
         shading.follow(hike)
@@ -293,7 +289,7 @@ struct RouteShadingTests {
         let context = try Fixture.modelContext()
         let flat = try fixtureRoute().map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
         let hike = Fixture.hike(in: context, route: flat)
-        let defaults = try scratchDefaults()
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
         let shading = RouteShading(provider: nil, defaults: defaults)
 
