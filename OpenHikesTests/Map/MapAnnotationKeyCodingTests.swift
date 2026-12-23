@@ -33,6 +33,7 @@ struct MapAnnotationKeyCodingTests {
         ("TrailDraftPhotoAnnotation", TrailDraftPhotoAnnotation.self),
         ("PhotoMapAnnotation", PhotoMapAnnotation.self),
         ("WalkTimeLeftAnnotation", WalkTimeLeftAnnotation.self),
+        ("RouteTrimHandleAnnotation", RouteTrimHandleAnnotation.self),
     ]
 
     @Test("every annotation answers to title")
