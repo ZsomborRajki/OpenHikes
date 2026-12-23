@@ -14,6 +14,7 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikesData
+import OpenHikesShared
 import Testing
 
 @Suite("Trail walk standstill")
@@ -116,8 +117,8 @@ struct TrailWalkStandstillTests {
     /// that fix's accuracy, and the first swing back is weighed against two.
     @Test("a match where the walk already is sets what a turn is weighed against", arguments: [1.0, -1.0])
     func aMatchInPlaceRefreshesTheReference(way: Double) {
-        let onward: TrailWalkDirection = way > 0 ? .towardsEnd : .towardsStart
-        let back: TrailWalkDirection = way > 0 ? .towardsStart : .towardsEnd
+        let onward: RouteTravelDirection = way > 0 ? .towardsEnd : .towardsStart
+        let back: RouteTravelDirection = way > 0 ? .towardsStart : .towardsEnd
         var coverage = TrailWalkCoverage()
         for step in [0.0, 80, 110] {
             coverage.record(distance: 3000 + way * step)

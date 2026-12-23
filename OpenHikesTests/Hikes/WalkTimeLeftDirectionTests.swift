@@ -12,6 +12,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import RealModule
 import Testing
 
@@ -64,7 +65,7 @@ struct WalkTimeLeftDirectionTests {
     private func expectEstimate(
         at position: Double,
         coverage: TrailWalkCoverage,
-        heading: TrailWalkDirection
+        heading: RouteTravelDirection
     ) throws {
         let towardsStart = heading == .towardsStart
         let expected = try towardsStart ? Self.climbToStart(from: position) : Self.climbToEnd(from: position)

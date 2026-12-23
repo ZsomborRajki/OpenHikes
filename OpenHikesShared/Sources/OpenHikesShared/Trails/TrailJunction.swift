@@ -13,11 +13,6 @@
 
 import Foundation
 
-public enum RouteTravelDirection: String, Codable, Sendable, Hashable, CaseIterable {
-    case towardsEnd = "towardsEnd"
-    case towardsStart = "towardsStart"
-}
-
 /// What a hiker has to do at a junction to stay on the trail. Raw values are
 /// a wire format: they cross to the watch inside ``WatchTrailPackage``.
 public enum JunctionManeuver: String, Codable, Sendable, Hashable, CaseIterable {

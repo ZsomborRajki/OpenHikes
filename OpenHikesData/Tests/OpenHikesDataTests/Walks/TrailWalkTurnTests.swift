@@ -11,6 +11,7 @@
 
 import Foundation
 @testable import OpenHikesData
+import OpenHikesShared
 import Testing
 
 @Suite("Trail walk turns")
@@ -54,12 +55,12 @@ struct TrailWalkTurnTests {
     /// From either end, and from the middle, where the nearer end says
     /// nothing about where the hiker set off from.
     @Test("a walk goes the way it set off", arguments: [
-        (0.0, 400.0, TrailWalkDirection.towardsEnd),
-        (6000.0, 5600.0, TrailWalkDirection.towardsStart),
-        (3000.0, 3400.0, TrailWalkDirection.towardsEnd),
-        (3000.0, 2600.0, TrailWalkDirection.towardsStart),
+        (0.0, 400.0, RouteTravelDirection.towardsEnd),
+        (6000.0, 5600.0, RouteTravelDirection.towardsStart),
+        (3000.0, 3400.0, RouteTravelDirection.towardsEnd),
+        (3000.0, 2600.0, RouteTravelDirection.towardsStart),
     ])
-    func aWalkGoesTheWayItSetOff(start: Double, end: Double, way: TrailWalkDirection) {
+    func aWalkGoesTheWayItSetOff(start: Double, end: Double, way: RouteTravelDirection) {
         var coverage = TrailWalkCoverage()
         walk(from: start, to: end, into: &coverage)
         #expect(coverage.direction == way)
@@ -69,7 +70,7 @@ struct TrailWalkTurnTests {
     /// because each is measured from the furthest the walk has got.
     @Test("a match behind the one before it is no turn, however often it happens", arguments: [1.0, -1.0])
     func gpsBacksteps(way: Double) {
-        let expected: TrailWalkDirection = way > 0 ? .towardsEnd : .towardsStart
+        let expected: RouteTravelDirection = way > 0 ? .towardsEnd : .towardsStart
         var coverage = TrailWalkCoverage()
         walk(from: 3000, to: 3000 + way * 300, into: &coverage)
         for offset in [260.0, 300, 330, 270, 340, 400, 350, 410] {

@@ -206,7 +206,7 @@ final class JunctionGuide {
         let before = guided?.announcer
         guided?.profile = line
         guided?.announcer = before?.replacingJunctions(with: found.junctions)
-            ?? JunctionAnnouncer(junctions: found.junctions, direction: walk.travelDirection)
+            ?? JunctionAnnouncer(junctions: found.junctions, direction: walk.record?.coverage.direction)
         guided?.isPartial = found.isPartial
         guided?.isOwed = found.awaitsNetwork
         Self.logger.info(

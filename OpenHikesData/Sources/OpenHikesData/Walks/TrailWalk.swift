@@ -69,14 +69,6 @@ nonisolated public enum TrailWalkPhase: String, Codable, Hashable, Sendable {
     case paused = "paused"
 }
 
-/// Which way along the route a walk is going.
-nonisolated public enum TrailWalkDirection: String, Codable, Hashable, Sendable {
-    /// The way the route's distances run.
-    case towardsEnd = "towardsEnd"
-    /// Back towards the route's stored start.
-    case towardsStart = "towardsStart"
-}
-
 /// The union of along-route intervals a walk's matches have spanned, which
 /// way each was walked, and which way the walk is going now.
 ///
@@ -94,7 +86,7 @@ nonisolated public struct TrailWalkCoverage: Codable, Equatable, Sendable {
     /// Where the last on-route match landed: `nil` before the first, and after
     /// a break in continuity.
     public private(set) var lastMatchedDistance: Double?
-    /// ``TrailWalkDirection`` by raw value.
+    /// ``RouteTravelDirection`` by raw value.
     private var directionID: String?
     /// How far the matches have got the way the walk is going, which a turn is
     /// measured from; before it has a way, where they began. `nil` before the
@@ -184,8 +176,8 @@ nonisolated public struct TrailWalkCoverage: Codable, Equatable, Sendable {
     /// on every swing. A step past ``TrailWalkPolicy/gapBoundMeters`` always
     /// counts, because every step of a significant-change feed can be that
     /// long.
-    public var direction: TrailWalkDirection? {
-        directionID.flatMap(TrailWalkDirection.init(rawValue:))
+    public var direction: RouteTravelDirection? {
+        directionID.flatMap(RouteTravelDirection.init(rawValue:))
     }
 
     /// Moves ``direction`` on for a match at `distance`, of a fix good to
@@ -199,7 +191,7 @@ nonisolated public struct TrailWalkCoverage: Codable, Equatable, Sendable {
             return
         }
         let step = distance - reached
-        let way: TrailWalkDirection = step == 0 ? direction ?? .towardsEnd : step < 0 ? .towardsStart : .towardsEnd
+        let way: RouteTravelDirection = step == 0 ? direction ?? .towardsEnd : step < 0 ? .towardsStart : .towardsEnd
         let turn = Self.turnMeters(between: furthestThisWayAccuracyMeters ?? 0, and: accuracy)
         guard way == direction || abs(step) >= turn else { return }
         directionID = way.rawValue
