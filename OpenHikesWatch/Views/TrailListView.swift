@@ -2,17 +2,9 @@
 //  TrailListView.swift
 //  OpenHikesWatch
 //
-//  The hiker's trails, as the phone last described them.
-//
-//  Rows are ``SharedHikeSummary``s — a name, a date and a length, which is
-//  what a picker row shows everywhere else in this project. Tapping one asks
-//  the phone for its geometry; the trail that arrives opens as a map in
-//  ``TrailMapScreen``.
-//
-//  The trails the hiker sent from the phone come first, under a heading of
-//  their own, whatever their age: they are the ones picked for the walk
-//  ahead, kept on this watch to open with the phone out of range (#1992).
-//  The newest hikes follow, less those, so no trail is listed twice.
+//  The hiker's trails, as the phone last described them. The ones sent from the
+//  phone come first, whatever their age, because they are kept here to open out
+//  of its range. The newest hikes follow, less those.
 //
 
 import Foundation
@@ -44,15 +36,8 @@ struct TrailListView: View {
 
     private func rows(_ hikes: [SharedHikeSummary]) -> some View {
         ForEach(hikes) { hike in
-            // The request is made by the destination rather than by
-            // the row, so a trail opened from anywhere asks the same
-            // way — and so a row is an ordinary `NavigationLink` with
-            // the traits the system gives one.
-            //
-            // A *value* rather than a closure, so the same destination
-            // can be reached by pushing onto the stack's path instead
-            // of by tapping. `WatchRootView` owns the path and the
-            // `navigationDestination` that resolves this.
+            // The destination asks for the trail, so one opened from anywhere
+            // asks the same way.
             NavigationLink(
                 value: WatchTrailDestination(hikeID: hike.id, name: hike.name)
             ) {
@@ -61,11 +46,9 @@ struct TrailListView: View {
         }
     }
 
-    /// Three different absences, said as three different sentences. A hiker
-    /// whose phone has never been in range is waiting; one whose library is
-    /// genuinely empty has nothing to wait for; one with no companion app has
-    /// nothing at all. Drawing one spinner for all three is how a watch comes
-    /// to look broken when it is working.
+    /// Three absences, three sentences: a phone never in range is waited for,
+    /// an empty library is not, and without the companion app there is nothing
+    /// at all.
     @ViewBuilder private var emptyState: some View {
         if !model.link.isCompanionInstalled {
             ContentUnavailableView(
@@ -74,12 +57,8 @@ struct TrailListView: View {
                 description: Text("Install OpenHikes on the iPhone paired with this watch to send trails across.")
             )
         } else if model.library.sentAt == .distantPast {
-            // Two sentences, because the two cases want different things from
-            // the hiker. In range, the watch has already asked and the honest
-            // report is that it is waiting for an answer — telling somebody to
-            // open an app they have open is how this screen used to be wrong.
-            // Out of range there is nothing to wait for yet, and bringing the
-            // phone closer is the whole of what helps.
+            // In range the watch has already asked and is waiting. Out of
+            // range, bringing the phone closer is what helps.
             ContentUnavailableView(
                 "Waiting for Your iPhone",
                 systemImage: "antenna.radiowaves.left.and.right",
@@ -112,11 +91,7 @@ struct TrailListView: View {
     }
 }
 
-/// One trail, as a row.
-///
-/// One accessibility element rather than three, which is the rule the app's
-/// `HikeRow` follows and for the same reason: a row read out as three
-/// fragments is three swipes to hear one trail.
+/// One trail, as a row, and one accessibility element.
 private struct TrailRow: View {
     let hike: SharedHikeSummary
 

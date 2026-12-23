@@ -2,19 +2,15 @@
 //  JunctionCueBanner.swift
 //  OpenHikesWatch
 //
-//  The junction warning the watch has just tapped, over whatever screen is up.
-//
-//  The only view that reads ``WatchJunctionCue``, so a cue arriving redraws
-//  this and nothing above it — `WatchRootView`, which places it, reads
-//  nothing (*Render isolation* in `AGENTS.md`).
+//  The junction warning the watch has just tapped, over whatever screen is up,
+//  and the only view that reads ``WatchJunctionCue``.
 //
 
 import OpenHikesShared
 import SwiftUI
 
 struct JunctionCueBanner: View {
-    /// How long a cue stays up. Long enough to raise a wrist after the tap
-    /// and read it; the cue at the junction replaces the one before it.
+    /// Long enough to raise a wrist after the tap and read it.
     private static let shownFor: Duration = .seconds(10)
     private static let cornerRadius: CGFloat = 14
 
@@ -47,8 +43,8 @@ struct JunctionCueBanner: View {
             .accessibilityHint(Text("Hides this warning."))
             .onTapGesture { model.junctionCue.dismiss(shown.id) }
             .task(id: shown.id) {
-                // A banner's own time on screen, not a barrier anything
-                // waits on.
+                // A banner's own time on screen, not a barrier anything waits
+                // on.
                 try? await Task.sleep(for: Self.shownFor)
                 model.junctionCue.dismiss(shown.id)
             }

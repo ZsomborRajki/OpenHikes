@@ -2,33 +2,13 @@
 //  SeededWatchRoute.swift
 //  OpenHikesWatch
 //
-//  The trail a screenshot run walks.
+//  The trail a screenshot run walks: every fourth point of
+//  `OpenHikes/SimulatedLocations/KoenigsseeRinnkendlsteig.gpx`, which is the
+//  phone target's, and in this one's resources would ship in every watch build.
+//  The watch is handed a decimated line in real life too.
 //
-//  ## Why a copy and not the GPX
-//
-//  `OpenHikes/SimulatedLocations/KoenigsseeRinnkendlsteig.gpx` is the route
-//  every other fixture in this project uses, and it is the right line — it
-//  sits on a real trail, so the basemap under it shows a path rather than a
-//  green field. But it belongs to the *phone* target, and a watch app cannot
-//  read the phone's bundle. Adding it to this target's resources would put a
-//  50 KB file into every shipping watch build to serve a debug fixture.
-//
-//  So the line is decimated to every fourth point and written out here, which
-//  is 128 of the file's 507 and well inside ``WatchTrailPackage/pointBudget``.
-//  Decimating costs nothing that matters: the watch is handed a decimated
-//  route in real life too — that is what the budget *is* — and 128 points
-//  across 10.6 km is a point every 83 m, which on a 49 mm screen is finer
-//  than the line is wide.
-//
-//  ## Why the points are text
-//
-//  Because `no_magic_numbers` is on, and it flags every element of a numeric
-//  array literal whether or not the array is a named constant — so a table of
-//  384 doubles is 384 lint errors. A table of numbers the linter cannot object
-//  to is a table of numbers in a string, which is also the format the
-//  regeneration command below already emits.
-//
-//  Regenerate with, from the repository root:
+//  Text, because `no_magic_numbers` flags every element of a numeric array
+//  literal. Regenerate with, from the repository root:
 //
 //  ```sh
 //  grep -o '<trkpt lat="[0-9.]*" lon="[0-9.]*"><ele>[0-9.]*' \
@@ -45,19 +25,14 @@ import OpenHikesShared
 
 /// Königssee → Kühroint → Rinnkendlsteig → St. Bartholomä, decimated.
 enum SeededWatchRoute {
-    /// The route's own figures, from the GPX's metadata rather than re-derived
-    /// from the decimated line — which is the distinction
-    /// ``WatchTrailPackage/totalDistanceMeters`` exists to make.
+    /// From the GPX's metadata, not the decimated line: see
+    /// ``WatchTrailPackage/totalDistanceMeters``.
     static let totalDistanceMeters = 10_600.0
     static let elevationGainMeters = 912.0
     static let elevationLossMeters = 70.0
 
-    /// The line, parsed once.
-    ///
-    /// A malformed row is dropped rather than defaulted: a fixture with a
-    /// coordinate at (0, 0) in it draws a line from the Alps to the Gulf of
-    /// Guinea, which is a great deal harder to recognise as a typo than a
-    /// route one point shorter.
+    /// The line, parsed once. A malformed row is dropped: at (0, 0) it would
+    /// draw a line to the Gulf of Guinea.
     static let points: [WatchTrailPoint] = table
         .split(separator: "\n")
         .compactMap { row in
@@ -74,7 +49,7 @@ enum SeededWatchRoute {
             )
         }
 
-    /// Latitude, longitude and elevation in metres, one point per line.
+    /// Latitude, longitude and elevation in meters, one point per line.
     private static let table = """
         47.599436 12.984916 585.8
         47.599156 12.984563 585.0

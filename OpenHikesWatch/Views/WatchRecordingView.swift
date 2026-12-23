@@ -4,49 +4,20 @@
 //
 //  Starting, pausing and stopping a walk, and the figures while it runs.
 //
-//  ## Two recordings, and which one the screen is about
+//  The screen shows the phone's recording or the watch's own. The phone's comes
+//  before an idle watch, or a Start button would invite a second hike. The
+//  watch's own comes before both, because this screen is the only place it can
+//  be paused or stopped. The two can overlap: the phone is never told of a
+//  watch recording, so nothing stops it from starting one of its own.
 //
-//  A hike can be running on the phone or on this watch, and the screen shows
-//  whichever it is. **A phone recording outranks an idle watch**, for the same
-//  reason the repository instructions give for a recording outranking a
-//  followed trail: it is the one that would be *lost*. A watch that hid a
-//  running phone recording behind a Start button would invite exactly the
-//  second hike that ruins the walk.
+//  Double Tap pauses and resumes either recording. It never stops, because a
+//  hand closing on a pole can fire it, and never starts, because a mistaken
+//  start is a hike to delete.
 //
-//  **What outranks both is a recording running on this watch**, and that is
-//  not a contradiction of the rule above but the same rule applied where it
-//  bites hardest. Starting on the watch is refused while the phone is
-//  recording — see ``WatchModel/isPhoneRecording`` — but the reverse is
-//  deliberately *not* guarded, because the phone is never told about a watch
-//  recording while it runs. So the two can overlap, and when they do this
-//  screen is the **only** place the watch's own recording can be paused or
-//  stopped: hiding it would leave a workout session and a GPS feed running
-//  with no way to end them. The phone's recording is reachable from the phone,
-//  its Live Activity, Control Center and Siri; the watch's is reachable from
-//  here and nowhere else.
-//
-//  ## Double Tap
-//
-//  Pause and resume answer it, on either recording — the watch's own and the
-//  phone's mirrored one, since the screen shows exactly one of the two. A
-//  hiker with a pole in each hand is who the gesture exists for, and pausing
-//  is what they reach for at a stile or a view. Stop never answers it: a
-//  gesture that can fire from a hand closing on a pole must not be the one
-//  that ends the walk, and Start does not either, because an idle screen has
-//  no walk to protect and a mistaken start is a second hike to delete.
-//
-//  ## What this body may read
-//
-//  `model.recorder.phase`, which changes when the hiker presses something,
-//  and `isAutoPaused`, which changes only with it or with the Auto-Pause
-//  switch.
-//  The distance, the clock, the climb and the heart rate are all in
-//  ``RecordingFigures`` — it and the ``HeartRateFigure`` inside it are the
-//  only views that read ``WatchRecordingStats`` — so a fix arriving redraws a
-//  handful of labels rather than this screen and its buttons, and a
-//  heart-rate sample redraws one. That is the render-isolation rule from the
-//  repository instructions, on the device where its cost is measured in
-//  battery rather than in frames.
+//  This body reads `model.recorder.phase` and `isAutoPaused`, which change when
+//  the hiker does something. Everything that changes per fix or per sample is
+//  read in ``RecordingFigures``, ``HeartRateFigure`` and
+//  ``PhoneRecordingPanel``.
 //
 
 import Foundation
@@ -74,19 +45,16 @@ struct WatchRecordingView: View {
         }
         .navigationTitle("Record")
         .navigationBarTitleDisplayMode(.inline)
-        // Every moment this watch has to offer, off one phase — see
-        // `WatchRecordingHaptics.swift`. On the body rather than in a leaf of
-        // its own, because this body already reads `phase` and says above that
-        // it may; the phone's screen needs the boundary and this one does not.
+        // Every phase change of the watch's own recording, by the table in
+        // `WatchRecordingHaptics.swift`.
         .sensoryFeedback(trigger: model.recorder.phase) { old, new in
             HapticMoment.walk(
                 from: old.hapticWalkState,
                 to: new.hapticWalkState
             )?.feedback
         }
-        // A command the phone would not carry out. The buttons that send one
-        // are disabled until it answers, so this is the only way a hiker
-        // learns the answer was no.
+        // The phone refused a command. The buttons that send one are disabled
+        // until it answers, so nothing else on them says so.
         .sensoryFeedback(trigger: model.commandRefusal) { _, refusal in
             refusal == nil ? nil : HapticMoment.walkFailed.feedback
         }
@@ -174,9 +142,9 @@ struct WatchRecordingView: View {
             .accessibilityLabel("Stop recording")
         }
         if model.recorder.phase == .paused {
-            // In the phone's words for it. The line under a pause by hand
-            // would be wrong here: the walk away from the stop is the next
-            // segment's, not left out.
+            // The phone's words. The line for a pause by hand would be wrong
+            // here: the walk away from the stop is the next segment's, not left
+            // out.
             Group {
                 if model.recorder.isAutoPaused {
                     Text("Auto-paused — recording resumes when you walk on.")
@@ -220,13 +188,9 @@ struct WatchRecordingView: View {
     }
 }
 
-/// A stopped walk the watch could not write, and the only two ways out of it.
-///
-/// Retry rather than OK: this is the only copy of the walk, and an OK that
-/// cleared it — which is what this screen used to offer — threw it away on a
-/// tap that read as an acknowledgement. Discarding is offered too, because a
-/// watch that stays full has to be able to record again, but only once the
-/// hiker has confirmed it — see ``DiscardHikeButton``.
+/// A stopped walk the watch could not write, and the two ways out of it. Try
+/// Again and not OK: this is the only copy, and an OK would throw it away on a
+/// tap that reads as an acknowledgement.
 private struct UnsavedWalkPanel: View {
     let walk: WatchRecordedWalk
 
@@ -248,10 +212,8 @@ private struct UnsavedWalkPanel: View {
     }
 }
 
-/// The live figures. It and the ``HeartRateFigure`` inside it are the only
-/// views that read them. Which caption each figure takes, and how its value
-/// reads, is ``WatchRecordingFigures``'s, and the caption's words are
-/// `WatchRecordingFigures+Caption.swift`'s; this lays them out.
+/// The live figures: ``WatchRecordingFigures`` words and formats them, and this
+/// lays them out.
 private struct RecordingFigures: View {
     @Environment(WatchModel.self) private var model
 
@@ -267,9 +229,8 @@ private struct RecordingFigures: View {
             Text(WidgetFormat.duration(seconds: walk.activeSeconds))
                 .font(.title2.monospacedDigit())
                 .accessibilityLabel("Time hiking")
-            // Top-aligned, so that a caption wrapping at a large text size
-            // ("Avg Speed" is two words in a narrow column) lengthens its own
-            // tile downwards rather than lowering the value beside it.
+            // Top-aligned, so that a caption that wraps does not lower the
+            // value beside it.
             Grid(alignment: .top, horizontalSpacing: 8, verticalSpacing: 4) {
                 GridRow {
                     WatchFigure(figures.distance)
@@ -289,24 +250,18 @@ private struct RecordingFigures: View {
     }
 }
 
-/// The heart rate: the one figure that goes stale with nothing to announce
-/// it, so the one drawn on a timeline.
-///
-/// Its own view so that a sample, or the moment a reading expires, redraws
-/// this figure and not the panel, and so that the per-fix redraw of
-/// ``RecordingFigures`` finds an unchanged stats reference here and skips it.
+/// The heart rate. A view of its own, so that a sample, or a reading going
+/// stale, redraws this figure and not the panel.
 private struct HeartRateFigure: View {
     let stats: WatchRecordingStats
 
     var body: some View {
-        // Read here, in the body that observes them, and handed to the
-        // timeline as values. Its closure reads nothing observable, so no
-        // figure depends on SwiftUI noticing a read made inside one.
+        // Read here and handed to the timeline as values, so that no figure
+        // depends on SwiftUI noticing a read inside its closure.
         let beats = stats.heartRateBPM
         let sampledAt = stats.heartRateSampledAt
-        // Drawn again the moment the reading goes stale, which nothing
-        // announces: a sensor that has stopped reading sends no sample. One
-        // extra pass per sample, rather than a ticking clock.
+        // Nothing announces a reading going stale: a sensor that has stopped
+        // sends no sample.
         let redraws = WatchRecordingFigures.heartRateRedraws(sampledAt: sampledAt)
         return TimelineView(.explicit(redraws)) { context in
             WatchFigure(WatchRecordingFigures.heartRate(bpm: beats, sampledAt: sampledAt, now: context.date))
@@ -314,13 +269,8 @@ private struct HeartRateFigure: View {
     }
 }
 
-/// The phone's recording, shown and driven from the wrist.
-///
-/// The only view that reads ``WatchModel/phoneRecording`` and the pending
-/// command — the render-isolation rule this file's header states, applied to
-/// the other feed. The figures the phone sends are exactly
-/// `LiveRecordingReport`'s, so this shows what Siri says rather than a second
-/// description assembled for a watch.
+/// The phone's recording, shown and driven from the wrist, and the only view
+/// that reads ``WatchModel/phoneRecording`` and the pending command.
 private struct PhoneRecordingPanel: View {
     let recording: WatchPhoneRecording
 
@@ -337,9 +287,8 @@ private struct PhoneRecordingPanel: View {
                 value: WidgetFormat.length(meters: recording.distanceMeters)
             )
             if let trail = recording.trailName {
-                // Hedged the way the phone's own screen hedges it: a hiker who
-                // stepped off the path a minute ago must not be told flatly
-                // that they are still on it.
+                // Hedged as the phone's own screen hedges it: the hiker may
+                // have stepped off that path since.
                 Text(recording.isTrailNameStale ? String(localized: "Last on \(trail)") : trail)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -348,10 +297,9 @@ private struct PhoneRecordingPanel: View {
             }
             controls
         }
-        // The phone's answer to a command sent from here, rather than the tap
-        // that sent it. Silent when the recording ends: this watch is told
-        // that the phone stopped and never whether it kept the walk, and a
-        // guess either way would be worse than saying nothing.
+        // The phone's answer to a command, not the tap that sent it. Silent
+        // when the recording ends: the watch is told that the phone stopped and
+        // never whether it kept the walk.
         .sensoryFeedback(trigger: recording.state) { old, new in
             guard new != .idle else { return nil }
             return HapticMoment.walk(
@@ -361,11 +309,8 @@ private struct PhoneRecordingPanel: View {
         }
     }
 
-    /// Ticked by the system from an anchor rather than by a message a second.
-    ///
-    /// ``WatchPhoneRecording/clockAnchor`` is `nil` while paused, which is
-    /// what makes a paused walk show a still number instead of a stopwatch
-    /// running on a hike that is not.
+    /// ``WatchPhoneRecording/clockAnchor`` is `nil` while paused, so that a
+    /// paused walk shows a still number.
     @ViewBuilder private var clock: some View {
         if let anchor = recording.clockAnchor {
             Text(anchor, style: .timer)
@@ -407,20 +352,15 @@ private struct PhoneRecordingPanel: View {
             }
         }
         .tint(tint)
-        // Every button, not just the one pressed: the phone answers one
-        // command at a time, and a hiker who tapped Pause and then Stop while
-        // the first was in flight would be asking about a state neither of
-        // them was issued against.
+        // Every button waits for the one answer: Stop pressed while Pause is in
+        // flight would ask about a state neither was issued against.
         .disabled(model.pendingCommand != nil)
         .accessibilityLabel(label)
     }
 }
 
-/// What the phone said when it would not do something.
-///
-/// Shown until it is read rather than for a few seconds: a hiker glancing at a
-/// wrist under a waterproof will miss a banner, and the one sentence that
-/// explains why their hike did not stop is worth a tap to dismiss.
+/// What the phone said when it would not do something, shown until it is
+/// dismissed, since a glance at a wrist would miss a banner.
 private struct RefusalNote: View {
     let text: String
     let dismiss: () -> Void

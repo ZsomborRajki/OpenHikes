@@ -2,62 +2,33 @@
 //  WatchAutoPause.swift
 //  OpenHikesShared
 //
-//  Auto-Pause on the watch's own recordings (#1470): what `WatchRecorder`
-//  does with ``AutoPauseWatch``'s answers, decided here because the watch has
-//  no test bundle (*The watch app* in AGENTS.md).
+//  Auto-Pause on the watch's own recordings: what `WatchRecorder` does with
+//  ``AutoPauseWatch``'s answers.
 //
-//  ## The phone's rule, fed by the watch's fixes
+//  It is the phone's rule, so a walk recorded on the wrist is cut where a phone
+//  would have cut it. The watch reads no Core Motion and no barometric height,
+//  so the rule runs as on a phone whose Motion & Fitness was refused. A silence
+//  is called a stop by the fixes before it showing the hiker standing, or by
+//  the fix that ends it.
 //
-//  The same ``AutoPauseWatch``, so a stop is the same five minutes in the
-//  same area on either device, and a walk recorded on the wrist reaches the
-//  phone cut where a phone would have cut it. What the watch does not have
-//  is motion: it reads no Core Motion, so the rule runs as it does on a
-//  phone whose Motion & Fitness was refused. A stop with fixes arriving is
-//  called five minutes in; a silence, by the fixes before it showing the
-//  hiker standing, or by the fix that ends it. Nor does it have a barometric
-//  height, so no fix carries one to the rule, which then reads ground and
-//  not height, as the phone does without a barometer.
+//  A pause on the watch keeps the location feed running, because the workout
+//  session that keeps the app alive needs it. The fixes delivered during one
+//  are held and shown to the rule, and those of the walk away are handed back
+//  in order as the first of the next segment.
 //
-//  ## What a pause costs here
-//
-//  Nothing more than walking. A pause by hand on the watch already keeps the
-//  location feed running, because the workout session that keeps the app
-//  alive needs it (`WatchRecorder.pause()`), so an auto-pause changes nothing
-//  about what the watch spends. The fixes delivered during one are held and
-//  shown to the rule, not added to the track, and once the rule says the
-//  hiker has walked away the ones of that walk are handed back in order, as
-//  the first of the next segment.
-//
-//  ## Whose pause it is
-//
-//  Only the app's own pause ends by itself. Resume ends it at once, and the
-//  switch going off makes it the hiker's. A relaunch under the workout
+//  Only the app's own pause ends by itself. A relaunch under the workout
 //  session HealthKit hands back takes it up again (``resumePause()``): the
-//  hiker never saw the process end, the screen told them the recording
-//  resumes when they walk on, and the watch has no reminder to tell them
-//  otherwise, as the phone's has for the pause a relaunch makes the hiker's
-//  there. Nothing of the stop's own place was kept, so the first fix after
-//  the relaunch stands for it.
-//
-//  ## A walk away the clock got ahead of
-//
-//  A stop with no fix in it is called by the clock, on the fixes before the
-//  silence showing the hiker standing. Should a walk away be delivered in a
-//  late batch, its first fix is older than the moment the stop was called,
-//  and the stop may have been shorter than one. Nothing can be done about
-//  the cut by then, so the departure says so (``Departure/beganBeforeThePause``)
-//  and the recorder logs it: whether a watch in a workout batches its fixes
-//  at all is a device question.
+//  screen told the hiker that the recording resumes when they walk on, and the
+//  watch has no reminder to tell them otherwise, as the phone has. Nothing of
+//  the stop's place was kept, so the first fix after the relaunch stands for
+//  it.
 //
 
 import Foundation
 
-/// One watch recording's Auto-Pause: the rule, the switch, and the fixes
-/// held while the app's own pause is in force.
-///
-/// Generic over what the recorder holds for a fix, so the recorder can be
-/// handed back the `CLLocation`s of the walk away and a suite can script
-/// plain values.
+/// One watch recording's Auto-Pause: the rule, the switch, and the fixes held
+/// while the app's own pause is in force. Generic over what is held for a fix,
+/// so a suite can script plain values.
 public struct WatchAutoPause<Location: Sendable>: Sendable {
     /// The walk away from a stop the app paused at.
     public struct Departure: Sendable {
@@ -65,9 +36,10 @@ public struct WatchAutoPause<Location: Sendable>: Sendable {
         public let since: Date
         /// The fixes of the walk away, oldest first, for the track.
         public let walkedAway: [Location]
-        /// Whether the walk away began before the clock called the pause:
-        /// its fixes arrived late, and the stop may have been shorter than
-        /// one.
+        /// Whether the walk away began before the clock called the pause: its
+        /// fixes arrived late, and the stop may have been shorter than one. The
+        /// cut cannot be undone by then, so the recorder logs it. Whether a
+        /// watch in a workout batches its fixes at all is not known.
         public let beganBeforeThePause: Bool
     }
 
@@ -82,23 +54,21 @@ public struct WatchAutoPause<Location: Sendable>: Sendable {
     static var maximumHeldFixes: Int { 64 }
 
     private var watch: AutoPauseWatch
-    /// The newest fixes of the pause in force, oldest first. An array where
-    /// the phone holds a `Deque`: this package links no dependencies, and
-    /// shifting at most ``maximumHeldFixes`` per fix costs nothing.
+    /// The newest fixes of the pause in force, oldest first. An array where the
+    /// phone holds a `Deque`, because this package links no dependencies.
     private var held: [Held] = []
 
-    /// Whether the pause in force is one the app made, and will end by
-    /// itself.
+    /// Whether the pause in force is one the app made.
     public private(set) var isPaused = false
-    /// When the pause in force was called, or `nil` for one taken up after
-    /// a relaunch.
+    /// When the pause in force was called, or `nil` for one taken up after a
+    /// relaunch.
     private var calledAt: Date?
-    /// Whether the pause in force was taken up after a relaunch and still
-    /// waits for a fix to stand for its place.
+    /// Whether the pause in force was taken up after a relaunch and still waits
+    /// for a fix to stand for its place.
     private var awaitsPlace = false
 
-    /// The hiker's switch. Turned off, it forgets the place being watched
-    /// and makes a pause the app made the hiker's.
+    /// The hiker's switch. Turned off, it forgets the place being watched and
+    /// any pause the app made.
     public var isEnabled = true {
         didSet { if !isEnabled { reset() } }
     }
@@ -107,8 +77,8 @@ public struct WatchAutoPause<Location: Sendable>: Sendable {
         watch = AutoPauseWatch(policy: policy)
     }
 
-    /// When ``tick(at:)`` could first call the place being watched a stop,
-    /// or `nil` when nothing could be called: the recorder's one timer.
+    /// When ``tick(at:)`` could first call the place being watched a stop, or
+    /// `nil` when nothing could be called: the recorder's one timer.
     public var decisionDate: Date? {
         isEnabled && !isPaused ? watch.decisionDate : nil
     }
@@ -116,8 +86,8 @@ public struct WatchAutoPause<Location: Sendable>: Sendable {
     /// Shows the rule a fix delivered to a running recording, kept for the
     /// track or not.
     ///
-    /// - Returns: when the stop began, if this fix makes one: pause from
-    ///   then. The fix is the stop's, and joins no track.
+    /// - Returns: when the stop began, if this fix makes one: pause from then.
+    ///   The fix is the stop's, and joins no track.
     public mutating func observe(_ fix: AutoPauseWatch.Fix) -> Date? {
         guard isEnabled, !isPaused, case .stopped(let since) = watch.observe(fix) else { return nil }
         return pause(since: since, calledAt: fix.timestamp)
@@ -133,8 +103,8 @@ public struct WatchAutoPause<Location: Sendable>: Sendable {
         return pause(since: since, calledAt: now)
     }
 
-    /// Takes up the app's pause after a relaunch, from wherever the hiker is
-    /// when the next fix good enough to place them arrives.
+    /// Takes up the app's pause after a relaunch, from wherever the next fix
+    /// good enough to place the hiker is.
     public mutating func resumePause() {
         guard isEnabled else { return }
         reset()
@@ -145,7 +115,7 @@ public struct WatchAutoPause<Location: Sendable>: Sendable {
     /// A fix delivered while the app's own pause is in force.
     ///
     /// - Returns: the walk away, if this fix makes one certain. The pause is
-    ///   over then, and the fixes it holds are the next segment's.
+    ///   over then.
     public mutating func hold(_ fix: AutoPauseWatch.Fix, as location: Location) -> Departure? {
         guard isPaused else { return nil }
         held.append(Held(fix: fix, location: location))
@@ -163,8 +133,7 @@ public struct WatchAutoPause<Location: Sendable>: Sendable {
         return Departure(since: since, walkedAway: walkedAway, beganBeforeThePause: beganBeforeThePause)
     }
 
-    /// Forgets the place being watched and any pause the app made: a pause
-    /// or a resume by hand, and every way a recording begins or ends.
+    /// Forgets the place being watched and any pause the app made.
     public mutating func reset() {
         isPaused = false
         calledAt = nil

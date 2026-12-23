@@ -2,47 +2,29 @@
 //  WatchStoppedWalk.swift
 //  OpenHikesShared
 //
-//  What becomes of a watch recording once Stop has been pressed, decided
-//  without a disk or a watch.
+//  What becomes of a watch recording once Stop has been pressed.
 //
-//  ## Stop is not the end of the walk
-//
-//  Stop ends the workout session and the location feed, and neither can be
-//  taken back. What it must not end is the walk: until the walk is on the
-//  watch's disk queue it exists in the recorder's memory and nowhere else. A
-//  write that fails there — a watch out of storage — used to leave the recorder
-//  `.failed` with nothing but an OK button, and the next Start replaced the
-//  fixes it was still holding. So a walk that could not be written stays
-//  ``unsaved(_:)``, the same walk under the same session ID, until a retry
-//  writes it or the hiker throws it away.
-//
-//  ## Why it is here
-//
-//  *The watch app* in the repository instructions: there is no watch test
-//  bundle, so the decision is pushed down to where `swift test` reaches it, and
-//  `WatchRecorder` keeps only the calls into Core Location and HealthKit. The
-//  disk write is handed in, which is what lets a suite refuse the first one
-//  and accept the second.
+//  Stop ends the workout session and the location feed, and must not end the
+//  walk: until it is on the disk queue it exists in the recorder's memory
+//  alone. So a walk that could not be written stays ``unsaved(_:)``, under the
+//  same session ID, until a retry writes it or the hiker throws it away.
 //
 
 import Foundation
 
 /// A recording after Stop.
 public enum WatchStoppedWalk: Equatable, Sendable {
-    /// On the disk queue, and so safe to offer to the phone.
     case saved(WatchRecordedWalk)
-    /// Nothing worth keeping — see ``WatchRecordedWalk/isWorthKeeping``.
+    /// Nothing worth keeping: see ``WatchRecordedWalk/isWorthKeeping``.
     case tooShort
-    /// Stopped, and not on the disk queue. The only copy of the walk, held
-    /// until another ``settle(_:writing:)`` puts it there or the hiker discards it.
+    /// Stopped, and not on the disk queue: the only copy of the walk.
     case unsaved(WatchRecordedWalk)
 
     /// An attempt to keep a walk: the first, made the moment it stops, or a
-    /// retry of one that is ``unsaved(_:)``.
+    /// retry.
     ///
-    /// - Parameter write: puts a walk on the disk queue and says whether it
-    ///   is there — ``WatchWalkQueue/enqueue(_:)`` on a watch, awaited off
-    ///   the main actor, so a walk is called saved only once it has landed.
+    /// - Parameter write: puts a walk on the disk queue and says whether it is
+    ///   there.
     public static func settle(
         _ walk: WatchRecordedWalk?,
         writing write: (WatchRecordedWalk) async -> Bool

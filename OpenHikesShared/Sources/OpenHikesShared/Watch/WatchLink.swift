@@ -3,93 +3,46 @@
 //  OpenHikesShared
 //
 //  The envelope every message between the phone and the watch travels in, and
-//  the one place either side encodes or decodes one.
+//  the one place either side encodes or decodes one: a ``WatchMessageKind``
+//  naming what it is, and the payload's JSON bytes.
 //
-//  ## Why an envelope at all
+//  A recorded walk also carries its session ID beside the bytes, for the watch,
+//  which looks through its own queued transfers for a walk and would otherwise
+//  decode whole recordings to compare one field. A sent trail carries its hike
+//  and the time it was read the same way, for the phone to find the copies it
+//  should cancel. Neither key is read by the receiver. A transfer outlives the
+//  build that queued it, so a walk without the key is still read from its
+//  bytes.
 //
-//  `WCSession` hands both sides a `[String: Any]` of property-list types and
-//  says nothing about what is in it. Left at that, each screen that sends
-//  something invents a key, and each handler guesses at what it received —
-//  which is the same drift `SharedStore` exists to prevent across the App
-//  Group, in a place with one more process and no file to look at afterwards.
-//
-//  So a message is two keys: a ``WatchMessageKind`` naming what it is, and the
-//  payload's bytes. The bytes are JSON rather than a nested dictionary because
-//  the payloads are already `Codable` for the App Group, and because
-//  `WCSession` accepts `Data` as a property-list type — so a payload crosses
-//  the link and lands in the container in the same encoding, and nothing has
-//  to describe it twice.
-//
-//  ## One key more, for a finished walk
-//
-//  A recorded walk also carries its session ID beside the bytes. Not for the
-//  phone, which reads the ID out of the payload like any other field and never
-//  looks at the key, but for the watch, which needs only that ID from its own
-//  transfers: on the main actor, searching `WCSession`'s queue for every walk
-//  on its disk queue after a launch, and on the delegate's queue for each
-//  transfer that finishes. The bytes are the whole recording, so reading the
-//  ID out of them decoded queued recordings fix by fix to compare one field
-//  (#1371). The key makes it a dictionary lookup.
-//
-//  It is written by the function that writes the bytes, so the two cannot
-//  disagree. A transfer outlives the build that queued it, so a walk without
-//  the key — queued before an update — is still read from its bytes, and is
-//  adopted rather than sent a second time. The phone is untouched either way:
-//  every build of it reads the kind and the bytes and nothing else, so a newer
-//  watch's extra key and an older watch's missing one look the same to it.
-//
-//  A trail sent from the phone carries its hike and the time it was read the
-//  same way, for the phone: sending a later read, or taking the hike off, it
-//  cancels the copies of that hike still in its queue. The watch reads only
-//  the bytes.
-//
-//  ## Version checking is the link's job, not the receiver's
-//
-//  The two sides of this link are different binaries that a hiker updates
-//  independently: a watch can sit on last month's build for weeks. So every
-//  decode peeks at ``SharedPayload/schemaVersion`` before a field is
-//  interpreted, exactly as `SharedStore.read` does, and a payload from a
-//  version this build does not know is refused as one rather than half-read.
-//  ``WatchLinkFailure/unsupportedVersion(_:found:supported:)`` is what a
-//  caller shows or logs; there is nothing else useful it can do.
+//  The two sides are different binaries that update independently: a watch can
+//  sit on last month's build for weeks. So every decode checks
+//  ``SharedPayload/schemaVersion`` before a field is interpreted, and refuses a
+//  version this build does not know.
 //
 
 import Foundation
 
-/// What a message is. A `String` raw value for the reason every other wire
-/// enum here has one: legible in a log, and stable if the cases are reordered.
+/// What a message is. The raw values cross the link, so they are stable.
 public enum WatchMessageKind: String, Codable, Sendable, CaseIterable {
-    /// Phone → watch, as the *reply* to a command. What the phone did about
-    /// it, and the state that resulted either way.
+    /// Phone → watch, as the reply to a command.
     case commandOutcome = "commandOutcome"
     /// Phone → watch. The hiker's trails, as a list to choose from.
     case libraryDigest = "libraryDigest"
-    /// Watch → phone. "Send me the list again."
-    ///
-    /// The pull half of the library. The push half is an application context,
-    /// which is the right transport for it and still leaves one case
-    /// uncovered: a watch app *installed while the phone app was already
-    /// running* has no context waiting for it and no change coming, so it sat
-    /// on an empty list telling the hiker to open an app that was open. This
-    /// is the watch saying so itself.
+    /// Watch → phone. "Send me the list again": see ``WatchLibraryRequest``.
     case libraryRequest = "libraryRequest"
-    /// Phone → watch. What the phone's own recorder is doing, so the watch
-    /// can show it and drive it. See ``WatchPhoneRecording``.
+    /// Phone → watch. What the phone's own recorder is doing.
     case phoneRecording = "phoneRecording"
     /// Watch → phone. A finished recording, to be kept as a hike.
     case recordedWalk = "recordedWalk"
     /// Watch → phone. A button on the watch, for the phone's recorder.
     case recordingCommand = "recordingCommand"
-    /// Phone → watch. A trail the hiker sent from the phone's hike screen,
-    /// asked for by nobody on the watch, to keep there while the library
-    /// lists it as sent — see ``WatchSentTrailShelf``. A ``WatchTrailPackage``
-    /// like an answer, under a kind of its own so the watch never takes one
-    /// for the other: an answer replaces the trail a screen is waiting on, a
-    /// sent trail waits until the hiker opens it.
+    /// Phone → watch. A trail the hiker sent from the phone's hike screen, to
+    /// keep there while the library lists it as sent. A ``WatchTrailPackage``
+    /// like an answer, under a kind of its own: an answer replaces the trail a
+    /// screen is waiting on, and a sent trail waits until the hiker opens it.
     case sentTrail = "sentTrail"
-    /// Watch → phone. "Send me these sent trails again, to keep": the ones
-    /// the library lists as sent and the watch keeps no copy of — see
-    /// ``WatchSentTrailRequest``. Answered as ``sentTrail``.
+    /// Watch → phone. "Send me these sent trails again, to keep." Answered as
+    /// ``sentTrail``.
     case sentTrailRequest = "sentTrailRequest"
     /// Phone → watch. The trail's geometry, answering a request.
     case trailPackage = "trailPackage"
@@ -101,15 +54,11 @@ public enum WatchMessageKind: String, Codable, Sendable, CaseIterable {
 
 /// Why a message could not be read.
 public enum WatchLinkFailure: LocalizedError, Equatable, Sendable {
-    /// The bytes were the right format and the wrong shape.
     case malformed(WatchMessageKind, detail: String)
-    /// The kind was known and the bytes were missing.
     case missingBody(WatchMessageKind)
-    /// The dictionary carried no kind, or one this build does not know. Not an
-    /// error worth showing anybody — a newer build on the other wrist is the
-    /// likeliest cause — but it is worth being able to see in a log.
+    /// The dictionary carried no kind, or one this build does not know, most
+    /// likely from a newer build on the other device.
     case unrecognizedKind(String?)
-    /// The payload announced a format this build does not read.
     case unsupportedVersion(WatchMessageKind, found: Int, supported: Int)
 
     public var errorDescription: String? {
@@ -126,31 +75,21 @@ public enum WatchLinkFailure: LocalizedError, Equatable, Sendable {
     }
 }
 
-/// Encoding and decoding the one envelope, shared by both sides.
 public enum WatchLink {
     static let kindKey = "kind"
     static let bodyKey = "body"
-    /// A recorded walk's session, beside its bytes. See this file's header.
+    /// A recorded walk's session, beside its bytes.
     static let sessionKey = "session"
-    /// A sent trail's hike and when it was read, beside its bytes, for the
-    /// phone to find the copies of one hike still queued without decoding
-    /// each — see ``sentTrailStamp(in:)``.
+    /// A sent trail's hike and when it was read, beside its bytes.
     static let hikeKey = "hike"
     static let readAtKey = "readAt"
 
-    /// Reads a versioned payload back out, refusing a format this build does
-    /// not know before any field is interpreted.
+    /// Reads a versioned payload back out, refusing an unknown format first.
     ///
-    /// Internal, and the typed accessors below are the way in. That is not
-    /// access-level tidiness: a generic pair of `encode`/`decode` lets a
-    /// caller put a ``WatchTrailRequest`` in an envelope labelled
-    /// ``WatchMessageKind/recordedWalk``, and the receiver would then fail to
-    /// decode a message that was never wrong on the wire — the hardest kind of
-    /// bug to find across two binaries with no shared log. Pairing each kind
-    /// with exactly one type in one place makes that unspellable. It is also
-    /// what keeps ``SharedPayload`` internal, which is where it belongs: it
-    /// describes how this package versions its own files, not something a
-    /// consumer conforms to.
+    /// Internal: a public generic pair would let a caller put a
+    /// ``WatchTrailRequest`` in an envelope labeled
+    /// ``WatchMessageKind/recordedWalk``. The typed accessors below pair each
+    /// kind with one type.
     static func payload<Payload: SharedPayload>(
         _ type: Payload.Type,
         of kind: WatchMessageKind,
@@ -169,12 +108,8 @@ public enum WatchLink {
         }
     }
 
-    /// Wraps a payload for `WCSession`.
-    ///
-    /// Throws only what `JSONEncoder` throws, which for these payloads means a
-    /// non-finite `Double` — a latitude that is `nan` because a receiver gave
-    /// one. Worth propagating rather than swallowing: the alternative is a
-    /// message that silently never goes.
+    /// Wraps a payload for `WCSession`. Throws for a non-finite `Double`, such
+    /// as a latitude that is `nan`.
     static func message(
         _ kind: WatchMessageKind,
         _ payload: some Encodable & Sendable
@@ -182,12 +117,9 @@ public enum WatchLink {
         [kindKey: kind.rawValue, bodyKey: try JSONEncoder().encode(payload)]
     }
 
-    /// What kind of message this is, without reading its body.
-    ///
-    /// `nil` rather than a throw, because the first thing either side does
-    /// with a delivery is switch on this, and a message from a build that
-    /// knows a kind this one does not is an ordinary thing rather than a
-    /// failure.
+    /// What kind of message this is, without reading its body. `nil` rather
+    /// than a throw, because a message from a build that knows another kind is
+    /// an ordinary thing.
     public static func kind(of message: [String: Any]) -> WatchMessageKind? {
         (message[kindKey] as? String).flatMap(WatchMessageKind.init(rawValue:))
     }
@@ -195,9 +127,8 @@ public enum WatchLink {
 
 // MARK: Message payloads
 
-/// One pair of functions per ``WatchMessageKind``, which is the whole
-/// vocabulary of this link. Adding a kind without adding its pair here leaves
-/// it unsendable and unreadable, which is the intended amount of friction.
+/// One pair of functions per ``WatchMessageKind``. A kind without its pair here
+/// is unsendable and unreadable.
 public extension WatchLink {
     static func message(_ digest: WatchLibraryDigest) throws -> [String: Any] {
         try message(.libraryDigest, digest)
@@ -223,8 +154,7 @@ public extension WatchLink {
         try payload(WatchTrailPackage.self, of: .trailPackage, from: message)
     }
 
-    /// The one kind whose payload type another kind shares, so its writer
-    /// takes a label: a package sent unasked is not the answer to a request.
+    /// Labeled, because its payload type is an answer's too.
     static func message(sentTrail package: WatchTrailPackage) throws -> [String: Any] {
         var message = try message(.sentTrail, package)
         message[hikeKey] = package.hikeID.uuidString
@@ -236,10 +166,8 @@ public extension WatchLink {
         try payload(WatchTrailPackage.self, of: .sentTrail, from: message)
     }
 
-    /// Which hike a sent trail is and when it was read, from beside its
-    /// bytes, or `nil` for any other kind. For the phone, which looks through
-    /// its own queue for an earlier copy of the same hike to cancel when it
-    /// sends a later one, or takes the hike off.
+    /// Which hike a sent trail is and when it was read, from beside its bytes,
+    /// or `nil` for any other kind.
     static func sentTrailStamp(in message: [String: Any]) -> WatchSentTrailStamp? {
         guard kind(of: message) == .sentTrail,
               let hikeID = (message[hikeKey] as? String).flatMap(UUID.init(uuidString:)),
@@ -268,13 +196,9 @@ public extension WatchLink {
         try payload(WatchRecordedWalk.self, of: .recordedWalk, from: message)
     }
 
-    /// Which walk a message carries, read from beside its bytes rather than
-    /// out of them.
-    ///
-    /// `nil` for any other kind. A walk queued by a build from before
-    /// ``sessionKey`` has no key, and is read from its bytes the way every
-    /// walk once was — `nil` if they do not decode. That is the cost the key
-    /// removes, paid only for the transfers an update found still crossing.
+    /// Which walk a message carries, read from beside its bytes, or `nil` for
+    /// any other kind. A walk queued by a build from before ``sessionKey`` is
+    /// read from its bytes.
     static func recordedWalkSessionID(in message: [String: Any]) -> UUID? {
         guard kind(of: message) == .recordedWalk else { return nil }
         if let carried = (message[sessionKey] as? String).flatMap(UUID.init(uuidString:)) { return carried }
@@ -289,14 +213,8 @@ public extension WatchLink {
         try payload(WatchWalkReceipt.self, of: .walkReceipt, from: message)
     }
 
-    /// Encoded but never decoded, which is why this kind has no reader beside
-    /// it while every other one does.
-    ///
-    /// ``WatchLibraryRequest`` carries a schema version and nothing else: it
-    /// is a watch with no list saying so. The phone answers the *kind* by
-    /// sweeping its library — see ``WatchSessionCoordinator`` — and never asks
-    /// what was in the message, because there is nothing in it to ask about.
-    /// A decoder existed here for symmetry, and symmetry is not a caller.
+    /// Never decoded, so it has no reader: the phone answers the kind, and
+    /// there is nothing in the message to read.
     static func message(_ request: WatchLibraryRequest) throws -> [String: Any] {
         try message(.libraryRequest, request)
     }

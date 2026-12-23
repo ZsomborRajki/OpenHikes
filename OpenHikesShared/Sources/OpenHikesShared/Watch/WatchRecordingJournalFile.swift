@@ -4,15 +4,9 @@
 //
 //  The one file a watch recording's journal lives in.
 //
-//  Here rather than in `WatchStore` so the parts that decide anything — the
-//  append after a torn tail, the header that starts a fresh file — run under
-//  `swift test` on the host. The watch has no test bundle; see
-//  ``WatchWalkAccumulator``'s header for why.
-//
-//  One recording at a time, which is all a watch has: a new header replaces
-//  whatever was here, so a recording is never started over a journal the
-//  hiker has not answered for — ``WatchRecordingRecovery`` is asked first,
-//  and a journal it could not read is one the hiker has not answered for.
+//  A watch has one recording at a time, so a new header replaces whatever was
+//  here. ``WatchRecordingRecovery`` is asked first, so that no recording starts
+//  over a journal the hiker has not answered for.
 //
 
 import Foundation
@@ -24,10 +18,8 @@ public struct WatchRecordingJournalFile: Sendable {
         self.url = url
     }
 
-    /// Starts a fresh journal for a new recording, replacing any other.
-    ///
-    /// `.atomic`, so there is never a moment when the file is empty or holds
-    /// half a header: it is the old journal or the new one.
+    /// Starts a fresh journal for a new recording. `.atomic`, so the file is
+    /// the old journal or the new one, never half a header.
     public func begin(_ header: WatchRecordingJournalHeader) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
@@ -36,23 +28,17 @@ public struct WatchRecordingJournalFile: Sendable {
         try WatchRecordingJournalEntry.began(header).line().write(to: url, options: .atomic)
     }
 
-    /// Appends lines to the journal ``begin(_:)`` started.
-    ///
-    /// Not atomic, and does not need to be: a kill mid-write leaves a torn
-    /// last line, which ``recover()`` cuts off. Refuses rather than creates a
-    /// missing file, because a journal without its header is one no recovery
-    /// would read.
+    /// Appends lines to the journal ``begin(_:)`` started, and refuses to
+    /// create a missing file, because no recovery reads a journal without a
+    /// header.
     ///
     /// A write that throws is cut back to where it started. Half a batch left
-    /// on disk would be a torn line with the retry appended after it, and a
-    /// recovery stops at the first line that does not decode — so it would
-    /// lose the retry and everything written after it.
+    /// on disk would be a torn line with the retry after it, and a recovery
+    /// stops at the first line that does not decode.
     public func append(_ entries: [WatchRecordingJournalEntry]) throws {
         guard !entries.isEmpty else { return }
-        // Opened before anything is encoded. A journal that is not there
-        // refuses every write, and the writer retries with every line while
-        // what it has waiting grows, so encoding first would encode the whole
-        // backlog again per fix only to be refused.
+        // Opened before anything is encoded: with no file the writer retries at
+        // every line, and would encode a growing backlog only to be refused.
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }
         var data = Data()
@@ -66,13 +52,12 @@ public struct WatchRecordingJournalFile: Sendable {
         }
     }
 
-    /// The recording this journal holds, with a torn tail cut off so the next
-    /// ``append(_:)`` lands after a whole line, or `nil` when there is no
-    /// journal or no recording in it.
+    /// The recording this journal holds, with a torn tail cut off so that the
+    /// next ``append(_:)`` lands after a whole line, or `nil` when there is
+    /// none.
     ///
-    /// Throws when the journal is there and could not be read, which is not
-    /// the same answer as none (#1573). Taken for none, it let Start write a
-    /// fresh journal over what may be the only copy of a walk.
+    /// Throws when the journal is there and could not be read. Taken for none,
+    /// it would let Start write over what may be the only copy of a walk.
     public func recover() throws -> WatchRecoveredRecording? {
         let data: Data
         do {
@@ -89,13 +74,9 @@ public struct WatchRecordingJournalFile: Sendable {
         return recording
     }
 
-    /// Removes the journal, once its walk is on the outbound queue or the
-    /// hiker has thrown it away.
-    ///
-    /// Throws when the journal is still there. One the disk refused to remove
-    /// is still the walk, and the next launch would offer it again, so a
-    /// hiker's Discard has to hear that it did not take (#1573). A journal
-    /// that was not there to remove is gone, which is all that was asked.
+    /// Removes the journal. Throws when it is still there: the next launch
+    /// would offer the walk again, so a hiker's Discard has to hear that it did
+    /// not take.
     public func remove() throws {
         do {
             try FileManager.default.removeItem(at: url)
@@ -108,29 +89,15 @@ public struct WatchRecordingJournalFile: Sendable {
 /// A recording's journal as the recorder holds it: the file, and the lines
 /// waiting to go into it.
 ///
-/// Every write can throw, and the recorder logs a throw and carries on. The
-/// journal is insurance against the process dying; a recording refused or
-/// stopped for want of it would lose the walk the insurance is for. A failed
-/// write loses nothing either: its lines stay waiting, in order, and go to
-/// disk with the next write that succeeds. Until then they are missing only
-/// from a recovery — the accumulator still has them, and a Stop keeps them.
+/// The recorder logs a throw and carries on: a recording stopped for want of
+/// its journal would lose the walk the journal is for. A failed write loses
+/// nothing. Its lines stay waiting, in order and due, and are tried again with
+/// the next line.
 ///
-/// The header too (#1542). A header the disk refused at Start waits like any
-/// line, and the next write starts the journal with it before anything is
-/// appended; without that, every append after it would be refused for want
-/// of a file, and the whole walk would have no journal however soon the disk
-/// recovered. Until it lands nothing is appended at all, because whatever
-/// file is there is not this recording's: a ``begin(_:)`` that failed left
-/// the last journal in place, and its lines would replay under its header.
-/// A writer that never began — a relaunch taking up the journal it found —
-/// has no header waiting, and appends to that journal.
-///
-/// Whatever a write was asked for stays due until it is on disk, so a
-/// refused write is tried again with the next line. That is what retries a
-/// waiting header with every fix, and it holds for the lines behind a header
-/// that landed too: fixes short of a batch, which went only because the
-/// header did, would otherwise wait out the batch limits again in a journal
-/// holding nothing but the header.
+/// That goes for the header too, and nothing is appended before it lands: a
+/// ``begin(_:)`` that failed left the last journal in place, and these lines
+/// would replay under its header. A relaunch that takes up the journal it found
+/// has no header waiting and appends to it.
 public struct WatchRecordingJournalWriter: Sendable {
     public let file: WatchRecordingJournalFile
     private var buffer = WatchRecordingJournalBuffer()
@@ -142,22 +109,17 @@ public struct WatchRecordingJournalWriter: Sendable {
     }
 
     /// Starts a fresh journal, and forgets anything the last one had waiting.
-    ///
-    /// The header is kept if this throws, and written with the next line.
     public mutating func begin(_ header: WatchRecordingJournalHeader) throws {
         buffer = WatchRecordingJournalBuffer()
         waitingHeader = header
         try flush()
     }
 
-    /// Writes lines down, now or with the next batch — see
-    /// ``WatchRecordingJournalBuffer``. Now, too, while anything a write
-    /// threw on is still waiting: lines refused once do not wait out another
-    /// batch, and a recording whose header was refused has no journal at all.
+    /// Writes lines down, now or with the next batch: see
+    /// ``WatchRecordingJournalBuffer``.
     ///
-    /// Every line is waiting before anything is written, so lines that belong
-    /// together — a recovery's pause and resume — are kept together by a
-    /// write that throws, rather than the first kept and the rest never added.
+    /// Every line is waiting before anything is written, so that a write that
+    /// throws keeps a recovery's pause and resume together.
     public mutating func record(_ entries: WatchRecordingJournalEntry..., at date: Date) throws {
         var isDue = false
         for entry in entries {
@@ -166,14 +128,9 @@ public struct WatchRecordingJournalWriter: Sendable {
         if isDue { try flush() }
     }
 
-    /// Writes everything still waiting, header first, and keeps it waiting,
-    /// and due with the next line, if that throws.
-    ///
-    /// The header goes in a write of its own, ahead of the lines. Retried
-    /// with every line for as long as the disk refuses it, it is one short
-    /// line each time rather than the whole backlog encoded again. A header
-    /// that lands ahead of lines the disk then refuses is on disk for good,
-    /// and the lines are still due.
+    /// Writes everything still waiting. The header goes in a write of its own,
+    /// so that a retry is one short line and not the whole backlog encoded
+    /// again.
     public mutating func flush() throws {
         buffer.makeDue()
         if let header = waitingHeader {
@@ -184,8 +141,7 @@ public struct WatchRecordingJournalWriter: Sendable {
         buffer.written()
     }
 
-    /// Lets the journal go, once its walk is on the outbound queue or the
-    /// hiker has thrown it away. Throws when it is still on disk — see
+    /// Lets the journal go. Throws when it is still on disk: see
     /// ``WatchRecordingJournalFile/remove()``.
     public mutating func close() throws {
         buffer = WatchRecordingJournalBuffer()

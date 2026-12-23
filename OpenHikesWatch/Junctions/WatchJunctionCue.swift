@@ -3,20 +3,14 @@
 //  OpenHikesWatch
 //
 //  A junction warning on the wrist: a tap, and which way, for a few seconds.
+//  ``JunctionAnnouncer`` decides it, as it does on the phone, against the
+//  junctions sent with the trail, so a hiker with both hears and feels one fork
+//  at one distance.
 //
-//  The phone speaks its warnings; the watch taps, because a voice from a
-//  wrist is not one a hiker wants, and a tap is felt under a sleeve. Both are
-//  decided by the same ``JunctionAnnouncer``, against the junctions the phone
-//  found and sent with the trail (``WatchTrailPackage/junctions``), so a
-//  hiker with both hears and feels the same fork at the same distance.
-//
-//  The tap is played from here rather than by a view's `sensoryFeedback`,
-//  because a warning matters most with the wrist down, when nothing is
-//  drawing and the workout session is what keeps the app running.
-//
-//  The tap is `.notification`, the same for every maneuver: the haptics
-//  WatchKit has for a left and a right turn are only for an app running a
-//  navigation session, which this is not. The words say which way.
+//  The tap is played here and not by a view's `sensoryFeedback`, because it
+//  matters most with the wrist down, when nothing is drawing. It is
+//  `.notification` for every maneuver: WatchKit's haptics for left and right
+//  are only for an app running a navigation session.
 //
 
 import Foundation
@@ -27,7 +21,6 @@ import WatchKit
 @MainActor
 @Observable
 final class WatchJunctionCue {
-    /// What the banner shows.
     struct Shown: Equatable {
         /// Which cue this is, so a dismissal timed for one never takes down
         /// the next.
@@ -52,7 +45,6 @@ final class WatchJunctionCue {
         shown = nil
     }
 
-    /// Takes down whatever is shown, for a trail or a switch that has gone.
     func clear() {
         shown = nil
     }
