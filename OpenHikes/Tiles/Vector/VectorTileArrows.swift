@@ -26,28 +26,25 @@ nonisolated enum VectorTileArrows {
     /// tile: Carto's `marker-spacing` and `text-spacing`.
     static let spacing: CGFloat = 180
 
-    /// What an arrow stands along. Ordered by ``importance``.
-    enum Kind: Sendable {
-        case bridleway
-        case cycleway
-        /// Footways, paths and steps.
-        case footway
-        case livingStreet
-        /// Residential, unclassified, service and unknown roads.
-        case minorRoad
+    /// What an arrow stands along. The order of the cases is the order their
+    /// lines claim room in, the more important first.
+    enum Kind: CaseIterable, Sendable {
+        // swiftlint:disable sorted_enum_cases
         case motorway
-        case pedestrian
+        case trunk
         case primary
         case secondary
         case tertiary
+        /// Residential, unclassified, service and unknown roads.
+        case minorRoad
+        case livingStreet
+        case pedestrian
+        /// Footways, paths and steps.
+        case footway
+        case cycleway
         case track
-        case trunk
-
-        /// The more important first: the order their lines claim room in.
-        static let importance: [Self] = [
-            .motorway, .trunk, .primary, .secondary, .tertiary, .minorRoad, .livingStreet, .pedestrian,
-            .footway, .cycleway, .track, .bridleway,
-        ]
+        case bridleway
+        // swiftlint:enable sorted_enum_cases
 
         /// The kind of a way by its `highway` tag, which the extras keep as
         /// its `kind`, or `nil` for one Carto draws no arrows along.
@@ -214,7 +211,7 @@ nonisolated enum VectorTileArrows {
             default: continue
             }
         }
-        return Kind.importance.flatMap { kind in
+        return Kind.allCases.flatMap { kind in
             (ways[kind] ?? []).filter { $0.count > 1 }.map { OneWayLine(kind: kind, points: $0) }
         }
     }

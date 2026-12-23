@@ -131,7 +131,7 @@ struct VectorTileDarkPaletteTests {
             #expect(dark.names(colors.edge, as: .casing), "\(road)")
             #expect(dark.names(colors.ink, as: .text), "\(road)")
         }
-        for kind in VectorTileArrows.Kind.importance {
+        for kind in VectorTileArrows.Kind.allCases {
             #expect(dark.names(kind.arrow.color, as: .text), "\(kind)")
         }
     }

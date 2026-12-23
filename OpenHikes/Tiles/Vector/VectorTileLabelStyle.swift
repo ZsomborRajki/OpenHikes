@@ -10,28 +10,25 @@ import CoreGraphics
 import CoreText
 
 nonisolated enum VectorTileLabelStyle {
-    /// What a name names. Ordered by ``importance``.
+    /// What a name names. The order of the cases is the order `<` puts them in,
+    /// most important first: the name that stays where two would overlap.
     enum Category: Comparable, Sendable {
-        case city
+        // swiftlint:disable sorted_enum_cases
         case country
-        /// An isolated dwelling or a farm.
-        case dwelling
-        case glacier
-        case hamlet
-        /// A named spot nobody lives at: a clearing, a gully, a rock face.
-        case locality
-        case neighborhood
         case region
-        case suburb
+        case city
         case town
         case village
         case water
-
-        /// Most important first: the name that stays where two would overlap.
-        private static let importance: [Self] = [
-            .country, .region, .city, .town, .village, .water, .glacier, .suburb, .hamlet, .neighborhood, .dwelling,
-            .locality,
-        ]
+        case glacier
+        case suburb
+        case hamlet
+        case neighborhood
+        /// An isolated dwelling or a farm.
+        case dwelling
+        /// A named spot nobody lives at: a clearing, a gully, a rock face.
+        case locality
+        // swiftlint:enable sorted_enum_cases
 
         /// When a name claims its room.
         enum Turn: Sendable {
@@ -54,10 +51,6 @@ nonisolated enum VectorTileLabelStyle {
             case .locality: .afterPoints
             default: .first
             }
-        }
-
-        static func < (lhs: Self, rhs: Self) -> Bool {
-            (importance.firstIndex(of: lhs) ?? importance.count) < (importance.firstIndex(of: rhs) ?? importance.count)
         }
 
         /// The category of a feature in the `places` layer, or `nil` for one
@@ -199,34 +192,29 @@ nonisolated enum VectorTileLabelStyle {
 // MARK: - Names along lines
 
 nonisolated extension VectorTileLabelStyle {
-    /// What a line's name names. Ordered by ``importance``.
+    /// What a line's name names. The order of the cases is the order `<` puts
+    /// them in, most important first.
     enum LineCategory: Comparable, Sendable {
-        case aerialway
-        /// Aboriginal lands, named along their edge as a protected area is.
-        case aboriginalLands
-        case canal
-        /// A ditch or a drain.
-        case ditch
         case majorRoad
+        case tertiaryRoad
         case minorRoad
         /// The number of a residential or an unclassified road.
         case minorRoadNumber
         case path
-        /// A national park, a nature reserve or another protected area.
-        case protectedArea
+        /// The number of a track: a forest road's, mostly.
+        case trackNumber
+        case aerialway
         /// A ridge, an arête or a cliff.
         case ridge
         case river
+        case canal
         case stream
-        case tertiaryRoad
-        /// The number of a track: a forest road's, mostly.
-        case trackNumber
-
-        /// Most important first.
-        private static let importance: [Self] = [
-            .majorRoad, .tertiaryRoad, .minorRoad, .minorRoadNumber, .path, .trackNumber, .aerialway, .ridge,
-            .river, .canal, .stream, .ditch, .protectedArea, .aboriginalLands,
-        ]
+        /// A ditch or a drain.
+        case ditch
+        /// A national park, a nature reserve or another protected area.
+        case protectedArea
+        /// Aboriginal lands, named along their edge as a protected area is.
+        case aboriginalLands
 
         /// Whether the name is placed after every point's, as Carto places a
         /// waterway's (`water-lines-text`) and a protected area's
@@ -248,10 +236,6 @@ nonisolated extension VectorTileLabelStyle {
             case ("path", "track"): .trackNumber
             default: nil
             }
-        }
-
-        static func < (lhs: Self, rhs: Self) -> Bool {
-            (importance.firstIndex(of: lhs) ?? importance.count) < (importance.firstIndex(of: rhs) ?? importance.count)
         }
 
         /// The category of a line in `layerName`, or `nil` for one whose
