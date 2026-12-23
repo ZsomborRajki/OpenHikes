@@ -98,14 +98,9 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     /// when it wants the room.
     static let maximumFiles = 100
 
-    /// Where the files live for an ordinary launch: `Caches`, beside the day
-    /// hikes' squares, for the reason ``TrailCellStore/defaultDirectory()``
-    /// gives.
+    /// Where the files live for an ordinary launch.
     static func defaultDirectory() -> URL? {
-        FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)
-            .first?
-            .appendingPathComponent("PlaceSquares", isDirectory: true)
+        OverpassCache.folder("PlaceSquares")
     }
 
     /// The squares, asked for in one request: a search needs at most
