@@ -23,7 +23,7 @@
 # `OpenHikesWatchApp`'s `WindowGroup` to point at the screen, building, and
 # putting it back afterwards.
 #
-# ## Two things the iPhone script does that cannot be done here
+# ## What a watch simulator does not allow
 #
 # **The status bar cannot be pinned.** `simctl status_bar override` answers
 # "Status bar overrides not supported on this platform" on every watchOS
@@ -40,7 +40,7 @@
 # erase. So the grant is applied *before the first launch*, which is also why
 # the device is erased at the start of every run rather than at the end.
 #
-# ## Two things this does that the iPhone script has no need to
+# ## What this does that the iPhone script has no need to
 #
 # **It pairs the watch to an iPhone, and then wakes that iPhone's Maps.** An
 # unpaired watch draws a red crossed-out iPhone in its status bar, in every
@@ -80,11 +80,14 @@
 # `--no-pair` skips all of it, and is the fallback if this ever stops working:
 # an unpaired watch draws its map and wears the glyph.
 #
-# **It pins the locale.** A simulator inherits the host's region, so on this
-# machine the frames came out reading "4,2 km" and "2026. Sep 7." — correct,
-# and not the set anybody uploads to an English listing. Every figure in this
-# app is formatted through the reader's locale on purpose, which makes the
-# locale part of what a screenshot run has to decide rather than inherit.
+# ## The locale
+#
+# Pinned, as `Scripts/lib/screenshots.sh` pins it. A simulator inherits the
+# host's region, so on this machine the frames came out reading "4,2 km" and
+# "2026. Sep 7." — correct, and not the set anybody uploads to an English
+# listing. Every figure in this app is formatted through the reader's locale on
+# purpose, which makes the locale part of what a screenshot run has to decide
+# rather than inherit.
 #
 
 set -euo pipefail

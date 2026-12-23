@@ -2,9 +2,9 @@ name: CodeQL
 
 # Swift is the only language in this repository that CodeQL can analyse, and
 # CodeQL's Swift support runs on macOS only — it traces an Xcode build, so
-# there is no Linux path and no `build-mode: none` for it. That makes this the
-# second macOS job in the repository, and the reason it is not folded into
-# ci.yml: it costs a full extra build of the app and does not gate a merge.
+# there is no Linux path and no `build-mode: none` for it. It is not folded
+# into ci.yml because it costs a full extra build of the app and does not gate
+# a merge.
 on:
   pull_request:
     paths:
@@ -63,9 +63,8 @@ jobs:
     # step stapled to it, and every lever that has ever moved the number is a
     # flag on that one `xcodebuild` call below.
     timeout-minutes: 120
-    # Reporting, not gating — the same stance the accessibility job in ci.yml
-    # takes, for the same reason. CodeQL's Swift extractor tracks specific
-    # Swift versions (2.26.2 added 6.3.3, which is what Xcode 26.6 ships), so a
+    # Reporting, not gating. CodeQL's Swift extractor tracks specific Swift
+    # versions (2.26.2 added 6.3.3, which is what Xcode 26.6 ships), so a
     # runner-image Xcode bump can outrun the bundle and produce a red run that
     # says nothing about this code — which is exactly why the pin above did not
     # follow ci.yml onto Xcode 27. Keep this line while that gap is open: it is

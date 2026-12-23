@@ -79,7 +79,7 @@ enum TrailCellsTool {
       sign     --key-id <id> --key-file <pem> --subpath <path> --date <ISO 8601> [--body-file <file>]
                Print the headers a request would carry, and send nothing.
       inspect  <file.cell> [--json]
-               Print what a square holds, of either set.
+               Print what a square's file holds.
       cell     <latitude> <longitude>
                Print the record name of the square a point is in.
     """
@@ -565,8 +565,7 @@ private extension TrailCellsTool {
     }
 }
 
-/// A square of either set written out as JSON, for comparing against a
-/// fixture.
+/// A square written out as JSON, for comparing against a fixture.
 enum Inspection {
     static func json(of file: TrailCellFile) throws -> String {
         let relations: [[String: Any]] = file.relations.map { relation in

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 #
-# Simulator resolution, sourced by Scripts/run-ui-tests.sh,
-# Scripts/lib/screenshots.sh and Scripts/watch-screenshots.sh. Not executable
-# on its own.
+# Simulator resolution. Sourced, not executable on its own.
 #
-# The script used to send `xcodebuild` to `name=<device>` while doing its
-# simulator housekeeping — clearing a leftover simulated location, granting
-# location authorisation, reading the app container back out — against
+# Scripts/run-ui-tests.sh used to send `xcodebuild` to `name=<device>` while
+# doing its simulator housekeeping — clearing a leftover simulated location,
+# granting location authorisation, reading the app container back out — against
 # `simctl booted`. `booted` is not a device: with more than one simulator up it
 # is whichever one simctl picks, so the location cleared, the permission
 # granted and the container read could each belong to a device the test run

@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 #
-# The R2 bucket `openhikes-tiles`, through its S3 endpoint, sourced by
-# Scripts/vector-archives.sh and Scripts/offline-countries.sh. Not executable
-# on its own.
+# The R2 bucket `openhikes-tiles`, through its S3 endpoint. Sourced, not
+# executable on its own.
 #
 # Every request is signed with the bucket's S3 keys, read from
 # OPENHIKES_R2_ENV (default ~/.config/openhikes/r2-openhikes-tiles.env:
 # R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET), by curl's
-# own Signature Version 4 with an unsigned payload, as Scripts/vector-extras.sh
-# signs its upload.
+# own Signature Version 4 with an unsigned payload.
 #
 # A file of up to 5 GiB goes up in one request (`r2_put`). A larger one, a
 # basemap of the planet or the extras, goes up in parts (`r2_put_parts`), and
