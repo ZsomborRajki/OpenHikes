@@ -48,9 +48,12 @@ nonisolated final class OfflineCountryArchives: Sendable {
             arrivedAt = max(record.installedAt, replacedAt ?? record.installedAt)
         }
 
-        /// Whether its record lists a file of `role` that did not open.
-        func lacks(_ role: OfflineCountryManifest.Role) -> Bool {
-            archives[role] == nil && record.files.contains { $0.role == role }
+        /// Whether its record lists a file of `role` that reaches `zoom` and did
+        /// not open.
+        func lacks(_ role: OfflineCountryManifest.Role, at zoom: Int) -> Bool {
+            archives[role] == nil && record.files.contains { file in
+                file.role == role && file.minimumZoom <= zoom && zoom <= file.maximumZoom
+            }
         }
     }
 
@@ -243,7 +246,7 @@ nonisolated final class OfflineCountryArchives: Sendable {
             var added: Data?
             var hasItsExtras = true
             if let extrasZoom, dataTile.z >= extrasZoom {
-                hasItsExtras = !country.lacks(extras)
+                hasItsExtras = !country.lacks(extras, at: dataTile.z)
                 do {
                     added = try country.archives[extras]?.tile(z: dataTile.z, x: dataTile.x, y: dataTile.y)
                 } catch {

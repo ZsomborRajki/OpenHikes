@@ -84,6 +84,7 @@ nonisolated extension TileCache {
         token: MutationToken,
         mayFetch: Bool
     ) -> TileLoadResult? {
+        let readAt = Date()
         switch countryTiles?.answer(forKey: key, mayFetch: mayFetch) {
         case let .png(drawn):
             guard let image = TileImage(data: drawn) else { return nil }
@@ -92,7 +93,7 @@ nonisolated extension TileCache {
             return storeFetchedTile(fetched, forKey: key, in: tier, token: token) ? .loaded(image) : .failed
         case let .provisional(drawn):
             guard let image = TileImage(data: drawn) else { return nil }
-            return publishStaleCoverage(image, forKey: key, token: token) ? .loaded(image) : .failed
+            return publishStaleCoverage(image, forKey: key, token: token, readAt: readAt) ? .loaded(image) : .failed
         case .awaitsHeights, nil:
             return nil
         }
@@ -122,11 +123,12 @@ nonisolated extension TileCache {
     /// map draws no relief. Uses the network, so asked only once the policy has
     /// allowed the load.
     func countryTileWithFetchedHeights(forKey key: String) async -> FetchedTile? {
-        switch await countryTiles?.fetched(forKey: key) {
+        let readAt = Date()
+        return switch await countryTiles?.fetched(forKey: key) {
         case let .png(drawn):
             TileImage(data: drawn).map { FetchedTile(data: drawn, image: $0) }
         case let .provisional(drawn):
-            TileImage(data: drawn).map { FetchedTile(data: drawn, image: $0, isProvisional: true) }
+            TileImage(data: drawn).map { FetchedTile(data: drawn, image: $0, isProvisional: true, readAt: readAt) }
         case .awaitsHeights, nil:
             nil
         }
