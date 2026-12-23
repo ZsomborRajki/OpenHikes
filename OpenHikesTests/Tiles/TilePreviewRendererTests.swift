@@ -16,7 +16,7 @@ import UIKit
 @MainActor
 struct TilePreviewRendererTests {
     private let frame = TilePreviewFrame(around: TilePreviewFrame.fallbackCoordinate)
-    private let source = TilePreviewSource(.openStreetMap, apiKey: nil)
+    private let source = TilePreviewSource(.openStreetMap)
 
     /// What the map already drew is what the card shows: every tile is a
     /// cache hit here, and the sandbox is offline so nothing else could be.
@@ -45,17 +45,4 @@ struct TilePreviewRendererTests {
         #expect(await TilePreviewRenderer.composite(source, in: frame, cache: sandbox.cache) == nil)
     }
 
-    /// A source with no key never reaches the cache at all.
-    @Test("an unavailable source draws nothing")
-    func unavailableIsNil() async {
-        let sandbox = TileSandbox(reachable: false)
-        let image = await TilePreviewRenderer.image(
-            for: .unavailable,
-            in: frame,
-            style: .light,
-            side: 96,
-            cache: sandbox.cache
-        )
-        #expect(image == nil)
-    }
 }

@@ -12,13 +12,13 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 - **Recording** in the background, with crash recovery, barometric elevation and Auto-Pause. The track is matched to OpenStreetMap's paths, and you can check any section that moved.
 - **GPX import and export**: open files from Files, AirDrop or any share sheet, one hike per track, and share any hike back as GPX, with its places as waypoints.
 - **Links to a hike**: share a link that opens the hike at openhikes.app, for anybody without the app or at a computer, and stop it whenever you like.
-- **Drawing a trail**: drop stops or search for them, and each leg follows the paths OpenStreetMap has mapped. With Pro, draw it with your finger.
+- **Drawing a trail**: drop stops or search for them, and each leg follows the paths OpenStreetMap has mapped. Or draw it with your finger.
 - **Editing a route**: cut its ends, pull a stretch onto another path, reverse it, and revert to the original at any time.
 - **Places** along a trail: huts, springs and waterfalls from OpenStreetMap, or your own, with your photographs and an extract from Wikipedia where there is one.
 - **Walking a saved trail**, with progress along it, the time left shown on the line ahead, a history of past walks and a shareable photo card.
 - **Junction warnings** while you follow a trail: the phone says which way to go before each fork, and the watch taps. Off until you turn them on from the map.
 - **Statistics**: an interactive elevation profile, segments, average speeds, surface and Swiss Alpine Club difficulty, with totals and a history of every recording and walk.
-- **Maps**: the OpenHikes map in light, dark and shaded relief, openstreetmap.org's tiles, Apple's maps, and Stadia and Thunderforest styles, with OpenStreetMap's hiking routes as a layer. Tilt any but Apple's standard map for terrain in 3D.
+- **Maps**: the OpenHikes map in light, dark and shaded relief, openstreetmap.org's tiles and Apple's maps, with OpenStreetMap's hiking routes as a layer. Tilt any but Apple's standard map for terrain in 3D.
 - **Photos** taken on a walk or picked from the library, pinned to where on the trail they were taken.
 - **Weather** from WeatherKit: now, the next twelve hours and the week ahead.
 - **Widgets and Live Activity**: the trail, or the recording in progress, as a map or as its figures on the Home Screen, and on the Lock Screen and in the Dynamic Island.
@@ -29,13 +29,12 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 - **Community**: browse hikes others published, with no account, beside OpenStreetMap's waymarked routes with photos from Wikimedia Commons. Publish your own, which a person reviews before anyone else sees it.
 - **English, German, French, Spanish, Italian, Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek, Hungarian, Czech, Swedish, Japanese, and Portuguese for Brazil and for Portugal**, following the device's language.
 
-**OpenHikes Pro**, a monthly subscription, unlocks the paid map styles (OpenHikes Dark, OpenHikes Terrain Dark, Stadia Outdoors, Stamen Terrain and Thunderforest Outdoors), offline Stadia maps (Thunderforest's can't be downloaded ahead) and drawing a route with your finger in the trail maker. Everything else is free, elevation for trails that have none and the community included.
+Every map and feature is free. **OpenHikes Pro** is an optional monthly subscription that supports the app's development and unlocks nothing.
 
 ## Requirements
 
 - Xcode 27 or later. The app deploys to iOS 18.4 on iPhone and iPad, and its embedded watch app to watchOS 11.0. An Apple silicon Mac runs it as an iPad app (*My Mac (Designed for iPad)* in Xcode).
 - An Apple development team that can sign WeatherKit, both App Groups, the iCloud container, push and Time Sensitive Notifications, and HealthKit.
-- Optionally, API keys for Stadia and Thunderforest, each with a paid plan from its vendor. Every other map works without one, and a build without keys shows those vendors' styles locked.
 
 ## Setup
 
@@ -45,8 +44,7 @@ There is no OpenHikes account and no server holding your hikes: they live on the
    - `group.tappium.com.OpenHikes` (app and widget): `OpenHikes/OpenHikes.entitlements`, `OpenWidgetExtension.entitlements` and `SharedStore.appGroupID`
    - `group.tappium.com.OpenHikes.watch` (watch and complication): `OpenHikesWatch/OpenHikesWatch.entitlements`, `OpenHikesWatchWidgets/OpenHikesWatchWidgets.entitlements` and `WatchGlanceStore.appGroupID`
 4. Xcode creates the iCloud container, `iCloud.tappium.com.OpenHikes`, on the first signed build, and SwiftData creates its development schema on first run. To use another container, replace it in `OpenHikes/OpenHikes.entitlements` and `CloudSyncCoordinator.containerIdentifier`.
-5. For the paid map styles, `cp Secrets.example.plist OpenHikes/Secrets.plist` and add your keys. The copy is gitignored and must never be committed.
-6. Build and run. The shared scheme runs against `OpenHikes.storekit`, so the Pro paywall works locally with no App Store Connect setup.
+5. Build and run. The shared scheme runs against `OpenHikes.storekit`, so the OpenHikes Pro screen works locally with no App Store Connect setup.
 
 HealthKit and Time Sensitive Notifications need a portal step only if signing refuses them. Without the Time Sensitive entitlement, the severe-weather and off-trail warnings arrive at the ordinary level, which Focus silences. Keep your team's identifiers out of pull requests. Shipping Pro needs a matching subscription in App Store Connect and a Paid Apps agreement; *Platform contracts* in [`AGENTS.md`](AGENTS.md) has the rules.
 
@@ -111,7 +109,6 @@ The tests, the optional tools and what CI runs are under *Build and test* in [`A
 The source is released under the [MIT License](LICENSE). The data and imagery the app shows are not ours to license:
 
 - OpenStreetMap data is © OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright).
-- The Stadia Maps and Thunderforest styles are used under their own terms.
 - The heights given to a route that has none are produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - The two *Hiking Routes* pictures on *Map Modes* (`OpenHikes/Assets.xcassets/MapModes*.imageset`) are crops of OpenStreetMap's standard map, one with the app's own hiking-route layer drawn over it, under the terms on OpenStreetMap's [copyright page](https://www.openstreetmap.org/copyright).
 - Wikimedia Commons photographs are shown under the licence each one names, with its credit. The Wikipedia text on a place's card is CC BY-SA 4.0, linked to its article, and is never stored or shared.

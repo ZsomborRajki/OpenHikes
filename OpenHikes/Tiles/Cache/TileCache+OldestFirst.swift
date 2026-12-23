@@ -2,11 +2,9 @@
 //  TileCache+OldestFirst.swift
 //  OpenHikes
 //
-//  The one deletion pass behind every size bound on the disk tiers:
-//  ``trimCache(claimedBy:limit:)``,
-//  ``reclaimDurableBytes(forProviderID:protecting:byteCount:)`` and
-//  ``enforceDurableByteLimits()``. Which files a pass may take, how many bytes
-//  it is after and what it does with the total stay the caller's.
+//  The deletion pass behind the size bound on the disk tiers
+//  (``trimCache(claimedBy:limit:)``). Which files it may take and how many
+//  bytes it is after stay the caller's.
 //
 //  Oldest by modification date, which is when a tile was last fetched, so what
 //  goes is the ground the hiker has been away from longest.
@@ -70,21 +68,5 @@ nonisolated extension TileCache {
             freed += file.size
         }
         return freed
-    }
-
-    /// The durable tiles a reclaim for `providerID` may take: every style its
-    /// quota covers, less the keys `protecting` names. The reclaim and its
-    /// prediction both read this, so a download counts only on space a reclaim
-    /// can free.
-    func reclaimCandidates(
-        forProviderID providerID: String,
-        protecting protectedKeys: Set<String>
-    ) -> [AgedTileFile] {
-        let scope = Self.providerIDs(sharingCeilingWith: providerID)
-        let protectedNames = Set(protectedKeys.map(diskName(for:)))
-        return agedTileFiles(in: [durableDirectory]) { name in
-            Self.providerID(forDiskName: name).map(scope.contains) == true
-                && !protectedNames.contains(name)
-        }
     }
 }

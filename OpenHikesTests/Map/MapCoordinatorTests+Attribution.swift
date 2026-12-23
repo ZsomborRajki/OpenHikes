@@ -112,7 +112,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let credit = try #require(coordinator.attributionView)
         let pill = try #require(coordinator.photoControls)
-        credit.update(with: TileProvider.stadiaOutdoors.attribution)
+        credit.update(with: TileProvider.openHikesTerrain.attribution)
         layOut(map)
         let oneRow = credit.frame.height
         let pillAboveOneRow = pill.frame.maxY
@@ -196,7 +196,7 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
         let credit = try #require(coordinator.attributionView)
-        credit.update(with: TileProvider.stadiaOutdoors.attribution)
+        credit.update(with: TileProvider.openHikesTerrain.attribution)
         layOut(map)
 
         #expect(credit.frame.maxX <= map.bounds.width - map.safeAreaInsets.right)

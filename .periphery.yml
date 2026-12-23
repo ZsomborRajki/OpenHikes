@@ -70,8 +70,8 @@ retain_hashable_properties: true
 # finding, but it is an explicit choice rather than the default because it also
 # reports every deliberate test seam: the injectable transports, clocks,
 # defaults, location sources and containers on OverpassTrailGraphProvider,
-# BackgroundTrailTracker, OfflineTileDownloader, CloudSyncCoordinator,
-# LocationManager, MapEntitlementStore and TileSandbox. Those are settled
+# BackgroundTrailTracker, OfflineCountries, CloudSyncCoordinator,
+# LocationManager, ProSubscriptionStore and TileSandbox. Those are settled
 # decisions rather than findings, and a report that lists them on every run is
 # a report that invites re-raising them.
 

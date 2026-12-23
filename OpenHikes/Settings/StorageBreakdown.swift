@@ -21,8 +21,7 @@ nonisolated struct StorageBreakdown: Equatable, Sendable {
     enum Part: CaseIterable, Sendable {
         /// The countries downloaded under *Offline Maps*.
         case offlineMaps
-        /// The tiles the hikes keep: a route's download and what auto-save
-        /// kept around a hike.
+        /// The tiles auto-save kept around the hikes.
         case hikeMaps
         /// The hikes' photographs, thumbnails included.
         case photos

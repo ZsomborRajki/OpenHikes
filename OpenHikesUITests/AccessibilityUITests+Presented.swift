@@ -8,8 +8,8 @@
 //  of these are reached by presenting something over one of them — which is
 //  how they were missed. The map's audit covers "the map, the weather badge
 //  and the sheet's search", and the badge is the *button*; the sheet it opens
-//  is a separate presentation. The paywall is behind a row in Settings, and
-//  the Settings audit ends at the screen the row is on.
+//  is a separate presentation. The OpenHikes Pro screen is behind a row in
+//  Settings, and the Settings audit ends at the screen the row is on.
 //
 //  Not a second test class — SwiftLint's `single_test_class` forbids one, and
 //  a new class would also have to be added to the list of functional classes
@@ -26,35 +26,19 @@
 import XCTest
 
 extension AccessibilityUITests {
-    /// The paywall, which is the one screen where a failure costs a purchase.
+    /// The OpenHikes Pro screen, which is the one that takes money, and so the
+    /// one App Review is most likely to read.
     ///
-    /// It is also the densest layout the app has outside hike detail — a
-    /// feature list built by `featureRow`, the `SubscriptionStoreView` adopted
-    /// in #420 and therefore drawing controls this app did not lay out, a
-    /// restore button, and the subscription disclosure — and the screen most
-    /// likely to be read by App Review.
+    /// Most of it is `SubscriptionStoreView`'s, whose controls this app did
+    /// not lay out, beside a restore button of the app's own.
     ///
-    /// Reached through Settings' *OpenHikes Pro* row rather than
-    /// through a locked card on *Map Modes*, for the reason
-    /// `SettingsUITests.testProIsReachableWithoutMapModes` exists:
-    /// that is the entry point which reads no entitlement, no product and no
-    /// key, so it is the one that works in a build without `Secrets.plist` and
-    /// the one an audit can rely on.
-    ///
-    /// **Only the unentitled state, and that is not an omission being made
-    /// quietly.** The issue this closes asks for both, and the other one is
-    /// not a screen: a subscriber's row opens the App Store's sheet instead,
-    /// and `MapPaywallView` dismisses itself the moment the store answers,
-    /// which is what
-    /// `SettingsUITests.testASubscribersProRowManagesTheSubscription` and the
-    /// comment on
-    /// `testPrivacyPolicyIsReachableWithoutThePaywall` already pin. There is
-    /// nothing on screen for an audit to walk. The *disabled-row* state that
-    /// issue also names is a build without API keys, which this one is not —
-    /// `testProIsReachableWithoutMapModes` says the same thing in the same
-    /// words.
+    /// **Only for a hiker who has not subscribed.** A subscriber's row opens
+    /// the App Store's sheet instead, and `ProSupportView` dismisses itself
+    /// the moment the store answers
+    /// (`SettingsUITests.testASubscribersProRowManagesTheSubscription`), so
+    /// there is no other state for an audit to walk.
     @MainActor
-    func testPaywallPassesAccessibilityAudit() throws {
+    func testProSupportScreenPassesAccessibilityAudit() throws {
         let app = launchApp()
 
         element("settings-button", in: app).tap()
@@ -70,17 +54,17 @@ extension AccessibilityUITests {
         pro.tap()
 
         XCTAssertTrue(
-            element("map-paywall", in: app)
+            element("pro-support-screen", in: app)
                 .waitForExistence(timeout: UITestTimeout.navigation),
-            "the audit is worth nothing against a paywall that has not drawn yet"
+            "the audit is worth nothing against a screen that has not drawn yet"
         )
-        // The restore button rather than the paywall's own identifier. The
+        // The restore button rather than the screen's own identifier. The
         // sheet exists before `SubscriptionStoreView` has laid its controls
         // out, and the controls are most of what there is here to audit — so
         // waiting on the container would sweep a screen that is still mostly
         // empty and report that it passed.
         XCTAssertTrue(
-            element("paywall-restore-button", in: app)
+            element("pro-restore-button", in: app)
                 .waitForExistence(timeout: UITestTimeout.existence),
             "Restore Purchases is drawn once the store screen has settled"
         )

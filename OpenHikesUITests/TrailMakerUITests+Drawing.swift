@@ -2,9 +2,8 @@
 //  TrailMakerUITests+Drawing.swift
 //  OpenHikesUITests
 //
-//  Drawing a route with a finger: the button on the map, the paywall it
-//  opens without OpenHikes Pro, a line that fills the route, and the second
-//  finger that gives the map back its pinch.
+//  Drawing a route with a finger: the button on the map, a line that fills
+//  the route, and the second finger that gives the map back its pinch.
 //
 //  Under automation nothing routes and no graph is read, so a drawn line is
 //  kept as the stops it passes — its two ends, on a straight drag. Which
@@ -48,7 +47,7 @@ extension TrailMakerUITests {
     /// the window.
     @MainActor
     func testTheDrawButtonIsOfferedInTheMaker() {
-        let app = launchApp(arguments: ["--ui-test-entitled"])
+        let app = launchApp()
         let draw = element("map-draw-route-button", in: app)
         let record = element("record-hike-button", in: app)
         let credit = element("map-attribution", in: app)
@@ -72,38 +71,11 @@ extension TrailMakerUITests {
         )
     }
 
-    /// Drawing is behind OpenHikes Pro: without it the button opens the
-    /// paywall, which names it, and the map still pans.
-    @MainActor
-    func testTheDrawButtonOpensThePaywallWithoutPro() {
-        let app = launchApp()
-        openTrailMaker(in: app)
-        let draw = element("map-draw-route-button", in: app)
-        XCTAssertTrue(waitUntil { draw.exists && draw.isHittable })
-
-        draw.tap()
-
-        XCTAssertTrue(
-            element("map-paywall", in: app).waitForExistence(timeout: UITestTimeout.navigation),
-            "a tap without the subscription should open the paywall"
-        )
-        XCTAssertTrue(
-            app.staticTexts["Draw Routes"].waitForExistence(timeout: UITestTimeout.existence)
-                || app.descendants(matching: .any)["Draw Routes"].exists,
-            "the paywall should list what was asked for"
-        )
-        XCTAssertFalse(draw.isSelected, "nothing was turned on")
-        XCTAssertFalse(
-            element("trail-draft-drawing-hint", in: app).exists,
-            "and the maker does not say it is drawing"
-        )
-    }
-
     /// The feature end to end: turn drawing on, draw a line, and the route's
     /// two fields are filled with nothing else pressed.
     @MainActor
     func testDrawingALineFillsTheStartAndTheDestination() {
-        let app = launchApp(arguments: ["--ui-test-entitled"])
+        let app = launchApp()
         let map = element("trail-map", in: app)
         XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
         openTrailMaker(in: app)
@@ -149,7 +121,7 @@ extension TrailMakerUITests {
     /// that finds open map drops a pin and offers to add it.
     @MainActor
     func testADrawingFingerDoesNotMoveTheMap() {
-        let app = launchApp(arguments: ["--ui-test-entitled"])
+        let app = launchApp()
         let map = element("trail-map", in: app)
         XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
         openTrailMaker(in: app)
@@ -184,7 +156,7 @@ extension TrailMakerUITests {
     /// map zooms as it does with drawing off.
     @MainActor
     func testASecondFingerTakesTheMapBackFromADrawingFinger() {
-        let app = launchApp(arguments: ["--ui-test-entitled"])
+        let app = launchApp()
         let map = element("trail-map", in: app)
         XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
         openTrailMaker(in: app)

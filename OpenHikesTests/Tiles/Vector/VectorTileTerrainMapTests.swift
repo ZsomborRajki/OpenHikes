@@ -54,30 +54,24 @@ struct VectorTileTerrainMapTests {
         #expect(TileProvider.relief(forProviderID: Self.terrain) == .light)
         #expect(TileProvider.relief(forProviderID: Self.light) == nil)
         #expect(TileProvider.relief(forProviderID: TileProvider.openHikesDark.id) == nil)
-        #expect(TileProvider.relief(forProviderID: "stadia_outdoors") == nil)
+        #expect(TileProvider.relief(forProviderID: "osm_raster") == nil)
         #expect(!provider.fallsBackToRasterTiles, "the raster tiles behind the OpenHikes map are another map's")
-        #expect(!provider.requiresPaidAccess && provider.apiKeyPlistKey == nil)
-        #expect(!provider.supportsBulkDownload)
         #expect(provider.attribution.credits.contains(.copernicus), "the heights are credited on the map")
         #expect(provider.attribution.compactText == "© OpenStreetMap, ESA WorldCover, Copernicus")
     }
 
     /// The OpenHikes map with its relief is the third of the OpenHikes
-    /// maps, free and keyless as the first is, and its id is a storage
+    /// maps, and its id is a storage
     /// contract as every id in the catalog is. A build from before it
     /// existed reads the id as the default, the same map without its relief.
-    @Test("OpenHikes Terrain is the third choice, free and keyless, under a stable id")
+    @Test("OpenHikes Terrain is the third choice, under a stable id")
     func placement() {
         let provider = TileProvider.openHikesTerrain
         #expect(provider.id == "osm_terrain")
         #expect(TileProvider.all.firstIndex(of: provider) == 2)
-        #expect(provider.durableQuota == nil)
         #expect(provider.attribution.credits == TileProvider.openStreetMap.attribution.credits + [.copernicus])
         #expect(provider.maximumZ == TileProvider.openStreetMap.maximumZ)
         #expect(TileProvider.provider(id: "osm_terrain") == provider)
-        #expect(TileProvider.renderable(id: "osm_terrain", entitlement: .notEntitled) == provider)
-        #expect(TileCache.providerID(forDiskName: "osm_terrain_14_1_2") == provider.id)
-        #expect(TileCache.providerID(forDiskName: "osm_14_1_2") == TileProvider.openStreetMap.id)
         // Its template is never asked, and could reach nobody's server but
         // the app's own if it were.
         #expect(provider.urlTemplate.hasPrefix(VectorTileArchives.server.absoluteString))

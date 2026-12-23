@@ -54,10 +54,4 @@ final class StoreSandbox {
             return hike.id
         }
     }
-
-    /// What a relaunch would find in the manifest of the hike `id`.
-    @MainActor
-    func committedCoverage(for id: UUID) throws -> [OfflineDownloadRecord] {
-        try withStore { context in try Fixture.hike(id, in: context).offlineDownloads }
-    }
 }

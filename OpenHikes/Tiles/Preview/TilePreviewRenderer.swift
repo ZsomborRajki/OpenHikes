@@ -39,7 +39,6 @@ enum TilePreviewRenderer {
         if let key, let image = finished[key] { return image }
 
         let image: UIImage? = switch source {
-        case .unavailable: nil
         case let .systemMap(map): await snapshot(map, over: frame, style: style, side: side)
         case .tiles: await composite(source, in: frame, cache: cache)
         }
@@ -58,7 +57,6 @@ enum TilePreviewRenderer {
     ) -> String? {
         let block = "\(frame.z)/\(frame.x)/\(frame.y)"
         return switch source {
-        case .unavailable: nil
         // The snapshot is drawn at the card's size, which Dynamic Type
         // changes; one taken at a smaller size would be stretched.
         case let .systemMap(map): "system/\(map.rawValue)/\(style.rawValue)/\(Int(side.rounded()))/\(block)"

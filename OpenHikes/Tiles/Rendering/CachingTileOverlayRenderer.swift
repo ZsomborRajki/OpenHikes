@@ -14,8 +14,7 @@ import Synchronization
 
 // Why loads go through a gate: every missed tile is a `Task` of its own, and a
 // zoom-to-fit over a new route misses dozens at once, enough to fill Swift's
-// cooperative pool with blocking file work and freeze the map. The gate is
-// shared with the bulk downloader, and the map takes it at `.interactive`
+// cooperative pool with blocking file work and freeze the map
 // (``TileLoadGate``).
 //
 // Only a request takes a slot. A server can hold one for its whole timeout, so
@@ -50,8 +49,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
 
     /// Tiles the network policy refused that are not on disk either. Skipped
     /// with no expiry, or every draw would spend a task and two disk lookups on
-    /// each. Only the policy can release one: what blocks the map blocks the
-    /// bulk downloader too, so none lands on disk meanwhile.
+    /// each. Only the policy can release one, since nothing else fetches a tile.
     private let suppressed = Mutex(Set<String>())
 
     /// Past this many, all are dropped at once, which costs one more pass of
@@ -412,7 +410,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
     /// Loads a tile the draw pass missed: from the disk with no slot, and
     /// otherwise under one. Saved coverage past its age comes back `.stale`,
     /// drawn as it is and refreshed by ``refresh(_:from:through:)``. The load
-    /// under the slot asks the disk again, since a download may have saved the
+    /// under the slot asks the disk again, since another load may have saved the
     /// tile while it waited.
     private static func load(
         _ path: MKTileOverlayPath,
@@ -547,7 +545,7 @@ nonisolated extension CachingTileOverlayRenderer {
         await underSlot(of: gate) { await overlay.refreshStaleTile(at: path) }
     }
 
-    /// Runs `work` under an `.interactive` slot. Nothing cancels a load or a
+    /// Runs `work` under a slot. Nothing cancels a load or a
     /// refresh: each runs in a task nobody holds. One cancelled at the gate
     /// would count as failed.
     private static func underSlot(
@@ -555,12 +553,12 @@ nonisolated extension CachingTileOverlayRenderer {
         _ work: () async -> TileLoadDisposition
     ) async -> TileLoadDisposition {
         do {
-            try await gate.acquire(.interactive)
+            try await gate.acquire()
         } catch {
             return .failed
         }
         let disposition = await work()
-        await gate.release(.interactive)
+        await gate.release()
         return disposition
     }
 }

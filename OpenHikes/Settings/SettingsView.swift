@@ -38,13 +38,13 @@ struct SettingsView: View {
     /// ``BlockedHikersRow``, which is absent while the list is empty.
     let blocks: CommunityBlockList
     let cloudSync: CloudSyncCoordinator
-    let entitlement: MapEntitlementStore
+    let proSubscription: ProSubscriptionStore
 
-    @State private var showPaywall = false
+    @State private var showProSupport = false
 
     var body: some View {
         // This body reads nothing that moves: no stored setting, no status,
-        // no entitlement and no hike. Each row that shows one is a view of
+        // no subscription and no hike. Each row that shows one is a view of
         // its own (the iCloud status, the bytes the countries take, the
         // subscription, the count of blocks), and each page declares the
         // `@AppStorage` behind its own switches, so a write to the defaults
@@ -73,7 +73,7 @@ struct SettingsView: View {
                 }
                 Section {
                     // Never behind a condition: see ``SettingsProRow``.
-                    SettingsProRow(entitlement: entitlement) { showPaywall = true }
+                    SettingsProRow(subscription: proSubscription) { showProSupport = true }
                     BlockedHikersRow(blocks: blocks)
                 }
                 aboutSection
@@ -97,8 +97,8 @@ struct SettingsView: View {
             // Presented from inside this sheet, which is itself presented from
             // inside `MapSheet` — the repository's rule about where a modal
             // has to live applies at every level.
-            .sheet(isPresented: $showPaywall) {
-                MapPaywallView(store: entitlement)
+            .sheet(isPresented: $showProSupport) {
+                ProSupportView(store: proSubscription)
             }
         }
         .accessibilityIdentifier("settings-screen")
@@ -165,6 +165,6 @@ struct SettingsView: View {
         locationManager: LocationManager(),
         blocks: CommunityBlockList(),
         cloudSync: CloudSyncCoordinator(defaults: .standard, isSyncingThisLaunch: false),
-        entitlement: MapEntitlementStore(currentEntitlements: { false })
+        proSubscription: ProSubscriptionStore(currentEntitlements: { false })
     )
 }

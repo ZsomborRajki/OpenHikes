@@ -36,8 +36,8 @@ extension HikeDeletionTests {
     nonisolated private static let corridorTileKey = "osm/14/2638/6357@2.0"
     nonisolated private static let corridorTile = (z: 14, x: 2638, y: 6357)
 
-    /// Two saved hikes over the same ground, claiming by auto-saved key so the
-    /// claim is exactly the tiles on disk rather than a recomputed route grid.
+    /// Two saved hikes over the same ground, claiming exactly the tiles on
+    /// disk.
     private static func hikesSharingATile(
         in context: ModelContext,
         sandbox: TileSandbox
@@ -86,7 +86,7 @@ extension HikeDeletionTests {
         #expect(!sandbox.isSaved(Self.exclusiveTileKey), "and then what only the deleted hike claimed goes")
         #expect(
             sandbox.isSaved(Self.sharedTileKey),
-            "the surviving hike downloaded this one too; deleting it would strip a map nothing re-downloads"
+            "the surviving hike saved this one too; deleting it would strip a map nothing re-downloads"
         )
         #expect(survivor.autoSavedTileKeys == [Self.sharedTileKey])
     }

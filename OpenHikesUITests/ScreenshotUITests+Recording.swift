@@ -49,7 +49,7 @@ extension ScreenshotUITests {
     /// while its button is still on the map.
     @MainActor
     func testCapturesRecordingAHike() {
-        let app = makeApp(arguments: Self.arguments(for: .recording, [
+        let app = makeApp(arguments: Self.arguments([
             "--ui-test-enable-location",
             "--ui-test-weather",
             "--ui-test-seed-recording=\(Self.routeFixture)",

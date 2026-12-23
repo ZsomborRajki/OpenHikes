@@ -13,8 +13,8 @@
 //
 //  Changing which frame shows which map is a change to
 //  ``ScreenshotUITests/Frame/map`` and to nothing else: a frame chooses its
-//  map on *Map Modes* as a hiker does, asks for OpenHikes Pro when the map
-//  needs it, and waits for its tiles by that map's own colors.
+//  map on *Map Modes* as a hiker does, and waits for its tiles by that map's
+//  own colors.
 //
 
 import Foundation
@@ -27,19 +27,12 @@ enum ScreenshotMap: String {
     case terrain = "osm_terrain"
     case terrainDark = "osm_terrain_dark"
 
-    /// Whether the map is behind OpenHikes Pro, so a frame drawn on it is
-    /// captured with `--ui-test-entitled`, and the listing's description has
-    /// to say the map is bought (App Store guideline 2.3.2).
-    var needsPro: Bool {
-        self == .dark || self == .terrainDark
-    }
-
     /// Whether the map is drawn in the dark palette. Its ground is close to
     /// the neutral grey MapKit draws where a tile has not loaded, so a frame
     /// on it cannot tell the two apart by color: see
     /// `ScreenshotUITests.settleScreenshotMapTiles(in:on:requireTerrain:rejectSmallLoadingPatches:)`.
     var isDark: Bool {
-        needsPro
+        self == .dark || self == .terrainDark
     }
 }
 

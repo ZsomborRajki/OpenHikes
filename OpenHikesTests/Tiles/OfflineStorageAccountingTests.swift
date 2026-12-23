@@ -12,7 +12,7 @@
 //  Settings therefore reports two numbers, split by whether a manifest claims
 //  the tile: coverage, which has to equal what the hike sheets add up to and
 //  has to survive a cache clear, and residue, which must not be presented as
-//  something the user chose to download. These pin that split down — plus the
+//  something the user chose to keep. These pin that split down — plus the
 //  tiles auto-save writes but drops the record of, which land on the wrong
 //  side of it.
 //
@@ -70,15 +70,8 @@ struct StorageAccountingTests {
     }
 
     /// What the hike sheets add up to: the tiles every hike's manifest claims.
-    func claimedKeys(of hikes: Hike...) async throws -> Set<String> {
-        let ownerships = hikes.map(TileOwnership.init)
-        return try await offMain {
-            var keys = Set<String>()
-            for ownership in ownerships {
-                keys.formUnion(try ownership.tileKeys())
-            }
-            return keys
-        }
+    func claimedKeys(of hikes: Hike...) throws -> Set<String> {
+        try TileOwnership.claims(of: hikes).claimedKeys
     }
 
     /// The two numbers Settings shows: offline coverage, and browsing residue.
@@ -116,42 +109,6 @@ struct StorageAccountingTests {
         return await offMain { cache.promoteCachedTile(forKey: key) }
     }
 
-    @Test("partial and complete records enumerate their exact union")
-    func partialAndCompleteRecordsUnion() async throws {
-        let route = Fixture.coordinates(Fixture.ridgeRoute)
-        let provider = TileProvider.default
-        let fullRecord = OfflineDownloadRecord(
-            providerID: provider.id,
-            maxZoom: 12
-        )
-        let fullKeys = Set(
-            OfflineTileDownloader.tileKeys(
-                in: TileBoundingBox(route: route),
-                providerID: provider.id,
-                providerMaxZoom: provider.maximumZ,
-                maxZoom: 12
-            )
-        )
-        let overlap = try #require(fullKeys.first)
-        let extra = "\(provider.id)/13/999/999@2.0"
-        let partialRecord = OfflineDownloadRecord(
-            providerID: provider.id,
-            maxZoom: 12,
-            savedTileKeys: [overlap, extra]
-        )
-
-        let stored = try await offMain {
-            Set(
-                try OfflineTileDownloader.storedTileKeys(
-                    route: route,
-                    offlineDownloads: [partialRecord, fullRecord]
-                )
-            )
-        }
-
-        #expect(stored == fullKeys.union([extra]))
-    }
-
     /// The tile half of the delete-a-hike path, minus the SwiftUI and minus
     /// the commit: what this suite measures is which tiles a plan frees, so it
     /// stands auto-save down and spends the plan by hand. The ordering around
@@ -178,7 +135,6 @@ struct StorageAccountingTests {
         let outcome = StoredTileDeletion.delete(
             storedTilesOf: hike,
             autoSave: controller,
-            downloads: OfflineDownloadRegistry(),
             fetchingHikes: { hikes }
         )
         guard case let .committed(deletionPlan) = outcome else {
@@ -204,7 +160,7 @@ struct StorageAccountingTests {
         try await persist(key: saved, tile: tile())
         controller.flushPendingKeys()
 
-        let claimed = try await claimedKeys(of: hike)
+        let claimed = try claimedKeys(of: hike)
         #expect(claimed.contains(saved))
 
         let hikeBytes = try await bytes(Array(claimed))
@@ -235,7 +191,7 @@ struct StorageAccountingTests {
         let browsed = key(16, 92, 92)
         try sandbox.browse(key: browsed)
 
-        let claimed = try await claimedKeys(of: hike)
+        let claimed = try claimedKeys(of: hike)
         #expect(!claimed.contains(browsed), "auto-save rightly declines a tile this far off the trail")
 
         let claimedBytes = try await bytes(Array(claimed))
@@ -249,73 +205,25 @@ struct StorageAccountingTests {
         )
     }
 
-    /// Both offline routes write durably now, but the split still can't be
-    /// made on storage tier. A download record claims a whole tile grid, and
-    /// any of those tiles the user merely browsed — or downloaded on a build
-    /// that cached them — sits in the ephemeral tier while being thoroughly
-    /// spoken for. Bucketing by manifest is what keeps a cache clear off them.
+    /// The split can't be made on storage tier: a claimed tile whose durable
+    /// copy has gone, as after a restore without its files, sits in the
+    /// ephemeral tier once it is browsed again. Bucketing by manifest is what
+    /// keeps a cache clear off it.
     @Test("a claimed tile in the cache tier still counts as coverage")
     func claimedCacheTierTilesAreCoverage() async throws {
-        let hike = Fixture.hike(in: context) { hike in
-            hike.offlineDownloads = [
-                OfflineDownloadRecord(providerID: TileProvider.default.id, maxZoom: 12)
-            ]
-        }
-
-        let claimed = try await claimedKeys(of: hike)
-        let downloaded = try #require(claimed.first)
-        // The user merely browsed this one, so it sits in the ephemeral tier
-        // while a download record claims it.
-        try sandbox.browse(key: downloaded)
+        let saved = key(16, 15, 15)
+        let hike = Fixture.hike(in: context) { $0.autoSavedTileKeys = [saved] }
+        let claimed = try claimedKeys(of: hike)
+        try sandbox.browse(key: saved)
 
         let usage = await diskUsage(claimedBy: claimed)
         #expect(usage.claimed >= TileStore.tileByteCount, "the tile is coverage wherever it sits")
 
         await clearMapCache(claimedBy: claimed)
-        #expect(try await bytes([downloaded]) > 0, "and a cache clear must not touch it")
+        #expect(try await bytes([saved]) > 0, "and a cache clear must not touch it")
     }
 
-    // MARK: - Where each route puts its tiles
-
-    /// The two ways a tile becomes offline coverage — auto-save while browsing,
-    /// and a bulk download — now agree on where the bytes go. A download's
-    /// whole purpose is tiles that are there when the signal isn't, so they
-    /// can't sit in the tier the OS reclaims first.
-    @Test("a downloaded tile is stored where the OS can't reclaim it")
-    func downloadsAreStoredDurably() async throws {
-        let downloaded = key(16, 13, 13)
-        // Drawn earlier, so the bytes are already on disk — in the wrong tier.
-        try sandbox.browse(key: downloaded)
-
-        // An unreachable URL: moving bytes that are already here needs no fetch.
-        let url = try #require(URL(string: "https://tile.invalid/never-fetched.png"))
-        #expect(await sandbox.cache.saveTileDurably(forKey: downloaded, url: url))
-
-        #expect(!sandbox.isBrowsed(downloaded), "the reclaimable copy is gone")
-        #expect(try await bytes([downloaded]) > 0, "and the tile is still saved")
-    }
-
-    /// Downloading an area auto-save already covered — or re-running a download
-    /// — shouldn't cost the tile server a single request. Politeness towards
-    /// OSM's usage policy, and the reason the two routes share a store.
-    @Test("a tile already saved isn't fetched again")
-    func alreadySavedTilesAreNotRefetched() async throws {
-        let controller = makeController()
-        let hike = Fixture.hike(in: context)
-        controller.hikeSelectionChanged(to: hike)
-        await controller.waitForActivation()
-
-        // Auto-save put this one in durable storage while the map was browsed.
-        let saved = key(16, 14, 14)
-        try await persist(key: saved, tile: tile())
-        controller.flushPendingKeys()
-
-        let url = try #require(URL(string: "https://tile.invalid/never-fetched.png"))
-        #expect(
-            await sandbox.cache.saveTileDurably(forKey: saved, url: url),
-            "an unreachable URL is the proof that no request was made"
-        )
-    }
+    // MARK: - Where auto-save puts its tiles
 
     /// Saving a tile moves the bytes the tile server sent, rather than
     /// re-encoding them into a second copy. Both tiers are searched under the
@@ -428,7 +336,7 @@ struct StorageAccountingTests {
         let browsed = key(16, 94, 94)
         try sandbox.browse(key: browsed)
 
-        let claimed = try await claimedKeys(of: hike)
+        let claimed = try claimedKeys(of: hike)
         await clearMapCache(claimedBy: claimed)
 
         #expect(try await bytes([saved]) > 0, "the hike's offline map survives")

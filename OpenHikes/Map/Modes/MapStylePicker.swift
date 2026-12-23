@@ -15,10 +15,8 @@ struct MapStylePicker: View {
     /// The provider the map is really drawing with, which the ring and the summary
     /// follow and not the stored id.
     let selected: TileProvider
-    let entitlement: MapEntitlementStore
     /// Read once, in a task, for where to draw the cards, and never from a body.
     let locationManager: LocationManager
-    let showPaywall: () -> Void
 
     /// `nil` until the task below has read a position, so no card fetches
     /// for ground it is about to abandon.
@@ -73,41 +71,9 @@ struct MapStylePicker: View {
         }
     }
 
-    /// A source whose key did not resolve is shown but not selectable, because it
-    /// could only draw a blank map. A locked one opens the paywall. While StoreKit
-    /// has not answered, a paid card is disabled, because the id is synced and a
-    /// tap taken then would outlive the answer on every device.
-    /// See ``MapEntitlementState/tapAction(for:)``.
     private func card(for provider: TileProvider) -> some View {
-        let isUsable = Secrets.canLoadTiles(provider)
-        let tap = entitlement.state.tapAction(for: provider)
-        return MapStyleCard(
-            provider: provider,
-            frame: frame,
-            isSelected: provider.id == selected.id,
-            isLocked: isUsable && tap == .unlock,
-            isUsable: isUsable,
-            isWaiting: tap == .wait
-        ) {
-            switch tap {
-            case .allow: tileProviderID = provider.id
-            case .unlock: showPaywall()
-            // Unreachable while the card is disabled.
-            case .wait: break
-            }
-        }
-        .accessibilityHint(Self.hint(for: tap))
-    }
-
-    /// Spoken after the card, because the lock is a glyph. A `Text`, because
-    /// `accessibilityHint` reads a `String` out verbatim and the String Catalog
-    /// never lists it.
-    private static func hint(for tap: PaidFeatureTap) -> Text {
-        switch tap {
-        case .allow: Text(verbatim: "")
-        // "Unlock screen" is a word away from the Lock Screen when it is heard.
-        case .unlock: Text("Requires OpenHikes Pro. Opens the subscription screen.")
-        case .wait: Text("Checking your subscription.")
+        MapStyleCard(provider: provider, frame: frame, isSelected: provider.id == selected.id) {
+            tileProviderID = provider.id
         }
     }
 }
@@ -116,9 +82,6 @@ private struct MapStyleCard: View {
     let provider: TileProvider
     let frame: TilePreviewFrame?
     let isSelected: Bool
-    let isLocked: Bool
-    let isUsable: Bool
-    let isWaiting: Bool
     let action: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -128,11 +91,6 @@ private struct MapStyleCard: View {
     /// Whether the last request has answered, so a card that cannot be drawn
     /// stops spinning and says so.
     @State private var hasAnswered = false
-
-    private static let disabledOpacity: Double = 0.55
-    private static let lockInset: CGFloat = 6
-    private static let lockPadding: CGFloat = 5
-    private static let lockBackdropOpacity: Double = 0.55
 
     /// What the preview depends on: the ground and the appearance.
     private struct Request: Hashable {
@@ -145,31 +103,18 @@ private struct MapStyleCard: View {
             VStack(spacing: 6) {
                 thumbnail
                     .frame(width: side, height: side)
-                    .overlay(alignment: .topTrailing) {
-                        if isLocked { lock }
-                    }
                     .modifier(MapModeThumbnailFrame(isSelected: isSelected))
 
                 Text(provider.name)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
                     .multilineTextAlignment(.center)
                     .lineLimit(MapStylePicker.nameLines)
-                if !isUsable {
-                    Text("Needs API key")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
             }
             .frame(width: MapModeThumbnailFrame.width(around: side))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .opacity(isUsable && !isWaiting ? 1 : Self.disabledOpacity)
-        .disabled(!isUsable || isWaiting)
-        // On the button itself: a wrapper round it is an element that reports
-        // itself enabled while the button is not.
         .accessibilityLabel(provider.name)
-        .accessibilityValue(isUsable ? Text(verbatim: "") : Text("Needs API key"))
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
         .accessibilityIdentifier("provider-row-\(provider.id)")
         .task(id: Request(frame: frame, isDark: colorScheme == .dark)) {
@@ -188,7 +133,7 @@ private struct MapStyleCard: View {
             Rectangle()
                 .fill(.quaternary)
                 .overlay {
-                    if hasAnswered || !isUsable {
+                    if hasAnswered {
                         Image(systemName: "map")
                             .font(.title2)
                             .foregroundStyle(.secondary)
@@ -200,21 +145,10 @@ private struct MapStyleCard: View {
         }
     }
 
-    private var lock: some View {
-        Image(systemName: "lock.fill")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(Self.lockPadding)
-            .background(.black.opacity(Self.lockBackdropOpacity), in: .circle)
-            .padding(Self.lockInset)
-            .accessibilityHidden(true)
-    }
-
     private func load() async {
         guard let frame else { return }
-        let source = TilePreviewSource(provider, apiKey: Secrets.apiKey(for: provider))
         let image = await TilePreviewRenderer.image(
-            for: source,
+            for: TilePreviewSource(provider),
             in: frame,
             style: colorScheme == .dark ? .dark : .light,
             side: side

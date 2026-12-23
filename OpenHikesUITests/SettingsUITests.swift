@@ -190,64 +190,40 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// The privacy policy, reached from Settings alone.
+    /// The privacy policy and the terms, reached from Settings alone.
     ///
     /// App Review 5.1.1(i) fails a binary whose policy is not linked inside the
-    /// app, and the link used to live only in the paywall's purchase
-    /// disclosure. Asserted from both ends that could not reach it: a free
-    /// launch, where the paid rows that open the paywall are disabled in a
-    /// build without their API keys, and an entitled one, where the paywall
-    /// dismisses itself the moment the store answers. Neither may need it.
+    /// app, and the subscription's screen, which links both, is one a hiker
+    /// need never open. The terms belong here for a sharper version of the
+    /// same reason: they are what a hiker agrees to by publishing a hike.
     ///
     /// Neither link is tapped. A `Link` hands the URL to Safari, which takes
-    /// the test out of the app for an assertion about a web page. The rows
-    /// spend the same `MapPurchaseLinks` constants the paywall and the share
-    /// forms do; no suite pins the URLs themselves any more, since the one
-    /// that did went with the paywall's hand-built disclosure.
+    /// the test out of the app for an assertion about a web page.
     @MainActor
-    func testPrivacyPolicyIsReachableWithoutThePaywall() {
-        for arguments in [[], ["--ui-test-entitled"]] {
-            let app = launchApp(arguments: arguments)
+    func testPrivacyPolicyIsReachableWithoutTheSupportScreen() {
+        let app = launchApp()
 
-            openSettingsPage(.about, in: app)
+        openSettingsPage(.about, in: app)
 
-            XCTAssertTrue(
-                scrollIntoView(element("privacy-policy-link", in: app), in: app),
-                "Settings should link the privacy policy on a \(arguments) launch"
-            )
-            // The terms belong here for a sharper version of the same reason.
-            // They are what a hiker agrees to by publishing a hike, publishing
-            // is free, and the paywall is the one screen that need never be
-            // opened — so a hiker can be bound by them having passed nothing
-            // that links them.
-            XCTAssertTrue(
-                scrollIntoView(element("terms-link", in: app), in: app),
-                "Settings should link the terms on a \(arguments) launch"
-            )
-            XCTAssertFalse(
-                element("map-paywall", in: app).exists,
-                "reaching the policy must not have opened the paywall"
-            )
-        }
+        XCTAssertTrue(
+            scrollIntoView(element("privacy-policy-link", in: app), in: app),
+            "Settings should link the privacy policy"
+        )
+        XCTAssertTrue(
+            scrollIntoView(element("terms-link", in: app), in: app),
+            "Settings should link the terms"
+        )
     }
 
-    /// The paywall had exactly one entry point in the whole app, and a build
-    /// without `Secrets.plist` disables it.
+    /// Settings' row is the only way to OpenHikes Pro, and to **Restore
+    /// Purchases** for a subscriber reinstalling. It says the subscription is
+    /// optional. What the screen says is not read here: StoreKit draws it only
+    /// once it has the product, which a UI run need not get.
     ///
-    /// `MapPaywallView` was reached only from a locked card on *Map Modes*, and
-    /// `MapStylePicker` disables any source whose key did not resolve — which is
-    /// every source in a build without the gitignored plist. An archive cut on
-    /// a machine that lacks it therefore sells a subscription nobody can buy,
-    /// and hides **Restore Purchases** from a subscriber reinstalling, since
-    /// that button lives on the same screen.
-    ///
-    /// This build has the keys, so the disabled state cannot be reproduced
-    /// here. What is asserted instead is the guarantee that makes it not
-    /// matter: an entry point on Settings' menu that reads no product and no
-    /// key. Tapped, rather than merely present — a row that opens nothing is
-    /// the same dead end in a different place.
+    /// Tapped, rather than merely present — a row that opens nothing is a dead
+    /// end.
     @MainActor
-    func testProIsReachableWithoutMapModes() {
+    func testProIsOptionalAndReachable() {
         let app = launchApp()
 
         openSettings(in: app)
@@ -257,22 +233,23 @@ nonisolated final class SettingsUITests: XCTestCase {
             scrollIntoView(pro, in: app),
             "Settings should offer OpenHikes Pro on its menu"
         )
+        expectLabel(pro, contains: "Optional", "the row says the subscription is optional")
         pro.tap()
 
         XCTAssertTrue(
-            element("map-paywall", in: app)
+            element("pro-support-screen", in: app)
                 .waitForExistence(timeout: UITestTimeout.navigation),
-            "the row should open the paywall, where Restore Purchases lives"
+            "the row should open the subscription's screen, where Restore Purchases lives"
         )
     }
 
-    /// The paywall is for buying, so a subscriber's row does not open it:
-    /// `MapPaywallView` dismisses itself the moment the store answers, so
+    /// The support screen is for buying, so a subscriber's row does not open
+    /// it: `ProSupportView` dismisses itself the moment the store answers, so
     /// opening it would flash a sheet shut in their face. The same row, in
     /// the same place, says *Subscribed* and opens the App Store's sheet.
     @MainActor
     func testASubscribersProRowManagesTheSubscription() {
-        let app = launchApp(arguments: ["--ui-test-entitled"])
+        let app = launchApp(arguments: ["--ui-test-pro-subscription"])
 
         openSettings(in: app)
         let manage = element("manage-subscription-row", in: app)
@@ -283,7 +260,7 @@ nonisolated final class SettingsUITests: XCTestCase {
         expectLabel(manage, contains: "Subscribed", "the row says the subscription is held")
         XCTAssertFalse(
             element("settings-pro-row", in: app).exists,
-            "a subscriber has Manage Subscription in the paywall row's place"
+            "a subscriber has Manage Subscription in the support row's place"
         )
     }
 

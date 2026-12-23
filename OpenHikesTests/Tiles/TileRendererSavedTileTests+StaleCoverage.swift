@@ -207,9 +207,9 @@ extension TileRendererSavedTileTests {
         try stub.place(in: stub.savedFile(for: key), agedByDays: Self.staleByDays)
         renderer.loadTileForTesting(at: stale)
         await settleDelegateHop(until: "the refresh to queue for a slot") {
-            await gate.testState.interactiveWaiters == 1
+            await gate.testState.waiting == 1
         }
-        #expect(await gate.testState.interactiveWaiters == 1, "precondition: the refresh is queued")
+        #expect(await gate.testState.waiting == 1, "precondition: the refresh is queued")
 
         stub.cache.memory.removeAllObjects()
         renderer.loadTileForTesting(at: stale)
@@ -217,7 +217,7 @@ extension TileRendererSavedTileTests {
             renderer.redrawCount(at: stale) == 2
         }
         #expect(stub.cache.memoryImage(forKey: key) != nil, "drawn again while its refresh waits")
-        #expect(await gate.testState.interactiveWaiters == 1, "beside the queued refresh, not behind a second")
+        #expect(await gate.testState.waiting == 1, "beside the queued refresh, not behind a second")
         #expect(renderer.refreshCounts.underWay == 1)
 
         await drain(gate)

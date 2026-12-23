@@ -61,7 +61,7 @@ nonisolated enum AppLaunchEnvironment {
         let refusesPhotoDeletion: Bool
         let losesImportSelection: Bool
         let stubsWeather: Bool
-        let grantsPaidMaps: Bool
+        let isSubscribedToPro: Bool
         /// Whether the trail maker may ask Apple and the tile server — see
         /// ``AppLaunchEnvironment/asksLiveMakerServices``.
         let asksLiveMakerServices: Bool
@@ -117,7 +117,7 @@ nonisolated enum AppLaunchEnvironment {
             refusesPhotoDeletion = false
             losesImportSelection = false
             stubsWeather = false
-            grantsPaidMaps = false
+            isSubscribedToPro = false
             asksLiveMakerServices = false
             stubbedLibraryPhotoCount = nil
             showsTips = false
@@ -146,7 +146,7 @@ nonisolated enum AppLaunchEnvironment {
         private static let refusePhotoDeletionArgument = "--ui-test-refuse-photo-deletion"
         private static let loseImportSelectionArgument = "--ui-test-lose-import-selection"
         private static let stubWeatherArgument = "--ui-test-weather"
-        private static let entitledArgument = "--ui-test-entitled"
+        private static let proSubscriptionArgument = "--ui-test-pro-subscription"
         private static let liveMakerArgument = "--ui-test-live-maker"
         private static let photoLibraryPrefix = "--ui-test-photo-library="
         private static let tipsArgument = "--ui-test-tips"
@@ -216,7 +216,7 @@ nonisolated enum AppLaunchEnvironment {
             refusesPhotoDeletion = isUITesting && arguments.contains(Self.refusePhotoDeletionArgument)
             losesImportSelection = isUITesting && arguments.contains(Self.loseImportSelectionArgument)
             stubsWeather = isUITesting && arguments.contains(Self.stubWeatherArgument)
-            grantsPaidMaps = isUITesting && arguments.contains(Self.entitledArgument)
+            isSubscribedToPro = isUITesting && arguments.contains(Self.proSubscriptionArgument)
             asksLiveMakerServices = isUITesting && arguments.contains(Self.liveMakerArgument)
             stubbedLibraryPhotoCount = Self.stubbedLibraryPhotoCount(
                 in: arguments,
@@ -508,18 +508,10 @@ nonisolated enum AppLaunchEnvironment {
     /// publishes one.
     static let stubsWeather = configuration.stubsWeather
 
-    /// Whether this launch should behave as though the Pro maps unlock has
-    /// been purchased.
-    ///
-    /// A UI test cannot buy anything: `Product.purchase()` needs a StoreKit
-    /// configuration and a sandbox account, and a test that had one would be
-    /// testing the App Store rather than this app. This grants the entitlement
-    /// directly, so a scenario can check that a paid source becomes selectable
-    /// and that the paywall stops being offered — the two things the gate is
-    /// actually for. Without it the app resolves the real entitlement, which
-    /// on a fresh simulator is always "not entitled", so the locked path is
-    /// the default a test gets for free.
-    static let grantsPaidMaps = configuration.grantsPaidMaps
+    /// Whether this launch should behave as though OpenHikes Pro has been
+    /// bought, for what Settings shows a subscriber. A UI test cannot buy
+    /// anything, and without this every test launch is unsubscribed.
+    static let isSubscribedToPro = configuration.isSubscribedToPro
 
     /// Whether the trail maker should ask Apple Maps for directions and the
     /// elevation squares for heights, as a shipping launch does, rather than being

@@ -208,8 +208,7 @@ jobs:
       # optimisation: the two app-hosted bundles cannot, because their hundreds
       # of `@testable import`s need ENABLE_TESTABILITY, and the seams they reach for —
       # `AppLaunchEnvironment.Configuration(arguments:)`, `TileLoadGate`'s
-      # `TestState`, `MapEntitlement.resetForTesting()` — are inside `#if
-      # DEBUG` and so do not exist in a Release build at all. Measured: 61
+      # `testState` — are inside `#if DEBUG` and so do not exist in a Release build at all. Measured: 61
       # compile errors across 8 test files, and the fix would be to ship the
       # test seams. The package has no such seams and no such constraint.
       #
@@ -683,10 +682,10 @@ jobs:
       # exactly like one that passes. The build refuses a name no file
       # declares. Nested suites need their enclosing type — hence
       # `WidgetFeedSuites`, which is the enclosing type for the suites that
-      # share the App Group file, and which is why 78 entries resolve to 91
-      # suites rather than 78.
+      # share the App Group file, and which is why 75 entries resolve to 88
+      # suites rather than 75.
       #
-      # 91 is the guard, and the step after the run is what enforces it: an
+      # 88 is the guard, and the step after the run is what enforces it: an
       # identifier that resolves to nothing changes nothing about the exit
       # status, so the count has to be read out of the result bundle or it is
       # not a guard at all. Deliberately not the *test* count, which rises
@@ -716,10 +715,7 @@ jobs:
         AutoSaveDrainTests
         AutoSaveLifecycleTests
         TileOwnershipTests
-        TileDurableQuotaTests
         StorageAccountingTests
-        OfflineTileEnumerationTests
-        OfflineDownloadStateTests
         CloudSyncCoordinatorTests
         LocationPublishingTests
         LocationFixStreamTests
@@ -888,7 +884,7 @@ jobs:
       # selection, proximity, region gate, foreground off-trail feed, walk
       # moves, selected line and selected line import suites all are — is
       # selected by a line that is already there. Selecting that one parent runs
-      # fourteen of the 91 suites, so adding a nested suite moves this number
+      # fourteen of the 88 suites, so adding a nested suite moves this number
       # with no change to the list at all.
       #
       # Tests are a floor for the reason the comment above gives: some 960 run
@@ -897,7 +893,7 @@ jobs:
       # that still resolves does. Raise it when the measured number rises.
       - name: Check the sanitized selection actually ran
         env:
-          EXPECTED_SUITES: "91"
+          EXPECTED_SUITES: "88"
           TEST_FLOOR: "905"
         run: |
           set -o pipefail

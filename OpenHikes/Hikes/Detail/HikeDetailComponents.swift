@@ -346,99 +346,6 @@ struct HikeElevationPlaceholder: View {
     private static let message: LocalizedStringKey = "No elevation data for this hike"
 }
 
-/// Holds the per-tile progress reads.
-struct OfflineDownloadButton: View {
-    let downloader: OfflineTileDownloader
-    let canDownload: Bool
-    let start: () -> Void
-
-    var body: some View {
-        Button {
-            if downloader.phase == .downloading {
-                downloader.cancel()
-            } else {
-                start()
-            }
-        } label: {
-            tile
-        }
-        .buttonStyle(.plain)
-        .disabled(!canDownload && downloader.phase != .downloading)
-        // The tile shows a bare "45%" or "Saved", so the action is named here.
-        .accessibilityLabel(
-            downloader.phase == .downloading
-                ? String(localized: "Cancel offline map download")
-                : String(localized: "Save maps for offline use")
-        )
-        .accessibilityValue(accessibilityValue)
-        .accessibilityIdentifier("offline-download-button")
-        // A download is a long wait, so both ways it settles are felt. The
-        // others are the wait itself, a cancel the hiker asked for, and a
-        // question an alert is asking.
-        .sensoryFeedback(trigger: downloader.phase) { _, phase in
-            switch phase {
-            case .finished: HapticMoment.outcomeSucceeded.feedback
-            case .failed: HapticMoment.outcomeFailed.feedback
-            case .idle, .downloading, .needsSpace: nil
-            }
-        }
-    }
-
-    private var accessibilityValue: String {
-        switch downloader.phase {
-        case .downloading: downloader.percentSaved
-        case .finished: String(localized: "Saved")
-        case .failed: String(localized: "Failed")
-        case .needsSpace: String(localized: "Needs space")
-        case .idle: String(localized: "Not saved")
-        }
-    }
-
-    @ViewBuilder private var tile: some View {
-        switch downloader.phase {
-        case .downloading:
-            ActionTile(title: Text(downloader.percentSaved), mark: .progress)
-        case .finished:
-            ActionTile(title: Text("Saved"), mark: .icon("checkmark.circle.fill"), tint: .green)
-        default:
-            ActionTile(
-                title: Text("Offline"),
-                mark: .icon("arrow.down.circle"),
-                tint: canDownload ? .accentColor : .secondary
-            )
-        }
-    }
-}
-
-/// Holds the reads of the tile count.
-struct OfflineDownloadStatus: View {
-    let downloader: OfflineTileDownloader
-    let idleNote: String?
-
-    private var note: String? {
-        switch downloader.phase {
-        case .failed(let message): message
-        case .finished: String(localized: "Saved for offline use.")
-        case .downloading where downloader.total == 0: String(localized: "Preparing offline tiles…")
-        case .downloading: String(localized: "Saving \(downloader.total) tiles…")
-        // The alert carries the detail: this only keeps the row from reading
-        // as idle behind it.
-        case .needsSpace: String(localized: "Waiting for space to be freed…")
-        case .idle: idleNote
-        }
-    }
-
-    var body: some View {
-        if let note {
-            Text(note)
-                .font(.footnote)
-                .foregroundStyle(downloader.isFailed ? .red : .secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 10)
-        }
-    }
-}
-
 /// How this hike sits on the map: the way to restyle its line, what of the map
 /// is kept for it, and the way to delete that. Holds the auto-save manifest's
 /// reads, and tells the screen only when the size needs measuring.
@@ -448,7 +355,7 @@ struct HikeMapCard: View {
         /// One of MapKit's own, which has no tile to keep. There are two, so
         /// it is named.
         case system(name: String)
-        /// By a bulk download along the trail, or by country.
+        /// By country.
         case downloadable
         /// Kept only as it is browsed.
         case browsedOnly
@@ -456,7 +363,6 @@ struct HikeMapCard: View {
 
     let hike: Hike
     let autoSave: AutoSaveController
-    let downloader: OfflineTileDownloader
     /// Read by this view alone, for the *Auto-Save Tiles* switch.
     let settings: StoredSettings
     let storedBytes: Int64?
@@ -467,24 +373,26 @@ struct HikeMapCard: View {
     var body: some View {
         // Read once a pass: each passthrough on `Hike` fetches the row again
         // for a hike that has none, as every hike synced from another device.
-        let local = hike.localState
-        let autoSavedCount = local?.autoSavedTileKeys.count ?? 0
+        let autoSavedCount = hike.autoSavedTileKeys.count
         PlaceCardList(title: String(localized: "On the Map")) {
             RouteStyleRow(hike: hike)
-            if !(local?.offlineDownloads.isEmpty ?? true) || autoSavedCount > 0 {
+            if autoSavedCount > 0 {
                 storedTilesRow
             }
-            OfflineDownloadStatus(
-                downloader: downloader,
-                idleNote: autoSaveNote(autoSavedCount: autoSavedCount)
-            )
+            if let note = autoSaveNote(autoSavedCount: autoSavedCount) {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 10)
+            }
         }
         .onChange(of: autoSavedCount) { _, _ in
             scheduleStoredBytesRefresh()
         }
     }
 
-    /// What the idle row says about this hike's map with no signal.
+    /// What the row's note says about this hike's map with no signal.
     ///
     /// The saving notes ask the controller, not the switch, because a hike
     /// whose saved map was just deleted is not being saved for while the

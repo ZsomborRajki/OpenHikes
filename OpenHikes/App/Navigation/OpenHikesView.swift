@@ -185,26 +185,10 @@ struct OpenHikesView: View {
         return .trail(id: hike.id, name: hike.displayTitle, along: route.coordinates)
     }
 
-    /// Resolves the selected provider (with API key substituted) for the map,
-    /// or which of MapKit's own maps to draw when the selection is one of
-    /// those — which installs no overlay and starts none of the tile pipeline.
-    ///
-    /// Reads `entitlement.state` rather than letting `renderable` default to
-    /// the process-wide ``MapEntitlement``, and that is what the parameter is
-    /// for. The global is a `Mutex`, not an observable: a subscription
-    /// resolving to `.notEntitled` after launch — or lapsing while the app is
-    /// running — changed the answer here without invalidating this body, so
-    /// the paid overlay stayed on screen until something unrelated re-rendered
-    /// the map. An observable read inside a computed var is an input of the
-    /// body that calls it, which is precisely what makes the overlay be
-    /// replaced. Not a render-isolation cost: entitlement settles once per
-    /// launch and changes at most on a purchase or a lapse.
-    private var activeBase: MapBase {
-        TileProvider.renderable(
-            id: tileProviderID,
-            entitlement: appModel.entitlement.state
-        ).renderedBase
-    }
+    /// What to draw for the selected map: its tile source, or which of MapKit's
+    /// own maps when the selection is one of those — which installs no overlay
+    /// and starts none of the tile pipeline.
+    private var activeBase: MapBase { TileProvider.provider(id: tileProviderID).renderedBase }
 
     var body: some View {
         // Every observable read here re-runs this whole body. The inputs that
@@ -331,8 +315,13 @@ struct OpenHikesView: View {
             // edge agrees with the panel and the map's attribution guide.
             .ignoresSafeArea()
             .onAppear {
+                // Under the guard the sweeps below explain, and ahead of the
+                // selection, which hands a hike's keys to auto-save.
+                if !AppLaunchEnvironment.isRunningTests, appModel.startupIssue == nil {
+                    appModel.releaseClaimsOnRetiredMaps(in: modelContext)
+                }
                 restoreLastSelectedHike()
-                claimMapTaps(mapModes: mapControls.mapModes, proPaywall: mapControls.proPaywall)
+                claimMapTaps(mapModes: mapControls.mapModes)
                 photoPins.gallerySources = sheet.photoGallery.sources
                 if AppLaunchEnvironment.usesLiveLocation {
                     appModel.locationManager.start()

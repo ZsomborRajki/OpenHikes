@@ -2,11 +2,8 @@
 //  TrailDraftTracingTests.swift
 //  OpenHikesTests
 //
-//  The drawing switch, its gate, and the queue of strokes behind it.
+//  The drawing switch, and the queue of strokes behind it.
 //
-//  - **The gate is the switch's own.** Drawing is behind OpenHikes Pro, and
-//    the button is on the map, where nothing else can ask: a tap without the
-//    subscription asks for the paywall and turns nothing on.
 //  - **Strokes are read one at a time, in the order they were drawn**, so a
 //    second line is put onto its paths after the first has been.
 //  - **A stroke read under a mode that has changed is read again**, so an
@@ -25,27 +22,12 @@ import Testing
 struct TrailDraftTracingTests {
     private typealias Ground = TrailStrokeGround
 
-    /// What the subscription says, changed by a test as a purchase or a
-    /// lapse would.
-    private final class Subscription {
-        var state: MapEntitlementState
-
-        init(_ state: MapEntitlementState) { self.state = state }
-    }
-
     private static func stroke(from south: Double, to north: Double) -> TrailStroke {
         Ground.stroke(through: [Ground.onRidge(south), Ground.onRidge(north)])
     }
 
     private static let first = stroke(from: 47.7000, to: 47.7050)
     private static let second = stroke(from: 47.7050, to: 47.7100)
-
-    private static func tracing(
-        _ subscription: Subscription,
-        tracer: StubTrailStrokeTracer? = nil
-    ) -> TrailDraftTracing {
-        TrailDraftTracing(tracer: tracer) { subscription.state }
-    }
 
     /// Adds `stroke` as one that follows paths.
     @discardableResult private static func add(
@@ -62,76 +44,21 @@ struct TrailDraftTracingTests {
         var traces: [TrailTrace] = []
     }
 
-    // MARK: The gate
+    // MARK: The switch
 
-    @Test("a subscriber's tap turns drawing on, and the next turns it off")
-    func subscriberToggles() {
-        let tracing = Self.tracing(Subscription(.entitled))
+    @Test("a tap turns drawing on, and the next turns it off")
+    func tapToggles() {
+        let tracing = TrailDraftTracing()
 
-        #expect(tracing.toggle() == .allow)
+        tracing.toggle()
         #expect(tracing.isOn)
-        #expect(tracing.toggle() == .allow)
-        #expect(!tracing.isOn)
-    }
-
-    @Test("a tap without the subscription asks for the paywall and turns nothing on")
-    func tapWithoutProAsksForThePaywall() {
-        let tracing = Self.tracing(Subscription(.notEntitled))
-        var asks = 0
-        tracing.onUnlockRequested { asks += 1 }
-
-        #expect(tracing.toggle() == .unlock)
-
-        #expect(!tracing.isOn)
-        #expect(asks == 1)
-    }
-
-    @Test("a tap before the store has answered does nothing")
-    func tapBeforeTheStoreAnswersWaits() {
-        let tracing = Self.tracing(Subscription(.unknown))
-        var asks = 0
-        tracing.onUnlockRequested { asks += 1 }
-
-        #expect(tracing.toggle() == .wait)
-
-        #expect(!tracing.isOn)
-        #expect(asks == 0)
-    }
-
-    @Test("a subscription that lapses while drawing is on still lets it be turned off")
-    func lapsedSubscriptionCanTurnOff() {
-        let subscription = Subscription(.entitled)
-        let tracing = Self.tracing(subscription)
         tracing.toggle()
-        subscription.state = .notEntitled
-
-        #expect(tracing.tap == .allow)
-        tracing.toggle()
-
         #expect(!tracing.isOn)
-        #expect(tracing.tap == .unlock)
-    }
-
-    @Test("a stroke drawn after the subscription lapsed is not read, and drawing goes off")
-    func strokeAfterALapseIsRefused() {
-        let subscription = Subscription(.entitled)
-        let tracer = StubTrailStrokeTracer()
-        let tracing = Self.tracing(subscription, tracer: tracer)
-        let delivered = Delivered()
-        tracing.toggle()
-        subscription.state = .notEntitled
-
-        let isTaken = Self.add(Self.first, to: tracing, into: delivered)
-
-        #expect(!isTaken)
-        #expect(tracing.pending.isEmpty)
-        #expect(!tracing.isOn)
-        #expect(tracer.askedCount == 0)
     }
 
     @Test("a stroke is taken only while drawing is on, and only if it is a line")
     func takesOnlyLinesWhileOn() {
-        let tracing = Self.tracing(Subscription(.entitled), tracer: StubTrailStrokeTracer(holding: true))
+        let tracing = TrailDraftTracing(tracer: StubTrailStrokeTracer(holding: true))
         let delivered = Delivered()
 
         #expect(!Self.add(Self.first, to: tracing, into: delivered), "drawing is off")
@@ -151,7 +78,7 @@ struct TrailDraftTracingTests {
     @Test("strokes are read in the order they were drawn, each asked once the one before has landed")
     func readsStrokesInOrder() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = Self.tracing(Subscription(.entitled), tracer: tracer)
+        let tracing = TrailDraftTracing(tracer: tracer)
         let delivered = Delivered()
         tracing.toggle()
 
@@ -179,7 +106,7 @@ struct TrailDraftTracingTests {
     @Test("each stroke keeps its own question and its own delivery")
     func eachStrokeKeepsItsOwnQuestion() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = Self.tracing(Subscription(.entitled), tracer: tracer)
+        let tracing = TrailDraftTracing(tracer: tracer)
         var landed: [String] = []
         tracing.toggle()
 
@@ -195,7 +122,7 @@ struct TrailDraftTracingTests {
     @Test("a stroke read under a mode that changed meanwhile is read again, and lands once")
     func readsAgainUnderAChangedMode() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = Self.tracing(Subscription(.entitled), tracer: tracer)
+        let tracing = TrailDraftTracing(tracer: tracer)
         var followsPaths = true
         var landed: [TrailTrace] = []
         tracing.toggle()
@@ -216,7 +143,7 @@ struct TrailDraftTracingTests {
     @Test("a stroke given up delivers nothing, and the next one drawn is read")
     func cancelledStrokeDeliversNothing() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = Self.tracing(Subscription(.entitled), tracer: tracer)
+        let tracing = TrailDraftTracing(tracer: tracer)
         let delivered = Delivered()
         tracing.toggle()
         Self.add(Self.first, to: tracing, into: delivered)
@@ -239,7 +166,7 @@ struct TrailDraftTracingTests {
     @Test("turning drawing off leaves a stroke already drawn to land")
     func turningOffKeepsWhatWasDrawn() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = Self.tracing(Subscription(.entitled), tracer: tracer)
+        let tracing = TrailDraftTracing(tracer: tracer)
         let delivered = Delivered()
         tracing.toggle()
         Self.add(Self.first, to: tracing, into: delivered)
@@ -253,7 +180,7 @@ struct TrailDraftTracingTests {
 
     @Test("with no tracer a stroke is kept as the stops it passes")
     func noTracerKeepsTheStroke() async throws {
-        let tracing = Self.tracing(Subscription(.entitled))
+        let tracing = TrailDraftTracing()
         let delivered = Delivered()
         tracing.toggle()
 

@@ -9,7 +9,7 @@
 //  `StoredTileDeletionPlan` deletes what its survivor set does *not* name, so
 //  a set that is short by one hike is not a cautious answer — it is the
 //  destructive one. Cache keys carry no hike identity, so the tiles the
-//  missing hike downloaded for a valley with no signal are deleted along with
+//  missing hike saved for a valley with no signal are deleted along with
 //  the doomed hike's, while its manifest goes on listing them: nothing
 //  re-downloads them, and `trimCache(claimedBy:)` cannot see the hole, because
 //  a claim with no file behind it looks exactly like a claim that is
@@ -62,8 +62,7 @@ struct HikeDeletionFailureTests {
         context = try Fixture.modelContext()
     }
 
-    /// Two hikes over the same ground, claiming by auto-saved key so the claim
-    /// is exactly the two tiles on disk rather than a recomputed route grid.
+    /// Two hikes over the same ground, claiming exactly the two tiles on disk.
     private func sandboxWithSharedTile() throws -> (sandbox: TileSandbox, doomed: Hike, survivor: Hike) {
         let sandbox = TileSandbox()
         try sandbox.save(key: Self.sharedKey)

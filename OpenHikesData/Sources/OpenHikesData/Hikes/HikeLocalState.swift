@@ -7,9 +7,9 @@
 //
 //  Mirroring syncs a whole row and the last writer wins, so on ``Hike`` a
 //  second device's tile inventory would overwrite this one's. ``TileOwnership``
-//  derives the tile claims from these arrays, and
-//  `TileCache.trimCache(claimedBy:)` deletes whatever no hike claims: the
-//  overwrite would strip this device of maps it had downloaded. Every other
+//  is the claim read off it, and `TileCache.trimCache(claimedBy:)` deletes
+//  whatever no hike claims: the overwrite would strip this device of maps it
+//  had saved. Every other
 //  column here names something as local: a walk under way on this phone, this
 //  device's Health store, a watch paired with it, a cache, work it has yet to
 //  finish.
@@ -31,13 +31,9 @@ public final class HikeLocalState {
 
     public var hikeID: UUID
 
-    /// Records of offline tile downloads for this hike, enough to recompute
-    /// (and so measure and remove) exactly the tiles each one saved.
-    public var offlineDownloads: [OfflineDownloadRecord] = []
-
     /// Cache keys of tiles auto-saved for this hike while browsing, recorded
-    /// one by one because, unlike ``OfflineDownloadRecord``'s, coverage left by
-    /// browsing cannot be recomputed from a bounding box.
+    /// one by one because coverage left by browsing cannot be recomputed from
+    /// a bounding box.
     public var autoSavedTileKeys: [String] = []
 
     /// The walk under way along this hike, or `nil`. Written at milestones and
@@ -172,7 +168,7 @@ public extension HikeLocalState {
     /// Inserts only after a fetch that *succeeded* empty. Inserting on a failed
     /// one would leave two rows for one `hikeID`, of which
     /// ``fetchExisting(for:in:)`` answers with whichever comes first, so
-    /// claims, downloads or the walk in progress could vanish. The failure is
+    /// claims or the walk in progress could vanish. The failure is
     /// thrown, and the caller drops its write.
     static func forHike(_ hikeID: UUID, in context: ModelContext) throws -> HikeLocalState {
         if let existing = try fetchExisting(for: hikeID, in: context) { return existing }

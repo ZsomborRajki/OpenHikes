@@ -3,16 +3,8 @@
 //  OpenHikes
 //
 //  Who has to be credited for a tile source, and where each credit's license
-//  lives. Not a plain string, because every provider here requires the credit
-//  to be *linked*:
-//
-//  - OpenStreetMap's attribution guidelines require the license to be reachable
-//    from the credit.
-//  - Thunderforest: "Users of your site/application must have a working links
-//    to www.thunderforest.com and www.openstreetmap.org/copyright".
-//  - Stadia's terms forbid "obscuring or attempting to obscure any
-//    attributions", and their attribution docs require the credit stay
-//    "prominent".
+//  lives. Not a plain string, because OpenStreetMap's attribution guidelines
+//  require the license to be reachable from the credit.
 //
 //  The credits are not localized: each is worded the way its provider's terms
 //  word it.
@@ -25,9 +17,9 @@ import Foundation
 nonisolated struct TileAttribution: Hashable, Sendable {
     /// One credited party.
     struct Credit: Hashable, Sendable, Identifiable {
-        /// The words that carry the link, e.g. `"Thunderforest"`.
+        /// The words that carry the link, e.g. `"OpenStreetMap"`.
         let title: String
-        /// Text placed before ``title``, e.g. `"Maps ©"`, and never part of the
+        /// Text placed before ``title``, e.g. `"Map data ©"`, and never part of the
         /// link.
         let prefix: String
         /// The license or homepage the credit must reach. `nil` for Apple,
@@ -68,12 +60,11 @@ nonisolated struct TileAttribution: Hashable, Sendable {
     }
 
     /// The same parties, named once each behind a single `©`, for the line
-    /// drawn *on the map*: `© Thunderforest, OpenStreetMap`.
+    /// drawn *on the map*: `© OpenStreetMap, ESA WorldCover`.
     ///
     /// Only the decoration is dropped, never a party. The OSMF's guidelines
     /// permit a shortened credit for a space-constrained placement that stays
-    /// "legible and understandable", and Thunderforest's terms name both
-    /// parties.
+    /// "legible and understandable".
     var compactText: String {
         "© " + credits.map(\.compactTitle).joined(separator: ", ")
     }
@@ -83,8 +74,7 @@ nonisolated struct TileAttribution: Hashable, Sendable {
     ///
     /// A credit the app cannot link, Apple's, is dropped, because MapKit's own
     /// **Legal** link stays on the map. A credit whose license another already
-    /// reaches is the same party twice, and the map's own spelling wins,
-    /// because a provider's terms can require it.
+    /// reaches is the same party twice, and the map's own spelling wins.
     static func drawn(base: Self?, layer: Self?) -> Self? {
         guard let layer else { return base }
         var reached = Set<URL>()
@@ -99,16 +89,11 @@ nonisolated struct TileAttribution: Hashable, Sendable {
     /// *Map Modes*, which shows other sources' imagery beside the map it
     /// credits.
     ///
-    /// A party is the same one twice when its license link is. Where any source
-    /// requires OpenStreetMap's longer data credit, that wording wins, as
-    /// Thunderforest's preview does. Apple's unlinked credit is kept, once: a
-    /// snapshot carries no **Legal** link.
+    /// A party is the same one twice when its license link is. Apple's unlinked
+    /// credit is kept, once: a snapshot carries no **Legal** link.
     func including(previews: [Self]) -> Self {
         let candidates = credits + previews.flatMap(\.credits)
-        let needsDataCredit = candidates.contains(.openStreetMapData)
-        return Self(candidates.uniqued(on: Self.identity(of:)).map { credit in
-            needsDataCredit && credit == .openStreetMap ? .openStreetMapData : credit
-        })
+        return Self(Array(candidates.uniqued(on: Self.identity(of:))))
     }
 
     /// The line along the foot of *Map Modes*: `selected` and the layer over
@@ -141,40 +126,6 @@ nonisolated extension TileAttribution.Credit {
         title: "OpenStreetMap",
         prefix: "©",
         url: URL(string: "https://www.openstreetmap.org/copyright")!
-    )
-
-    static let stadiaMaps = Self(
-        title: "Stadia Maps",
-        prefix: "©",
-        url: URL(string: "https://stadiamaps.com/")!
-    )
-
-    /// Stadia's attribution page adds this credit for every Stamen style.
-    static let stamenDesign = Self(
-        title: "Stamen Design",
-        prefix: "©",
-        url: URL(string: "https://stamen.com/")!
-    )
-
-    static let openMapTiles = Self(
-        title: "OpenMapTiles",
-        prefix: "©",
-        url: URL(string: "https://openmaptiles.org/")!
-    )
-
-    static let thunderforest = Self(
-        title: "Thunderforest",
-        prefix: "Maps ©",
-        url: URL(string: "https://www.thunderforest.com")!
-    )
-
-    /// Thunderforest requires the OSM credit to read "Data ©" beside its own
-    /// "Maps ©". Its compact form is the one ``openStreetMap`` uses.
-    static let openStreetMapData = Self(
-        title: "OpenStreetMap contributors",
-        prefix: "Data ©",
-        url: URL(string: "https://www.openstreetmap.org/copyright")!,
-        compactTitle: "OpenStreetMap"
     )
 
     /// The style's landcover is derived from ESA WorldCover, which is CC BY

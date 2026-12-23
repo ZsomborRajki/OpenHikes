@@ -123,7 +123,6 @@ extension StorageAccountingTests {
         await clearStoredTiles(for: cleared, among: [cleared, survivor], using: controller)
 
         #expect(cleared.autoSavedTileKeys.isEmpty)
-        #expect(cleared.offlineDownloads.isEmpty)
         #expect(survivor.autoSavedTileKeys == [shared])
         #expect(try await bytes([shared]) > 0, "the surviving hike still owns this tile")
     }

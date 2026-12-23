@@ -21,10 +21,6 @@ struct HikeDetailView: View {
     /// This screen says what it is doing for this hike, and stands it down to
     /// delete what it kept.
     let autoSave: AutoSaveController
-    /// Observed, not the process-wide ``MapEntitlement``: the download button
-    /// captures an ``ActiveTileSource`` in its action, and one that does not
-    /// follow a lapsed subscription would start a bulk download on a paid key.
-    let entitlement: MapEntitlementStore
     /// Handed in, not `@AppStorage`: see ``StoredSettings``.
     let settings: StoredSettings
     /// Its ``LocationManager/fixes`` drive the follow loop.
@@ -81,7 +77,6 @@ struct HikeDetailView: View {
     // Internal for the companion extension files.
     // swiftlint:disable private_swiftui_state
     @Environment(\.modelContext) var modelContext
-    @State var downloader = OfflineTileDownloader()
     /// `nil` until measured.
     @State var storedBytes: Int64?
     /// Auto-save's drain notices, coalesced by ``storedBytesRefreshDebounce``.
@@ -199,13 +194,6 @@ struct HikeDetailView: View {
             guard !scrubbing, let current else { return }
             updateLiveFollow(along: current)
         }
-        // The download records its own coverage, because it outlives this
-        // screen: see ``OfflineDownloadClaim``. Only the storage row is left
-        // to redraw.
-        .onChange(of: downloader.phase) { _, phase in
-            guard phase != .downloading, downloader.completedRecord != nil else { return }
-            refreshStoredBytes()
-        }
         .task {
             for await generation in storedBytesRefreshEvents()
                 .debounce(for: Self.storedBytesRefreshDebounce) {
@@ -219,10 +207,7 @@ struct HikeDetailView: View {
         // `tracker` goes in as a reference: see
         // ``SwiftUICore/View/trailPhotoCaptureSubject(_:for:profile:tracker:)``.
         .trailPhotoCaptureSubject(photoCapture, for: hike, profile: { profile }, tracker: tracker)
-        .offlineStorageAlerts(
-            downloader: downloader,
-            deletionFailure: $storageDeletionFailure
-        )
+        .offlineStorageAlert(deletionFailure: $storageDeletionFailure)
         // For a hike being walked, not one being read. The read stays inside
         // the closure, or this body gains `walkSession` as an input.
         .keepsScreenAwake { walkSession.isWalking(hike.id) }
@@ -318,24 +303,7 @@ private extension HikeDetailView {
             onZoomToRoute()
             mapController.fitToRoute()
         } offlineTile: {
-            if let source = activeTileSource, activeProvider.supportsBulkDownload {
-                OfflineDownloadButton(
-                    downloader: downloader,
-                    canDownload: canDownload
-                ) {
-                    downloader.start(
-                        route: line.current?.route ?? [],
-                        source: source,
-                        // So a download that was killed resumes: see
-                        // ``OfflineTileDownloader/defaultClaimBatchSize``.
-                        alreadySaved: OfflineTileDownloader.resumableKeys(
-                            from: hike.offlineDownloads,
-                            source: source
-                        ),
-                        claim: offlineDownloadClaim
-                    )
-                }
-            } else if OfflineCountries.areDrawn(on: activeProvider) {
+            if OfflineCountries.areDrawn(on: activeProvider) {
                 // The OpenHikes map downloads whole countries.
                 HikeOfflineCountryTile(line: line)
             }
@@ -347,7 +315,6 @@ private extension HikeDetailView {
         HikeMapCard(
             hike: hike,
             autoSave: autoSave,
-            downloader: downloader,
             settings: settings,
             storedBytes: storedBytes,
             map: offlineMapKind,
@@ -358,10 +325,7 @@ private extension HikeDetailView {
 
     private var offlineMapKind: HikeMapCard.MapKind {
         if !mapRendersTiles { return .system(name: activeProvider.name) }
-        if activeProvider.supportsBulkDownload || OfflineCountries.areDrawn(on: activeProvider) {
-            return .downloadable
-        }
-        return .browsedOnly
+        return OfflineCountries.areDrawn(on: activeProvider) ? .downloadable : .browsedOnly
     }
 
     /// The things done *to* this hike, as a Maps place card closes with them.
@@ -377,14 +341,7 @@ private extension HikeDetailView {
         }
     }
 
-    private var canDownload: Bool { activeProvider.supportsBulkDownload && line.pointCount > 1 }
-    /// `renderable`, not `provider`: a download has to be offered for the
-    /// source the map really draws.
-    private var activeProvider: TileProvider { .renderable(id: tileProviderID, entitlement: entitlement.state) }
-
-    /// `nil` when the selected map draws no raster tiles, and there is nothing
-    /// to fetch.
-    private var activeTileSource: ActiveTileSource? { activeProvider.renderedBase.tileSource }
+    private var activeProvider: TileProvider { .provider(id: tileProviderID) }
 
     /// Whether the selected map is fetched as tiles, which is what auto-save
     /// keeps. The hiking routes over it are not: ``HikingRouteSquares`` keeps
@@ -600,7 +557,7 @@ private extension HikeDetailView {
         } else {
             placeHighlight(autoFollowEnabled: hike.autoFollowEnabled, profile: content.profile, trackerDistance: 0)
         }
-        refreshStoredBytes(along: content.line.route)
+        refreshStoredBytes()
         // Only while this is still the selected hike: an import or a recording
         // can take the selection with this screen up, and announcing this one
         // would point auto-save, and the map's read of the line, at the wrong

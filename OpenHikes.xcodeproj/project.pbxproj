@@ -145,6 +145,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				Secrets.plist,
 			);
 			target = A85E854C2FE3EBF500558639 /* OpenHikes */;
 		};

@@ -161,19 +161,16 @@ extension OpenHikesModel {
         )
     }
 
-    /// The Pro entitlement. A UI test cannot buy anything, and a suite that
+    /// The Pro subscription. A UI test cannot buy anything, and a suite that
     /// hosts the app must not reach the App Store at all — so both take a
     /// stubbed answer and only a real launch starts StoreKit.
-    static func makeEntitlement(defaults: UserDefaults) -> MapEntitlementStore {
+    static func makeProSubscription() -> ProSubscriptionStore {
         guard !AppLaunchEnvironment.isRunningTests else {
-            let stub = MapEntitlementStore(
-                defaults: entitlementDefaults(defaults),
-                currentEntitlements: { AppLaunchEnvironment.grantsPaidMaps }
-            )
+            let stub = ProSubscriptionStore(currentEntitlements: { AppLaunchEnvironment.isSubscribedToPro })
             Task { await stub.refresh() }
             return stub
         }
-        let store = MapEntitlementStore(defaults: defaults)
+        let store = ProSubscriptionStore()
         store.start()
         return store
     }
@@ -210,8 +207,7 @@ extension OpenHikesModel {
         _ container: ModelContainer,
         _ trailGraphProvider: (any TrailGraphProviding)?,
         _ overpassDeadline: OverpassRetryDeadline,
-        _ defaults: UserDefaults,
-        _ entitlement: MapEntitlementStore
+        _ defaults: UserDefaults
     ) -> TrailDraftController {
         let directions = Self.makeDirectionsRouters()
         // One places library for the search and the stops' ground: see
@@ -234,13 +230,11 @@ extension OpenHikesModel {
             recents: TrailStopRecents(defaults: defaults),
             placeFilter: TrailPlaceFilter(defaults: defaults),
             photos: TrailDraftPhotos(source: Self.makeTrailPhotoSource(), photoCopy: Self.makeTrailPhotoCopy()),
-            // Drawing the route with a finger, behind OpenHikes Pro. It reads
-            // the maker's own graph, and the places from the squares its
-            // stops are named from, so a launch with neither keeps a drawn
-            // line as the stops it passes.
+            // Drawing the route with a finger. It reads the maker's own graph,
+            // and the places from the squares its stops are named from, so a
+            // launch with neither keeps a drawn line as the stops it passes.
             tracing: TrailDraftTracing(
-                tracer: TrailStrokeTracer(graph: trailGraphProvider, places: ground as? any TrailLinePlaceReading),
-                entitlement: { [entitlement] in entitlement.state }
+                tracer: TrailStrokeTracer(graph: trailGraphProvider, places: ground as? any TrailLinePlaceReading)
             )
         )
     }

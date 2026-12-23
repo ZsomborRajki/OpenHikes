@@ -440,13 +440,13 @@ OpenHikes/Photos/HikePhotoViewer.swift
 OpenHikes/Photos/PhotoDiscoverySheet.swift
 OpenHikes/Photos/Gallery/PhotoGalleryScreen.swift
 OpenHikes/Photos/PhotoLicenseCredit.swift
-OpenHikes/Purchases/MapPaywallView.swift
+OpenHikes/Purchases/ProSupportView.swift
 OpenHikes/Settings/AboutSettings.swift
 OpenHikes/Settings/BackgroundTrackingSection.swift
 OpenHikes/Settings/BlockedHikersSettings.swift
 OpenHikes/Settings/CloudSyncSettings.swift
 OpenHikes/Settings/SettingsView.swift
-OpenHikes/Tiles/Offline/OfflineStorageAlerts.swift
+OpenHikes/Tiles/Offline/OfflineStorageAlert.swift
 OpenHikes/Tiles/TileAttributionView.swift
 OpenHikes/Weather/Detail/WeatherAttributionBanner.swift
 OpenHikes/Weather/WeatherBadge.swift

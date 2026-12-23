@@ -7,9 +7,9 @@
 //  `TileCache` hands every fetch a token before it awaits the network and
 //  re-checks it before filing the bytes, so a response that lands after the
 //  tile was deleted cannot put it back. That is the integrity half, and it is
-//  not negotiable. The other half is precision: the three paths that delete
-//  tile *files* one at a time — a cache trim, a durable reclaim, and the
-//  launch-time quota sweep — used to bump the global epoch per file, which
+//  not negotiable. The other half is precision: the paths that delete tile
+//  *files* one at a time — a cache trim, and the launch sweep of a retired
+//  map's tiles — used to bump the global epoch per file, which
 //  invalidated every unrelated in-flight fetch once per deleted tile. Trimming
 //  five hundred tiles did that five hundred times, and each one is a correct
 //  response discarded and asked for again, on whatever radio the hiker is
@@ -31,20 +31,13 @@ import Testing
 @Suite("Tile invalidation", .serialized)
 struct TileInvalidationTests {
     nonisolated private static let osm = TileProvider.openStreetMap.id
-    nonisolated private static let stadia = TileProvider.stadiaOutdoors.id
-
-    /// Stadia's real ceiling divided by this leaves room for three fixture
-    /// tiles, so eight of them is comfortably over it.
-    nonisolated private static var scaleForThreeTiles: Double {
-        Double(TileStore.tileByteCount * 3) / Double(DurableTileQuota.stadia.byteLimit)
-    }
 
     nonisolated private static func osmKey(_ index: Int) -> String {
         "\(osm)/14/\(index)/5000@2.0"
     }
 
-    nonisolated private static func stadiaKey(_ index: Int) -> String {
-        "\(stadia)/14/\(index)/5000@2.0"
+    nonisolated private static func retiredKey(_ index: Int) -> String {
+        "stadia_outdoors/14/\(index)/5000@2.0"
     }
 
     private func url() -> URL {
@@ -128,31 +121,27 @@ struct TileInvalidationTests {
         #expect(cache.memoryImage(forKey: fetched) == nil)
     }
 
-    // MARK: Reclaiming durable coverage
+    // MARK: A retired map's tiles
 
-    /// A reclaim runs behind a confirmation while the map is still on screen —
-    /// the deletion path most certain to overlap with fetching.
-    @Test("reclaiming unrelated durable tiles keeps an in-flight fetch's bytes")
-    func reclaimKeepsAnUnrelatedInFlightFetch() async throws {
+    /// The sweep of a map the app no longer has runs at launch, beside the
+    /// first draw pass's fetches.
+    @Test("removing a retired map's tiles keeps an unrelated in-flight fetch's bytes")
+    func retiredSweepKeepsAnUnrelatedInFlightFetch() async throws {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
-        let residue = (0..<3).map { Self.osmKey($0) }
-        for key in residue { try stub.save(key: key) }
+        let retired = (0..<3).map { Self.retiredKey($0) }
+        for key in retired { try stub.save(key: key) }
 
         let fetched = Self.osmKey(9)
         let load = await heldFetch(of: fetched, from: cache)
 
-        let providerID = Self.osm
-        let freed = await offMain {
-            cache.reclaimDurableBytes(
-                forProviderID: providerID,
-                protecting: [],
-                byteCount: TileStore.tileByteCount * 3
-            )
-        }
-        #expect(freed > 0, "the fixture only means anything if the reclaim deleted something")
+        await offMain { cache.removeTilesOfRetiredMaps() }
+        #expect(
+            retired.allSatisfy { !stub.isSaved($0) },
+            "the fixture only means anything if the sweep deleted something"
+        )
 
         StubTileProtocol.releaseResponses()
         let image = await load.value
@@ -163,27 +152,20 @@ struct TileInvalidationTests {
 
     /// And the same integrity invariant on that path. The tile appears in the
     /// durable tier rather than the browsing one, since that is the only tier
-    /// a reclaim reaches — one file name, either way, which is what the
-    /// version row is keyed by.
-    @Test("reclaiming the tile a fetch is in flight for still invalidates it")
-    func reclaimStillInvalidatesTheFetchForTheTileItDeleted() async throws {
+    /// the sweep reaches — one file name, either way, which is what the version
+    /// row is keyed by.
+    @Test("removing the tile a fetch is in flight for still invalidates it")
+    func retiredSweepStillInvalidatesTheFetchForTheTileItDeleted() async throws {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
-        let fetched = Self.osmKey(0)
+        let fetched = Self.retiredKey(0)
         let load = await heldFetch(of: fetched, from: cache)
         try stub.save(key: fetched)
 
-        let providerID = Self.osm
-        let freed = await offMain {
-            cache.reclaimDurableBytes(
-                forProviderID: providerID,
-                protecting: [],
-                byteCount: TileStore.tileByteCount
-            )
-        }
-        #expect(freed > 0, "the reclaim has to have taken this tile for the race to exist")
+        await offMain { cache.removeTilesOfRetiredMaps() }
+        #expect(!stub.isSaved(fetched), "the sweep has to have taken this tile for the race to exist")
 
         StubTileProtocol.releaseResponses()
         let image = await load.value
@@ -191,37 +173,5 @@ struct TileInvalidationTests {
         #expect(image == nil, "a fetch whose tile was deleted must not report success")
         #expect(!stub.isBrowsed(fetched), "and must not put the deleted tile back")
         #expect(!stub.isSaved(fetched))
-    }
-
-    // MARK: Launch-time quota enforcement
-
-    /// The third per-file loop. It runs at launch, beside the first draw
-    /// pass's fetches, and trims a *capped* provider's oldest coverage — which
-    /// says nothing at all about an uncapped provider's tile being fetched at
-    /// the same moment.
-    @Test("launch quota enforcement keeps an unrelated in-flight fetch's bytes")
-    func launchEnforcementKeepsAnUnrelatedInFlightFetch() async throws {
-        let sandbox = TileSandbox(scripted: true, durableByteLimitScale: Self.scaleForThreeTiles)
-        defer { sandbox.tearDown() }
-        let cache = sandbox.cache
-
-        for index in 0..<8 {
-            let key = Self.stadiaKey(index)
-            try sandbox.save(key: key)
-            try sandbox.age(key: key, byDays: Double(8 - index))
-        }
-
-        let fetched = Self.osmKey(9)
-        let load = await heldFetch(of: fetched, from: cache)
-
-        let freed = await offMain { cache.enforceDurableByteLimits() }
-        #expect(freed > 0, "the store has to be over the ceiling for anything to be deleted")
-        #expect(!sandbox.isSaved(Self.stadiaKey(0)), "and the oldest coverage is what goes")
-
-        StubTileProtocol.releaseResponses()
-        let image = await load.value
-
-        #expect(image != nil, "a capped provider's sweep says nothing about an OSM tile")
-        #expect(sandbox.isBrowsed(fetched))
     }
 }

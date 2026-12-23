@@ -71,11 +71,50 @@ extension OpenHikesModel {
 // MARK: - Sweeps
 
 extension OpenHikesModel {
+    /// Takes the tiles of a map the app no longer has out of every hike's
+    /// claims, whose files ``TileCache/removeTilesOfRetiredMaps()`` deletes.
+    /// Left in, they would count against ``AutoSaveTileStore/tileCap`` for
+    /// good. Before auto-save takes up a hike, whose keys it then holds.
+    func releaseClaimsOnRetiredMaps(in modelContext: ModelContext) {
+        Self.releaseClaimsOnRetiredMaps(
+            fetchingLocalStates: { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) },
+            save: { try modelContext.save() }
+        )
+    }
+
+    /// The rule itself, with the fetch and the save handed in. A refused save
+    /// puts the keys back by hand, as `StoredTileDeletion` does, and the next
+    /// launch asks again.
+    static func releaseClaimsOnRetiredMaps(
+        fetchingLocalStates fetch: () throws -> [HikeLocalState],
+        save: () throws -> Void
+    ) {
+        guard let states = try? fetch() else { return }
+        let prefixes = TileProvider.all.map { $0.id + "/" }
+        let isRetired = { (key: String) in !prefixes.contains { key.hasPrefix($0) } }
+        var previous: [(state: HikeLocalState, keys: [String])] = []
+        for state in states {
+            let keys = state.autoSavedTileKeys
+            guard keys.contains(where: isRetired) else { continue }
+            previous.append((state, keys))
+            state.autoSavedTileKeys.removeAll(where: isRetired)
+        }
+        guard !previous.isEmpty else { return }
+        do {
+            try save()
+        } catch {
+            for (state, keys) in previous { state.autoSavedTileKeys = keys }
+            sweepLogger.error(
+                "Kept the claims on retired maps' tiles: \(error.localizedDescription, privacy: .public)"
+            )
+        }
+    }
+
     /// Evicts cached tiles no hike claims any more, down to the cache limit.
     ///
     /// A fetch that fails sweeps nothing rather than sweeping with an empty
     /// claim set: ``TileCache/trimCache(claimedBy:limit:)`` tells a hike's
-    /// downloaded offline map apart from browsing residue by nothing but that
+    /// saved map apart from browsing residue by nothing but that
     /// set, so an empty one makes every durable tile evictable.
     func trimTileCache(in modelContext: ModelContext) {
         // Auto-save can have tiles on disk that no manifest claims yet.
@@ -107,15 +146,7 @@ extension OpenHikesModel {
         guard let claims = try? tileClaims(fetchingHikes: fetch) else { return }
 
         TileCache.scheduleMaintenance {
-            // A cancelled enumeration trims nothing rather than a partial
-            // claim set: an under-reported claim is indistinguishable from an
-            // unclaimed tile, and would evict a hike's saved map.
-            var keys = Set<String>()
-            for ownership in claims {
-                guard let claimed = try? ownership.tileKeys() else { return }
-                keys.formUnion(claimed)
-            }
-            cache.trimCache(claimedBy: keys, limit: limit)
+            cache.trimCache(claimedBy: claims.claimedKeys, limit: limit)
         }
     }
 

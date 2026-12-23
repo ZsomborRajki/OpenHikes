@@ -10,13 +10,6 @@
     ]
   },
   {
-    "path": "OpenHikes/App/Configuration/Secrets.swift",
-    "reason": "The bundled plist resource name.",
-    "literals": [
-      "\"Secrets\""
-    ]
-  },
-  {
     "path": "OpenHikes/App/OpenHikesModel+Composition.swift",
     "reason": "Developer diagnostics logged when a container cannot open; the alert has its own localized text.",
     "literals": [
@@ -337,13 +330,6 @@
     ]
   },
   {
-    "path": "OpenHikes/Map/Modes/MapModesSheet.swift",
-    "reason": "The explicitly verbatim DEBUG-only contributor instruction; it is absent from shipping builds.",
-    "literals": [
-      "\"Adding one is a build-time step — see Secrets.example.plist in the project.\""
-    ]
-  },
-  {
     "path": "OpenHikes/Tiles/Cache/TileCache+StorageManagement.swift",
     "reason": "Developer-only tile cache diagnostics and its HTTP user agent.",
     "literals": [
@@ -362,7 +348,7 @@
     "reason": "Developer-only tile cache diagnostics and its HTTP user agent.",
     "literals": [
       "\"Tile \\(key) failed: HTTP \\(http.statusCode)\"",
-      "\" (\\(data.count)b) from \\(url.redactedForLogging)\"",
+      "\" (\\(data.count)b) from \\(url)\"",
       "\"Tile \\(key) failed: undecodable\"",
       "\" (\\(data.count)b HTTP \\(http.statusCode) \\(contentType))\""
     ]
@@ -390,37 +376,14 @@
     ]
   },
   {
-    "path": "OpenHikes/Tiles/Offline/BackgroundTimeReservation.swift",
-    "reason": "The OS background task’s diagnostic name.",
-    "literals": [
-      "\"OfflineTileDownload\""
-    ]
-  },
-  {
     "path": "OpenHikes/Tiles/TileAttribution.swift",
     "reason": "Provider-prescribed map credit wording (AGENTS.md, Tiles).",
     "literals": [
       "\"OpenStreetMap\"",
-      "\"OpenStreetMap\"",
-      "\"Stadia Maps\"",
-      "\"Stamen Design\"",
-      "\"OpenMapTiles\"",
-      "\"Thunderforest\"",
-      "\"Maps ©\"",
-      "\"OpenStreetMap contributors\"",
-      "\"Data ©\"",
       "\"ESA WorldCover\"",
       "\"Copernicus\"",
       "\"Apple\"",
       "\"Map data ©\""
-    ]
-  },
-  {
-    "path": "OpenHikes/Tiles/TileURLRedaction.swift",
-    "reason": "Developer-only redacted URL diagnostics.",
-    "literals": [
-      "\"<unparseable \\(host() ?? \"URL\")>\"",
-      "\"<unrenderable \\(host() ?? \"URL\")>\""
     ]
   },
   {

@@ -62,7 +62,6 @@ extension OpenHikesModel {
     /// The appearance of the map on screen, for a screen that is not handed the
     /// map.
     var mapChrome: MapChrome {
-        TileProvider.renderable(id: storedSettings.tileProviderID, entitlement: entitlement.state)
-            .renderedBase.chrome
+        TileProvider.provider(id: storedSettings.tileProviderID).renderedBase.chrome
     }
 }

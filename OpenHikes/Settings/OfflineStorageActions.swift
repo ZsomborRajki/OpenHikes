@@ -11,7 +11,7 @@
 //  durable directory as well as the browsing one and tells the two kinds of
 //  tile apart by nothing but that set, so a set built from a fetch that failed
 //  is not the cautious answer: it is the maximally destructive one. Every tile
-//  every hike downloaded for a valley with no signal becomes unclaimed at the
+//  every hike saved for a valley with no signal becomes unclaimed at the
 //  same instant, and Clear Map Cache frees the lot — under a footer promising
 //  that clearing it "costs you nothing offline".
 //
@@ -31,9 +31,8 @@ import OpenHikesData
 /// Each takes its cache and its fetch, and each answers in two phases: the
 /// claims are snapshotted synchronously, on the main actor, where reading
 /// SwiftData is legal, and only the resulting value types cross onto the
-/// concurrent executor. The enumeration is O(tile budget) trig per download
-/// record and the deletions `stat` and unlink every file they touch — none of
-/// it may run on the main thread, and `TileCache` asserts as much.
+/// concurrent executor. The deletions `stat` and unlink every file they touch,
+/// which may not run on the main thread, and `TileCache` asserts as much.
 ///
 /// Every entry point hands its work back as a task rather than running it,
 /// and `nil` *is* the refusal: a claim set that could not be established never
@@ -65,17 +64,11 @@ enum OfflineStorageActions {
     /// "Clear Map Cache": frees every tile no hike claims, and nothing at all
     /// when the claims could not be established.
     ///
-    /// A bulk download in flight is stood down first, because its tiles are
-    /// exactly the ones no hike claims *yet* — see ``OfflineDownloadRegistry``.
-    /// Left running, they would be freed here and its completion would claim
-    /// them back a moment later.
     static func clearMapCache(
         in cache: TileCache,
-        downloads: OfflineDownloadRegistry = .shared,
         fetchingHikes fetch: () throws -> [Hike]
     ) -> Task<Void, Never>? {
         guard let claims = try? TileOwnership.claims(of: fetch()) else { return nil }
-        downloads.standDown()
         return Task(priority: .utility) { await removeTiles(unclaimedBy: claims, from: cache) }
     }
 
@@ -87,18 +80,11 @@ enum OfflineStorageActions {
     /// is that no hike is left listing tiles that are gone. A fetch that
     /// failed would delete the tiles and clear no manifest, so the hike sheets
     /// would go on reporting offline coverage that no longer exists.
-    ///
-    /// Which is the promise a download still running breaks from the other
-    /// end, so one is stood down once the manifests are clear and before the
-    /// deletion runs: its completion cannot then write a record into a
-    /// manifest this just emptied. See ``OfflineDownloadRegistry``.
     static func deleteAllTiles(
         in cache: TileCache,
-        downloads: OfflineDownloadRegistry = .shared,
         fetchingHikes fetch: () throws -> [Hike]
     ) -> Task<Void, Never>? {
         guard (try? clearManifests(fetchingHikes: fetch)) != nil else { return nil }
-        downloads.standDown()
         return Task(priority: .utility) { await removeAllTiles(from: cache) }
     }
 
@@ -116,7 +102,6 @@ enum OfflineStorageActions {
         let hikes = try fetch()
         let holders = try hikes.filter { try $0.resolveLocalState() != nil }
         for hike in holders where hike.hasStoredTiles {
-            hike.offlineDownloads.removeAll()
             hike.autoSavedTileKeys.removeAll()
         }
         // The *Auto-Save Tiles* switch is deliberately left alone. Reclaiming
@@ -124,38 +109,19 @@ enum OfflineStorageActions {
         // tiles; the caller puts auto-save back for the selected hike.
     }
 
-    /// The union is O(tile budget) trig per download record, so it belongs
-    /// inside the `@concurrent` work below rather than on the way in.
-    nonisolated private static func keys(
-        of claims: [TileOwnership]
-    ) throws(CancellationError) -> Set<String> {
-        var keys = Set<String>()
-        for claim in claims {
-            keys.formUnion(try claim.tileKeys())
-        }
-        return keys
-    }
-
     /// The work itself, each `@concurrent` so it runs on the concurrent
     /// executor while staying in the caller's task.
-    ///
-    /// A cancelled key enumeration deletes nothing rather than a partial set,
-    /// for the same reason a failed fetch does: cache keys carry no hike
-    /// identity, so an under-reported claim set frees tiles that a surviving
-    /// hike still needs.
     @concurrent
     private static func diskUsage(
         claimedBy claims: [TileOwnership],
         in cache: TileCache
-    ) async -> TileCache.DiskUsage? {
-        guard let keys = try? keys(of: claims) else { return nil }
-        return cache.diskUsage(claimedBy: keys)
+    ) async -> TileCache.DiskUsage {
+        cache.diskUsage(claimedBy: claims.claimedKeys)
     }
 
     @concurrent
     private static func removeTiles(unclaimedBy claims: [TileOwnership], from cache: TileCache) async {
-        guard let keys = try? keys(of: claims) else { return }
-        cache.removeTiles(unclaimedBy: keys)
+        cache.removeTiles(unclaimedBy: claims.claimedKeys)
     }
 
     @concurrent

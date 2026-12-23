@@ -144,7 +144,7 @@ struct VectorTileArchivesTests {
             #expect(switched.language == "fr")
             #expect(switched.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(2.5)), "drawn in German")
             #expect(!switched.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(1.5)), "drawn since")
-            #expect(!switched.redraws("stadia_outdoors/14/1/1", drawnAt: Self.hoursAgo(2.5)), "not drawn from these")
+            #expect(!switched.redraws("osm_raster/14/1/1", drawnAt: Self.hoursAgo(2.5)), "not drawn from these")
 
             let relaunched = try launch(in: "fr", at: Self.hoursAgo(1), keepingIn: file)
             #expect(relaunched.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(2.5)), "the move is kept")
@@ -230,7 +230,7 @@ struct VectorTileArchivesTests {
 
         #expect(archives.redraws("osm/14/1/1", drawnAt: now.addingTimeInterval(3600), now: now))
         #expect(!archives.redraws("osm/14/1/1", drawnAt: now.addingTimeInterval(-3600), now: now))
-        #expect(!archives.redraws("stadia_outdoors/14/1/1", drawnAt: now.addingTimeInterval(3600), now: now))
+        #expect(!archives.redraws("osm_raster/14/1/1", drawnAt: now.addingTimeInterval(3600), now: now))
     }
 
     // MARK: A read
@@ -255,11 +255,11 @@ struct VectorTileArchivesTests {
 
             #expect(archives.source(for: "osm") == (try source(of: newer)))
             #expect(archives.source(for: "other") == (try source(of: newer)))
-            #expect(archives.source(for: "stadia_outdoors") == nil)
+            #expect(archives.source(for: "osm_raster") == nil)
             #expect(moves.withLock { $0 } == 1)
             #expect(archives.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(1)))
             #expect(!archives.redraws("osm/14/1/1", drawnAt: Date()), "drawn since")
-            #expect(!archives.redraws("stadia_outdoors/14/1/1", drawnAt: Self.hoursAgo(1)))
+            #expect(!archives.redraws("osm_raster/14/1/1", drawnAt: Self.hoursAgo(1)))
 
             let relaunched = try #require(VectorTileArchives(
                 providerIDs: ["osm"], bundled: bundled, manifests: nil, file: file, server: server

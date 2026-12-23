@@ -43,16 +43,15 @@ struct PreviewAttributionTests {
         #expect(leading.map(\.compactTitle) == drawn.credits.map(\.compactTitle))
     }
 
-    /// Six raster maps and the routes' pictures credit OpenStreetMap
-    /// between them, and both Apple entries credit Apple; named once each,
-    /// with the landcover OpenStreetMap's own map draws and the heights the
-    /// terrain map's card is shaded from, the line is the eight parties.
+    /// Five maps and the routes' pictures credit OpenStreetMap between them,
+    /// and both Apple entries credit Apple; named once each, with the landcover
+    /// the OpenHikes maps draw and the heights the terrain maps' cards are
+    /// shaded from, the line is the four parties.
     @Test("over OpenStreetMap, each party is named once")
     func eachPartyOnce() {
         let footer = Self.footer(selected: .openStreetMap)
         #expect(footer.credits.map(\.title) == [
-            "OpenStreetMap contributors", "ESA WorldCover", "Copernicus DEM", "Apple", "Stadia Maps", "OpenMapTiles",
-            "Stamen Design", "Thunderforest",
+            "OpenStreetMap", "ESA WorldCover", "Copernicus DEM", "Apple",
         ])
     }
 
@@ -66,49 +65,14 @@ struct PreviewAttributionTests {
         #expect(openStreetMap == [.openStreetMap])
     }
 
-    /// A card with no key is not drawn, so it is not credited.
     @Test("a card that is not drawn is not credited")
     func undrawnCardIsNotCredited() {
         let footer = TileAttribution.mapModes(
             selected: .openStreetMap,
             showsHikingRoutes: false,
-            cards: TileProvider.all.filter { !$0.requiresPaidAccess }
+            cards: TileProvider.all.filter { $0.relief == nil }
         )
-        #expect(!footer.credits.contains(.thunderforest))
-    }
-
-    /// Thunderforest's terms require "Data ©" beside its own "Maps ©", so a
-    /// card that credits OpenStreetMap as plain `©` does not replace it.
-    @Test("over Thunderforest, its own spelling of the OpenStreetMap credit is kept")
-    func providersSpellingWins() {
-        let footer = Self.footer(selected: .thunderforestOutdoors)
-        #expect(footer.credits.contains(.openStreetMapData))
-        #expect(!footer.credits.contains(.openStreetMap))
-    }
-
-    @Test(
-        "Thunderforest's preview keeps its data credit under every map and layer",
-        arguments: TileProvider.all,
-        [false, true]
-    )
-    func thunderforestPreviewKeepsDataCredit(selected: TileProvider, showsHikingRoutes: Bool) {
-        let footer = Self.footer(selected: selected, showsHikingRoutes: showsHikingRoutes)
-        let dataCredits = footer.credits.filter { $0.url == TileAttribution.Credit.openStreetMapData.url }
-        #expect(dataCredits == [.openStreetMapData])
-        #expect(footer.credits.filter { $0 == .apple }.count == 1)
-    }
-
-    @Test(
-        "without Thunderforest imagery the shorter OpenStreetMap credit is kept",
-        arguments: TileProvider.all.filter { $0 != .thunderforestOutdoors }
-    )
-    func noThunderforestLeavesTheShorterCredit(selected: TileProvider) throws {
-        let availableCards = TileProvider.all.filter { $0 != .thunderforestOutdoors }.map(\.attribution)
-        let drawn = try #require(TileAttribution.drawn(base: selected.attribution, layer: nil))
-        let footer = drawn.including(previews: availableCards)
-        #expect(footer.credits.contains(.openStreetMap))
-        #expect(!footer.credits.contains(.openStreetMapData))
-        #expect(!footer.credits.contains(.thunderforest))
+        #expect(!footer.credits.contains(.copernicus))
     }
 
     @Test("with no cards drawn the credits are unchanged", arguments: TileProvider.all)

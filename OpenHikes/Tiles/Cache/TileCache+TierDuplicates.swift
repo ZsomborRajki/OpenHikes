@@ -24,14 +24,12 @@ nonisolated extension TileCache {
     /// Returns whether it did. `false`, also when either date cannot be read,
     /// leaves both files as they were, for the caller to resolve. Call with
     /// ``mutationVersions`` held.
-    func adoptNewerCachedCopy(cached: URL, durable: URL, diskName name: String) -> Bool {
+    func adoptNewerCachedCopy(cached: URL, durable: URL) -> Bool {
         guard let cachedAt = modificationDate(of: cached),
               let durableAt = modificationDate(of: durable),
               cachedAt > durableAt
         else { return false }
 
-        let previousBytes = fileSize(durable)
-        let adoptedBytes = fileSize(cached)
         do {
             // Written over the destination rather than moved onto it: the saved
             // copy must never be absent, not even for a rename that fails once
@@ -51,10 +49,6 @@ nonisolated extension TileCache {
             at: cached,
             operation: "remove adopted cached tile"
         )
-        adjustDurableBytes(
-            forProviderID: Self.providerID(forDiskName: name),
-            by: adoptedBytes - previousBytes
-        )
         return true
     }
 
@@ -64,13 +58,12 @@ nonisolated extension TileCache {
     /// The load path asks this before ``TileCache/freshDiskImage(forKey:)``,
     /// which unlinks a browsing file past the TTL as it reads: with both copies
     /// stale, that would delete the newer one. The key is durable already, so
-    /// no claim and no reservation changes hands.
+    /// no claim changes hands.
     func reconcileStaleDuplicate(forKey key: String) {
         let paths = filePaths(forKey: key)
         guard FileManager.default.fileExists(atPath: paths.cached.path) else { return }
-        let name = diskName(for: key)
         mutationVersions.withLock { _ in
-            guard !adoptNewerCachedCopy(cached: paths.cached, durable: paths.durable, diskName: name) else {
+            guard !adoptNewerCachedCopy(cached: paths.cached, durable: paths.durable) else {
                 return
             }
             discardRedundantCachedCopy(forKey: key)
@@ -78,11 +71,10 @@ nonisolated extension TileCache {
     }
 
     /// Drops a browsing copy of a tile that is stored durably too. Called after
-    /// every write, since the map's and a download's are ordered only by
-    /// chance.
+    /// every write, since the map's and auto-save's are ordered only by chance.
     ///
     /// A caller resolving a duplicate it did not write asks
-    /// ``adoptNewerCachedCopy(cached:durable:diskName:)`` first.
+    /// ``adoptNewerCachedCopy(cached:durable:)`` first.
     func discardRedundantCachedCopy(forKey key: String) {
         let (cached, durable) = filePaths(forKey: key)
         guard FileManager.default.fileExists(atPath: durable.path) else { return }

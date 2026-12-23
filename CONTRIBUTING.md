@@ -25,8 +25,7 @@ owns, and it is an exception argued for in *The community feature* in
 
 ## Setting up
 
-See [Requirements](README.md#requirements) and [Setup](README.md#setup). The
-Stadia and Thunderforest keys are optional: a build without them works.
+See [Requirements](README.md#requirements) and [Setup](README.md#setup).
 
 ## Before you open a pull request
 
@@ -74,8 +73,8 @@ through Swift Testing.
 - Documentation is owned by exactly one file each — see the *Documentation*
   section of `AGENTS.md` before adding a fact to two places. Open work
   belongs in an issue, not in a checked-in list.
-- Do not commit `OpenHikes/Secrets.plist`, API keys, or anything else that
-  belongs to you rather than to the repository.
+- Do not commit API keys, or anything else that belongs to you rather than to
+  the repository.
 
 ## Licence
 

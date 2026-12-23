@@ -4,8 +4,7 @@
 //
 //  *Map Modes*: that the pill on the map opens it, that a card chosen there
 //  is the map drawn behind it, and that it can present at all — the sheet is
-//  attached inside the map sheet's contents, and a locked card presents the
-//  paywall from inside that again.
+//  attached inside the map sheet's contents.
 //
 //  None of it is a state a unit test can reach. Which view a presentation is
 //  attached to is resolved only by a running app, as `MapScreenAlertUITests`
@@ -72,7 +71,7 @@ nonisolated final class MapModesUITests: XCTestCase {
     }
 
     /// OpenHikes Dark is the second card, beside the map it is the night's
-    /// half of, and a subscriber chooses it like any other: its summary
+    /// half of, and is chosen like any other: its summary
     /// stands under the row, and the map behind keeps OpenStreetMap's
     /// credit, whose data it is drawn from too.
     ///
@@ -81,7 +80,7 @@ nonisolated final class MapModesUITests: XCTestCase {
     /// What is held here is the choice.
     @MainActor
     func testTheDarkMapIsTheSecondCardAndCanBeChosen() {
-        let app = launchApp(arguments: ["--ui-test-entitled"])
+        let app = launchApp()
         openMapModes(in: app)
         let light = element("provider-row-osm", in: app)
         let dark = element("provider-row-osm_dark", in: app)
@@ -116,15 +115,14 @@ nonisolated final class MapModesUITests: XCTestCase {
     }
 
     /// OpenHikes Terrain is the third card, after the dark map and ahead
-    /// of Apple's, and free: choosing it opens no paywall, the summary is its
-    /// own, and the map behind credits the heights its relief is shaded
+    /// of Apple's: the summary is its own, and the map behind credits the heights its relief is shaded
     /// from beside OpenStreetMap.
     ///
     /// As with the dark map, a launch for UI tests reaches no tile server,
     /// so neither the card nor the map draws a tile. What is held here is
     /// the choice and the credit.
     @MainActor
-    func testTheTerrainMapIsTheThirdCardAndFree() {
+    func testTheTerrainMapIsTheThirdCardAndCanBeChosen() {
         let app = launchApp()
         openMapModes(in: app)
         let dark = element("provider-row-osm_dark", in: app)
@@ -142,7 +140,7 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
 
         terrain.tap()
-        XCTAssertTrue(waitUntilSelected(terrain), "a free map should become the selected one, with no paywall")
+        XCTAssertTrue(waitUntilSelected(terrain), "the tapped map should become the selected one")
         let summary = element("map-style-summary", in: app)
         XCTAssertTrue(
             waitUntil { summary.label.contains("shaded hills") },
@@ -166,48 +164,12 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
-    /// Without OpenHikes Pro the dark map's card opens the paywall, which
-    /// lists it. It needs no API key, so unlike
-    /// `testALockedMapOpensThePaywall` this holds in a build without
-    /// `OpenHikes/Secrets.plist` too.
-    @MainActor
-    func testTheDarkMapNeedsPro() {
-        let app = launchApp()
-        openMapModes(in: app)
-        let dark = element("provider-row-osm_dark", in: app)
-        XCTAssertTrue(dark.waitForExistence(timeout: UITestTimeout.navigation))
-        // A paid card is disabled while StoreKit has not answered.
-        XCTAssertTrue(waitUntil { dark.isEnabled }, "the dark card should be enabled once StoreKit has answered")
-        dark.tap()
-
-        XCTAssertTrue(
-            element("paywall-restore-button", in: app).waitForExistence(timeout: UITestTimeout.navigation),
-            "the dark map's card should open the paywall without Pro"
-        )
-        // The paywall's row, told apart from the card behind it by its value.
-        // Waited for, because Restore Purchases is not a sign the rows are
-        // there: it stands in the paywall's bottom bar from the first frame,
-        // while `SubscriptionStoreView` says "Loading Subscription" and draws
-        // its marketing content only once StoreKit has handed it the product,
-        // which on a loaded machine is seconds later.
-        let row = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label == %@ AND value BEGINSWITH %@",
-            "OpenHikes Dark",
-            "The OpenHikes map in dark colors"
-        )).firstMatch
-        XCTAssertTrue(
-            row.waitForExistence(timeout: UITestTimeout.existence),
-            "the paywall should list the dark map among what Pro unlocks"
-        )
-    }
-
     /// A sheet stays a sheet with the phone on its side, where one left to
     /// adapt would cover the map it is choosing.
     ///
     /// The map may show above the sheet or beside it. A phone on its side
     /// draws the sheet as a card in the middle of the bottom edge, and a
-    /// card taller than the window — a build without API keys adds two
-    /// notes — reaches its top, with the map still on either side of it.
+    /// card taller than the window reaches its top, with the map still on either side of it.
     @MainActor
     func testMapModesLeavesTheMapInViewInLandscape() {
         let app = launchApp()
@@ -225,37 +187,6 @@ nonisolated final class MapModesUITests: XCTestCase {
                 + "window \(window)"
         )
         closeMapModes(in: app)
-    }
-
-    /// A paid map's card opens the paywall rather than selecting, from a
-    /// sheet that is itself presented from inside the map sheet.
-    ///
-    /// Skipped in a build without `OpenHikes/Secrets.plist`, where the card
-    /// is disabled outright and the paywall's route is Settings'
-    /// *OpenHikes Pro* row — see
-    /// `SettingsUITests.testProIsReachableWithoutMapModes`. The
-    /// card's value says so before anything is tapped, and is read first:
-    /// whether a disabled card reports itself disabled is the audit's
-    /// business, not this skip's.
-    @MainActor
-    func testALockedMapOpensThePaywall() throws {
-        let app = launchApp()
-        openMapModes(in: app)
-
-        let paid = element("provider-row-stadia_outdoors", in: app)
-        XCTAssertTrue(paid.waitForExistence(timeout: UITestTimeout.navigation))
-        try XCTSkipIf(
-            (paid.value as? String) == "Needs API key",
-            "a paid map's card is disabled in a build with no API key for it"
-        )
-        // A paid card is also disabled while StoreKit has not answered.
-        XCTAssertTrue(waitUntil { paid.isEnabled }, "the paid card should be enabled once StoreKit has answered")
-        paid.tap()
-
-        XCTAssertTrue(
-            element("map-paywall", in: app).waitForExistence(timeout: UITestTimeout.navigation),
-            "a locked card should open the paywall"
-        )
     }
 
     /// *Hiking Routes*, as two pictures under the cards: the routes are

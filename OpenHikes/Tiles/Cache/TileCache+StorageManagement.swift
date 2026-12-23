@@ -50,8 +50,8 @@ nonisolated extension TileCache {
     /// Bytes used by the tiles for `keys` that are on disk: the durable copy if
     /// there is one, otherwise the browsing one, and never both.
     ///
-    /// Cancellable: a full offline download is thousands of files, and leaving
-    /// the screen should stop the scan.
+    /// Cancellable: a hike can hold thousands of files, and leaving the screen
+    /// should stop the scan.
     func bytes(forKeys keys: [String]) throws(CancellationError) -> Int64 {
         assertOffMainThread(
             "bytes(forKeys:) stats up to two files per key — call it off the main thread"
@@ -64,26 +64,6 @@ nonisolated extension TileCache {
             total += durableSize > 0 ? durableSize : fileSize(cached)
         }
         return total
-    }
-
-    /// Which of `keys` have a file in the durable tier, which a resumed
-    /// download asks before it skips a tile an earlier run claimed. The claim
-    /// can outlive the file: the durable directory is not in the device backup,
-    /// so a restored phone has the claims without the tiles. A browsed copy
-    /// does not count.
-    @concurrent
-    func durableKeys(among keys: Set<String>) async throws(CancellationError) -> Set<String> {
-        assertOffMainThread(
-            "durableKeys(among:) stats one file per key — call it off the main thread"
-        )
-        var present: Set<String> = []
-        for (index, key) in keys.enumerated() {
-            if index.isMultiple(of: 32), Task.isCancelled { throw CancellationError() }
-            if FileManager.default.fileExists(atPath: filePaths(forKey: key).durable.path) {
-                present.insert(key)
-            }
-        }
-        return present
     }
 
     /// Removes every cached tile (memory + ephemeral disk + durable disk).
@@ -103,9 +83,6 @@ nonisolated extension TileCache {
                 )
             }
         }
-        // Unmeasured rather than zero, which would assume every file really
-        // went.
-        invalidateDurableMeasurements()
     }
 
     /// Removes every tile `keys` doesn't claim. The memory tier goes whole:
@@ -130,7 +107,6 @@ nonisolated extension TileCache {
                 )
             }
         }
-        invalidateDurableMeasurements()
     }
 
     /// Ceiling on tiles no hike claims, roughly 17,000 of them. A cap on the
@@ -172,8 +148,29 @@ nonisolated extension TileCache {
         let freedStr = "Trimmed \(freed) bytes unclaimed (was \(total))"
         Self.logger.debug("\(freedStr, privacy: .public)")
         #endif
-        invalidateDurableMeasurements()
         return freed
+    }
+
+    /// Removes the saved tiles of a map the app no longer has: nothing draws
+    /// them, and ``trimCache(claimedBy:limit:)`` leaves them for as long as a
+    /// hike claims them. Runs at launch, beside
+    /// ``OpenHikesModel/releaseClaimsOnRetiredMaps(in:)``.
+    ///
+    /// Durable tiles only. A browsing one goes by its age
+    /// (``removeExpiredTiles(referenceDate:)``).
+    func removeTilesOfRetiredMaps() {
+        assertOffMainThread(
+            "removeTilesOfRetiredMaps() enumerates and deletes tile files synchronously — call it off the main thread"
+        )
+        let prefixes = TileProvider.all.map { diskName(for: $0.id + "/") }
+        for file in allTileFiles(in: durableDirectory) {
+            let name = file.lastPathComponent
+            // The zoom follows the id, or `osm` would answer for a tile of
+            // `osm_raster` once that map is gone.
+            let isDrawn = prefixes.contains { name.hasPrefix($0) && name.dropFirst($0.count).first?.isNumber == true }
+            guard !isDrawn else { continue }
+            _ = removeTileInvalidatingToken(at: file, operation: "remove a retired map's tile")
+        }
     }
 
     /// Removes the tiles for `keys` from every tier. Missing files are ignored.
@@ -198,6 +195,5 @@ nonisolated extension TileCache {
                 )
             }
         }
-        invalidateDurableMeasurements()
     }
 }

@@ -19,8 +19,7 @@
 //  So these ask two things of ``StoredTileDeletion``. What is true at the
 //  moment the commit lands — the manifests already empty, every planned tile
 //  still on disk — and what is true when the store says no: the manifests,
-//  the tiles, the auto-save arming and a download still in flight all exactly
-//  as the hiker left them.
+//  the tiles and the auto-save arming all exactly as the hiker left them.
 //
 //  `HikeDeletionFailureTests` owns the other refusal on this path, the one
 //  where a *claim* cannot be read; `OfflineStorageAccountingTests` owns which
@@ -51,15 +50,6 @@ struct StoredTileDeletionTests {
     nonisolated private static let corridorKey = "osm/14/2638/6357@2.0"
     nonisolated private static let corridorTile = (z: 14, x: 2638, y: 6357)
 
-    /// Stadia for its download policy alone — the one source whose terms
-    /// permit a bulk download — with a template that points nowhere, since
-    /// every save is injected.
-    private static let source = ActiveTileSource(
-        providerID: TileProvider.stadiaOutdoors.id,
-        urlTemplate: "https://example.invalid/{z}/{x}/{y}.png",
-        maximumZ: 12
-    )
-
     private let sandbox = TileSandbox()
     private let context: ModelContext
 
@@ -67,23 +57,14 @@ struct StoredTileDeletionTests {
         context = try Fixture.modelContext()
     }
 
-    /// A registry of this suite's own. The deletion stands down every run in
-    /// the one it is handed, and the app's is shared with whatever another
-    /// suite happens to be downloading.
-    private let downloads = OfflineDownloadRegistry()
-
-    /// Two hikes over the same ground, both saved, claiming by auto-saved key
-    /// so the claim is exactly the two tiles on disk rather than a recomputed
-    /// route grid.
+    /// Two hikes over the same ground, both saved, claiming exactly the two
+    /// tiles on disk.
     private func sandboxWithSharedTile() throws -> (deleting: Hike, survivor: Hike) {
         try sandbox.save(key: Self.sharedKey)
         try sandbox.save(key: Self.exclusiveKey)
         let deleting = Fixture.hike(in: context, title: "Deleting its map")
         let survivor = Fixture.hike(in: context, title: "Still on the device")
         deleting.autoSavedTileKeys = [Self.sharedKey, Self.exclusiveKey]
-        deleting.mergeOfflineDownload(
-            OfflineDownloadRecord(providerID: TileProvider.default.id, maxZoom: 12)
-        )
         survivor.autoSavedTileKeys = [Self.sharedKey]
         try context.save()
         return (deleting, survivor)
@@ -101,15 +82,14 @@ struct StoredTileDeletionTests {
     func deletionSavesBeforeErasing() async throws {
         let (deleting, survivor) = try sandboxWithSharedTile()
 
-        var manifestAtCommit: (downloads: Int, keys: Int)?
+        var keysAtCommit: Int?
         var tilesAtCommit: (shared: Bool, exclusive: Bool)?
         let outcome = StoredTileDeletion.delete(
             storedTilesOf: deleting,
             autoSave: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            downloads: downloads,
             fetchingHikes: { [deleting, survivor] },
             save: { modelContext in
-                manifestAtCommit = (deleting.offlineDownloads.count, deleting.autoSavedTileKeys.count)
+                keysAtCommit = deleting.autoSavedTileKeys.count
                 tilesAtCommit = (sandbox.isSaved(Self.sharedKey), sandbox.isSaved(Self.exclusiveKey))
                 try modelContext.save()
             }
@@ -119,8 +99,7 @@ struct StoredTileDeletionTests {
             Issue.record("the deletion was refused")
             return
         }
-        #expect(manifestAtCommit?.downloads == 0, "the forgotten downloads are what the save is for")
-        #expect(manifestAtCommit?.keys == 0)
+        #expect(keysAtCommit == 0, "the emptied manifest is what the save is for")
         #expect(
             tilesAtCommit?.shared == true && tilesAtCommit?.exclusive == true,
             """
@@ -147,7 +126,6 @@ struct StoredTileDeletionTests {
         let outcome = StoredTileDeletion.delete(
             storedTilesOf: deleting,
             autoSave: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            downloads: downloads,
             fetchingHikes: { [deleting, survivor] },
             save: { _ in throw CocoaError(.fileWriteUnknown) }
         )
@@ -160,7 +138,6 @@ struct StoredTileDeletionTests {
             Set(deleting.autoSavedTileKeys) == [Self.sharedKey, Self.exclusiveKey],
             "a manifest left empty in the context is coverage the next autosave forgets without a word"
         )
-        #expect(deleting.offlineDownloads.count == 1)
         #expect(sandbox.isSaved(Self.sharedKey))
         #expect(sandbox.isSaved(Self.exclusiveKey), "and nothing was deleted for a change that never landed")
     }
@@ -199,7 +176,6 @@ struct StoredTileDeletionTests {
         let outcome = StoredTileDeletion.delete(
             storedTilesOf: hike,
             autoSave: controller,
-            downloads: downloads,
             fetchingHikes: { [hike] },
             save: { _ in throw CocoaError(.fileWriteUnknown) }
         )
@@ -235,7 +211,7 @@ struct StoredTileDeletionTests {
         try #require(controller.isSaving(for: hike), "precondition: the hike is being saved for")
 
         let outcome = StoredTileDeletion.delete(
-            storedTilesOf: hike, autoSave: controller, downloads: downloads, fetchingHikes: { [hike] }
+            storedTilesOf: hike, autoSave: controller, fetchingHikes: { [hike] }
         )
 
         guard case .committed = outcome else {
@@ -298,7 +274,6 @@ struct StoredTileDeletionTests {
         let outcome = StoredTileDeletion.delete(
             storedTilesOf: deleting,
             autoSave: controller,
-            downloads: downloads,
             fetchingHikes: { [deleting, survivor] }
         )
 
@@ -310,125 +285,12 @@ struct StoredTileDeletionTests {
             survivor.autoSavedTileKeys == [Self.corridorKey],
             "the fold is what puts the survivor's newest tiles into the set the plan is read against"
         )
-        // Off the main actor, which the enumeration asserts: it is
-        // O(tile budget) trigonometry per download record.
-        let freed = try await offMain { try deletionPlan.exclusiveTileKeys() }
-        #expect(freed.isEmpty, "so the plan frees nothing")
+        #expect(deletionPlan.exclusiveTileKeys().isEmpty, "so the plan frees nothing")
         await deletionPlan.removeExclusiveTiles(from: sandbox.cache)
         #expect(
             sandbox.isSaved(Self.corridorKey),
             "a tile the surviving hike saved seconds ago, and goes on claiming, is still on the device"
         )
-    }
-
-    // MARK: A download the hiker overtook
-
-    /// The run this button has to stand down is not the one on screen.
-    ///
-    /// A download outlives the screen that started it — that is what
-    /// ``OfflineDownloadClaim`` is for — so walking back to the list and into
-    /// the hike again leaves `HikeDetailView` holding a *fresh, idle*
-    /// downloader while the real run is still writing tiles. A stand-down
-    /// aimed at the screen's own downloader would cancel nothing, the run
-    /// would finish, and its claim would put back the coverage the hiker
-    /// just deleted — pointing, in part, at files this plan had already
-    /// freed. So the deletion stands down the registry, which is where a run
-    /// says it is in flight regardless of what is on screen.
-    @Test("a committed deletion stands down a run started from a screen that has since gone")
-    func committedDeletionStandsDownTheRunItCannotSee() async throws {
-        let (deleting, survivor) = try sandboxWithSharedTile()
-        let held = AsyncGate()
-        // Started from the screen the hiker has since left; the deletion is
-        // handed no reference to it, which is the whole point.
-        let abandonedRun = OfflineTileDownloader(
-            isOnline: { true },
-            registry: downloads,
-            saveTile: { _, _ in
-                await held.wait()
-                return true
-            }
-        )
-        // Spelled out rather than written inline, the way `HikeDetailView`
-        // builds it: the claim is a typed-throwing closure, and a literal at
-        // the call site infers an untyped one.
-        let claim: OfflineTileDownloader.Claim = { record in
-            try OfflineDownloadClaim.commit(record, for: deleting)
-        }
-        abandonedRun.start(
-            route: deleting.route,
-            source: Self.source,
-            claim: claim,
-        )
-        await abandonedRun.waitForPlanning()
-        try #require(abandonedRun.isRunning, "precondition: the run is in flight")
-        // What the screen asking for the deletion now holds: a downloader that
-        // has never run, and cancelling which would achieve nothing.
-        let onScreen = OfflineTileDownloader(isOnline: { false }, registry: downloads)
-        try #require(!onScreen.isRunning)
-
-        let outcome = StoredTileDeletion.delete(
-            storedTilesOf: deleting,
-            autoSave: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            downloads: downloads,
-            fetchingHikes: { [deleting, survivor] }
-        )
-
-        guard case .committed = outcome else {
-            Issue.record("the deletion was refused")
-            return
-        }
-        #expect(abandonedRun.phase == .idle, "the deletion stands the run down before it can claim")
-
-        // Only now do the tiles the run had in flight come back — the window
-        // its claim would have landed in.
-        await held.open()
-        await abandonedRun.waitForCurrentRun()
-        #expect(
-            deleting.offlineDownloads.isEmpty,
-            "a deletion the hiker asked for must not be undone by the run it interrupted"
-        )
-        #expect(deleting.autoSavedTileKeys.isEmpty)
-    }
-
-    /// The other side of it: a *refused* deletion must leave those runs alone.
-    /// Nothing was deleted, so there is nothing for them to resurrect, and
-    /// cancelling one would cost the hiker a download they never cancelled.
-    @Test("a refused deletion leaves a download in flight alone")
-    func refusedSaveLeavesTheDownloadRunning() async throws {
-        let (deleting, survivor) = try sandboxWithSharedTile()
-        let held = AsyncGate()
-        let downloader = OfflineTileDownloader(
-            isOnline: { true },
-            registry: downloads,
-            saveTile: { _, _ in
-                await held.wait()
-                return true
-            }
-        )
-        downloader.start(
-            route: deleting.route,
-            source: Self.source,
-            claim: Fixture.unrecordedClaim,
-        )
-        await downloader.waitForPlanning()
-        try #require(downloader.isRunning, "precondition: the run is in flight")
-
-        let outcome = StoredTileDeletion.delete(
-            storedTilesOf: deleting,
-            autoSave: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            downloads: downloads,
-            fetchingHikes: { [deleting, survivor] },
-            save: { _ in throw CocoaError(.fileWriteUnknown) }
-        )
-
-        guard case .refused = outcome else {
-            Issue.record("a save that threw must be reported as a refusal")
-            return
-        }
-        #expect(downloader.isRunning, "a deletion that did not happen is not a reason to stop a download")
-
-        await held.open()
-        await downloader.waitForCurrentRun()
     }
 
     // MARK: A library that cannot be read
@@ -450,7 +312,6 @@ struct StoredTileDeletionTests {
         let outcome = StoredTileDeletion.delete(
             storedTilesOf: deleting,
             autoSave: controller,
-            downloads: downloads,
             fetchingHikes: { throw LibraryReadFailure() }
         )
 
@@ -459,7 +320,6 @@ struct StoredTileDeletionTests {
             return
         }
         #expect(Set(deleting.autoSavedTileKeys) == [Self.sharedKey, Self.exclusiveKey])
-        #expect(deleting.offlineDownloads.count == 1)
         #expect(
             controller.isSaving(for: deleting),
             "auto-save is stood down by a deletion, not by an attempt at one"

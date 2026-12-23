@@ -15,7 +15,6 @@ extension StringCatalogTests {
         ("OpenHikes", "Couldn’t reach iCloud."),
         ("OpenHikes", "Still hiking?"),
         ("OpenHikes", "Recording your hike."),
-        ("OpenHikes", "Keeps OpenStreetMap Free"),
         ("OpenHikes", "Newest First"),
         ("OpenHikes", "Arrows only"),
         ("OpenHikes", "today"),

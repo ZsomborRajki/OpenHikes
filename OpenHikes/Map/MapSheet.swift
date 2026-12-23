@@ -148,7 +148,7 @@ struct MapSheet: View {
                 locationManager: appModel.locationManager,
                 blocks: appModel.communityBlocks,
                 cloudSync: appModel.cloudSync,
-                entitlement: appModel.entitlement
+                proSubscription: appModel.proSubscription
             )
         }
         // The words still in the field are asked again, because the map may have
@@ -296,7 +296,6 @@ struct MapSheet: View {
                 highlight: highlight,
                 mapController: mapController,
                 autoSave: appModel.autoSaveController,
-                entitlement: appModel.entitlement,
                 settings: appModel.storedSettings,
                 locationManager: appModel.locationManager,
                 backgroundTracker: appModel.backgroundTracker,

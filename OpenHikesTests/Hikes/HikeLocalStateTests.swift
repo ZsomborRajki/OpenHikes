@@ -28,19 +28,15 @@ struct HikeLocalStateTests {
 
     /// The baseline: the passthroughs on ``Hike`` reach the other store and
     /// come back with what was written.
-    @Test("the tile columns write through to the sidecar and read back")
+    @Test("the tile column writes through to the sidecar and reads back")
     func passthroughsRoundTrip() throws {
         let context = try context()
         let hike = Fixture.hike(in: context)
 
         hike.autoSavedTileKeys = ["osm/16/9/9@2.0"]
-        hike.offlineDownloads = [
-            OfflineDownloadRecord(providerID: "osm", maxZoom: 14, savedTileKeys: ["osm/14/1/1@2.0"])
-        ]
         try context.save()
 
         #expect(hike.autoSavedTileKeys == ["osm/16/9/9@2.0"])
-        #expect(hike.offlineDownloads.first?.savedTileKeys == ["osm/14/1/1@2.0"])
         #expect(hike.hasStoredTiles)
     }
 
@@ -53,7 +49,6 @@ struct HikeLocalStateTests {
         let hike = Fixture.hike(in: context)
 
         #expect(hike.autoSavedTileKeys.isEmpty)
-        #expect(hike.offlineDownloads.isEmpty)
         #expect(!hike.hasStoredTiles)
 
         let rows = try context.fetch(FetchDescriptor<HikeLocalState>())
@@ -67,7 +62,7 @@ struct HikeLocalStateTests {
         let hike = Fixture.hike(in: context)
 
         hike.autoSavedTileKeys = ["a"]
-        hike.offlineDownloads = [OfflineDownloadRecord(providerID: "osm", maxZoom: 12)]
+        hike.ownsRecordingDraft = true
         try context.save()
 
         let rows = try context.fetch(FetchDescriptor<HikeLocalState>())
@@ -95,7 +90,7 @@ struct HikeLocalStateTests {
         let context = ModelContext(container)
         let refetched = try Fixture.hike(id, in: context)
         try HikeLocalState.$lookupFault.withValue(.init(LookupFailed())) {
-            refetched.offlineDownloads = [OfflineDownloadRecord(providerID: "osm", maxZoom: 12)]
+            refetched.autoSavedTileKeys = ["written while it failed"]
             #expect(throws: LookupFailed.self) { try HikeLocalState.forHike(id, in: context) }
             try context.save()
         }
@@ -103,7 +98,6 @@ struct HikeLocalStateTests {
         let rows = try ModelContext(container).fetch(FetchDescriptor<HikeLocalState>())
         #expect(rows.count == 1)
         #expect(rows.first?.autoSavedTileKeys == ["saved"])
-        #expect(rows.first?.offlineDownloads.isEmpty == true)
     }
 
     /// Two hikes are two rows. A shared one would have every hike claiming
@@ -304,24 +298,5 @@ struct HikeLocalStateTests {
         try context.save()
 
         #expect(try context.fetch(FetchDescriptor<HikeLocalState>()).isEmpty)
-    }
-
-    /// ``Hike/mergeOfflineDownload(_:)`` reads and writes the array through
-    /// the passthrough, so it is worth checking it still collapses records
-    /// rather than accumulating them now that the array lives elsewhere.
-    @Test("merging downloads still collapses records through the sidecar")
-    func mergingDownloadsWorksThroughThePassthrough() throws {
-        let context = try context()
-        let hike = Fixture.hike(in: context)
-
-        hike.mergeOfflineDownload(
-            OfflineDownloadRecord(providerID: "osm", maxZoom: 14, savedTileKeys: ["a"])
-        )
-        hike.mergeOfflineDownload(
-            OfflineDownloadRecord(providerID: "osm", maxZoom: 14, savedTileKeys: ["b"])
-        )
-
-        #expect(hike.offlineDownloads.count == 1)
-        #expect(hike.offlineDownloads.first?.savedTileKeys == ["a", "b"])
     }
 }

@@ -60,13 +60,9 @@ struct HikePersistenceTests {
             )
             hike.customName = "My Ridge"
             context.insert(hike)
-            // After the insert, and only then: the tile columns live in the
-            // sidecar store, and the passthroughs on ``Hike`` need a context
-            // to reach it. A value that was never inserted has nowhere to put
-            // them, which is why they are no longer initialiser arguments.
-            hike.offlineDownloads = [
-                OfflineDownloadRecord(providerID: "osm", maxZoom: 14, savedTileKeys: ["osm/14/1/1"])
-            ]
+            // After the insert, and only then: these live in the sidecar
+            // store, and the passthroughs on ``Hike`` need a context to reach
+            // it.
             hike.autoSavedTileKeys = ["osm/16/9/9"]
             hike.ownsRecordingDraft = true
             try context.save()
@@ -91,11 +87,9 @@ struct HikePersistenceTests {
         #expect(reopened.author == "Someone")
         #expect(reopened.keywords == "ridge, loop")
 
-        // The two manifests are what free a hike's tiles; losing either strands
-        // durable files nothing will ever reclaim.
+        // The manifest is what frees a hike's tiles; losing it strands durable
+        // files nothing will ever reclaim.
         #expect(reopened.autoSavedTileKeys == ["osm/16/9/9"])
-        #expect(reopened.offlineDownloads.count == 1)
-        #expect(reopened.offlineDownloads.first?.savedTileKeys == ["osm/14/1/1"])
 
         // And the per-hike toggle, which is the user's and not the app's.
         #expect(reopened.autoFollowEnabled == false)

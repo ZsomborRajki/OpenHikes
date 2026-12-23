@@ -35,19 +35,6 @@ struct StorageBreakdownSection: View {
             row(.hikeMaps, bytes: usage?.claimed)
             row(.photos, bytes: photoBytes)
             row(.mapCache, bytes: usage?.unclaimed)
-        } footer: {
-            if let quota = DurableTileQuota.all.first {
-                // Named rather than described in general terms: a ceiling
-                // that isn't the phone's free space needs to say whose it
-                // is, or it reads as a bug. And the styles are listed,
-                // because one figure covering two of them is the part
-                // nobody would guess.
-                Text("""
-                The \(quota.holder) license allows \(Self.byteText(quota.byteLimit)) of saved maps \
-                on this device, shared by \(quota.providers.map(\.name).formatted(.list(type: .and))). \
-                Other map styles have no limit.
-                """)
-            }
         }
     }
 

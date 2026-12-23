@@ -184,8 +184,8 @@ nonisolated struct TileRetryAdvice: Sendable {
 nonisolated extension TileCache {
 
     /// Files what `response` to a request for `url` asked for. Kept on the
-    /// cache rather than returned, because a fetch is shared between the map
-    /// and a download.
+    /// cache rather than returned, because a fetch can be shared between
+    /// callers.
     func recordRetryAdvice(from response: HTTPURLResponse, for url: URL) {
         guard let delay = RetryAfterHeader.delay(from: response) else { return }
         let now = ContinuousClock.now

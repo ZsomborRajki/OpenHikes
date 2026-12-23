@@ -122,9 +122,8 @@ struct TileTransportTests {
         StubTileProtocol.alwaysRespond(with: .tile())
 
         await stub.cache.loadTile(forKey: key, url: url())
-        await stub.cache.saveTileDurably(forKey: "osm/14/2638/6358@2.0", url: url("14/2638/6358.png"))
 
-        #expect(StubTileProtocol.requests.count == 2, "precondition: both paths reached the network")
+        #expect(StubTileProtocol.requests.count == 1, "precondition: the load reached the network")
         for request in StubTileProtocol.requests {
             #expect(request.value(forHTTPHeaderField: "User-Agent") == TileCache.userAgent)
         }
@@ -192,49 +191,6 @@ struct TileTransportTests {
         #expect(StubTileProtocol.requestCount == 0)
     }
 
-    // MARK: The download path
-
-    /// A bulk download fetches into durable storage directly. `Caches` is the
-    /// first thing the OS purges under storage pressure, and coverage the user
-    /// explicitly asked for cannot live there.
-    @Test("a download writes to durable storage, not the browsing cache")
-    func downloadWritesDurably() async {
-        let stub = TileSandbox(scripted: true)
-        defer { stub.tearDown() }
-        StubTileProtocol.alwaysRespond(with: .tile())
-
-        let saved = await stub.cache.saveTileDurably(forKey: key, url: url())
-
-        #expect(saved)
-        #expect(stub.isSaved(key))
-        #expect(!stub.isBrowsed(key), "a download must not land where the OS can reclaim it")
-    }
-
-    /// A download reports honestly when the tile never arrived, so the
-    /// manifest only ever claims tiles that are really on disk.
-    @Test("a download that fails saves nothing and says so")
-    func failedDownloadReportsFailure() async {
-        let stub = TileSandbox(scripted: true)
-        defer { stub.tearDown() }
-        StubTileProtocol.alwaysRespond(with: .status(500))
-
-        #expect(await stub.cache.saveTileDurably(forKey: key, url: url()) == false)
-        #expect(!stub.isSaved(key))
-    }
-
-    /// A tile already browsed is promoted rather than re-fetched — the tile
-    /// server is asked for each tile once, not once per tier.
-    @Test("a download promotes an already-browsed tile instead of refetching it")
-    func downloadPromotesRatherThanRefetching() async throws {
-        let stub = TileSandbox(scripted: true)
-        defer { stub.tearDown() }
-        try stub.place(in: stub.browsedFile(for: key))
-
-        #expect(await stub.cache.saveTileDurably(forKey: key, url: url()))
-        #expect(StubTileProtocol.requestCount == 0, "the bytes were already here")
-        #expect(stub.isSaved(key))
-    }
-
     // MARK: Offline and reconnect
 
     /// Offline, a tile that isn't cached fails without a request at all —
@@ -245,7 +201,6 @@ struct TileTransportTests {
         defer { stub.tearDown() }
 
         #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
-        #expect(await stub.cache.saveTileDurably(forKey: key, url: url()) == false)
         #expect(StubTileProtocol.requestCount == 0)
     }
 
@@ -328,14 +283,9 @@ struct TileTransportTests {
 
     // MARK: Deduplication
 
-    /// The map's fetch and a bulk download's fetch for the same tile go
-    /// through different entry points — `loadTile` and `saveTileDurably` —
-    /// and `TileCache`'s in-flight set is what collapses them onto one
-    /// request. Without it, downloading the area you are currently looking at
-    /// asks the tile server for every tile twice, doubling the request load on
-    /// providers whose usage policies are the reason this app has an auto-save
-    /// mechanism at all.
-    @Test("the map and a download don't ask for the same tile twice")
+    /// The map and a card on *Map Modes* can want one tile at the same moment,
+    /// and `TileCache`'s in-flight set is what collapses them onto one request.
+    @Test("two callers don't ask for the same tile twice")
     func concurrentFetchesAreDeduplicated() async {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
@@ -344,33 +294,13 @@ struct TileTransportTests {
         // finding the first already finished and filed.
         StubTileProtocol.setDelay(.milliseconds(150))
 
-        async let browsed = stub.cache.loadTile(forKey: key, url: url())
-        async let downloaded = stub.cache.saveTileDurably(forKey: key, url: url())
-        let (image, saved) = await (browsed, downloaded)
+        async let map = stub.cache.loadTile(forKey: key, url: url())
+        async let card = stub.cache.loadTile(forKey: key, url: url())
+        let (mapImage, cardImage) = await (map, card)
 
-        #expect(image != nil, "the map still gets its tile")
-        #expect(saved, "and the download still gets its coverage")
+        #expect(mapImage != nil, "the map gets its tile")
+        #expect(cardImage != nil, "and so does the card")
         #expect(StubTileProtocol.requestCount == 1, "one tile, one request")
-    }
-
-    /// Sharing a fetch must not mean sharing a filing decision: the download
-    /// needs its tile where the OS can't reclaim it, and the map's concurrent
-    /// load must not leave a second copy of the same bytes in the browsing
-    /// tier. The two writes are ordered only by chance, so this is checked from
-    /// the outcome rather than by reasoning about which landed first.
-    @Test("a shared fetch still leaves exactly one file, in the durable tier")
-    func deduplicatedFetchStillFilesDurably() async {
-        let stub = TileSandbox(scripted: true)
-        defer { stub.tearDown() }
-        StubTileProtocol.alwaysRespond(with: .tile())
-        StubTileProtocol.setDelay(.milliseconds(150))
-
-        async let browsed = stub.cache.loadTile(forKey: key, url: url())
-        async let downloaded = stub.cache.saveTileDurably(forKey: key, url: url())
-        _ = await (browsed, downloaded)
-
-        #expect(stub.isSaved(key), "the download's requirement is the stronger one")
-        #expect(!stub.isBrowsed(key), "and the map's copy isn't left beside it")
     }
 
     /// A finished fetch releases its key. If the in-flight entry leaked, every

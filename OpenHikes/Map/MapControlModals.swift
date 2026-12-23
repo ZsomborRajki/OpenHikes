@@ -5,11 +5,10 @@
 //  What the map's own controls open, and which sheet puts each of them up.
 //
 //  *Map Modes* comes from the pill's upper half, the refused "my location"
-//  button's alert from its lower half, the forecast from the weather badge,
-//  and the paywall from the trail maker's draw button
-//  (``ProPaywallPresentation``). Each is raised on the map and presented from
-//  inside the map sheet's contents, for the reason ``MapScreenAlerts`` gives:
-//  a modal attached beside a sheet that is never dismissed is never presented.
+//  button's alert from its lower half, and the forecast from the weather badge.
+//  Each is raised on the map and presented from inside the map sheet's
+//  contents, for the reason ``MapScreenAlerts`` gives: a modal attached beside
+//  a sheet that is never dismissed is never presented.
 //
 //  A place card breaks that. *Places Around Trail*'s card and the trail
 //  maker's leave the map live behind them, the pill and the badge included,
@@ -70,9 +69,6 @@ final class MapControlModals {
     let locationAccess = LocationAccessPrompt()
     /// The forecast, from the weather badge.
     let weatherDetail = WeatherDetailPresentation()
-    /// The paywall, from the trail maker's draw button while drawing is not
-    /// bought — see ``ProPaywallPresentation``.
-    let proPaywall = ProPaywallPresentation()
 
     /// How many place cards are up over the map sheet: one or none.
     private(set) var cardsInFront = 0
@@ -157,11 +153,9 @@ private extension View {
             .mapModesSheet(
                 modals,
                 from: presenter,
-                entitlement: model.entitlement,
                 locationManager: model.locationManager,
                 offlineCountries: model.offlineCountries
             )
-            .proPaywallSheet(modals, from: presenter, entitlement: model.entitlement)
             .locationAccessAlert(modals, from: presenter)
             .offTrailQuestionAlert(modals, from: presenter, model: model)
             .recordingStopAlerts(modals, from: presenter, question: model.recordingStop)

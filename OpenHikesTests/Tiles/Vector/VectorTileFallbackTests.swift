@@ -163,7 +163,7 @@ struct VectorTileFallbackTests {
         defer { stub.tearDown() }
         VectorTileServerFixture.script(vector: .init(data: landTile))
 
-        _ = try #require(await stub.cache.loadTile(forKey: "stadia_outdoors/14/8800/5700", url: rasterURL))
+        _ = try #require(await stub.cache.loadTile(forKey: "osm_raster/14/8800/5700", url: rasterURL))
 
         #expect(hosts == [rasterURL.host()])
     }
@@ -185,12 +185,9 @@ extension VectorTileFallbackTests {
         let land = StubTileProtocol.Response(data: landTile)
         respond(vector: { land }, extras: { extras })
 
-        #expect(await stub.cache.saveTileDurably(forKey: key, url: rasterURL) == false, "a download saves nothing")
-        #expect(hosts == [vectorHost, vectorHost], "precondition: the download asked for both")
-        #expect(!stub.isSaved(key))
-
         let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
 
+        #expect(hosts == [vectorHost, vectorHost], "precondition: the load asked for both")
         #expect(image.cgImage?.width == VectorTileRasterizer.pixelSize, "the map draws the basemap")
         #expect(stub.cache.memoryImage(forKey: key) != nil)
         #expect(!stub.isBrowsed(key), "and keeps it on no disk")

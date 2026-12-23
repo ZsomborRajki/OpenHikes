@@ -38,7 +38,7 @@ struct VectorTileDarkMapTests {
         #expect(TileProvider.vectorProviderIDs == Self.drawnMaps)
         #expect(TileProvider.vectorPalette(forProviderID: Self.light) == .carto)
         #expect(TileProvider.vectorPalette(forProviderID: Self.dark) == .dark)
-        #expect(TileProvider.vectorPalette(forProviderID: "stadia_outdoors") == .carto)
+        #expect(TileProvider.vectorPalette(forProviderID: "osm_raster") == .carto)
         #expect(TileProvider.openStreetMap.fallsBackToRasterTiles)
         #expect(!TileProvider.openHikesDark.fallsBackToRasterTiles)
         #expect(TileProvider.fallsBackToRasterTiles(forKey: Self.key(Self.light)))

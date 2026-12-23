@@ -153,15 +153,15 @@ enum Fixture {
         CLLocationCoordinate2D(latitude: AntimeridianRoute.latitude2, longitude: AntimeridianRoute.longitude2),
     ]
 
-    /// The route as the map/downloader see it.
+    /// The route as the map sees it.
     nonisolated static func coordinates(_ route: [RouteCoordinate]) -> [CLLocationCoordinate2D] {
         route.map(\.clCoordinate)
     }
 
     /// A hike backed by an in-memory store, so `@Model` bookkeeping
-    /// (`autoSavedTileKeys`, `offlineDownloads`) behaves as it does in the app.
+    /// (`autoSavedTileKeys`) behaves as it does in the app.
     ///
-    /// `configure` runs *after* the insert, and has to: those two live in the
+    /// `configure` runs *after* the insert, and has to: those keys live in the
     /// unmirrored ``HikeLocalState`` store, and ``Hike``'s passthroughs need a
     /// context to reach it. Configured before the insert they would be
     /// silently dropped, which is a fixture that lies rather than a test that
@@ -182,13 +182,6 @@ enum Fixture {
         configure(hike)
         return hike
     }
-
-    /// A download whose coverage is recorded nowhere, for the suites that
-    /// drive the downloader's state machine rather than its ownership record.
-    /// What a real claim has to do — merge the verified record and commit it
-    /// before anything reports a map as saved — belongs to
-    /// ``OfflineDownloadClaim`` and is pinned by `OfflineDownloadClaimTests`.
-    static let unrecordedClaim: OfflineTileDownloader.Claim = { _ in /* no-op */ }
 
     /// The hike `id` as `context` reads it. Fails the test, at the caller's
     /// line, when there is none.
@@ -339,8 +332,6 @@ nonisolated final class TileSandbox: Sendable {
     ///   - power: the power state the fetch policy sees. Fixed rather than
     ///     read from the process, so a suite that publishes Low Power Mode
     ///     cannot change what a tile suite running beside it decides.
-    ///   - durableByteLimitScale: shrinks the licensed per-provider durable
-    ///     ceilings so a quota test can reach one with a handful of tiles.
     ///   - countryArchives: the downloaded countries the vector providers'
     ///     tiles are drawn from before any server. None by default.
     ///   - relief: where the heights are read for the providers that shade
@@ -352,7 +343,6 @@ nonisolated final class TileSandbox: Sendable {
         vectorSource: VectorTileSource? = nil,
         vectorArchives: VectorTileArchives? = nil,
         power: PowerState = PowerState(),
-        durableByteLimitScale: Double = 1,
         countryArchives: OfflineCountryArchives? = nil,
         relief: ReliefSquares? = nil
     ) {
@@ -368,8 +358,7 @@ nonisolated final class TileSandbox: Sendable {
                 VectorTileArchives(source: source, providerIDs: TileProvider.vectorProviderIDs)
             },
             countryArchives: countryArchives,
-            relief: relief,
-            durableByteLimitScale: durableByteLimitScale
+            relief: relief
         ) { power }
         store = AutoSaveTileStore(tileCache: cache)
         if !reachable { cache.setReachable(false) }
