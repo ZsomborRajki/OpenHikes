@@ -34,41 +34,17 @@ nonisolated struct ElevationChartCoverage: Equatable, Sendable {
         ranges.contains { $0.contains(meters) }
     }
 
-    /// The coverage as bands across a graph `totalMeters` wide, in order and
-    /// with no gap between them: a covered stretch in the hike's own colour,
-    /// and what lies between two, before the first and after the last,
-    /// muted.
+    /// The coverage as bands across a graph `totalMeters` wide: a covered
+    /// stretch in the hike's own colour, and what lies between two, before
+    /// the first and after the last, muted.
     ///
-    /// The ranges are held to the graph here, as
-    /// ``ElevationChartShade/bands(of:over:)`` holds the map's stretches: put
-    /// in order, one that reaches back over the one before it starts where
-    /// that one ends, one that runs past the end of the graph stops there,
-    /// and one left with no width is dropped. Two that meet are one band, so
-    /// the gradient has no stop where nothing changes.
+    /// Put in order here, which
+    /// ``ElevationChartShade/bands(of:gap:over:)`` expects of its caller.
     func bands(over totalMeters: Double) -> [ElevationChartShade.Band] {
-        guard totalMeters > 0 else { return [] }
-        var bands: [ElevationChartShade.Band] = []
-        var reached = 0.0
-        for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-            let start = min(max(range.lowerBound / totalMeters, reached), 1)
-            let end = min(max(range.upperBound / totalMeters, start), 1)
-            guard end > start else { continue }
-            if start > reached {
-                bands.append(ElevationChartShade.Band(fractions: reached...start, shade: nil, isMuted: true))
-            }
-            if let last = bands.last, !last.isMuted, last.fractions.upperBound == start {
-                bands[bands.count - 1] = ElevationChartShade.Band(
-                    fractions: last.fractions.lowerBound...end,
-                    shade: nil
-                )
-            } else {
-                bands.append(ElevationChartShade.Band(fractions: start...end, shade: nil))
-            }
-            reached = end
-        }
-        if reached < 1 {
-            bands.append(ElevationChartShade.Band(fractions: reached...1, shade: nil, isMuted: true))
-        }
-        return bands
+        ElevationChartShade.bands(
+            of: ranges.sorted { $0.lowerBound < $1.lowerBound }.map { ($0, .tint) },
+            gap: .muted,
+            over: totalMeters
+        )
     }
 }

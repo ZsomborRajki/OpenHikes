@@ -100,13 +100,13 @@ final class HikeElevationRequestTests {
             return request
         }
 
-        #expect(pass().asks)
+        #expect(pass().isFillable)
         await settleDelegateHop(until: "the first line's request is out") { source.isHolding }
 
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { $0.replaceRoute(with: second) }
         await settleDelegateHop(until: "the second line has landed") { shown.current?.route == second }
         await shown.landing?.value
-        #expect(pass().asks)
+        #expect(pass().isFillable)
 
         try #require(task.runs.count == 2, "a new line is a new request")
         #expect(await task.runs[1].value, "the second line has its heights")
@@ -121,7 +121,7 @@ final class HikeElevationRequestTests {
             shown.current.map { !HikeElevationFill.needsHeights($0.route) } ?? false
         }
         await shown.landing?.value
-        #expect(!pass().asks)
+        #expect(!pass().isFillable)
         #expect(await task.runs.last?.value == false)
         #expect(source.requests == 2, "one request for each line without heights")
     }
@@ -147,7 +147,7 @@ final class HikeElevationRequestTests {
             return
         }
         let request = HikeElevationFill.Request(hike: hike, line: shown)
-        try #require(request.asks, "nothing would ask again before the next line")
+        try #require(request.isFillable, "nothing would ask again before the next line")
 
         let source = HeldSource()
         let context = container.mainContext

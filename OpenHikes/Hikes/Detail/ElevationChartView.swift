@@ -512,7 +512,7 @@ struct ElevationChartPlot: View, Equatable {
         .interpolationMethod(.catmullRom)
         .foregroundStyle(areaStyle(bands: bands))
         .alignsMarkStylesWithPlotArea(!bands.isEmpty)
-        if bands.contains(where: { $0.shade != nil }) {
+        if coverage == nil, !bands.isEmpty {
             ForEach(profile.samples) { sample in
                 LineMark(
                     x: .value("Distance", sample.distanceMeters),
@@ -581,9 +581,11 @@ struct ElevationChartPlot: View, Equatable {
     ) -> LinearGradient {
         LinearGradient(
             stops: bands.flatMap { band in
-                let color = band.isMuted
-                    ? mutedColor.opacity(mutedOpacity)
-                    : (band.shade?.color ?? tint).opacity(opacity)
+                let color = switch band.fill {
+                case .shade(let shade): shade.color.opacity(opacity)
+                case .tint: tint.opacity(opacity)
+                case .muted: mutedColor.opacity(mutedOpacity)
+                }
                 return [
                     Gradient.Stop(color: color, location: band.fractions.lowerBound),
                     Gradient.Stop(color: color, location: band.fractions.upperBound),

@@ -150,8 +150,8 @@ extension HikeElevationFill {
     struct Request: Equatable {
         /// The ``ShownLine/revision`` of the line on screen.
         let lineRevision: Int
-        /// Whether that line is one the squares would give heights to.
-        /// False until it has landed.
+        /// Whether that line is one the squares would give heights to, and
+        /// so whether there is anything to ask. False until it has landed.
         let isFillable: Bool
 
         /// The request for `hike`'s line as `line` has it on screen.
@@ -159,9 +159,6 @@ extension HikeElevationFill {
             lineRevision = line.revision
             isFillable = line.current.map { canFill(hike, along: $0.route) } ?? false
         }
-
-        /// Whether there is anything to ask.
-        var asks: Bool { isFillable }
 
         /// Asks `source` for heights for the line on screen, and saves them
         /// onto `hike` — see ``HikeElevationFill/fill(_:along:from:in:save:)``.
@@ -171,7 +168,7 @@ extension HikeElevationFill {
             from source: any CuratedElevationSourcing,
             in context: ModelContext
         ) async -> Bool {
-            guard asks, let route = line.current?.route else { return false }
+            guard isFillable, let route = line.current?.route else { return false }
             return await HikeElevationFill.fill(hike, along: route, from: source, in: context)
         }
     }

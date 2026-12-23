@@ -167,7 +167,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// and it *is* a switch to VoiceOver, where its name stays the whole
     /// phrase the visible *Follow* is short for.
     private var followTile: some View {
-        Toggle(isOn: followBinding) {
+        Toggle(isOn: Bindable(hike).autoFollowEnabled) {
             Text("Follow This Trail")
         }
         .toggleStyle(FollowTileToggleStyle())
@@ -365,13 +365,6 @@ struct HikeActionRow<OfflineTile: View>: View {
             }
             .accessibilityIdentifier("hike-remove-from-watch")
         }
-    }
-
-    private var followBinding: Binding<Bool> {
-        Binding(
-            get: { hike.autoFollowEnabled },
-            set: { hike.autoFollowEnabled = $0 }
-        )
     }
 
     private func tile(icon: String, title: LocalizedStringKey) -> some View {

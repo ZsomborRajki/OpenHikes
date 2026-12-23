@@ -26,11 +26,11 @@ struct ElevationChartCoverageTests {
     private typealias Band = ElevationChartShade.Band
 
     private static func hiked(_ fractions: ClosedRange<Double>) -> Band {
-        Band(fractions: fractions, shade: nil)
+        Band(fractions: fractions, fill: .tint)
     }
 
     private static func leftOut(_ fractions: ClosedRange<Double>) -> Band {
-        Band(fractions: fractions, shade: nil, isMuted: true)
+        Band(fractions: fractions, fill: .muted)
     }
 
     @Test("a walk that stopped part-way is hiked to there and left out from there")

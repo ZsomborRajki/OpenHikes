@@ -25,48 +25,66 @@ nonisolated struct ElevationChartShade: Equatable, Sendable {
 }
 
 nonisolated extension ElevationChartShade {
+    /// What a band is drawn in.
+    enum Fill: Equatable, Sendable {
+        /// A step of the map's scale.
+        case shade(RouteShade)
+        /// The hike's own colour. Among the map's colours it is a stretch
+        /// nothing was measured along, as the map leaves one in the line's
+        /// colour.
+        case tint
+        /// No colour at all: a stretch of the trail one walk left out — see
+        /// ``ElevationChartCoverage``.
+        case muted
+    }
+
     /// One band of the graph's width.
     struct Band: Equatable, Sendable {
         /// The share of the width it covers, each end between 0 and 1.
         let fractions: ClosedRange<Double>
-        /// The step of the scale it is drawn in, or `nil` for the hike's own
-        /// colour: a stretch nothing was measured along, as the map leaves
-        /// one in the line's colour.
-        let shade: RouteShade?
-        /// Whether it is drawn in no colour at all: a stretch of the trail
-        /// one walk left out — see ``ElevationChartCoverage``.
-        var isMuted = false
+        let fill: Fill
     }
 
-    /// `shades` as bands across a graph `totalMeters` wide, in order and
-    /// with no gap between them, or none when there is nothing to colour.
+    /// `stretches` as bands across a graph `totalMeters` wide, in order and
+    /// with no gap between them: what no stretch covers is filled with `gap`.
     ///
-    /// The stretches come in route order and meet end to end where they
-    /// meet. They are held to that here, and not trusted to it: they were
-    /// measured along the line the map read, and for a moment after an edit
-    /// the graph is still drawn from the line before it. A stretch that
-    /// reaches back over the one before it starts where that one ends, one
-    /// that runs past the end of the graph stops there, and one left with no
-    /// width is dropped.
-    static func bands(of shades: [Self], over totalMeters: Double) -> [Band] {
+    /// The stretches come in route order and are held to the graph here, and
+    /// not trusted to it: they were measured along the line their owner read,
+    /// and for a moment after an edit the graph is still drawn from the line
+    /// before it. A stretch that reaches back over the one before it starts
+    /// where that one ends, one that runs past the end of the graph stops
+    /// there, and one left with no width is dropped. Two that meet in one
+    /// fill are one band, so the gradient has no stop where nothing changes.
+    static func bands(
+        of stretches: [(meters: ClosedRange<Double>, fill: Fill)],
+        gap: Fill,
+        over totalMeters: Double
+    ) -> [Band] {
         guard totalMeters > 0 else { return [] }
         var bands: [Band] = []
         var reached = 0.0
-        for shade in shades {
-            let start = min(max(shade.meters.lowerBound / totalMeters, reached), 1)
-            let end = min(max(shade.meters.upperBound / totalMeters, start), 1)
-            guard end > start else { continue }
-            if start > reached {
-                bands.append(Band(fractions: reached...start, shade: nil))
-            }
-            bands.append(Band(fractions: start...end, shade: shade.shade))
+        func reach(_ end: Double, in fill: Fill) {
+            guard end > reached else { return }
+            let start = bands.last?.fill == fill ? bands.removeLast().fractions.lowerBound : reached
+            bands.append(Band(fractions: start...end, fill: fill))
             reached = end
         }
-        guard !bands.isEmpty else { return [] }
-        if reached < 1 {
-            bands.append(Band(fractions: reached...1, shade: nil))
+        for stretch in stretches {
+            let start = min(max(stretch.meters.lowerBound / totalMeters, reached), 1)
+            let end = min(stretch.meters.upperBound / totalMeters, 1)
+            guard end > start else { continue }
+            reach(start, in: gap)
+            reach(end, in: stretch.fill)
         }
+        reach(1, in: gap)
         return bands
+    }
+
+    /// The map's `shades` as bands, what lies between them in the hike's own
+    /// colour, or none when there is nothing to colour.
+    static func bands(of shades: [Self], over totalMeters: Double) -> [Band] {
+        let bands = Self.bands(of: shades.map { ($0.meters, .shade($0.shade)) }, gap: .tint, over: totalMeters)
+        return bands.contains { $0.fill != .tint } ? bands : []
     }
 }
 

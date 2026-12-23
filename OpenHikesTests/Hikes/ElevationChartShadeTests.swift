@@ -47,7 +47,10 @@ struct ElevationChartShadeTests {
             over: 1000
         )
 
-        #expect(bands == [Band(fractions: 0...0.25, shade: .easiest), Band(fractions: 0.25...1, shade: .hard)])
+        #expect(bands == [
+            Band(fractions: 0...0.25, fill: .shade(.easiest)),
+            Band(fractions: 0.25...1, fill: .shade(.hard)),
+        ])
     }
 
     /// The map leaves a stretch it could not measure in the line's colour: a
@@ -63,11 +66,11 @@ struct ElevationChartShadeTests {
         )
 
         #expect(bands == [
-            Band(fractions: 0...0.1, shade: nil),
-            Band(fractions: 0.1...0.4, shade: .easy),
-            Band(fractions: 0.4...0.6, shade: nil),
-            Band(fractions: 0.6...0.8, shade: .harder),
-            Band(fractions: 0.8...1, shade: nil),
+            Band(fractions: 0...0.1, fill: .tint),
+            Band(fractions: 0.1...0.4, fill: .shade(.easy)),
+            Band(fractions: 0.4...0.6, fill: .tint),
+            Band(fractions: 0.6...0.8, fill: .shade(.harder)),
+            Band(fractions: 0.8...1, fill: .tint),
         ])
     }
 
@@ -86,9 +89,9 @@ struct ElevationChartShadeTests {
         )
 
         #expect(bands == [
-            Band(fractions: 0...0.6, shade: .easy),
-            Band(fractions: 0.6...0.9, shade: .hard),
-            Band(fractions: 0.9...1, shade: .harder),
+            Band(fractions: 0...0.6, fill: .shade(.easy)),
+            Band(fractions: 0.6...0.9, fill: .shade(.hard)),
+            Band(fractions: 0.9...1, fill: .shade(.harder)),
         ])
     }
 
