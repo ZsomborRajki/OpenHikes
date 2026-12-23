@@ -563,7 +563,7 @@ nonisolated extension RouteProfile {
         let distanceAlongRoute: Double
         let segmentIndex: Int
         /// Kept whole, so only the tie-break pays for the bearing's `atan2`.
-        let projection: RouteGeometry.SegmentProjection
+        let projection: Geodesy.SegmentProjection
         var offRouteMeters: Double { projection.offRouteMeters }
         var fraction: Double { projection.fraction }
         var bearingDegrees: Double { projection.bearingDegrees }

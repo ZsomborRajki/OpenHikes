@@ -24,8 +24,8 @@ struct WatchRouteTrackerTests {
     }
 
     /// Every reading is clamped to `0...` the trail's length, a range that
-    /// traps when its top is NaN. A leg to a point that is not a number
-    /// measures 0, the clamp's answer for NaN, so the length stays one.
+    /// traps when its top is NaN. A leg to a point that is not a number counts
+    /// as 0, so the length stays one.
     @Test("A line with a point that is not a number reads without trapping")
     func notANumberPointDoesNotTrap() throws {
         var tracker = WatchRouteTracker(WatchTrailPackage(

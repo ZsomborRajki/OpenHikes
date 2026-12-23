@@ -1,24 +1,22 @@
 //
-//  WatchGeodesy.swift
+//  Geodesy.swift
 //  OpenHikesShared
 //
-//  Great-circle distance and tangent-plane projection on plain `Double`s, for
-//  the watch, which cannot reach the phone's `RouteGeometry`.
-//
-//  A second copy on purpose. `RouteGeometry` is in `OpenHikesData`, which
-//  depends on this package, and takes `CLLocationCoordinate2D`, where this
-//  package imports no Core Location. It does not delegate to this one because
-//  it is called for every point of an import, and a call across modules is not
-//  reliably inlined. `WatchGeodesyParityTests` holds the two to identical
-//  output.
+//  Distances, offsets, projections and bearings on the globe, written once for
+//  the phone, the widget and the watch. On plain `Double`s, because this
+//  package imports no Core Location: `RouteGeometry` in `OpenHikesData` offers
+//  the same on its coordinates.
 //
 
 import Foundation
 
-public enum WatchGeodesy {
-    /// IUGG mean earth radius, the same figure `RouteGeometry` uses.
+public enum Geodesy {
+    /// The mean radius (IUGG). Not the equatorial one
+    /// ``Mercator/equatorialCircumferenceMeters`` is measured with, which makes
+    /// a degree about 125 m longer.
     public static let earthRadiusMeters = 6_371_008.8
 
+    /// The great-circle distance.
     public static func distanceMeters(
         fromLatitude startLatitude: Double,
         longitude startLongitude: Double,
@@ -35,7 +33,9 @@ public enum WatchGeodesy {
         let longitudeTerm = sin(longitudeDelta / 2)
         let haversine = latitudeTerm * latitudeTerm
             + cos(startRadians) * cos(endRadians) * longitudeTerm * longitudeTerm
-        let bounded = haversine.clamped(to: 0...1)
+        // Not `clamped(to:)`, which would read a coordinate that is not a
+        // number as 0 m away. `min` and `max` pass the NaN on.
+        let bounded = min(max(haversine, 0), 1)
         return 2 * earthRadiusMeters * atan2(sqrt(bounded), sqrt(1 - bounded))
     }
 
@@ -58,17 +58,18 @@ public enum WatchGeodesy {
     /// Where a fix falls on one segment, measured in the fix's own tangent
     /// plane, so that the projection is exact where it matters.
     public struct SegmentProjection: Equatable, Sendable {
-        /// How far along the segment the closest point is, clamped to `0...1`.
+        /// How far along the segment the closest point is, clamped to `0...1`:
+        /// a fix past either end is nearest that end.
         public let fraction: Double
-        /// From the fix to that closest point.
+        /// From the fix to that closest point, in meters.
         public let offRouteMeters: Double
         /// The segment's east and north components, so that only a caller that
         /// needs a bearing pays for the `atan2`.
         public let dx: Double
         public let dy: Double
 
-        /// Degrees clockwise from north, as `CLLocation.course` reports.
-        public var bearingDegrees: Double { atan2(dx, dy) * 180 / .pi }
+        /// The way the segment runs: ``Geodesy/bearing(east:north:)``.
+        public var bearingDegrees: Double { Geodesy.bearing(east: dx, north: dy) }
     }
 
     public static func project(
@@ -111,6 +112,21 @@ public enum WatchGeodesy {
             dx: dx,
             dy: dy
         )
+    }
+
+    /// The compass bearing of a local east/north offset, in `0..<360`:
+    /// north 0°, east 90°, west 270°. A zero offset reads as 0°.
+    public static func bearing(east: Double, north: Double) -> Double {
+        let degrees = atan2(east, north) * 180 / .pi
+        // `atan2` answers −180…180; −0 and a rounding up to 360 both land on 0.
+        let wrapped = degrees < 0 ? degrees + 360 : degrees
+        return wrapped >= 360 ? 0 : wrapped
+    }
+
+    /// The smallest absolute angle between two compass bearings, 0…180°.
+    public static func bearingDifference(_ first: Double, _ second: Double) -> Double {
+        let delta = abs(first - second).truncatingRemainder(dividingBy: 360)
+        return delta > 180 ? 360 - delta : delta
     }
 
     /// Brings a longitude difference back into `-180...180`.

@@ -182,9 +182,8 @@ struct RouteProfileHeadingFirstTests {
                 reference = phone.distanceAlongRoute
             }
         }
-        // A metre lets `RouteGeometry` and `WatchGeodesy` round differently; the
-        // other leg is over twenty metres away one fix past the turn, and
-        // twenty more with every fix after it.
+        // A metre leaves room for rounding; the other leg is over twenty metres
+        // away one fix past the turn, and twenty more with every fix after it.
         #expect(
             worst.phone.isApproximatelyEqual(to: worst.watch, absoluteTolerance: 1),
             "fix \(worst.step): phone \(worst.phone), watch \(worst.watch)"

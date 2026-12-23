@@ -21,7 +21,7 @@ import Testing
 
 @Suite("Watch route tracker: the tie-break keeps to the match radius")
 struct WatchRouteTrackerMatchRadiusTieTests {
-    private static let metersPerDegreeLatitude = WatchGeodesy.earthRadiusMeters * .pi / 180
+    private static let metersPerDegreeLatitude = Geodesy.earthRadiusMeters * .pi / 180
     private static let metersPerDegreeLongitude = metersPerDegreeLatitude * cos(47 * Double.pi / 180)
     private static let north = 0.0
 

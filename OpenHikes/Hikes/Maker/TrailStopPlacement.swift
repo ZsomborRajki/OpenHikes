@@ -28,6 +28,7 @@ import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 /// Where a new stop joins the route.
 nonisolated enum TrailStopPlacement: Equatable, Sendable {
