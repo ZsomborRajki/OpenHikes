@@ -116,7 +116,7 @@ struct RouteStyleView: View {
             // The caption row is what the slider's own label and value say, so
             // it is not a stop of its own.
             .accessibilityHidden(true)
-            Slider(value: widthBinding, in: 1...12, step: 1)
+            Slider(value: Bindable(hike).routeWidth, in: 1...12, step: 1)
                 .tint(hike.tintOpaque)
                 .accessibilityLabel("Line width")
                 .accessibilityValue("\(Int(hike.routeWidth)) points")
@@ -136,13 +136,6 @@ struct RouteStyleView: View {
         Binding(
             get: { hike.routeBorder(onDarkMap: isMapDark) },
             set: { hike.routeBorderHex = RouteBorder.pickedHex($0.hexRGBA, over: hike.routeBorderHex) }
-        )
-    }
-
-    private var widthBinding: Binding<Double> {
-        Binding(
-            get: { hike.routeWidth },
-            set: { hike.routeWidth = $0 }
         )
     }
 }

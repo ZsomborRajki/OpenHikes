@@ -998,11 +998,7 @@ private extension HikeDetailView {
         tracker.showLiveMatch(at: distance, on: coordinate)
         // Don't fight an in-progress manual scrub; the live dot still moves,
         // but the persistent tracker stays under the user's finger.
-        guard FollowInteractionPolicy.appliesMatchToPersistentTracker(
-            isScrubbing: isScrubbing
-        ) else {
-            return
-        }
+        guard !isScrubbing else { return }
         // Skip the tracker write when the projected position hasn't actually
         // moved (e.g. paused, or GPS noise below the route-matching
         // resolution) — the guard ``TrackerState/showLiveMatch(at:on:)``

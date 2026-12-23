@@ -68,17 +68,16 @@ nonisolated enum ActionTileMetrics {
 /// the symptom that a fix was matched to the wrong leg of an out-and-back,
 /// which a marker on a graph hides far better than a number does.
 struct TrailProgressView: View {
+    /// The hike this row is drawn for, for the bar's colour and to know
+    /// whether the walk under way is its own.
+    let hike: Hike
     let profile: RouteProfile
-    let tint: Color
     /// Tracker/live-follow positions — see ``TrackerState``.
     let tracker: TrackerState
-    /// The hike this row is drawn for, so it knows whether the walk under
-    /// way is its own.
-    var hikeID: UUID?
-    /// The walk under way, if any — see ``TrailWalkSession``. Read here for
-    /// the same reason `tracker` is: a matched fix that extends the walk
-    /// redraws this row and nothing above it.
-    var walk: TrailWalkSession?
+    /// Holds the walk under way, if any. Read here for the same reason
+    /// `tracker` is: a matched fix that extends the walk redraws this row and
+    /// nothing above it.
+    let session: TrailWalkSession
 
     var body: some View {
         // The live match when auto-follow has one, otherwise wherever the
@@ -87,7 +86,7 @@ struct TrailProgressView: View {
         let distance = live ?? tracker.trackerDistance
         // While this hike is being walked, the percentage is coverage: what
         // the walk has actually spanned rather than where the hiker stands.
-        let walking = walk.flatMap { session in session.walkedHikeID == hikeID ? session : nil }
+        let walking = session.walkedHikeID == hike.id ? session : nil
         let walked = walking?.coveredFraction
         // The distance left is not. It is the walk's own way to the end it is
         // going for, which is what the time left beside it times: a hiker who
@@ -117,7 +116,7 @@ struct TrailProgressView: View {
                 HStack(spacing: 6) {
                     Label(
                         title(walking: false, live: live != nil),
-                        systemImage: symbol(walking: false, live: live != nil)
+                        systemImage: symbol(live: live != nil)
                     )
                         .font(.caption.weight(.medium))
                         .foregroundStyle(live == nil ? .secondary : Color.blue)
@@ -133,7 +132,7 @@ struct TrailProgressView: View {
             }
             ProgressView(value: fraction)
                 .progressViewStyle(.linear)
-                .tint(tint)
+                .tint(hike.tintOpaque)
             if walked != nil {
                 Text(caption)
                     .font(.caption)
@@ -191,9 +190,8 @@ struct TrailProgressView: View {
         return live ? String(localized: "Live Progress") : String(localized: "Trail Progress")
     }
 
-    private func symbol(walking: Bool, live: Bool) -> String {
-        if walking { return "figure.walk" }
-        return live ? "location.fill" : "point.topleft.down.to.point.bottomright.curvepath"
+    private func symbol(live: Bool) -> String {
+        live ? "location.fill" : "point.topleft.down.to.point.bottomright.curvepath"
     }
 
     private static func length(_ meters: Double) -> String {
@@ -303,24 +301,6 @@ struct HikeElevationChart: View {
     }
 }
 
-/// Keeps the progress-bar tint observation out of `HikeDetailView.body`.
-struct HikeTrailProgress: View {
-    let hike: Hike
-    let profile: RouteProfile
-    let tracker: TrackerState
-    var walk: TrailWalkSession?
-
-    var body: some View {
-        TrailProgressView(
-            profile: profile,
-            tint: hike.tintOpaque,
-            tracker: tracker,
-            hikeID: hike.id,
-            walk: walk
-        )
-    }
-}
-
 /// The card under the graph while there is something to follow: how far
 /// along the trail the hiker is, and the walk under way.
 ///
@@ -372,7 +352,7 @@ struct HikeProgressCard: View {
         let isUp = parts.card
         VStack(alignment: .leading, spacing: 12) {
             if parts.progress {
-                HikeTrailProgress(hike: hike, profile: profile, tracker: tracker, walk: session)
+                TrailProgressView(hike: hike, profile: profile, tracker: tracker, session: session)
             }
             // Reads the session the way the bar reads `tracker`: as a
             // reference this body hands on.
@@ -419,7 +399,7 @@ struct HikeElevationPlaceholder: View {
         // Keyed on the line turning out to need heights, and on the line
         // itself — see ``HikeElevationFill/Request``.
         .task(id: request) {
-            guard request.asks, let source = OpenHikesModel.makeTrailElevationSource() else { return }
+            guard request.isFillable, let source = OpenHikesModel.makeTrailElevationSource() else { return }
             reading = request
             defer { if reading == request { reading = nil } }
             await request.fill(hike, shown: line, from: source, in: context)

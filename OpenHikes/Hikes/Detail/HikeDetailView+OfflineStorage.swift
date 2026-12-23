@@ -70,7 +70,6 @@ extension HikeDetailView {
             storedBytes = 0
             return
         }
-        let generation = storedBytesMeasurementGeneration
         storedBytesMeasurementTask = Task(priority: .utility) {
             let bytes: Int64
             do throws(CancellationError) {
@@ -83,8 +82,7 @@ extension HikeDetailView {
             } catch {
                 return
             }
-            guard !Task.isCancelled,
-                  generation == storedBytesMeasurementGeneration else { return }
+            guard !Task.isCancelled else { return }
             storedBytes = bytes
         }
     }

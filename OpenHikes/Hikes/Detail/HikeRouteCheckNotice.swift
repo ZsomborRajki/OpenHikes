@@ -33,9 +33,7 @@ struct HikeRouteCheckNotice: View {
     let hike: Hike
 
     var body: some View {
-        // The column first: most hikes have none, and a body pass should not
-        // decode JSON to learn that.
-        if hike.routeEditData != nil, let edit = hike.routeEdit, edit.isOwedALook {
+        if let edit = hike.routeEdit, edit.isOwedALook {
             NavigationLink(value: SheetRoute.routeEdit(hike)) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")

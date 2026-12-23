@@ -60,12 +60,10 @@ struct RouteLinePatternPicker: View {
             // it down by 29 pt to do it.
             .accessibilityAddTraits(.isStaticText)
             .accessibilityIdentifier("route-pattern-caption")
-            HStack(spacing: 6) {
-                GlassStack(spacing: Self.glassSpacing) {
-                    HStack(spacing: 6) {
-                        ForEach(RouteLinePattern.displayOrder) { pattern in
-                            swatchButton(for: pattern)
-                        }
+            GlassStack(spacing: Self.glassSpacing) {
+                HStack(spacing: 6) {
+                    ForEach(RouteLinePattern.displayOrder) { pattern in
+                        swatchButton(for: pattern)
                     }
                 }
             }

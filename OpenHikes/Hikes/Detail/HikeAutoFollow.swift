@@ -73,12 +73,11 @@ final class TrackerState {
 /// Matching history changes per fix and is never drawn. Holding it by
 /// reference keeps those writes from invalidating the detail screen's body;
 /// only `TrackerState` publishes the resulting chart position.
-@Observable
 final class FollowState {
     /// Independent of the finger-driven tracker: a scrub must not choose the
     /// leg the next fix is matched onto. `nil` lets the first fix seed it.
-    @ObservationIgnored var anchor: FollowAnchor?
-    @ObservationIgnored var search = OffRouteSearchPolicy()
+    var anchor: FollowAnchor?
+    var search = OffRouteSearchPolicy()
 }
 
 /// The tie-break anchor auto-follow carries from one fix to the next: where
@@ -238,10 +237,6 @@ struct OffRouteSearchPolicy: Equatable {
         fixesSinceEmptyWholeRouteSearch == nil ? .wholeRoute : .continuityWindow
     }
 
-    init() {
-        // The memberwise initialiser is private, since the counter is.
-    }
-
     /// Folds in the outcome of a fix that was searched with `scope`.
     mutating func record(matched: Bool, scope: RouteProfile.SearchScope) {
         guard !matched else {
@@ -277,11 +272,5 @@ enum FollowInteractionPolicy {
             atDistance: trackerDistance
         ) else { return .unchanged }
         return .move(coordinate)
-    }
-
-    static func appliesMatchToPersistentTracker(
-        isScrubbing: Bool
-    ) -> Bool {
-        !isScrubbing
     }
 }

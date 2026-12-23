@@ -31,13 +31,8 @@ struct FollowInteractionTests {
         }
     }
 
-    @Test("scrubbing owns the persistent tracker during a live poll")
-    func scrubbingOwnsTheTracker() {
-        #expect(
-            !FollowInteractionPolicy.appliesMatchToPersistentTracker(
-                isScrubbing: true
-            )
-        )
+    @Test("a scrub keeps the pin under the finger during a live poll")
+    func scrubbingKeepsThePin() {
         let update = FollowInteractionPolicy.highlightUpdate(
             autoFollowEnabled: true,
             isScrubbing: true,
