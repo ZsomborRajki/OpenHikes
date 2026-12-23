@@ -12,18 +12,6 @@ import Testing
 
 @Suite("GPX multi-track line")
 struct GPXMultiTrackLineTests {
-    /// `xml` written to a file of its own and read back as every track it
-    /// holds, the file removed again.
-    private func imported(_ xml: String) throws -> GPXImport.Contents {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "multi-track-line-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "multi-track-line.gpx")
-        try Data(xml.utf8).write(to: url)
-        return try GPXImport.loadAll(from: url)
-    }
-
     private func file(_ body: String) -> String {
         """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -54,8 +42,8 @@ struct GPXMultiTrackLineTests {
         <wpt lat="48.0015" lon="12.0000"><time>2026-07-01T09:00:00Z</time><sym>Photo</sym></wpt>
         """
 
-        let both = try imported(file(waypoints + paused + elsewhere))
-        let alone = try [paused, elsewhere].flatMap { try imported(file($0)).tracks }
+        let both = try GPXImport.contents(in: file(waypoints + paused + elsewhere))
+        let alone = try [paused, elsewhere].flatMap { try GPXImport.contents(in: file($0)).tracks }
 
         try #require(both.tracks.count == 2 && alone.count == 2)
         #expect(both.tracks.map(\.route) == alone.map(\.route))

@@ -16,34 +16,19 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import SwiftData
 import Testing
 
 @Suite("GPX single-track place cap")
 struct GPXSingleTrackPlaceCapTests {
-    private func write(_ xml: String) throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "single-place-cap-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appending(path: "single-place-cap.gpx")
-        try Data(xml.utf8).write(to: url)
-        return url
-    }
-
     /// The import, through the same call the map screen makes. A one-track
     /// file never asks which tracks, so a question is a failure.
     private func imported(_ xml: String) async throws -> HikeImport.Imported {
-        let url = try write(xml)
-        let directory = url.deletingLastPathComponent()
-        let context = ModelContext(
-            try ModelContainer.openHikes(
-                url: directory.appending(path: "OpenHikes.store"),
-                localURL: directory.appending(path: "OpenHikesLocal.store")
-            )
-        )
-        return try await HikeImport.hikes(from: url, into: context) { _, _ in
-            Issue.record("a one-track file should never ask which tracks")
-            return []
+        let context = try Fixture.modelContext()
+        return try await withGPXFile(xml) { url in
+            try await HikeImport.hikes(from: url, into: context) { _, _ in
+                Issue.record("a one-track file should never ask which tracks")
+                return []
+            }
         }
     }
 
@@ -76,7 +61,7 @@ struct GPXSingleTrackPlaceCapTests {
     @Test("the parse keeps every place of a lone track, past the cap too")
     func parseKeepsEveryPlace() throws {
         let limit = GPXImport.maximumPlaces
-        let contents = try GPXImport.loadAll(from: try write(Self.file(places: limit + 1)))
+        let contents = try GPXImport.contents(in: Self.file(places: limit + 1))
 
         try #require(contents.tracks.count == 1)
         #expect(contents.tracks[0].places.count == limit + 1)

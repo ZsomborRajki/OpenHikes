@@ -16,7 +16,7 @@ import Testing
 
 @Suite("GPX import placeholder fixes")
 struct GPXImportPlaceholderTests {
-    private func gpxFile(points: [(Double, Double)], pointElement: String = "trkpt") throws -> URL {
+    private func gpx(points: [(Double, Double)], pointElement: String = "trkpt") -> String {
         let (opening, closing) = switch pointElement {
         case "trkpt": ("<trk><trkseg>", "</trkseg></trk>")
         case "rtept": ("<rte>", "</rte>")
@@ -30,12 +30,7 @@ struct GPXImportPlaceholderTests {
         for (latitude, longitude) in points {
             xml += "<\(pointElement) lat=\"\(latitude)\" lon=\"\(longitude)\"/>"
         }
-        xml += "\(closing)</gpx>"
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("placeholder-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
+        return xml + "\(closing)</gpx>"
     }
 
     /// 120 points walking north from the Königssee, about 7 km.
@@ -45,7 +40,7 @@ struct GPXImportPlaceholderTests {
     func dropsOrigin(pointElement: String) throws {
         var points = Self.walk
         points[60] = (0, 0)
-        let track = try GPXImport.load(from: try gpxFile(points: points, pointElement: pointElement))
+        let track = try GPXImport.track(in: gpx(points: points, pointElement: pointElement))
 
         #expect(track.route.count == 119)
         #expect(track.distanceMeters < 8000)
@@ -55,7 +50,7 @@ struct GPXImportPlaceholderTests {
     func dropsIsolatedOutlier() throws {
         var points = Self.walk
         points[60] = (10, 40)
-        let track = try GPXImport.load(from: try gpxFile(points: points))
+        let track = try GPXImport.track(in: gpx(points: points))
 
         #expect(track.route.count == 119)
         #expect(track.distanceMeters < 8000)
@@ -71,7 +66,7 @@ struct GPXImportPlaceholderTests {
         points[119] = (10, 40)
         points[60] = (10, 40)
         points[61] = (10, 40.0005)
-        let track = try GPXImport.load(from: try gpxFile(points: points))
+        let track = try GPXImport.track(in: gpx(points: points))
 
         #expect(track.route.count == 120)
         #expect(track.route.first?.latitude == 10)
@@ -82,7 +77,7 @@ struct GPXImportPlaceholderTests {
     @Test("a genuine long leg between far-apart points is untouched")
     func keepsRealLeg() throws {
         let points = Self.walk.prefix(10) + [(48.5, 13.5), (48.5, 13.5005)]
-        let track = try GPXImport.load(from: try gpxFile(points: Array(points)))
+        let track = try GPXImport.track(in: gpx(points: Array(points)))
 
         #expect(track.route.count == 12)
     }
@@ -90,7 +85,7 @@ struct GPXImportPlaceholderTests {
     @Test("a sparse planned out-and-back keeps its turnaround", arguments: ["rtept", "wpt"])
     func keepsPlannedTurnaround(pointElement: String) throws {
         let points = [(47.55, 12.86), (48.55, 12.86), (47.55, 12.86)]
-        let track = try GPXImport.load(from: try gpxFile(points: points, pointElement: pointElement))
+        let track = try GPXImport.track(in: gpx(points: points, pointElement: pointElement))
 
         #expect(track.route.count == 3)
         #expect(track.distanceMeters.isApproximatelyEqual(to: 222_390, absoluteTolerance: 10))

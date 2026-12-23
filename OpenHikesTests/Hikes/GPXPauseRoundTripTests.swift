@@ -31,19 +31,6 @@ struct GPXPauseRoundTripTests {
         )
     }
 
-    /// Written to a file and read back the way a picked document is, rather
-    /// than compared against the writer's own strings: ``GPXImport`` is a real
-    /// reader written against other people's files, so agreeing with it is
-    /// evidence the pause travels.
-    private func reimported(_ track: GPXExport.Track) throws -> GPXImport.Track {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("export-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try GPXExport.data(for: track).write(to: url, options: .atomic)
-        defer { try? FileManager.default.removeItem(at: url) }
-        return try GPXImport.load(from: url)
-    }
-
     /// Asserted through the importer, and against a count of the segments in
     /// the text. The two readings together are what say the pause travelled as
     /// a *boundary* rather than as a lucky coincidence of point order.
@@ -74,7 +61,7 @@ struct GPXPauseRoundTripTests {
         #expect(xml.components(separatedBy: "<trkseg>").count - 1 == 2)
         #expect(xml.components(separatedBy: "</trkseg>").count - 1 == 2)
 
-        let imported = try reimported(exported)
+        let imported = try GPXImport.track(reimporting: exported)
         #expect(imported.route.count == route.count)
         #expect(imported.route.map(\.isPauseBoundary) == [false, false, true, false])
     }
@@ -108,7 +95,7 @@ struct GPXPauseRoundTripTests {
         let xml = GPXExport.xml(for: exported)
         #expect(xml.components(separatedBy: "<trkseg>").count - 1 == 4)
 
-        let imported = try reimported(exported)
+        let imported = try GPXImport.track(reimporting: exported)
         #expect(imported.route.map(\.isPauseBoundary) == [false, false, true, true, false, true])
     }
 

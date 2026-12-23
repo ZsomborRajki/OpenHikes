@@ -17,20 +17,10 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import SwiftData
 import Testing
 
 @Suite("GPX multi-track place cap")
 struct GPXMultiTrackPlaceCapTests {
-    private func write(_ xml: String) throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "place-cap-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appending(path: "place-cap.gpx")
-        try Data(xml.utf8).write(to: url)
-        return url
-    }
-
     /// The import, ticking the tracks at `picks`: each saved hike's places,
     /// by name.
     private func imported(_ xml: String, picking picks: [Int]) async throws -> [Set<String>] {
@@ -38,15 +28,10 @@ struct GPXMultiTrackPlaceCapTests {
     }
 
     private func importing(_ xml: String, picking picks: [Int]) async throws -> HikeImport.Imported {
-        let url = try write(xml)
-        let directory = url.deletingLastPathComponent()
-        let context = ModelContext(
-            try ModelContainer.openHikes(
-                url: directory.appending(path: "OpenHikes.store"),
-                localURL: directory.appending(path: "OpenHikesLocal.store")
-            )
-        )
-        return try await HikeImport.hikes(from: url, into: context) { _, _ in picks }
+        let context = try Fixture.modelContext()
+        return try await withGPXFile(xml) { url in
+            try await HikeImport.hikes(from: url, into: context) { _, _ in picks }
+        }
     }
 
     /// About 4.4 m of latitude, so even a few hundred waypoints in a row
@@ -93,7 +78,7 @@ struct GPXMultiTrackPlaceCapTests {
     @Test("waypoints on no track spend nothing, and every track keeps every place it takes")
     func offTrackWaypointsSpendNothing() async throws {
         let xml = Self.file(places: [20, 50], offTrack: 180)
-        let contents = try GPXImport.loadAll(from: try write(xml))
+        let contents = try GPXImport.contents(in: xml)
 
         #expect(contents.tracks.map(\.places.count) == [20, 50])
         #expect(contents.tracks[1].places.first?.name == "1 0")
@@ -107,7 +92,7 @@ struct GPXMultiTrackPlaceCapTests {
     @Test("the split keeps every place past the cap, with where each stands in the file")
     func splitKeepsWhatTheCapWouldCut() throws {
         let limit = GPXImport.maximumPlaces
-        let contents = try GPXImport.loadAll(from: try write(Self.file(places: [limit, 50], offTrack: 3)))
+        let contents = try GPXImport.contents(in: Self.file(places: [limit, 50], offTrack: 3))
 
         #expect(contents.tracks.map(\.places.count) == [limit, 50])
         #expect(contents.tracks[0].placeOffsets == Array(3..<(limit + 3)))

@@ -1,17 +1,10 @@
 //
 //  ElevationDeadbandTests.swift
-//  OpenHikesTests
-//
-//  "Elevation deadband", split out of HikeStatisticsTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
+//  OpenHikesSharedTests
 //
 
-import CoreLocation
 import Foundation
-import OpenHikesData
 import OpenHikesShared
-import SwiftData
 import Testing
 
 /// ``ElevationAccumulator`` is the one place "climbed" is defined, for the

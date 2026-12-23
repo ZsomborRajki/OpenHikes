@@ -22,18 +22,6 @@ import Testing
 
 @Suite("GPX track split across segment gaps")
 struct GPXTrackSplitSegmentGapTests {
-    /// `xml` written to a file of its own, read back as a multi-track
-    /// import, and the file removed again.
-    private func imported(_ xml: String) throws -> GPXImport.Contents {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "track-split-gap-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "segment-gap.gpx")
-        try Data(xml.utf8).write(to: url)
-        return try GPXImport.loadAll(from: url)
-    }
-
     /// Two short walks on one meridian, about eleven kilometres apart and one
     /// `<trk>`: the file's own pause between them.
     private static let pausedTrack = """
@@ -70,7 +58,7 @@ struct GPXTrackSplitSegmentGapTests {
     /// pieces themselves are still measured.
     @Test("a waypoint on the leg between two segments lies on no track")
     func waypointOnTheGapIsUnplaced() throws {
-        let contents = try imported(file(
+        let contents = try GPXImport.contents(in: file(
             waypoints: """
             <wpt lat="47.0500" lon="12.0000"><name>Halfway</name></wpt>
             <wpt lat="47.0500" lon="12.0000"><time>2026-07-01T09:00:00Z</time><sym>Photo</sym></wpt>
@@ -91,7 +79,7 @@ struct GPXTrackSplitSegmentGapTests {
     /// really passes the waypoint is the one it belongs to.
     @Test("a track that really passes a waypoint beats another track's segment gap")
     func realTrackBeatsAGap() throws {
-        let contents = try imported(file(
+        let contents = try GPXImport.contents(in: file(
             waypoints: """
             <wpt lat="47.0500" lon="12.0000"><name>Bridge</name></wpt>
             """,
@@ -116,7 +104,7 @@ struct GPXTrackSplitSegmentGapTests {
     /// and so does one on a track made of nothing but such segments.
     @Test("a waypoint on a one-point segment's fix lies on its track")
     func waypointOnALoneFixIsPlaced() throws {
-        let contents = try imported(file(
+        let contents = try GPXImport.contents(in: file(
             waypoints: """
             <wpt lat="47.0500" lon="12.0000"><name>Hut</name></wpt>
             <wpt lat="47.0500" lon="12.0000"><time>2026-07-01T09:00:00Z</time><sym>Photo</sym></wpt>

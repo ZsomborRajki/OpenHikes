@@ -31,14 +31,6 @@ import Testing
 
 @Suite("GPX metadata bounds")
 struct GPXMetadataBoundTests {
-    private func gpxFile(_ xml: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("metadata-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     private static func track(
         description: String = "",
         author: String = "",
@@ -75,9 +67,7 @@ struct GPXMetadataBoundTests {
     @Test("an unbounded GPX description is bounded before it is stored")
     func descriptionIsBounded() throws {
         let sent = String(repeating: "d", count: TextBound.notes.characters * 20)
-        let url = try gpxFile(Self.track(description: sent))
-
-        let parsed = try GPXImport.load(from: url)
+        let parsed = try GPXImport.track(in: Self.track(description: sent))
 
         #expect(
             parsed.trackDescription?.count == TextBound.notes.characters,
@@ -91,9 +81,7 @@ struct GPXMetadataBoundTests {
     @Test("an unbounded GPX author is bounded before it is stored")
     func authorIsBounded() throws {
         let sent = String(repeating: "a", count: TextBound.credit.characters * 20)
-        let url = try gpxFile(Self.track(author: sent))
-
-        let parsed = try GPXImport.load(from: url)
+        let parsed = try GPXImport.track(in: Self.track(author: sent))
 
         #expect(parsed.author?.count == TextBound.credit.characters)
     }
@@ -102,9 +90,7 @@ struct GPXMetadataBoundTests {
     @Test("unbounded GPX keywords are bounded before they are stored")
     func keywordsAreBounded() throws {
         let sent = String(repeating: "k", count: TextBound.keywords.characters * 20)
-        let url = try gpxFile(Self.track(keywords: sent))
-
-        let parsed = try GPXImport.load(from: url)
+        let parsed = try GPXImport.track(in: Self.track(keywords: sent))
 
         #expect(parsed.keywords?.count == TextBound.keywords.characters)
     }
@@ -113,15 +99,13 @@ struct GPXMetadataBoundTests {
     /// feel is a bug rather than a limit.
     @Test("metadata that fits arrives unchanged")
     func ordinaryMetadataSurvives() throws {
-        let url = try gpxFile(
-            Self.track(
+        let parsed = try GPXImport.track(
+            in: Self.track(
                 description: "Steep after the saddle; the spring is dry in August.",
                 author: "Anna Kovacs",
                 keywords: "ridge, alpine, loop"
             )
         )
-
-        let parsed = try GPXImport.load(from: url)
 
         #expect(parsed.trackDescription == "Steep after the saddle; the spring is dry in August.")
         #expect(parsed.author == "Anna Kovacs")
@@ -133,9 +117,7 @@ struct GPXMetadataBoundTests {
     /// a hike without one has nothing to show, not an empty thing to show.
     @Test("blank metadata is no metadata")
     func blankMetadataIsAbsent() throws {
-        let url = try gpxFile(Self.track(description: "   ", author: "\n", keywords: ""))
-
-        let parsed = try GPXImport.load(from: url)
+        let parsed = try GPXImport.track(in: Self.track(description: "   ", author: "\n", keywords: ""))
 
         #expect(parsed.trackDescription == nil)
         #expect(parsed.author == nil)

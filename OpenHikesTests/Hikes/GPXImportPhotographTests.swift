@@ -33,14 +33,6 @@ struct GPXImportPhotographTests {
     private static let photographLatitude = 47.7100
     private static let photographLongitude = 12.9100
 
-    private func gpxFile(_ xml: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photo-wpt-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     /// A file with a real track and one waypoint, whose `<name>` and `<sym>`
     /// the caller chooses. The track's own points sit nowhere near the
     /// waypoint, so a coordinate appearing in the wrong place is visible.
@@ -73,17 +65,11 @@ struct GPXImportPhotographTests {
         """
     }
 
-    private func imported(_ xml: String) throws -> GPXImport.Track {
-        let url = try gpxFile(xml)
-        defer { try? FileManager.default.removeItem(at: url) }
-        return try GPXImport.load(from: url)
-    }
-
     // MARK: What is read
 
     @Test("a photo waypoint beside a track comes back as a photograph")
     func readsPhotographBesideATrack() throws {
-        let track = try imported(Self.file(waypoint: nil))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil))
 
         #expect(track.photographs.count == 1)
         let photograph = try #require(track.photographs.first)
@@ -100,7 +86,7 @@ struct GPXImportPhotographTests {
     /// is the thing this whole change could break.
     @Test("reading the waypoint leaves the route to the track")
     func leavesTheRouteAlone() throws {
-        let track = try imported(Self.file(waypoint: nil))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil))
 
         #expect(track.route.count == 2)
         #expect(!track.route.contains { $0.latitude == Self.photographLatitude })
@@ -108,7 +94,7 @@ struct GPXImportPhotographTests {
 
     @Test("the photograph's time is the one the file gave it")
     func readsTheCaptureTime() throws {
-        let track = try imported(Self.file(waypoint: nil))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil))
 
         let photograph = try #require(track.photographs.first)
         let expected = try #require(
@@ -141,7 +127,7 @@ struct GPXImportPhotographTests {
         </gpx>
         """
 
-        let track = try imported(onlyWaypoints)
+        let track = try GPXImport.track(in: onlyWaypoints)
 
         #expect(track.route.count == 2)
         #expect(track.photographs.isEmpty)
@@ -149,7 +135,7 @@ struct GPXImportPhotographTests {
 
     @Test("a waypoint that is not marked as a photograph is left alone")
     func ignoresOtherWaypoints() throws {
-        let track = try imported(Self.file(waypoint: nil, name: "Summit", symbol: "Flag"))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil, name: "Summit", symbol: "Flag"))
 
         #expect(track.photographs.isEmpty)
         #expect(track.route.count == 2)
@@ -160,7 +146,7 @@ struct GPXImportPhotographTests {
     /// one thing that is dropped rather than guessed at.
     @Test("a photo waypoint with no time is dropped rather than given one")
     func refusesAPhotographWithNoTime() throws {
-        let track = try imported(Self.file(waypoint: nil, time: nil))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil, time: nil))
 
         #expect(track.photographs.isEmpty)
     }
@@ -177,7 +163,7 @@ struct GPXImportPhotographTests {
             </wpt>
         """
 
-        let track = try imported(Self.file(waypoint: unprojectable))
+        let track = try GPXImport.track(in: Self.file(waypoint: unprojectable))
 
         #expect(track.photographs.isEmpty)
     }
@@ -195,7 +181,7 @@ struct GPXImportPhotographTests {
             </wpt>
         """
 
-        let track = try imported(Self.file(waypoint: noSymbol))
+        let track = try GPXImport.track(in: Self.file(waypoint: noSymbol))
 
         #expect(track.photographs.count == 1)
     }
@@ -209,7 +195,7 @@ struct GPXImportPhotographTests {
             </wpt>
         """
 
-        let track = try imported(Self.file(waypoint: noName))
+        let track = try GPXImport.track(in: Self.file(waypoint: noName))
 
         #expect(track.photographs.count == 1)
     }
@@ -218,7 +204,7 @@ struct GPXImportPhotographTests {
     /// this app wrote, so the comparison does not care about its case.
     @Test("recognition does not depend on the case the writer used")
     func recognizesRegardlessOfCase() throws {
-        let track = try imported(Self.file(waypoint: nil, name: "photo", symbol: "PHOTO"))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil, name: "photo", symbol: "PHOTO"))
 
         #expect(track.photographs.count == 1)
     }
@@ -230,7 +216,7 @@ struct GPXImportPhotographTests {
     /// name, a time or not (#1988).
     @Test("a place's symbol outranks a photograph's name")
     func placeSymbolOutranksThePhotographName() throws {
-        let track = try imported(Self.file(waypoint: nil, symbol: TrailPlaceSymbol.water.rawValue))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil, symbol: TrailPlaceSymbol.water.rawValue))
 
         #expect(track.photographs.isEmpty)
         #expect(track.places.count == 1)
@@ -250,7 +236,7 @@ struct GPXImportPhotographTests {
             </wpt>
         """
 
-        let track = try imported(Self.file(waypoint: untimed))
+        let track = try GPXImport.track(in: Self.file(waypoint: untimed))
 
         #expect(track.photographs.isEmpty)
         #expect(track.places.count == 1)
@@ -262,7 +248,7 @@ struct GPXImportPhotographTests {
     /// claim outranks the name.
     @Test("a symbol this app does not know leaves the name to decide")
     func unknownSymbolLeavesTheNameToDecide() throws {
-        let track = try imported(Self.file(waypoint: nil, symbol: "Flag, Blue"))
+        let track = try GPXImport.track(in: Self.file(waypoint: nil, symbol: "Flag, Blue"))
 
         #expect(track.photographs.count == 1)
         #expect(track.places.isEmpty)

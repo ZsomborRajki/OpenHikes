@@ -24,14 +24,6 @@ struct GPXImportNamespaceTests {
     /// teleport whatever its namespace.
     private static let vendorPoint = #"lat="47.6305" lon="12.8600""#
 
-    private func load(_ xml: String) throws -> GPXImport.Track {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("namespace-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return try GPXImport.load(from: url)
-    }
-
     /// The latitudes of `track`'s points, to the ten-thousandth of a degree.
     private func latitudes(_ track: GPXImport.Track) -> [Double] {
         track.route.map { ($0.latitude * 1e4).rounded() }
@@ -39,7 +31,7 @@ struct GPXImportNamespaceTests {
 
     @Test("a vendor extension's own trkpt is not a point of the track")
     func aVendorTrackPointIsNotAPoint() throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1" \(Self.vendor)>
             <trk><trkseg>
@@ -57,7 +49,7 @@ struct GPXImportNamespaceTests {
     /// whatever namespace they inherit.
     @Test("nothing inside a vendor's element is read, a GPX name included")
     func insideAVendorElement() throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1" \(Self.vendor)>
             <trk><name>Ridge</name><vendor:route><name>Not the name</name></vendor:route><trkseg>
@@ -75,7 +67,7 @@ struct GPXImportNamespaceTests {
 
     @Test("a GPX 1.0 file reads its own elements and not a vendor's")
     func gpx10() throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.0" xmlns="http://www.topografix.com/GPX/1/0" \(Self.vendor)>
             <trk><trkseg>
@@ -104,7 +96,7 @@ struct GPXImportNamespaceTests {
 
     @Test("a GPX 1.0 file's words are read from under its root")
     func gpx10FileWords() throws {
-        let track = try load("\(Self.gpx10Root)>\(Self.rootWords)\(Self.untimedRoute)</gpx>")
+        let track = try GPXImport.track(in: "\(Self.gpx10Root)>\(Self.rootWords)\(Self.untimedRoute)</gpx>")
 
         #expect(track.name == "Lake loop")
         #expect(track.trackDescription == "Around the lake")
@@ -115,7 +107,7 @@ struct GPXImportNamespaceTests {
 
     @Test("a GPX 1.0 track's own words come before the file's")
     func gpx10TrackWordsWin() throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         \(Self.gpx10Root)>\(Self.rootWords)
             <trk><name>Ridge</name><desc>Along the top</desc><trkseg>
             <trkpt lat="47.6300" lon="12.8600"/><trkpt lat="47.6310" lon="12.8600"/>
@@ -137,7 +129,7 @@ struct GPXImportNamespaceTests {
         <metadata><name>Summit</name><desc>To the top</desc><author><name>Ann</name></author></metadata>
         """
         let words = metadataFirst ? metadata + Self.rootWords : Self.rootWords + metadata
-        let track = try load("\(Self.gpx11Root)>\(words)\(Self.untimedRoute)</gpx>")
+        let track = try GPXImport.track(in: "\(Self.gpx11Root)>\(words)\(Self.untimedRoute)</gpx>")
 
         #expect(track.name == "Summit")
         #expect(track.trackDescription == "To the top")
@@ -150,7 +142,7 @@ struct GPXImportNamespaceTests {
         gpx10Root, gpx11Root, #"<gpx version="1.0""#,
     ])
     func vendorElementsUnderTheRoot(root: String) throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         \(root) \(Self.vendor)>
             <vendor:name>Vendor</vendor:name><vendor:desc>Vendor</vendor:desc>
             <vendor:author>Vendor</vendor:author><vendor:keywords>Vendor</vendor:keywords>
@@ -172,7 +164,7 @@ struct GPXImportNamespaceTests {
 
     @Test("a trk that is the document's root keeps its name")
     func trackAsTheRoot() throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         <trk><name>Ridge</name><trkseg>
         <trkpt lat="47.6300" lon="12.8600"/><trkpt lat="47.6310" lon="12.8600"/>
         </trkseg></trk>
@@ -186,7 +178,7 @@ struct GPXImportNamespaceTests {
     /// written with no `<trkseg>` still belong to the track.
     @Test("a file with no namespace, and no trkseg, reads its points and not a vendor's")
     func noNamespaceNoSegment() throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" \(Self.vendor)>
             <trk>
@@ -203,7 +195,7 @@ struct GPXImportNamespaceTests {
     /// A prefix bound to the file's own namespace is the file's own.
     @Test("GPX elements written with a prefix bound to GPX's namespace are read")
     func prefixedGPX() throws {
-        let track = try load("""
+        let track = try GPXImport.track(in: """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx:gpx version="1.1" xmlns:gpx="http://www.topografix.com/GPX/1/1">
             <gpx:trk><gpx:trkseg>

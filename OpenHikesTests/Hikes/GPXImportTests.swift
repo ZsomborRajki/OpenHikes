@@ -21,16 +21,6 @@ import Testing
 struct GPXImportTests {
     // MARK: Fixtures
 
-    /// Writes `xml` to a temp file so it can be handed to the importer the
-    /// same way a picked document is.
-    private func gpxFile(_ xml: String, name: String = "fixture") throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(name)-\(UUID().uuidString)")
-            .appendingPathExtension("gpx")
-        try xml.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     private static let fullTrack = """
     <?xml version="1.0" encoding="UTF-8"?>
     <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
@@ -57,7 +47,7 @@ struct GPXImportTests {
 
     @Test("a track's points, elevations and times all come through")
     func loadsTrackPoints() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.fullTrack))
+        let track = try GPXImport.track(in: Self.fullTrack)
         #expect(track.route.count == 3)
         #expect(track.route[0].latitude.isApproximatelyEqual(to: 47.63, absoluteTolerance: 1e-9))
         #expect(track.route[0].longitude.isApproximatelyEqual(to: 12.86, absoluteTolerance: 1e-9))
@@ -70,7 +60,7 @@ struct GPXImportTests {
     /// meaningful one on the track itself.
     @Test("the track's own name and description are preferred over the file's")
     func prefersTrackMetadata() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.fullTrack))
+        let track = try GPXImport.track(in: Self.fullTrack)
         #expect(track.name == "Thumsee Loop")
         #expect(track.trackDescription == "A lakeside loop.")
         #expect(track.author == "Ada Lovelace")
@@ -92,7 +82,7 @@ struct GPXImportTests {
             </trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.name == "Trail & Ridge")
         #expect(track.trackDescription == "Rock <ridge> route")
     }
@@ -101,7 +91,7 @@ struct GPXImportTests {
     /// when the walk was, and that is the hike's date.
     @Test("the activity date comes from the track's own times ahead of the file's metadata")
     func startTimeFromTrackAheadOfMetadata() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.fullTrack))
+        let track = try GPXImport.track(in: Self.fullTrack)
         let expected = ISO8601DateFormatter().date(from: "2026-06-01T08:05:00Z")
         #expect(track.startTime == expected)
     }
@@ -119,7 +109,7 @@ struct GPXImportTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.startTime == ISO8601DateFormatter().date(from: "2026-06-01T09:30:00Z"))
     }
 
@@ -137,7 +127,7 @@ struct GPXImportTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         // ~111 m out and ~111 m back: an out-and-back is twice the span, not zero.
         #expect(track.distanceMeters.isApproximatelyEqual(to: 222, absoluteTolerance: 5))
     }
@@ -150,7 +140,7 @@ struct GPXImportTests {
             <trk><trkseg><trkpt lat="47.6300" lon="12.8600"/></trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.distanceMeters == 0)
         #expect(track.route.count == 1)
     }
@@ -169,7 +159,7 @@ struct GPXImportTests {
             </rte>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.route.count == 2)
         #expect(track.route[1].elevation == 620)
     }
@@ -184,7 +174,7 @@ struct GPXImportTests {
             <wpt lat="47.6310" lon="12.8600"><ele>620.0</ele></wpt>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.route.count == 2)
     }
 
@@ -204,7 +194,7 @@ struct GPXImportTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.route.count == 2)
         #expect(track.route.allSatisfy { $0.latitude > 47 })
     }
@@ -228,7 +218,7 @@ struct GPXImportTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.route.count == 2)
         for point in track.route {
             #expect(point.latitude.isApproximatelyEqual(to: 0, absoluteTolerance: 85))
@@ -267,7 +257,7 @@ struct GPXImportTests {
     ])
     func refusesEmptyFiles(xml: String) throws {
         #expect(throws: GPXImport.ImportFailure.noUsablePoints) {
-            try GPXImport.load(from: try gpxFile(xml))
+            try GPXImport.track(in: xml)
         }
     }
 
@@ -275,7 +265,7 @@ struct GPXImportTests {
     @Test("a file that isn't even XML is refused as unreadable")
     func refusesNonXMLFiles() throws {
         #expect(throws: GPXImport.ImportFailure.unreadable) {
-            try GPXImport.load(from: try gpxFile("this is not a gpx file"))
+            try GPXImport.track(in: "this is not a gpx file")
         }
     }
 
@@ -330,7 +320,7 @@ struct GPXImportTests {
             </trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.load(from: try gpxFile(xml))
+        let track = try GPXImport.track(in: xml)
         #expect(track.name == nil)
         #expect(track.trackDescription == nil)
         #expect(track.author == nil)
@@ -345,7 +335,7 @@ struct GPXImportTests {
     /// one step rather than assumed.
     @Test("an imported track indexes cleanly into a route profile")
     func importedTrackFeedsTheProfile() throws {
-        let track = try GPXImport.load(from: try gpxFile(Self.fullTrack))
+        let track = try GPXImport.track(in: Self.fullTrack)
         let profile = RouteProfile(route: track.route)
         #expect(profile.samples.count == track.route.count)
         #expect((profile.distances.last ?? 0).isApproximatelyEqual(to: track.distanceMeters, absoluteTolerance: 0.001))
