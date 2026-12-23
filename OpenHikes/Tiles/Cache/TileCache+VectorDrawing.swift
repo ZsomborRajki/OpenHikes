@@ -67,7 +67,8 @@ nonisolated extension TileCache {
 
     /// The tile `key` names, drawn out of a downloaded country and filed in the
     /// tier it was found in, or `nil` where no country holds it. `.failed` only
-    /// when the key was deleted while it was drawn.
+    /// when the key was deleted while it was drawn. One drawn without the extras
+    /// the country should have for it is kept on no disk.
     ///
     /// A map with relief needs the tile's heights too. Where the device lacks
     /// some and `mayFetch`, this is `nil` as well and the load goes on to fetch
