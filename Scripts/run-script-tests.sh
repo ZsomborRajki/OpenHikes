@@ -2167,10 +2167,11 @@ run_release_version() {
     ( cd "$release_repository" && "$release_version" "$@" )
 }
 
-# What a checkout that fetched no tags looks like. Neither of these is of the
-# shape the workflow makes, so neither says the release tags are here.
-git -C "$release_repository" tag v1.4-rc1
-git -C "$release_repository" tag vacation
+# What a checkout that fetched no tags looks like. None of these is of the shape
+# the workflow makes, so none says the release tags are here.
+for fixture_tag in v1.4-rc1 v1.4-20-rc1 vacation; do
+    git -C "$release_repository" tag "$fixture_tag"
+done
 for chosen in "" 3; do
     run_script "release-version refuses a checkout with no release tag${chosen:+, given a build}" \
         run_release_version --version 1.5 ${chosen:+--build "$chosen"}
@@ -2181,9 +2182,9 @@ for chosen in "" 3; do
     fi
 done
 
-# Compared as numbers: as text, 9 sorts above 10. The tags that are not of the
-# shape the workflow makes name no build at all, and 1.4.1's builds are not 1.4's.
-for fixture_tag in v1.4-9 v1.4-10 v1.4-20-rc1 v1.4.1-30; do
+# Compared as numbers: as text, 9 sorts above 10, and 030 is 24 to shell
+# arithmetic. The tags above name no build, and 1.4.1's builds are not 1.4's.
+for fixture_tag in v1.4-9 v1.4-10 v1.4.1-030; do
     git -C "$release_repository" tag "$fixture_tag"
 done
 run_script "release-version counts on from the version's highest tagged build" \
@@ -2203,7 +2204,7 @@ fi
 run_script "release-version refuses a chosen build below one the version has tagged" \
     run_release_version --version 1.4.1 --build 1
 if expect_status 1 \
-    && expect_contains "$output" "1.4.1 already has build 30, tagged v1.4.1-30" "the error" \
+    && expect_contains "$output" "1.4.1 already has build 30, tagged v1.4.1-030" "the error" \
     && expect_contains "$output" "The next free build is 31." "the error" \
     && expect_absent "$output" "tag=" "the output"; then
     pass
