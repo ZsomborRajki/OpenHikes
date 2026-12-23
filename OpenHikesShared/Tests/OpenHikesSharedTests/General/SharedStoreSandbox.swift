@@ -149,11 +149,7 @@ enum SharedStoreSandbox {
     static func basemapSetURL(in root: URL, for hikeID: UUID) throws -> URL {
         let directory = root.appendingPathComponent(basemapSetDirectoryName, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent(basemapSetFileName(for: hikeID))
-    }
-
-    static func basemapSetFileName(for hikeID: UUID) -> String {
-        "\(hikeID.uuidString).json"
+        return directory.appendingPathComponent("\(hikeID.uuidString).json")
     }
 
     static func polyline(_ count: Int) -> [SharedTrailSnapshot.CodableCoordinate] {

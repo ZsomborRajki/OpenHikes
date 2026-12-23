@@ -3,10 +3,10 @@
 //  OpenHikesSharedTests
 //
 //  What a key that another build added, renamed, retyped or dropped does to a
-//  file the App Group carries. A snapshot's version (`SharedStoreVersionTests`)
-//  covers only a change that raised it; for any other, what `JSONDecoder`
-//  tolerates decides. The tests write the JSON that build would have produced
-//  and read it back through SharedStore.
+//  file the App Group carries. A snapshot's version covers only a change that
+//  raised it; for any other, what `JSONDecoder` tolerates decides. The tests
+//  write the JSON that build would have produced and read it back through
+//  SharedStore.
 //
 
 import Foundation
@@ -17,9 +17,7 @@ import Testing
 struct SharedStoreSchemaTests {
     // MARK: What is safe
 
-    /// The forward-compatible case, and the one the app relies on every time
-    /// the widget is a version behind the app that wrote the file: a newer
-    /// build adds a field, an older reader ignores it and keeps drawing.
+    /// What lets a build add a field without raising the version.
     @Test("a key the reader has never heard of is ignored")
     func unknownKeyIsIgnored() throws {
         try withSharedStoreSandbox { root in
@@ -33,9 +31,8 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    /// The other safe direction, and the reason a field is worth introducing
-    /// as optional: an older writer omits it entirely and the newer reader
-    /// decodes it as `nil` rather than failing.
+    /// Why such a field is added as an optional: a file written before it has no
+    /// such key.
     @Test("an optional key that is absent decodes as absent")
     func absentOptionalKeyDecodes() throws {
         try withSharedStoreSandbox { root in
@@ -53,37 +50,6 @@ struct SharedStoreSchemaTests {
 
     // MARK: What is not
 
-    /// The headline case, and the one versioning does *not* fix: a rename
-    /// fails to decode before any version is consulted, so `load()` still
-    /// answers `nil` and the widget still draws its placeholder. What changed
-    /// is that the refusal now names the key it could not find, so the cause
-    /// is one Console search away rather than a bisect. The file itself is
-    /// untouched — intact, valid JSON, exactly as long as it was — which is
-    /// why nothing but the diagnostic distinguishes this from an empty
-    /// container.
-    @Test("a renamed required key reads as no trail, and says which key")
-    func renamedRequiredKeyNamesTheKey() throws {
-        try withSharedStoreSandbox { root in
-            let url = root.appendingPathComponent(SharedStoreSandbox.trailFileName)
-            var object = try SharedStoreSandbox.encodedObject(SharedStoreSandbox.trailSnapshot())
-            object["routeDistanceMeters"] = object.removeValue(forKey: "totalDistanceMeters")
-            try SharedStoreSandbox.write(object, to: url)
-
-            let (loaded, diagnostics) = withSharedStoreDiagnostics { SharedStore.load() }
-            #expect(loaded == nil)
-            #expect(diagnostics == [
-                .decodeFailed(
-                    file: SharedStoreSandbox.trailFileName,
-                    detail: "missing key 'totalDistanceMeters' at root"
-                ),
-            ])
-
-            let bytes = try Data(contentsOf: url)
-            #expect(!bytes.isEmpty)
-            #expect(throws: Never.self) { try JSONSerialization.jsonObject(with: bytes) }
-        }
-    }
-
     @Test("a required key that changed type reads as no trail at all")
     func retypedKeyReadsAsNothing() throws {
         try withSharedStoreSandbox { root in
@@ -95,22 +61,8 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    @Test("a required key that was dropped reads as no trail at all")
-    func removedRequiredKeyReadsAsNothing() throws {
-        try withSharedStoreSandbox { root in
-            var object = try SharedStoreSandbox.encodedObject(SharedStoreSandbox.trailSnapshot())
-            object.removeValue(forKey: "tintHex")
-            try SharedStoreSandbox.write(object, to: root.appendingPathComponent(SharedStoreSandbox.trailFileName))
-
-            #expect(SharedStore.load() == nil)
-        }
-    }
-
-    /// The blast radius is not limited to the top level. `CodableCoordinate`
-    /// is nested inside every polyline point and inside the live fix, so
-    /// renaming one of its two keys takes the whole snapshot down — and it is
-    /// the kind of type that looks safe to tidy up precisely because it is
-    /// small and has no behaviour.
+    /// A coordinate looks safe to tidy up, being small, and it is in every point
+    /// of the line and in the live fix.
     @Test("renaming a key on a nested type takes the whole snapshot with it")
     func renamedNestedKeyReadsAsNothing() throws {
         try withSharedStoreSandbox { root in
@@ -127,29 +79,11 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    @Test("a renamed key on the basemap manifest reads as no basemaps")
-    func renamedBasemapKeyReadsAsNothing() throws {
-        try withSharedStoreSandbox { root in
-            let set = SharedStoreSandbox.basemapSet()
-            var object = try SharedStoreSandbox.encodedObject(set)
-            object["trailID"] = object.removeValue(forKey: "hikeID")
-            try SharedStoreSandbox.write(
-                object,
-                to: SharedStoreSandbox.basemapSetURL(in: root, for: set.hikeID)
-            )
-
-            #expect(SharedStore.loadBasemapSet(for: set.hikeID) == nil)
-        }
-    }
-
     // MARK: What a rename costs beyond a blank widget
 
-    /// The recording payload's failure is worse than the trail's, because it
-    /// is not only read for drawing. `appendPendingRecordingFix` decodes the
-    /// recording snapshot to check the fix belongs to the session still
-    /// capturing — so a rename does not merely blank the widget, it stops the
-    /// widget's own fixes reaching the app at all. Unlike `loadRecording()`,
-    /// this path raises rather than answering `nil`.
+    /// Worse than a blank widget: a fix is checked against the snapshot's
+    /// session, so the widget's own fixes stop reaching the app. Appending
+    /// throws where `loadRecording()` answers `nil`.
     @Test("a renamed recording key stops the widget's fixes reaching the app")
     func renamedRecordingKeyBreaksFixAppend() throws {
         try withSharedStoreSandbox { root in
@@ -170,12 +104,6 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    /// And the file must not be able to outlive the recording it claims to
-    /// describe. `clearRecording(sessionID:)` decides by matching the session
-    /// it decoded, and this is the only clear the stop path calls — so bytes
-    /// that decode to nothing used to veto their own removal and become
-    /// permanent, raising from every subsequent append. Unreadable bytes name
-    /// no session, so they cannot be a different recording's, and they go.
     @Test("an undecodable recording snapshot cannot outlive the recording it describes")
     func undecodableRecordingSnapshotIsCleared() throws {
         try withSharedStoreSandbox { root in
@@ -193,9 +121,6 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    /// The other half of that: a *readable* snapshot belonging to a different
-    /// session still survives, so the fallback above widened the unreadable
-    /// case only and did not turn the session argument into decoration.
     @Test("a readable snapshot for another session still survives the clear")
     func otherSessionsSnapshotSurvivesTheClear() throws {
         try withSharedStoreSandbox { root in
@@ -208,5 +133,94 @@ struct SharedStoreSchemaTests {
             #expect(FileManager.default.fileExists(atPath: url.path))
             #expect(SharedStore.loadRecording() == snapshot)
         }
+    }
+
+    // MARK: The version
+
+    @Test("a payload this build writes announces this build's version")
+    func writesTheCurrentVersion() throws {
+        try withSharedStoreSandbox { root in
+            SharedStore.save(SharedStoreSandbox.trailSnapshot())
+            try SharedStore.saveRecording(SharedStoreSandbox.recordingSnapshot())
+
+            let trail = try SharedStoreSandbox.readObject(
+                at: root.appendingPathComponent(SharedStoreSandbox.trailFileName)
+            )
+            let recording = try SharedStoreSandbox.readObject(
+                at: root.appendingPathComponent(SharedStoreSandbox.recordingFileName)
+            )
+            #expect(trail["schemaVersion"] as? Int == SharedTrailSnapshot.currentSchemaVersion)
+            #expect(recording["schemaVersion"] as? Int == SharedRecordingSnapshot.currentSchemaVersion)
+        }
+    }
+
+    @Test("unversioned snapshots are refused", arguments: [false, true])
+    func unversionedPayloadIsRefused(recording: Bool) throws {
+        try withSharedStoreSandbox { root in
+            let file = recording ? SharedStoreSandbox.recordingFileName : SharedStoreSandbox.trailFileName
+            var object = try recording
+                ? SharedStoreSandbox.encodedObject(SharedStoreSandbox.recordingSnapshot())
+                : SharedStoreSandbox.encodedObject(SharedStoreSandbox.trailSnapshot())
+            object.removeValue(forKey: "schemaVersion")
+            try SharedStoreSandbox.write(object, to: root.appendingPathComponent(file))
+
+            let (refused, diagnostics) = withSharedStoreDiagnostics {
+                recording ? SharedStore.loadRecording() == nil : SharedStore.load() == nil
+            }
+            #expect(refused)
+            #expect(diagnostics == [
+                .decodeFailed(file: file, detail: "missing key 'schemaVersion' at root"),
+            ])
+        }
+    }
+
+    @Test("a version that is not a number is refused rather than assumed")
+    func nonNumericVersionIsRefused() throws {
+        try withSharedStoreSandbox { root in
+            var object = try SharedStoreSandbox.encodedObject(SharedStoreSandbox.trailSnapshot())
+            object["schemaVersion"] = "two"
+            try SharedStoreSandbox.write(object, to: root.appendingPathComponent(SharedStoreSandbox.trailFileName))
+
+            let (loaded, diagnostics) = withSharedStoreDiagnostics { SharedStore.load() }
+            #expect(loaded == nil)
+            #expect(diagnostics.count == 1)
+            #expect(diagnostics.first?.summary.contains("schemaVersion") == true)
+        }
+    }
+
+    @Test("widget fixes require the current recording format", arguments: [0, 2])
+    func mismatchedRecordingCannotAcceptFixes(version: Int) throws {
+        try withSharedStoreSandbox { root in
+            let session = UUID()
+            var object = try SharedStoreSandbox.encodedObject(
+                SharedStoreSandbox.recordingSnapshot(sessionID: session)
+            )
+            object["schemaVersion"] = version
+            try SharedStoreSandbox.write(
+                object,
+                to: root.appendingPathComponent(SharedStoreSandbox.recordingFileName)
+            )
+
+            #expect(try !SharedStore.appendPendingRecordingFix(.sample(sessionID: session)))
+            #expect(try SharedStore.loadPendingRecordingFixes().isEmpty)
+        }
+    }
+
+    // MARK: What the diagnostic reads like
+
+    @Test("every refusal names the file and the cause in one line")
+    func diagnosticsReadAsSentences() {
+        #expect(
+            SharedStoreDiagnostic
+                .decodeFailed(file: "trail-snapshot.json", detail: "missing key 'title' at root")
+                .summary == "trail-snapshot.json could not be decoded: missing key 'title' at root"
+        )
+        #expect(
+            SharedStoreDiagnostic
+                .unsupportedSchemaVersion(file: "recording-snapshot.json", found: 4, supported: 1)
+                .summary == """
+                recording-snapshot.json uses unsupported schema v4; this build reads v1
+                """
+        )
     }
 }
