@@ -17,6 +17,7 @@ import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 /// What the trail graph says is under a spot. *No named way runs here* is
 /// final, and *the graph has not arrived* is worth asking again once a leg has

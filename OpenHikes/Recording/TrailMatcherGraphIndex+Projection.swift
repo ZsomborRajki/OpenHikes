@@ -12,6 +12,7 @@
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 nonisolated extension TrailMatcherGraphIndex {
     /// A coordinate projected onto one edge: the edge, the nearest point on

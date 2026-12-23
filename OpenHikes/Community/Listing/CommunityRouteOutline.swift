@@ -17,6 +17,7 @@
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 /// The compact form of a published route: what the map draws before a hike is
 /// opened, and what the submission carries so that it can.

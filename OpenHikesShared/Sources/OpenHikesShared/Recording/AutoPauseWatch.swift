@@ -362,7 +362,7 @@ public struct AutoPauseWatch: Sendable, Equatable {
     }
 
     private func distance(from start: Fix, to end: Fix) -> Double {
-        WatchGeodesy.distanceMeters(
+        Geodesy.distanceMeters(
             fromLatitude: start.latitude,
             longitude: start.longitude,
             toLatitude: end.latitude,

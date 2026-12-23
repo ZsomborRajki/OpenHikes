@@ -89,7 +89,7 @@ struct TrailGlyphView: View {
             .map { Mercator.longitude(unitX: $0.originX + $0.width / 2) } ?? first.longitude
 
         func flat(_ c: SharedTrailSnapshot.CodableCoordinate) -> CGPoint {
-            let longitude = centerLon + WatchGeodesy.normalizedLongitudeDelta(c.longitude - centerLon)
+            let longitude = centerLon + Geodesy.normalizedLongitudeDelta(c.longitude - centerLon)
             return CGPoint(x: longitude * cosLat, y: -c.latitude)
         }
 

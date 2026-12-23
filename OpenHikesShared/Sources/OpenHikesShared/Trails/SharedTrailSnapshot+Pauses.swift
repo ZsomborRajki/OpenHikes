@@ -81,7 +81,7 @@ public extension SharedTrailSnapshot {
     ) -> [Int] {
         let lengths = legs.map { leg in
             let start = coordinate(route[leg]), end = coordinate(route[leg + 1])
-            let meters = WatchGeodesy.distanceMeters(
+            let meters = Geodesy.distanceMeters(
                 fromLatitude: start.latitude,
                 longitude: start.longitude,
                 toLatitude: end.latitude,
