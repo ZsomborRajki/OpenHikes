@@ -24,55 +24,6 @@ struct LibraryTotalsTests {
         calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? .distantPast
     }
 
-    private static func hike(
-        on date: Date,
-        meters: Double,
-        id: UUID = UUID(),
-        title: String = "Walk",
-        climb: Double? = 100,
-        highest: Double? = 1000,
-        clock: Bool = true,
-        clockLasting: TimeInterval = 3 * 3600,
-        community: Bool = false
-    ) -> LibraryHikeFacts {
-        LibraryHikeFacts(
-            hikeID: id,
-            title: title,
-            distanceMeters: meters,
-            climbMeters: climb,
-            highestMeters: highest,
-            movingSeconds: clock ? 3600 : nil,
-            clock: clock ? DateInterval(start: date, duration: clockLasting) : nil,
-            isFromCommunity: community
-        )
-    }
-
-    /// One walk's facts, which walked what it covered: it never turned back.
-    /// `LibraryTotalsWalkDirectionTests` has the walks that did.
-    private static func walk(
-        of hikeID: UUID,
-        on date: Date,
-        covered: Double,
-        climb: Double = 0,
-        highest: Double? = nil,
-        lasting: TimeInterval = 1800,
-        recordingsOwn: Bool = false,
-        trailChanged: Bool = false
-    ) -> LibraryWalkFacts {
-        LibraryWalkFacts(
-            hikeID: hikeID,
-            startedAt: date,
-            endedAt: date.addingTimeInterval(lasting),
-            coveredMeters: covered,
-            walkedMeters: covered,
-            activeSeconds: lasting,
-            climbMeters: climb,
-            highestMeters: highest,
-            isRecordingsOwn: recordingsOwn,
-            trailHasChanged: trailChanged
-        )
-    }
-
     /// Summed on the last day of 2026, by which every outing here has been
     /// walked: one dated after the moment is in no figure
     /// (`LibraryTotalsAsOfTests`).
@@ -85,8 +36,8 @@ struct LibraryTotalsTests {
     @Test("a hike with a clock is walked, one without is not")
     func onlyClockedHikesCount() {
         let totals = Self.totals([
-            Self.hike(on: Self.date(2026, 5), meters: 10_000),
-            Self.hike(on: Self.date(2026, 6), meters: 25_000, clock: false),
+            .hike(on: Self.date(2026, 5), meters: 10_000),
+            .hike(on: nil, meters: 25_000),
         ])
         #expect(totals.allTime.distanceMeters == 10_000)
         #expect(totals.allTime.outings == 1)
@@ -95,7 +46,7 @@ struct LibraryTotalsTests {
     /// Saved from the community and never walked: in the library, not walked.
     @Test("a hike saved from the community is not walked, even with a clock")
     func communityImportsDoNotCount() {
-        let totals = Self.totals([Self.hike(on: Self.date(2026, 5), meters: 12_000, community: true)])
+        let totals = Self.totals([.hike(on: Self.date(2026, 5), meters: 12_000, community: true)])
         #expect(totals.allTime.outings == 0)
     }
 
@@ -106,9 +57,9 @@ struct LibraryTotalsTests {
     @Test("each walk along a saved trail counts what it covered")
     func walksCountTheirCoverage() {
         let trail = UUID()
-        let hikes = [Self.hike(on: Self.date(2025, 1), meters: 8000, id: trail, climb: 400, clock: false)]
+        let hikes = [LibraryHikeFacts.hike(on: nil, meters: 8000, id: trail, climb: 400)]
         let walks = (1...6).map { month in
-            Self.walk(of: trail, on: Self.date(2026, month), covered: 4000, climb: 200)
+            LibraryWalkFacts.walk(of: trail, on: Self.date(2026, month), covered: 4000, climb: 200)
         }
         let totals = Self.totals(hikes, walks)
 
@@ -124,8 +75,8 @@ struct LibraryTotalsTests {
     func recordingsOwnWalkIsSkipped() {
         let recorded = UUID()
         let totals = Self.totals(
-            [Self.hike(on: Self.date(2026, 3), meters: 9000, id: recorded)],
-            [Self.walk(of: recorded, on: Self.date(2026, 3), covered: 9000, recordingsOwn: true)]
+            [.hike(on: Self.date(2026, 3), meters: 9000, id: recorded)],
+            [.walk(of: recorded, on: Self.date(2026, 3), covered: 9000, recordingsOwn: true)]
         )
         #expect(totals.allTime.distanceMeters == 9000)
         #expect(totals.allTime.outings == 1)
@@ -139,12 +90,12 @@ struct LibraryTotalsTests {
         let afternoon = Self.date(2026, 7).addingTimeInterval(13 * 3600)
         let totals = Self.totals(
             [
-                Self.hike(on: Self.date(2025, 1), meters: 8000, id: trail, clock: false),
-                Self.hike(on: afternoon, meters: 11_000),
+                .hike(on: nil, meters: 8000, id: trail),
+                .hike(on: afternoon, meters: 11_000),
             ],
             [
-                Self.walk(of: trail, on: afternoon.addingTimeInterval(1200), covered: 6000),
-                Self.walk(of: trail, on: afternoon.addingTimeInterval(-86_400), covered: 8000),
+                .walk(of: trail, on: afternoon.addingTimeInterval(1200), covered: 6000),
+                .walk(of: trail, on: afternoon.addingTimeInterval(-86_400), covered: 8000),
             ]
         )
         #expect(totals.allTime.distanceMeters == 19_000, "the recording, and the walk of the day before")
@@ -164,10 +115,10 @@ struct LibraryTotalsTests {
         let start = date(2026, 7).addingTimeInterval(12 * 3600)
         return totals(
             [
-                hike(on: date(2025, 1), meters: 10_000, id: trail, climb: 800, clock: false),
-                hike(on: start.addingTimeInterval(offset), meters: meters, clockLasting: lasting),
+                .hike(on: nil, meters: 10_000, id: trail, climb: 800),
+                .hike(on: start.addingTimeInterval(offset), meters: meters, lasting: lasting),
             ],
-            [walk(of: trail, on: start, covered: 10_000, climb: 800, lasting: 4 * 3600)]
+            [.walk(of: trail, on: start, covered: 10_000, climb: 800, lasting: 4 * 3600)]
         )
     }
 
@@ -215,11 +166,11 @@ struct LibraryTotalsTests {
         let start = Self.date(2026, 7).addingTimeInterval(12 * 3600)
         let totals = Self.totals(
             [
-                Self.hike(on: Self.date(2025, 1), meters: 10_000, id: trail, clock: false),
-                Self.hike(on: start, meters: 0, clockLasting: 3600),
-                Self.hike(on: start.addingTimeInterval(1800), meters: 0, clockLasting: 3600),
+                .hike(on: nil, meters: 10_000, id: trail),
+                .hike(on: start, meters: 0, lasting: 3600),
+                .hike(on: start.addingTimeInterval(1800), meters: 0, lasting: 3600),
             ],
-            [Self.walk(of: trail, on: start, covered: 10_000, lasting: 4 * 3600)]
+            [.walk(of: trail, on: start, covered: 10_000, lasting: 4 * 3600)]
         )
         #expect(totals.allTime.distanceMeters.isApproximatelyEqual(to: 10_000 * 2.5 / 4, absoluteTolerance: 1e-6))
     }
@@ -228,8 +179,8 @@ struct LibraryTotalsTests {
     func walkedCommunityTrailCounts() {
         let saved = UUID()
         let totals = Self.totals(
-            [Self.hike(on: Self.date(2024, 1), meters: 5000, id: saved, community: true)],
-            [Self.walk(of: saved, on: Self.date(2026, 8), covered: 5000)]
+            [.hike(on: Self.date(2024, 1), meters: 5000, id: saved, community: true)],
+            [.walk(of: saved, on: Self.date(2026, 8), covered: 5000)]
         )
         #expect(totals.thisYear.distanceMeters == 5000)
     }
@@ -239,9 +190,9 @@ struct LibraryTotalsTests {
     @Test("this year, last year and all time are separate sums, by the walk's own date")
     func yearsAreTheWalksOwn() {
         let totals = Self.totals([
-            Self.hike(on: Self.date(2026, 2), meters: 1000),
-            Self.hike(on: Self.date(2025, 2), meters: 2000),
-            Self.hike(on: Self.date(2019, 7), meters: 4000),
+            .hike(on: Self.date(2026, 2), meters: 1000),
+            .hike(on: Self.date(2025, 2), meters: 2000),
+            .hike(on: Self.date(2019, 7), meters: 4000),
         ])
         #expect(totals.thisYear.distanceMeters == 1000)
         #expect(totals.lastYear.distanceMeters == 2000)
@@ -251,9 +202,9 @@ struct LibraryTotalsTests {
     @Test("months are summed into their own bar")
     func monthsAreSummed() {
         let totals = Self.totals([
-            Self.hike(on: Self.date(2026, 3, 1), meters: 1000),
-            Self.hike(on: Self.date(2026, 3, 20), meters: 500),
-            Self.hike(on: Self.date(2025, 12), meters: 700),
+            .hike(on: Self.date(2026, 3, 1), meters: 1000),
+            .hike(on: Self.date(2026, 3, 20), meters: 500),
+            .hike(on: Self.date(2025, 12), meters: 700),
         ])
         #expect(totals.monthsThisYear[2].distanceMeters == 1500)
         #expect(totals.monthsThisYear.reduce(0) { $0 + $1.distanceMeters } == 1500)
@@ -265,7 +216,7 @@ struct LibraryTotalsTests {
     /// A drawn trail climbing a thousand metres to 1,600, as *Edit Route*
     /// left it.
     private static func redrawnTrail(_ id: UUID) -> LibraryHikeFacts {
-        hike(on: date(2025, 1), meters: 8000, id: id, title: "Redrawn", climb: 1000, highest: 1600, clock: false)
+        .hike(on: nil, meters: 8000, id: id, title: "Redrawn", climb: 1000, highest: 1600)
     }
 
     /// *Edit Route* keeps a trail's walks and replaces the line they were
@@ -276,7 +227,7 @@ struct LibraryTotalsTests {
         let trail = UUID()
         let totals = Self.totals(
             [Self.redrawnTrail(trail)],
-            [Self.walk(of: trail, on: Self.date(2026, 5), covered: 8000, highest: 1600, trailChanged: true)]
+            [.walk(of: trail, on: Self.date(2026, 5), covered: 8000, highest: 1600, trailChanged: true)]
         )
 
         #expect(totals.allTime.outings == 1)
@@ -297,8 +248,8 @@ struct LibraryTotalsTests {
         let totals = Self.totals(
             [Self.redrawnTrail(trail)],
             [
-                Self.walk(of: trail, on: Self.date(2026, 5), covered: 8000, trailChanged: true),
-                Self.walk(of: trail, on: Self.date(2026, 6), covered: 4000, climb: 500, highest: 1300),
+                .walk(of: trail, on: Self.date(2026, 5), covered: 8000, trailChanged: true),
+                .walk(of: trail, on: Self.date(2026, 6), covered: 4000, climb: 500, highest: 1300),
             ]
         )
 
@@ -317,12 +268,10 @@ struct LibraryTotalsTests {
     @Test("the records are chosen among walked hikes")
     func recordsAreWalkedHikes() {
         let totals = Self.totals([
-            Self.hike(on: Self.date(2026, 1), meters: 30_000, title: "Long", climb: 600, highest: 1500),
-            Self.hike(on: Self.date(2026, 2), meters: 10_000, title: "High", climb: 900, highest: 2900),
-            Self.hike(on: Self.date(2026, 3), meters: 3000, title: "Steep", climb: 1000, highest: 2000),
-            Self.hike(
-                on: Self.date(2026, 4), meters: 90_000, title: "Unwalked", climb: 5000, highest: 4000, clock: false
-            ),
+            .hike(on: Self.date(2026, 1), meters: 30_000, title: "Long", climb: 600, highest: 1500),
+            .hike(on: Self.date(2026, 2), meters: 10_000, title: "High", climb: 900, highest: 2900),
+            .hike(on: Self.date(2026, 3), meters: 3000, title: "Steep", climb: 1000, highest: 2000),
+            .hike(on: nil, meters: 90_000, title: "Unwalked", climb: 5000, highest: 4000),
         ])
         #expect(totals.longest?.title == "Long")
         #expect(totals.highest?.title == "High")
@@ -336,10 +285,10 @@ struct LibraryTotalsTests {
         let trail = UUID()
         let totals = Self.totals(
             [
-                Self.hike(on: Self.date(2025, 1), meters: 30_000, id: trail, title: "Trail", clock: false),
-                Self.hike(on: Self.date(2026, 2), meters: 10_000, title: "Recorded"),
+                .hike(on: nil, meters: 30_000, id: trail, title: "Trail"),
+                .hike(on: Self.date(2026, 2), meters: 10_000, title: "Recorded"),
             ],
-            [Self.walk(of: trail, on: Self.date(2026, 3), covered: 2000)]
+            [.walk(of: trail, on: Self.date(2026, 3), covered: 2000)]
         )
         #expect(totals.longest?.title == "Recorded")
         #expect(totals.longest?.distanceMeters == 10_000)
@@ -349,8 +298,8 @@ struct LibraryTotalsTests {
     @Test("a very short hike is never the steepest")
     func steepestNeedsLength() {
         let totals = Self.totals([
-            Self.hike(on: Self.date(2026, 1), meters: 300, title: "Ramp", climb: 150),
-            Self.hike(on: Self.date(2026, 2), meters: 5000, title: "Climb", climb: 800),
+            .hike(on: Self.date(2026, 1), meters: 300, title: "Ramp", climb: 150),
+            .hike(on: Self.date(2026, 2), meters: 5000, title: "Climb", climb: 800),
         ])
         #expect(totals.steepest?.title == "Climb")
     }

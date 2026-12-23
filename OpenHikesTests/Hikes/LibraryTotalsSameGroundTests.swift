@@ -36,44 +36,22 @@ struct LibraryTotalsSameGroundTests {
     private static let alps = LibraryFootprint(southLat: 47.55, northLat: 47.60, westLon: 12.95, lonSpan: 0.05)
     private static let zurich = LibraryFootprint(southLat: 47.36, northLat: 47.40, westLon: 8.50, lonSpan: 0.05)
 
-    private static let trail = LibraryHikeFacts(
-        hikeID: trailID,
-        title: "Trail",
-        distanceMeters: 6000,
-        climbMeters: 400,
-        highestMeters: 1200,
-        movingSeconds: nil,
-        clock: nil,
-        isFromCommunity: false
-    )
+    private static let trail = LibraryHikeFacts.hike(on: nil, id: trailID)
 
     private static func clocked(_ start: Int, _ end: Int, lying footprint: LibraryFootprint?) -> LibraryHikeFacts {
-        LibraryHikeFacts(
-            hikeID: UUID(),
-            title: "Clocked",
-            distanceMeters: 1000,
-            climbMeters: 50,
-            highestMeters: 900,
-            movingSeconds: TimeInterval((end - start) * 60),
-            clock: DateInterval(start: at(start), end: at(end)),
-            isFromCommunity: false,
-            footprint: footprint
-        )
+        .hike(on: at(start), lasting: TimeInterval((end - start) * 60), lying: footprint)
     }
 
     private static func followed(_ start: Int, _ end: Int, lying footprint: LibraryFootprint?) -> LibraryWalkFacts {
-        LibraryWalkFacts(
-            hikeID: trailID,
-            startedAt: at(start),
-            endedAt: at(end),
-            coveredMeters: 6000,
-            walkedMeters: 7000,
-            activeSeconds: TimeInterval((end - start) * 60),
-            climbMeters: 400,
-            highestMeters: 1200,
-            isRecordingsOwn: false,
-            trailHasChanged: false,
-            footprint: footprint
+        .walk(
+            of: trailID,
+            on: at(start),
+            covered: 6000,
+            walked: 7000,
+            climb: 400,
+            highest: 1200,
+            lasting: TimeInterval((end - start) * 60),
+            lying: footprint
         )
     }
 

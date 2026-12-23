@@ -29,44 +29,16 @@ struct LibraryTotalsOverlapTests {
     }
 
     private static func recording(_ start: Int, _ end: Int) -> LibraryHikeFacts {
-        LibraryHikeFacts(
-            hikeID: UUID(),
-            title: "Recording",
-            distanceMeters: 1000,
-            climbMeters: 50,
-            highestMeters: 900,
-            movingSeconds: TimeInterval((end - start) * 60),
-            clock: DateInterval(start: at(start), end: at(end)),
-            isFromCommunity: false
-        )
+        .hike(on: at(start), lasting: TimeInterval((end - start) * 60))
     }
 
     private static func walk(_ start: Int, _ end: Int) -> LibraryWalkFacts {
-        LibraryWalkFacts(
-            hikeID: trail,
-            startedAt: at(start),
-            endedAt: at(end),
-            coveredMeters: 6000,
-            walkedMeters: 7000,
-            activeSeconds: TimeInterval(max(0, end - start) * 60),
-            climbMeters: 400,
-            highestMeters: 1200,
-            isRecordingsOwn: false,
-            trailHasChanged: false
-        )
+        let seconds = TimeInterval((end - start) * 60)
+        return .walk(of: trail, on: at(start), covered: 6000, walked: 7000, climb: 400, highest: 1200, lasting: seconds)
     }
 
     /// The trail the walks follow: in the library, and never walked itself.
-    private static let savedTrail = LibraryHikeFacts(
-        hikeID: trail,
-        title: "Trail",
-        distanceMeters: 6000,
-        climbMeters: 400,
-        highestMeters: 1200,
-        movingSeconds: nil,
-        clock: nil,
-        isFromCommunity: false
-    )
+    private static let savedTrail = LibraryHikeFacts.hike(on: nil, id: trail)
 
     // MARK: Named shapes
 
@@ -216,7 +188,8 @@ struct LibraryTotalsOverlapTests {
                 climbMeters: walk.trailHasChanged ? nil : walk.climbMeters * share,
                 highestMeters: walk.trailHasChanged ? nil : walk.highestMeters,
                 movingSeconds: walk.activeSeconds * share,
-                isWalk: true
+                isWalk: true,
+                walkID: walk.walkID
             )
         }
         return clocked + followed

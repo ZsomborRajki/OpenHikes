@@ -26,18 +26,64 @@ extension Calendar {
 }
 
 extension LibraryHikeFacts {
-    /// An hour's hike of the hiker's own, with no climb and no heights.
-    static func hike(on date: Date, meters: Double) -> LibraryHikeFacts {
-        let hour: TimeInterval = 3600
-        return LibraryHikeFacts(
-            hikeID: UUID(),
-            title: "Walk",
+    /// A hike whose clock began at `start`, or one with no clock when that is
+    /// `nil`. Its moving time is an hour whatever its clock says.
+    static func hike(
+        on start: Date?,
+        meters: Double = 8000,
+        id: UUID = UUID(),
+        title: String = "Walk",
+        climb: Double? = 100,
+        highest: Double? = 1000,
+        lasting seconds: TimeInterval = 3600,
+        community: Bool = false,
+        lying footprint: LibraryFootprint? = nil
+    ) -> LibraryHikeFacts {
+        LibraryHikeFacts(
+            hikeID: id,
+            title: title,
             distanceMeters: meters,
-            climbMeters: 0,
-            highestMeters: nil,
-            movingSeconds: hour,
-            clock: DateInterval(start: date, duration: hour),
-            isFromCommunity: false
+            climbMeters: climb,
+            highestMeters: highest,
+            movingSeconds: start.map { _ in 3600 },
+            clock: start.map { DateInterval(start: $0, duration: seconds) },
+            isFromCommunity: community,
+            footprint: footprint
+        )
+    }
+}
+
+extension LibraryWalkFacts {
+    /// A walk along the trail `hikeID`. Without `walked` it never turned back,
+    /// and walked what it covered.
+    static func walk(
+        of hikeID: UUID,
+        on start: Date,
+        covered: Double = 2000,
+        walked: Double? = nil,
+        climb: Double = 0,
+        highest: Double? = nil,
+        lasting seconds: TimeInterval = 1800,
+        recordingsOwn: Bool = false,
+        trailChanged: Bool = false,
+        lying footprint: LibraryFootprint? = nil,
+        id: UUID? = UUID(),
+        fraction: Double = 0.5
+    ) -> LibraryWalkFacts {
+        LibraryWalkFacts(
+            hikeID: hikeID,
+            startedAt: start,
+            endedAt: start.addingTimeInterval(seconds),
+            coveredMeters: covered,
+            walkedMeters: walked ?? covered,
+            activeSeconds: max(0, seconds),
+            climbMeters: climb,
+            highestMeters: highest,
+            isRecordingsOwn: recordingsOwn,
+            trailHasChanged: trailChanged,
+            footprint: footprint,
+            walkID: id,
+            coveredFraction: fraction
         )
     }
 }
