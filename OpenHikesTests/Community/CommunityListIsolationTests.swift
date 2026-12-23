@@ -15,6 +15,7 @@ import CoreLocation
 import Foundation
 import MapKit
 @testable import OpenHikes
+import OpenHikesData
 import SwiftData
 import SwiftUI
 import Testing
@@ -22,18 +23,6 @@ import Testing
 @MainActor
 @Suite("Community list isolation", .timeLimit(.minutes(1)))
 struct CommunityListIsolationTests {
-    /// A place's name that arrives when the gate opens.
-    private final class HeldAreaName: CommunityAreaNaming {
-        private let gate: AsyncGate
-
-        init(gate: AsyncGate) { self.gate = gate }
-
-        func name(for _: CommunitySearchArea) async -> String? {
-            await gate.wait()
-            return "Esztergom"
-        }
-    }
-
     private static func region(latitude: Double = 47.63, kilometers: Double = 20) -> MKCoordinateRegion {
         let degrees = kilometers / 111.32
         return MKCoordinateRegion(
@@ -137,7 +126,8 @@ struct CommunityListIsolationTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success(Self.rows)
         let gate = AsyncGate()
-        let names = HeldAreaName(gate: gate)
+        let names = StubAreaNames(answer: "Esztergom")
+        names.beforeNameReturns = { await gate.wait() }
         let browser = CommunityBrowser(transport: transport, blockList: .scratch(), areaNames: names)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
@@ -154,6 +144,59 @@ struct CommunityListIsolationTests {
 
         await list.settle()
         #expect(list.count == 0, "a name is the heading's business")
+    }
+
+    /// The search results are the only rows on screen that can be a nearby
+    /// hike's while the tab is away.
+    @Test("a line and a name that land while the tab is away draw nothing until the return")
+    func lateLinesWakeNothing() async throws {
+        let ridge = CommunityListing.stub(id: "ridge")
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([ridge])
+        transport.outlinesResult = .success([
+            "ridge": [
+                RouteCoordinate(latitude: 47.63, longitude: 12.86),
+                RouteCoordinate(latitude: 47.64, longitude: 12.88),
+            ],
+        ])
+        let gate = AsyncGate()
+        transport.beforeOutlinesReturn = { await gate.wait() }
+        let names = StubAreaNames(answer: "Esztergom")
+        names.beforeNameReturns = { await gate.wait() }
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch(), areaNames: names)
+        browser.regionDidSettle(Self.region())
+        browser.startBrowsing()
+        await settleDelegateHop(until: "the line and the name to be asked for") {
+            !transport.recording.outlineRequests.isEmpty && !names.asked.isEmpty
+        }
+        browser.stopBrowsing()
+        browser.search(matching: "ridge")
+        await settleDelegateHop(until: "the search result") { !browser.matchingListings.isEmpty }
+
+        let sheet = try hikes(over: browser)
+        let map = ObservationCounter {
+            _ = browser.routeLines
+            _ = browser.commonsPins
+        }
+        let list = ObservationCounter {
+            _ = sheet.selectedListBinding.wrappedValue
+            _ = sheet.communitySuggestionsSection(imported: [:])
+            _ = sheet.nearbySuggestionsSection(imported: [:])
+        }
+        let result = ObservationCounter { _ = CommunityRowMark(listing: ridge, browser: browser).body }
+        await gate.open()
+        await settleRequests(of: browser)
+        await settleDelegateHop(until: "the name to land") { browser.areaName == "Esztergom" }
+        await map.settle()
+        #expect(map.count == 0)
+        #expect(list.count == 0)
+        #expect(result.count == 0)
+
+        browser.startBrowsing()
+        await settleDelegateHop(until: "the return to draw the line") {
+            map.count > 0 && list.count > 0 && result.count > 0
+        }
+        #expect(browser.routeLines.map(\.id) == ["ridge"])
     }
 
     @Test("rows that land do build the list again")

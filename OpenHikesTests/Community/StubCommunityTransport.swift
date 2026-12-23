@@ -538,6 +538,8 @@ final class StubAreaNames: CommunityAreaNaming {
     /// `nil`, as with no network or no result, is an area with no name and not
     /// an error.
     var answer: String?
+    /// Holds the name, which lands after the rows it heads.
+    var beforeNameReturns: (@Sendable () async -> Void)?
     /// The areas asked about, in order.
     private(set) var asked: [CommunitySearchArea] = []
 
@@ -545,10 +547,10 @@ final class StubAreaNames: CommunityAreaNaming {
         self.answer = answer
     }
 
-    // `async` because the protocol is; no suite needs the suspension.
     func name(for area: CommunitySearchArea) async -> String? {
         await Task.yield()
         asked.append(area)
+        await beforeNameReturns?()
         return answer
     }
 }
