@@ -2,9 +2,9 @@
 //  PlaceUITests+Recording.swift
 //  OpenHikesUITests
 //
-//  *Add Place* while recording, for a place of the hiker's own: the sheet
-//  hands the spot to the form a hike's screen adds places with, so the map
-//  can put the place where it is — see ``RecordingPlaceSheet``.
+//  *Add Place* while recording, for a place of the hiker's own: the sheet hands
+//  the spot to the form a hike's screen adds places with. See
+//  ``RecordingPlaceSheet``.
 //
 
 import XCTest
@@ -15,7 +15,7 @@ extension PlaceUITests {
         let app = launchWithLocation()
         startRecording(in: app)
         // Handed over again until it is taken: the location set before launch
-        // is older than the recording, and is refused as such.
+        // is refused as older than the recording.
         walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         openRecordingPlaces(in: app)

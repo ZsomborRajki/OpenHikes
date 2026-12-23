@@ -2,9 +2,8 @@
 //  PhotoUITests+DetailReturn.swift
 //  OpenHikesUITests
 //
-//  A photograph is opened over the hike's screen and closed back onto it, and
-//  nothing underneath has moved: the sheet is at the height the hiker had it,
-//  with the strip where they left it.
+//  A photograph closes back onto the hike's screen, with the sheet at the
+//  height the hiker had it and the strip where they left it.
 //
 
 import XCTest

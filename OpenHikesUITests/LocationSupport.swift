@@ -2,16 +2,15 @@
 //  LocationSupport.swift
 //  OpenHikesUITests
 //
-//  A launch at a simulated place, and the walk that starts from it. Out of
-//  `UITestSupport.swift` for length.
+//  A launch at a simulated place, and the walk that starts from it.
 //
 
 import CoreLocation
 import XCTest
 
 extension XCTestCase {
-    /// Accepts whichever "allow" the location prompt offers. Location prompts
-    /// put affirmative choices before the final localized denial action.
+    /// Accepts whichever "allow" the location prompt offers. The affirmative
+    /// choices come before the denial.
     @MainActor
     func addLocationPermissionMonitor() {
         addUIInterruptionMonitor(
@@ -55,10 +54,9 @@ extension XCTestCase {
     }
 
     /// Steps the simulator through a trace, waiting for the recorder to accept
-    /// each coordinate rather than guessing at a fix interval. A static
-    /// simulated location is delivered once, so a fix the recorder turns down
-    /// — for implied speed or displacement, see `RecordingFixPolicy` — has to
-    /// be handed to it again.
+    /// each coordinate. A static simulated location is delivered once, so a fix
+    /// the recorder turns down (`RecordingFixPolicy`) has to be handed to it
+    /// again.
     @MainActor
     func walkRecordedTrace(
         _ trace: [CLLocationCoordinate2D],
@@ -109,11 +107,9 @@ extension XCTestCase {
                let recorded = Int(value), recorded >= count {
                 return true
             }
-            // How often the count is re-read is not how often a fix is
-            // re-delivered. Reading at the pace meant a fix accepted a
-            // fraction of a second after it was handed over went unnoticed
-            // for a whole pace, and a seventeen-fix walk paid that on every
-            // one of them — sixty seconds of a hundred-and-fifty-second test.
+            // The count is read more often than a fix is delivered again: read
+            // only at the pace, a fix accepted a fraction of a second after it
+            // was handed over would cost a whole one.
             if Date() >= nextDelivery {
                 redeliver()
                 nextDelivery = Date().addingTimeInterval(pace)

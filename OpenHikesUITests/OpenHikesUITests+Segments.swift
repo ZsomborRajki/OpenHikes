@@ -2,10 +2,8 @@
 //  OpenHikesUITests+Segments.swift
 //  OpenHikesUITests
 //
-//  The segments a hike's pauses cut it into, on the saved hike (#1470).
-//
-//  A segment needs no recording of this app's to exist: a GPX file with two
-//  `<trkseg>` is a walk with a break in it, and its hike shows the two.
+//  The segments a hike's pauses cut it into. A GPX file with two `<trkseg>` is
+//  a walk with a break in it, so none of this needs a recording.
 //
 
 import XCTest
@@ -36,16 +34,14 @@ extension OpenHikesUITests {
             "a segment is spoken with its own time; it said \"\(spoken)\""
         )
         XCTAssertEqual(segments.element(boundBy: 1).label, "Segment 2")
-        // Read by its spoken value, as the segment above is: the drawn "20m"
-        // is shorthand the row hands VoiceOver in words.
+        // By its spoken value: the drawn "20m" is shorthand.
         let stop = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@ AND value BEGINSWITH %@", "Paused", "20 minutes"))
             .firstMatch
         XCTAssertTrue(stop.exists, "the stop between the two is spoken by its length")
     }
 
-    /// A hike in one piece has no card at all: one segment is the hike, which
-    /// the figures above already are.
+    /// A hike in one piece has no such card: its one segment is the hike.
     @MainActor
     func testAHikeInOnePieceShowsNoSegments() {
         let app = launchApp(
@@ -53,11 +49,11 @@ extension OpenHikesUITests {
         )
         openHikeDetail(in: app)
 
-        // Waited for by something the same pass draws, so that "no segments"
-        // is read off a card that has its figures.
+        // Waited for by something the same pass draws, so that "no segments" is
+        // read off a card that has its figures.
         XCTAssertTrue(app.staticTexts["Statistics"].waitForExistence(timeout: UITestTimeout.existence))
-        // By the rows' own identifier, never by the absence of a caption:
-        // XCUI lists drawn text that VoiceOver never stops on.
+        // By the rows' identifier and not by a caption's absence: XCUITest
+        // lists drawn text that VoiceOver never stops on.
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "hike-segment").count, 0)
     }
 }

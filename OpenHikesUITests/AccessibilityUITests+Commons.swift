@@ -2,27 +2,15 @@
 //  AccessibilityUITests+Commons.swift
 //  OpenHikesUITests
 //
-//  The two places a Wikimedia Commons photograph is drawn on a route from
-//  OpenStreetMap: the preview's strip with the sentence under it, and the
-//  gallery page with its credit over the picture. And the screen a photograph
-//  the *Community* tab's search found opens: the picture, its credit, the
-//  place and *Plan a Trail Here* — and the grid a group of them opens.
-//
-//  An extension of `AccessibilityUITests` rather than a class of its own, for
-//  the reason `AccessibilityUITests+Community.swift` gives: `single_test_class`
-//  forbids a second, and these are that class's methods, run in the
-//  `accessibility-ui-tests` job with the rest.
-//
+//  Wikimedia Commons photographs: in the strip and the gallery of a route from
+//  OpenStreetMap, and on the screens a pin on the *Community* map opens.
 
 import XCTest
 
 extension AccessibilityUITests {
-    /// Both screens in one scenario, because both need the same setup: the
-    /// `commons` scenario, a curated route opened, and its photographs landed.
-    ///
-    /// The credit is the one new *control* here — two links, to the
-    /// photograph's page and to its licence — so it is what the hit-region
-    /// and description checks have something to say about.
+    /// The preview's strip with the sentence under it, and the gallery page
+    /// with its credit, whose two links go to the photograph's page and to its
+    /// licence.
     @MainActor
     func testCommonsPhotosPassAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .commons)
@@ -36,7 +24,7 @@ extension AccessibilityUITests {
         )
         try audit(app)
 
-        // The fourth page is the first from Commons — the curated loop's three
+        // The fourth page is the first from Commons: the loop's three
         // contributed photographs come before it.
         tapWhenReady(communityPhotoTile(at: 0, in: app), timeout: UITestTimeout.trace)
         XCTAssertTrue(photoGallery(in: app).waitForExistence(timeout: UITestTimeout.navigation))
@@ -50,9 +38,8 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// The photograph screen a *Community* pin opens: the picture with
-    /// its credit, and a row of three buttons. Whether *Plan a Trail Here*
-    /// fits its button is not checked: the audit leaves clipped text out.
+    /// The screen a photograph's pin opens. Whether *Plan a Trail Here* fits
+    /// its button is not checked: the audit leaves clipped text out.
     @MainActor
     func testCommonsPhotoScreenPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .commons)
@@ -65,9 +52,8 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// The grid a group of those pins opens. Its tiles are pictures and
-    /// nothing else, so each has to carry its own name — the credit and the
-    /// date — which is what the description check has something to say about.
+    /// The grid a group of pins opens. Its tiles are pictures and nothing else,
+    /// so each has to carry its own name: the credit and the date.
     @MainActor
     func testCommonsPhotoGroupPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .commons)

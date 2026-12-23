@@ -3,18 +3,18 @@
 //  OpenHikesUITests
 //
 //  Where *Add Stop* says a stop will go, and the route that goes back to its
-//  start: the two things a loop could not be drawn without.
+//  start.
 //
-//  Under automation nothing routes and nothing names, so every leg is the
-//  straight line between its ends and every row reads its role — which is
-//  what makes the lengths and the labels here assertable.
+//  Under automation nothing routes and nothing names, so every leg is a
+//  straight line and every row reads its role, which makes the lengths and the
+//  labels assertable.
 //
 
 import XCTest
 
 extension TrailMakerUITests {
-    /// The card says where the stop will go before its button is pressed, and
-    /// the button then does that: a press off the drawn line is the new end.
+    /// The card says where the stop will go before its button is pressed: off
+    /// the drawn line, it is the new end.
     @MainActor
     func testACardSaysWhereItsStopWillGoAndPutsItThere() {
         let (app, map) = launchTrailMaker()
@@ -29,8 +29,8 @@ extension TrailMakerUITests {
             "a dropped pin's card should say where its stop will go"
         )
         XCTAssertTrue(hint.label.contains("New end of the route"), "off the line is onto the end, said first")
-        // The dashed leg is the map's to draw and nothing a query can find, so
-        // it is kept as evidence instead.
+        // No query can find the dashed leg the map draws, so it is kept as a
+        // picture.
         keepScreenshot("Where a stop will go", of: app)
 
         tapInPlaceSheet("trail-place-add-stop", in: app)
@@ -38,8 +38,8 @@ extension TrailMakerUITests {
         let third = element("trail-draft-point-3", in: app)
         XCTAssertTrue(third.waitForExistence(timeout: UITestTimeout.navigation))
         XCTAssertTrue(third.label.contains("Destination"), "the new stop is where the route ends now")
-        // The old destination is a stop on the way, called by its pin's
-        // number, and still sits at the length the route had.
+        // The old destination is a stop on the way, called by its pin's number,
+        // and still sits at the length the route had.
         let second = element("trail-draft-point-2", in: app)
         XCTAssertTrue(second.label.contains("Stop 2"))
         XCTAssertTrue(

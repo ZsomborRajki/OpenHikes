@@ -2,14 +2,10 @@
 //  HikeLinkUITests.swift
 //  OpenHikesUITests
 //
-//  *Share Link* and *Stop Sharing Link*, end to end, against the stand-in
-//  for the links' records (`--ui-test-hike-link=<scenario>`): the share
-//  sheet comes up holding the link once it is made, a failure says why, and
-//  a hike with a link offers to stop it.
-//
-//  What goes in the document, and what the hike is left naming, are
-//  `HikeLinkDocumentTests` and `HikeLinkRequestTests`.
-//
+//  *Share Link* and *Stop Sharing Link*, against the stand-in for the links'
+//  records (`--ui-test-hike-link=<scenario>`). What goes in the document, and
+//  what the hike is left naming, are `HikeLinkDocumentTests` and
+//  `HikeLinkRequestTests`.
 
 import XCTest
 
@@ -37,8 +33,7 @@ nonisolated final class HikeLinkUITests: XCTestCase {
         button.tap()
     }
 
-    /// The system share sheet's *Copy*, which it always offers, as a cell
-    /// of the sheet iOS draws for the app.
+    /// The system share sheet's *Copy*, which it always offers.
     @MainActor
     private func shareSheetCopy(in app: XCUIApplication) -> XCUIElement {
         app.otherElements["ActivityListView"].cells["Copy"]

@@ -2,17 +2,12 @@
 //  RecordingUITests+Capsule.swift
 //  OpenHikesUITests
 //
-//  The map's activity capsule while a recording is under way away from its
-//  own screen: absent on that screen, there on the map once it is left, and
-//  doing what the recording screen's bar does — Pause turns into Resume, Stop
-//  asks the bar's question, and the status goes back to the recording. See
-//  ``MapActivityCapsule``.
+//  The map's activity capsule while a recording is under way away from its own
+//  screen. See ``MapActivityCapsule``.
 //
-//  Worth a test of its own because the capsule can be on screen and still
-//  missing here: MapKit leaves SwiftUI hosted on the map out of the
-//  accessibility tree, which is why its buttons are UIKit — see
-//  ``MapActivityCapsuleControlsView``.
-//
+//  It can be on screen and still missing here: MapKit leaves SwiftUI hosted on
+//  the map out of the accessibility tree, which is why its buttons are UIKit
+//  (``MapActivityCapsuleControlsView``).
 
 import XCTest
 
@@ -21,8 +16,7 @@ extension RecordingUITests {
     func testTheMapCapsuleControlsARecordingAwayFromItsScreen() {
         let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
         startRecording(in: app)
-        // A line, so that Stop asks for its name rather than ending a walk
-        // with nothing in it.
+        // A line, so that Stop asks for its name.
         walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(2)), in: app)
 
         let status = element("activity-capsule-status", in: app)
@@ -58,10 +52,9 @@ extension RecordingUITests {
         )
     }
 
-    /// The capsule's Stop can be tapped with one of the walk's own screens
-    /// over the recording's, and throwing the walk away takes that screen
-    /// with the draft it was about, rather than leaving it showing a deleted
-    /// hike. One fix and one place: Stop asks before the place goes.
+    /// The capsule's Stop can be tapped with one of the walk's own screens over
+    /// the recording's, and throwing the walk away takes that screen with it.
+    /// One fix and one place, because Stop asks before a place goes.
     @MainActor
     func testDiscardingFromTheCapsuleClosesTheWalksOwnScreens() {
         let app = launchWithLocation()

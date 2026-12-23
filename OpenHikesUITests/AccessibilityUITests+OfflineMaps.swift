@@ -3,23 +3,19 @@
 //  OpenHikesUITests
 //
 //  *Offline Maps*: a search field, an order capsule, two switches and a list
-//  whose every row carries its own download button, and a downloaded row
-//  what the switches offer to add to it or delete. With no server a launch
-//  running tests has nothing in it, so this sweeps the stand-in lists
-//  ``SeededOfflineCountryServer`` serves; nothing downloads.
+//  whose rows carry their own download buttons. The lists are the ones
+//  ``SeededOfflineCountryServer`` stands in with: without them this launch has
+//  nothing in it.
 //
 
 import XCTest
 
 extension AccessibilityUITests {
-    /// Swept as it opens, at the sheet's middle, over the map.
-    ///
-    /// Not at the sheet's full height, where the list by name draws its
-    /// letters down the trailing edge: that index is UIKit's
-    /// `UIIndexBarAccessoryView`, which SwiftUI draws 15 points wide and the
-    /// audit calls too small to hit. Nothing the app sets sizes it, and
-    /// filtering it would widen what the sweep ignores, so the sweep stays at
-    /// the height the index is put away at (`sectionIndexLetter`).
+    /// Swept at the sheet's middle and not at its full height, where the list
+    /// by name draws its letters down the trailing edge: that index is UIKit's
+    /// `UIIndexBarAccessoryView`, 15 points wide, which the audit calls too
+    /// small to hit and nothing the app sets can size. See
+    /// `sectionIndexLetter`.
     @MainActor
     func testOfflineMapsPassesAccessibilityAudit() throws {
         let app = launchApp(arguments: OfflineMapsFixture.seededArguments)
@@ -31,21 +27,18 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// A downloaded country's row with an offer under its name, which no
-    /// launch that holds nothing draws: with *Extra Detail* off, Slovenia
-    /// offers to delete its zoom 15.
+    /// A downloaded country's row with an offer under its name: with *Extra
+    /// Detail* off, Slovenia offers to delete its zoom 15.
     ///
-    /// Largest first, because the row is under the fold at the sheet's
-    /// middle, and scrolling to it raises the sheet to the height the list
-    /// by name draws its letters at, which the sweep above stays clear of.
-    /// Largest first has no letters at any height.
+    /// Largest first, because scrolling to the row raises the sheet to the
+    /// height the list by name draws its letters at, and that order has none.
     @MainActor
     func testOfflineMapsDownloadedRowPassesAccessibilityAudit() throws {
         let app = launchApp(arguments: OfflineMapsFixture.downloadedArguments)
         openOfflineMaps(in: app)
         XCTAssertTrue(element("offline-country-SI", in: app).waitForExistence(timeout: UITestTimeout.navigation))
-        // Flipped while the list is at its head: scrolled, the switch
-        // slides under the search field.
+        // Flipped while the list is at its head: scrolled, the switch slides
+        // under the search field.
         let extraDetail = app.switches.matching(identifier: "offline-maps-extra-detail").firstMatch
         flip(extraDetail)
         let order = element("offline-maps-order-button", in: app)

@@ -2,9 +2,9 @@
 //  PlaceUITests+Photos.swift
 //  OpenHikesUITests
 //
-//  A place's photographs. The gallery they open in pages through the whole
-//  hike's, so a hiker can be sent to the map from a photograph taken
-//  somewhere else, over a place whose screen pins only its own.
+//  A place's photographs. Their gallery pages through the whole hike's, so a
+//  hiker can be sent to the map from a photograph taken somewhere else, over a
+//  place whose screen pins only its own.
 //
 
 import XCTest

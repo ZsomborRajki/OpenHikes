@@ -2,32 +2,20 @@
 //  AccessibilityUITests.swift
 //  OpenHikesUITests
 //
-//  The sweep, run once per screen.
+//  The accessibility audit, run once per screen: it sees only what is on screen
+//  at the time, so a screen with no test here has no coverage at all.
 //
-//  `performAccessibilityAudit` walks the live element tree and reports
-//  unlabelled controls, conflicting traits, text no element stands for and hit
-//  regions too small to reach — the class of regression that arrives quietly,
-//  in a view nobody thought to re-check. Clipped text, contrast and Dynamic
-//  Type are left out, so nothing here covers them. It is per screen rather than
-//  once because it only ever sees what is on screen at the time, which is why
-//  a screen with no test here has no coverage at all.
-//
-//  What the audit cannot know — that a tile-provider row is *the selected*
-//  one, that the elevation graph reads out the point under the tracker — is
-//  asserted in ``AccessibilityLabelUITests`` instead. The exclusions, and the
-//  argument for each, live in `AccessibilityAuditSupport.swift`.
-//
-//  Out-of-process, so nothing here can import the app; screens are reached
-//  with the same launch arguments and helpers the functional tests use (see
-//  `UITestSupport.swift`).
+//  Clipped text, contrast and Dynamic Type are left out; the argument for each
+//  exclusion is in `AccessibilityAuditSupport.swift`. What an audit cannot
+//  know, such as which row is the selected one, is
+//  ``AccessibilityLabelUITests``'.
 //
 
 import XCTest
 
 nonisolated final class AccessibilityUITests: XCTestCase {
-    /// The first screen: the map, the weather badge and the sheet's search
-    /// row. Element detection is the check that matters most here, since two
-    /// of the controls are glyph-only buttons.
+    /// The first screen: the map, the weather badge and the sheet's search row,
+    /// two of whose controls are glyph-only buttons.
     @MainActor
     func testMapAndSheetPassAccessibilityAudit() throws {
         let app = launchApp(
@@ -72,10 +60,6 @@ nonisolated final class AccessibilityUITests: XCTestCase {
     }
 
     /// The pages behind Settings' menu, one audit each.
-    ///
-    /// The switches, their footers, the storage amounts and the links were
-    /// all on the one screen the audit above swept. They are a push away from
-    /// it now, and an audit only sees what is on screen.
     @MainActor
     func testSettingsPagesPassAccessibilityAudit() throws {
         let app = launchApp()
@@ -92,8 +76,8 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         }
     }
 
-    /// *Map Modes*: the cards, the selected map's summary and the credits
-    /// along its foot, which the Settings audit swept while they were there.
+    /// *Map Modes*: the cards, the selected map's summary and the credits along
+    /// its foot.
     @MainActor
     func testMapModesPassesAccessibilityAudit() throws {
         let app = launchApp()
@@ -106,25 +90,14 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// The published hikes list, which no audit had ever seen.
-    ///
-    /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)`` hands back
-    /// `nil` for a test launch, so the picker, the list and everything behind
-    /// them were absent from every sweep in this file — a screen full of
-    /// somebody else's titles, distances and credits, shipped without once
-    /// being read the way a screen reader reads it.
-    /// `--ui-test-community=seeded` is what makes it reachable; see
-    /// ``SeededCommunityTransport``.
+    /// The published hikes list: rows of somebody else's titles, distances and
+    /// credits.
     @MainActor
     func testCommunityListPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)
         selectCommunityTab(in: app)
-        // The same wait `openCommunityHike` makes, for the same reason: the map
-        // can settle twice, and a list waited for through the second settle is
-        // a list that never answers. A bare `waitForExistence` here is what
-        // made this the audit that fails on a busy machine — and it failed
-        // saying the list had not answered, which was true and not the fault
-        // of anything it was about to audit.
+        // The map can settle twice, and a bare wait does not ask again when it
+        // does.
         XCTAssertTrue(
             awaitCommunityAnswer(communityRow(titled: SeededHike.ridgeTitle, in: app), in: app),
             "the audit is worth nothing against a list that has not answered yet"
@@ -133,9 +106,8 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// The preview, which is the densest screen in the feature: a chart, a
-    /// grid of stats, a strip of a stranger's photographs and two moderation
-    /// actions, all about a hike the hiker does not own yet.
+    /// The preview: a chart, a grid of stats, a strip of a stranger's
+    /// photographs and the moderation actions.
     @MainActor
     func testCommunityPreviewPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)
@@ -150,14 +122,9 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// The publish form, which is the consequential one.
-    ///
-    /// A text field the hiker types a display name into, the disclosure footer
-    /// `CommunityShareDisclosureTests` pins the wording of, the photo count,
-    /// and a button that sends a hike to a database every other user reads.
-    /// Nothing else in the app is a form of comparable consequence, and it had
-    /// never been swept: the two community audits that existed covered the
-    /// list and the preview, both of which are screens to *read*.
+    /// The publish form: a display name to type, the disclosure footer, the
+    /// photo count, and the button that sends a hike to a database everybody
+    /// reads.
     @MainActor
     func testCommunityShareFormPassesAccessibilityAudit() throws {
         let app = launchCommunity(
@@ -175,13 +142,8 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// The report form: a reason picker, a free-text note, and the commitment
-    /// footer.
-    ///
-    /// One half of the Guideline 1.2 pair, and the half a reviewer is most
-    /// likely to open. It is also the only test that opens the form, and
-    /// sending is deliberately not driven: the handoff is a system mail
-    /// composer, which is another process.
+    /// The report form: a reason picker, a note, and the commitment footer.
+    /// Sending is not driven, because the mail composer is another process.
     @MainActor
     func testCommunityReportFormPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)
@@ -198,14 +160,9 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// Settings *with* a blocked author in it.
-    ///
-    /// ``BlockedHikersRow`` is absent rather than empty for anybody who has
-    /// never blocked anyone, which is right for the menu and means
-    /// `testSettingsPagesPassAccessibilityAudit` walks a Settings that never
-    /// lists its page. The page's rows — a name, a date and an Unblock
-    /// control each — are audited here, and the menu with its row on it.
-    /// Blocking one author first is the whole difference.
+    /// The page of blocked hikers, and Settings' menu with its row on it. Both
+    /// are there only while somebody is blocked, so one author is blocked
+    /// first.
     @MainActor
     func testBlockedHikersSectionPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)
@@ -229,12 +186,9 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// The photo strip and the viewer it opens, seeded because the Simulator
-    /// has no camera.
-    ///
-    /// A tile is a picture and nothing else, so its label is the only thing
-    /// distinguishing one from the next; the viewer's bar is nothing but
-    /// glyphs, all unnamed without help.
+    /// The photo strip and the gallery it opens. A tile is a picture and
+    /// nothing else, so its label is all that tells one from the next, and the
+    /// gallery's bar is nothing but glyphs.
     @MainActor
     func testPhotoGalleryIsReadable() throws {
         let app = launchApp(
@@ -284,14 +238,9 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// The photo-discovery sheet, which is a grid of pictures and nothing else.
-    ///
-    /// A cell has no text in it, so its label is the whole of what separates
-    /// one photograph from the next — and it has to say more than "photo": when
-    /// it was taken and on what evidence it was placed, because that is what a
-    /// hiker is deciding on when they tick it. The audit is run over the grid
-    /// rather than only over the button that opens it, since a screen reached
-    /// through a modal is a screen a sweep otherwise never sees.
+    /// The photo-discovery sheet, a grid of pictures. A cell's label has to say
+    /// when the photograph was taken and on what evidence it was placed,
+    /// because that is what a hiker decides on.
     @MainActor
     func testPhotoDiscoveryIsReadable() throws {
         let app = launchApp(
@@ -336,13 +285,8 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
-    /// The empty state, which is a screen made almost entirely of glyphs
-    /// interpolated into sentences.
-    ///
-    /// "Tap ⬇️ to import it" contributes nothing spoken where the
-    /// symbol is, so each line carries a rewritten label naming the button it
-    /// points at. This is also the only screen a first launch shows, which
-    /// makes it the worst one to leave unreadable.
+    /// The empty state, whose sentences have glyphs in them: a symbol speaks as
+    /// nothing, so each line carries a label naming the button it points at.
     @MainActor
     func testEmptyStateIsReadable() throws {
         let app = launchApp(arguments: ["--ui-test-expanded-sheet"])
@@ -381,21 +325,12 @@ nonisolated final class AccessibilityUITests: XCTestCase {
 
 // MARK: - The trail maker
 
-/// In an extension for the reason ``OpenHikesView``'s own halves are: the
-/// class above is at the body length the linter allows, and an extension is
-/// not counted against it. The split is by feature rather than by size — every
-/// screen below belongs to #607's maker.
 extension AccessibilityUITests {
-    /// The trail maker, which is the densest screen the app has added since
-    /// the community preview: a travel-mode tray, a switch, a list of stops
-    /// with a running length, time and climb on its header, and Save and the
-    /// ✕ sharing one pill — over a map that is simultaneously a drawing
-    /// canvas.
+    /// The trail maker: a travel-mode tray, a switch, and a list of stops under
+    /// a running length, time and climb.
     ///
-    /// It is swept with a line already drawn, because nearly all of it is
-    /// absent from an empty one: the points, the figures and the footer that
-    /// explains the two map gestures appear only once there is something to
-    /// edit.
+    /// Swept with a line already drawn, because the points, the figures and the
+    /// footer that explains the map's gestures are absent from an empty one.
     @MainActor
     func testTrailMakerPassesAccessibilityAudit() throws {
         let (app, map) = launchTrailMaker(arguments: ["--ui-test-expanded-sheet"])
@@ -408,8 +343,7 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// And the place sheet, which is a sheet *over* that canvas — so a sweep of
-    /// the screen behind it never sees the card a press on the map opens.
+    /// The place sheet, over the maker.
     @MainActor
     func testTrailPlaceSheetPassesAccessibilityAudit() throws {
         let (app, map) = launchTrailMaker(arguments: ["--ui-test-expanded-sheet"])

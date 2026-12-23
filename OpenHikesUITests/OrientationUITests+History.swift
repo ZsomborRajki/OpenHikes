@@ -2,19 +2,15 @@
 //  OrientationUITests+History.swift
 //  OpenHikesUITests
 //
-//  The library's *History* through a turn of the phone: the list is still
-//  the history after it, both ways round.
-//
-//  An `extension` for the reason `OrientationUITests+Gallery` is one.
+//  The library's *History* through a turn of the phone.
 //
 
 import XCTest
 
 extension OrientationUITests {
     /// The list is drawn in the sheet in portrait and in the side panel in
-    /// landscape, so a turn builds it again. A switch the list kept itself
-    /// would come back off, and the hiker would be looking at their hikes
-    /// under a button they had just turned on — see ``ShownHistory``.
+    /// landscape, so a turn builds it again, and a switch the list kept itself
+    /// would come back off: see ``ShownHistory``.
     @MainActor
     func testLibraryHistorySurvivesRotation() {
         let app = launchUpright(arguments: [

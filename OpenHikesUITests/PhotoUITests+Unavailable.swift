@@ -2,17 +2,15 @@
 //  PhotoUITests+Unavailable.swift
 //  OpenHikesUITests
 //
-//  A photograph that cannot be drawn, among ones that can: the gallery around
-//  it works as it does around any other, and what its page offers is within
-//  reach.
+//  A photograph that cannot be drawn, among ones that can.
 //
 
 import XCTest
 
 extension PhotoUITests {
     /// The bars stay away from one page to the next, so a page with no
-    /// photograph on it has to bring them back as one with a photograph does,
-    /// or it has no way out but a swipe.
+    /// photograph on it has to bring them back too, or it has no way out but a
+    /// swipe.
     @MainActor
     func testATapBringsTheBarsBackOnAPhotoThatIsNotHere() {
         let app = openGallery(whoseLastFileIs: "missing")
@@ -36,8 +34,8 @@ extension PhotoUITests {
         closePhotoGallery(in: app)
     }
 
-    /// Under the caption there is nothing to press, and an unreadable file's
-    /// page is the one that has to be acted on.
+    /// Nothing under the caption can be pressed, and an unreadable file's page
+    /// has a button.
     @MainActor
     func testAnUnreadablePhotoCanBeRemovedWithTheCaptionUp() {
         let app = openGallery(whoseLastFileIs: "unreadable")

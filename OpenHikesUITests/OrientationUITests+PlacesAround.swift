@@ -2,28 +2,22 @@
 //  OrientationUITests+PlacesAround.swift
 //  OpenHikesUITests
 //
-//  *Places Around Trail* and *Places Nearby* through a turn of the phone: the
-//  card open over either stays open, both ways round, and *Places Around
-//  Trail*'s list keeps what the hiker chose.
-//
-//  An `extension` for the reason `OrientationUITests+Gallery` is one.
+//  *Places Around Trail* and *Places Nearby* through a turn of the phone.
 //
 
 import XCTest
 
 extension OrientationUITests {
     /// A seeded place the line passes, so *Places Around Trail* lists it
-    /// whatever *Within* says, and one ``SeededTrailPointSource`` hands
-    /// *Places Nearby* wherever it asks.
+    /// whatever *Within* says, and *Places Nearby* wherever it asks.
     private static let placeOnTheLine = "Lakeshore Hut"
 
-    /// Turning the phone with a place's card open leaves the card open on
-    /// the same place, and *Within* as it was set.
+    /// Turning the phone with a place's card open leaves the card open on the
+    /// same place, and *Within* as it was set.
     ///
     /// The screen is drawn in the sheet in portrait and in the side panel in
-    /// landscape, so a turn builds it again. While what it had found was its
-    /// own state, the card closed, *Within* went back to its widest, and the
-    /// summit off the line came back under *Nearby*.
+    /// landscape, so a turn builds it again and loses whatever is its own
+    /// state.
     @MainActor
     func testPlacesAroundKeepsItsCardAndWithinThroughRotation() {
         let app = launchUpright(arguments: PlaceFixture.aroundArguments)
@@ -43,8 +37,7 @@ extension OrientationUITests {
         XCTAssertFalse(nearby.exists, "and the list still leaves out what is near")
     }
 
-    /// The same for *Places Nearby*, over a walk being recorded, which held
-    /// what it had found as its own state too.
+    /// The same for *Places Nearby*, over a walk being recorded.
     @MainActor
     func testPlacesNearbyKeepsItsCardThroughRotation() {
         let app = startUpright { launchWithLocation(arguments: ["--ui-test-trail-points=seeded"]) }

@@ -2,12 +2,8 @@
 //  OpenHikesUITests.swift
 //  OpenHikesUITests
 //
-//  The map, the sheet and a hike's own screen — the app driven the way
-//  someone browsing their walks drives it. Recording lives in
-//  ``RecordingUITests``, photos in ``PhotoUITests``, settings in
-//  ``SettingsUITests``, and everything spoken in ``AccessibilityUITests``.
-//  Fixtures, launch helpers and location plumbing are shared through
-//  `UITestSupport.swift`.
+//  The map, the sheet and a hike's own screen, driven the way someone browsing
+//  their walks drives them.
 //
 
 import CoreLocation
@@ -48,13 +44,9 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         openHikeDetail(in: app)
     }
 
-    /// The GPX importer has to hang off the sheet for the same reason the
-    /// photo picker does, and fails the same silent way if it doesn't.
-    ///
-    /// This is the presentation the rule was learned from: a `.fileImporter`
-    /// attached beside a sheet that is never dismissed is never presented, and
-    /// says nothing about it — the Import button simply stops working. Nothing
-    /// but automation notices that.
+    /// A `.fileImporter` attached beside a sheet that is never dismissed is
+    /// never presented, and says nothing about it: the button simply does
+    /// nothing. So the importer hangs off the sheet's contents.
     @MainActor
     func testOpensAndClosesTheGPXImporterOverTheSheet() {
         let app = launchApp(arguments: ["--ui-test-expanded-sheet"])
@@ -65,9 +57,8 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
         importButton.tap()
 
-        // The document browser is another process, so its listing is not the
-        // app's to assert on — that it is up, and that leaving it puts the app
-        // back the way it was, is the whole of the contract being checked.
+        // The document browser is another process, so only that it came up, and
+        // that leaving it puts the app back, is asserted.
         let cancel = app.buttons["Cancel"]
         XCTAssertTrue(
             cancel.waitForExistence(timeout: UITestTimeout.existence),
@@ -86,13 +77,9 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
     }
 
-    /// Deleting a hike from underneath its own detail view.
-    ///
-    /// The delete does three things that are easy to get wrong separately: it
-    /// removes the row, it clears the selection so the map stops drawing a
-    /// trail that no longer exists, and it pops the detail view so nothing is
-    /// left writing to a detached model. The third is the one with no visible
-    /// symptom until something writes.
+    /// Deleting a hike removes the row, clears the selection so the map stops
+    /// drawing the trail, and takes the hike's screen away so that nothing is
+    /// left writing to a detached model.
     @MainActor
     func testDeletingAHikeClearsItsScreenAndItsRow() {
         let app = launchApp(
@@ -118,9 +105,8 @@ nonisolated final class OpenHikesUITests: XCTestCase {
             "swiping a row should reveal its delete action"
         )
         delete.tap()
-        // The swipe is an offer, not the deletion. A hike's photographs have
-        // no second copy anywhere, so the destructive step is behind a
-        // question — and this is the assertion that it still is.
+        // The swipe is an offer. A hike's photographs have no second copy, so
+        // the deletion is behind a question.
         confirmDestructive(
             "Delete Hike",
             in: app,
@@ -137,12 +123,8 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
     }
 
-    /// Renaming reaches the list, not just the header it was typed into.
-    ///
-    /// The title is stored as a `customName` the row reads back through its
-    /// own combined label, so a rename that draws correctly on the detail
-    /// screen and not in the sheet is a plausible failure with two places to
-    /// look. This checks both from one edit.
+    /// A rename reaches the row as well as the screen it was typed on: the row
+    /// reads the title through its own combined label.
     @MainActor
     func testRenamingAHikeUpdatesItsRow() {
         let app = launchApp(
@@ -153,8 +135,6 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
 
         openHikeDetail(in: app)
-        // At the foot of the card now, with the rest of the things done to a
-        // hike rather than with it.
         scrollToTap(app.buttons["Rename hike"], in: app, attempts: 12)
 
         let field = element("hike-title-field", in: app)
@@ -164,16 +144,13 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
         field.tap()
         // The field opens holding the current title, so the new name has to
-        // replace it rather than be appended to it — which is a gesture that
-        // loses under load, and `replaceText(of:with:)` is where the argument
-        // for waiting on the field's contents instead lives.
+        // replace it.
         XCTAssertTrue(
             replaceText(of: field, with: Self.renamedHikeName),
             "the field should hold the new name and nothing of the old one, "
                 + "said \"\(field.value as? String ?? "")\""
         )
-        // The return key, not a keyboard *Done*: this screen has no keyboard
-        // toolbar, and the comment where it used to be says what it cost.
+        // The return key: this screen has no keyboard toolbar.
         submitKeyboardEdit(in: app)
 
         XCTAssertTrue(
@@ -190,12 +167,9 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
     }
 
-    /// Search narrows the app's own hikes before it asks MapKit anything.
-    ///
-    /// The field is a plain `TextField` rather than `.searchable`, so nothing
-    /// about the filtering is the system's: the "Your Hikes" section, its
-    /// ordering ahead of Maps results, and the clear button that puts the list
-    /// back are all this app's, and all only reachable by typing.
+    /// Search narrows the hiker's own hikes before it asks MapKit anything. The
+    /// field is a plain `TextField` and not `.searchable`, so the filtering,
+    /// the order of the sections and the clear button are all the app's.
     @MainActor
     func testSearchFiltersOwnHikesAndClearingRestoresTheList() {
         let app = launchApp(
@@ -232,10 +206,9 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         awaitHikeRow(titled: UITestFixture.importedHikeTitle, in: app)
     }
 
-    /// A hike's line pattern is picked from five swatches that draw no text,
-    /// and each is addressed by its own identifier — SwiftUI pushes a
-    /// container's identifier down onto every descendant, which would leave
-    /// all five answering to one name.
+    /// The swatches draw no text, and each has an identifier of its own:
+    /// SwiftUI pushes a container's identifier down onto every descendant,
+    /// which would leave all five answering to one name.
     @MainActor
     func testPicksARouteLinePattern() {
         let app = launchApp(
@@ -270,9 +243,8 @@ nonisolated final class OpenHikesUITests: XCTestCase {
             "tapping a swatch should move the selection to it"
         )
         XCTAssertFalse(directional.isSelected)
-        // The swatch that was picked stays readable, so the choice has to be
-        // legible from the swatches and from the caption both — the caption is
-        // what a route tint too pale for its selection border falls back on.
+        // The caption says the choice too, for a route tint too pale for its
+        // selection border to show.
         XCTAssertTrue(
             waitUntil { caption.value as? String == "Dotted" },
             "the caption should follow the selection, said "
@@ -280,13 +252,9 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
     }
 
-    /// The Surface and Difficulty sections, which are drawn only once
-    /// OpenStreetMap has answered for a route.
-    ///
-    /// `--ui-test-trail-graph` supplies that answer from a bundled fixture, so
-    /// what is under test is the app's analysis and its bars rather than
-    /// Overpass's availability. The bars carry their shares as spoken values,
-    /// which is both the assertion and the thing VoiceOver reads.
+    /// The Surface and Difficulty sections are drawn only once OpenStreetMap
+    /// has answered for a route, which `--ui-test-trail-graph` stands in for.
+    /// The bars carry their shares as spoken values.
     @MainActor
     func testShowsSurfaceAndDifficultyForAMatchedRoute() {
         let app = launchApp(
@@ -300,8 +268,8 @@ nonisolated final class OpenHikesUITests: XCTestCase {
 
         openHikeDetail(in: app)
 
-        // Both sections are built lazily and appear only once the analysis
-        // finishes, so this has to keep looking rather than wait in place.
+        // Both sections appear only once the analysis finishes, so this keeps
+        // looking rather than waiting in place.
         let surface = element("surface-bar", in: app)
         XCTAssertTrue(
             scrollUntilVisible(surface, in: app, timeout: Self.analysisTimeout),
@@ -324,22 +292,13 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
     }
 
-    /// The weather badge, and the sheet it opens: the reading, the week
-    /// ahead, and *Done*. Stubbed because WeatherKit needs a network, a
-    /// signed entitlement and real weather to agree with a test.
+    /// The weather badge, and the sheet it opens. The forecast is a stub,
+    /// because WeatherKit needs a network and an entitlement; the badge and its
+    /// spoken value are the app's.
     ///
-    /// What the stub replaces is the forecast; the badge, its glass and its
-    /// spoken value are the shipping ones, and the value is where the number
-    /// and the condition are actually put into words.
-    ///
-    /// The wind is the panel to assert, because it is the only one assembled
-    /// by this app rather than handed to a formatter — and its compass point
-    /// rather than its speed, whose unit is regional, while "NW" is the app's
-    /// own word for a bearing the fixture pins at 315°.
-    ///
-    /// The week is asserted by what its first row says. How many days there
-    /// are is `WeatherDailyForecastTests`', where it is a number rather than a
-    /// count of what happens to be on screen.
+    /// The wind is the panel to assert, because the app puts it into words
+    /// itself. Its compass point and not its speed, whose unit is regional: the
+    /// fixture's bearing is 315°, which is always "NW".
     @MainActor
     func testTheWeatherBadgeOpensTheWholeReading() {
         let app = launchApp(arguments: ["--ui-test-weather"])
@@ -377,8 +336,7 @@ nonisolated final class OpenHikesUITests: XCTestCase {
             "the wind should say which way it is coming from"
         )
 
-        // Scrolled to: a warning's panel goes in above the days, and a
-        // shorter screen has less room.
+        // Scrolled to: a warning's panel goes in above the days.
         let firstDay = element("weather-detail-day", in: app)
         XCTAssertTrue(
             scrollIntoView(firstDay, in: app),
@@ -395,8 +353,6 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
 
         tapWhenReady(element("weather-detail-done", in: app))
-        // The day as well: it was in reach a moment ago, whatever the scroll
-        // did to the reading at the top.
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.navigation) { !conditions.exists && !firstDay.exists },
             "the sheet should close on Done"
@@ -416,16 +372,14 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         }
     }
 
-    /// Route analysis is off-main and unhurried; a launch measurement wants
-    /// enough iterations to mean something without tripling the suite.
+    /// Route analysis is off the main actor and unhurried.
     private static let analysisTimeout: TimeInterval = 25
     private static let launchIterations = 3
     private static let renamedHikeName = "Renamed Route"
     private static let searchTerm = "Thumsee"
-    /// `WeatherSnapshot.uiTestFixture`, spelled the way the badge speaks it.
-    /// The unit is checked without its number: the badge draws Celsius, but
-    /// the spoken value is formatted for the device's locale, which may put
-    /// the same reading in Fahrenheit.
+    /// `WeatherSnapshot.uiTestFixture`, as the badge speaks it. The unit
+    /// without its number, because the value is formatted for the device's
+    /// locale and may be in Fahrenheit.
     private static let stubbedWeatherCondition = "Partly Cloudy"
     private static let stubbedWeatherUnit = "degrees"
 }

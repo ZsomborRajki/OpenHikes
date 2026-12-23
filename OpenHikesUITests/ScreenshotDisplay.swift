@@ -2,9 +2,9 @@
 //  ScreenshotDisplay.swift
 //  OpenHikesUITests
 //
-//  Resolve a capture's display and its image orientation together, once.
-//  Pixel probes still take fresh images; gestures reuse this geometry rather
-//  than screenshotting both Duo displays on every step.
+//  A capture's display and its image orientation, resolved together once:
+//  gestures reuse them, and so do not screenshot both Duo displays on every
+//  step.
 //
 
 import UIKit

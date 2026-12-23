@@ -6,10 +6,8 @@
 //  not walked comes off in one tap, the save lands on the same hike, and
 //  *Revert to Original* puts it back.
 //
-//  The fixture is a kilometre on foot and then six at a car's pace, which is
-//  the recording nobody stopped at the car park. A GPX file carries no motion
-//  tag, so what finds its drive is the speed between its points.
-//
+//  The fixture is a walk that ends in a drive. A GPX file carries no motion
+//  tag, so the drive is found by the speed between its points.
 
 import XCTest
 
@@ -46,8 +44,6 @@ extension OpenHikesUITests {
             "saving should come back to the same hike"
         )
 
-        // The hike is now the walk alone: nothing left to offer, and an
-        // original to go back to.
         openEditRoute(in: app)
         let revert = element("route-trim-revert", in: app)
         XCTAssertTrue(revert.waitForExistence(timeout: UITestTimeout.existence))
@@ -67,8 +63,8 @@ extension OpenHikesUITests {
         XCTAssertFalse(element("route-trim-revert", in: app).exists)
     }
 
-    /// The trimmer under the map: its end handle dragged back along the
-    /// chart cuts the line there.
+    /// The trimmer's end handle dragged back along the chart cuts the line
+    /// there.
     @MainActor
     func testDraggingTheChartsHandleTrimsTheRoute() {
         let app = launchApp(
@@ -94,8 +90,7 @@ extension OpenHikesUITests {
         XCTAssertNotEqual(end.value as? String ?? "", whole, "the handle says where it stands now")
     }
 
-    /// The same cut made on the map: a press on the line's end handle takes
-    /// hold of it, and it slides back along the line under the finger.
+    /// The same cut made by dragging the line's end handle on the map.
     @MainActor
     func testDraggingTheMapsHandleTrimsTheRoute() {
         let app = launchApp(
@@ -109,8 +104,7 @@ extension OpenHikesUITests {
         XCTAssertTrue(start.exists)
         XCTAssertFalse(element("route-trim-save", in: app).isEnabled)
 
-        // Along the drive, which runs level across the map, back towards
-        // where it began.
+        // Back along the drive, which runs level across the map.
         let grip = end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let back = grip.withOffset(CGVector(dx: (start.frame.midX - end.frame.midX) / 2, dy: 0))
         grip.press(forDuration: 0.5, thenDragTo: back)

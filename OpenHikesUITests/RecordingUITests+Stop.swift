@@ -3,14 +3,12 @@
 //  OpenHikesUITests
 //
 //  What a tap on Stop asks: a name, in a field that opens holding the offered
-//  one with all of it selected, beside the two other ways out — and nothing
-//  at all of a recording with no line to save.
+//  one with all of it selected, beside the two other ways out. A recording with
+//  no line to save is asked nothing.
 //
-//  The selection is asserted by what typing does to it. Every other test in
-//  this bundle names its hike through `stopRecording(named:in:)`, which
-//  selects the field's text itself before typing and so would pass whether
-//  the alert had selected it or not. Here the name is typed straight into
-//  the field as it opened, where only a selection is replaced.
+//  The selection is asserted by typing straight into the field as it opened.
+//  `stopRecording(named:in:)` selects the field's text itself, so it would pass
+//  either way.
 //
 
 import CoreLocation
@@ -62,8 +60,8 @@ extension RecordingUITests {
             "the field should open holding the offered name, held \"\(offered)\""
         )
 
-        // No tap and no selection gesture first: typed into the field as it
-        // opened, so text the alert had not selected would be added to.
+        // No tap and no selection first: text the alert had not selected would
+        // be added to.
         field.typeText("Summit Day")
         XCTAssertEqual(
             field.value as? String,
@@ -78,8 +76,6 @@ extension RecordingUITests {
         )
     }
 
-    /// Stop, then Save, with nothing typed: the hike is called what the
-    /// field said.
     @MainActor
     func testSavingTheOfferedNameKeepsIt() {
         let app = recordALine()
@@ -95,9 +91,8 @@ extension RecordingUITests {
         )
     }
 
-    /// The alert's two other answers. Keep Recording changes nothing, and
-    /// Discard Recording asks once more before the walk goes, with no pause
-    /// needed to reach it.
+    /// Keep Recording changes nothing, and Discard Recording asks once more
+    /// before the walk goes.
     @MainActor
     func testTheStopQuestionCanKeepRecordingOrDiscard() {
         let app = recordALine()
@@ -110,9 +105,8 @@ extension RecordingUITests {
 
         prompt = askToStop(in: app).prompt
         prompt.buttons["Discard Recording"].tap()
-        // The question follows the name alert as an alert of its own, and its
-        // confirming button has the title of the one just tapped: found in
-        // the question, not by title alone.
+        // The confirming button has the title of the one just tapped, so it is
+        // found in the question.
         let question = app.alerts["Discard this recording?"]
         XCTAssertTrue(
             question.waitForExistence(timeout: UITestTimeout.navigation),
@@ -126,10 +120,10 @@ extension RecordingUITests {
         )
     }
 
-    /// A recording started by mistake. The fix set before launch is refused
-    /// as older than the recording, so it has no point at all, and Stop ends
-    /// it: were anything asked, nothing here would answer and the list would
-    /// never come back.
+    /// A recording started by mistake. The fix set before launch is refused as
+    /// older than the recording, so it has no point at all, and Stop ends it:
+    /// nothing here would answer a question, and the list would never come
+    /// back.
     @MainActor
     func testStoppingARecordingWithNoLineEndsItWithoutAsking() {
         let app = startARecording()

@@ -2,9 +2,8 @@
 //  ScrollSupport.swift
 //  OpenHikesUITests
 //
-//  Bringing an element into reach by scrolling, for every class in this bundle.
-//  Out of `UITestSupport.swift` for length, beside the reachability test and
-//  the container lookup it is built on, which stay there.
+//  Bringing an element into reach by scrolling. The reachability test and the
+//  container lookup it is built on are in `UITestSupport.swift`.
 //
 
 import XCTest
@@ -12,25 +11,20 @@ import XCTest
 extension XCTestCase {
     /// Swipes the screen's scrolling container until the target is reachable.
     ///
-    /// A row below the fold is not merely off-screen: SwiftUI builds `List`
-    /// and `Form` rows lazily, so it may be absent from the element tree
-    /// altogether, which is why this waits on `exists` rather than assuming it.
+    /// `List` and `Form` build their rows lazily, so a row below the fold may
+    /// be absent from the element tree altogether, and looks just like one the
+    /// app never drew.
     ///
-    /// A swipe is a fling, and it can carry a target straight past the part of
-    /// the container that shows anything: on the closed iPhone Duo, 678 points
-    /// tall, *Find Photos* went from just under the bottom edge to under the
-    /// hike screen's pinned header in one swipe, and every swipe after that
-    /// only took it further up. So a target that has gone above the container
-    /// is drawn back down by a drag that does not fling, rather than swiped
-    /// past again.
+    /// A swipe is a fling, and on a short screen it can carry a target past the
+    /// part of the container that shows anything, under the hike screen's
+    /// pinned header. So a target that has gone above the container is drawn
+    /// back down by a drag that does not fling.
     ///
-    /// **Drawn back until it is below the container's top edge, before it is
-    /// asked whether it is in reach.** The hike screen's header is pinned over
-    /// the top of its scroll view in glass, and XCUITest counts a row under
-    /// glass as hittable — so the elevation chart, drawn back only as far as
-    /// the header, answered yes, and the tap aimed at its middle landed on
-    /// *Details | History*. A target that is in reach before anything has
-    /// moved — a button in that same header — is left where it is.
+    /// **It is drawn back until it is below the container's top edge before it
+    /// is asked whether it is in reach.** The header is pinned in glass, and
+    /// XCUITest counts a row under glass as hittable, so a tap on one lands on
+    /// the header. A target in reach before anything has moved, such as a
+    /// button in that header, is left where it is.
     @MainActor
     @discardableResult func scrollIntoView(
         _ target: XCUIElement,
@@ -64,13 +58,10 @@ extension XCTestCase {
     /// Drags the content down until `target` is a third of the way into
     /// `shown`, at most ``drawBackReach`` of it per gesture.
     ///
-    /// Pressed, dragged slowly and held before it lets go, which is what keeps
-    /// it from being a fling: the content moves by the drag and stops there.
-    /// It starts in the screen's own margin, where no row, chart or control
-    /// begins a gesture of its own — a drag that began on the elevation chart
-    /// would scrub it instead of scrolling — and the content cannot be at its
-    /// top, since the target is above it, so the drag scrolls rather than
-    /// lowering the sheet.
+    /// Pressed, dragged slowly and held before it lets go, so the content moves
+    /// by the drag and stops there. It starts in the screen's own margin, where
+    /// no row, chart or control begins a gesture of its own: a drag from the
+    /// elevation chart would scrub it.
     @MainActor
     private func drawBack(_ target: XCUIElement, into shown: CGRect, of container: XCUIElement) {
         let wanted = shown.minY + shown.height * Self.drawBackLanding - target.frame.minY

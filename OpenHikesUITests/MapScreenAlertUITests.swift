@@ -2,34 +2,24 @@
 //  MapScreenAlertUITests.swift
 //  OpenHikesUITests
 //
-//  That an alert on the map screen can be raised at all, and that raising one
-//  leaves the sheet where it was.
+//  An alert on the map screen can be raised at all, and leaves the sheet where
+//  it was.
 //
-//  Both halves are the bug. `OpenHikesView` keeps `MapSheet` presented
-//  permanently, and the alerts used to be attached to the view presenting it —
-//  so a SwiftUI alert had nowhere to go. Raised while the sheet was settled it
-//  opened and took the sheet down for the rest of the launch: no search field,
-//  no hikes, and no gesture that brought either back. Raised while the sheet
-//  was still going up it never appeared at all, which is why the first failure
-//  went unreported for so long — a swallowed alert leaves nothing behind.
-//
-//  Reported by the user 2026-09-20: taking location access away in Settings,
-//  coming back, and tapping the map's location button left a bare map.
-//
-//  Neither is a state a unit test can reach. What went wrong is which view a
-//  presentation was attached to, and only a running app resolves that.
+//  `MapSheet` is presented permanently, so an alert attached beside it takes
+//  the sheet down for the rest of the launch or never appears, and leaves
+//  nothing behind that says so. So each is raised from inside the sheet, or
+//  from the card over it: see *The map screen* in `AGENTS.md`. Which view an
+//  alert is attached to is resolved only by a running app.
 //
 
 import XCTest
 
 nonisolated final class MapScreenAlertUITests: XCTestCase {
     /// A launch with no location access shows the stand-in location button,
-    /// which explains itself rather than spinning — and the sheet outlives
-    /// the explanation.
+    /// which explains itself rather than spinning.
     ///
-    /// Tapped repeatedly on purpose: that is the hiker's own reproduction,
-    /// and a second tap arriving while the first alert is presenting is
-    /// exactly the race a single tap can miss.
+    /// Tapped repeatedly, because a second tap that arrives while the first
+    /// alert is presenting is a race a single tap can miss.
     @MainActor
     func testTheLocationAlertLeavesTheSheetUp() {
         let app = launchApp()
@@ -65,10 +55,9 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         )
     }
 
-    /// A place card leaves the map live behind it, the refused location
-    /// button included, and the map sheet is already presenting the card.
-    /// The alert asked for from under it waited, and came up only once the
-    /// card was closed, over a map the hiker had moved on from (#1403).
+    /// A place card leaves the map live behind it, the refused location button
+    /// included, while the map sheet is presenting the card. An alert that is
+    /// not the card's own waits, and comes up only once the card is closed.
     @MainActor
     func testTheLocationAlertOpensOverAPlaceCard() {
         let app = launchApp(arguments: PlaceFixture.aroundArguments)
@@ -79,16 +68,15 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
 
         app.buttons["places-around-card-close"].tap()
         XCTAssertTrue(waitUntil { !card.exists })
-        // An alert that had queued behind the card comes up only once the
-        // card has finished going, so this waits out that much.
+        // An alert queued behind the card comes up once the card has finished
+        // going, so this waits out that much.
         XCTAssertFalse(
             app.alerts.firstMatch.waitForExistence(timeout: UITestTimeout.brief),
             "closing the card should bring nothing back"
         )
     }
 
-    /// The trail maker's place card is the other card that leaves the map
-    /// live, and puts the alert up over itself the same way.
+    /// The trail maker's place card leaves the map live too.
     @MainActor
     func testTheLocationAlertOpensOverTheMakersPlaceCard() {
         let app = launchApp()
@@ -117,8 +105,8 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         XCTAssertTrue(waitUntil { !alert.exists }, "Not Now should close the alert", file: file, line: line)
     }
 
-    /// A file that couldn't be read is reported. It used to be swallowed:
-    /// the alert was raised while the sheet was going up, and never opened.
+    /// A file that couldn't be read is reported, though the alert is raised
+    /// while the sheet is still going up.
     @MainActor
     func testAnUnreadableImportIsReported() {
         let app = launchApp(arguments: ["--ui-test-import-gpx=NoSuchFixture"])
@@ -138,10 +126,8 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         )
     }
 
-    /// A file with two tracks asks which to import, from inside the sheet's
-    /// contents like every other modal here — a sheet attached beside the
-    /// permanent one would never open, and the import would wait forever on
-    /// a question nobody could see.
+    /// A file with two tracks asks which to import. A question that never
+    /// opened would leave the import waiting forever.
     @MainActor
     func testAMultiTrackImportAsksWhichTracks() {
         let app = launchApp(arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=ThumseeTwoDays"])
@@ -163,9 +149,8 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         XCTAssertTrue(element("map-sheet", in: app).exists, "and the sheet should have survived the question")
     }
 
-    /// A one-track file with one place more than an import keeps asks
-    /// nothing, so the import says afterwards what it left out (#1076) — and
-    /// says it from inside the sheet's contents, where an alert can open.
+    /// A one-track file with one place more than an import keeps asks nothing,
+    /// so the import says afterwards what it left out.
     @MainActor
     func testAnImportPastThePlaceCapSaysWhatItLeftOut() {
         let app = launchApp(arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=ThumseeCrowdedPlaces"])
@@ -186,11 +171,8 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         XCTAssertTrue(element("map-sheet", in: app).exists, "and the sheet should have survived the notice")
     }
 
-    /// A deletion the store refused says so. It used to say nothing: the hike
-    /// stayed in the list, which is the right answer for the list, and the
-    /// hiker was left with a *Delete* that had changed nothing. The alert is
-    /// raised from the list's own question, in the moment that question is
-    /// being dismissed, so this also checks that it is not lost to it.
+    /// A deletion the store refused says so. The alert is raised while the
+    /// list's own question is being dismissed, and must not be lost to it.
     @MainActor
     func testARefusedDeletionIsReported() {
         let app = launchApp(
@@ -228,13 +210,11 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         XCTAssertTrue(element("map-sheet", in: app).exists, "and the sheet should have survived the alert")
     }
 
-    /// A hiker who has left the trail they are walking is asked what they
-    /// mean by it, from inside the sheet's contents like every other alert
-    /// here. *Keep Following* is the answer that changes nothing: the walk is
-    /// still under way on its trail, and the sheet is where it was.
+    /// A hiker who has left the trail they are walking is asked what they mean
+    /// by it. *Keep Following* changes nothing: the walk is still under way.
     ///
-    /// The walk and its two minutes off the trail are a launch fixture — see
-    /// `SeededWalkFixture` — because what is being checked is the answer.
+    /// The walk and its two minutes off the trail are a launch fixture: see
+    /// `SeededWalkFixture`.
     @MainActor
     func testKeepingToTheTrailLeavesTheWalkUnderWay() {
         let app = launchApp(
@@ -267,13 +247,12 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         )
     }
 
-    /// *Record Instead* ends the walk and opens a recording that already
-    /// holds what the walk covered: its points are counted before the first
-    /// fix of its own could have arrived.
+    /// *Record Instead* ends the walk and opens a recording that already holds
+    /// what the walk covered: its points are counted before a fix of its own
+    /// could have arrived.
     ///
-    /// The question is raised under the launch's location prompt, and is put
-    /// up once the prompt is answered: the wait a question raised in a pocket
-    /// has for the app to come to the front.
+    /// The question is raised under the launch's location prompt, and is put up
+    /// once the prompt is answered.
     @MainActor
     func testRecordingInsteadBeginsWithWhatTheWalkCovered() {
         let app = launchWithLocation(
@@ -307,15 +286,13 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         XCTAssertFalse(alert.exists, "and the question should be answered")
     }
 
-    /// More points than a recording could have taken of its own in the
-    /// moment it has had, and far fewer than the fixture's walk hands over.
+    /// More points than a recording could have taken in the moment it has had,
+    /// and far fewer than the fixture's walk hands over.
     private static let carriedPoints = 5
 
-    /// A *Record Instead* that cannot be done — here the walk's line cannot
-    /// be read — leaves the walk under way and asks again, saying so: the
-    /// departure has been asked about, so nothing else would. The question
-    /// comes back the moment the one answered has gone, however many times
-    /// it is tried.
+    /// A *Record Instead* that cannot be done, here because the walk's line
+    /// cannot be read, leaves the walk under way and asks again, saying so. It
+    /// does the same however many times it is tried.
     @MainActor
     func testRecordingInsteadThatFailsAsksAgain() {
         let app = launchApp(
@@ -336,11 +313,8 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
             saysSo.waitForExistence(timeout: UITestTimeout.navigation),
             "the question should come back, saying the recording could not start"
         )
-        // And again, for a hiker who tries again: the line still cannot be
-        // read, and the question asked again is asked once more. The tap
-        // returns once the answered alert has gone, so what is up after it
-        // is the question asked again — which one alert asking itself again
-        // never put up.
+        // The tap returns once the answered alert has gone, so what is up after
+        // it is the question asked again.
         alert.buttons["Record Instead"].tap()
         XCTAssertTrue(
             saysSo.waitForExistence(timeout: UITestTimeout.navigation),
@@ -359,7 +333,6 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
         expectLabel(phase, contains: "Active")
     }
 
-    /// Enough taps to land one inside another's presentation, and few enough
-    /// that the test is over in a couple of seconds.
+    /// Enough taps to land one inside another's presentation.
     private static let rapidTaps = 5
 }

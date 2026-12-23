@@ -2,22 +2,16 @@
 //  AccessibilityLabelUITests.swift
 //  OpenHikesUITests
 //
-//  The labels, values and traits this app promises, asserted one control at a
-//  time.
-//
-//  Separate from ``AccessibilityUITests`` because the audit cannot make any of
-//  these checks: it can tell that a row is reachable and named, but not that
-//  the name is the hike's, that the row is *the selected* one, or that the
-//  elevation graph speaks the point under the tracker. Those are this app's
-//  own semantics, and they are the ones that have actually broken.
+//  The labels, values and traits this app promises. An audit can tell that a
+//  row is reachable and named, but not that the name is the hike's or that the
+//  row is the selected one.
 //
 
 import XCTest
 
 nonisolated final class AccessibilityLabelUITests: XCTestCase {
-    /// The clear button is an `xmark.circle.fill` and nothing else, and that
-    /// glyph is hidden as decoration — so without a label of its own the
-    /// control announced itself as an unnamed button.
+    /// The clear button is a glyph and nothing else, and the glyph is hidden as
+    /// decoration, so the button needs a label of its own.
     @MainActor
     func testSearchControlsAreNamed() {
         let app = launchApp(arguments: ["--ui-test-expanded-sheet"])
@@ -42,9 +36,8 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
         )
     }
 
-    /// A row is one tap target, so it is one element — and which hike the map
-    /// is drawing is otherwise carried only by a tinted chevron and a tinted
-    /// row background, which is colour alone.
+    /// A row is one tap target, so it is one element. Which hike the map is
+    /// drawing is otherwise carried by color alone.
     @MainActor
     func testHikeRowReadsAsOneElementAndReportsSelection() {
         let app = launchApp(
@@ -64,19 +57,16 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
             UITestFixture.importedHikeTitle.count,
             "a row should also carry its subtitle, not just the title"
         )
-        // An import selects what it imported, so this hike is the one on the
-        // map from the moment its row appears.
+        // An import selects what it imported.
         XCTAssertTrue(
             waitUntilSelected(row),
             "the hike the map is drawing should report itself as selected"
         )
     }
 
-    /// A walk's row is one element whose label leads with the date and whose
-    /// value carries the percentage; the `Details | History` segment is
-    /// reachable and reports its selection; and the summary's completion
-    /// figure is spoken as a value ("50 percent complete, 4.7 km remaining")
-    /// rather than drawn as a bar with nothing to say.
+    /// A walk's row is one element whose label leads with the date, and the
+    /// summary's completion figure is spoken as a value and not left as a bar
+    /// with nothing to say.
     @MainActor
     func testWalkHistoryAndSummaryReadAsElements() {
         let app = launchApp(
@@ -109,10 +99,8 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
             row.label.contains("\(year)") || row.label.contains("\(year - 1)"),
             "a walk row should lead with its date, got \"\(row.label)\""
         )
-        // One combined label rather than a label and a value: the row is one
-        // element the way every other composite row in this app is — see
-        // ``TrailListRow``. The percentage is spoken in words because the
-        // drawn line is shorthand.
+        // One label and not a label and a value, as in every composite row: see
+        // ``TrailListRow``. The percentage is in words.
         XCTAssertTrue(
             row.label.contains("50 percent"),
             "the label carries the percentage, got \"\(row.label)\""
@@ -130,11 +118,9 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
         XCTAssertTrue(spoken.contains("remaining"), "got \"\(spoken)\"")
     }
 
-    /// A caption and a number in the stats strip are one fact, and the caption
-    /// is drawn uppercased — which VoiceOver spells out ("A V G Speed") unless
-    /// the label is spoken from the original. The list's two averages are
-    /// captioned "… Avg Speed", which a voice would have to guess at too, and
-    /// are spoken in full.
+    /// A figure and its caption are one fact. The caption is drawn in capitals,
+    /// which VoiceOver would spell out, and the two averages' "Avg Speed" would
+    /// have to be guessed at, so both are spoken in full.
     @MainActor
     func testStatFiguresReadAsLabelAndValue() {
         let app = launchApp(
@@ -167,9 +153,8 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
         }
     }
 
-    /// The graph is a drag target with no leaves of its own, so it is only
-    /// reachable at all if it is an element in its own right — and only usable
-    /// if that element is adjustable.
+    /// The graph has no leaves of its own, so it has to be an element in its
+    /// own right, and an adjustable one.
     @MainActor
     func testElevationChartIsReadableAndAdjustable() {
         let app = launchApp(
@@ -192,10 +177,8 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
             "the graph should read out the point under the tracker"
         )
 
-        // The scrub an adjustable swipe stands in for. VoiceOver's own
-        // increment cannot be sent from out of process, so this drives the
-        // same `onScrub` through the gesture and checks that the spoken value
-        // follows the tracker rather than being fixed at the start of the walk.
+        // VoiceOver's own increment cannot be sent from out of process, so a
+        // drag stands in for it: the spoken value has to follow the tracker.
         chart.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
             .press(
                 forDuration: 0.1,
@@ -209,8 +192,7 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
         )
     }
 
-    /// A bare `Slider` has no accessible name, and the caption above it was
-    /// the only place the control said what it changed.
+    /// A bare `Slider` has no accessible name.
     @MainActor
     func testRouteAppearanceControlsAreNamed() {
         let app = launchApp(
@@ -241,9 +223,8 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
         )
     }
 
-    /// Which provider is in use was drawn as a checkmark and nothing else, and
-    /// that checkmark is hidden from VoiceOver as decoration — so the
-    /// selection was unreadable without it.
+    /// Which provider is in use is drawn as a checkmark, which is hidden from
+    /// VoiceOver as decoration, so the row carries the trait.
     @MainActor
     func testTileProviderSelectionIsExposed() {
         let app = launchApp()
@@ -282,8 +263,8 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
         }
     }
 
-    /// The map's own glass controls, which MapKit hosts and this app builds by
-    /// hand in UIKit — so none of SwiftUI's labelling applies to them.
+    /// The map's own glass controls are built in UIKit, so none of SwiftUI's
+    /// labelling applies to them.
     @MainActor
     func testMapPhotoControlsAreNamed() {
         let app = launchApp(

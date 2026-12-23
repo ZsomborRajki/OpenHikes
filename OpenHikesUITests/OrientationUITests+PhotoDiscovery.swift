@@ -2,10 +2,7 @@
 //  OrientationUITests+PhotoDiscovery.swift
 //  OpenHikesUITests
 //
-//  *Find Photos of This Hike* through a turn of the phone: the sheet stays up,
-//  and the photographs the hiker took out of it stay out, both ways round.
-//
-//  An `extension` for the reason `OrientationUITests+Gallery` is one.
+//  *Find Photos of This Hike* through a turn of the phone.
 //
 
 import XCTest
@@ -19,9 +16,7 @@ extension OrientationUITests {
     /// hiker had made; closing it and asking again still starts over.
     ///
     /// The hike's screen is drawn in the sheet in portrait and in the side
-    /// panel in landscape, so a turn builds it again. While the sheet and its
-    /// search were the photo section's own state, they went with it: the
-    /// sheet closed, and the hiker had to search and choose again (#1462).
+    /// panel in landscape, so a turn builds it again.
     @MainActor
     func testPhotoDiscoveryKeepsItsSelectionThroughRotation() {
         let app = launchUpright(arguments: [

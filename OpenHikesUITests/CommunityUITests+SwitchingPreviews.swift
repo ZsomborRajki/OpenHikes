@@ -2,13 +2,9 @@
 //  CommunityUITests+SwitchingPreviews.swift
 //  OpenHikesUITests
 //
-//  One stranger's preview replaced by another's, from the map behind it.
-//
-//  A pin tapped over an open preview replaces it rather than stacking on it —
-//  see ``SheetPresentation/showCommunityHike(_:)``. The path went from `[A]` to
-//  `[B]`, and the screen took the new title and kept everything else: the
-//  route, the photographs and the Add button were still A's until the hiker
-//  backed out and opened B again.
+//  One stranger's preview replaced by another's: a pin tapped over an open
+//  preview replaces it and is not pushed on it. See
+//  ``SheetPresentation/showCommunityHike(_:)``.
 //
 
 import XCTest
@@ -23,17 +19,14 @@ extension CommunityUITests {
     private static let pinPanEnd = CGVector(dx: pinPanX, dy: pinPanEndY)
     private static let pinPanPress: TimeInterval = 0.1
 
-    /// The ridge from its row, then the lake from its pin: the page is the
-    /// lake's.
+    /// The ridge from its row, then the lake from its pin: the page has to be
+    /// the lake's.
     ///
-    /// The strip is the tell, counted rather than looked for, because both
-    /// hikes have one: the ridge's own two photographs, and the three Cass
-    /// contributed to the lake. A third tile is the lake's page; a page that
-    /// kept the ridge's answer never draws one.
+    /// Told by the strip, counted because both hikes have one: the ridge's own
+    /// two photographs, and the three Cass contributed to the lake.
     ///
-    /// That way round because it is the one the map allows: the ridge's
-    /// framing leaves the lake's pin above the sheet, and the scramble's —
-    /// the hike with no photographs at all — leaves it under it.
+    /// That way round, because the ridge's framing leaves the lake's pin above
+    /// the sheet, and the scramble's leaves it under it.
     @MainActor
     func testOpeningAnotherHikesPinOverAPreviewShowsThatHike() {
         let app = startUpright { launchCommunity(scenario: .seeded) }
@@ -72,10 +65,9 @@ extension CommunityUITests {
         )
     }
 
-    /// The ridge's framing can leave the lake marker beside the Dynamic
-    /// Island. XCUITest reports it hittable there even when the native callout
-    /// does not open. Move it into open map before the test's one pin tap,
-    /// waiting on the marker's actual frame rather than a pan duration.
+    /// The ridge's framing can leave the lake's marker beside the Dynamic
+    /// Island, where XCUITest reports it hittable and its callout does not
+    /// open. So it is moved into open map before the test's one tap.
     @MainActor
     private func revealCommunityPin(_ pin: XCUIElement, in app: XCUIApplication) -> Bool {
         guard pin.waitForExistence(timeout: UITestTimeout.navigation) else { return false }

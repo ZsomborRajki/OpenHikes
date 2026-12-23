@@ -2,27 +2,12 @@
 //  CommunityCommonsPhotosUITests.swift
 //  OpenHikesUITests
 //
-//  A route from OpenStreetMap, with the Wikimedia Commons photographs taken
-//  along it.
+//  The Wikimedia Commons photographs along a route from OpenStreetMap, and on
+//  the map of the *Community* tab: see ``SeededCommonsPhotoSource``.
 //
-//  `--ui-test-community=commons` is ``curated`` plus ``SeededCommonsPhotoSource``,
-//  which writes three real JPEGs onto the route the preview downloaded. What is
-//  faked is only Wikimedia; the photographs go through the real gallery merge,
-//  the real viewer and the real credit. The seeded loop already carries three
-//  contributed photographs, so the Commons ones are the fourth to the sixth —
-//  which is what makes the merge's numbering something this can see.
-//
-//  Two things are asserted, and they are the two the licence asks for on the
-//  screen: that the strip says where its photographs came from, and that each
-//  Commons photograph is shown with who took it and under what licence.
-//
-//  The same scenario seeds the *Community* tab's own *Search this area*,
-//  which stands three photographs just south of the middle of the area on
-//  screen, and two more beside the east one — see
-//  ``SeededCommonsPhotoSource``. The last two cases follow one of them from
-//  its pin to its screen and on into the trail maker, and the group of three
-//  from its one pin to its grid and to a photograph's screen over it.
-//
+//  The seeded loop already carries three contributed photographs, so the
+//  Commons ones are the fourth to the sixth. Each has to be shown with who took
+//  it and under what licence.
 
 import XCTest
 
@@ -46,9 +31,7 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
         )
     }
 
-    /// The fourth photograph is the first from Commons: its foot says so, with
-    /// the way to its page there, its author and the licence it was shared
-    /// under.
+    /// The fourth photograph is the first from Commons.
     @MainActor
     func testACommonsPhotographIsShownWithItsAuthorAndLicense() {
         let app = launchCommunity(scenario: .commons)
@@ -84,12 +67,9 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
     }
 
     /// The first Commons photograph along the route is a panorama, which the
-    /// strip fills into a square, and every tile before it still opens its
-    /// own photograph: the one beside it, which used to open the panorama,
-    /// and the first, which used to open nothing. Nor does VoiceOver frame
-    /// the panorama as the whole strip. See `photoTileClip(cornerRadius:)` in
-    /// the app, and `CommunityPhotoTile` for the *Loading* it says until its
-    /// picture is drawn.
+    /// strip fills into a square, and every tile before it still opens its own
+    /// photograph. Nor does VoiceOver frame the panorama as the whole strip.
+    /// See `photoTileClip(cornerRadius:)`.
     @MainActor
     func testATileBesideAPanoramaOpensItsOwnPhotograph() {
         let app = launchCommunity(scenario: .commons)
@@ -103,9 +83,9 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
             panoramaTile.waitForExistence(timeout: UITestTimeout.trace),
             "the panorama should join the strip after the contributed photographs"
         )
-        // Drawn, not merely there: a tile still decoding is a square
+        // Drawn, and not merely there: a tile still decoding is a square
         // placeholder, which reaches over nothing, so every check below would
-        // pass on the clip this test is about.
+        // pass on it.
         let drawnLabel = "Photo \(panorama + 1) of \(total)"
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.navigation) {
@@ -133,9 +113,9 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
         )
     }
 
-    /// A photograph the tab's search found opens its own screen, credited,
-    /// and *Plan a Trail Here* opens the maker with the camera's spot as the
-    /// destination and the start still to choose.
+    /// A photograph the tab's search found opens its own screen, and *Plan a
+    /// Trail Here* opens the maker with the camera's spot as the destination
+    /// and the start still to choose.
     @MainActor
     func testAnAreaPhotographPlansATrailToItself() {
         let app = launchCommunity(scenario: .commons)
@@ -168,9 +148,9 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
         )
     }
 
-    /// Photographs too close together to draw apart are one pin that says
-    /// how many it stands for, and it opens them as a grid; a tile opens the
-    /// photograph's own screen over the grid, and Back comes back to it.
+    /// Photographs too close together to draw apart are one pin that opens them
+    /// as a grid. A tile opens the photograph's own screen over the grid, and
+    /// Back comes back to it.
     @MainActor
     func testAGroupOfAreaPhotographsOpensAsAGrid() {
         let app = launchCommunity(scenario: .commons)

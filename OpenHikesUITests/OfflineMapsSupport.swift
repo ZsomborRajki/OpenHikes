@@ -2,11 +2,9 @@
 //  OfflineMapsSupport.swift
 //  OpenHikesUITests
 //
-//  *Offline Maps*, opened from the row at the foot of *Map Modes*, for the
-//  suites that need its list: `OfflineMapsUITests` and the audit. A launch
-//  lists nothing unless it names the stand-in list
-//  (``OfflineMapsFixture/seededArguments``), and even then it has no download
-//  session, so nothing downloads.
+//  *Offline Maps*, for the suites that need its list. A launch lists nothing
+//  unless it names a stand-in list, and even then it has no download session,
+//  so nothing downloads.
 //
 
 import XCTest
@@ -21,8 +19,7 @@ nonisolated enum OfflineMapsFixture {
 }
 
 extension XCTestCase {
-    /// Opens *Map Modes*, then *Offline Maps* from the row at its foot, and
-    /// waits for the list's title.
+    /// Opens *Offline Maps* from the row at the foot of *Map Modes*.
     @MainActor
     func openOfflineMaps(
         in app: XCUIApplication,

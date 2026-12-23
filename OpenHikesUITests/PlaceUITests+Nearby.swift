@@ -2,12 +2,10 @@
 //  PlaceUITests+Nearby.swift
 //  OpenHikesUITests
 //
-//  *Places Nearby*: what OpenStreetMap has around a walk being recorded,
-//  asked about as the screen opens, and added to the recording one at a time.
+//  *Places Nearby*: what OpenStreetMap has around a walk being recorded.
 //
 //  Against ``SeededTrailPointSource``, which answers the same four places
-//  whatever area is asked — so this is about the screen, not the geometry
-//  ``PlacesNearbyFrame`` decides, which `PlacesNearbyTests` covers.
+//  whatever area is asked, so this is about the screen and not the geometry.
 //
 
 import XCTest
@@ -20,7 +18,7 @@ extension PlaceUITests {
         let app = launchWithLocation(arguments: ["--ui-test-trail-points=seeded"])
         startRecording(in: app)
         // Handed over again until it is taken: the location set before launch
-        // is older than the recording, and is refused as such.
+        // is refused as older than the recording.
         walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         openRecordingPlacesNearby(in: app)

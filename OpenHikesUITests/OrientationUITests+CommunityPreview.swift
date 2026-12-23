@@ -2,30 +2,23 @@
 //  OrientationUITests+CommunityPreview.swift
 //  OpenHikesUITests
 //
-//  A shared hike's preview through a turn of the phone: the page it loaded,
-//  and the chart's marker where the hiker left it, both ways round.
-//
-//  An `extension` for the reason `OrientationUITests+Gallery` is one.
+//  A shared hike's preview through a turn of the phone.
 //
 
 import XCTest
 
 extension OrientationUITests {
-    /// Where on the chart the marker is put: anywhere but the trailhead, where
-    /// a preview built afresh puts it.
+    /// Anywhere but the trailhead, where a preview built afresh puts the
+    /// marker.
     private static let scrubbedFraction = 0.5
 
-    /// Turning the phone with a shared hike's preview open keeps the page it
-    /// had loaded, with the chart's marker where the hiker left it.
+    /// Turning the phone keeps the page the preview had loaded, with the
+    /// chart's marker where the hiker left it.
     ///
     /// The preview is drawn in the sheet in portrait and in the side panel in
-    /// landscape, so a turn builds it again. While what it had loaded was its
-    /// own state, the screen built in the new host asked for the hike again,
-    /// downloaded its photographs a second time, and put the marker back at
-    /// the trailhead (#1336).
-    ///
-    /// Read once the other host's copy has gone. For a moment after a turn to
-    /// landscape both are up, and the one going still holds what it had.
+    /// landscape, so a turn builds it again. Read once the other host's copy
+    /// has gone: for a moment both are up, and the one going still holds what
+    /// it had.
     @MainActor
     func testACommunityPreviewKeepsItsChartThroughRotation() {
         let app = startUpright { launchCommunity(scenario: .seeded) }

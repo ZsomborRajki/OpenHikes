@@ -2,46 +2,18 @@
 //  CommunityPhotoUITests.swift
 //  OpenHikesUITests
 //
-//  Photographs somebody added to a trail they did not publish.
+//  Photographs somebody added to a trail they did not publish: on a published
+//  hike whose author shared none, and on an OpenStreetMap route.
 //
-//  ``SeededCommunityTransport`` hangs one contributed set on a published hike
-//  whose own author published no photographs, and one on an OpenStreetMap
-//  route — which carries none because nothing curated ever does. That pairing
-//  is what this class is for: the two targets go through
-//  ``CommunityIdentity`` into one code path, and the curated half is the one
-//  with no record anywhere in the database for a contribution to point at.
-//
-//  What is faked is only the transport. These pictures are real JPEGs written
-//  to disk, read back through the real decode, merged by the real
-//  ``CommunityHikeDetail/galleryPhotos``, and drawn by the real strip and the
-//  real viewer — so a case that opens one is testing the app.
-//
-//  Three things are asserted, and each is something nothing else can reach:
-//
-//  - **A trail with no photographs of its own gets some.** That is the whole
-//    feature, and before it a curated route's screen had no strip at all.
-//  - **The credit is on the photograph.** These sit on a screen headed with
-//    somebody else's name, so the credit is the only thing saying whose they
-//    are. It is the caption in the bar along the photograph's foot.
-//  - **Report and Block are about the contributor.** Guideline 1.2's two
-//    halves follow the content rather than the hike: blocking whoever
-//    published the trail would hide nothing about a photograph somebody else
-//    put on it.
-//
-//  What is deliberately *not* here is the merged numbering, where an
-//  author's pictures come first and a contributed set follows.
-//  ``CommunityContributedGalleryTests`` asks about that directly and can, and
-//  reaching it from a launch would mean hanging a set on the one seeded hike
-//  whose gallery size `CommunityUITests` already pins.
-//
+//  They sit on a screen headed with somebody else's name, so the credit in the
+//  bar along a photograph's foot is all that says whose they are. How they are
+//  numbered after an author's own is ``CommunityContributedGalleryTests``'.
 
 import XCTest
 
 nonisolated final class CommunityPhotoUITests: XCTestCase {
     // MARK: - A trail that had none
 
-    /// The published half: a hike whose author shared no photographs, opened
-    /// after somebody else added three.
     @MainActor
     func testAPublishedHikeShowsPhotographsSomebodyElseAdded() {
         let app = launchCommunity(scenario: .seeded)
@@ -61,10 +33,8 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
         }
     }
 
-    /// The curated half, and the one that could not work by accident: an
-    /// OpenStreetMap route has no record in the public database, so a
-    /// contribution reaching it proves the target is an identity rather than a
-    /// reference.
+    /// An OpenStreetMap route has no record in the public database, so what a
+    /// contribution points at is an identity and not a record.
     @MainActor
     func testAnOpenStreetMapRouteShowsPhotographsSomebodyAdded() {
         let app = launchCommunity(scenario: .curated)
@@ -83,8 +53,6 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
 
     // MARK: - Whose photograph it is
 
-    /// The credit, which is the only thing on this screen saying that these
-    /// pictures are not the hike author's.
     @MainActor
     func testAContributedPhotographIsCreditedToWhoeverAddedIt() {
         let app = launchCommunity(scenario: .seeded)
@@ -111,10 +79,9 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
 
     // MARK: - Guideline 1.2, on the photograph
 
-    /// Both halves, on the picture rather than on the hike. The menu names the
-    /// contributor — not whoever published the trail — which is the whole
-    /// reason it exists: blocking the trail's author would hide nothing about
-    /// somebody else's photograph on it.
+    /// Guideline 1.2's two halves follow the photograph and not the hike. The
+    /// menu names the contributor: blocking the trail's author would hide
+    /// nothing about somebody else's photograph on it.
     @MainActor
     func testAContributedPhotographCanBeReportedAndItsAuthorBlocked() {
         let app = launchCommunity(scenario: .seeded)
@@ -143,11 +110,9 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
         )
     }
 
-    /// The hike author's own photographs get no such menu, and that absence is
-    /// the statement: reporting or blocking over one of those is about the
-    /// hike, and the hike's own screen one push back already offers both. Two
-    /// doors to the same two actions naming different records is the bug this
-    /// menu exists to prevent.
+    /// The hike author's own photographs get no such menu. The hike's screen
+    /// offers both actions already, and two ways to them that name different
+    /// records would be a bug.
     @MainActor
     func testTheHikeAuthorsOwnPhotographHasNoPerPhotoMenu() {
         let app = launchCommunity(scenario: .seeded)

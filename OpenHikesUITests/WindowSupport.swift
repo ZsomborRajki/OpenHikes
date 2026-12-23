@@ -3,9 +3,9 @@
 //  OpenHikesUITests
 //
 //  Where the app's window is, whether XCUITest's hit test can be believed in
-//  it, and how it is turned, for every class in this bundle. The first two have
-//  one answer on every iPhone and another on the iPhone Duo's inner display
-//  turned to landscape, which is the way up that display opens.
+//  it, and how it is turned. The first two have one answer on every iPhone and
+//  another on the iPhone Duo's inner display turned to landscape, which is the
+//  way up that display opens.
 //
 
 import XCTest
@@ -13,11 +13,10 @@ import XCTest
 extension XCTestCase {
     /// The app's window, in the space every element's frame is measured in.
     ///
-    /// Not `app.frame`. On the iPhone Duo's inner display turned to landscape
-    /// that keeps the display's portrait size, 669 × 951, while the window and
-    /// everything in it measure 951 × 669 — so a point tested against it is
-    /// tested against the wrong shape. Everywhere else the two are the same
-    /// rectangle. `app.frame` stands in only before there is a window.
+    /// Not `app.frame`, which on the iPhone Duo's inner display turned to
+    /// landscape keeps the display's portrait size, 669 × 951, while the window
+    /// and everything in it measure 951 × 669. Everywhere else the two are the
+    /// same. `app.frame` stands in only before there is a window.
     @MainActor
     func windowFrame(of app: XCUIApplication) -> CGRect {
         let window = app.windows.firstMatch
@@ -25,23 +24,13 @@ extension XCTestCase {
     }
 
     /// Whether `isHittable` is wrong in `window`: on the iPhone Duo's inner
-    /// display turned to landscape, where `app.frame` is the window's size
-    /// turned back to portrait, and on an iPad either way up.
+    /// display turned to landscape, and on an iPad either way up.
     ///
-    /// There XCUITest answered *not hittable* for every element in the side
-    /// panel — the hike screen's Back button among them, in plain sight at
-    /// the panel's top — while the map's own buttons beside the panel
-    /// answered yes. The screenshot set's scrolls swiped *Find Photos* up
-    /// past the panel's header and back again for want of a yes. Taps and
-    /// drags are aimed at frames, which are measured in the turned window,
-    /// and they land. On the same display upright, and on any other iPhone in
-    /// landscape, `app.frame` turns with the window and this is false.
-    ///
-    /// An iPad gives the same answers with an `app.frame` that is the window's
-    /// own, so it is named rather than measured: a hike row, the Back button
-    /// and a photo tile all answered no, and a tap on each landed — on an iPad
-    /// Pro 13-inch simulator on iOS 27.2, where the tree lists a `Toolbar` as
-    /// tall as the panel over the panel's contents.
+    /// There XCUITest answers *not hittable* for everything in the side panel,
+    /// while taps and drags aimed at frames land. On the Duo it can be told
+    /// from `app.frame`, which is the window's size turned back to portrait. An
+    /// iPad's `app.frame` is the window's own, so it is named: measured on an
+    /// iPad Pro 13-inch simulator on iOS 27.2.
     @MainActor
     func hitTestIsUnreliable(in app: XCUIApplication, window: CGRect) -> Bool {
         if UIDevice.current.userInterfaceIdiom == .pad { return true }
@@ -60,9 +49,8 @@ extension XCTestCase {
     /// simulator keeps the way up it was left in, and every other class is
     /// written for portrait.
     ///
-    /// The window can be at rest while the screen in it is still moving
-    /// between the sheet and the side panel, so what a test reads next is
-    /// waited on.
+    /// The window can be at rest while the screen in it is still moving between
+    /// the sheet and the side panel, so what a test reads next is waited on.
     ///
     /// On an open iPhone Duo this fails: `XCUIDevice` does not turn the inner
     /// display, and hinge does (`Scripts/duo-pose.sh`).
@@ -77,8 +65,8 @@ extension XCTestCase {
         assertWindow(of: app, is: orientation, "the app should have turned", file: file, line: line)
     }
 
-    /// Launches with the phone upright, whatever was left behind: a run that
-    /// was killed never reached its teardown.
+    /// Launches with the phone upright: a run that was killed never reached its
+    /// teardown.
     @MainActor
     func startUpright(
         file: StaticString = #filePath,

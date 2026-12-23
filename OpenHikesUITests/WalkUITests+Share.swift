@@ -2,11 +2,9 @@
 //  WalkUITests+Share.swift
 //  OpenHikesUITests
 //
-//  Sharing a walk as a picture: *Share* on the summary opens the card on one
-//  of the hike's own photographs, with the others, the map and the library in
-//  a strip beside it — a box that moves when dragged and shows its options
-//  when tapped, the card's shape, a box hidden and brought back, and the
-//  share item ready to send. And the same card from the hike's own *Share*.
+//  Sharing a walk as a picture: the card's photographs and map, its shape, its
+//  boxes, which can be moved, resized, hidden and brought back, and the same
+//  card from the hike's own *Share*.
 //
 
 import XCTest
@@ -20,14 +18,13 @@ extension WalkUITests {
         XCTAssertTrue(walkShareBox(.route, in: app).exists)
         keepScreenshot("Share card, as opened", of: app)
 
-        // A first card opens with its figures selected, which is how a hiker
-        // learns the boxes are theirs to change.
+        // A first card opens with its figures selected.
         let controls = element("walk-share-controls", in: app)
         XCTAssertTrue(controls.waitForExistence(timeout: UITestTimeout.existence), "a first card shows a box's options")
 
         // Straight up, away from the corner the figures are held in. A box
-        // comes to rest on any line within a few points of where it was let
-        // go, so this allows for the pull.
+        // comes to rest on any line within a few points of where it was let go,
+        // so this allows for the pull.
         let before = stats.frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let grab = origin.withOffset(CGVector(dx: before.midX, dy: before.midY))
@@ -58,7 +55,6 @@ extension WalkUITests {
         let route = walkShareBox(.route, in: app)
         let picture = element("walk-share-picture", in: app)
 
-        // Another of the hike's photographs, one tap away.
         let second = app.buttons["walk-share-photo-1"]
         second.tap()
         XCTAssertTrue(waitUntilSelected(second), "the card moves to the photo that was tapped")
@@ -84,7 +80,6 @@ extension WalkUITests {
         XCTAssertTrue(square.isSelected)
         keepScreenshot("Share card, square", of: app)
 
-        // Hidden from the box's own options, and back from the layout menu.
         if !element("walk-share-controls", in: app).exists { stats.tap() }
         tapWhenReady(app.buttons["walk-share-hide"])
         XCTAssertTrue(stats.waitForNonExistence(timeout: UITestTimeout.existence), "Hide takes the box off the card")
@@ -93,8 +88,8 @@ extension WalkUITests {
         XCTAssertTrue(stats.waitForExistence(timeout: UITestTimeout.existence), "Reset Layout brings it back")
     }
 
-    /// A box can be drawn smaller than two fingertips, so with one selected a
-    /// pinch anywhere on the picture resizes it.
+    /// A box can be drawn smaller than two fingertips, so a pinch anywhere on
+    /// the picture resizes the selected one.
     @MainActor
     func testPinchingThePictureResizesTheSelectedBox() {
         let app = launchWalkShare()
@@ -121,7 +116,7 @@ extension WalkUITests {
     }
 
     /// *Share Picture* under the hike's own *Share* opens the card of its
-    /// latest walk, and closing it comes back to the hike's screen.
+    /// latest walk.
     @MainActor
     func testHikeShareMenuOffersItsLatestWalkAsAPicture() {
         let app = launchWalkShare()
@@ -139,13 +134,12 @@ extension WalkUITests {
         XCTAssertFalse(app.buttons["walk-share"].exists, "not to a walk's summary nobody opened")
     }
 
-    /// A story is 16 to 9, so well over this many times as tall as wide.
+    /// A story is 16 to 9.
     private static let storyHeightShare: CGFloat = 1.5
     private static let shareDragUp: CGFloat = 200
     private static let shareDragPress: TimeInterval = 0.2
     /// How far the fingers spread, and the least the box should have grown:
-    /// well short of the spread, since a synthesized pinch ends where it
-    /// likes.
+    /// well short of the spread, since a synthesized pinch ends where it likes.
     private static let sharePinch: CGFloat = 1.6
     private static let sharePinchFloor: CGFloat = 1.15
     /// A little more than ``WalkShareLayout/snapDistance``, which the test

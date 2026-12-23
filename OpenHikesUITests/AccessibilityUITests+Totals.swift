@@ -3,15 +3,13 @@
 //  OpenHikesUITests
 //
 //  The library's *Totals*: the figures, the month chart and the records.
-//  In the sweep from the day it exists, because a screen added outside it is
-//  what #662 had to go back for.
 //
 
 import XCTest
 
 extension AccessibilityUITests {
-    /// The bundled track carries a clock, so it counts as walked and the
-    /// screen has a year's figures, a chart and a record to audit.
+    /// The bundled track carries a clock, so it counts as walked and there is
+    /// something to audit.
     @MainActor
     func testLibraryTotalsPassAccessibilityAudit() throws {
         let app = launchApp(

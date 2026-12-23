@@ -2,17 +2,15 @@
 //  WalkUITests+JunctionWarnings.swift
 //  OpenHikesUITests
 //
-//  The junction warnings button on the map's leading edge — see
-//  `MapCoordinator+JunctionButton.swift`. What it makes the phone say is
-//  `JunctionGuideTests`'s to check: a UI launch takes no fixes for it and
-//  says nothing aloud.
+//  The junction warnings button on the map's leading edge: see
+//  `MapCoordinator+JunctionButton.swift`. A UI launch takes no fixes for it and
+//  says nothing aloud, so what is said is `JunctionGuideTests`'.
 //
 
 import XCTest
 
 extension WalkUITests {
-    /// There while a walk is under way and not before, off until it is
-    /// tapped, and its state is its accessibility trait.
+    /// There only while a walk is under way, and off until it is tapped.
     @MainActor
     func testJunctionWarningsAreSwitchedFromTheMapDuringAWalk() {
         let app = launchApp(arguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)"])

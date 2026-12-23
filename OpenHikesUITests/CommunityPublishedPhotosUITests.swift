@@ -2,27 +2,13 @@
 //  CommunityPublishedPhotosUITests.swift
 //  OpenHikesUITests
 //
-//  What a hike that is already live offers when its author comes back to it.
+//  What a hike that is already live offers its author.
 //
-//  This is the one state in the app that could publish a duplicate, and it
-//  could do it in a single tap. A published hike's menu led with *Share
-//  Again*; a submission cannot be amended, so that made a second listing of
-//  the same walk and pointed this device at it, leaving the first live,
-//  findable and invisible to the person who made it. The hiker's actual errand
-//  — the photographs they got off the camera after the walk went up — had
-//  nowhere to go at all.
-//
-//  So the assertion is in two halves, and the negative one is the point:
-//  *Add Photos to This Trail* is there, and nothing is beside it but the two
-//  items about the listing itself, whatever a fourth might be called. A unit test
-//  can pin where a contribution is aimed, and does — see
-//  ``CommunityOwnListingPhotosTests``. Only a launch can say what the menu on
-//  a live hike puts under the hiker's thumb.
-//
-//  The scenario is ``SeededCommunityScenario/published``, which is the only
-//  way automation reaches that state: ``CommunityPublicationCheck`` writes
-//  ``Hike/communityListingID`` from `publication(of:)`'s answer, and nothing
-//  else does.
+//  A submission cannot be amended, so sharing a published hike again would make
+//  a second listing and leave the first live and forgotten. The menu therefore
+//  offers *Add Photos to This Trail* and the two items about the listing
+//  itself, and nothing else. ``CommunityOwnListingPhotosTests`` pins where the
+//  photographs are sent.
 //
 
 import XCTest
@@ -40,11 +26,9 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
     func testAPublishedHikeOffersPhotographsRatherThanASecondCopy() {
         let app = shareTheImportedHike(scenario: .published)
 
-        // Back out and in again, which is what asks the publication check a
-        // second time: it runs from a `.task(id: hike.id)` on the share
-        // button, and the id does not change when a submission is written, so
-        // its first run was against a hike that had none. Re-entering is also
-        // what a hiker does.
+        // Out and in again: the check that finds the hike published runs from a
+        // `.task(id: hike.id)`, and a submission does not change the id, so its
+        // first run was before there was one.
         popScreen(in: app)
         openHikeDetail(in: app)
 
@@ -87,19 +71,13 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
         )
     }
 
-    /// The other half of dropping *Share Again*: a takedown has to be
-    /// survivable.
+    /// A takedown is survivable. Nothing tells this device when a reviewer
+    /// removes a listing, so the hike goes on reading published, with no share
+    /// form and its photographs aimed at a listing that is gone. This walks the
+    /// way back: ask, be told, reset, share.
     ///
-    /// Nothing tells this device when a reviewer removes a listing, so a
-    /// published hike goes on reading published — and since it is published it
-    /// offers no share form, aims its photographs at a listing that is gone,
-    /// and is refused as a retread if the walk is recorded again. Every way
-    /// out is shut. This walks the way back in: ask, be told, reset, share.
-    ///
-    /// ``SeededCommunityScenario/takenDown`` is what makes it reachable — one
-    /// yes from `publication(of:)` so the device believes it is live, and
-    /// `nil` afterwards. Believing it first is the point; a scenario that
-    /// always said `nil` would never reach the published menu at all.
+    /// ``SeededCommunityScenario/takenDown`` says yes once, because the hike
+    /// has to be believed live to reach the published menu.
     @MainActor
     func testAHikeWhoseListingIsGoneCanBeSharedAgain() {
         let app = shareTheImportedHike(scenario: .takenDown)
@@ -121,10 +99,8 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
         )
         tapWhenReady(reset)
 
-        // The assertion that matters is not the alert but what the hike can do
-        // afterwards: the share form is the thing a published hike does not
-        // have, so reaching it is proof the reset undid the publication rather
-        // than only the badge.
+        // A published hike has no share form, so reaching it shows that the
+        // reset undid the publication and not only the badge.
         tapWhenReady(element("community-share-button", in: app))
         XCTAssertTrue(
             element("community-author-field", in: app)
@@ -133,17 +109,10 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
         )
     }
 
-    /// The way back has to say so when the store refuses it.
+    /// A reset the store refuses is told, or it would look like one that was
+    /// never pressed, and the hike goes on being what its menu says it is.
     ///
-    /// ``CommunityPublicationCheckTests`` pins the model's half: a refused save
-    /// puts both record names back and leaves unrelated edits alone. What only
-    /// a launch can show is that the tap *tells* the hiker — a reset that was
-    /// refused and said nothing looks exactly like one that was never pressed —
-    /// and that the hike afterwards still is what its menu says it is, rather
-    /// than reading unshared on screen while the store still holds both names.
-    ///
-    /// A disk that fails on request is not something automation can ask for,
-    /// so `--ui-test-refuse-publication-reset` makes the save throw.
+    /// `--ui-test-refuse-publication-reset` makes the save throw.
     @MainActor
     func testARefusedResetIsToldAndLeavesTheHikePublished() {
         let app = shareTheImportedHike(
@@ -170,8 +139,8 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
         refusal.buttons["OK"].tap()
         XCTAssertTrue(waitUntil { !refusal.exists }, "OK should close the notice")
 
-        // Reaching the published menu again is the assertion: a hike whose
-        // reset had gone through is shareable, and its button opens the form.
+        // The published menu again: a hike whose reset had gone through would
+        // open the form.
         tapWhenReady(element("community-share-button", in: app))
         XCTAssertTrue(
             element("community-liveness-button", in: app)

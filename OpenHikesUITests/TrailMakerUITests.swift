@@ -4,38 +4,17 @@
 //
 //  Drawing a trail, from the pill on the map to a row in the library.
 //
-//  Nothing below this can reach it. The map is a `UIViewRepresentable` around
-//  `MKMapView`, the pill is a UIKit subview positioned by a constraint the
-//  sheet drives, and a press that becomes a waypoint is resolved by a gesture
-//  recognizer whose state and location the touch system sets — so the one
-//  question this feature exists to answer, *does pressing the map put a point
-//  down*, has no unit test and cannot have one. A press opens the place sheet,
-//  and whether its *Add Stop* is reachable over the map sheet is a fact about
-//  presentation that only a real simulator knows.
-//
-//  What the suites next door cover instead: `TrailDraftTests` the arithmetic,
-//  `TrailDraftLegTests` the legs and the toggle, `TrailLegRouterTests` the
-//  routing over the OpenStreetMap graph, `TrailDraftRoutingTests` who is
-//  asked and how often, `TrailDraftSaveTests` the row that comes out,
-//  `TrailDraftControllerTests` the two pills' exclusion and the guards, and
-//  `MapCoordinatorTests+TrailDraft` the map's half with a real `MKMapView` and
-//  a synthesised point. Editing a drawing has three more —
-//  `TrailDraftEditingTests` for what each operation does to the list,
-//  `TrailLegMemoTests` for the shapes it restores, and
-//  `MapCoordinatorTests+TrailDraftEditing` for the leg press and the drag
-//  against a real map. `TrailPlaceTests` covers a place's value and its
-//  ordering, `TrailDraftPlaceTests` what adding one does to the draft,
-//  `TrailStopSlotTests` the open fields and where *Add Stop* puts a point,
-//  `TrailStopRecentsTests` what the search remembers,
-//  `MapCoordinatorTests+TrailDraftRouteChoices` the alternatives and the time
-//  bubble, and `GPXPlaceRoundTripTests` the `<wpt>` either way. This is the
-//  one that presses the buttons.
+//  Whether pressing the map puts a point down has no unit test and cannot have
+//  one: the touch system sets the recognizer's state and location. Nor can one
+//  say whether the place sheet a press opens is within reach over the map
+//  sheet. Here the buttons are pressed; what each does to the draft is the unit
+//  suites'.
 //
 
 import XCTest
 
 nonisolated final class TrailMakerUITests: XCTestCase {
-    /// What the drawn trail is named, and what the library row is found by.
+    /// What the drawn trail is named.
     private static let trailName = "Saturday Ridge"
 
     /// The whole feature end to end: open the maker from the map, put three
@@ -44,8 +23,8 @@ nonisolated final class TrailMakerUITests: XCTestCase {
     func testDrawingATrailSavesItToTheLibrary() {
         let (app, map) = launchTrailMaker()
 
-        // Nothing is down yet: two empty fields, as Apple Maps opens its
-        // directions, and a sentence saying what to do about them.
+        // Nothing is down yet: two empty fields, and a sentence saying what to
+        // do about them.
         XCTAssertTrue(
             element("trail-draft-open-start", in: app).exists
                 && element("trail-draft-open-destination", in: app).exists,
@@ -67,8 +46,6 @@ nonisolated final class TrailMakerUITests: XCTestCase {
 
         drawTrailPoints(Self.trailSpots, on: map, in: app)
 
-        // Three points, in the order they went down, with the running length
-        // on the header beside them.
         XCTAssertTrue(
             element("trail-draft-point-3", in: app).exists,
             "the third point should be listed"
@@ -79,13 +56,9 @@ nonisolated final class TrailMakerUITests: XCTestCase {
         )
         XCTAssertTrue(save.isEnabled, "three points is a trail")
 
-        // Named on the way out, in the alert Save opens — the same shape a
-        // stopped recording is named in, and the only place the maker asks.
         save.tap()
         nameTheTrail(Self.trailName, in: app)
 
-        // A saved trail lands exactly where a stopped recording lands: on its
-        // own screen, over a map drawing it.
         XCTAssertTrue(
             app.navigationBars[Self.trailName].waitForExistence(
                 timeout: UITestTimeout.navigation
@@ -93,15 +66,12 @@ nonisolated final class TrailMakerUITests: XCTestCase {
             "saving should open the trail it just made"
         )
 
-        // And it is in the library, which is the claim that matters: a drawn
-        // trail is an ordinary hike from here on, reachable the way every
-        // other hike is.
         popScreen(in: app)
         awaitHikeRow(titled: Self.trailName, in: app)
     }
 
-    /// The ✕ is the explicit destructive way out, so it asks what becomes
-    /// of the drawing, and *Discard Trail* throws it away.
+    /// The ✕ asks what becomes of the drawing, and *Discard Trail* throws it
+    /// away.
     @MainActor
     func testClosingCanDiscardTheDrawing() {
         let (app, map) = launchTrailMaker()
@@ -109,7 +79,6 @@ nonisolated final class TrailMakerUITests: XCTestCase {
 
         closeTrailMaker(choosing: "Discard Trail", in: app)
 
-        // And nothing was kept: reopening the maker starts from nothing.
         openTrailMaker(in: app)
         XCTAssertTrue(
             element("trail-draft-empty", in: app).waitForExistence(
@@ -119,8 +88,7 @@ nonisolated final class TrailMakerUITests: XCTestCase {
         )
     }
 
-    /// Back is the quiet way out: it keeps the drawing without asking, and the
-    /// next visit picks it up where it was left.
+    /// Back keeps the drawing without asking, and the next visit picks it up.
     @MainActor
     func testBackKeepsTheDrawingForLaterWithoutConfirmation() {
         let (app, map) = launchTrailMaker()
@@ -144,9 +112,8 @@ nonisolated final class TrailMakerUITests: XCTestCase {
         )
     }
 
-    /// The pill takes the slot the camera pill is in, and the two are offered
-    /// on opposite signals — so the search screen has one and a hike's screen
-    /// has the other, never both.
+    /// The maker's pill and the camera's share one slot: the search screen has
+    /// the first and a hike's screen the second, never both.
     @MainActor
     func testTheMakerAndCameraPillsTakeTurns() {
         let app = launchApp(
@@ -164,14 +131,13 @@ nonisolated final class TrailMakerUITests: XCTestCase {
         )
         XCTAssertFalse(camera.exists, "and not the camera, which has nothing to file into")
 
-        // A hike's own screen is the camera's half of the arrangement.
         openHikeDetail(in: app)
         XCTAssertTrue(
             camera.waitForExistence(timeout: UITestTimeout.existence),
             "a pushed hike offers the camera"
         )
-        // Waited on rather than asserted outright: the pill leaves on a fade,
-        // and it is still in the hierarchy for the quarter-second that takes.
+        // Waited for: the pill leaves on a fade, and is in the hierarchy until
+        // it is over.
         XCTAssertTrue(
             waitUntil { !maker.exists },
             "the maker should give up the slot it shares with the camera"
@@ -184,23 +150,12 @@ nonisolated final class TrailMakerUITests: XCTestCase {
         )
     }
 
-    /// The switch that makes legs follow mapped paths, and the one thing it
-    /// is gated on.
+    /// The switch that makes legs follow mapped paths is offered only when
+    /// there is a graph to ask.
     ///
-    /// **What this covers that nothing below it can**: the trail graph
-    /// reaching the maker at all. The router is handed to
-    /// ``TrailDraftController`` by `OpenHikesModel+Composition.swift`, and
-    /// whether that wiring happened is invisible to every unit test — the
-    /// maker builds and draws perfectly well with no router, which is exactly
-    /// the bug this would otherwise ship. The switch is offered when there is
-    /// a graph to ask and withheld when there is not, so its presence is the
-    /// wiring made visible.
-    ///
-    /// The routing itself is asserted next door in `TrailLegRouterTests`,
-    /// against graphs built in code: which path a leg follows is arithmetic
-    /// over coordinates, and driving it through a simulator would be a slower
-    /// way of asking a worse question — where the camera happens to be
-    /// pointing.
+    /// So its presence shows that the trail graph reached the maker at all
+    /// (`OpenHikesModel+Composition.swift`): the maker builds and draws
+    /// perfectly well without one, and no unit test sees the difference.
     @MainActor
     func testTheSwitchIsOfferedOnlyWhenThereIsAGraphToAsk() {
         let withoutGraph = launchApp()
@@ -223,9 +178,7 @@ nonisolated final class TrailMakerUITests: XCTestCase {
         )
     }
 
-    /// Turning it off keeps the drawing, which is the half of *re-resolve,
-    /// don't discard* a hiker would notice: a switch that threw away the
-    /// points would be one nobody could risk touching.
+    /// Turning it off keeps the points.
     @MainActor
     func testTurningPathFollowingOffKeepsTheDrawing() {
         let (app, map) = launchTrailMaker(
@@ -272,20 +225,11 @@ nonisolated final class TrailMakerUITests: XCTestCase {
 
 // MARK: - Editing what is already drawn
 
-/// The editing gestures, which are the ones a suite below this cannot reach at
-/// all.
-///
-/// Every operation's arithmetic is asserted next door, in
-/// `TrailDraftEditingTests` for what each does to the list, and none of that
-/// says whether a hiker can *get* to any of it. A swipe action, a direct
-/// drag and a press that lands on a line are three things only a real
-/// simulator does, and the first two were wrong the first time on the hikes
-/// list. This is where they are pressed.
+/// A swipe action, a direct drag and a press that lands on a line are gestures
+/// only a simulator makes.
 extension TrailMakerUITests {
-    /// Taking a stop out.
-    ///
-    /// Through the platform's trailing swipe action. The list rests outside
-    /// edit mode, so no delete circle occupies the leading edge.
+    /// Through the trailing swipe action: the list rests outside edit mode, so
+    /// no delete circle occupies the leading edge.
     @MainActor
     func testRemovingAStop() {
         let (app, map) = launchTrailMaker()
@@ -310,8 +254,8 @@ extension TrailMakerUITests {
         )
     }
 
-    /// *Add Stop* on a pin dropped on a leg puts the point **into** it, which
-    /// cannot be told apart from an append without a real map.
+    /// *Add Stop* on a pin dropped on a leg puts the point into it, not onto
+    /// the end.
     @MainActor
     func testPressingALegAddsAPointInTheMiddle() {
         let (app, map) = launchTrailMaker()
@@ -319,8 +263,9 @@ extension TrailMakerUITests {
         drawTrailPoints(ends, on: map, in: app)
         let length = element("trail-draft-length", in: app).label
 
-        // A third of the way along the straight leg between the two presses —
-        // not halfway, where the route's time bubble sits and takes the press.
+        // A third of the way along the straight leg between the two presses:
+        // halfway is where the route's time bubble sits, which would take the
+        // press.
         let onTheLeg = CGVector(
             dx: ends[0].dx + (ends[1].dx - ends[0].dx) / 3,
             dy: ends[0].dy + (ends[1].dy - ends[0].dy) / 3
@@ -333,11 +278,10 @@ extension TrailMakerUITests {
             third.waitForExistence(timeout: UITestTimeout.navigation),
             "Add Stop should put a third point down"
         )
-        // **It went in at row two, which is the whole of what *into* means.**
-        // An append would leave row two sitting at the trail's old length; an
-        // insert moves it somewhere short of it. The distance a row prints
-        // under its heading is hidden from VoiceOver, which hears it in the
-        // row's accessibility value instead, so that is where it is read.
+        // It went in at row two: an append would leave row two at the trail's
+        // old length, and an insert moves it short of it. The distance under a
+        // row's heading is hidden from VoiceOver, so it is read from the row's
+        // value.
         XCTAssertFalse(
             (element("trail-draft-point-2", in: app).value as? String ?? "").contains(length),
             "a point appended to the end would have left row two at \(length)"
@@ -348,11 +292,8 @@ extension TrailMakerUITests {
         )
     }
 
-    /// Reordering directly, without an Edit/Done mode to enter first.
-    ///
-    /// The drag still has to be slow and held, because a reorder commits on the
-    /// *drop*. That was paid for once on `HikeOrderUITests` and is not
-    /// rediscovered here.
+    /// Reordering directly, with no Edit mode to enter first. The drag is slow
+    /// and held, because a reorder commits on the drop.
     @MainActor
     func testReorderingThePoints() {
         let (app, map) = launchTrailMaker()
@@ -362,14 +303,11 @@ extension TrailMakerUITests {
         let first = element("trail-draft-point-1", in: app)
         XCTAssertFalse(app.navigationBars.buttons["Edit"].exists)
 
-        // A press and hold anywhere on the row lifts it; its grabber is only a sign.
-        // The destination goes to the top, turning the route round: a
-        // one-place move is the drop iOS 27.0's `reorderable()` sometimes
-        // misplaces — see `TrailStopReordering.swift`.
+        // A press and hold anywhere on the row lifts it. The destination goes
+        // to the top, because a one-place move is the drop iOS 27.0's
+        // `reorderable()` sometimes misplaces: see `TrailStopReordering.swift`.
         //
-        // The line is a different line afterwards, which is the whole point
-        // of the operation: the same three places walked in another order are
-        // a different length.
+        // The same three places in another order are a different length.
         XCTAssertTrue(
             dragRouteRow(
                 element("trail-draft-point-3", in: app),
@@ -378,14 +316,12 @@ extension TrailMakerUITests {
             "reordering the points should change the trail they describe"
         )
 
-        // The explicit close and save controls remain available because there
-        // is no editing mode to take over the toolbar.
         XCTAssertTrue(
             element("trail-draft-close", in: app).exists,
             "the ✕ stays put while rows are being dragged"
         )
-        // Save is the system's confirm button, which is itself called Done;
-        // any other Done up there would be an editing mode's.
+        // Save is the system's confirm button, which is itself called Done: any
+        // other Done up there would be an editing mode's.
         XCTAssertEqual(
             app.navigationBars.buttons
                 .matching(NSPredicate(format: "label == 'Done' AND identifier != 'trail-draft-save'"))
@@ -402,16 +338,12 @@ extension TrailMakerUITests {
 
 // MARK: - The route list, and the search behind it
 
-/// The Apple Maps arrangement: a start, its stops and its destination, each row
-/// a field that opens a search, with *Add Stop* pinned under them.
-///
-/// Only a simulator can answer whether a place picked in the sheet lands in
-/// the row the sheet was opened from. `TrailDraftTests` covers what the draft
-/// does with a name once it has one; this presentation path is not reachable
-/// from there.
+/// The route list: each row is a field that opens a search, with *Add Stop*
+/// under them. Only a simulator shows that a place picked in the sheet lands in
+/// the row the sheet was opened from.
 extension TrailMakerUITests {
-    /// The two empty fields each open the search on themselves, and *Add Stop*
-    /// waits until both are filled.
+    /// The two empty fields each open the search, and *Add Stop* waits until
+    /// both are filled.
     @MainActor
     func testTheOpenFieldsOpenTheSearch() {
         let (app, map) = launchTrailMaker()
@@ -431,8 +363,8 @@ extension TrailMakerUITests {
             app.navigationBars["Destination"].exists,
             "the sheet should say which field it was opened from"
         )
-        // Offered with no fix and no recents at all, which is this launch: the
-        // row waits for a position rather than being missing until one comes.
+        // This launch has no fix and no recents: the row waits for a position
+        // rather than being missing until one comes.
         XCTAssertTrue(
             element("trail-stop-search-here", in: app).exists,
             "My Location should head the list before anything is typed"
@@ -459,15 +391,15 @@ extension TrailMakerUITests {
         element("trail-stop-search-cancel", in: app).tap()
     }
 
-    /// A stop remains a tappable search field while it also carries the direct
-    /// drag and trailing swipe gestures.
+    /// A stop is still a tappable search field while it carries the drag and
+    /// the swipe.
     @MainActor
     func testTappingAStopOpensTheSearchOnThatRow() {
         let (app, map) = launchTrailMaker()
         drawTrailPoints(Self.trailSpots, on: map, in: app)
 
-        // The middle of three, so the sheet has a role to name that is neither
-        // of the two ends — which is what says it opened on *this* row.
+        // The middle of three, whose role is neither of the two ends', so the
+        // sheet says which row it opened on.
         element("trail-draft-point-2", in: app).tap()
 
         XCTAssertTrue(
@@ -482,19 +414,15 @@ extension TrailMakerUITests {
         )
         element("trail-stop-search-cancel", in: app).tap()
 
-        // And the drawing is untouched: opening a search places nothing.
         XCTAssertTrue(
             waitUntil { element("trail-draft-point-3", in: app).exists },
             "cancelling the search should leave the route as it was"
         )
     }
 
-    /// Every row says what it is to the route, and the words are the ones a
-    /// hiker reads rather than a number.
-    ///
-    /// Under automation nothing reverse-geocodes — `makeTrailStopNaming()` is
-    /// `nil` when tests are running — so these are exactly the fallbacks, which
-    /// is what makes them assertable at all.
+    /// Every row says what it is to the route. Under automation nothing
+    /// reverse-geocodes, so these are the names a stop has without a place's:
+    /// `makeTrailStopNaming()` is `nil` when tests are running.
     @MainActor
     func testTheRouteReadsAsStartStopsAndDestination() {
         let (app, map) = launchTrailMaker()
@@ -517,20 +445,12 @@ extension TrailMakerUITests {
 
 // MARK: - The place sheet
 
-/// What a press on the map opens: Apple Maps' place card, and the one way a
-/// point goes down from the map.
-///
-/// What the sheet does to the draft is asserted next door —
-/// `TrailStopSlotTests` for where *Add Stop* puts a point,
-/// `TrailDraftPlaceTests` for removing a place, and
-/// `MapCoordinatorTests+TrailDraft` for the pin a press drops and the
-/// selection a tap raises. None of that says whether the sheet comes up over
-/// the map's own sheet and can be used there.
+/// What a press on the map opens, over the map's own sheet: the place card, and
+/// the one way a point goes down from the map.
 extension TrailMakerUITests {
-    /// A dropped pin's card says where it is. Closing the card leaves the pin
-    /// standing, as Apple Maps does, and a tap on the pin opens the card
-    /// again; *Remove Pin* is what takes it away, and it puts nothing on the
-    /// trail.
+    /// Closing a dropped pin's card leaves the pin standing, and a tap on the
+    /// pin opens the card again. *Remove Pin* is what takes it away, and it
+    /// puts nothing on the trail.
     @MainActor
     func testTheDroppedPinStaysUntilItIsRemoved() {
         let (app, map) = launchTrailMaker()
