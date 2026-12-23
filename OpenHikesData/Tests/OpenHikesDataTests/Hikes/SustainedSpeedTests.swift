@@ -2,14 +2,8 @@
 //  SustainedSpeedTests.swift
 //  OpenHikesDataTests
 //
-//  A hike's Max Speed, held to the walks that used to break it. The figure
-//  was the fastest single segment of the route under the on-foot ceiling, so
-//  one fix in the wrong place decided it: ordinary walks read 27 km/h, a
-//  hair under that ceiling, wherever the signal had been weak.
-//
-//  Every route here is walked north along a meridian at a known pace, so
-//  each expectation is a speed worked out by hand and none is read back from
-//  the code under test.
+//  A hike's Max Speed. Every route is walked north along a meridian at a known
+//  pace, so each expectation is a speed worked out by hand.
 //
 
 import CoreLocation
@@ -22,20 +16,17 @@ import Testing
 struct SustainedSpeedTests {
     /// An easy walk, in metres per second: 5 km/h.
     private static let pace = 1.4
-    /// How close a speed has to be to count as the one expected.
     private static let tolerance = 0.05
 
     private static let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    /// One metre north of the origin, in degrees, by the geometry the
-    /// statistics measure with.
+    /// One metre north, by the geometry the statistics measure with.
     private static let degreesPerMeter = 0.001 / RouteGeometry.distanceMeters(
         from: CLLocationCoordinate2D(latitude: 0, longitude: 0),
         to: CLLocationCoordinate2D(latitude: 0.001, longitude: 0)
     )
 
-    /// A fix `along` metres up the trail and `aside` metres east of it,
-    /// `seconds` into the walk.
+    /// `along` metres up the trail and `aside` metres east of it.
     private static func fix(
         along: Double,
         at seconds: TimeInterval?,
@@ -52,10 +43,9 @@ struct SustainedSpeedTests {
         )
     }
 
-    /// A stretch walked up the trail at one speed, a fix every `interval`
-    /// seconds: from `origin` metres at `clock` seconds, for `duration`. The
-    /// fix at the start is left out of every stretch but a route's first, so
-    /// stretches join into one walk.
+    /// Walked up the trail at one speed, from `origin` metres at `clock`
+    /// seconds. The fix at the start is left out of every stretch but a route's
+    /// first, so that stretches join into one walk.
     private static func stretch(
         for duration: TimeInterval,
         from origin: Double = 0,
@@ -73,7 +63,7 @@ struct SustainedSpeedTests {
         HikeRouteStatistics(distanceMeters: route.lengthMeters, route: route)
     }
 
-    /// The hike's Max Speed, in metres per second.
+    /// In metres per second.
     private static func fastest(of route: [RouteCoordinate]) -> Double? {
         statistics(of: route).maxMetersPerSecond
     }
@@ -87,10 +77,9 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
-    /// The shape of the report: a fix lands 15 m ahead of the one before it
-    /// and two seconds after it, as a receiver does when it finds the hiker
-    /// again. That one segment is 7.5 m/s, 27 km/h, and it is under the
-    /// ceiling that leaves a segment out, so it was the hike's Max Speed.
+    /// A fix lands 15 m ahead of the one before it and two seconds after it, as
+    /// a receiver does when it finds the hiker again: 7.5 m/s, 27 km/h, a hair
+    /// under the on-foot ceiling.
     @Test("one fix too far along the trail isn't the walk's fastest speed")
     func oneMisplacedFix() throws {
         var route = Self.stretch(for: 294, includingStart: true)
@@ -100,12 +89,10 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
-    /// The other way a fix is wrong, and the one two windows in a row do not
-    /// survive: a fix every ten seconds, and one of them 50 m to the side.
-    /// It is further from the fix half a minute before it and from the one
-    /// half a minute after, so both windows that meet at it read 7.8 km/h.
-    /// The legs either side of it are 5.2 m/s, which the recorder keeps.
-    /// The window before those two is measured without it.
+    /// A fix every ten seconds, and one of them 50 m to the side. It is further
+    /// from the fixes half a minute before and after it, so both windows that
+    /// meet at it read 7.8 km/h. The legs either side of it are 5.2 m/s, which
+    /// the recorder keeps.
     @Test("one fix off to the side isn't the walk's fastest speed")
     func oneFixAside() throws {
         var route = Self.stretch(for: 600, every: 10, includingStart: true)
@@ -114,15 +101,14 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
-    /// A minute and a half under trees or in a gorge: every fix is kept,
-    /// because each claims an accuracy inside the recorder's filter, and each
-    /// is 25 m off the trail on the other side from the last. Fix to fix
-    /// that is 51 m every seven seconds, 26 km/h, for as long as it lasts.
+    /// A minute and a half under trees or in a gorge: every fix claims an
+    /// accuracy inside the recorder's filter, and each is 25 m off the trail on
+    /// the other side from the last. Fix to fix that is 51 m every seven
+    /// seconds, 26 km/h.
     ///
-    /// The fixes alternate, which is the worst the rule can be handed: both
-    /// ends of a window inside the stretch are wrong in opposite directions.
-    /// Three windows in a row are longer than the stretch, so one of them
-    /// ends on the trail, and the walk reads a walk.
+    /// Alternating is the worst the rule can be handed: both ends of a window
+    /// are wrong in opposite directions. Three windows in a row are longer than
+    /// the stretch, so one of them ends on the trail.
     @Test("a stretch of weak signal isn't the walk's fastest speed")
     func weakSignal() throws {
         var route = Self.stretch(for: 301, includingStart: true)
@@ -139,8 +125,8 @@ struct SustainedSpeedTests {
 
     // MARK: A speed that was kept up
 
-    /// What the figure is for. Two minutes at a jog on the way down, a fix
-    /// every four seconds, are long enough to be measured three times over.
+    /// Two minutes at a jog, a fix every four seconds: long enough to be
+    /// measured three times over.
     @Test("a pace kept up for two minutes is the walk's fastest speed")
     func jog() throws {
         var route = Self.stretch(for: 301, includingStart: true)
@@ -150,10 +136,8 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: 3, absoluteTolerance: Self.tolerance))
     }
 
-    /// What the rule costs, held here so that nobody takes it for a fault:
-    /// a minute at the same jog is two windows of it and not three, so the
-    /// third is partly the walk either side, and the figure is between the
-    /// two paces.
+    /// What the rule costs, and no fault: a minute at the same jog is two
+    /// windows of it, and the third is partly the walk either side.
     @Test("a pace kept up for a minute reads under what it was")
     func shortJog() throws {
         var route = Self.stretch(for: 301, includingStart: true)
@@ -164,10 +148,9 @@ struct SustainedSpeedTests {
         #expect(fastest < 3 - Self.tolerance)
     }
 
-    /// 111 m in half a minute and then 111 m in each five minutes after it:
-    /// the first leg alone is 3.7 m/s, and nothing after it bears that out.
-    /// Two fixes cannot tell a sprint from a fix in the wrong place, so the
-    /// speed reported is one the stretches after it held too.
+    /// The first leg alone is 3.7 m/s. Two fixes cannot tell a sprint from a
+    /// fix in the wrong place, so the stretches after it have to bear the speed
+    /// out.
     @Test("a speed nothing after it bears out isn't the walk's fastest")
     func oneFastLeg() throws {
         let route = [
@@ -180,10 +163,9 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: 0.37, absoluteTolerance: Self.tolerance))
     }
 
-    /// Why the speed is held over half-minutes in a row and not measured
-    /// over the whole of them: out for 35 seconds, straight back, and out
-    /// again. End to end the first minute goes nowhere. Each window is the
-    /// pace it was walked at.
+    /// Why the speed is held over half-minutes in a row and not measured over
+    /// the whole of them: out for 35 seconds, straight back, and out again. End
+    /// to end the first minute goes nowhere.
     @Test("a turn back between two windows costs the speed nothing")
     func hairpins() throws {
         let out = Self.stretch(for: 35, includingStart: true)
@@ -196,10 +178,9 @@ struct SustainedSpeedTests {
     }
 
     /// A path that turns back on itself every 21 m, each leg a metre up the
-    /// slope from the last. End to end, half a minute of it is six metres,
-    /// so every window reads a crawl, and the hike's average, taken along
-    /// the line, is the walk's 5 km/h. The figure is wrong on the side it is
-    /// meant to be wrong on: under what was walked, and never over.
+    /// slope from the last: end to end, half a minute of it is six metres. The
+    /// figure is wrong on the side it is meant to be wrong on, under what was
+    /// walked and never over.
     @Test("a path that doubles back inside a window reads slow, never fast")
     func doublingBack() throws {
         let route = (0...120).map { index in
@@ -215,8 +196,7 @@ struct SustainedSpeedTests {
 
     // MARK: What is not a walk
 
-    /// A pause by hand at one car park and a resume at the next: two
-    /// kilometres in ten minutes that nobody walked.
+    /// Two kilometres in ten minutes, from one car park to the next.
     @Test("nothing is measured across a pause")
     func pause() throws {
         var route = Self.stretch(for: 140, includingStart: true)
@@ -226,11 +206,9 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
-    /// The recording lost the hiker for four minutes and the matcher drew a
-    /// mapped trail across the gap: 1,200 m, clocked evenly at 5 m/s. The
-    /// line is an inference and so is every speed along it. It is most of
-    /// this route's length, so the route's average is 11 km/h, and the hike's
-    /// Max Speed is not raised to that.
+    /// The matcher drew a mapped trail across four lost minutes: 1,200 m,
+    /// clocked evenly at 5 m/s. It is most of this route, so the average is
+    /// 11 km/h, and Max Speed is not raised to that.
     @Test("nothing is measured along a stretch nobody recorded")
     func inferredStretch() throws {
         var route = Self.stretch(for: 140, includingStart: true)
@@ -244,9 +222,8 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
-    /// An imported file with a chairlift in it, at 10 m/s. Nobody filtered
-    /// it, and the lift is not the walk's speed: not along it, not at its
-    /// ends, and not through the route's average, which it makes 18 km/h.
+    /// An imported file with a chairlift in it, at 10 m/s, which makes the
+    /// route's average 18 km/h.
     @Test("a stretch faster than anyone walks is left out")
     func chairlift() throws {
         var route = Self.stretch(for: 120, every: 5, includingStart: true)
@@ -264,10 +241,9 @@ struct SustainedSpeedTests {
     }
 
     /// Three minutes at 9 m/s, a fix a second, turning a right angle every
-    /// fifteen. Every leg is faster than anyone walks. End to end, half a
-    /// minute of it is the diagonal of two legs, 6.4 m/s, which is under the
-    /// ceiling: asked of the windows, the ceiling called this a walk at
-    /// 22.9 km/h. It is asked of the legs.
+    /// fifteen. End to end, half a minute of it is the diagonal of two legs,
+    /// 6.4 m/s and under the ceiling. Asked of the windows, the ceiling would
+    /// call this a walk at 22.9 km/h, so it is asked of the legs.
     @Test("a route faster than anyone walks has no fastest speed, however it turns")
     func fastRouteWithTurns() {
         let route = (0...180).map { second in
@@ -281,7 +257,6 @@ struct SustainedSpeedTests {
     }
 
     /// A jump nobody marked: 500 m in a second, in a file nobody cleaned.
-    /// The walk either side of it is measured, and nothing across it.
     @Test("nothing is measured across a leg faster than anyone walks")
     func jump() throws {
         var route = Self.stretch(for: 140, includingStart: true)
@@ -291,8 +266,6 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
-    /// A drive saved as a hike, with a walk from the car park at the end of
-    /// it. The walk is the only walking speed in it.
     @Test("a drive with a walk after it reads the walk")
     func mostlyADrive() throws {
         var route = Self.stretch(for: 600, speed: 20, every: 5, includingStart: true)
@@ -323,8 +296,7 @@ struct SustainedSpeedTests {
 
     // MARK: A clock with holes in it
 
-    /// A GPX file that stamps every other point. The points between say
-    /// where the trail went, not when, and the stamped ones still time it.
+    /// A GPX file that stamps every other point.
     @Test("points with no time are passed over")
     func unstampedPoints() throws {
         let route = Self.stretch(for: 700, includingStart: true).enumerated().map { index, point in
@@ -336,8 +308,7 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
-    /// A stamp that goes backwards is no sample: measured from, it would
-    /// put a stretch of the walk into less time than it took.
+    /// Measured from, it would have a stretch walked in less time than it took.
     @Test("a point whose clock goes backwards is passed over")
     func clockGoingBackwards() throws {
         var route = Self.stretch(for: 700, includingStart: true)
