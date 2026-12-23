@@ -2,27 +2,12 @@
 //  CommunityGalleryPhotosTests.swift
 //  OpenHikesTests
 //
-//  What a downloaded hike hands its gallery, and how that differs from what it
-//  hands the map.
+//  What a downloaded hike hands its gallery, which is not what it hands the
+//  map. A photograph with no coordinate has no pin and stays in the gallery, or
+//  the tile after it would open the wrong picture.
 //
-//  The two are drawn from the same two arrays and are deliberately not the
-//  same list. ``CommunityHikeDetail/previewPhotos`` is what the map pins are
-//  built from, so a photograph with no coordinate has nowhere to stand and is
-//  left out of it. ``CommunityHikeDetail/galleryPhotos`` is what the strip
-//  draws and what the viewer pages through, where a photograph with no
-//  coordinate is still a photograph — and where dropping one would be a
-//  silent off-by-one, because the strip's fourth tile would open the fifth
-//  picture.
-//
-//  The second claim here is about the pins rather than the pictures. Pairing
-//  by index is the entirety of what backs "this photograph was taken there",
-//  so a detail whose two arrays disagree may not make that claim — and the
-//  right answer is the pictures without their places, not no pictures.
-//
-//  `CKRecord`-free, like the suites beside it: what is worth pinning down is
-//  the arithmetic on the values, and a fetch around it would need the public
-//  database — see *A suite must never reach the real transport* in the
-//  repository instructions.
+//  Only their index pairs the pins with the files, so where the two arrays
+//  disagree the pictures stay and their places go.
 //
 
 import CoreLocation
@@ -35,9 +20,8 @@ import Testing
 struct CommunityGalleryPhotosTests {
     private static let hikeDate = Date(timeIntervalSince1970: 1_700_000_000)
 
-    /// A pin per photograph, each at its own place and its own minute, so a
-    /// pairing that slipped by one is visible in the assertion rather than
-    /// merely possible.
+    /// Each at its own place and its own minute, so that a pairing that slipped
+    /// by one shows.
     private static func pin(_ index: Int, anchored: Bool = true) -> CommunityPhotoPin {
         CommunityPhotoPin(
             capturedAt: takenAt(index),
@@ -51,11 +35,8 @@ struct CommunityGalleryPhotosTests {
         hikeDate.addingTimeInterval(Double(index) * 60)
     }
 
-    /// Where the fixture puts photograph `index`, spelled once.
-    ///
-    /// Read back through this rather than compared against a written-out
-    /// decimal: 47.6 + 2/100 is not 47.62 in binary floating point, and a
-    /// literal in an assertion would be claiming that it is.
+    /// Compared through this and not with a written-out decimal: 47.6 + 2/100
+    /// is not 47.62 in binary floating point.
     private static func latitude(_ index: Int) -> Double {
         47.6 + Double(index) / 100
     }
@@ -103,10 +84,6 @@ struct CommunityGalleryPhotosTests {
         #expect(photos.map(\.coordinate?.longitude) == (0..<3).map(Self.longitude))
     }
 
-    /// The whole reason this is not ``CommunityHikeDetail/previewPhotos``. An
-    /// unanchored picture is left off the map because it has nowhere to stand;
-    /// leaving it out of the gallery would make the tile after it open the
-    /// wrong page.
     @Test("a photograph with nowhere to stand is still a photograph")
     func unanchoredPhotographsKeepTheirPlaceInTheGallery() {
         let detail = Self.detail(
@@ -119,10 +96,9 @@ struct CommunityGalleryPhotosTests {
         #expect(photos.map(\.index) == [0, 1, 2])
         #expect(photos.map(\.fileURL) == (0..<3).map(Self.url))
         #expect(photos[1].coordinate == nil)
-        // It is dropped from the map's list, which is the contrast this test
-        // exists to draw rather than an incidental fact.
+        // The map's list leaves it out.
         #expect(detail.previewPhotos.map(\.index) == [0, 2])
-        // And it keeps the one thing the hike does know about it.
+        // The time is still known.
         #expect(photos[1].pin?.capturedAt == Self.takenAt(1))
     }
 
@@ -138,10 +114,6 @@ struct CommunityGalleryPhotosTests {
 
     // MARK: - When the two arrays disagree
 
-    /// Pairing by index is the whole of what backs a pin, so a detail that
-    /// cannot support it makes no claim at all about where anything was
-    /// taken — and still shows every picture, because the pictures were never
-    /// in doubt.
     @Test("an inconsistent detail loses the places and keeps the pictures")
     func inconsistentDetailKeepsPicturesAndDropsPins() {
         let detail = Self.detail(
@@ -156,8 +128,7 @@ struct CommunityGalleryPhotosTests {
         #expect(photos.map(\.fileURL) == (0..<3).map(Self.url))
         #expect(photos.allSatisfy { $0.pin == nil })
         #expect(photos.allSatisfy { $0.coordinate == nil })
-        // The map draws nothing at all from a detail like this, which is the
-        // stricter half of the same rule.
+        // The map draws nothing at all from a detail like this.
         #expect(detail.previewPhotos.isEmpty)
     }
 

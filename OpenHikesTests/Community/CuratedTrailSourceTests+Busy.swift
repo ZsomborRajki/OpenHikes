@@ -2,25 +2,15 @@
 //  CuratedTrailSourceTests+Busy.swift
 //  OpenHikesTests
 //
-//  Asking a busy server again, once, and knowing when not to.
+//  When a busy Overpass is asked again, and only once.
 //
-//  An extension of `CuratedTrailSourceTests` in a file of its own, for the
-//  reason its sibling `+Geometry` is: same type, same stub, and the file they
-//  came from is at the length limit.
+//  With no slot free it refuses within seconds (8, measured against
+//  `overpass-api.de` on 2026-09-17), and the next request is often admitted. A
+//  refusal that took the whole budget would spend it again for the same answer.
+//  A `429` names how long to leave it alone, and asking sooner can get an
+//  address blocked that a whole network shares.
 //
-//  What is pinned here is a *policy*, and every clause of it is load-bearing
-//  against an API this app does not own. Overpass answers a request it has no
-//  slot for with a gateway refusal that arrives in seconds — measured at 8
-//  against `overpass-api.de` on 2026-09-17 — and the next request is often
-//  admitted, so one more ask turns a failed search into a search. A refusal
-//  that took the whole budget is the opposite: the server spent that budget
-//  and gave up, and asking again spends it twice while a pill spins. And a
-//  `429` is neither, ever: it names the seconds it wants to be left alone, and
-//  asking inside them is what turns one rate limit into a block on an address
-//  shared by everyone on that network.
-//
-//  The clock and the pause are both seams — see *Deliberate test seams* in the
-//  repository instructions — so nothing here waits on wall time.
+//  The clock and the pause are injected, so nothing here waits.
 //
 
 import Foundation
@@ -29,22 +19,17 @@ import Synchronization
 import Testing
 
 extension CuratedTrailSourceTests {
-    /// What the source asked to wait for, so a case can assert on the pause
-    /// without taking it.
+    /// What the source asked to wait for.
     private final class PauseLog: Sendable {
-        // `nonisolated` throughout: the seam is called from the request, which
-        // runs on no actor, not from the main one this suite runs on.
+        // `nonisolated`, because the seam is called on no actor.
         private let waits = Mutex<[TimeInterval]>([])
 
         nonisolated var recorded: [TimeInterval] { waits.withLock { $0 } }
 
-        /// Captured by reference rather than by value: a `Mutex` is
-        /// non-copyable, so the closure below takes the log and asks it.
         nonisolated private func record(_ seconds: TimeInterval) {
             waits.withLock { $0.append(seconds) }
         }
 
-        /// The seam itself, ready to hand to `makeSource`.
         nonisolated var pause: @Sendable (TimeInterval) async throws -> Void {
             { [self] seconds in record(seconds) }
         }
@@ -52,15 +37,12 @@ extension CuratedTrailSourceTests {
 
     /// What a gateway in front of a busy Overpass answers with, measured.
     private static let httpGatewayTimeout = 504
-    /// What Overpass answers when it wants to be left alone for a while.
     private static let httpTooManyRequests = 429
 
     private static func gatewayRefusal() -> OverpassHTTPResponse {
         OverpassHTTPResponse(data: Data(), statusCode: httpGatewayTimeout, headers: [:])
     }
 
-    /// The case the retry exists for: a slot was taken at the instant we
-    /// knocked, and the search works on the second ask.
     @Test("a gateway refusal that arrives quickly is asked once more")
     func aQuickRefusalIsRetried() async throws {
         let pauses = PauseLog()
@@ -80,8 +62,6 @@ extension CuratedTrailSourceTests {
         #expect(pauses.recorded == [OverpassRequest.busyRetryDelay], "waited once, briefly")
     }
 
-    /// One retry and not a loop. A server that refuses twice is telling us
-    /// twice, and a client that keeps asking is the reason it is busy.
     @Test("a second refusal is the answer")
     func aSecondRefusalIsTheAnswer() async throws {
         let pauses = PauseLog()
@@ -102,10 +82,6 @@ extension CuratedTrailSourceTests {
         )
     }
 
-    /// **The clause that keeps the pill from spinning for two minutes.** A
-    /// refusal that took the whole budget is a server that spent it; the next
-    /// ask would spend it again for the same answer, and the hiker waits twice
-    /// as long to be told the same thing.
     @Test("a refusal that took the whole budget is not asked again")
     func aSlowRefusalIsNotRetried() async throws {
         let pauses = PauseLog()
@@ -129,9 +105,6 @@ extension CuratedTrailSourceTests {
         #expect(pauses.recorded.isEmpty, "and nothing waited to ask again")
     }
 
-    /// The refusal that is never retried, whatever it cost. A `429` names its
-    /// own wait, and ``CuratedTrailSource`` refuses the next request without a
-    /// round trip until it has passed.
     @Test("a rate limit is not asked again")
     func aRateLimitIsNotRetried() async throws {
         let pauses = PauseLog()
@@ -155,10 +128,9 @@ extension CuratedTrailSourceTests {
         #expect(pauses.recorded.isEmpty)
     }
 
-    /// The other half of *busy*, and the half that never reaches an HTTP
-    /// status: a query the server abandoned answers `200` with a `remark`. The
-    /// retry is wrapped around the decode for exactly this — see
-    /// `OverpassConversation.retryingWhenBusy(_:)`.
+    /// Never an HTTP error: a query the server abandoned answers `200` with a
+    /// `remark`. So the retry has to be around the decode
+    /// (`OverpassConversation.retryingWhenBusy(_:)`).
     @Test("an abandoned query is asked once more too")
     func anAbandonedQueryIsRetried() async throws {
         let pauses = PauseLog()

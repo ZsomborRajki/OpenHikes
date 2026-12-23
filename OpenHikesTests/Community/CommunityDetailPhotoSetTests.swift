@@ -2,22 +2,12 @@
 //  CommunityDetailPhotoSetTests.swift
 //  OpenHikesTests
 //
-//  What a downloaded hike can say about its own photographs: where each one
-//  was taken, which of them a reviewer is keeping, and whether it is safe to
-//  be asked the second question at all.
+//  Where each of a downloaded hike's photographs was taken, and which of them a
+//  reviewer keeps.
 //
-//  The third is the one worth having a suite for. Taking a photograph off a
-//  submission rewrites the record's whole photo field out of the copies on
-//  this device, so doing it after a partial download would delete a picture
-//  nobody decided anything about — permanently, with nothing anywhere
-//  reporting it, and with the pins of everything after it renumbered on the
-//  way past. ``CommunityHikeDetail/hasEveryPhoto`` is the guard, and these are
-//  the cases it has to be right about.
-//
-//  `CKRecord`-free, like `CommunityPhotoPairingTests` beside it and for the
-//  same reason: what is worth pinning down is the arithmetic on the values,
-//  and the fetch around it needs the public database — see *A suite must
-//  never reach the real transport* in `AGENTS.md`.
+//  Taking a photograph off a submission rewrites the record's photographs from
+//  the copies on this device, so after a partial download it would also delete
+//  one nobody decided about. ``CommunityHikeDetail/hasEveryPhoto`` guards that.
 //
 
 import CoreLocation
@@ -30,9 +20,8 @@ import Testing
 struct CommunityDetailPhotoSetTests {
     private static let hikeDate = Date(timeIntervalSince1970: 1_700_000_000)
 
-    /// A pin per photograph, each at its own place and its own minute, so a
-    /// pairing that slipped by one is visible in the assertion rather than
-    /// merely possible.
+    /// Each at its own place and its own minute, so that a pairing that slipped
+    /// by one shows.
     private static func pin(_ index: Int, anchored: Bool = true) -> CommunityPhotoPin {
         CommunityPhotoPin(
             capturedAt: hikeDate.addingTimeInterval(Double(index) * 60),
@@ -42,11 +31,8 @@ struct CommunityDetailPhotoSetTests {
         )
     }
 
-    /// Where the fixture puts photograph `index`, spelled once.
-    ///
-    /// Read back through this rather than compared against a written-out
-    /// decimal: 47.6 + 2/100 is not 47.62 in binary floating point, and a
-    /// literal in an assertion would be claiming that it is.
+    /// Compared through this and not with a written-out decimal: 47.6 + 2/100
+    /// is not 47.62 in binary floating point.
     private static func latitude(_ index: Int) -> Double {
         47.6 + Double(index) / 100
     }
@@ -59,8 +45,6 @@ struct CommunityDetailPhotoSetTests {
         URL(fileURLWithPath: "/tmp/community-preview/photo-\(index).jpeg")
     }
 
-    /// A detail whose pins and files agree, which is what the transport
-    /// guarantees and what everything below varies from.
     private static func detail(
         pins: [CommunityPhotoPin],
         urls: [URL],
@@ -88,8 +72,6 @@ struct CommunityDetailPhotoSetTests {
 
     // MARK: - Where each photograph was taken
 
-    /// The pairing the map draws from, made out of the two arrays that hold
-    /// it — each picture with its own coordinate and its own minute.
     @Test("every anchored photograph keeps its own place and time")
     func anchoredPhotographsKeepTheirOwnPins() {
         let photos = Self.whole(3).previewPhotos
@@ -101,9 +83,7 @@ struct CommunityDetailPhotoSetTests {
         #expect(photos.map(\.latitude) == (0..<3).map(Self.latitude))
     }
 
-    /// A photograph with nowhere to stand gets no pin, and — the part that
-    /// matters — takes nothing with it. The ones after it keep their own
-    /// index, because that index is what pairs them with their file.
+    /// The ones after it keep their index, which pairs them with their file.
     @Test("an unanchored photograph is left off the map without renumbering the rest")
     func unanchoredPhotographsAreLeftOff() {
         let detail = Self.detail(
@@ -118,10 +98,7 @@ struct CommunityDetailPhotoSetTests {
         #expect(photos.map(\.latitude) == [0, 2].map(Self.latitude))
     }
 
-    /// The one failure nothing downstream could notice: a pin drawn where a
-    /// *different* photograph was taken. Two arrays that disagree in length
-    /// cannot be paired by index at all, so nothing is drawn rather than
-    /// something that might be right.
+    /// A pin might then stand where a *different* photograph was taken.
     @Test("pins and files that disagree draw no pins at all")
     func inconsistentArraysDrawNothing() {
         let detail = Self.detail(
@@ -135,11 +112,8 @@ struct CommunityDetailPhotoSetTests {
 
     // MARK: - Which ones a reviewer is keeping
 
-    /// What gets written back onto the submission, in the order it is written.
-    ///
-    /// Sorted rather than in set order, and that is the whole of this test:
-    /// the two record fields pair by position, so an unordered answer would
-    /// publish each remaining photograph under somebody else's coordinate.
+    /// Sorted, because the two record fields pair by position: in set order, a
+    /// photograph would be published under another's coordinate.
     @Test("kept photographs come back in index order, each with its own pin")
     func keptPhotographsKeepTheirOrder() {
         let detail = Self.whole(4)
@@ -150,24 +124,21 @@ struct CommunityDetailPhotoSetTests {
         #expect(kept.map(\.pin) == [Self.pin(0), Self.pin(2), Self.pin(3)])
     }
 
-    /// Emptying the strip is a thing a reviewer may legitimately do — a walk
-    /// worth publishing whose every photograph is not — and it has to reach
-    /// the transport as an empty list rather than as nothing to do.
+    /// A reviewer may take every photograph off, and that has to reach the
+    /// transport as an empty list and not as nothing to do.
     @Test("keeping none comes back empty")
     func keepingNoneComesBackEmpty() {
         #expect(Self.whole(2).keptPhotos(at: []).isEmpty)
     }
 
-    /// An index that is not a photograph is dropped rather than trusted. It
-    /// cannot arise from the screen, and what it would cost if it did is an
-    /// out-of-bounds crash in the middle of a decision.
+    /// The screen cannot send one. Trusted, it would crash in the middle of a
+    /// decision.
     @Test("an index past the end is ignored")
     func indexesPastTheEndAreIgnored() {
         #expect(Self.whole(2).keptPhotos(at: [0, 9]).map(\.fileURL) == [Self.url(0)])
     }
 
-    /// The same refusal the map makes, and a sharper one: this answer is
-    /// uploaded, so pairing it wrongly would publish the mistake.
+    /// This answer is uploaded, so a wrong pairing would be published.
     @Test("a detail whose arrays disagree keeps nothing")
     func inconsistentArraysKeepNothing() {
         let detail = Self.detail(pins: [Self.pin(0)], urls: (0..<2).map(Self.url))
@@ -182,9 +153,7 @@ struct CommunityDetailPhotoSetTests {
         #expect(Self.whole(3).hasEveryPhoto)
     }
 
-    /// The case the guard exists for. One asset CloudKit could not hand back
-    /// leaves a strip of two describing a record of three — and a rewrite
-    /// built from that strip would delete the third.
+    /// One asset CloudKit could not hand back.
     @Test("a download that lost a photograph may not")
     func aPartialDownloadIsNotEditable() {
         let detail = Self.detail(
@@ -194,14 +163,11 @@ struct CommunityDetailPhotoSetTests {
         )
 
         #expect(!detail.hasEveryPhoto)
-        // Still a perfectly good hike to look at and publish: what is withheld
-        // is the editing, not the decision.
+        // Only the editing is withheld: the hike can still be published.
         #expect(detail.previewPhotos.count == 2)
     }
 
-    /// A hike with no photographs at all is complete, not partial. The
-    /// distinction is what keeps the strip's explanation off a screen with no
-    /// strip.
+    /// Partial, it would put the strip's explanation on a screen with no strip.
     @Test("a hike with no photographs is complete")
     func noPhotographsIsComplete() {
         #expect(Self.whole(0).hasEveryPhoto)
