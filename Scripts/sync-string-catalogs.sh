@@ -3,25 +3,19 @@
 # Brings the four String Catalogs up to date with the strings the last build
 # extracted from the source.
 #
-# The targets build with SWIFT_EMIT_LOC_STRINGS = YES, so every compile writes
-# a `.stringsdata` file per source file listing the localizable literals it
-# found: SwiftUI `Text("…")`, `Button("…")`, `String(localized:)` and the
-# rest. Xcode's IDE folds those into the catalogs on its own builds; an
-# `xcodebuild` build does not, which is why this exists — a new string added
-# from the command line otherwise never reaches the catalog, and a translator
-# never sees it. Strings that left the source are marked stale rather than
-# deleted, which is what the IDE does too.
+# Every compile writes a `.stringsdata` file per source file listing the
+# localizable literals it found. Xcode's IDE folds those into the catalogs on
+# its own builds; an `xcodebuild` build does not, so a string added from the
+# command line would never reach a translator. Strings that left the source are
+# marked stale rather than deleted, as the IDE does.
 #
 # Each catalog is then put in the IDE's key order by
-# Scripts/lib/sort-string-catalogs.swift. `xcstringstool` writes keys in byte
-# order and the IDE case-insensitively, so without it every build in Xcode
-# re-sorted the app's catalog into a diff that meant nothing, and the next run
-# of this sorted it straight back.
+# Scripts/lib/sort-string-catalogs.swift, or every build in Xcode and every run
+# of this would sort it differently.
 #
-# The two other kinds of catalog, InfoPlist.xcstrings (the app's and the
-# watch's) and OpenHikes/AppShortcuts.xcstrings, are not synced here. They are
-# edited by hand alongside an Info.plist purpose string or a Siri phrase, and
-# OpenHikesTests/General/StringCatalogTests+Translations.swift holds each to
+# InfoPlist.xcstrings (the app's and the watch's) and
+# OpenHikes/AppShortcuts.xcstrings are not synced here. They are edited by hand,
+# and OpenHikesTests/General/StringCatalogTests+Translations.swift holds each to
 # its source.
 #
 # Build first (any build of the OpenHikes scheme compiles all four targets),
@@ -81,10 +75,10 @@ fi
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 
-# Shared App Intent declarations and RoleButton defaults cannot move to one
-# consuming target. SwiftPM does not emit their source .stringsdata, so extract
-# their typed static literals once for the four bundles that link the package.
-# The words remain in their declarations; the generated source is disposable.
+# SwiftPM does not emit the .stringsdata of the package's App Intent
+# declarations and RoleButton defaults, so their typed static literals are
+# extracted once for the four bundles that link the package. The generated
+# source is disposable.
 Scripts/check-string-extraction.sh --shared-strings > "$scratch/SharedTargetStrings.swift"
 if ! xcrun swiftc -c -emit-localized-strings -emit-localized-strings-path "$scratch" \
     -sdk "$(xcrun --sdk macosx --show-sdk-path)" \

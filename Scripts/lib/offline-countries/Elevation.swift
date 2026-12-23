@@ -4,29 +4,16 @@
 //
 //  An area's heights: the squares of the elevation archive
 //  (`SquareArchive.elevation`, one eighth-of-a-degree square of
-//  `ElevationSquareGrid` a tile) that lie within a margin of the area's
-//  outline, copied out of the archive the tile server lists, so a line drawn,
-//  found or imported there is given heights on the device with no signal.
+//  `ElevationSquareGrid` a tile) within a margin of the area's outline, so a
+//  line there is given heights on the device with no signal. SquareSet.swift
+//  says how they are copied. The archive leaves out a square that is sea level
+//  throughout, so its blank is posts at 0 m, of its row's size.
 //
-//  **Copied, never rebuilt.** Each square is the square the server sends, so
-//  a height read offline is the height read online, post for post.
-//
-//  **Every square the file covers is a tile of it.** The world's archive has
-//  no tile for a square that is sea level throughout, and the server answers
-//  it with a 204, which the app reads as sea because the archive is the whole
-//  world. A file of part of the world cannot say that by leaving a tile out,
-//  so each such square is written as a square of posts at 0 m, of its row's
-//  size: the same few hundred bytes for every square of a band of latitude.
-//  A square the file has no tile for is one it says nothing about, and the
-//  app asks the server for it as it did before there were downloads.
-//
-//  **The margin is the map's and a little more.** A height is wanted where a
-//  line can be drawn or followed on the downloaded map, which reaches a few
-//  kilometres past the outline, and a square is the unit: every square within
-//  the margin is there whole, so a line along a border keeps its heights a
-//  square or so past it. Unlike the day hikes', the margin is not wide: the
-//  heights are a tenth of an area's map in the mountains, and a wide margin
-//  round a small country would be more than the country.
+//  **The margin is the map's and a little more**, because a line can be drawn
+//  or followed on the downloaded map, a few kilometres past the outline. It is
+//  not as wide as the day hikes': the heights are a tenth of an area's map in
+//  the mountains, and a wide margin round a small country would be more than
+//  the country.
 //
 
 import Foundation

@@ -4,59 +4,38 @@
 # Scripts/lib/screenshots.sh and Scripts/watch-screenshots.sh after
 # Scripts/lib/simulator.sh. Not executable on its own.
 #
-# ## What an erase costs
-#
-# An iOS 27 simulator downloads Siri, dictation, text-to-speech and search
-# models the first time it boots, and again on the first boot after every
-# `simctl erase`: 1,427 MB across 91 assets, read back from the simulator's own
-# `mobileassetd` log on 2026-10-22, nearly all of it inside two minutes. The
-# runtime does not carry them, so an erase throws them away and the next boot
-# fetches them again. That day the pool erased its devices thirteen times,
-# which is up to 18 GB, over a metered connection, of models no test uses.
-#
 # ## A clone instead of an erase
 #
-# So a device that has to start clean is replaced with a clone of a template: a
-# simulator of the same type and runtime that has booted once, finished its
-# downloads and been shut down. `simctl clone` is an APFS copy — seconds, next
-# to no disk, no network — and the clone starts with the template's assets, so
-# it has nothing to fetch. It is as clean as an erase, because nothing but the
-# system has ever run on the template. What changes is the UDID: a clone is a
-# new device, so every caller prints or re-reads the one it gets back.
+# An iOS 27 simulator downloads Siri, dictation, text-to-speech and search
+# models the first time it boots, and again after every `simctl erase`: 1.4 GB,
+# read back from its own `mobileassetd` log on 2026-10-22. So a device that has
+# to start clean is replaced with a clone of a template: a simulator of the same
+# type and runtime that has booted once, finished its downloads and been shut
+# down. `simctl clone` is an APFS copy, so it takes seconds and the clone has
+# nothing to fetch, and it is as clean as an erase, because nothing but the
+# system has ever run on the template. A clone is a new device with a new UDID,
+# which every caller prints or re-reads.
 #
-# Measured the same evening: a clone of a settled template booted in three
-# seconds, never started a download job, and fetched nothing but three asset
-# catalogs, the largest 4.5 MB. Its asset store did not grow.
-#
-# A template is named `OpenHikes Template (<device type>, <runtime>)`, so one
-# exists per device type and per runtime, and a runtime update builds a new one
-# rather than cloning a device the old runtime would have to boot. Nothing but
-# this file should boot, erase or delete one.
+# A template is named `OpenHikes Template (<device type>, <runtime>)`, so a
+# runtime update builds a new one. Nothing but this file should boot, erase or
+# delete one.
 #
 # ## Settled
 #
 # A template is shut down once `mobileassetd` has no download left to do, read
-# from its own table of active download jobs — not after a duration, because
-# the same downloads take two minutes on one connection and twenty on another.
-# On 2026-10-22 a fresh template showed four jobs the moment it had booted, nine
-# at the peak, and none 158 seconds in, after 1.45 GB. A template booted again
-# to refresh it may have nothing to do, and then its table never fills — a
-# clone of a settled template showed none for 158 seconds — so it counts as
-# settled once the table has stayed empty for OPENHIKES_SIM_TEMPLATE_IDLE_SECONDS
-# (60). That minute is what a refresh gets to start an update in: on the same
-# clone, the first status requests for the model sets came 27 seconds in. A
-# build's table is given the same minute after it empties, because it grew
-# from four jobs to nine while the first ones ran: an empty moment between two
-# batches would settle a template with half its models, and every clone would
-# fetch the rest until the next refresh.
+# from its own table of active download jobs and never after a duration, which
+# depends on the connection. The table can be empty for a moment between two
+# batches, and stays empty on a template with nothing to do, so it counts as
+# settled once it has been empty for OPENHIKES_SIM_TEMPLATE_IDLE_SECONDS (60): a
+# booted template asks for its first updates within half a minute.
 #
 # ## Refreshed
 #
-# Apple ships new versions of these models, and a clone of a template that
-# predates them downloads the new versions itself — each clone, every time. So a
-# template settled longer ago than OPENHIKES_SIM_TEMPLATE_REFRESH_DAYS (7) is
-# booted again to catch up before the next clone: one download for the machine
-# rather than one per device.
+# Apple ships new versions of these models, and every clone of a template that
+# predates them downloads the new versions itself. So a template settled longer
+# ago than OPENHIKES_SIM_TEMPLATE_REFRESH_DAYS (7) is booted again to catch up
+# before the next clone: one download for the machine rather than one per
+# device.
 
 # shellcheck source=lock.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lock.sh"
@@ -68,17 +47,11 @@ template_settle_seconds="${OPENHIKES_SIM_TEMPLATE_SETTLE_SECONDS:-1800}"
 template_idle_seconds="${OPENHIKES_SIM_TEMPLATE_IDLE_SECONDS:-60}"
 template_prefix="OpenHikes Template"
 
-# The newest runtime installed for a platform — `iOS` or `watchOS` — as its
+# The newest runtime installed for a platform, `iOS` or `watchOS`, as its
 # identifier, or nothing when there is none. Given a device type as well, the
-# newest one that can run it.
-#
-# The device type is not a refinement. Xcode 27.1 installs an iOS 27.1 runtime
-# that runs exactly one device type, the iPhone Duo, beside an iOS 27.0 that
-# runs the iPhone 18s — so "the newest iOS" named a runtime that could not
-# create the 6.9" screenshot device or a pool device. Building their templates
-# on it failed with "Incompatible device", and what followed was an erase: the
-# 1.4 GB download templates exist to avoid. A runtime whose listing names no
-# device types at all is not ruled out, since nothing says it cannot.
+# newest one that can run it, which is not always the newest: Xcode 27.1's iOS
+# 27.1 runtime runs the iPhone Duo and nothing else. A runtime whose listing
+# names no device types at all is not ruled out.
 newest_simulator_runtime() {
     local platform="$1" device_type="${2:-}" json index=0 identifier types
     json="$(xcrun simctl list runtimes --json 2>/dev/null)" || return 0
@@ -94,11 +67,9 @@ newest_simulator_runtime() {
 }
 
 # The identifier `simctl` gives the device type with exactly this name, or
-# nothing when it lists none. Read rather than derived: an `iPhone Duo` is
-# `…SimDeviceType.iPhone-Duo`, but an `iPad Pro 13-inch (M5)` is
-# `…SimDeviceType.iPad-Pro-13-inch-M5-12GB`, which no rule over the name
-# arrives at, and the `iPad Pro 13-inch (M5) (16GB)` listed beside it begins
-# with the same name.
+# nothing when it lists none. Read rather than derived: an `iPad Pro 13-inch
+# (M5)` is `…SimDeviceType.iPad-Pro-13-inch-M5-12GB`, and the `iPad Pro 13-inch
+# (M5) (16GB)` listed beside it begins with the same name.
 simulator_device_type_identifier() {
     local json index=0 name
     json="$(xcrun simctl list devicetypes --json 2>/dev/null)" || return 0
@@ -137,9 +108,8 @@ template_active_jobs() {
 # MARK: The template lock
 
 # Builds and clones take turns, because a template is booted while it is built
-# and `simctl clone` needs it shut down. No trap: a caller's own EXIT trap stays
-# its own, so every path out of a holder releases the lock by hand, and a crash
-# is what the PID in it is for (Scripts/lib/lock.sh).
+# and `simctl clone` needs it shut down. No trap, which would replace a caller's
+# own: every path out of a holder releases the lock by hand.
 template_lock="$template_state_root/.lock"
 
 # Takes the lock, waiting up to the given number of seconds for it (0: do not
@@ -252,10 +222,9 @@ simulator_template() {
         release_template_lock
         if [[ -f "$(template_marker "$udid")" ]]; then
             # A refresh that ran out of time still leaves a template that
-            # settled once, with all it had then and some of what came since,
-            # so a clone of it has less to fetch than an erased device. The
-            # marker stays as old as it was, so the next clean device carries
-            # the refresh on and the download stays the template's.
+            # settled once, and a clone of it has less to fetch than an erased
+            # device. The marker stays as old as it was, so the next clean
+            # device carries the refresh on.
             echo "$name was still catching up after ${template_settle_seconds}s; it is cloned as it is, and the next clean device carries the refresh on." >&2
             printf '%s\n' "$udid"
             return 0

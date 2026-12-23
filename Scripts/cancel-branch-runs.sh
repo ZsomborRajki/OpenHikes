@@ -1,54 +1,26 @@
 #!/usr/bin/env bash
 #
-# Cancels the workflow runs still queued for a branch whose work is over.
+# Cancels the workflow runs still queued for a branch whose work is over, so
+# they stop holding macOS runners. A merge is no push to the merged branch, so
+# the `concurrency` group in .github/workflows/ci.yml never cancels them.
+# .github/workflows/cancel-superseded-runs.yml calls this when a branch is
+# deleted or a pull request is closed.
 #
-# Merging a pull request frees nothing. The runs its last push started stay
-# queued, and on this project each one holds a macOS runner for the better part
-# of an hour while the pull requests still open wait behind it: run 41017637698
-# was queued for `fix/weather-badge-under-area-search` four minutes after
-# PR #1255 merged and its branch was deleted, ahead of two live branches and of
-# `main`'s own push. The `concurrency` group in `.github/workflows/ci.yml`
-# cancels a run only when a newer push to the same ref supersedes it, and a
-# merge is not a push to the branch that was merged, so nothing there ever
-# reaches one.
+# What it leaves alone:
+#   - The default branch. A queued run there is the only thing that will say
+#     whether that commit compiles.
+#   - Runs nobody's push started. A `workflow_dispatch` run is a deliberate
+#     request, such as a TestFlight upload from the branch.
+#   - Runs created after --created-before, the moment the pull request closed.
+#     Reopening one starts new runs on the same branch.
+#   - The workflow named by --spare-workflow, its caller. Its own run carries
+#     the branch's name and would cancel itself first.
 #
-# `.github/workflows/cancel-superseded-runs.yml` is what calls this, on a
-# deleted branch and on a closed pull request.
-#
-# It refuses the default branch, whatever it is told. A queued run on `main` is
-# the only thing that will ever say whether that commit compiles (*CI* in
-# `AGENTS.md`), and a wall of cancelled runs there has already hidden five
-# unverified merges.
-#
-# It cancels only what a push started, directly or through a pull request. A
-# `workflow_dispatch` run is somebody's deliberate request: the TestFlight
-# workflow uploads from whichever branch it is run on, and merging that branch
-# mid-archive must not take the release down, least of all between the upload
-# and its tag.
-#
-# It cancels only runs created before --created-before, which the workflow sets
-# to the moment the pull request closed. Reopening a pull request is the usual
-# way to run its checks again, and the runs that starts carry the same branch:
-# a cleanup that reaches its listing tens of seconds after the close would
-# otherwise take them down too, and nothing would follow to put them back.
-#
-# It spares the workflow that calls it (--spare-workflow). A run started by a
-# closed pull request carries that pull request's head branch, so the cleanup
-# run lists itself, in progress and newest of all: cancelled first, it would be
-# stopped before the cancels behind it were ever sent, and on a merge that
-# keeps its branch no `delete` event follows to send them. When the `delete`
-# event's cleanup runs first, the other one is listed too, waiting on the
-# workflow's concurrency group, and has nothing to take down.
-#
-# A run that finishes between the listing and the cancel is this script's own
-# race and not a failure. The API answers that cancel 409, which `gh run cancel`
-# rewrites into a sentence with no status code, and a run whose cancel is still
-# being carried out may answer the same way when the second of a merge's two
-# cleanups reaches it, so that sentence is read as nothing left to do. Any other
-# failure is followed by a look at the run, so that one which completed is still
-# reported as such if gh ever words it differently. Anything else is a failure:
-# a refusal is almost always the token's, and a silent one would leave the
-# queue exactly as full as before while the job went green.
+# A run that finishes between the listing and the cancel is no failure, nor is
+# one whose cancel is still being carried out. gh reports both as a sentence
+# without a status code, so any other refusal is followed by a look at the run.
+# A refusal that stands fails the script, because a green job would hide a queue
+# as full as before.
 #
 # Exit status:
 #   0  every run it may cancel on the branch was cancelled, or there was none
@@ -93,9 +65,8 @@ limit=100
 dry_run=false
 show_help=false
 
-# Every argument is checked, and --help is answered only once the whole line
-# has been read: a line that also carries an option this script does not
-# understand is a line whose author expected something it will not do.
+# Every argument is checked, and --help is answered only once the whole line has
+# been read.
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --branch)
@@ -169,10 +140,9 @@ if ! command -v gh > /dev/null 2>&1; then
     exit 2
 fi
 
-# gh's `run` subcommands read this, which keeps the repository out of each of
-# their argument lists. `repo view` does not: it reads the checkout's remotes
-# whatever GH_REPO says, so the repository is named to it outright, or the
-# default branch below would be another repository's.
+# gh's `run` subcommands read this. `repo view` does not: it reads the
+# checkout's remotes whatever GH_REPO says, so the repository is named to it
+# outright.
 [[ -z "$repo" ]] || export GH_REPO="$repo"
 
 default_branch="$(gh repo view ${repo:+"$repo"} --json defaultBranchRef \
@@ -188,11 +158,9 @@ if [[ "$branch" == "$default_branch" ]]; then
     exit 2
 fi
 
-# One line per run: its id, its status, the event that started it, when, and
-# the workflow it belongs to. The status is read here rather than asked of the
-# API, because `gh run list` filters on one status at a time and a run waiting
-# for a runner is `queued`, `requested`, `waiting` or `pending` depending on why
-# it waits.
+# One line per run: its id, its status, the event that started it, when, and its
+# workflow. The status is read here because `gh run list` filters on one status
+# at a time, and a run waiting for a runner has any of four.
 runs="$(gh run list --branch "$branch" --limit "$limit" \
     --json databaseId,status,event,createdAt,workflowName \
     --jq '.[] | [.databaseId, .status, .event, .createdAt, .workflowName]

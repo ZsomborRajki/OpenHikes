@@ -8,12 +8,11 @@
 # R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET), by curl's
 # own Signature Version 4 with an unsigned payload.
 #
-# A file of up to 5 GiB goes up in one request (`r2_put`). A larger one, a
-# basemap of the planet or the extras, goes up in parts (`r2_put_parts`), and
-# comes out under the ETag S3 gives a multipart object: the MD5 of its parts'
-# MD5s and their count. Cut in the parts its source was uploaded in, the same
-# file carries the source's ETag, which is what lets a copy of Protomaps' build
-# be held to Protomaps' own, end to end, without reading it back.
+# A file of up to 5 GiB goes up in one request (`r2_put`). A larger one goes up
+# in parts (`r2_put_parts`), and comes out under the ETag S3 gives a multipart
+# object: the MD5 of its parts' MD5s and their count. Cut in the parts its
+# source was uploaded in, the same file carries the source's ETag, which holds a
+# copy of Protomaps' build to Protomaps' own without reading it back.
 #
 # OPENHIKES_R2_MIB_PER_SECOND caps how fast the bucket is sent to and read
 # from, in MiB a second, so a world of uploads leaves the connection usable.
@@ -141,13 +140,11 @@ r2_encode() {
 # the key, in parts of that many MiB sent OPENHIKES_R2_PARALLEL (8) at a time,
 # each held to its own MD5 as it lands. With an ETag, the parts' own must come
 # to it before the upload is completed, or the upload is abandoned and nothing
-# is written. With a SHA-256, the object carries it as `x-amz-meta-sha256`,
-# as Scripts/offline-countries.sh names the digest of what it puts up. A key already holding that ETag is left as it is; one holding
-# anything else is refused, since an archive is never replaced in place. The
-# upload is completed on condition that the key is still free
-# (`If-None-Match: *`), which R2 checks as the write commits, so of two
-# uploads to one key that both found it free, the second is refused rather
-# than written over the first.
+# is written. With a SHA-256, the object carries it as `x-amz-meta-sha256`. A
+# key already holding that ETag is left as it is; one holding anything else is
+# refused. The upload is completed on condition that the key is still free
+# (`If-None-Match: *`), which R2 checks as the write commits, so of two uploads
+# that both found it free the second is refused.
 r2_put_parts() {
     local file="$1" key="$2" part_mib="$3" expected="${4:-}" sha256="${5:-}"
     local size part_bytes parts existing url created upload_id work etag combined body number status
@@ -214,10 +211,9 @@ _r2_abandon() {
 }
 
 # One part: copied out of the file, sent until R2 names it by the MD5 it has
-# here, and its MD5 kept for the whole's. A send that stalls, a minute under
-# 1 KB/s, is given up and sent again. A slow one is not: a part takes as long
-# as the connection or the cap makes it, 17 minutes for 256 MiB at the
-# quarter MiB a second eight parts get from a 2 MiB cap.
+# here, and its MD5 kept for the whole's. A send that stalls, a minute under 1
+# KB/s, is given up and sent again. A slow one is not: a part takes as long as
+# the connection or the cap makes it.
 _r2_put_part() {
     local file="$1" url="$2" part_mib="$3" number="$4" work="$5" parts="$6"
     local piece="$work/$number.part" md5 etag attempt

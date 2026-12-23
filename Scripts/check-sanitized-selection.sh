@@ -2,22 +2,15 @@
 #
 # Asserts that the ThreadSanitizer job ran the suites it claims to run.
 #
-# The job passes `xcodebuild` a list of `-only-testing:` identifiers, and
-# `xcodebuild` never validates them: one that resolves to nothing is dropped
-# without a warning and the run still exits 0. That is a green job with less
-# sanitizer coverage than it advertises, and the exit status cannot see it. The
-# result bundle can, so this counts what actually ran and holds it against the
-# pins in `.github/workflows/ci.yml`, which is also where the pins are argued
-# for.
+# `xcodebuild` never validates an `-only-testing:` identifier: one that resolves
+# to nothing is dropped without a warning and the run still exits 0. So this
+# counts what the result bundle says ran and holds it against the pins in
+# `.github/workflows/ci.yml`, which argues for them.
 #
 # Suites are exact in both directions. A fall means an identifier stopped
-# matching — renamed, moved into an `extension`, misspelt. A rise means the
-# list grew without the pin growing with it, and the next fall would then be
-# measured against a stale number. Tests are a floor, because a suite gaining a
-# test should not turn a build red.
-#
-# This is a file rather than a heredoc inside the workflow for the reason
-# `Scripts/check-coverage-floor.sh` gives.
+# matching. A rise means the list grew without the pin, and the next fall would
+# be measured against a stale number. Tests are a floor, because a suite gaining
+# a test should not turn a build red.
 #
 # Exit status:
 #   0  the selection ran as pinned
@@ -59,10 +52,8 @@ publish() {
     printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
 }
 
-# Every suite and every test in the bundle, by their full path. Named by path
-# rather than by leaf, because two suites in different bundles are allowed to
-# share a name and counting them as one would hide exactly the disappearance
-# this gate exists to catch.
+# Every suite and every test in the bundle, by their full path, because two
+# suites in different bundles may share a name.
 walked="$(
     jq -r '
         def visit($trail):

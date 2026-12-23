@@ -193,7 +193,7 @@ jobs:
       # other scripts are run for real here, against stubbed xcrun, xcodebuild,
       # swiftlint and periphery or against fixtures the harness writes, so
       # nothing is built and no simulator is touched. The harness's header
-      # says why each script is on its list.
+      # says when a script joins it.
       - name: Run script smoke tests
         run: Scripts/run-script-tests.sh
 

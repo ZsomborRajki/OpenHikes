@@ -3,91 +3,51 @@
 # The App Store screenshot capture, sourced by Scripts/screenshots.sh, which
 # calls `screenshots_main "$@"`. Not executable on its own.
 #
-# App Store Connect wants one iPhone set at 6.9" — it scales every smaller
-# iPhone size from it — so this pins itself to an iPhone 18 Pro Max,
-# whose screenshots come out at 1320 x 2868. That is not a preference: a set
-# captured on a narrower device is a set App Store Connect will not take for
-# the 6.9" slot.
+# App Store Connect wants one iPhone set at 6.9", so this pins itself to an
+# iPhone 18 Pro Max, whose screenshots come out at 1320 x 2868. A set captured
+# on a narrower device is not taken for that slot.
 #
 # ## The iPhone Duo
 #
-# The Duo has a slot of its own, and takes a frame of either display. The set
-# is shot on the inner one, 2853 × 2007: `--device-type "iPhone Duo"` opens the
-# device first, through Scripts/duo-pose.sh — a simulator boots closed, and
-# only Device Hub can open it by hand. Opening needs hinge, an optional tool
-# (Scripts/lib/hinge.sh): on a machine without it the set is skipped, and said
-# to be, before a device is touched. The open Duo is shot the way it opens, on
-# its side, which is where the map screen puts its panel beside the map. Its
-# inner display upright is not shot, for the reason the iPad's other way up is
-# not (below), and neither is its cover: the slot is one gallery, and the
-# cover's frames were a second one for it. XCTest captures the inner display a
-# pixel short each way, and a landscape frame stored on its side, so every
-# exported frame goes through Scripts/lib/fit-screenshot.swift. That turns a
-# frame upright in its pixels and puts the pixel back on one that is that
-# close to a size App Store Connect takes, and leaves the rest alone.
+# The Duo has a slot of its own, and its set is shot on the inner display, 2853
+# × 2007, on its side, the way it opens. `--device-type "iPhone Duo"` opens the
+# device first, through Scripts/duo-pose.sh, since a simulator boots closed.
+# Opening needs hinge, an optional tool (Scripts/lib/hinge.sh): on a machine
+# without it the set is skipped, and said to be, before a device is touched.
+# XCTest captures the inner display a pixel short each way and stores a
+# landscape frame on its side, so every exported frame goes through
+# Scripts/lib/fit-screenshot.swift.
 #
 # ## The iPad
 #
-# An app that runs on iPad is not taken without a 13-inch iPad set:
-# 2064 × 2752, which is what an iPad Pro 13-inch captures upright.
-# `--device-type "iPad Pro 13-inch (M5)"` shoots the set on one, upright and
-# only upright. App Store Connect takes 2752 × 2064 too, but the App Store
-# draws a device's frames as one gallery, and landscape ones beside portrait
-# ones looked wrong in it. The map screen draws its side panel on an iPad
-# upright too.
+# An app that runs on iPad is not taken without a 13-inch iPad set, and
+# `--device-type "iPad Pro 13-inch (M5)"` shoots one at 2064 × 2752: upright and
+# only upright, because the App Store draws a device's frames as one gallery.
 #
-# ## Dark appearance, and only that
+# ## A device of its own, started clean
 #
-# The set is shot in dark appearance: `simctl ui … appearance dark` on the
-# clean device, before the first launch. A light set used to be shot beside
-# it, on a simulator of its own, which doubled every run and every frame to
-# look over, for a slot that shows one gallery.
-#
-# ## Why a device of its own
-#
-# A simulator that has been used is a simulator with history: a tile cache from
-# an earlier browse, a photo library somebody dragged something into, a
-# location left over from `simulate-hike.sh`. All three show up in a
-# screenshot, and none of them is reproducible. So the capture creates its own
-# device, named below, and starts it clean before every run — as a fresh
-# clone of a settled template rather than an erase, which costs 1.4 GB of
-# downloads on the next boot (see Scripts/lib/simulator-templates.sh). Only a
-# device passed by UDID is erased in place instead: that one was named as
-# itself, and replacing it would hand back a different UDID. It also means a
-# screenshot run cannot collide with `run-ui-tests.sh`, which claims its own
-# device for the same reason — see *A second session on this machine* in
-# AGENTS.md.
+# A used simulator's tile cache, photo library and simulated location all show
+# up in a screenshot. So the capture creates its own device, named below, and
+# starts it clean before every run, as a fresh clone of a settled template
+# rather than an erase (Scripts/lib/simulator-templates.sh says what an erase
+# costs). A device passed by UDID is erased in place instead: replacing it would
+# hand back a different UDID.
 #
 # ## The status bar
 #
-# Apple's own marketing shots read 9:41 with a full battery and full bars, and
-# a real simulator status bar reads whatever time it is with a chipped battery
-# — which looks, in a store listing, like a screenshot somebody forgot to
-# clean up. `simctl status_bar override` is what fixes it, and it has to be
-# re-applied every run because a clean device has none.
+# Overridden to Apple's own 9:41 with full bars, on every run, because a clean
+# device has no override. The battery is full and *discharging*, not `charged`,
+# which draws a green battery with a bolt through it.
 #
-# Full and *discharging*, not `charged`. `charged` is the state of a phone that
-# is plugged in, and the status bar draws it that way: a green battery with a
-# bolt through it, in the corner of every frame.
+# ## Appearance and locale
 #
-# ## The locale
-#
-# A simulator inherits the host's region, and every figure in this app is
-# formatted through the reader's locale on purpose — so without pinning it the
-# frames come out reading "2,4 km", "2 000 m" and "2026. Sep 6." on a machine
-# set to Hungary, and "6.6 mi" on one set to the UK. All correct, and none of
-# them the set anybody uploads to an English listing. That makes the locale
-# part of what a screenshot run decides rather than inherits, exactly as
-# `Scripts/watch-screenshots.sh` already decided it. Decides, and does not
-# ask: one English set serves the listing in every language, so there is no
-# option for another locale. See `screenshot_locale`.
+# Dark appearance and `screenshot_locale`, both set before the first launch. A
+# simulator inherits the host's region, and every figure in this app is
+# formatted through it.
 
 screenshots_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd "$screenshots_lib_dir/../.." && pwd)"
-# The repository's own name-to-UDID resolution, rather than a second copy.
-# A hand-rolled `grep` over `simctl list -j` lived here and silently never
-# matched, so every run created another simulator called "OpenHikes
-# Screenshots" — eight of them before anyone counted.
+# The repository's own name-to-UDID resolution.
 # shellcheck source=simulator.sh
 source "$screenshots_lib_dir/simulator.sh"
 # shellcheck source=simulator-templates.sh
@@ -121,10 +81,8 @@ screenshot_default_device() {
     esac
 }
 
-# Frame number to the test that shoots it. The number is the file name's
-# prefix and the listing's order; `--frame 03` is how one frame is re-shot on
-# its own while it is being debugged, which a full pass makes a wait of
-# several minutes for.
+# Frame number to the test that shoots it. The number is the file name's prefix
+# and the listing's order.
 readonly screenshot_frames=(
     "01:testCapturesTheTrailInThreeDimensions"
     "02:testCapturesRecordingAHike"
@@ -138,39 +96,25 @@ readonly screenshot_frames=(
     "10:testCapturesSharingAHike"
 )
 
-# The frames that use the hiker's location, and are shot with it granted.
-#
-# Only these. MapKit draws the location dot on every map once the app is
-# authorised, launch argument or not, so a lasting grant put a stale dot —
-# wherever the last location frame had put the simulator — beside the
-# trailhead of the hero frame and on the map behind every other one. The
-# frames used to get away without that only because the prompt was answered
-# *Allow Once*, which lapses when the app quits. So the rest are shot first,
-# with location reset to never asked, and these after it is granted. Frame 02
-# is one of them because a recording walks on from where the hiker stands,
-# frame 04 because a hiker on the trail is what it is of, and frame 07 because
-# its list of countries opens nearest the hiker. The drawn trail, frame 06, is
-# not: it is planned from home, over a map opened on the Dolomites.
+# The frames that use the hiker's location, and are shot with it granted. Only
+# these: MapKit draws the location dot on every map once the app is authorised,
+# launch argument or not, so a lasting grant would put a stale dot on the
+# others. The rest are shot first, with location reset to never asked. Frame 02
+# is one of them because a recording walks on from where the hiker stands, and
+# frame 07 because its list of countries opens nearest the hiker.
 readonly screenshot_location_frames=" 02 03 04 07 "
 
-# The locale every set is shot in. English and metric, without having to
-# force the units to disagree with the locale. That rules out the obvious
-# two: en_US is imperial, and en_GB prints road distances in miles — which
-# this app honours, so an en_GB frame reads "6.6 mi" beside a German place
-# name. en_IE is English, metric, and formats a date the way most of the world
-# reads one. The same locale and the same argument as
-# `Scripts/watch-screenshots.sh`, which is the point: one listing, one set of
-# conventions.
+# The locale every set is shot in: English and metric. en_US is imperial, and
+# en_GB prints road distances in miles, which this app honours. The same as
+# Scripts/watch-screenshots.sh: one listing, one set of conventions.
 readonly screenshot_locale="en_IE"
 
 # The frames that import the stamped photographs, and skip without them.
 readonly screenshot_library_frames=" 01 08 10 "
 
-# How long `simctl addmedia` gets for the whole stamped library. It took 31s
-# for eight photographs on a freshly erased device, and once — one photograph
-# at a time, straight after `bootstatus` — hung on the fourth for twenty-six
-# minutes before any test had started. A bounded call is what turns that hang
-# into a retry.
+# How long `simctl addmedia` gets for the whole stamped library. It takes half a
+# minute for eight photographs on a clean device and has been seen to hang, so
+# the call is bounded and a hang becomes a retry.
 readonly addmedia_timeout_seconds=180
 
 # The sizes App Store Connect takes for a frame, each way up: the 6.9" iPhone
@@ -184,10 +128,7 @@ readonly screenshot_store_sizes=(
 )
 
 # How long one frame may run before XCTest kills it and moves on. The slowest,
-# the recording, waits on a map with relief to draw after its zooms and takes
-# a minute and a half; a frame still going after five minutes is stuck rather
-# than slow, and an allowance is what makes it fail with a spindump instead of
-# holding the pass until someone notices.
+# the recording, takes a minute and a half.
 readonly frame_time_allowance_seconds=300
 
 usage() {
@@ -245,20 +186,17 @@ screenshot_test_for_frame() {
 }
 
 # Runs a command with a deadline. macOS ships no `timeout`, and perl's alarm
-# survives the exec, so the command is killed by SIGALRM rather than left
-# running behind a script that has moved on.
+# survives the exec, so the command is killed by SIGALRM.
 run_with_deadline() {
     local seconds="$1"
     shift
     /usr/bin/perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$seconds" "$@"
 }
 
-# Makes `udid` a clean device named `device_name`: a fresh clone of the
-# template for its type, in place of the one there was, on the newest iOS
-# runtime that can run that type, so the frames show the current system
-# chrome. A device named by UDID is erased in place instead, and so is any
-# device when no template can be settled; with no device at all, one is
-# created.
+# Makes `udid` a clean device named `device_name`: a fresh clone of the template
+# for its type, on the newest iOS runtime that can run that type. A device named
+# by UDID is erased in place instead, and so is any device when no template can
+# be settled; with no device at all, one is created.
 reset_screenshot_device() {
     local runtime template clone=""
     runtime="$(newest_simulator_runtime iOS "$device_type")"
@@ -285,11 +223,11 @@ reset_screenshot_device() {
     xcrun simctl erase "$udid"
 }
 
-# Starts the device clean, boots and dresses it: status bar, locale,
-# appearance, permissions and photographs. Returns non-zero only when the photo
-# library could not be filled in time, which the caller answers by starting
-# over from a clean device — a half-filled library is not something to add to,
-# because the frames pick photographs by their position in it.
+# Starts the device clean, boots and dresses it: status bar, locale, appearance,
+# permissions and photographs. Returns non-zero only when the photo library
+# could not be filled in time, which the caller answers by starting over from a
+# clean device: the frames pick photographs by their position in it, so a
+# half-filled one cannot be added to.
 prepare_screenshot_device() {
     if [[ "$prepared_device" == false ]]; then
         reset_screenshot_device
@@ -307,10 +245,8 @@ prepare_screenshot_device() {
         --batteryState discharging \
         --batteryLevel 100
 
-    # On the clean device, which has none of these, and before the first
-    # launch, which is the one that reads them. No reboot is needed: an
-    # app resolves `Locale.autoupdatingCurrent` at launch, and every frame
-    # here is its own launch.
+    # On the clean device, which has none of these, and before the first launch,
+    # which is the one that reads them.
     xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$screenshot_locale"
     xcrun simctl spawn "$udid" defaults write -g AppleLanguages \
         -array "${screenshot_locale//_/-}"
@@ -318,12 +254,10 @@ prepare_screenshot_device() {
     xcrun simctl ui "$udid" appearance dark
 
     # Whether the frames that drive the real photo library
-    # (`screenshot_library_frames`) have anything to drive it with. Handed to
-    # the tests rather than guessed at by them: they skip on 0 and assert on
-    # 1, so this script is the only thing that can make them run — and a
-    # machine without `Screenshots/Stamped`, which the repository does not
-    # carry, skips those frames instead of failing them. `TEST_RUNNER_` is xcodebuild's own prefix for passing a
-    # variable through to the test runner.
+    # (`screenshot_library_frames`) have anything to drive it with. The tests
+    # skip on 0 and assert on 1, and the repository does not carry
+    # `Screenshots/Stamped`. `TEST_RUNNER_` is xcodebuild's own prefix for
+    # passing a variable through to the test runner.
     export TEST_RUNNER_OPENHIKES_STAMPED_LIBRARY=0
     [[ "$skip_photos" == false && -d "$photo_dir" ]] || return 0
 
@@ -333,8 +267,7 @@ prepare_screenshot_device() {
     done
     [[ ${#photos[@]} -gt 0 ]] || return 0
 
-    # One call for the whole library rather than one per photograph: the
-    # per-photograph loop is the one that hung.
+    # One call for the whole library: one per photograph is what hung.
     if ! run_with_deadline "$addmedia_timeout_seconds" \
         xcrun simctl addmedia "$udid" "${photos[@]}"; then
         echo "simctl addmedia did not finish within ${addmedia_timeout_seconds}s." >&2
@@ -375,22 +308,15 @@ install_app() {
     fi
 }
 
-# Grants or takes away location before a group of frames — see
-# `screenshot_location_frames` for which, and why only those.
-#
-# Granted rather than prompted for. The location alert used to arrive on the
-# first tap of every location launch — the nearby list, the recording and the
-# drawn trail, which then asked for it — and a frame is a
-# picture of the app, not of its permission prompt, so the prompt is taken out
-# of the run rather than answered by an interruption monitor mid-gesture.
-# Always rather than While Using, so starting a recording does not raise the
-# upgrade prompt either.
+# Grants or takes away location before a group of frames: see
+# `screenshot_location_frames`. Granted rather than prompted for, because a
+# frame is a picture of the app, and Always rather than While Using, so starting
+# a recording does not raise the upgrade prompt either.
 #
 # **After the install, not before.** A location grant made to a bundle the
-# device does not have yet is lost when `xcodebuild` installs it: the first
-# version of this granted straight after the erase and all three frames still
-# met the alert, in both appearances. Granted to the installed app it holds,
-# and `test-without-building` installs over it as an update, which keeps it.
+# device does not have yet is lost when `xcodebuild` installs it. Granted to the
+# installed app it holds, and `test-without-building` installs over it as an
+# update, which keeps it.
 set_location_access() {
     if [[ "$1" == granted ]]; then
         xcrun simctl privacy "$udid" grant location-always "$screenshot_bundle_id"
@@ -401,15 +327,10 @@ set_location_access() {
     fi
 }
 
-# Lifts the frames out of a result bundle into the output directory under
-# their own names, and prints the number of each frame it wrote.
-#
-# The frames are XCTAttachments inside the result bundle. `xcresulttool export
-# attachments` writes them under generated UUID names and a manifest.json that
-# maps each one back to the name the test gave it, so the rename below is not
-# a tidying step: without it the set arrives as indistinguishable files and the
-# upload order — which is the order they appear in on the listing — is
-# guesswork.
+# Lifts the frames out of a result bundle into the output directory under their
+# own names, and prints the number of each frame it wrote. `xcresulttool export
+# attachments` writes them under generated UUID names, with a manifest.json that
+# maps each one back to the name the test gave it.
 export_screenshot_frames() {
     local result_bundle="$1" staging="$2"
     local passed
@@ -424,13 +345,10 @@ export_screenshot_frames() {
     local manifest="$staging/manifest.json"
     [[ -f "$manifest" ]] || return 0
 
-    # `plutil -extract` rather than jq: jq is not a dependency of this
-    # repository, and plutil reads JSON on every Mac that can build the
-    # project. The outer loop walks *tests*, and its condition asks whether
-    # the manifest has an entry at that index — not whether that entry has an
-    # attachment. Asking about `attachments.0` stopped the whole walk at the
-    # first test that shot nothing, which silently dropped every frame after
-    # it.
+    # `plutil -extract` rather than jq, which is not a dependency of this
+    # repository. The outer loop walks *tests*, and its condition asks whether
+    # the manifest has an entry at that index, not whether that entry has an
+    # attachment: that would stop the walk at the first test that shot nothing.
     local test_index=0 attachment_index exported readable frame identifier
     while /usr/bin/plutil -extract "$test_index" raw -o /dev/null -- "$manifest" 2>/dev/null; do
         identifier="$(/usr/bin/plutil -extract "$test_index.testIdentifier" raw -o - "$manifest" 2>/dev/null || true)"
@@ -456,10 +374,9 @@ export_screenshot_frames() {
     rm -rf "$staging"
 }
 
-# Turns a frame captured on its side upright in its pixels, and puts back the
-# pixel XCTest leaves off a frame of the iPhone Duo's inner display — see
-# Scripts/lib/fit-screenshot.swift — and leaves every other frame as it was.
-# Says what it changed on stderr, since stdout is the list of frames shot.
+# Brings a frame to a size App Store Connect takes: see
+# Scripts/lib/fit-screenshot.swift. Says what it changed on stderr, since stdout
+# is the list of frames shot.
 fit_screenshot_frame() {
     swift "$screenshots_lib_dir/fit-screenshot.swift" "${screenshot_store_sizes[@]}" -- "$1" >&2 || return 1
     local size accepted
@@ -488,10 +405,8 @@ run_screenshot_group() {
     rm -rf "$result_bundle"
 
     echo "[screenshots] $attempt: frames ${frames[*]}" >&2
-    # No diagnostics, as Scripts/run-ui-tests.sh collects none: a group with a
-    # failed frame otherwise ends in Xcode 27's `simctl diagnose`, which held
-    # the result bundle — the frames that did come out with it — for ten
-    # minutes before the retry could start.
+    # No diagnostics, as Scripts/run-ui-tests.sh collects none: Xcode 27's
+    # `simctl diagnose` holds the result bundle for ten minutes before a retry.
     set +e
     xcodebuild test-without-building \
         -project "$screenshot_project" \
@@ -609,10 +524,9 @@ screenshots_main() {
             ;;
     esac
     device_name="${device_name:-$(screenshot_default_device "$device_type")}"
-    # A Duo's set is shot open and on its side, and every other set upright:
-    # see *The iPhone Duo* and *The iPad* at the top of this file. Before any
-    # device is touched: opening one needs hinge, and a machine without it
-    # skips the set rather than failing the run or shooting it closed.
+    # See *The iPhone Duo* and *The iPad* at the top of this file. Before any
+    # device is touched, so a machine without hinge skips the set rather than
+    # shooting it closed.
     local without_hinge
     if [[ "$device_type" == "$screenshot_duo_type" ]] && ! without_hinge="$(hinge_command)"; then
         echo "[screenshots] skipped, the open iPhone Duo needs hinge: $without_hinge"
@@ -657,10 +571,9 @@ screenshots_main() {
         echo "Starting over from a clean device." >&2
         prepare_screenshot_device || { echo "The photo library could not be filled." >&2; exit 1; }
     fi
-    # On the clean device, which has just booted closed: an iPhone Duo is
-    # opened once, from cold, which is the fold Scripts/duo-pose.sh can be
-    # relied on for — and a pose that did not happen stops the run rather
-    # than shooting a set on the wrong display.
+    # On the clean device, which has just booted closed: Scripts/duo-pose.sh can
+    # be relied on for one fold from cold. A pose that did not happen stops the
+    # run rather than shooting a set on the wrong display.
     if [[ "$device_type" == "$screenshot_duo_type" ]]; then
         "$repository_root/Scripts/duo-pose.sh" open --device "$udid" --orientation landscape
     fi
@@ -698,10 +611,8 @@ screenshots_main() {
     build_screenshot_tests
     install_app
     screenshot_prepare_output "$output_root" "$output_dir" "$clean_output" "${frames[@]}"
-    # Retried once, and only the frames that did not come out. The community
-    # frame waits on a seeded browse answering, and that wait can lose to a
-    # busy machine rather than to a bug; re-running every frame that
-    # already passed to give it a second chance used to double the pass.
+    # Retried once, and only the frames that did not come out: a wait can lose
+    # to a busy machine rather than to a bug.
     local shot=() missing=("${frames[@]}") attempt
     for attempt in 1 2; do
         while IFS= read -r frame; do

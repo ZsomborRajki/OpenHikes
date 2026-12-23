@@ -3,103 +3,40 @@
 # The Apple Watch App Store screenshots, from a clean simulator to a folder of
 # PNGs. The watch half of Scripts/screenshots.sh.
 #
-# ## Why this is not that script
+# `simctl` can install, launch and photograph a watch app but cannot tap one, so
+# each frame is a *launch*: the app is started once per frame with that frame's
+# `--ui-test-*` arguments, which `WatchLaunchEnvironment` parses and
+# `SeededWatchFixture` turns into the state they describe. A `--ui-testing`
+# launch does not activate `WCSession`, so no figure in a frame comes from a
+# link.
 #
-# The iPhone set is captured by a UI test that taps its way to each screen.
-# There is no watch equivalent and there is not going to be one: `OpenHikesWatch`
-# has no test bundle and no gate boots a watch simulator — see *The watch app*
-# in `AGENTS.md` — and `simctl` can install, launch and photograph a
-# watch app but cannot tap one.
+# *The Apple Watch set* in Screenshots/README.md has the frames, and what a
+# watch simulator does not allow: a pinned status bar and a light appearance.
 #
-# So each frame is a *launch* rather than a journey. The app is launched once
-# per frame with the `--ui-test-*` arguments for that frame, given a moment to
-# draw, and photographed. `WatchLaunchEnvironment` parses the arguments and
-# `SeededWatchFixture` puts the watch in the state they describe — a library, a
-# trail, a position on it, a recording — all of it the payloads a phone would
-# have sent, because a watch simulator has no paired phone and every screen in
-# this app is drawn from something that arrives over `WCSession`.
+# Three things decide the order of what follows:
 #
-# That also replaces what looking at a watch screen used to cost: editing
-# `OpenHikesWatchApp`'s `WindowGroup` to point at the screen, building, and
-# putting it back afterwards.
-#
-# ## What a watch simulator does not allow
-#
-# **The status bar cannot be pinned.** `simctl status_bar override` answers
-# "Status bar overrides not supported on this platform" on every watchOS
-# device, so the time in the corner is whatever time it is and the battery is
-# the simulator's. Apple's own watch marketing shots read 10:09 and there is no
-# supported way to get there; the frames are honest instead.
-#
-# **There is no light appearance to capture.** `simctl ui <udid> appearance`
-# answers "Runtime does not support userInterfaceStyle", because watchOS has no
-# light mode to switch to — the system draws dark and an app draws on it.
-#
-# **Location is granted, not answered.** A watchOS permission alert cannot be
-# dismissed by anything in `simctl`, and once one is up the only way out is an
-# erase. So the grant is applied *before the first launch*, which is also why
-# the device is erased at the start of every run rather than at the end.
-#
-# ## What this does that the iPhone script has no need to
-#
-# **It pairs the watch to an iPhone, and then wakes that iPhone's Maps.** An
-# unpaired watch draws a red crossed-out iPhone in its status bar, in every
-# frame, which in a store listing reads as a screenshot taken of a broken
-# setup. `simctl pair` answers it — and introduces the problem that cost the
-# most time here, because **a paired watch fetches its map tiles through its
-# companion**. The watch's own log says so:
-#
-#     [GeoServices:TileLoading] [Companion] Error loading tile key {…}:
-#     Code=4099 "The connection to service … com.apple.nanomaps.xpc.GeoServices
-#     was invalidated from this process."
-#
-# …with each request timing out after exactly 60 seconds. Unpaired, the watch
-# uses its own network and the map draws; paired, the tiles go through a
-# companion whose maps stack is not running, and the map frame comes out as
-# MapKit's grey placeholder grid. Launching `com.apple.Maps` on the companion
-# starts that stack and the tiles arrive. Nothing of the app runs there, and
-# the two never speak: a `--ui-testing` launch does not activate `WCSession` at
-# all, so every figure in the frames comes from the seeded fixture and none of
-# it from a link.
-#
-# **Maps is started once the watch is up, from a stop, and again when the map
-# still does not draw.** On watchOS 27.2 a companion can answer an erased
-# watch nothing: the watch logs
-#
-#     [GeoServices:TileLoading] [Companion] Error loading tile key {…}:
-#     Code=-11 "Paired device finished request without sending information
-#     for tile"
-#
-# two minutes after each request. A Maps launched before the watch booted, or
-# left running by the run before, did that in three runs of three, one of them
-# given five minutes. Restarted as the watch came up it served two runs of
-# five, and restarted after a warm-up had failed it served four of four. Why
-# is not known, so the warm-up does what worked: a map that does not draw has
-# the companion's Maps restarted and is warmed again — see `warm_up`.
-#
-# `--no-pair` skips all of it, and is the fallback if this ever stops working:
-# an unpaired watch draws its map and wears the glyph.
-#
-# ## The locale
-#
-# Pinned, as `Scripts/lib/screenshots.sh` pins it. A simulator inherits the
-# host's region, so on this machine the frames came out reading "4,2 km" and
-# "2026. Sep 7." — correct, and not the set anybody uploads to an English
-# listing. Every figure in this app is formatted through the reader's locale on
-# purpose, which makes the locale part of what a screenshot run has to decide
-# rather than inherit.
+#   - **Location is granted before the first launch.** Nothing in `simctl` can
+#     dismiss a watchOS permission alert, and once one is up the only way out is
+#     an erase.
+#   - **The watch is paired to an iPhone.** An unpaired one draws a red
+#     crossed-out iPhone in its status bar, in every frame. `--no-pair` skips
+#     the pairing and wears the glyph.
+#   - **That iPhone's Maps is started once the watch is up, from a stop, and
+#     again when the map still does not draw.** A paired watch fetches its map
+#     tiles through its companion, whose maps stack runs only once Maps has been
+#     opened. A Maps launched before the watch booted, or left running by the
+#     run before, can answer an erased watch nothing, and restarting it is what
+#     gets the tiles; why is not known. See `warm_up`.
 #
 
 set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# The repository's own iOS name-to-UDID resolution, for the companion phone
-# only. The watch is resolved by `watch_udid` below, which is the same function
-# pointed at the other platform — see its header for why the two are separate.
+# For the companion phone only. The watch is resolved by `watch_udid` below.
 # shellcheck source=lib/simulator.sh
 source "$repository_root/Scripts/lib/simulator.sh"
-# The companion phone is cloned from a settled template rather than created,
-# so its first boot does not download 1.4 GB — see the file's header.
+# The companion is cloned from a settled template, so its first boot downloads
+# nothing.
 # shellcheck source=lib/simulator-templates.sh
 source "$repository_root/Scripts/lib/simulator-templates.sh"
 # shellcheck source=lib/screenshot-output.sh
@@ -120,40 +57,28 @@ derived_data="$repository_root/DerivedData/WatchScreenshots"
 app_bundle_id="tappium.com.OpenHikes.watchkitapp"
 companion_name="${OPENHIKES_WATCH_COMPANION_DEVICE:-OpenHikes Watch Companion}"
 companion_type="${OPENHIKES_WATCH_COMPANION_TYPE:-iPhone 18 Pro}"
-# English and metric, without having to force the units to disagree with the
-# locale. That rules out the obvious two: en_US is imperial, and en_GB prints
-# road distances in miles — which this app honours, so an en_GB frame reads
-# "6.6 mi" beside a German place name. en_IE is English, metric, and formats a
-# date the way most of the world reads one. Pinned, with no option for
-# another: one English set serves the listing in every language.
+# English and metric. en_US is imperial, and en_GB prints road distances in
+# miles, which this app honours. Pinned, because a simulator inherits the host's
+# region, and with no option for another: one English set serves the listing in
+# every language.
 readonly locale_id="en_IE"
 keep_device=false
 skip_build=false
 skip_pair=false
 skip_erase=false
-# How long a launch is given to settle before it is photographed.
-#
-# Enough for the status bar, which is the whole of what a text frame waits for:
-# a freshly booted watch draws the red crossed-out iPhone until it has settled
-# with its companion. `simctl list pairs` reports `connected` throughout that
-# window, so the pair state is no use as a signal for it and a wait is what
-# there is.
+# How long a launch is given to settle before it is photographed: a freshly
+# booted watch draws the red crossed-out iPhone until it has settled with its
+# companion. `simctl list pairs` reports `connected` throughout that window, so
+# a wait is what there is.
 settle_seconds="${OPENHIKES_WATCH_SETTLE:-15}"
-# The deadline for a frame with a map on it.
-#
-# The watch fetches its own tiles, and until they land the map is the green
-# route on MapKit's grey placeholder grid — which is also what this app
-# genuinely looks like offline, so the frame is wrong in a way that reads as
-# deliberate rather than as unfinished. The device is erased at the start of
-# every run, so this is always paid from a cold cache.
-#
-# A capture still had the loading grid after the old fixed 60-second
-# wait. Poll the actual pixels instead, retaining the last failed frame beside
-# the build log if the deadline expires.
+# The deadline for a frame with a map on it. Until the tiles land, from a cold
+# cache every time, the map is the green route on MapKit's grey placeholder
+# grid, which is also what the app looks like offline. The actual pixels are
+# polled, and the last failed frame is kept beside the build log if the deadline
+# expires.
 map_settle_seconds="${OPENHIKES_WATCH_MAP_SETTLE:-120}"
 # How long a frame waits for the pair to report `connected` before going ahead
-# without it. Generous, because the cost of being wrong is the unpaired glyph
-# in a store frame and the cost of waiting is seconds on a run done rarely.
+# without it, which costs the unpaired glyph in a store frame.
 pair_wait_seconds="${OPENHIKES_WATCH_PAIR_WAIT:-45}"
 # How long a *newly paired* run waits before capturing anything. Only ever paid
 # on a first run — see `warm_up`.
@@ -218,17 +143,10 @@ output_dir="$(screenshot_output_directory "$output_root" "$device_type" "$locale
 
 # The frames, in upload order: "<name>|<settle seconds or map>|<launch arguments>".
 #
-# The map token selects pixel readiness in both warm-up and capture, independent
-# of the frame's name. The other frames draw text and use
-# `settle_seconds` for the status bar; none waits out the map deadline.
+# The map token selects pixel readiness in both warm-up and capture; the other
+# frames draw text and use `settle_seconds`. The order is the listing's.
 #
-# Five rather than the iPhone set's ten, because a watch listing is looked at
-# on a phone and the app has fewer screens worth the room. The order is the
-# order they appear in on the listing, and the first two carry it: a trail on
-# the wrist, and the map that is the reason to raise it.
-#
-# `--ui-testing` gates every other flag — see `WatchLaunchEnvironment` — so it
-# is on every line here.
+# `--ui-testing` gates every other flag, so it is on every line.
 frames=(
     "01-your-trails|$settle_seconds|--ui-testing --ui-test-screen=trails --ui-test-queued-walks=1"
     "02-the-trail-on-your-wrist|map|--ui-testing --ui-test-screen=map --ui-test-follow=0.38"
@@ -237,14 +155,8 @@ frames=(
     "05-your-iphone-s-hike|$settle_seconds|--ui-testing --ui-test-screen=record --ui-test-phone-recording=running"
 )
 
-# Name to UDID, for watchOS.
-#
-# `Scripts/lib/simulator.sh` is sourced above for the companion phone only,
-# and deliberately not used here: its `simulator_devices` filters the listing
-# to `-- iOS --` sections, which is the whole point of it — an iPhone and an
-# Apple Watch can share a name and the UI test runner must never resolve one
-# to the other. This is the same function with the other platform, and it
-# keeps that guarantee by staying separate.
+# Name to UDID, for watchOS. Separate from Scripts/lib/simulator.sh's, which
+# reads the iOS sections alone: an iPhone and an Apple Watch can share a name.
 watch_udid() {
     local wanted="$1" devices matches booted
     devices="$(xcrun simctl list devices available 2>/dev/null \
@@ -253,9 +165,8 @@ watch_udid() {
     [[ -n "$devices" ]] || return 1
     matches="$(printf '%s\n' "$devices" | awk -F'\t' -v name="$wanted" '$3 == name')"
     [[ -n "$matches" ]] || return 1
-    # `if` rather than `[[ … ]] && …`: under `set -e` a bare `&&` list whose
-    # test fails is a failing command, so the common case — a device that is
-    # not booted — would take the whole script down.
+    # `if` rather than `[[ … ]] && …`: under `set -e` a test that fails, the
+    # common case here, would take the whole script down.
     booted="$(printf '%s\n' "$matches" | awk -F'\t' '$2 == "Booted"')"
     if [[ -n "$booted" ]]; then
         matches="$booted"
@@ -269,8 +180,7 @@ watch_udid() {
 }
 
 # `|| resolution=$?` rather than `|| true`: `watch_udid` answers 2 for a name
-# that matches more than one device, and swallowing that would create a *third*
-# one with the same name rather than stop and say so.
+# that matches more than one device, and swallowing that would create a third.
 resolution=0
 udid="$(watch_udid "$device_name")" || resolution=$?
 if (( resolution > 1 )); then
@@ -294,13 +204,8 @@ watch_pairs() {
             $0 ~ watch && pair != "" { print pair; pair = "" }'
 }
 
-# Whether *this* watch's pair reports `connected`.
-#
-# Scoped to this pair rather than `grep -q "(active, connected)"` over the whole
-# listing. A machine that has Xcode's own paired watch and iPhone on it answers
-# that grep from the wrong pair, and every wait below then returns at once —
-# which is a set of frames wearing the unpaired glyph this exists to remove,
-# and no warning, because the same grep decides that too.
+# Whether *this* watch's pair reports `connected`. A grep over the whole listing
+# would be answered by any other pair on the machine.
 pair_is_connected() {
     xcrun simctl list pairs \
         | awk -v watch="$udid" '
@@ -312,13 +217,9 @@ pair_is_connected() {
 # Whether this watch is already paired to this companion.
 #
 # **An existing correct pair is left alone, and that is not an optimisation.**
-# Unpairing and re-pairing forces a fresh sync, and a watch in the middle of
-# one is a watch that reports no companion and starves MapKit: the frames come
-# out as a green route on MapKit's grey placeholder grid with a red
-# disconnected-iPhone glyph in the status bar, for a minute or more after the
-# device is otherwise ready. Both look exactly like bugs in the app. The pair
-# survives the erase above — it is a property of the device pair, not of the
-# device's contents — so on every run after the first there is nothing to do.
+# Pairing again forces a fresh sync, and for a minute or more a watch in the
+# middle of one reports no companion and starves MapKit. The pair survives the
+# erase above, so on every run after the first there is nothing to do.
 is_paired_to_companion() {
     xcrun simctl list pairs \
         | awk -v watch="$udid" -v phone="$companion_udid" '
@@ -328,9 +229,7 @@ is_paired_to_companion() {
             END { exit(found ? 0 : 1) }'
 }
 
-# Erase, then boot, then wait. Erasing a booted device is a shutdown in
-# disguise, so the order matters, and `bootstatus` is what makes the wait an
-# observation rather than a guess.
+# Erasing a booted device is a shutdown in disguise, so the order matters.
 if [[ "$skip_erase" == false ]]; then
     xcrun simctl shutdown "$udid" 2>/dev/null || true
     xcrun simctl erase "$udid"
@@ -362,11 +261,9 @@ ensure_booted() {
 
 just_paired=false
 if [[ "$skip_pair" == false ]] && ! is_paired_to_companion; then
-    # Only when the pairing is actually wrong — see `is_paired_to_companion`.
-    # Any *other* pair has to go first: a watch cannot be paired twice, and one
-    # naming a phone that has since been deleted is still listed as active and
-    # still refuses a new pair, which is the state a machine gets into by
-    # tidying up simulators after a run.
+    # Only when the pairing is actually wrong. Any *other* pair has to go first:
+    # a watch cannot be paired twice, and one naming a phone that has since been
+    # deleted is still listed as active and still refuses a new pair.
     echo "Pairing with '$companion_name'…"
     just_paired=true
     while read -r pair; do
@@ -378,19 +275,16 @@ if [[ "$skip_pair" == false ]] && ! is_paired_to_companion; then
 fi
 
 if [[ "$skip_pair" == false ]]; then
-    # The phone first, then the watch. Pairing makes the watch restart to sync
-    # with its new companion, and a watch booted before the phone can be taken
-    # down by that restart *after* its own `bootstatus` returned — which is a
-    # run that then fails on the next command with "device is not booted".
+    # The phone first, then the watch. Pairing makes the watch restart to sync,
+    # and that can take a watch booted first down *after* its own `bootstatus`
+    # returned.
     ensure_booted "$companion_udid"
 fi
 
 ensure_booted "$udid"
 
 if [[ "$skip_pair" == false ]]; then
-    # Waited on rather than slept through: the glyph this exists to remove is
-    # drawn until the pair reports `connected`, and how long that takes is a
-    # property of the machine.
+    # The glyph is drawn until the pair reports `connected`.
     for _ in $(seq 1 30); do
         if pair_is_connected; then
             break
@@ -402,10 +296,7 @@ if [[ "$skip_pair" == false ]]; then
     fi
     # Again, because the sync above can have restarted it since.
     ensure_booted "$udid"
-    # The companion's maps stack, started by opening its Maps app — see this
-    # file's header. Without it every map frame is the grey grid. Only now,
-    # with the watch up, and from a stop: a Maps already running went on
-    # answering this watch nothing.
+    # Only now, with the watch up, and from a stop: see this file's header.
     restart_companion_maps
 fi
 
@@ -416,22 +307,13 @@ xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$locale_id"
 xcrun simctl spawn "$udid" defaults write -g AppleLanguages \
     -array "${locale_id//_/-}"
 
-# What is built, and for which device, depends entirely on whether there is a
-# companion — and the difference is not an optimisation.
-#
 # **A paired watch app has to have its phone app installed too.** watchOS
-# mirrors the companion's app list, so a watch app whose phone app is missing
-# is an orphan, and the pairing sync *deletes it* — some minutes in, which is
-# the middle of a capture. The symptom is `simctl launch` answering
-# `FBSOpenApplicationServiceErrorDomain` code 4 from the third or fourth frame
-# on, for an app that was launching a minute earlier, and it survives a reboot
-# because the app is genuinely gone. So the paired path builds the `OpenHikes`
-# scheme, installs `OpenHikes.app` on the phone, and installs the watch app
-# **out of that bundle** — which is the arrangement a real pairing has, and
-# costs one build rather than two because the iOS app embeds the watch one.
-#
-# Unpaired there is no sync and no orphan, so the watch scheme alone is
-# quicker and is what `--no-pair` is for.
+# mirrors the companion's app list, so a watch app whose phone app is missing is
+# an orphan, and the pairing sync *deletes it* some minutes in, in the middle of
+# a capture. `simctl launch` then answers `FBSOpenApplicationServiceErrorDomain`
+# code 4. So the paired path builds the `OpenHikes` scheme, installs
+# `OpenHikes.app` on the phone, and installs the watch app out of that bundle.
+# Unpaired there is no sync, and the watch scheme alone is quicker.
 if [[ "$skip_pair" == false ]]; then
     build_scheme="OpenHikes"
     build_destination="platform=iOS Simulator,id=$companion_udid"
@@ -446,10 +328,8 @@ fi
 
 if [[ "$skip_build" == false ]]; then
     echo "Building ${build_scheme}…"
-    # The log sits beside the derived data, and `>` does not create a directory:
-    # on a clean checkout `DerivedData/` does not exist yet, and without this the
-    # redirection fails before `xcodebuild` runs — reported as "Build failed" with
-    # no log to read.
+    # `>` does not create a directory, and on a clean checkout there is none
+    # yet.
     mkdir -p "$(dirname "$derived_data")"
     xcodebuild build \
         -project "$project" \
@@ -466,18 +346,12 @@ if [[ -n "$phone_app" ]]; then
     xcrun simctl install "$companion_udid" "$phone_app"
 fi
 xcrun simctl install "$udid" "$app"
-# Before the first launch, deliberately. See this file's header: a watchOS
-# permission alert cannot be dismissed by anything in simctl, so a run that let
-# one appear would photograph five pictures of it.
+# Before the first launch, deliberately: see this file's header.
 xcrun simctl privacy "$udid" grant location-always "$app_bundle_id"
 
-# Launches one frame, retrying a refusal.
-#
-# `simctl launch` answers `FBSOpenApplicationServiceErrorDomain` code 4 when
-# the previous instance has not finished going away — which is the shape of
-# every frame here, since each one terminates the last. It is a race rather
-# than a failure, and it costs a green run nothing to be patient about: the
-# retry only happens when the first attempt was refused.
+# Launches one frame, retrying a refusal: `simctl launch` answers
+# `FBSOpenApplicationServiceErrorDomain` code 4 while the previous instance has
+# not finished going away.
 launch_frame() {
     local arguments="$1" attempt
     for attempt in 1 2 3; do
@@ -491,13 +365,9 @@ launch_frame() {
     return 1
 }
 
-# Blocks until the pair reports `connected`, or gives up quietly.
-#
-# Called before every frame rather than once, because the connection does not
-# simply come up and stay up: the pairing sync restarts the watch a little
-# after a pair is made, and a set captured across that restart has the glyph on
-# some frames and not others — which is worse than having it on all of them,
-# because it looks like a bug in the app rather than a fact about simulators.
+# Blocks until the pair reports `connected`, or gives up quietly. Called before
+# every frame, because the pairing sync restarts the watch a little after a pair
+# is made, and a set captured across that has the glyph on some frames only.
 wait_for_pair() {
     local _
     [[ "$skip_pair" == false ]] || return 0

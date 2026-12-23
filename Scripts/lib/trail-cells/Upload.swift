@@ -4,61 +4,39 @@
 //
 //  Making the public database hold exactly what a build's directory does.
 //
-//  One record a square, named for the square, and one manifest beside them.
-//  An upload sends the squares whose digest differs from the record's, deletes
-//  the records of squares the build no longer has, and writes the manifest
-//  last — so most of a monthly refresh is squares that are skipped.
+//  One record a square, named for the square, and one manifest beside them. An
+//  upload sends the squares whose digest differs from the record's, deletes the
+//  records of squares the build no longer has, and writes the manifest last.
 //
-//  ## The manifest is written twice, and the first time is the one that matters
+//  **The manifest is written twice.** Its list of record names is the only way
+//  to learn which records exist, because the record type carries no index (see
+//  `CommunitySchema`): a square created by an upload that was then interrupted,
+//  and not on the list, could never be found or deleted. So before any square
+//  is touched, the list becomes the union of what it named and what this build
+//  names. The second write, at the end, replaces it with the build's own list
+//  and says whether the squares are the whole world.
 //
-//  The manifest lists every square's record name, and that list is the only
-//  way to learn which records exist: the record type carries no index, so
-//  nothing can enumerate it (see `CommunitySchema`). An upload that was
-//  interrupted after creating a record the list did not name would leave a
-//  square no later run could find, and so could never delete — a hiker would
-//  go on being offered whatever routes it held.
+//  **A build that is not the whole world is refused** over a database that says
+//  it holds the whole world, because it would delete every other region: a
+//  search there would go back to Overpass, and the hiking-routes layer would
+//  draw nothing. `--replace-world` is for when that is meant. The first write
+//  then also says the squares are no longer the whole world, before the first
+//  square is deleted: a phone that read a deleted square under the old flag
+//  would take it as *no routes here* and keep that for thirty days.
+//  ``Plan/opening`` is that first write.
 //
-//  So before any square is touched, the list is rewritten as the union of
-//  what it named and what this build names. Whatever happens after that, the
-//  next run knows every name that can exist. The second write, at the end,
-//  replaces it with the build's own list and says whether the squares are the
-//  whole world.
-//
-//  ## What is refused
-//
-//  A build that is not the whole world over a database that says it holds the
-//  whole world. That is somebody refreshing a region against the wrong
-//  environment, and what it would do is delete every other region and send
-//  every search back to Overpass, or leave the hiking-routes layer drawing
-//  nothing, because the app reads only squares that are the whole world.
-//  `--replace-world` is for the day that is really meant.
-//
-//  On that day the first write is also what says the squares are no longer
-//  the whole world, **before the first square is deleted** and whether or not
-//  the list gains a name. Left for the last write, the flag would stand over
-//  the gaps for as long as the upload took: a phone that searched meanwhile
-//  would read a deleted square as *no routes here* and keep that for thirty
-//  days, and an upload interrupted before its last step would leave the flag
-//  standing for good. ``Plan/opening`` is that first write, decided with the
-//  rest of the plan so that a dry run can say it.
-//
-//  ## Each set keeps to its own names
-//
-//  A name a manifest lists that is not one of its own set's squares is left
-//  alone, never deleted: an earlier tool could have written the layer's names
-//  into the day hikes' manifest. And a build that lists a square of another
-//  set's is refused.
+//  **Each set keeps to its own names.** A name a manifest lists that is not one
+//  of its own set's squares is left alone, never deleted, and a build that
+//  lists a square of another set's is refused.
 //
 
 import Foundation
 
 enum Upload {
     /// Which set of squares a build is, and so which manifest it replaces.
-    ///
-    /// The three sets share their record types — a square's file as an asset
-    /// and its digest, a manifest listing every square — and nothing else:
-    /// each has a manifest record of its own and record names of its own, so
-    /// an upload of one never reads, lists or deletes a record of another.
+    /// Which set of squares a build is, and so which manifest it replaces. The
+    /// sets share their record types and nothing else: each has a manifest
+    /// record and record names of its own.
     enum Dataset {
         case dayHikes
         case hikingRoutes
@@ -157,9 +135,8 @@ enum Upload {
         var saysNotTheWorld: Bool
     }
 
-    /// How many squares go up between one request for upload URLs and the
-    /// save that uses them. The URLs are good for fifteen minutes; a hundred
-    /// small files are seconds.
+    /// How many squares go up between one request for upload URLs and the save
+    /// that uses them. The URLs are good for fifteen minutes.
     private static let squaresPerBatch = 100
     private static let simultaneousUploads = 8
 

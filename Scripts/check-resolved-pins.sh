@@ -2,21 +2,16 @@
 #
 # Asserts that the local packages' lockfiles pin what the app's pins.
 #
-# `OpenHikesData` and `OpenHikesShared` each keep a `Package.resolved` of their
-# own, and `swift test --package-path` runs their suites against those pins,
-# not the app's. The packages are compiled into the app at the app's versions,
+# `swift test --package-path` runs each package's suites against the package's
+# own `Package.resolved`, and the app compiles the packages at the app's pins,
 # so a package suite is evidence about the app only while the two agree. They
-# drift without a sound: Xcode's *Update to Latest Package Versions*, or a
-# Dependabot bump for `/` that lands before the one for the package, moves the
-# app on, the package's older pin still satisfies its `from:` constraint, and
-# its suites keep passing against a version the app no longer ships.
+# drift without a sound: an update that moves only the app on leaves the
+# package's older pin still satisfying its `from:` constraint.
 #
-# So every pin in a package's lockfile has to appear in the app's under the
-# same identity, at the same version and the same revision. The app may pin
-# more (its plugins, its own dependencies); a package may not pin anything the
-# app does not. The location is not compared, because the same repository is
-# spelled with and without `.git` or a trailing slash, and SwiftPM keys a pin
-# on its identity.
+# So every pin in a package's lockfile has to appear in the app's under the same
+# identity, at the same version and the same revision. The app may pin more. The
+# location is not compared, because the same repository is spelled with and
+# without `.git` or a trailing slash, and SwiftPM keys a pin on its identity.
 #
 # Exit status:
 #   0  every package pin matches the app's

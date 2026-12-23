@@ -3,10 +3,22 @@
 //  offline-countries
 //
 //  The files of squares an area has beside its map: which there are, and how
-//  each is cut, read back and added to a build already up. What differs
-//  between them is a `SquareSet`: Trails.swift, Elevation.swift, Routing.swift
-//  and Places.swift each hold one, with the cover it is cut along and the
-//  reasons for its reach.
+//  each is cut, read back and added to a build already up. What differs between
+//  them is a `SquareSet`: Trails.swift, Elevation.swift, Routing.swift and
+//  Places.swift each hold one, with the cover it is cut along and the reasons
+//  for its reach.
+//
+//  **Copied, never rebuilt from an extract of the area.** A square of the
+//  planet's build holds everything filed under it, whole, wherever the rest of
+//  it lies. One built from an extract would leave out, or cut off, what runs
+//  over the border.
+//
+//  **Every square the file covers is a tile of it.** The world's archive leaves
+//  out a square with nothing in it, which the app reads as *nothing here*
+//  because the archive is the whole world. A file of part of the world cannot
+//  say that by leaving a tile out, so such a square is written as the set's
+//  blank. A square with no tile is one the file says nothing about, and the app
+//  asks the server for it.
 //
 
 import Foundation

@@ -3,68 +3,53 @@
 # vector-archives.sh — the archives the OpenHikes map is drawn from, and the
 # manifest that names them.
 #
-# The app draws the OpenStreetMap style from a basemap archive and an extras
-# archive on tiles.openhikes.app, and learns which from the server's manifest,
-# `manifest.json` at its root (`VectorTileArchiveManifest`). The same manifest
-# names the archives of OpenStreetMap's pre-built squares the app reads
-# (`SquareArchive`, `SquareArchiveServer`), a list each: the trail graph the
-# trail maker routes over and a recording is matched against, under
-# `routing`, which Scripts/trail-cells.sh build-routing builds, and the day
-# hikes, the hiking-routes layer and the places, under `trails`, `routes` and
-# `places`, which its pack makes of a build, and the heights under
-# `elevation`, which its build-elevation builds from the Copernicus DEM; its
-# upload-archive puts each in the bucket. A manifest from before one of these lists has none of it, and
-# is written without it. That manifest is
-# OpenHikes/Tiles/Vector/VectorTileArchiveManifest.json: the app bundles it,
-# and this puts it on the server. *Refreshing the tile server* in OPERATIONS.md
-# has the whole refresh, extras and countries included.
+# The app learns from the server's manifest, `manifest.json` at the root of
+# tiles.openhikes.app (`VectorTileArchiveManifest`), which basemap and extras
+# archives to draw the map from and which archives to read OpenStreetMap's
+# pre-built squares and the heights from (`SquareArchive`). That manifest is
+# OpenHikes/Tiles/Vector/VectorTileArchiveManifest.json: the app bundles it, and
+# this puts it on the server. *Refreshing the tile server* in OPERATIONS.md has
+# the whole refresh, extras and countries included.
 #
 # `basemap` copies Protomaps' newest daily build of the schema the app reads
-# (the manifest's first basemap's) into the R2 bucket `openhikes-tiles` as
-# `planet-YYYYMMDD.pmtiles`, or that day's build when given one. It downloads
-# the build into ~/Library/Caches/OpenHikes/vector-archives, resuming where a
-# dropped connection left it, where Scripts/offline-countries.sh cuts the
-# countries from it, and sends it up in the parts Protomaps uploaded it in, so
-# that the bucket's ETag must come out as Protomaps' own: a copy that differs
-# by a byte is abandoned before it is written. A build the bucket already
-# holds under Protomaps' ETag is left as it is, and not downloaded.
+# (the manifest's first basemap's), or that day's build when given one, into the
+# R2 bucket `openhikes-tiles` as `planet-YYYYMMDD.pmtiles`. It downloads the
+# build into ~/Library/Caches/OpenHikes/vector-archives, resuming a download
+# that stopped, where Scripts/offline-countries.sh cuts the countries from it,
+# and sends it up in the parts Protomaps uploaded it in, so that the bucket's
+# ETag must come out as Protomaps' own: a copy that differs by a byte is
+# abandoned before it is written. A build the bucket already holds under
+# Protomaps' ETag is not downloaded.
 #
 # `use` puts an archive in the bucket at the head of its list in the manifest,
-# or keeps it there, and raises `revision` above the server's, once however
-# many archives it names before the next publish: a basemap (`planet-…`) of
-# the schema of the one it replaces, extras (`extras-…`) or an archive of
-# squares (`routing-…`, `trails-…`, `routes-…`, `places-…` or `elevation-…`) of the
-# generation of the ones they replace, unless --schema or --generation says
-# otherwise or the list already has the archive, which keeps its own. The
-# first archive of a list of squares names its generation with --generation,
-# and an archive of squares is listed at the deepest zoom the server says its
-# tiles are at. It drops what no build would draw from any more, the archives
-# behind it of the same schema or of the same or a later generation, and
-# keeps the first of each other one for the builds that read only that. Then
-# `publish`, and commit the file. It
-# edits the manifest this checkout has, so it refuses one behind the
-# server's: one of the server's revision that is not the server's file, or of
-# a lower one.
+# or keeps it there, and raises `revision` above the server's, once however many
+# archives it names before the next publish. A basemap takes the schema of the
+# one it replaces, and extras or an archive of squares the generation, unless
+# --schema or --generation says otherwise or the list already has the archive,
+# which keeps its own. The first archive of a list of squares names its
+# generation with --generation, and squares are listed at the deepest zoom the
+# server says the archive has. `use` drops what no build would draw from any
+# more, the archives behind it of the same schema or of the same or a later
+# generation, and keeps the first of each other one for the builds that read
+# only that. It refuses a checkout whose manifest is behind the server's. Then
+# `publish`, and commit the file.
 #
-# `check` asks the server for every archive the manifest names, and fails on
-# any it does not have: an app told to draw from one would fall back to
-# openstreetmap.org. `publish` checks, refuses a revision no higher than the
+# `check` asks the server for every archive the manifest names, and fails on any
+# it does not have. `publish` checks, refuses a revision no higher than the
 # server's (an app never moves to a lower one), puts the file in the bucket as
 # `manifest.json`, and reads it back through the server.
 #
 # `prune` deletes every archive at the bucket's root that neither the server's
 # manifest nor this one names and that is earlier than the latest of its kind
-# the server names, so an archive uploaded and not yet named by any `use` is
-# kept, and deletes nothing unless both manifests read whole. An archive
-# leaves the manifest before it leaves the bucket: an app that asks for a
-# deleted one gets a 410, reads the manifest again and moves, so prune once
-# the apps have had the publish, or at once while no build that reads the
-# server is in anybody's hands. A build from before the manifest (TestFlight
-# 1.6 (1)) names its archives in code and never moves.
+# the server names, so an archive not yet named by any `use` is kept. It deletes
+# nothing unless both manifests read whole. An app that asks for a deleted
+# archive gets a 410, reads the manifest again and moves, so prune once the apps
+# have had the publish. A build from before the manifest (TestFlight 1.6 (1))
+# names its archives in code and never moves.
 #
 # It signs with R2's S3 keys (Scripts/lib/r2.sh), read from OPENHIKES_R2_ENV
-# (default ~/.config/openhikes/r2-openhikes-tiles.env). It is a development
-# tool and is in no gate.
+# (default ~/.config/openhikes/r2-openhikes-tiles.env). It is a development tool
+# and is in no gate.
 #
 # Usage:
 #   Scripts/vector-archives.sh basemap [<YYYYMMDD>]
@@ -120,8 +105,7 @@ value() {
 
 # `manifest_names <file> <what it is>`: each archive a manifest names, a line
 # each. A file that is not a whole manifest fails rather than naming nothing,
-# since `prune` deletes whatever no manifest names. A manifest from before a
-# list of squares has none of it, which names none.
+# since `prune` deletes whatever no manifest names.
 manifest_names() {
   local file="$1" what="$2" list count index name
   [[ -f "$file" ]] || die "no manifest at $file"
@@ -228,10 +212,8 @@ basemap() {
     || die "$key's ETag ($etag) is not a multipart one, so the copy could not be held to it"
   parts="${BASH_REMATCH[1]}"
   # The part size Protomaps uploaded in, in whole MiB: the one size that cuts
-  # the file into exactly that many parts, from the smallest that holds it in
-  # that many to the largest that still needs the last. Hundreds of parts
-  # leave one size; a count that several fit cannot say which, and a wrong
-  # guess would show only once the whole copy was sent, so it is refused.
+  # the file into exactly that many parts. A count that several sizes fit is
+  # refused, because a wrong guess would show only once the whole copy was sent.
   local mib=$(( 1024 * 1024 )) part_mib largest
   part_mib=$(( (size + parts * mib - 1) / (parts * mib) ))
   largest="$part_mib"
@@ -301,8 +283,7 @@ use() {
   fi
   [[ "$name" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "'$name' is not a name the app reads"
   served "$name" || die "$SERVER does not serve $name; upload it first"
-  # Only one list is edited and the other is kept as this checkout has it, so
-  # a checkout behind the server would publish its older list over the
+  # A checkout behind the server would publish its older lists over the
   # server's. It has to be the server's revision, or one past it not yet
   # published.
   local revision live_revision=0
@@ -318,10 +299,8 @@ bring it up to the server's (curl -o '$MANIFEST' $SERVER/manifest.json), then us
     404) ;;
     *) die "$SERVER would not give its manifest, whose revision this one must pass" ;;
   esac
-  # An archive the list already has keeps its own schema or generation and
-  # zoom, as one stepped back to would; a new one takes the head's, which it
-  # replaces. A manifest from before a list of squares has none of it, and
-  # the list's first archive names its generation with --generation.
+  # An archive the list already has keeps its own schema or generation and zoom;
+  # a new one takes the head's, which it replaces.
   local count index from=0 level zoom
   if is_square_list "$list" && ! has_list "$list" "$MANIFEST"; then
     count=0
@@ -422,9 +401,7 @@ prune() {
     grep -q "^$name\.pmtiles$TAB" <<< "$objects" \
       || die "$SERVER's manifest names $name, which $R2_BUCKET does not hold; prune nothing until it does"
   done
-  # Of the rest, only an archive earlier than the latest of its kind the
-  # server names goes, by name, whose date sorts. A later one is an upload
-  # not yet named, perhaps by another checkout's `use`, and is kept.
+  # By name, whose date sorts.
   local newest kind
   while IFS=$'\t' read -r key bytes; do
     [[ "$key" == *.pmtiles ]] || continue

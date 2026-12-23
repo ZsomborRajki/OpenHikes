@@ -4,39 +4,22 @@
 //
 //  An area's trail graph: the regions of the routing archive
 //  (`SquareArchive.routing`, one z12 tile of `RoutingGraphArchive` a region)
-//  that lie within a margin of the area's outline, copied out of the archive
-//  the tile server lists, so a line walked, followed or drawn there is
-//  matched, warned about at its junctions and routed on the device with no
-//  signal.
-//
-//  **Copied, never rebuilt.** A region of the planet's build holds every way
-//  that crosses it, whole, wherever the way runs; one built from an extract
-//  of the area would cut a way off at the extract's edge. So each region
-//  here is the region the server sends.
-//
-//  **Every region the file covers is a tile of it.** The world's archive has
-//  no tile for a region with no trail or road in it, and the server answers
-//  it with a 204, which the app reads as ground with nothing on it because
-//  the archive is the whole world. A file of part of the world cannot say
-//  that by leaving a tile out, so each region it covers that the archive has
-//  no tile for is written as an empty `TrailGraphSquareFile`, the same few
-//  bytes for every one of them. A region the file has no tile for is one it
-//  says nothing about, and the app asks the server for it as it did before
-//  there were downloads.
+//  within a margin of the area's outline, so a line there is matched, warned
+//  about at its junctions and routed on the device with no signal.
+//  SquareSet.swift says how they are copied, and that a region with no ways is
+//  written as an empty `TrailGraphSquareFile`.
 //
 //  **The margin is the heights'**: a line is followed or drawn on the
-//  downloaded map, which reaches a few kilometres past the outline, and a
-//  region is the unit, so every region within the margin is there whole.
+//  downloaded map, which reaches a few kilometres past the outline.
 //
 //  **Covered on a grid of latitude and longitude, then as regions.** The
-//  regions are slippy-map tiles, but the outline is walked on a grid of
-//  degrees (`SquareCover`), finer than a region, which grows the margin row
-//  by row at each row's own latitude, takes in every square an edge crosses
-//  and goes on round the antimeridian. Each run of squares it covers is then
-//  every region its box meets. The map's own cover (`TileCoverage`) grows
-//  its margin at the area's middle latitude and takes in the tiles of the
-//  outline's corners, not of its edges, which a map a few kilometres wider
-//  than its outline does not miss and a sliver of ground a region wide would.
+//  regions are slippy-map tiles, but the outline is walked on a finer grid of
+//  degrees (`SquareCover`), which grows the margin row by row at each row's own
+//  latitude, takes in every square an edge crosses and goes on round the
+//  antimeridian. Each run of squares it covers is then every region its box
+//  meets. The map's own cover (`TileCoverage`) grows its margin at the area's
+//  middle latitude and takes in only the tiles of the outline's corners, which
+//  could miss a sliver a region wide.
 //
 
 import Foundation

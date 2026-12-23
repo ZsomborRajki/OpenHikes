@@ -2,38 +2,27 @@
 #
 # vector-extras.sh — build the vector extras from the planet.
 #
-# The OpenStreetMap style draws the Protomaps basemap on tiles.openhikes.app,
-# which leaves out much of what OpenStreetMap Carto draws: car parks mapped
-# as areas with no name, barriers, towers and crosses, offices, the type of
-# an information point and the goods of a vending machine, waterfalls,
-# one-way ways in their own direction, the size of each named area, the
-# ground it has no kind for (scree, heath, quarries, vineyards), parks and
-# protected areas, lifts and their stations, power lines with their towers,
-# every path, track and service road with what Carto draws it by, the roads
-# being built, dams and ridges,
-# cliffs in their own direction, trees, the water that is not always there,
-# what picks the symbols of a wood or a wetland, the names of buildings, and
-# the huts, stations and summits Carto shows before the basemap has them.
-# The extras are those, as a second PMTiles archive the app draws into the
-# basemap's tiles (`VectorTileSource.extras`).
+# The Protomaps basemap leaves out much of what OpenStreetMap Carto draws, such
+# as barriers, car parks, scree, power lines, cliffs and the details of paths,
+# and brings in huts and summits later than Carto does. The extras are those, as
+# a second PMTiles archive the app draws into the basemap's tiles
+# (`VectorTileSource.extras`). Scripts/lib/vector-extras.yml lists every layer.
 #
-# It cuts the planet down with `osmium tags-filter` and
+# `build` cuts the planet down with `osmium tags-filter` and
 # Scripts/lib/vector-extras.filter, and the named areas and buildings with
 # Scripts/lib/vector-extras-areas.filter and a second cut for a name, then
-# builds the archive with Planetiler from Scripts/lib/vector-extras.yml. Bring the planet up to date first with
-# `Scripts/trail-cells.sh update-planet`. The archive is named for the day and
-# the hour (UTC) the planet is current to, `extras-YYYYMMDD-HH.pmtiles`, so a
-# second build on one day goes up under a name of its own.
+# builds the archive with Planetiler from Scripts/lib/vector-extras.yml. Bring
+# the planet up to date first with `Scripts/trail-cells.sh update-planet`. The
+# archive is named for the day and the hour (UTC) the planet is current to,
+# `extras-YYYYMMDD-HH.pmtiles`, so a second build on one day goes up under a
+# name of its own.
 #
-# `upload` puts it under that name in the R2 bucket `openhikes-tiles`, beside
-# the basemap, and refuses a name already there: the tile server's cache keeps
-# a tile for a day, so a file replaced in place would mix two builds. It asks
-# first, so a name already taken costs no upload, and then sends the file in
-# parts, completed on condition that nothing is there (`If-None-Match: *`),
-# which R2 checks as the write commits: of two uploads to one name that both
-# found it free, the second is refused rather than written over the first.
-# Then name it in the app's manifest and publish that
-# (`Scripts/vector-archives.sh use`, then `publish`). It signs with R2's S3
+# `upload` puts it under that name in the R2 bucket `openhikes-tiles` and
+# refuses a name already there: the tile server's cache keeps a tile for a day,
+# so a file replaced in place would mix two builds. It asks first, so a name
+# already taken costs no upload, and completes the upload only if the name is
+# still free (`r2_put_parts`). Then name it in the app's manifest and publish
+# that (`Scripts/vector-archives.sh use`, then `publish`). It signs with R2's S3
 # keys, read from OPENHIKES_R2_ENV (default
 # ~/.config/openhikes/r2-openhikes-tiles.env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
 # R2_SECRET_ACCESS_KEY, R2_BUCKET), no faster than OPENHIKES_R2_MIB_PER_SECOND
@@ -41,10 +30,8 @@
 #
 # It is a development tool and is in no gate. It needs osmium and Planetiler
 # (`brew install osmium-tool planetiler`). On an M4 Max the planet took 39
-# minutes to cut, and the cut's 28.3 GB twenty minutes to build into 32.1 GB.
-# The buildings and the areas of the named areas' kinds, named or not, pass
-# through the work directory on the way: 48 GB of the planet, of which the
-# named are 3.6 GB.
+# minutes to cut and twenty to build into 32.1 GB, with some 80 GB in the work
+# directory on the way.
 #
 # Usage:
 #   Scripts/vector-extras.sh build <planet.osm.pbf> [<work-dir>]
@@ -66,9 +53,8 @@ source "$REPO_ROOT/Scripts/lib/r2.sh"
 source "$REPO_ROOT/Scripts/lib/args.sh"
 die_prefix="vector-extras"
 
-# The extras passed the 5 GiB R2 takes in one request with extras-20261119-18,
-# so they go up in parts of 256 MiB: some sixty for 16 GB, eight of them on
-# disk at a time.
+# The extras are over the 5 GiB R2 takes in one request, so they go up in parts
+# of 256 MiB, eight of them on disk at a time.
 upload() {
   local archive="$1" key existing
   [[ -f "$archive" ]] || die "no archive at $archive"

@@ -5,45 +5,34 @@
 //
 //  Turns a recording made by `Scripts/render-trace.sh` into a report of which
 //  of the app's SwiftUI bodies ran, how often, during which step of which UI
-//  test, and what — where SwiftUI can name it — made each one run.
+//  test, and what, where SwiftUI can name it, made each one run.
 //
-//  What it reads is SwiftUI's own events, as the recording holds them: a
-//  tracepoint at the start and the end of every body, naming the view type and
-//  its module, and a signpost for every dynamic property (`@State`,
-//  `@Environment`, `@Binding`, `@AppStorage`, …) that joined a view, changed
-//  or left. Neither needs anything compiled into the app, which is the point:
-//  the harness this replaces needed a signpost in every body it measured, and
-//  a body nobody had instrumented was a body nobody measured. Instruments had
-//  an instrument that made bodies and updates of them until Xcode 27.3; now
-//  `recordedBodies` and `recordedUpdates` do.
+//  It reads SwiftUI's own events: a tracepoint at the start and the end of
+//  every body, naming the view type and its module, and a signpost for every
+//  dynamic property (`@State`, `@Environment`, `@Binding`, `@AppStorage`, …)
+//  that joined a view, changed or left.
 //
-//  The steps come from the result bundle. Every XCUITest action — a launch, a
-//  tap, a wait — is an activity with a wall-clock start, and the trace carries
-//  the wall-clock instant it started recording, so a body evaluation is
-//  attributed to the last step that had begun before it. That is what turns a
-//  count into a question: "Tap Done" evaluating the map screen's root is a
-//  finding, the same count during the launch is not.
+//  The steps come from the result bundle. Every XCUITest action is an activity
+//  with a wall-clock start, and the trace carries the instant it started
+//  recording, so a body is given to the last step that had begun before it.
 //
-//  Each body is given the dynamic properties of its view type that were
-//  updated since that type's previous body, in the same launch. Two
-//  refinements make that worth reading. A property's first value is reported
-//  as an update "from <initialState>", which is the view being built rather
-//  than changed, so it is dropped. And an update whose old and new values
-//  print identically is marked *prints unchanged*, which is one of two things:
-//  a value SwiftUI cannot compare, so that any new one is a change whatever it
-//  holds — a `Binding` rebuilt around the same answer, a fresh `DismissAction`
-//  — or a refresh the instrument records that changed nothing.
-//  `Self._logChanges()` tells the two apart, and the first is the cheapest
-//  evaluation to remove.
+//  Each body is given the dynamic properties of its view type that were updated
+//  since that type's previous body, in the same launch. A property's first
+//  value is the view being built rather than changed, and is dropped. An update
+//  whose old and new values print identically is marked *prints unchanged*,
+//  which is one of two things: a value SwiftUI cannot compare, so that any new
+//  one is a change whatever it holds (a `Binding` rebuilt around the same
+//  answer, a fresh `DismissAction`), or a refresh the instrument records that
+//  changed nothing. `Self._logChanges()` tells the two apart, and the first is
+//  the cheapest evaluation to remove.
 //
 //  A body with no update at all is *unexplained*. SwiftUI re-evaluates a body
-//  for three reasons — a dynamic property changed, an `@Observable` it read
-//  changed, or its parent handed it a new value — and only the first is in
-//  the trace. So unexplained is not a verdict; it is where to put
-//  `Self._logChanges()` next.
+//  because a dynamic property changed, an `@Observable` it read changed, or its
+//  parent handed it a new value, and only the first is in the trace. So
+//  unexplained is not a verdict; it is where to put `Self._logChanges()` next.
 //
 //  `Scripts/render-trace.sh` compiles this with optimisation and runs the
-//  binary; it says why. Run as a script, it gives the same report, slower:
+//  binary. Run as a script, it gives the same report, slower:
 //    swift Scripts/lib/render-trace-report.swift \
 //      --trace <recording.trace> --result-bundle <run.xcresult> \
 //      --output <directory> [--baseline <earlier bodies.tsv>] [--module <prefix>]
@@ -304,17 +293,12 @@ func traceStart(of trace: String) -> Date {
     return date
 }
 
-/// One of the recording's tables, being exported: started when it is made,
-/// and read a row at a time as `xctrace` writes it.
+/// One of the recording's tables, being exported: started when it is made, and
+/// read a row at a time through a pipe as `xctrace` writes it.
 ///
-/// Through a pipe rather than a file, so that reading overlaps the export
-/// instead of waiting for it to finish: the slower of the two is the wait,
-/// and the parser never holds more of the table than the row it is on.
-///
-/// Each export is one `xctrace` reading the whole recording on its own, so
-/// all of them are started at once, before any is read: the longest is then
-/// the wait, not the sum. One that is not being read yet stops on its full
-/// pipe until it is.
+/// Each export is one `xctrace` reading the whole recording on its own, so all
+/// of them are started at once, before any is read: the longest is then the
+/// wait, not the sum. One that is not being read yet stops on its full pipe.
 final class Export {
     let schema: String
     private let process = Process()
@@ -366,9 +350,8 @@ final class Export {
         process.waitUntilExit()
         drained.wait()
         let said = String(decoding: message, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        // A reader that stopped early is reported as such, whatever became
-        // of the export after its pipe was closed, with anything the tool
-        // said: an export that failed leaves a table cut short or none at
+        // A reader that stopped early is reported as such, with anything the
+        // tool said: an export that failed leaves a table cut short or none at
         // all, which is what stops the reader.
         if let failure {
             fail("could not read the export of \(schema): \(failure)" + (said.isEmpty ? "" : "; xctrace said: \(said)"))
@@ -407,18 +390,17 @@ struct RecordedBody {
 /// Every body the recording holds, and the processes of those it could not
 /// name, one for each.
 ///
-/// SwiftUI marks a body with a pair of tracepoints, code 5 of its subclass:
-/// a `START` whose arguments are the signpost's id and the ids of two
-/// strings, the view type's name and its module's, and an `END` whose first
-/// is the signpost's id again. That id is the same for every body, so it is
-/// what tells an `END` from the one after it, which carries more of what the
-/// first had no room for; what pairs the two is the thread, whose innermost
-/// open body is the one that ends. A body still open when the recording
-/// stopped is not one it can time, and is left out.
+/// SwiftUI marks a body with a pair of tracepoints, code 5 of its subclass: a
+/// `START` whose arguments are the signpost's id and the ids of two strings,
+/// the view type's name and its module's, and an `END` whose first is the
+/// signpost's id again. That id is the same for every body, so it only tells an
+/// `END` from the row after it, which carries more of what the first had no
+/// room for. What pairs the two is the thread, whose innermost open body is the
+/// one that ends. A body still open when the recording stopped is left out.
 ///
 /// The names are a table of their own, by id. SwiftUI names a string just
-/// before it uses it and takes the name away just after, which is a second
-/// row for the id with nothing in it.
+/// before it uses it and takes the name away just after, which is a second row
+/// for the id with nothing in it.
 func recordedBodies(events: Export, names: Export) -> (bodies: [RecordedBody], unnamed: [Int32?]) {
     struct OpenBody {
         let start: Double
@@ -569,15 +551,11 @@ func recordedUpdates(signposts: Export) -> (updates: [RecordedUpdate], unread: I
     return (updates, unread, senders)
 }
 
-/// The processes that are the app on the recorded simulator.
-///
-/// A recording of one simulator sees every simulator on the machine: SwiftUI's
-/// events are collected host-wide, so a second simulator running the app —
-/// another session's UI tests — puts its bodies into this report under the
-/// same view names. Each event names the process that sent it, and which of
-/// those are the app on the recorded simulator is the one thing the trace
-/// cannot say; `Scripts/render-trace.sh` watches for them while it records,
-/// and hands them over as a file.
+/// The processes that are the app on the recorded simulator. SwiftUI's events
+/// are collected from every simulator on the machine, and which of the
+/// processes that sent them ran on this one is what the trace cannot say, so
+/// `Scripts/render-trace.sh` watches for them while it records and hands them
+/// over as a file.
 func appProcesses(listedIn file: String) -> Set<Int32> {
     guard let text = try? String(contentsOfFile: file, encoding: .utf8) else {
         fail("could not read the app's process ids from \(file)")
@@ -590,26 +568,16 @@ func appProcesses(listedIn file: String) -> Set<Int32> {
 /// How busy the machine's CPU was while it recorded: the share of it that was
 /// not idle, read once a second by `Scripts/render-trace.sh` into `cpu.txt`.
 ///
-/// A busy machine moves counts, not only times. A view's `.equatable()` is
-/// not consulted until AttributeGraph has built that type's comparison
-/// layout, which it does on a background queue, and until then every pass
-/// runs the body. On a quiet machine that is a pass or none after a type
-/// first appears in a launch; on a busy one it has been seconds. One photo
-/// test traced at 19% busy and again with every core spun at 100% evaluated
-/// 111 bodies at its launch and then 206, and within three of the quiet
-/// run in every other step.
-///
-/// The report leaves another simulator's bodies out, but that says nothing
-/// of a build or a unit run beside the recording, which draws none and takes
-/// the same cores. A full run made while another session built and tested
-/// showed the elevation chart's marks running on every frame of a swipe in
-/// five tests that never did so alone, and nothing in the report could say
-/// how busy the machine had been then. This does.
+/// A busy machine moves counts, not only times. A view's `.equatable()` is not
+/// consulted until AttributeGraph has built that type's comparison layout,
+/// which it does on a background queue, and until then every pass runs the
+/// body: a pass or none on a quiet machine, seconds of them on a busy one. One
+/// photo test traced at 19% busy and again at 100% evaluated 111 bodies at its
+/// launch and then 206.
 ///
 /// The share of the CPU rather than the load average, which on macOS counts
-/// threads waiting on the disk: it read 28 on this machine while its cores
-/// were nine-tenths idle. And a test's average rather than its peak, because
-/// a launch of the app is a busy second of its own on any machine.
+/// threads waiting on the disk. And a test's average rather than its peak,
+/// because a launch of the app is a busy second of its own on any machine.
 struct MachineLoad {
     let cores: Int?
     /// In time order: the second each reading ended, in seconds since 1970
@@ -865,12 +833,11 @@ func evaluations(
     }
     result.sort { $0.time < $1.time }
 
-    // Both in time order: each view type's pending updates go to its next
-    // body. By type rather than by instance, because the trace names no
-    // instance — so for a view drawn many times over, such as a list row, the
-    // first row to re-evaluate is credited with every row's update. And by
-    // process: an update a launch ended on is not the next launch's, which
-    // would otherwise open with a cause it never had.
+    // Both in time order: each view type's pending updates go to its next body.
+    // By type, because the trace names no instance, so for a view drawn many
+    // times over the first row to re-evaluate is credited with every row's
+    // update. And by process: an update a launch ended on is not the next
+    // launch's.
     struct Drawer: Hashable {
         let process: Int32?
         let view: String

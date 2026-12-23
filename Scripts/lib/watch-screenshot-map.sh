@@ -49,8 +49,7 @@ wait_for_map() {
 # restarted between one and the next.
 readonly map_warm_up_attempts=3
 
-# Stops Maps on the companion and opens it again, which is what starts the
-# stack a paired watch fetches its tiles through — see the header of
+# Stops Maps on the companion and opens it again: see the header of
 # Scripts/watch-screenshots.sh. Nothing to do for a watch with no companion.
 restart_companion_maps() {
     [[ "$skip_pair" == false ]] || return 0
@@ -58,22 +57,12 @@ restart_companion_maps() {
     xcrun simctl launch "$companion_udid" com.apple.Maps >/dev/null 2>&1 || true
 }
 
-# One launch whose picture is thrown away.
-#
-# MapKit has no tiles for this route until something has asked for them, so
-# without this the map frame is a green line on an empty grid — the offline
-# state, which is a real one this app has and not the one the frame is for. The
-# map frame is the one warmed because it is the only one that fetches anything.
-#
-# On a run that had to pair, this also absorbs the pairing sync. That sync is
-# the one thing here that takes minutes rather than seconds, and it is paid
-# once ever: the pair outlives both the erase and the devices being shut down,
-# so every later run finds it already correct and skips it.
+# One launch whose picture is thrown away, for the map frame alone: MapKit has
+# no tiles for this route until something has asked for them. On a run that had
+# to pair, this also absorbs the pairing sync, which takes minutes.
 #
 # A map that does not draw in its time is warmed again, after the companion's
-# Maps has been restarted: a companion can answer an erased watch no tile at
-# all, and a restart after a warm-up had failed got it answering four times
-# of four.
+# Maps has been restarted.
 warm_up() {
     local entry rest attempt
     if [[ "$just_paired" == true ]]; then
@@ -108,9 +97,8 @@ capture() {
         settle="${rest%%|*}"
         arguments="${rest#*|}"
         # Terminated rather than relaunched over the top: a watch app already
-        # running is brought to the front with the arguments it was launched
-        # with the first time, so every frame after the first would be the
-        # first one again.
+        # running is brought to the front with the arguments of its first
+        # launch.
         xcrun simctl terminate "$udid" "$app_bundle_id" 2>/dev/null || true
         wait_for_pair
         launch_frame "$arguments"

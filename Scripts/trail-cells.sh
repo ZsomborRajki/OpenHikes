@@ -1,40 +1,29 @@
 #!/usr/bin/env bash
 #
-# trail-cells.sh — file OpenStreetMap's waymarked day hikes into the squares the
-# Community tab's search reads, and the hiking-routes layer's squares and the
-# places a place search offers likewise; pack each set into one archive and put
-# it in the tile server's bucket. And build the graph a recording is matched
-# against and the trail maker routes over, trails and the roads that join
-# them, which goes to the same bucket as an archive of its own. The squares,
-# with the trail graph's own squares, are also in the public database for the
-# builds of the app that read them there, 1.5 to 1.7: `upload` keeps those
-# copies, and `prune` takes them away once those builds are gone.
+# trail-cells.sh — file OpenStreetMap's day hikes, hiking routes, places and
+# trails, and the Copernicus DEM's heights, into the squares the app reads; pack
+# each set into one archive; and put it in the tile server's bucket. The public
+# database holds copies of the squares for the builds of the app that read them
+# there, 1.5 to 1.7: `upload` keeps those, and `prune` takes them away once
+# those builds are gone.
 #
-# The search used to be a question for Overpass, and the answer was a wait in a
-# public server's queue. So the answer is built ahead of time, here: every
-# hiking route in an OpenStreetMap extract, filed by quarter-degree square, one
-# small file a square, which `pack` puts in one PMTiles archive, a square a
-# tile. The app then fetches the few squares a search needs from the tile
-# server by name. `OpenHikes/Community/Curated/Cells/TrailCellGrid.swift` argues
-# the design and has the measurements, and
-# `OpenHikes/Tiles/Squares/SquareArchive.swift` says where a square goes in an
-# archive; *Building the squares* in OPERATIONS.md is the procedure.
+# The app's `*Grid.swift` files argue each set's squares,
+# OpenHikes/Tiles/Squares/SquareArchive.swift says where a square goes in an
+# archive, and *Building the squares* in OPERATIONS.md is the procedure.
 #
-# It is a *development* tool and is in no gate, though its parts are:
-# Scripts/run-script-tests.sh builds the tool and runs it against fixtures.
+# It is a *development* tool and is in no gate, though
+# Scripts/run-script-tests.sh builds it and runs it against fixtures.
 #
-# `build` needs osmium (`brew install osmium-tool`), which does the two things
-# that are hard: finding the hiking relations in a planet file, and putting
-# every node's position on the ways that use it. What it hands on is read by a
-# small Swift tool compiled from Scripts/lib/trail-cells and from the app's own
-# description of a square, so what is written here and what the app reads are
-# one source.
+# The builds need osmium (`brew install osmium-tool`), which finds the objects
+# in a planet file and puts every node's position on the ways that use it. The
+# rest is a small Swift tool, compiled from Scripts/lib/trail-cells and from the
+# app's own description of a square, so what is written here and what the app
+# reads are one source.
 #
-# The planet is downloaded once and never again. A planet file is 90 GB from
-# servers OpenStreetMap's volunteers run, and they asked that a copy be kept
-# current with the changes they publish rather than downloaded anew for each
-# refresh. `update-planet` does that with pyosmium-up-to-date, which pyosmium
-# installs (`brew install pipx && pipx install osmium`; Homebrew has no
+# The planet is 90 GB from servers volunteers run, and they asked that a copy be
+# kept current with the changes they publish rather than downloaded again for
+# each refresh. `update-planet` does that with pyosmium-up-to-date, which
+# pyosmium installs (`brew install pipx && pipx install osmium`; Homebrew has no
 # formula for it).
 #
 # Usage:
@@ -62,125 +51,109 @@
 #
 #   update-planet
 #             Bring a planet file up to the present, in place, with the hourly
-#             changes openstreetmap.org publishes since the time in its header:
-#             about half a gigabyte of them a day, against 90 GB for a new
-#             planet. Get the first planet by torrent or from a mirror
-#             (https://wiki.openstreetmap.org/wiki/Planet.osm), and keep it
-#             under one name, such as planet.osm.pbf: after an update a date in
-#             the name is wrong, and the builds read the date from the file.
-#             Each pass writes a new copy beside the planet before it replaces
-#             it, so there has to be room for one. --size caps the changes a
-#             pass holds in memory, in MB (default 4096, about a week of
-#             them); passes repeat until the planet is current. pyosmium
-#             refuses a planet more than three months old, which is a new
-#             download.
-#   build     File an extract's routes into <dir> (default .build/trail-cells/squares).
-#             Pass --world for the whole planet and for nothing else: it is what
-#             lets the app answer from the squares at all, and read a square
-#             with no file as a place with no trails.
-#             Its working files go in <dir>.work and are deleted afterwards
-#             unless --keep-work. They are small beside the extract: Hungary's
-#             were 50 MB, for one in seventy-five of the world's hiking relations.
-#             The squares are written beside <dir> and replace an earlier build
-#             there only once they are whole, so that one needs room beside it
-#             until then. One stopped by Ctrl-C leaves <dir>.staging-…, which
-#             can be deleted.
-#             `pack` makes the archive the app reads out of what it wrote, and
-#             `upload` puts the same squares in the public database.
+#             changes openstreetmap.org publishes since the time in its header,
+#             about half a gigabyte a day. Get the first planet by torrent or
+#             from a mirror (https://wiki.openstreetmap.org/wiki/Planet.osm),
+#             and keep it under one name, such as planet.osm.pbf: after an
+#             update a date in the name is wrong, and the builds read the date
+#             from the file. Each pass writes a new copy beside the planet
+#             before it replaces it, so there has to be room for one. --size
+#             caps the changes a pass holds in memory, in MB (default 4096,
+#             about a week of them); passes repeat until the planet is current.
+#             pyosmium refuses a planet more than three months old, which is a
+#             new download.
+#   build     File an extract's day hikes into <dir> (default
+#             .build/trail-cells/squares). Pass --world for the whole planet and
+#             for nothing else: it is what lets the app read a square with no
+#             file as a place with nothing in it. The working files go in
+#             <dir>.work and are deleted afterwards unless --keep-work. The
+#             build is written beside <dir> and replaces an earlier one there
+#             only once it is whole, so that one needs room beside it until
+#             then. One stopped by Ctrl-C leaves <dir>.staging-…, which can be
+#             deleted.
 #   build-routes
-#             File every hiking route's ways into the hiking-routes layer's
-#             squares in <dir> (default .build/trail-cells/routes), four levels
-#             of them: see OpenHikes/Tiles/HikingRoutes/RouteSquareGrid.swift.
-#             --world, --out and --keep-work as for build. `upload` sends any
-#             kind of build; each has a manifest record of its own, and the
-#             layer's build writes routes-manifest.json, never manifest.json.
+#             The same for every hiking route's ways, into the hiking-routes
+#             layer's squares in <dir> (default .build/trail-cells/routes): see
+#             OpenHikes/Tiles/HikingRoutes/RouteSquareGrid.swift. Its manifest
+#             is routes-manifest.json, never manifest.json, which is the day
+#             hikes'.
 #   build-places
-#             File the summits, springs, huts and the rest a place search
-#             offers into the places' squares in <dir> (default
-#             .build/trail-cells/places): see
-#             OpenHikes/Hikes/Places/Squares/PlaceSquareGrid.swift. --world,
-#             --out and --keep-work as for build; it writes places-manifest.json.
+#             The same for the summits, springs, huts and the rest a place
+#             search offers, into the places' squares in <dir> (default
+#             .build/trail-cells/places), with places-manifest.json: see
+#             OpenHikes/Hikes/Places/Squares/PlaceSquareGrid.swift.
 #   build-graph
-#             File every trail the trail graph matches a recording against into
-#             its squares in <dir> (default .build/trail-cells/graph): see
-#             OpenHikes/Recording/Squares/TrailGraphSquareGrid.swift. --world,
-#             --out and --keep-work as for build; it writes graph-manifest.json.
-#             Only the public database's copy is built from it, for the builds
-#             that read it there: the app reads the trail graph out of the
-#             trail maker's archive, and `pack` refuses this build.
+#             The same for every trail a recording is matched against, into the
+#             trail graph's squares in <dir> (default .build/trail-cells/graph),
+#             with graph-manifest.json: see
+#             OpenHikes/Recording/Squares/TrailGraphSquareGrid.swift. Only the
+#             public database's copy is built from it, and `pack` refuses it:
+#             the app reads the trail graph out of build-routing's archive.
 #   build-routing
-#             File every trail and every road that joins trails, the graph
-#             the trail maker routes over, into one PMTiles archive in <dir>
-#             (default .build/trail-cells/routing): a tile a region of the
-#             graph, see OpenHikes/Recording/Squares/RoutingGraphArchive.swift.
-#             It is named for the hour the extract is current to,
+#             File every trail and every road that joins trails into one PMTiles
+#             archive in <dir> (default .build/trail-cells/routing), a tile a
+#             region of the graph: see
+#             OpenHikes/Recording/Squares/RoutingGraphArchive.swift. It is named
+#             for the hour the extract is current to,
 #             routing-YYYYMMDD-HH.pmtiles, and routing-build.json beside it says
 #             what it is. --world, --out and --keep-work as for build. No index
-#             of the positions of every such node in a planet fits in
-#             memory, so osmium cuts the ways into bands of longitude, each
-#             with every node of its ways, and puts the positions on one band
-#             at a time, into a pipe the tool reads; a band is deleted once it
-#             is read. Measured on an M4 Max with 48 GB and the planet of
-#             2026-11-22: 53 minutes (8 to find the ways, 14 to cut the bands,
-#             25 to read them and 6 to write the tiles), a cut of 20 GB, a
-#             spool of some 43 GB and the archive, whose size
-#             RoutingGraphArchive.swift gives: about 65 GB of disk at the
-#             most. The build is written into <dir>.work and replaces an
-#             earlier one in <dir> only once it is whole, so that one needs
-#             room beside it until then.
-#   pack      Pack what build, build-routes or build-places wrote in <dir>
-#             into one PMTiles archive for the tile server, each square's file
-#             as it is in the tile SquareArchive.swift gives it, into a
-#             directory of its own (default <dir>.archive) with
-#             archive-build.json beside it. It is named for the set and the
-#             hour the extract is current to, trails-YYYYMMDD-HH (routes-…,
-#             places-…), unless --name says otherwise. Only a build of the
-#             whole world is packed: the app reads a square the archive does
-#             not hold as ground with nothing on it. The archive is written
-#             beside the output and read back, every tile held to its file,
-#             before it replaces an earlier pack there.
+#             of every such node's position in a planet fits in memory, so
+#             osmium cuts the ways into bands of longitude and puts the
+#             positions on one band at a time, into a pipe the tool reads; a
+#             band is deleted once it is read. Measured on an M4 Max with 48 GB
+#             and the planet of 2026-11-22: 53 minutes, and about 65 GB of disk
+#             at the most.
+#   pack      Pack what build, build-routes or build-places wrote in <dir> into
+#             one PMTiles archive, each square's file as it is, into a directory
+#             of its own (default <dir>.archive) with archive-build.json beside
+#             it. It is named for the set and the hour the extract is current
+#             to, trails-YYYYMMDD-HH (routes-…, places-…), unless --name says
+#             otherwise. Only a build of the whole world is packed: the app
+#             reads a square the archive does not hold as ground with nothing on
+#             it. The archive is written beside the output and every tile read
+#             back before it replaces an earlier pack there.
 #   build-elevation
 #             File the Copernicus DEM's heights at 30 m into the elevation
 #             squares, one PMTiles archive in <dir> (default
-#             .build/trail-cells/elevation), named for the hour the build
-#             began, elevation-YYYYMMDD-HH, with archive-build.json beside it:
-#             see OpenHikes/Hikes/Elevation/ElevationSquareGrid.swift. It
-#             reads every tile of the model's public bucket (--source, a
-#             directory of its tiles for a test) and the names of the 90 m
-#             model's (--coarser), for the land the 30 m one withholds; see
-#             Scripts/lib/trail-cells/ElevationBuild.swift. --area limits it
-#             to whole degrees, south,west,north,east. Only a build of both
-#             buckets with no --area, each listing as long as the bucket is
-#             known to be, is marked the whole world; upload-archive refuses
-#             every other. --jobs reads that many tiles at once (16).
-#             Measured on the world on 2026-11-26: 589 GB read in 2 h 47 min
-#             with --jobs 24, about 60 MB/s, into an archive of 66.4 GB, which
-#             upload-archive then sent in 248 parts.
+#             .build/trail-cells/elevation), named for the hour the build began,
+#             elevation-YYYYMMDD-HH, unless --name says otherwise, with
+#             archive-build.json beside it: see
+#             OpenHikes/Hikes/Elevation/ElevationSquareGrid.swift. It reads
+#             every tile of the model's public bucket (--source, a directory of
+#             its tiles for a test) and the names of the 90 m model's
+#             (--coarser), for the land the 30 m one withholds; see
+#             Scripts/lib/trail-cells/ElevationBuild.swift. --area limits it to
+#             whole degrees, south,west,north,east. Only a build of both buckets
+#             with no --area, each listing as long as the bucket is known to be,
+#             is marked the whole world. --jobs reads that many tiles at once
+#             (16). Measured on the world on 2026-11-26: 589 GB read in 2 h 47
+#             min with --jobs 24, about 60 MB/s, into an archive of 66.4 GB,
+#             which upload-archive then sent in 248 parts.
 #   upload-archive
-#             Put the archive build-routing, pack or build-elevation wrote in <dir> in the R2
-#             bucket openhikes-tiles under its own name, refusing one that is
-#             not the whole world and a name the bucket already holds, as
-#             Scripts/vector-extras.sh upload does. Then name it in the app's
-#             manifest: Scripts/vector-archives.sh use <name>, then publish. It
-#             signs with R2's S3 keys (Scripts/lib/r2.sh).
-#   upload    Make the public database hold what <dir> does: send the squares
-#             that changed, delete the ones that are gone, then say what the
-#             squares cover. --dry-run reads and plans, and changes nothing.
-#             The app reads its squares from the tile server; these copies are
-#             for the builds that read them in the public database.
+#             Put the archive build-routing, pack or build-elevation wrote in
+#             <dir> in the R2 bucket openhikes-tiles under its own name,
+#             refusing one that is not the whole world and a name the bucket
+#             already holds. Then name it in the app's manifest:
+#             Scripts/vector-archives.sh use <name>, then publish. It signs with
+#             R2's S3 keys (Scripts/lib/r2.sh).
+#   upload    Make the public database hold what <dir> does, for the builds that
+#             read the squares there: send the ones that changed, delete the
+#             ones that are gone, then say what the squares cover. It refuses a
+#             region over a database that holds the whole world unless
+#             --replace-world is given. --dry-run reads and plans, and changes
+#             nothing; production needs --yes or the word typed at a terminal.
 #   prune     Take one set of squares out of the public database, once no
-#             installed build reads it there: make its manifest say the
-#             squares are not the whole world, so those builds ask Overpass,
-#             delete every square the manifest lists, then the manifest, which
-#             is the only list of them. Stopped part of the way, it carries on
-#             from there when run again. --dry-run reads and plans, and changes
-#             nothing; production needs --yes, as upload's does.
+#             installed build reads it there: make its manifest say the squares
+#             are not the whole world, so those builds ask Overpass, delete
+#             every square the manifest lists, then the manifest, which is the
+#             only list of them. Stopped part of the way, it carries on from
+#             there when run again. --dry-run and --yes as for upload.
 #   routing-tile
 #             Print what a z12 tile of the trail maker's archive holds, read by
 #             the archive's own directories as the tile server reads them.
 #   archive-tile
 #             Print what the square of that name holds, read out of an archive
-#             of its set as the tile server reads it.
+#             of its set the same way.
 #   copernicus-tile
 #             Print a Copernicus DEM tile's size, place and range, and the
 #             heights at the posts asked for, as build-elevation reads them.
@@ -226,11 +199,10 @@ source "$repository_root/Scripts/lib/args.sh"
 source "$repository_root/Scripts/lib/swift-tool.sh"
 
 # The edges of the bands of longitude build-routing puts positions on one at a
-# time, west to east: osmium's index of a band's node positions is what has to
-# fit in memory, sixteen bytes a node. Measured on the planet of 2026-11-22,
-# the bands held 2.51 billion nodes, the largest, 25° to 60°, 395 million, some
-# 6 GB of index; −100° to −30°, one band until then, held 538 million, past the
-# 2²⁹ at which osmium's array doubles to 17 GB, and was cut at −85°.
+# time, west to east: osmium's index of a band's node positions, sixteen bytes a
+# node, is what has to fit in memory. A band must stay under 2²⁹ nodes, at which
+# osmium's array doubles to 17 GB: on the planet of 2026-11-22 the largest, 25°
+# to 60°, held 395 million.
 routing_band_edges=(-180 -100 -85 -30 5 12 25 60 105 180)
 
 usage() {
@@ -244,10 +216,8 @@ usage_error() {
     exit 2
 }
 
-# The tool's own sources, and the files of the app it is compiled with: each
-# set's grid and file format, the byte format they share, and the record
-# names. They are the app's, compiled here as they stand, which is why each of
-# them imports nothing of the app's.
+# The tool's own sources, and the files of the app it is compiled with as they
+# stand, which is why each of those imports nothing of the app's.
 tool_sources() {
     printf '%s\n' "$repository_root"/Scripts/lib/trail-cells/*.swift \
         "$repository_root/OpenHikes/General/PackedBytes.swift" \
@@ -270,9 +240,8 @@ tool_sources() {
         "$repository_root/OpenHikes/Community/Transport/CommunitySchema.swift"
 }
 
-# How prepare_tool (Scripts/lib/swift-tool.sh) compiles the tool. Compiled
-# rather than interpreted because a planet's ways are gigabytes of text, read
-# a byte at a time.
+# How prepare_tool (Scripts/lib/swift-tool.sh) compiles the tool: optimized,
+# because a planet's ways are gigabytes of text, read a byte at a time.
 tool_flags=(-O -swift-version 6 -warnings-as-errors)
 
 # The container the app itself names, read out of the app rather than spelled
@@ -335,9 +304,7 @@ extract_timestamp() {
 }
 
 # `build`, `build-routes`, `build-places` and `build-graph`: osmium's steps,
-# then the tool's command of the same name, into a directory of its own by
-# default. The two routes' builds share their steps; the places' and the trail
-# graph's find other things, and the tool says what.
+# then the tool's command of the same name.
 build() {
     local tool_command="$1" extract="" out="$build_dir/$2" world=false keep_work=false
     shift 2
@@ -374,12 +341,11 @@ build's manifest. Name an empty directory, or a previous build's."
         echo "Finding the hiking relations in $extract …"
         osmium tags-filter "$extract" r/route=hiking -o "$found" --overwrite
     fi
-    # Every node's position, put on the ways that use it, which is what lets
-    # the next step read a way without a table of the planet's nodes. A way
-    # that runs out of a regional extract keeps its place with no positions,
-    # and the tool leaves its relation out. A place relation is measured from
-    # its member nodes too, as Overpass measures one, so the places' build
-    # keeps those though most carry no tags.
+    # Every node's position, put on the ways that use it. A way that runs out of
+    # a regional extract keeps its place with no positions, and the tool leaves
+    # its relation out. A place relation is measured from its member nodes too,
+    # as Overpass measures one, so the places' build keeps those though most
+    # carry no tags.
     local locating=(--ignore-missing-nodes)
     [[ "$tool_command" != build-places ]] || locating+=(--keep-member-nodes)
     echo "Putting positions on their ways …"
@@ -392,10 +358,9 @@ build's manifest. Name an empty directory, or a previous build's."
         -o "$work/relations.opl" --overwrite
     osmium cat "$work/located.osm.pbf" -t way -f opl,add_metadata=false,locations_on_ways=true \
         -o "$work/ways.opl" --overwrite
-    # A place is most often a node, which the routes' builds never read. The
-    # positions osmium put on the ways took the nodes that held only a
-    # position, so what is left is the nodes with tags and the ones a
-    # relation names.
+    # A place is most often a node. The positions osmium put on the ways took
+    # the nodes that held only a position, so what is left is the nodes with
+    # tags and the ones a relation names.
     if [[ "$tool_command" == build-places ]]; then
         osmium cat "$work/located.osm.pbf" -t node -f opl,add_metadata=false \
             -o "$work/nodes.opl" --overwrite
@@ -417,10 +382,8 @@ build's manifest. Name an empty directory, or a previous build's."
     echo "Wrote $out"
 }
 
-# `build-routing`: osmium finds the ways and the hiking relations, cuts them
-# into bands of longitude with every node of each band's ways, and puts the
-# positions on one band at a time into the tool's standard input. A way across
-# a band's edge is in both bands, and the tool files it once.
+# `build-routing`: see the header. A way across a band's edge is in both bands,
+# and the tool files it once.
 build_routing() {
     local extract="" out="$build_dir/routing" world=false keep_work=false
     read_build_arguments build-routing "$@"
@@ -470,11 +433,9 @@ earlier routing build to replace. Name an empty directory, or a previous build's
         name="routing-${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}-${BASH_REMATCH[4]}"
     fi
 
-    # The build is staged in the work directory and replaces what --out held
-    # only once both sides of the pipe succeeded. A band osmium gave up on ends
-    # the tool's input as the last band would, so the tool writes a build
-    # missing it, which is thrown away with the stage; and a build that fails
-    # either way leaves an earlier one in --out as it was.
+    # Staged in the work directory, and in --out only once both sides of the
+    # pipe succeeded: a band osmium gave up on ends the tool's input as the last
+    # band would, so the tool writes a build missing it.
     local staged="$work/build"
     rm -rf "$staged"
     local arguments=(build-routing --relations "$work/relations.opl" --ways - --out "$staged" --name "$name")
@@ -518,11 +479,11 @@ output_is_replaceable() {
     [[ -z "$entries" ]]
 }
 
-# Every band's ways, with their nodes' positions, as OPL on standard output.
-# The index is a sorted array of the band's own nodes, sixteen bytes each:
-# osmium's default can switch to an array as long as the planet's highest node
-# id, a hundred gigabytes. A band read is deleted unless the work is kept,
-# because the tool's spool grows on the same disk as the bands are read.
+# Every band's ways, with their nodes' positions, as OPL on standard output. The
+# index is a sorted array of the band's own nodes: osmium's default can switch
+# to an array as long as the planet's highest node id, a hundred gigabytes. A
+# band read is deleted unless the work is kept, because the tool's spool grows
+# on the same disk.
 located_bands() {
     local directory="$1" bands="$2" keep_work="$3" index
     for (( index = 0; index < bands; index++ )); do
@@ -563,9 +524,7 @@ pack() {
     echo "Next, Scripts/trail-cells.sh upload-archive $out"
 }
 
-# `build-elevation [--out <dir>] [--area …] [--name …] [--source …]
-# [--coarser …] [--jobs <n>]`: the tool's command of the same name, into
-# .build/trail-cells/elevation by default.
+# `build-elevation`: the tool's command of the same name.
 build_elevation() {
     local out="$build_dir/elevation" arguments=()
     while [[ $# -gt 0 ]]; do
@@ -590,9 +549,7 @@ build_elevation() {
     echo "Next, Scripts/trail-cells.sh upload-archive $out"
 }
 
-# `upload-archive <dir>`: the archive a whole-world build-routing, pack or
-# build-elevation wrote, into the bucket under its own name, refusing one
-# already there.
+# `upload-archive <dir>`: see the header.
 upload_archive() {
     [[ $# -eq 1 ]] || usage_error "upload-archive takes the directory build-routing or pack wrote."
     local directory="$1" record="" file name complete archive
@@ -620,12 +577,10 @@ Build it from a planet whose header says."
 }
 
 # `update-planet`: pyosmium-up-to-date, again for as long as it says more
-# changes are waiting. Its first pass starts from the time in the planet's
-# header, on the hourly diffs it takes from openstreetmap.org by default, and
-# writes the server and the diff it reached into the header, so every later
-# pass carries on from exactly there. It answers 1 only after it has applied
-# some, so the passes always end. A pass that fails leaves the file as the
-# pass before it wrote it.
+# changes are waiting. It writes the server and the diff it reached into the
+# planet's header, so a later pass carries on from there, and answers 1 only
+# after it has applied some, so the passes always end. A pass that fails leaves
+# the file as the pass before it wrote it.
 update_planet() {
     local planet="" size=4096
     while [[ $# -gt 0 ]]; do
@@ -652,8 +607,8 @@ a mirror (https://wiki.openstreetmap.org/wiki/Planet.osm), then keep it current 
     command -v pyosmium-up-to-date >/dev/null 2>&1 \
         || die "pyosmium-up-to-date is not installed. It applies the changes: brew install pipx && pipx install osmium"
 
-    # Room for the new copy and the changes, checked before a diff is
-    # downloaded: a pass that fills the disk downloaded its diffs for nothing.
+    # Checked before a diff is downloaded, or a pass that fills the disk
+    # downloaded its diffs for nothing.
     local bytes needed available
     bytes="$(stat -f %z "$planet" 2>/dev/null || stat -c %s "$planet")"
     needed=$(( bytes / 1024 + size * 1024 ))
@@ -695,9 +650,8 @@ with_database() {
         [[ "$previous" != --environment ]] || environment="$argument"
         previous="$argument"
     done
-    # A key belongs to one environment, so each may have its own:
-    # OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION is read before the plain name when
-    # the upload is to production, and likewise for the file and development.
+    # A key belongs to one environment, so the name with the environment at its
+    # end is read before the plain one.
     local suffix key_id key_file id_name="OPENHIKES_CLOUDKIT_KEY_ID" file_name="OPENHIKES_CLOUDKIT_KEY_FILE"
     suffix="$(printf '%s' "$environment" | tr '[:lower:]' '[:upper:]')"
     key_id="${OPENHIKES_CLOUDKIT_KEY_ID:-}"

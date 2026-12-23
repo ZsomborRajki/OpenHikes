@@ -5,37 +5,31 @@
 #
 # An area is every country Natural Earth outlines, except the few too big for
 # one download (Scripts/lib/offline-countries.json), which are cut by state or
-# province instead (Scripts/lib/offline-countries/Areas.swift). Each is eight
-# PMTiles archives, cut along its outline grown by a margin: the Protomaps
-# basemap's tiles and the extras' (Scripts/vector-extras.sh) to zoom 14, which
-# every download takes, and both at zoom 15, which the app's Extra Detail adds;
-# the Community tab's day hikes, the squares of the trails archive
-# (Scripts/trail-cells.sh) out to a much wider margin, which every download
-# takes too (Scripts/lib/offline-countries/Trails.swift); and the heights, the
-# squares of the elevation archive (Scripts/trail-cells.sh build-elevation)
-# out to a few kilometres, which the app's Elevation Data takes
-# (Scripts/lib/offline-countries/Elevation.swift); the trail graph, the
-# regions of the routing archive (Scripts/trail-cells.sh build-routing) out
-# to a few kilometres, which every download takes
-# (Scripts/lib/offline-countries/Routing.swift); and the places, the squares
-# of the places archive (Scripts/trail-cells.sh build-places) out to a place
-# search's reach past the map, which every download takes too
-# (Scripts/lib/offline-countries/Places.swift). They are read out of local
-# copies of the archives the app's manifest names first, where
-# Scripts/vector-archives.sh basemap, Scripts/vector-extras.sh build and
-# Scripts/trail-cells.sh build-elevation leave them, or out of the R2 bucket
-# `openhikes-tiles` with signed HTTP ranges where there is none, and each is
-# read back through the app's own reader and held to the source before it is
-# listed.
-# `countries/manifest.json` lists them, with each file's size and SHA-256 and
-# the outline the map draws; the app reads it from tiles.openhikes.app.
-# *The offline countries* in AGENTS.md is what the app expects of them,
-# *Refreshing the tile server* in OPERATIONS.md where this falls in a
-# refresh, and OpenHikes/Tiles/Countries/OfflineCountryManifest.swift the
-# format.
+# province instead (Scripts/lib/offline-countries/Areas.swift). Each is up to
+# eight PMTiles archives, cut along its outline grown by a margin:
 #
-# It is a development tool and is in no gate, though its parts are:
-# Scripts/run-script-tests.sh builds the tool and runs `selftest`.
+#   map         the basemap and the extras to zoom 14, and both at zoom 15,
+#               which the app's Extra Detail adds
+#   trails      the Community tab's day hikes (Trails.swift)
+#   elevation   the heights, which the app's Elevation Data takes
+#               (Elevation.swift)
+#   routing     the trail graph (Routing.swift)
+#   places      what a place search offers (Places.swift)
+#
+# The four Swift files, in Scripts/lib/offline-countries/, argue each set's
+# margin. Everything is copied out of the archives the app's manifest names
+# first, from a local copy or out of the R2 bucket `openhikes-tiles` with signed
+# HTTP ranges, and read back through the app's own reader and held to the source
+# before it is listed. `countries/manifest.json` lists the areas, with each
+# file's size and SHA-256 and the outline the map draws; the app reads it from
+# tiles.openhikes.app.
+#
+# *The offline countries* in AGENTS.md is what the app expects of them,
+# *Refreshing the tile server* in OPERATIONS.md where this falls in a refresh,
+# and OpenHikes/Tiles/Countries/OfflineCountryManifest.swift the format.
+#
+# It is a development tool and is in no gate, though Scripts/run-script-tests.sh
+# builds it and runs `selftest`.
 #
 # Usage:
 #   Scripts/offline-countries.sh publish [--only AT,US] [--batch <n>] [--planet <file>]
@@ -69,67 +63,51 @@
 #             the disk holds no more than a batch beside the planet. It lists
 #             the areas it has put up under .build/offline-countries, one list
 #             for each basemap and extras, and a run after a stop goes on from
-#             there, given the same files, margin and bucket as the run that
-#             started the list, which it writes down beside it. Takes build's
-#             options.
+#             there, given the same files, margins and bucket as the run that
+#             started the list. Takes build's options.
 #   build     Cut every area, or only those --only names (a region's code, or a
 #             split country's for all its regions), into <dir> (default
-#             .build/offline-countries/out) with its manifest.json. The basemap
-#             and the extras are the first the app's manifest names
-#             (OpenHikes/Tiles/Vector/VectorTileArchiveManifest.json), read
-#             from the local copies where there are whole ones, which is what
-#             makes cutting the whole world take hours rather than a day, and
-#             from the bucket where not; --planet and --extras name other
-#             files. The build is named for the later of the two archives'
-#             days. A 3 km margin by default. The day hikes are the first
-#             trails archive the app's manifest names, read from the bucket
-#             unless --trails names a copy, 50 km round the outline by
-#             default. The heights are the first elevation archive it
-#             names, read from the local copy build-elevation leaves under
-#             ~/Library/Caches/OpenHikes/elevation where there is a whole
-#             one and from the bucket where not, unless --elevation names
-#             another, 5 km round the outline by default. The trail graph is
-#             the first routing archive it names, read from the bucket
-#             unless --routing names a copy (build-routing leaves one in its
-#             --out), 5 km round the outline by default. The places are the
-#             first places archive it names, read from the bucket unless
-#             --places names a copy (pack leaves one), 15 km round the
-#             outline by default.
+#             .build/offline-countries/out) with its manifest.json. Each archive
+#             is the first of its list in the app's manifest
+#             (OpenHikes/Tiles/Vector/VectorTileArchiveManifest.json) unless an
+#             option names another file. The basemap, the extras and the heights
+#             are read from the local copies Scripts/vector-archives.sh,
+#             Scripts/vector-extras.sh and build-elevation leave in
+#             ~/Library/Caches/OpenHikes, where there are whole ones, which
+#             makes cutting the world take hours rather than a day, and from the
+#             bucket where not. The rest are read from the bucket unless an
+#             option names the copy Scripts/trail-cells.sh left. The build is
+#             named for the later of the basemap's and the extras' days. The
+#             margins default to 3 km for the map, 50 for --trails, 5 for
+#             --elevation and --routing and 15 for --places.
 #   trails    Cut the day hikes of every area the server's manifest lists, or
-#             only those --only names, for the build it lists each at and
-#             along the Natural Earth outline its map was cut along (the
-#             list's own is simplified, and leaves out small islands), into
-#             <dir> (default
-#             .build/offline-countries/trails) with a manifest of those areas
-#             with the file added: what brings the squares to a build already
-#             up, which `upload <dir>` then puts beside it. Takes build's
-#             --trails and --trails-margin-km.
-#   elevation Cut the heights of the listed areas the same way, into <dir>
-#             (default .build/offline-countries/elevation). Takes build's
-#             --elevation and --elevation-margin-km.
-#   routing   Cut the trail graph of the listed areas the same way, into
-#             <dir> (default .build/offline-countries/routing). Takes build's
-#             --routing and --routing-margin-km.
-#   places    Cut the places of the listed areas the same way, into <dir>
-#             (default .build/offline-countries/places). Takes build's
-#             --places and --places-margin-km.
+#             only those --only names, for the build it lists each at and along
+#             the Natural Earth outline its map was cut along, into <dir>
+#             (default .build/offline-countries/trails) with a manifest of those
+#             areas with the file added: what brings the squares to a build
+#             already up, which `upload <dir>` then puts beside it.
+#   elevation The same for the heights, into .build/offline-countries/elevation
+#             by default.
+#   routing   The same for the trail graph, into
+#             .build/offline-countries/routing.
+#   places    The same for the places, into .build/offline-countries/places.
 #   upload    Put <dir>'s files in the bucket under countries/, each with its
 #             SHA-256 beside it, skipping any already there with the same bytes
 #             and refusing one there with others, then merge its manifest into
 #             the server's and write that last, so the app never lists a file
 #             that is not there yet. A file the manifest lists that <dir> does
-#             not hold has to be in the bucket already, with the same bytes.
-#             A file the server lists for the same build in a role <dir>'s
-#             manifest lacks stays listed: a role leaves an area's list only
-#             with a new build. The server's tile route serves only the
-#             names it knows (~/Documents/OpenHikesTiles/worker.js), so a
-#             file of a new role needs the route first.
-#   prune     Delete every archive under countries/ of a build earlier than
-#             the one the server's manifest lists for its area, keeping any
-#             other the manifest does not list, since an upload puts its files
-#             up before the manifest. An app that already has the manifest
-#             that listed one and asks for it fails that download, and tries
-#             again from the manifest it reads next.
+#             not hold has to be in the bucket already, with the same bytes. A
+#             file the server lists for the same build in a role <dir>'s
+#             manifest lacks stays listed. The server's tile route serves only
+#             the names it knows (~/Documents/OpenHikesTiles/worker.js), so a
+#             file of a new role needs the route first. --dry-run says what it
+#             would do.
+#   prune     Delete every archive under countries/ of a build earlier than the
+#             one the server's manifest lists for its area, and keep any other
+#             the manifest does not list, since an upload puts its files up
+#             before the manifest. An app that asks for a deleted one fails that
+#             download, and tries again from the manifest it reads next.
+#             --dry-run as for upload.
 #   areas     Print every area build cuts, its code and a region's country.
 #   inspect   Print an archive's header.
 #   selftest  Cut a made-up archive and read it back.
@@ -182,12 +160,9 @@ usage() {
     exit 2
 }
 
-# The app's files the tool is compiled with: the format, the reader, the
-# manifest and the digest its files are checked by, as they stand, which is
-# why each imports nothing of the app's; and the squares' grids and where
-# each is in its archive, for the day hikes, the heights, the trail graph
-# and the places, with the files they name (SquareArchive.swift names all
-# five sets).
+# The app's files the tool is compiled with, as they stand, which is why each
+# imports nothing of the app's: the format, the reader, the manifest and the
+# digest its files are checked by, and the squares' grids and files.
 tool_sources() {
     printf '%s\n' "$repository_root"/Scripts/lib/offline-countries/*.swift \
         "$repository_root/OpenHikes/General/PackedBytes.swift" \
@@ -222,9 +197,8 @@ square_roles=(trails elevation routing places)
 square_default_margins=(50 5 5 15)
 square_contents=("day hikes" "heights" "trail graph" "places")
 
-# The first of `list` (basemaps, extras, trails, elevation, routing or places) the app's manifest names,
-# which is what the app draws or reads from, read out of the app rather than
-# spelled here.
+# The first archive of `list` (basemaps, extras, trails, elevation, routing or
+# places) in the app's manifest, which is what the app reads from.
 archive_name() {
     local list="$1" manifest="$repository_root/OpenHikes/Tiles/Vector/VectorTileArchiveManifest.json" name
     name="$(plutil -extract "$list.0.name" raw -o - "$manifest" 2>/dev/null)" \
@@ -243,9 +217,8 @@ extras_generation() {
     printf '%s\n' "$generation"
 }
 
-# The archive to cut from: a local copy where there is a whole one, as large
-# as the bucket's, and the bucket's where there is none. A copy of another
-# size is a download or a build cut short, which nothing should be cut from.
+# The archive to cut from: a local copy as large as the bucket's, or else the
+# bucket's. A copy of another size is a download or a build cut short.
 archive_source() {
     local name="$1" directory size remote
     for directory in "$archives_cache" "$extras_cache" "$elevation_cache"; do
@@ -326,11 +299,10 @@ build() {
     [[ "$extras_name" =~ ^extras-([0-9]{8})(-[0-9]{2})?$ ]] \
         || die "the extras $extras_name are not named extras-YYYYMMDD-HH"
     extras_day="${BASH_REMATCH[1]}"
-    # A build is named for the later of its two archives' days, so a cut
-    # over new extras on the same basemap goes up under names of its own,
-    # and an installed app, which offers a later build as an update, offers
-    # it. A second cut on one day over the same two days is refused at the
-    # upload, which keeps a name's bytes, and waits for a newer archive.
+    # A build is named for the later of its two archives' days, so a cut over
+    # new extras on the same basemap goes up under names of its own and is
+    # offered to an installed app as an update. A second cut over the same two
+    # days is refused at the upload.
     build="$planet"
     [[ "$extras_day" < "$build" ]] || build="$extras_day"
     local outline_file region_file
@@ -340,10 +312,9 @@ build() {
     [[ -n "$planet_file" ]] || planet_file="$(archive_source "$basemap")"
     [[ -n "$extras_file" ]] || extras_file="$(archive_source "$extras_name")"
     find_square_files
-    # The manifest's first extras are of the generation it gives them,
-    # whether they were found here or named, as `publish` names them, and an
-    # archive's name is never given to another build. Any other extras are
-    # of no generation this knows.
+    # The manifest's first extras are of the generation it gives them, whether
+    # they were found here or named, as `publish` names them. Any other extras
+    # are of no generation this knows.
     local generation="" extras_file_name="${extras_file#r2:}"
     if [[ "${extras_file_name##*/}" == "$extras_name.pmtiles" ]]; then
         generation="$(extras_generation)"
@@ -368,9 +339,8 @@ build() {
 
 upload() {
     [[ $# -ge 1 ]] || usage
-    # How often a HEAD is asked again when it times out or R2 answers a
-    # server error: under `pipefail` one that fails ends the whole upload,
-    # which a single timeout did 36 areas into a resumed run of 381.
+    # How often a HEAD is asked again when it times out or R2 answers a server
+    # error: under `pipefail` one that fails ends the whole upload.
     local head_retries=(--retry 4 --retry-delay "${OPENHIKES_R2_RETRY_SECONDS:-2}")
     local dir="$1" dry_run=false
     shift
@@ -386,9 +356,9 @@ upload() {
     while IFS=$'\t' read -r path bytes sha256; do
         name="$(basename "$path")"
         if [[ ! -f "$dir/$name" ]]; then
-            # A file of the build that is up already, beside one this cut
-            # adds to it (`trails`, `elevation`, `routing`, `places`): the manifest goes on
-            # promising it, so it has to be the bucket's, byte for byte.
+            # A file of the build that is up already, beside one this cut adds
+            # to it: the manifest goes on promising it, so it has to be the
+            # bucket's, byte for byte.
             head="$(r2_curl "${head_retries[@]}" -I "$base/$path")"
             status="$(head_status <<< "$head")"
             [[ "$status" == 200 ]] || die "the manifest lists $name, which is neither in $dir nor in the bucket"
@@ -408,11 +378,10 @@ upload() {
         case "$status" in
             404) ;;
             200)
-                # The manifest is about to promise the app these bytes, and an
-                # app throws away a download whose SHA-256 is not the one
-                # promised, so a name already taken is reused only for the same
-                # bytes. An upload from here names its digest beside the
-                # object; one put there without it is read back to be sure.
+                # An app throws away a download whose SHA-256 is not the one the
+                # manifest promised, so a name already taken is reused only for
+                # the same bytes. An upload from here names its digest beside
+                # the object; one put there without it is read back to be sure.
                 remote_size="$(head_field content-length <<< "$head")"
                 [[ "$remote_size" == "$local_size" ]] \
                     || die "$path is in the bucket at $remote_size bytes; a build goes under a new date"
@@ -433,9 +402,8 @@ upload() {
             continue
         fi
         if (( local_size > largest_put )); then
-            # Over the 5 GiB R2 takes in one request (Antarctica's heights):
-            # in parts, which completes only on a free key and is held to
-            # the parts' MD5s as it lands.
+            # Over the 5 GiB R2 takes in one request (Antarctica's heights): in
+            # parts.
             r2_put_parts "$dir/$name" "$path" 256 "" "$sha256" || die "could not upload $path"
             echo "offline-countries: uploaded $path ($local_size bytes)"
             continue
@@ -493,10 +461,9 @@ publish() {
     basemap="$(archive_name basemaps)"
     extras="$(archive_name extras)"
     work="$build_dir/publish-$basemap-$extras"
-    # The areas listed done are one build, so every batch of it is cut from
-    # the same six files along the same margins and goes to the same
-    # bucket. The first run of a list writes down what it was given, and a
-    # run given anything else is refused rather than mixed into the build.
+    # The areas listed done are one build, so the first run of a list writes
+    # down what it cuts from, along which margins and into which bucket, and a
+    # run given anything else is refused.
     r2_load_keys
     [[ -n "$planet_file" ]] || planet_file="$(archive_source "$basemap")"
     [[ -n "$extras_file" ]] || extras_file="$(archive_source "$extras")"
@@ -521,9 +488,8 @@ $settings
 Go on with the ones it was started with, or delete it to start over:
 $(cat "$work/settings.txt" 2>/dev/null || echo "(none recorded)")"
     fi
-    # The list is read whole before it is used, so a tool that fails to
-    # build or to read the outlines stops the run rather than reading as no
-    # areas left to publish.
+    # Read whole before it is used, so a tool that fails stops the run rather
+    # than reading as no areas left to publish.
     local area_list id group wanted=",$only," remaining=()
     area_list="$(areas)" || die "could not list the areas; nothing was published"
     [[ -n "$area_list" ]] || die "the tool listed no areas; nothing was published"
@@ -571,18 +537,15 @@ prune() {
         grep -qxF "$path" <<< "$keys" \
             || die "the manifest lists $path, which the bucket does not hold; prune nothing until it does"
     done <<< "$listed"
-    # An upload puts an area's files in the bucket before the manifest that
-    # lists them, so a file the manifest does not list may be on its way into
-    # it. Only one of a build earlier than the one listed for its area goes:
-    # an area's listed build only rises (`merge` refuses an earlier one), so
-    # nothing lists that file again. A file of the listed build or a later
-    # one, of an area not listed at all, or of a name no build gives is kept.
+    # Only a file of a build earlier than the one listed for its area goes: an
+    # area's listed build only rises (`merge` refuses an earlier one), so
+    # nothing lists that file again. A later build's, an unlisted area's, or a
+    # name no build gives is kept, because an upload puts its files up before
+    # the manifest that lists them.
+    #
     # A file's area and build are read off its name,
-    # `countries/<area>[-detail][-extras]-<build>.pmtiles`,
-    # `countries/<area>-trails-<build>.pmtiles`,
-    # `countries/<area>-elevation-<build>.pmtiles`,
-    # `countries/<area>-routing-<build>.pmtiles` or
-    # `countries/<area>-places-<build>.pmtiles`.
+    # `countries/<area>[-detail][-extras]-<build>.pmtiles` or
+    # `countries/<area>-<role>-<build>.pmtiles` for the four sets of squares.
     local verdicts
     verdicts="$({ awk '{ print "listed\t" $0 }' <<< "$listed"; awk '{ print "object\t" $0 }' <<< "$objects"; } \
         | awk -F '\t' '

@@ -2,23 +2,14 @@
 #
 # Simulator resolution. Sourced, not executable on its own.
 #
-# Scripts/run-ui-tests.sh used to send `xcodebuild` to `name=<device>` while
-# doing its simulator housekeeping — clearing a leftover simulated location,
-# granting location authorisation, reading the app container back out — against
-# `simctl booted`. `booted` is not a device: with more than one simulator up it
-# is whichever one simctl picks, so the location cleared, the permission
-# granted and the container read could each belong to a device the test run
-# never touched. The failure is silent in both directions — a run that fights a
-# stale location, and a report assembled from another device's files.
-#
-# So a name is resolved to exactly one UDID once, up front, and every command
-# afterwards is addressed by that UDID.
+# `simctl booted` is not a device: with more than one simulator up it is
+# whichever one simctl picks, and nothing says when that is not the one the run
+# is on. So a name is resolved to exactly one UDID once, up front, and every
+# command afterwards is addressed by that UDID.
 
 # `xcrun simctl list devices available`, reduced to `udid<TAB>state<TAB>name`
-# for the iOS runtimes only, or for the one iOS version given. Restricted to iOS
-# because watchOS and tvOS devices share the listing and can share a name with
-# an iPhone; `available` because an unavailable device is one xcodebuild cannot
-# use.
+# for the iOS runtimes only, or for the one iOS version given: a watch can share
+# a name with an iPhone.
 simulator_devices() {
     local version="${1:-}"
     # The name is matched greedily up to the last two parenthesised groups,
@@ -29,13 +20,10 @@ simulator_devices() {
         | sed -nE 's/^[[:space:]]+(.+) \(([0-9A-Fa-f-]{36})\) \(([^()]+)\)[[:space:]]*$/\2	\3	\1/p'
 }
 
-# Prints the UDID for a simulator name, or echoes back a UDID that exists.
-#
-# A booted device wins over a shutdown one of the same name, because that is
-# the device a developer has open and the one xcodebuild would reuse. Anything
-# still ambiguous after that is an error rather than a guess: two devices
-# sharing a name is exactly the situation this function exists to stop being
-# resolved silently, and `--device <UDID>` says which one.
+# Prints the UDID for a simulator name, or echoes back a UDID that exists. A
+# booted device wins over a shutdown one of the same name, because that is the
+# one a developer has open. Anything still ambiguous is an error rather than a
+# guess, and `--device <UDID>` settles it.
 resolve_simulator_udid() {
     local wanted="$1"
     local devices
@@ -83,16 +71,10 @@ resolve_simulator_udid() {
 
 # Prints the UDID of the simulator with this name on the iOS runtime of the
 # selected Xcode's own simulator SDK, for a CI job that has to name its device
-# before it builds, and before anything is booted.
-#
-# A name alone cannot say which device that is. The runner image carries iOS
-# runtimes newer than its Xcode, and puts a device of the same name on more
-# than one of them on some machines and not on others. xcodebuild's `name=`
-# with no `OS=` asks for the newest runtime, so on a machine whose newest
-# runtime has no `iPhone 18 Pro` it matched nothing (run 43910913375). And
-# where both runtimes have one, `simctl boot` by name could warm one device
-# while the tests ran on the other. The SDK's runtime is the one the pinned
-# Xcode was built against.
+# before it builds. A name alone cannot say which that is: the runner image
+# carries runtimes newer than its Xcode, and a device of the same name on more
+# than one of them on some machines and not on others. xcodebuild's `name=` with
+# no `OS=` asks for the newest runtime, which may have none.
 sdk_simulator_udid() {
     local wanted="$1"
     local version matches

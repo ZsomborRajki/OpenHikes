@@ -2,43 +2,30 @@
 #
 # Checks what an `xcodebuild archive` of the app carries, and what it must not.
 #
-# An archive that "succeeds" without producing the app, without embedding the
-# widget, or without its dSYMs is a green job that proves nothing, and all
-# three are silent, since xcodebuild reports ARCHIVE SUCCEEDED either way. So
+# An archive that lacks any of these is still reported as ARCHIVE SUCCEEDED, so
 # this asserts, of the archive it is given:
 #
 #   - The app binary, the widget and the watch's widgets, and the dSYMs of the
 #     app and the widget.
-#   - Each of the four products' `.lproj` for every language the project
-#     knows (`knownRegions` in `project.pbxproj`, less `en` and `Base`). A
-#     catalog compiles a language's `.lproj` only while it holds that
-#     translation, and one missing here ships that product without it. The
-#     languages are read from the project rather than listed here, so a new
+#   - Each of the four products' `.lproj` for every language the project knows
+#     (`knownRegions` in `project.pbxproj`, less `en` and `Base`), so a new
 #     language is checked from the change that adds it.
 #   - An arm64 slice: this is a device build.
 #   - The code only a newer SDK compiles. `MapTrailingBarColumn.swift` asks
 #     UIKit where a bar goes behind a gate on the SDK, so an archive from an
-#     older Xcode builds, passes everything above, and ships a closed iPhone
-#     Duo its map without that layout. The binary imports the symbol only
-#     where the call was compiled in.
-#   - No StoreKit configuration and no UI-test fixture. The StoreKit file is
-#     the scheme's local testing configuration, and the SimulatedLocations
-#     fixtures drive `--ui-testing` launches whose consumers are all
-#     `#if DEBUG`. Both are kept out by project configuration rather than by
-#     anything that fails loudly, so shipping them again would be exactly as
-#     silent as it was the first time. The fixture names are read off the
-#     folder, because the next fixture is one more file there; a synchronized
-#     group copies them flat into the bundle root, so the basename is the
-#     whole path.
+#     older Xcode ships a closed iPhone Duo its map without that layout. The
+#     binary imports the symbol only where the call was compiled in.
+#   - No StoreKit configuration and no UI-test fixture, which project
+#     configuration keeps out and nothing else would miss. The fixture names are
+#     read off the SimulatedLocations folder; a synchronized group copies them
+#     flat into the bundle root, so the basename is the whole path.
 #
-# A list built by scanning is a list that can come back empty, and an empty
-# list is a check that passes about nothing, so an empty language or fixture
-# list fails.
+# An empty language or fixture list fails, or the check would pass about
+# nothing.
 #
-# `OPENHIKES_REPOSITORY_ROOT` points the project file and the fixture folder
-# at another tree, which is how `Scripts/run-script-tests.sh` runs this against
-# a fixture archive; this is a file rather than a heredoc inside the workflow
-# for the reason `Scripts/check-coverage-floor.sh` gives.
+# `OPENHIKES_REPOSITORY_ROOT` points the project file and the fixture folder at
+# another tree, which is how Scripts/run-script-tests.sh runs this against a
+# fixture archive.
 #
 # Exit status:
 #   0  the archive carries what it should and nothing it should not
@@ -73,10 +60,9 @@ repository_root="${OPENHIKES_REPOSITORY_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}
 project="$repository_root/OpenHikes.xcodeproj/project.pbxproj"
 fixture_folder="$repository_root/OpenHikes/SimulatedLocations"
 
-# The project object's `knownRegions`, read as the property list the project
-# file is, one entry per line. Parsing it by line once dropped any entry
-# sharing a line with `knownRegions = (`, and so passed an archive missing
-# that language; plutil reads the array however it is laid out.
+# The project object's `knownRegions`, one entry per line. Read as the property
+# list the project file is: by line, an entry that shares one with `knownRegions
+# = (` is dropped, and an archive missing that language passes.
 project_object="$(/usr/bin/plutil -extract rootObject raw -o - -- "$project" 2>/dev/null || true)"
 languages=""
 if [[ -n "$project_object" ]]; then
