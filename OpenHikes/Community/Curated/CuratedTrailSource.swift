@@ -338,7 +338,7 @@ extension CuratedTrailSource {
     /// an area wider than Overpass is asked about.
     private func askOverpass(
         about area: CommunitySearchArea,
-        in boxes: [CuratedTrailQuery.BoundingBox],
+        in boxes: [TrailCellBounds],
         limit: Int
     ) async throws -> ListedPage {
         guard CuratedTrailQuery.isWithinOverpassCeiling(area),

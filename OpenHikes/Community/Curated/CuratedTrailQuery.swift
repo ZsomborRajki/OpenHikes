@@ -76,19 +76,6 @@ nonisolated enum CuratedTrailQuery {
     /// gives up first and says why.
     static let listingTimeoutSeconds = 25
     static let geometryTimeoutSeconds = 30
-
-    /// A south/west/north/east box, in degrees, as Overpass spells one.
-    struct BoundingBox: Codable, Hashable, Sendable {
-        var south: Double
-        var west: Double
-        var north: Double
-        var east: Double
-
-        /// The four numbers in the order an Overpass filter takes them.
-        var overpassLiteral: String {
-            "\(south),\(west),\(north),\(east)"
-        }
-    }
 }
 
 // MARK: - Turning a search area into a box
@@ -105,7 +92,7 @@ nonisolated extension CuratedTrailQuery {
     /// Longitude is continuous here, not wrapped: near the date line `west` can
     /// be below −180 or `east` above 180, which Overpass does not take.
     /// ``searchBoxes(for:)`` splits it, and is what callers use.
-    static func circumscribingBox(for area: CommunitySearchArea) -> BoundingBox? {
+    static func circumscribingBox(for area: CommunitySearchArea) -> TrailCellBounds? {
         guard area.radiusMeters > 0, area.radiusMeters <= maximumRadiusMeters else {
             return nil
         }
@@ -121,7 +108,7 @@ nonisolated extension CuratedTrailQuery {
         // seam to look for. A map can hand back a longitude that has wrapped
         // several times.
         let longitude = RouteGeometry.normalizedLongitude(area.longitude)
-        return BoundingBox(
+        return TrailCellBounds(
             south: max(-90, latitude - latitudeSpan),
             west: longitude - longitudeSpan,
             north: min(90, latitude + latitudeSpan),
@@ -134,7 +121,7 @@ nonisolated extension CuratedTrailQuery {
     /// on the radius is CloudKit's (``CommunitySearchArea``), and Overpass
     /// answers a box exactly. Longitude is continuous, as in
     /// ``circumscribingBox(for:)``.
-    static func visibleBox(for area: CommunitySearchArea) -> BoundingBox? {
+    static func visibleBox(for area: CommunitySearchArea) -> TrailCellBounds? {
         guard let span = area.visibleSpan,
               span.latitudeDelta > 0, span.longitudeDelta > 0,
               span.latitudeDelta.isFinite, span.longitudeDelta.isFinite,
@@ -142,7 +129,7 @@ nonisolated extension CuratedTrailQuery {
               reachMeters(of: area) <= maximumRadiusMeters
         else { return nil }
         let longitude = RouteGeometry.normalizedLongitude(area.longitude)
-        return BoundingBox(
+        return TrailCellBounds(
             south: max(-90, area.latitude - span.latitudeDelta / 2),
             west: longitude - span.longitudeDelta / 2,
             north: min(90, area.latitude + span.latitudeDelta / 2),
@@ -171,19 +158,19 @@ nonisolated extension CuratedTrailQuery {
     /// antimeridian, or none where there is nothing to ask. Split rather than
     /// clamped, or the far side of the date line goes missing from the answer.
     /// Two boxes are still one request: see ``areaRequest(in:)``.
-    static func searchBoxes(for area: CommunitySearchArea) -> [BoundingBox] {
+    static func searchBoxes(for area: CommunitySearchArea) -> [TrailCellBounds] {
         let asked = area.visibleSpan == nil ? circumscribingBox(for: area) : visibleBox(for: area)
         guard let box = asked else { return [] }
         if box.west < -180 {
             return [
-                BoundingBox(south: box.south, west: box.west + 360, north: box.north, east: 180),
-                BoundingBox(south: box.south, west: -180, north: box.north, east: box.east),
+                TrailCellBounds(south: box.south, west: box.west + 360, north: box.north, east: 180),
+                TrailCellBounds(south: box.south, west: -180, north: box.north, east: box.east),
             ]
         }
         if box.east > 180 {
             return [
-                BoundingBox(south: box.south, west: box.west, north: box.north, east: 180),
-                BoundingBox(south: box.south, west: -180, north: box.north, east: box.east - 360),
+                TrailCellBounds(south: box.south, west: box.west, north: box.north, east: 180),
+                TrailCellBounds(south: box.south, west: -180, north: box.north, east: box.east - 360),
             ]
         }
         return [box]
@@ -205,7 +192,7 @@ nonisolated extension CuratedTrailQuery {
     /// The request a search of `boxes` makes: with the lines up to
     /// ``maximumOneRequestAreaSquareMeters`` of box, the listing alone beyond
     /// it, and `nil` for no boxes.
-    static func areaRequest(in boxes: [BoundingBox]) -> AreaRequest? {
+    static func areaRequest(in boxes: [TrailCellBounds]) -> AreaRequest? {
         let area = boxes.reduce(0) { $0 + areaSquareMeters(of: $1) }
         guard area <= maximumOneRequestAreaSquareMeters else {
             return listingQuery(in: boxes).map { query in
@@ -220,7 +207,7 @@ nonisolated extension CuratedTrailQuery {
     /// How much ground a search box covers, in square meters, on flat ground.
     /// For a box ``searchBoxes(for:)`` has split, whose `east` is never west of
     /// its `west`.
-    static func areaSquareMeters(of box: BoundingBox) -> Double {
+    static func areaSquareMeters(of box: TrailCellBounds) -> Double {
         let middle = (box.south + box.north) / 2
         let height = (box.north - box.south) * RouteGeometry.metersPerDegreeLatitude
         let width = (box.east - box.west) * RouteGeometry.metersPerDegreeLongitude(atLatitude: middle)
@@ -230,7 +217,7 @@ nonisolated extension CuratedTrailQuery {
     /// Every named hiking route that touches `boxes`, tags and bounding box
     /// only. `bb` and not `center`: the box decides whether a route is a day
     /// hike. A union, so that two boxes are one request.
-    static func listingQuery(in boxes: [BoundingBox]) -> String? {
+    static func listingQuery(in boxes: [TrailCellBounds]) -> String? {
         guard !boxes.isEmpty else { return nil }
         return """
         [out:json][timeout:\(listingTimeoutSeconds)];
@@ -244,7 +231,7 @@ nonisolated extension CuratedTrailQuery {
     /// The same routes as ``listingQuery(in:)``, each with its line. By box
     /// rather than by id, so only for the small boxes ``areaRequest(in:)``
     /// gives it.
-    static func listingWithLinesQuery(in boxes: [BoundingBox]) -> String? {
+    static func listingWithLinesQuery(in boxes: [TrailCellBounds]) -> String? {
         guard !boxes.isEmpty else { return nil }
         return """
         [out:json][timeout:\(geometryTimeoutSeconds)];
@@ -259,7 +246,7 @@ nonisolated extension CuratedTrailQuery {
     /// takes the continental paths out before Overpass measures a box from
     /// every member, which was half the listing pass's time. 103 of 106
     /// measured relations have a name.
-    private static func routeFilter(in box: BoundingBox) -> String {
+    private static func routeFilter(in box: TrailCellBounds) -> String {
         "  rel[\"route\"=\"hiking\"][\"name\"](\(box.overpassLiteral))"
             + "(if: count_members() < \(maximumMemberCount));"
     }
@@ -281,56 +268,33 @@ nonisolated extension CuratedTrailQuery {
     }
 }
 
-// MARK: - Which routes are day hikes
+// MARK: - A box, as the app reads it
 
-nonisolated extension CuratedTrailQuery {
-    /// How wide `box` is, in degrees of longitude, read the short way round.
-    ///
-    /// Overpass's `bb` is a plain minimum and maximum, so a route across the
-    /// date line comes back as `minlon −179.99, maxlon 179.99`. A width over
-    /// 180° can only be that: no day hike spans half the planet.
-    /// ``spanMeters(of:)`` and ``center(of:)`` both go through this.
-    static func longitudeSpanDegrees(of box: BoundingBox) -> Double {
-        // Overpass emits `minlon <= maxlon`, so there is one direction to fix.
-        let raw = box.east - box.west
-        return raw > 180 ? raw - 360 : raw
-    }
-
-    /// The diagonal of `box` on the ground, in meters. Great-circle along each
-    /// edge: a degree of longitude is 111 km at the equator and 56 km at 60°N.
-    static func spanMeters(of box: BoundingBox) -> Double {
-        let height = RouteGeometry.distanceMeters(
-            from: CLLocationCoordinate2D(latitude: box.south, longitude: box.west),
-            to: CLLocationCoordinate2D(latitude: box.north, longitude: box.west)
-        )
-        let width = RouteGeometry.distanceMeters(
-            from: CLLocationCoordinate2D(latitude: box.south, longitude: box.west),
-            to: CLLocationCoordinate2D(
-                latitude: box.south,
-                longitude: box.west + longitudeSpanDegrees(of: box)
-            )
-        )
-        return (height * height + width * width).squareRoot()
+/// What of a box needs the app. The tool that files the squares compiles
+/// ``TrailCellBounds`` without this file.
+nonisolated extension TrailCellBounds {
+    /// The four numbers in the order an Overpass filter takes them.
+    var overpassLiteral: String {
+        "\(south),\(west),\(north),\(east)"
     }
 
     /// Whether a route with this bounding box is a day hike. See this file's
     /// header.
-    static func isDayHike(box: BoundingBox) -> Bool {
-        let span = spanMeters(of: box)
-        return span.isFinite && span <= maximumSpanMeters
+    var isDayHike: Bool {
+        let span = spanMeters
+        return span.isFinite && span <= CuratedTrailQuery.maximumSpanMeters
     }
 
-    /// The center of `box`: where a curated route's pin stands, and what it is
-    /// sorted and found by.
+    /// Where a curated route's pin stands, and what it is sorted and found by:
+    /// ``center``, with its longitude brought back into range.
     ///
     /// Not the first point of the line, as for a published hike: member ways
-    /// come in any order, so a relation's first point is no trailhead. And not
-    /// the average of `west` and `east`, which puts a route across the date
-    /// line on the far side of the world.
-    static func center(of box: BoundingBox) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(
-            latitude: (box.south + box.north) / 2,
-            longitude: RouteGeometry.normalizedLongitude(box.west + longitudeSpanDegrees(of: box) / 2)
+    /// come in any order, so a relation's first point is no trailhead.
+    var centerCoordinate: CLLocationCoordinate2D {
+        let center = center
+        return CLLocationCoordinate2D(
+            latitude: center.latitude,
+            longitude: RouteGeometry.normalizedLongitude(center.longitude)
         )
     }
 }

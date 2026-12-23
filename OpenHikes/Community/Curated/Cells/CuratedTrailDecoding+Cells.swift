@@ -43,7 +43,7 @@ nonisolated extension CuratedTrailDecoding {
     /// ``CuratedTrailQuery/searchBoxes(for:)``'s.
     static func candidates(
         in cell: TrailCellFile,
-        touching boxes: [CuratedTrailQuery.BoundingBox],
+        touching boxes: [TrailCellBounds],
         from center: CLLocationCoordinate2D
     ) -> [CellCandidate] {
         let scale = Double(cell.coordinateScale)
@@ -59,7 +59,7 @@ nonisolated extension CuratedTrailDecoding {
                 bounds: bounds,
                 distanceMeters: RouteGeometry.distanceMeters(
                     from: center,
-                    to: CuratedTrailQuery.center(of: bounds.box)
+                    to: bounds.box.centerCoordinate
                 )
             )
         }
@@ -175,7 +175,7 @@ nonisolated private struct CellArea {
 
     private static let halfTurnDegrees: Double = 180
 
-    init(_ box: CuratedTrailQuery.BoundingBox, scale: Double) {
+    init(_ box: TrailCellBounds, scale: Double) {
         south = box.south * scale
         west = box.west * scale
         north = box.north * scale

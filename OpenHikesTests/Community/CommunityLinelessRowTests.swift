@@ -37,7 +37,7 @@ struct CommunityLinelessRowTests {
     /// pass's whole contribution.
     private static func trail(drawn: Bool) -> CuratedTrail {
         let halfSpan = 0.004
-        let box = CuratedTrailQuery.BoundingBox(
+        let box = TrailCellBounds(
             south: center.latitude - halfSpan,
             west: center.longitude - halfSpan,
             north: center.latitude + halfSpan,

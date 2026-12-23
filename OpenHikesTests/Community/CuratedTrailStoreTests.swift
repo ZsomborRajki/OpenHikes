@@ -47,7 +47,7 @@ struct CuratedTrailStoreTests {
     private static func trail(_ relationID: Int64, metersNorth: Double) -> CuratedTrail {
         let halfSpan = 0.004
         let latitude = center.latitude + metersNorth / metersPerDegreeLatitude
-        let box = CuratedTrailQuery.BoundingBox(
+        let box = TrailCellBounds(
             south: latitude - halfSpan,
             west: center.longitude - halfSpan,
             north: latitude + halfSpan,

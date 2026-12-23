@@ -206,7 +206,7 @@ extension OverpassFileStoreFormatTests {
             relationID: 4_811_001,
             name: "Quellenweg",
             tags: ["type": "route", "osmc:symbol": "yellow:white:yellow_L", "route": "hiking"],
-            box: CuratedTrailQuery.BoundingBox(south: 47.628, west: 12.988, north: 47.632, east: 12.992),
+            box: TrailCellBounds(south: 47.628, west: 12.988, north: 47.632, east: 12.992),
             route: [
                 RouteCoordinate(latitude: 47.628, longitude: 12.988),
                 RouteCoordinate(latitude: 47.632, longitude: 12.992),
