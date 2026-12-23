@@ -1,5 +1,6 @@
 # API keys, never committed. The app needs none since the commercial maps went,
-# and a checkout from before then may still hold a file of them.
+# and a checkout from before then may still hold a file of them, which the app
+# target leaves out by name.
 **/Secrets.plist
 
 # Coding-agent config, which is per-machine and holds an access token of its
