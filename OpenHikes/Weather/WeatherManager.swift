@@ -77,12 +77,10 @@ nonisolated struct WeatherSnapshot: Codable, Equatable, Sendable {
     /// The next few hours, from the same response — see
     /// ``WeatherHourSummary``.
     ///
-    /// Empty rather than optional, and defaulted, because empty is a thing
-    /// that genuinely happens: a reading restored from a blob written before
-    /// this field existed, and a provider that answered `.current` but had no
-    /// hourly data for the point. Both mean the same thing to the sheet, which
-    /// is to draw no strip. Unlike ``conditions``, an absent strip does not
-    /// make the reading wrong, so it does not fail the decode.
+    /// Empty rather than optional, because empty is a thing that genuinely
+    /// happens: a provider can answer `.current` and have no hourly data for
+    /// the point. The sheet then draws no strip. A stored blob without the
+    /// field fails to decode, as one without ``conditions`` does.
     let hourly: [WeatherHourSummary]
     /// The week ahead, from the same response — see ``WeatherDaySummary``.
     ///
@@ -141,9 +139,8 @@ nonisolated struct WeatherSnapshot: Codable, Equatable, Sendable {
 extension WeatherHourSummary {
     /// The one place WeatherKit's hourly shape is read.
     ///
-    /// `nonisolated` for the reason ``WeatherConditions``' own mapping is: the
-    /// caller is a nonisolated initializer on a value that has to be able to
-    /// cross actors.
+    /// `nonisolated`, as ``WeatherConditions``' own mapping is: it turns one
+    /// value into another and needs no actor.
     ///
     /// Trimmed to ``WeatherHourlyPolicy/horizon`` here rather than at the
     /// screen, because everything downstream of this stores what it is given:
@@ -181,9 +178,7 @@ extension WeatherDaySummary {
     /// the sheet's *Daylight* card draws the day in progress — see
     /// ``WeatherToday``.
     ///
-    /// `nonisolated` for the reason ``WeatherHourSummary``'s own mapping is:
-    /// the caller is a nonisolated initializer on a value that has to cross
-    /// actors.
+    /// `nonisolated` for the reason ``WeatherHourSummary``'s own mapping is.
     ///
     /// **Trimmed to ``WeatherDailyPolicy/horizon`` here rather than at the
     /// screen**, because everything downstream stores what it is given, and
@@ -230,7 +225,7 @@ extension WeatherDaySummary {
 }
 
 extension WeatherConditions {
-    /// The one place WeatherKit's own shape is read.
+    /// The one place the shape of WeatherKit's current conditions is read.
     ///
     /// `nonisolated` because the caller is: `SWIFT_DEFAULT_ACTOR_ISOLATION` is
     /// `MainActor` here, so an extension written without it is main-actor
@@ -335,10 +330,8 @@ final class WeatherManager {
     /// What the badge draws.
     ///
     /// Assigned only by ``publish(_:)``, which is what keeps the widget's
-    /// temperature on whatever this is showing. Six places move the badge and
-    /// a seventh will be added one day; routing them through one call is the
-    /// difference between that being free and it being a corner of the home
-    /// screen that quietly stops agreeing with the app.
+    /// temperature on whatever this is showing. A place that moved the badge
+    /// past it would leave the home screen quietly disagreeing with the app.
     private(set) var state: WeatherBadgeState = .idle
 
     /// The reading currently on screen, if there is one.

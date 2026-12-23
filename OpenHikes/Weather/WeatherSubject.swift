@@ -4,20 +4,12 @@
 //
 //  What the weather badge is *about*.
 //
-//  The badge used to be about wherever the phone was, derived from the fix
-//  stream and nothing else, which made it a reading nobody had asked for: a
-//  hiker who searched Budapest and zoomed the map there still saw the
-//  temperature outside their own window, and a hiker who opened an imported
-//  trail saw the same. The forecast a person wants is the forecast for the
-//  place they are looking at, and "the place they are looking at" is a thing
-//  the app already knows at three specific moments — it just never wrote it
-//  down.
+//  The forecast a person wants is the one for the place they are looking at,
+//  which is not always where the phone is. ``WeatherFocus`` holds one subject
+//  at a time, and these set it:
 //
-//  So this is the written-down version. ``WeatherFocus`` holds one subject at
-//  a time and four call sites set it:
-//
-//  - the recorder, when a recording becomes active (`OpenHikesView`)
-//  - hike selection, when a route is drawn and the map fits to it
+//  - the recorder, when a recording becomes active (``WeatherFocusModifier``)
+//  - hike selection, when a route is drawn and the map fits to it (the same)
 //  - search, when `MKLocalSearch` resolves and the map zooms to a region
 //  - the map's location button, when the map turns to follow the hiker
 //
@@ -33,8 +25,8 @@ import Foundation
 /// The place the badge's reading belongs to.
 ///
 /// Carries a name for everything except ``me``, because the detail sheet must
-/// identify a forecast for somewhere other than here. The compact badge names
-/// searched places only; selected hike titles stay in the detail sheet.
+/// identify a forecast for somewhere other than here. The badge draws none of
+/// them, and only its VoiceOver label names a searched place.
 nonisolated enum WeatherSubject: Equatable, Sendable {
     /// Wherever the hiker is. Owned by the recorder while a recording is
     /// active, and left in place afterwards so stopping a recording doesn't
@@ -201,7 +193,7 @@ final class WeatherFocus {
     nonisolated deinit { /* intentionally empty */ }
 
     /// How near a trail's anchor a hiker has to be for the subject to follow
-    /// them along it rather than stay pinned to where the route starts.
+    /// them along it rather than stay pinned to that anchor.
     ///
     /// A region test, not a route match: this asks "are they out on this
     /// trail's hillside", and a hiker anywhere inside this radius shares the
@@ -260,8 +252,7 @@ final class WeatherFocus {
     /// search resolved, the place the badge is about is here. Without this a
     /// launch that restores no selection has no subject at all, and the badge
     /// would sit on whatever was persisted from the last session — getting
-    /// older — until the user happened to do one of the three things that sets
-    /// a subject explicitly.
+    /// older — until something set a subject explicitly.
     func defaultToHiker(at coordinate: CLLocationCoordinate2D) {
         guard subject == nil else { return }
         setSubject(.me(coordinate))

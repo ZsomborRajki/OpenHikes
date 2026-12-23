@@ -55,9 +55,8 @@ struct WeatherHourlyForecastTests {
         )
     }
 
-    /// The default is what keeps every existing caller — a preview, the badge
-    /// suites, a restored blob with no strip — honest rather than inventing
-    /// weather to fill a field.
+    /// The default is what keeps a caller with no strip — a preview, the badge
+    /// suites — honest rather than inventing weather to fill a field.
     @Test("a reading without a forecast has an empty strip, not a fabricated one")
     func aReadingWithoutHoursHasNone() {
         let reading = WeatherSnapshot(

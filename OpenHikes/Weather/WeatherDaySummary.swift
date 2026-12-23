@@ -6,21 +6,13 @@
 //
 //  ## Why this exists
 //
-//  `.daily` has been in the request since ``WeatherDaylight``, and until now
-//  the app read the first day of it and dropped the other nine. That was not
-//  waste for its own sake — the daylight section needs today's sunset and
-//  nothing else — but it left the question a hiker actually brings to a
-//  hiking app unanswered: *which day this week should I go*. Twelve hours of
+//  It answers *which day this week should I go*. Twelve hours of
 //  ``WeatherHourSummary`` is the right answer once a walk has started and the
-//  wrong one the evening before, and the data to answer it properly was
-//  already being decoded and thrown away.
+//  wrong one the evening before.
 //
-//  ## It is not a second request, and not even a second dataset
-//
-//  Unlike the hourly strip, which at least added `.hourly` to the variadic
-//  set, this costs nothing at all on the network: the same
-//  `weather(for:including:)` call already asks for `.daily` and already
-//  receives ten days of it. What this adds is the mapping and the rows.
+//  It is not a second request: `.daily` rides the one the badge makes — see
+//  ``WeatherKitReadings`` — and the *Daylight* card reads its sun from the
+//  same days.
 //
 //  ## Why it is a value with no WeatherKit in it
 //

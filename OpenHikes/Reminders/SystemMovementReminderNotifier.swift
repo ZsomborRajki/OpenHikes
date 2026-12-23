@@ -16,8 +16,8 @@
 //  unlock the phone to do the thing the banner just offered — so registration
 //  is folded into ``authorize()``, which every path runs first. And the
 //  interruption level is not this file's to choose: `.timeSensitive` is the
-//  level that breaks through a Focus, which two of the five kinds are worth
-//  and three are not, and that answer lives on
+//  level that breaks through a Focus, which only some kinds are worth, and
+//  that answer lives on
 //  ``MovementReminderKind/interruptionLevel`` beside the category and the
 //  button — the same split the rest of this file keeps. What it costs the
 //  app is an entitlement, which is in `OpenHikes.entitlements`; what a build

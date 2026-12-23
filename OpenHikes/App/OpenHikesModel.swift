@@ -57,9 +57,8 @@ final class OpenHikesModel {
     /// process *to run an intent*.
     let hikeOpenRequests = HikeOpenRequests()
     let weatherManager: WeatherManager
-    /// What the weather badge is about. Written by the three places that can
-    /// say — the recorder, hike selection and search — and read by nothing
-    /// else; see ``WeatherSubject``.
+    /// What the weather badge is about. `WeatherSubject.swift` says what sets
+    /// it.
     let weatherFocus: WeatherFocus
     /// The OSM trail graph, shared with ``hikeRecorder`` rather than built
     /// per consumer: it owns a durable cache and an in-flight request table,

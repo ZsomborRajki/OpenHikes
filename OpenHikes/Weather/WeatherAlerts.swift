@@ -144,9 +144,7 @@ nonisolated enum WeatherAlerts: Codable, Equatable, Sendable {
 extension WeatherAlerts {
     /// The one place WeatherKit's alert shape is read.
     ///
-    /// `nonisolated` for the reason ``WeatherConditions``' own mapping is: the
-    /// caller is a nonisolated initializer on a value that has to cross
-    /// actors.
+    /// `nonisolated` for the reason ``WeatherHourSummary``'s own mapping is.
     ///
     /// - Parameter alerts: exactly what `weather(for:including:.alerts)`
     ///   returned, `nil` and all. The `nil` is the fact this type exists to

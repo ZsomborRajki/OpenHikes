@@ -5,12 +5,8 @@
 //  The rest of the reading — everything WeatherKit already sent that the badge
 //  has no room for.
 //
-//  This is not a second request. `WeatherService.weather(for:including:.current)`
-//  answers with a `CurrentWeather` carrying a dozen measurements, and until now
-//  the app read three of them and dropped the rest on the floor. The detail
-//  sheet is where somebody goes to ask about the number over the map, and it
-//  had nothing more to say than the badge did; these are the fields that were
-//  already paid for.
+//  This is not a second request: the `CurrentWeather` the badge's temperature
+//  comes from carries these too, and the detail sheet draws them.
 //
 //  ## Why these are their own types
 //
@@ -139,11 +135,9 @@ nonisolated enum WeatherFeel: Equatable, Sendable {
 /// sentence.
 ///
 /// One struct rather than nine properties on ``WeatherSnapshot`` for a reason
-/// that is not tidiness: `function_parameter_count` is an error-severity lint
-/// at nine, and a snapshot holding all of these inline would need a
-/// thirteen-parameter initializer. Declaring `init(_ weather:)` on the
-/// snapshot suppresses the memberwise one, so that initializer has to be
-/// written out. Grouping is what keeps both of them inside the limit — and it
+/// that is not tidiness: ``WeatherSnapshot``'s initializer is written out, and
+/// one that took all of these inline would be past the limit
+/// `function_parameter_count` sets. Grouping is what keeps it inside — and it
 /// also gives the sheet one value to be handed rather than nine.
 nonisolated struct WeatherConditions: Codable, Equatable, Sendable {
     /// What it feels like, which is the number a hiker dresses for when it
@@ -165,17 +159,6 @@ nonisolated struct WeatherConditions: Codable, Equatable, Sendable {
 
 #if DEBUG
 extension WeatherConditions {
-    /// One filled-in reading, for previews, the `--ui-test-weather` fixture
-    /// and any suite that needs a snapshot without caring what is in it.
-    ///
-    /// `#if DEBUG` rather than a default on the initializer. A default would
-    /// be a shipping value that exists for the convenience of callers who do
-    /// not have one, and every shipping caller does: a reading comes from a
-    /// `CurrentWeather` or from the stored blob, both of which carry all nine.
-    ///
-    /// Every field differs from every other in a way that is recognisable on
-    /// screen, so a row wired to the wrong measurement shows it rather than
-    /// rendering a plausible number.
     /// The fixture's numbers, named so the linter can tell a reading from an
     /// arithmetic constant. A mild ceremony for a preview, and it does buy one
     /// thing: the names say which row each number is meant to land in.
@@ -195,6 +178,17 @@ extension WeatherConditions {
         static let gustKilometersPerHour: Double = 22
     }
 
+    /// One filled-in reading, for previews, the `--ui-test-weather` fixture
+    /// and any suite that needs a snapshot without caring what is in it.
+    ///
+    /// `#if DEBUG` rather than a default on the initializer. A default would
+    /// be a shipping value that exists for the convenience of callers who do
+    /// not have one, and every shipping caller does: a reading comes from a
+    /// `CurrentWeather` or from the stored blob, both of which carry them all.
+    ///
+    /// Every field differs from every other in a way that is recognisable on
+    /// screen, so a row wired to the wrong measurement shows it rather than
+    /// rendering a plausible number.
     static let preview = Self(
         apparentTemperature: Measurement(value: Preview.apparentCelsius, unit: .celsius),
         dewPoint: Measurement(value: Preview.dewPointCelsius, unit: .celsius),

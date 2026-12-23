@@ -3,10 +3,9 @@
 //  OpenHikes
 //
 //  Following the selected hike's line, so a line replaced under the same
-//  hike while it stays selected — heights filled in, or a line
-//  ``SelectedLine/refresh()`` found new in the store — reaches the widget
-//  without a change of selection. *Edit Route* needs none of this: opening
-//  the maker lets go of the selection, and the saved drawing selects itself.
+//  hike while it stays selected — heights filled in, an *Edit Route* save, or
+//  a line ``SelectedLine/refresh()`` found new in the store — reaches the
+//  widget without a change of selection.
 //
 //  Its own file, alongside `+RouteDistance` and the others, because
 //  `BackgroundTrailTracker.swift` is at its `file_length` limit, and this piece

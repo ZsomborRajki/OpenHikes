@@ -232,8 +232,8 @@ final class CloudSyncCoordinator {
 
     // MARK: - Observation
 
-    /// Turns Core Data's mirroring events into the three words the settings
-    /// row is allowed to say.
+    /// Turns Core Data's mirroring events into what the settings row may say
+    /// — see ``CloudSyncOutcome``.
     ///
     /// `NSPersistentCloudKitContainer` is what SwiftData builds underneath a
     /// mirrored `ModelConfiguration`, and it posts these whether or not

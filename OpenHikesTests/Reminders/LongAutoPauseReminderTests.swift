@@ -38,8 +38,7 @@ struct LongAutoPauseReminderTests {
         #expect(reminder.body == MovementReminderWording.longAutoPause(pausedFor: 30 * 60).body)
     }
 
-    /// Stop can end in a review of the matched line, which a banner cannot
-    /// show, so the banner opens the app and offers nothing of its own.
+    /// ``MovementReminderKind/longAutoPause`` says why.
     @Test("the banner offers no button, and waits for a Focus")
     func noButton() {
         #expect(MovementReminderKind.longAutoPause.action == nil)

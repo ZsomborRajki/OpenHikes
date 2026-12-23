@@ -23,11 +23,11 @@ import OpenHikesData
 import UserNotifications
 #endif
 
-/// Which of the three disagreements between the walk and the hiker this is.
+/// Which of the things this app interrupts a walk to say this is.
 ///
 /// One identifier per kind, and that identifier is also the notification's
 /// own: posting a second reminder of a kind *replaces* the banner already on
-/// the Lock Screen rather than stacking a third one under it. That is the
+/// the Lock Screen rather than stacking another under it. That is the
 /// whole reason the identifier is derived rather than made unique per post.
 nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
     /// At the walk's own pace, the followed trail ends after civil dusk.
@@ -39,20 +39,18 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
     case afterDark = "afterDark"
     /// The walk is under way and the hiker is no longer on the route.
     ///
-    /// The odd one out of the four, and deliberately. The other three are
-    /// bookkeeping — the app and the hiker disagree about whether a walk is
-    /// happening, and a button settles it. This one is not a disagreement at
-    /// all: the app is telling the hiker something about the ground they are
-    /// standing on, at the moment it is worth the most, which is a fork taken
-    /// wrong in fog with the phone in a pocket.
+    /// Not a disagreement about whether a walk is happening, which a button
+    /// would settle: the app is telling the hiker something about the ground
+    /// they are standing on, at the moment it is worth the most, which is a
+    /// fork taken wrong in fog with the phone in a pocket.
     case leftTheTrail = "leftTheTrail"
     /// Auto-Pause has held the recording paused for half an hour: the hike
     /// may be over, with the recording and the location it keeps running
     /// left behind it.
     ///
     /// A fact with no button, for the reason the Live Activity offers no
-    /// Stop: stopping can end in a review of the matched line, which no
-    /// banner can show. Tapping it opens the app, where Stop is.
+    /// Stop: Stop asks what to call the hike, or whether to discard it, and a
+    /// banner can ask neither. Tapping it opens the app, where Stop is.
     case longAutoPause = "longAutoPause"
     /// The recording is running and the hiker has not moved in a while.
     case pauseRecording = "pauseRecording"
@@ -63,11 +61,10 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
     case resumeWalk = "resumeWalk"
     /// A severe-weather alert stands over the place the hiker is looking at.
     ///
-    /// The second one that is not a disagreement at all, and it stretches this
-    /// type's name further than ``leftTheTrail`` does — it is not about
-    /// movement in any sense. The name stays because every raw value here is a
-    /// storage contract a delivered banner carries (see this file's header),
-    /// and because what the type actually models is *the things this app
+    /// Not a disagreement either, and it stretches this type's name furthest:
+    /// it is not about movement in any sense. The name stays because every
+    /// raw value is a storage contract a delivered banner carries (see this
+    /// file's header), and because what the type models is *the things this app
     /// interrupts a walk to say*, which is a set the wording, the categories
     /// and the transport already handle identically. What it is not is a
     /// reason to route it through ``MovementReminderController``: that
@@ -112,15 +109,14 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
     /// The default is `.active`, and `.active` is precisely the level a Focus
     /// silences. Every one of these is posted to a phone in a pocket, on a
     /// walk — the single most likely time for Do Not Disturb or a custom
-    /// Focus to be on — so the default loses the two that are not
-    /// bookkeeping at exactly the moment they are worth the most.
-    /// ``severeWeather`` is an agency's warning about the ground the hiker is
-    /// standing on and ``leftTheTrail`` is a fork taken wrong in fog; a
+    /// Focus to be on — so the default loses the warnings at exactly the
+    /// moment they are worth the most. ``severeWeather`` is an agency's
+    /// warning about the ground the hiker is standing on, ``leftTheTrail`` is
+    /// a fork taken wrong in fog and ``afterDark`` is the light running out; a
     /// warning a Focus eats is a feature that exists only for hikers who
-    /// happen not to use one. The other three are the app and the hiker
-    /// disagreeing about whether a walk is being recorded, and a Focus is
-    /// right to hold those until it is over — this is deliberately not
-    /// "raise everything".
+    /// happen not to use one. The rest are bookkeeping about a recording or a
+    /// walk, and a Focus is right to hold those until it is over — this is
+    /// deliberately not "raise everything".
     ///
     /// `.timeSensitive` is a claim the app has to be entitled to make:
     /// `com.apple.developer.usernotifications.time-sensitive` is in
@@ -148,10 +144,8 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
     /// Unset is zero for every kind, and a tie is ordered arbitrarily — so a
     /// summary can lead with "Taking a break?" and bury the storm warning
     /// under it. The ladder is ``interruptionLevel``'s argument at a finer
-    /// grain: the warning about the ground outranks the warning about the
-    /// route, both outrank anything about bookkeeping, and among the three
-    /// bookkeeping reminders the two that are losing track of a walk outrank
-    /// the one that is only spoiling a moving-time average.
+    /// grain: every warning outranks anything about bookkeeping. ``Relevance``
+    /// argues each rung.
     var relevanceScore: Double {
         switch self {
         case .severeWeather: Relevance.weatherWarning
@@ -227,8 +221,8 @@ nonisolated struct MovementReminder: Equatable, Sendable {
 
 /// The words themselves.
 ///
-/// Two rules run through all three. Each says *what the app noticed* before it
-/// says what to do about it, because a hiker who did mean to pause has to be
+/// Two rules run through the app's own. Each says *what the app noticed* before
+/// it says what to do about it, because a hiker who did mean to pause has to be
 /// able to dismiss the banner without wondering what the app is confused
 /// about. And none of them claims anything the app has not measured: the
 /// distance is the displacement the watch actually saw, not an estimate of how
@@ -276,10 +270,10 @@ nonisolated enum MovementReminderWording {
     /// and the distance is the one the app actually measured — how far the
     /// fix was from the line, not a guess at how far there is to walk back.
     ///
-    /// No instruction in the body. The other three end in one, because each
-    /// has a button that carries it out; this one would be telling a hiker in
-    /// fog what to do about terrain the app cannot see. What it owes them is
-    /// the fact, at the moment they can still act on it.
+    /// No instruction in the body. A reminder with a button ends in one,
+    /// because the button carries it out; this one would be telling a hiker
+    /// in fog what to do about terrain the app cannot see. What it owes them
+    /// is the fact, at the moment they can still act on it.
     static func leftTheTrail(trailTitle: String, offRouteMeters: Double) -> MovementReminder {
         let subject = trailTitle.isEmpty ? String(localized: "the trail") : trailTitle
         return MovementReminder(

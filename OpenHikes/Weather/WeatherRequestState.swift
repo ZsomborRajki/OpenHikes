@@ -58,7 +58,7 @@ nonisolated struct WeatherPollingPolicy: Sendable {
 }
 
 /// Why a request is being considered. Decides how long since the last one is
-/// long enough; see ``WeatherRequestState/shouldRequest(key:reason:at:policy:)``.
+/// long enough; see ``WeatherRequestState/shouldRequest(key:reason:at:policy:isAsking:)``.
 nonisolated enum WeatherRequestReason: Sendable {
     /// The hiker asked where they are, at the map's location button — see
     /// ``WeatherFocus/focusOnHiker(at:)``. They are looking at the badge for

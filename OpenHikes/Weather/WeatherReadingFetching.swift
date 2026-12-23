@@ -48,13 +48,10 @@ struct WeatherKitReadings: WeatherReadingFetching {
                 from: forecast,
                 notBefore: reading.metadata.date
             ),
-            // The next two are the same ten days read twice: the week a
-            // walk is chosen from, and the one day's sun that ends the
-            // walk already chosen. Both are anchored against the reading's
-            // own date rather than `Date.now`, for the reason
-            // ``WeatherSnapshot/capturedAt`` gives: WeatherKit serves
-            // cached payloads, and a response that arrives at 00:05 may be
-            // a reading taken yesterday.
+            // The week a walk is chosen from, each day with its own sun.
+            // Anchored, like the hours, against the reading's own date
+            // rather than `Date.now`, for the reason
+            // ``WeatherSnapshot/capturedAt`` gives.
             days: WeatherDaySummary.summaries(
                 from: daily,
                 notBefore: reading.metadata.date
