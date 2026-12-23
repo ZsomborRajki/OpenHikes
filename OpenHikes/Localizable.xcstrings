@@ -132782,6 +132782,118 @@
         }
       }
     },
+    "Tap Start Hike, or set off along the trail with Follow on. Finished hikes are kept here." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klepněte na Zahájit túru, nebo vyrazte po trase se zapnutou volbou Sledovat. Dokončené túry se uchovávají zde."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf „Wanderung starten“ oder mach dich mit aktiviertem „Folgen“ auf den Weg. Abgeschlossene Wanderungen werden hier aufbewahrt."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πατήστε «Έναρξη πεζοπορίας» ή ξεκινήστε κατά μήκος του μονοπατιού με ενεργή την Ακολούθηση. Οι ολοκληρωμένες πεζοπορίες φυλάσσονται εδώ."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca «Iniciar excursión» o ponte en marcha por el sendero con «Seguir» activado. Las excursiones terminadas se guardan aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez « Démarrer une randonnée » ou mettez-vous en route sur le sentier avec « Suivre » activé. Les randonnées terminées sont conservées ici."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodirnite “Započni turu” ili krenite stazom s uključenom opcijom “Prati”. Završene ture čuvaju se ovdje."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koppintson a Túra indítása gombra, vagy induljon el az útvonalon bekapcsolt Követéssel. A befejezett túrák itt maradnak."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca «Avvia escursione» o mettiti in cammino lungo il sentiero con «Segui» attivato. Le escursioni terminate restano qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“ハイキングを開始”をタップするか、“たどる”がオンの状態でトレイルに沿って出発してください。終えたハイキングはここに保存されます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik op ‘Start wandeling’ of ga op pad met ‘Volg’ aan. Voltooide wandelingen worden hier bewaard."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stuknij „Rozpocznij wędrówkę” albo ruszaj szlakiem z włączoną opcją „Podążaj”. Ukończone wędrówki są przechowywane tutaj."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em Iniciar Trilha ou comece a andar pela trilha com Seguir ativado. As trilhas concluídas ficam aqui."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em Iniciar caminhada ou comece a andar pelo trilho com Seguir ativado. As caminhadas concluídas ficam aqui."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apăsați „Începeți drumeția” sau porniți pe traseu cu opțiunea „Urmați” activată. Drumețiile încheiate sunt păstrate aici."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коснитесь «Начать поход» или отправляйтесь по тропе с включенным параметром «Следовать». Завершенные походы хранятся здесь."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tryck på Starta vandring, eller ge dig iväg längs leden med Följ på. Avslutade vandringar sparas här."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşü Başlat’a dokunun ya da Takip Et açıkken parkur boyunca yola koyulun. Bitirilen yürüyüşler burada tutulur."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Торкніть «Почати похід» або вирушайте стежкою з увімкненою функцією «Відстежувати». Завершені походи зберігаються тут."
+          }
+        }
+      }
+    },
     "Tap the Record a hike button on the map to record a hike, or the Make a trail button to draw a trail." : {
       "localizations" : {
         "cs" : {
@@ -148785,118 +148897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вимкніть режим економії заряду або дайте пристрою охолонути, а тоді спробуйте ще раз."
-          }
-        }
-      }
-    },
-    "Turn on Follow in Details, then set off along the trail. Finished hikes are kept here." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "V Podrobnostech zapněte Sledovat a pak vyrazte po trase. Dokončené túry se uchovávají zde."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktiviere „Folgen“ in den Details und mach dich dann auf den Weg. Abgeschlossene Wanderungen werden hier aufbewahrt."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ενεργοποιήστε την Ακολούθηση στις Λεπτομέρειες και ξεκινήστε κατά μήκος του μονοπατιού. Οι ολοκληρωμένες πεζοπορίες φυλάσσονται εδώ."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa «Seguir» en los detalles y ponte en marcha por el sendero. Las excursiones terminadas se guardan aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activez « Suivre » dans les détails, puis mettez-vous en route sur le sentier. Les randonnées terminées sont conservées ici."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uključite “Prati” u Detaljima, a zatim krenite stazom. Završene ture čuvaju se ovdje."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kapcsolja be a Követést a Részletekben, majd induljon el az útvonalon. A befejezett túrák itt maradnak."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attiva «Segui» in «Dettagli», poi mettiti in cammino lungo il sentiero. Le escursioni terminate restano qui."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“詳細”で“たどる”をオンにしてから、トレイルに沿って出発してください。終えたハイキングはここに保存されます。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zet ‘Volg’ aan in de details en ga dan op pad. Voltooide wandelingen worden hier bewaard."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Włącz „Podążaj” w sekcji „Szczegóły”, a potem ruszaj szlakiem. Ukończone wędrówki są przechowywane tutaj."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ative Seguir em Detalhes e comece a andar pela trilha. As trilhas concluídas ficam aqui."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ative Seguir em Detalhes e comece a andar pelo trilho. As caminhadas concluídas ficam aqui."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activați „Urmați” în „Detalii”, apoi porniți pe traseu. Drumețiile încheiate sunt păstrate aici."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Включите «Следовать» в разделе «Подробности», затем отправляйтесь по тропе. Завершенные походы хранятся здесь."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slå på Följ i Detaljer och ge dig sedan iväg längs leden. Avslutade vandringar sparas här."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ayrıntılar’da Takip Et’i açın, sonra parkur boyunca yola koyulun. Bitirilen yürüyüşler burada tutulur."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Увімкніть «Відстежувати» в розділі «Деталі», а потім вирушайте стежкою. Завершені походи зберігаються тут."
           }
         }
       }
