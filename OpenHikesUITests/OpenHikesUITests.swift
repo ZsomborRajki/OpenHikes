@@ -127,9 +127,10 @@ nonisolated final class OpenHikesUITests: XCTestCase {
             failureMessage: "deleting a hike should ask before taking its route and photographs"
         )
 
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: row)
-        waitForExpectations(timeout: UITestTimeout.existence)
+        XCTAssertTrue(
+            row.waitForNonExistence(timeout: UITestTimeout.existence),
+            "a deleted hike's row should leave the list"
+        )
         XCTAssertFalse(
             app.navigationBars[UITestFixture.importedHikeTitle].exists,
             "deleting the selected hike must not leave its detail view pushed"
@@ -224,9 +225,10 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         XCTAssertTrue(clear.exists, "a non-empty query should offer a way out")
         clear.tap()
 
-        let cleared = NSPredicate(format: "exists == false")
-        expectation(for: cleared, evaluatedWith: app.staticTexts["Your Hikes"])
-        waitForExpectations(timeout: UITestTimeout.existence)
+        XCTAssertTrue(
+            app.staticTexts["Your Hikes"].waitForNonExistence(timeout: UITestTimeout.existence),
+            "clearing the search should put its results away"
+        )
         awaitHikeRow(titled: UITestFixture.importedHikeTitle, in: app)
     }
 

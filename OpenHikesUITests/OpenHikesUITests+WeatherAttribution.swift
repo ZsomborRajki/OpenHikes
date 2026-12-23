@@ -62,7 +62,7 @@ extension OpenHikesUITests {
     ///
     /// The map's own sheet is still presented under it, with a grabber of
     /// its own, so the weather sheet's is the one nearer the top of the
-    /// screen. A detent is waited on as a frame, as `PhotoUITests` does: the
+    /// screen. A detent is waited on as a frame, as `expectSheet(at:in:)` does: the
     /// sheet's Done button is in its bar, so it is down by the middle of the
     /// screen once the sheet is.
     @MainActor

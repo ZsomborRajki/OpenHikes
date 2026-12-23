@@ -44,8 +44,10 @@ extension OpenHikesUITests {
         )
 
         let screen = app.navigationBars[UITestFixture.importedHikeTitle]
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: screen)
-        waitForExpectations(timeout: UITestTimeout.existence)
+        XCTAssertTrue(
+            screen.waitForNonExistence(timeout: UITestTimeout.existence),
+            "the hike's screen should go with the hike"
+        )
         XCTAssertTrue(
             element("map-sheet", in: app).waitForExistence(timeout: UITestTimeout.navigation),
             "the sheet should be back at its root once the hike's screen has gone"

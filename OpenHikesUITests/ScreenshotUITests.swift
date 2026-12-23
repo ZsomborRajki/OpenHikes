@@ -78,13 +78,6 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// How far a finger travels over a map before MapKit takes it for a pan,
     /// in points. See ``panMap(_:from:to:)``.
     private static let panSlop: CGFloat = 10
-    /// Near the bottom edge, so the sheet is dragged past the middle detent
-    /// rather than to it.
-    private static let dragTarget = 0.95
-    /// How far down the screen the collapsed sheet's top edge has to be. The
-    /// compact detent is 80 points against a screen of over 800, so anything
-    /// below four fifths is unambiguously it.
-    private static let collapsedSheetFraction = 0.8
 
     // MARK: - Frames
 
@@ -768,50 +761,14 @@ extension ScreenshotUITests {
         panMap(map, from: anchor, to: landing)
     }
 
-    /// Drags the sheet by its grabber to `target`, a fraction of the way down
-    /// the app's frame, and does not wait for it to settle.
-    @MainActor
-    func dragSheet(in app: XCUIApplication, to target: CGFloat) {
-        let grabber = screenshotSheetGrabber(in: app)
-        XCTAssertTrue(
-            grabber.waitForExistence(timeout: UITestTimeout.navigation),
-            "the sheet should offer a grabber to drag"
-        )
-        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(
-                forDuration: Self.dragPressDuration,
-                thenDragTo: app.coordinate(
-                    withNormalizedOffset: CGVector(dx: 0.5, dy: target)
-                )
-            )
-    }
-
     /// Drags the sheet down to its compact detent and waits for it to land —
     /// and does nothing beside the map, where the sheet's contents are a panel
     /// with no detents and no grabber, standing at the window's full height
     /// beside a map that is already all open.
-    ///
-    /// A detent is not something XCUITest can read, so the wait is a frame:
-    /// the compact height is a small fraction of the screen, and a sheet whose
-    /// top edge is down in the bottom fifth is at it. The same test
-    /// `PhotoUITests` makes, which cannot be borrowed — its helpers are an
-    /// `extension PhotoUITests`, deliberately, so `--suite PhotoUITests` still
-    /// selects the whole class.
     @MainActor
     func collapseSheet(in app: XCUIApplication) {
         if isPanelBesideTheMap(in: app) { return }
-        dragSheet(in: app, to: Self.dragTarget)
-        let sheet = element("map-sheet", in: app)
-        let window = windowFrame(of: app)
-        let collapsed = NSPredicate { _, _ in
-            sheet.frame.minY > window.height * Self.collapsedSheetFraction
-        }
-        let settled = expectation(for: collapsed, evaluatedWith: sheet)
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [settled], timeout: UITestTimeout.navigation),
-            .completed,
-            "the sheet should have come to rest at its compact detent"
-        )
+        dragSheet(to: .compact, in: app, by: screenshotSheetGrabber(in: app))
     }
 
     /// Attaches the screen `app` is showing on to the result bundle under
