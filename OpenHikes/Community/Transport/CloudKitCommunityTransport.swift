@@ -722,7 +722,7 @@ nonisolated extension CloudKitCommunityTransport {
         case .notAuthenticated, .managedAccountRestricted: .notSignedIn
         // A notice that names a submission which is not there: a reviewer has
         // already declined it, or it was removed by hand. Nothing is left to
-        // queue, which is what ``CommunityPublisher/finishQueueing(_:transport:save:)``
+        // queue, which is what ``CommunityUploadQueueing/finish(_:hike:transport:save:)``
         // reads this as — and the same answer as an unknown item, since
         // both mean the record the caller named does not exist.
         case .unknownItem, .referenceViolation: .noLongerAvailable

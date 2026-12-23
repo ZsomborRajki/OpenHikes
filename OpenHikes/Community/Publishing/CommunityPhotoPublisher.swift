@@ -42,7 +42,6 @@
 
 import Foundation
 import OpenHikesData
-import os
 import SwiftData
 
 /// Everything read off the `@Model` before any suspension, in one value that
@@ -59,29 +58,16 @@ nonisolated struct ContributedPhotoDetails: Sendable {
     var takenOn: Date
 }
 
-/// A contribution draft, and which of the hike's photographs went into it.
-///
-/// ``StagedSubmission``'s counterpart, kept apart from it for the reason the
-/// two details types are kept apart: they wrap different drafts, and one type
-/// carrying either would be a field that is sometimes there.
-nonisolated struct StagedContribution: Sendable {
-    var draft: CommunityPhotoDraft
-    /// In upload order, and only the pictures a file was written for.
-    var photoIDs: [UUID]
-}
-
 nonisolated enum CommunityPhotoPublisher {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
-
     /// Offers `hike`'s photographs to the hike `target` names, waiting for
     /// CloudKit to accept them.
     ///
     /// Two saves, as ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``
     /// is: when only the one that queues the set for review fails, the answer
     /// is ``CommunitySendOutcome/uploadedNotQueued(_:)``, the set's name is
-    /// kept, and ``finishQueueing(_:transport:save:)`` sends the missing entry.
-    /// A retry that uploaded again would leave a second copy of every
-    /// photograph and the first outside the queue.
+    /// kept, and ``CommunityUploadQueueing/finish(_:hike:transport:save:)``
+    /// sends the missing entry. A retry that uploaded again would leave a
+    /// second copy of every photograph and the first outside the queue.
     ///
     /// - Parameter target: Where they go. Comes from
     ///   ``CommunityPublishingEligibility/photographsOnly(_:because:)``, which
@@ -135,41 +121,14 @@ nonisolated enum CommunityPhotoPublisher {
         // hiker told their pictures are waiting when none of them left.
         guard !staged.draft.photoFileURLs.isEmpty else { return .refused(.noPhotosToShare) }
 
-        let submissionID: String
-        let queueingFailure: CommunityFailure?
-        do {
-            submissionID = try await transport.submitPhotos(staged.draft)
-            queueingFailure = nil
-        } catch let unqueued as CommunityQueueingFailure {
-            // The pictures are in the public database; only the write that
-            // puts them in front of a reviewer did not land. The same
-            // reasoning as ``CommunityPublisher/share``, and with more at
-            // stake: a retry that uploads again leaves a second copy of every
-            // photograph behind, and the first one outside the queue.
-            submissionID = unqueued.submissionID
-            queueingFailure = unqueued.failure
-            logger.error(
-                """
-                Contributed photos but could not queue them for review: \
-                \(unqueued.failure.localizedDescription, privacy: .public)
-                """
-            )
-        } catch {
-            let failure = CommunityFailure(error)
-            logger.error(
-                "Contributing photos failed: \(failure.localizedDescription, privacy: .public)"
-            )
-            return .refused(failure)
-        }
-
-        return CommunityUploadQueueing.record(
+        return await CommunityUploadQueueing.send(
             .photos,
-            submissionID: submissionID,
             photoIDs: staged.photoIDs,
-            queueingFailure: queueingFailure,
-            on: hike,
+            of: hike,
             save: save
-        )
+        ) {
+            try await transport.submitPhotos(staged.draft)
+        }
     }
 
     /// Re-encodes the photographs and assembles the draft, entirely off the
@@ -185,7 +144,7 @@ nonisolated enum CommunityPhotoPublisher {
         photos: [HikePhoto],
         in directory: URL,
         store: HikePhotoStore
-    ) async -> StagedContribution {
+    ) async -> (draft: CommunityPhotoDraft, photoIDs: [UUID]) {
         let staged = CommunityStaging.stagePhotos(photos, into: directory, store: store)
         let draft = CommunityPhotoDraft(
             target: details.target,
@@ -196,6 +155,6 @@ nonisolated enum CommunityPhotoPublisher {
             photoFileURLs: staged.fileURLs,
             stagingDirectory: directory
         )
-        return StagedContribution(draft: draft, photoIDs: staged.photoIDs)
+        return (draft, staged.photoIDs)
     }
 }

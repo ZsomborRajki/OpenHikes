@@ -111,7 +111,7 @@ struct CommunityUploadQueueingTests {
         let transport = stubFailingTheNotice(submissionID: "submission-7")
         _ = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
 
-        let outcome = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.pendingCommunityQueueing == nil)
@@ -137,13 +137,13 @@ struct CommunityUploadQueueingTests {
         )
         _ = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
 
-        let refused = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let refused = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(refused == .uploadedNotQueued(.unreachable))
         #expect(hike.pendingCommunityQueueing == "submission-7")
         #expect(hike.communitySubmissionID == "submission-7")
 
-        let accepted = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let accepted = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(accepted == .submitted)
         #expect(hike.pendingCommunityQueueing == nil)
@@ -176,7 +176,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.pendingCommunityQueueing == "submission-7")
 
         let transport = StubCommunityTransport()
-        let outcome = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.pendingCommunityQueueing == nil)
@@ -199,7 +199,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.pendingCommunityQueueing == "submission-7")
         let transport = StubCommunityTransport()
 
-        let outcome = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.communitySubmissionID == "submission-7")
@@ -222,7 +222,7 @@ struct CommunityUploadQueueingTests {
         let transport = StubCommunityTransport()
 
         #expect(hike.pendingCommunityQueueing == nil)
-        let outcome = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         let recording = transport.recording
@@ -256,7 +256,7 @@ struct CommunityUploadQueueingTests {
         _ = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
         transport.publicationResult = .success(listing(id: "listing-7", submissionID: "submission-7"))
 
-        let outcome = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.communityListingID == "listing-7")
@@ -278,7 +278,7 @@ struct CommunityUploadQueueingTests {
         )
         _ = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
 
-        let outcome = await CommunityPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(outcome == .refused(.noLongerAvailable))
         #expect(hike.communitySubmissionID == nil)
@@ -303,7 +303,7 @@ struct CommunityUploadQueueingTests {
             store: sandbox.store
         )
 
-        let outcome = await CommunityPhotoPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.pendingCommunityPhotoQueueing == nil)
@@ -334,7 +334,7 @@ struct CommunityUploadQueueingTests {
         )
         transport.contributionResult = .success("contribution-9")
 
-        let outcome = await CommunityPhotoPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.communityPhotoContributionID == "contribution-9")
@@ -360,7 +360,7 @@ struct CommunityUploadQueueingTests {
             store: sandbox.store
         )
 
-        let outcome = await CommunityPhotoPublisher.finishQueueing(hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport)
 
         #expect(outcome == .refused(.noLongerAvailable))
         #expect(hike.communityPhotoSubmissionID == nil)
