@@ -6,6 +6,7 @@
 //  declares one @Suite.
 //
 
+import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -97,7 +98,7 @@ struct ImportSelectionGateTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
-        #expect(ImportSelectionGate().destination(for: [.recording, .placesNearby(hike)]) == .recording)
+        #expect(ImportSelectionGate().destination(for: [.recording, .placesNearby(hike)]) == .screen(.recording))
     }
 
     /// A tile of a Commons group's grid opens a photograph over it, and an
@@ -119,7 +120,7 @@ struct ImportSelectionGateTests {
         let grid: [SheetRoute] = [.commonsPhotos(photos)]
         let token = gate.token(selectedHikeID: nil, path: grid)
 
-        #expect(gate.destination(for: grid) == .commonsPhotos(pages))
+        #expect(gate.destination(for: grid) == .screen(.commonsPhotos(photos)))
         #expect(
             !gate.permits(
                 token: token,
@@ -129,5 +130,58 @@ struct ImportSelectionGateTests {
                 recordingPresented: false
             )
         )
+    }
+
+    /// A push from a hike's screen to one about the same hike is no move, so
+    /// an import begun on either still lands on that hike.
+    @Test("a hike's screens are that hike's to an import")
+    @MainActor
+    func aHikesScreensAreTheHikes() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let walk = HikeWalk(
+            hikeID: hike.id,
+            startedAt: .now,
+            endedAt: .now,
+            activeSeconds: 600,
+            coveredIntervals: [0, 500],
+            furthestDistanceMeters: 500,
+            routeDistanceMeters: 1000,
+            endReason: .ended
+        )
+        context.insert(walk)
+        let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9))
+        let screens: [SheetRoute] = [
+            .hike(hike), .newPlace(hike, spot), .place(hike, UUID()), .placesAround(hike), .routeEdit(hike),
+            .routeStyle(hike), .walk(walk),
+        ]
+
+        for screen in screens {
+            #expect(ImportSelectionGate().destination(for: [screen]) == .hike(hike.id), "\(screen)")
+        }
+    }
+
+    @Test("a screen that is no hike's, opened while a file is read, keeps the map from the import")
+    @MainActor
+    func anOpenedScreenKeepsTheMap() {
+        let gate = ImportSelectionGate()
+        let token = gate.token(selectedHikeID: nil, path: [])
+        let screens: [SheetRoute] = [
+            .communityHike(.stub()), .offlineCountries, .pendingPhotos(.stub()), .pendingSubmission(.stub()),
+            .recording, .totals, .trailDraft,
+        ]
+
+        for screen in screens {
+            #expect(
+                !gate.permits(
+                    token: token,
+                    selectedHikeID: nil,
+                    path: [screen],
+                    currentRecordingHikeID: nil,
+                    recordingPresented: false
+                ),
+                "\(screen)"
+            )
+        }
     }
 }
