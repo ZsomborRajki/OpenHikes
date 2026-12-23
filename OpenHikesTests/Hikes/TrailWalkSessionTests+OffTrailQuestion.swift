@@ -125,6 +125,29 @@ extension TrailWalkSessionTests {
         #expect(session.offTrailQuestion == nil, "a paused walk's hiker is somewhere else on purpose")
     }
 
+    @Test("a rest just off the trail asks nothing, whether a fix comes after it or late from it")
+    func aRestIsNotTimeOffTheTrail() {
+        let harness = MovementReminderHarness.harness(clock: clock)
+        let session = askingSession(harness)
+        let walked = hike()
+        walking(session, along: walked)
+        session.recordRouteDistance(hikeID: walked.id, offRouteMeters: Self.wellOff, at: clock.now)
+
+        #expect(session.pause())
+        clock.advance(by: 3600)
+        #expect(session.resume())
+        let duringTheRest = clock.now.addingTimeInterval(-MovementReminderPolicy.offTrailDwell)
+        session.recordRouteDistance(hikeID: walked.id, offRouteMeters: Self.wellOff, at: duringTheRest)
+        #expect(session.offTrailQuestion == nil)
+        clock.advance(by: 10)
+        session.recordRouteDistance(hikeID: walked.id, offRouteMeters: Self.wellOff, at: clock.now)
+        #expect(session.offTrailQuestion == nil)
+
+        clock.advance(by: MovementReminderPolicy.offTrailDwell)
+        session.recordRouteDistance(hikeID: walked.id, offRouteMeters: Self.wellOff, at: clock.now)
+        #expect(session.offTrailQuestion?.hikeID == walked.id)
+    }
+
     @Test("ending the walk puts the question away")
     func endingWithdrawsTheQuestion() {
         let harness = MovementReminderHarness.harness(clock: clock)

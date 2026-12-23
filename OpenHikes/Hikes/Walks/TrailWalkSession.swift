@@ -219,9 +219,11 @@ final class TrailWalkSession {
 
     /// How far an accepted fix fell from the route, whether or not it matched:
     /// being *back* on the line is what re-arms the reminder. Forwarded only
-    /// while following.
+    /// while following, and not when the fix was taken before a Resume: it can
+    /// arrive minutes late, and would count the rest as time off the trail.
     func recordRouteDistance(hikeID: UUID, offRouteMeters: Double?, at date: Date) {
-        guard let record, record.hikeID == hikeID, record.phase == .following else { return }
+        guard let record, record.hikeID == hikeID, record.phase == .following,
+              date >= record.phaseChangedAt else { return }
         reminders?.walkObserved(
             offRouteMeters: offRouteMeters,
             trailTitle: walkedHikeTitle,

@@ -148,7 +148,11 @@ struct MovementWarningState {
         pendingWarnings[.pauseRecording] = nil
     }
 
+    /// A departure that has earned its banner keeps its dwell, so that the next
+    /// far fix says it.
     mutating func cancelWalkWarnings() {
+        if pendingWarnings[.leftTheTrail] == nil { offTrail.restartDwell() }
+        offTrailQuestion.restartDwell()
         pendingWarnings[.leftTheTrail]?.isCancelled = true
         pendingWarnings[.afterDark]?.isCancelled = true
     }
