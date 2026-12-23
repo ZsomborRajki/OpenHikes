@@ -246,10 +246,10 @@ final class TrailWalkSession {
 
     /// The walk's figures for the widget and the Lock Screen, or `nil` when
     /// `hikeID` is not being walked.
-    func payload(for hikeID: UUID, state: SharedTrailSnapshot.Walk.State? = nil) -> SharedTrailSnapshot.Walk? {
+    func payload(for hikeID: UUID) -> SharedTrailSnapshot.Walk? {
         guard let record, record.hikeID == hikeID else { return nil }
         let now = clock()
-        return withWayAhead(Self.payload(for: record, at: now, state: state, secondsLeft: secondsLeft(at: now)))
+        return withWayAhead(Self.payload(for: record, at: now, secondsLeft: secondsLeft(at: now)))
     }
 
     // MARK: Feeding
@@ -404,9 +404,7 @@ final class TrailWalkSession {
             // own, so these fixes are the only thing that can carry a write
             // the store refused earlier, and the cadence keeps them cheap.
             record = current
-            if current.phase == .paused {
-                reminders?.walkObserved(distanceAlongRoute: distance, at: now)
-            }
+            reminders?.walkObserved(distanceAlongRoute: distance, at: now)
             persistIfDue(at: now)
             return false
         }
@@ -531,12 +529,8 @@ final class TrailWalkSession {
     }
 
     private func publishState() {
-        guard let record else { return }
-        let now = clock()
-        tracker?.walkStateDidChange(
-            withWayAhead(Self.payload(for: record, at: now, secondsLeft: secondsLeft(at: now))),
-            hikeID: record.hikeID
-        )
+        guard let hikeID = record?.hikeID, let walk = payload(for: hikeID) else { return }
+        tracker?.walkStateDidChange(walk, hikeID: hikeID)
     }
 
     // MARK: End

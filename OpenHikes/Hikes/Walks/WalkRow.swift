@@ -38,7 +38,7 @@ struct WalkRow: View {
 
     private var spokenSubtitle: String {
         let duration = HikeFormat.spokenDuration(walk.activeSeconds)
-        return String(localized: "\(percent) percent hiked, \(duration), \(Self.outcome(walk.endReason).lowercased())")
+        return String(localized: "\(percent) percent hiked, \(duration), \(Self.outcome(walk.endReason))")
     }
 
     /// The word for how a walk ended. A reason this build does not know reads

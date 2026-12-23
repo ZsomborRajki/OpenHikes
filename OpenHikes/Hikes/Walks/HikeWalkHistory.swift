@@ -34,27 +34,25 @@ struct HikeWalkHistory: View {
 
     var body: some View {
         // Where a walk ending lands: this body, and not `HikeDetailView`'s.
-        Group {
-            if walks.isEmpty {
-                emptyState
-            } else {
-                List {
-                    ForEach(walks) { walk in
-                        Button {
-                            onOpen(walk)
-                        } label: {
-                            WalkRow(walk: walk, tint: hike.tintOpaque)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
+        if walks.isEmpty {
+            emptyState
+        } else {
+            List {
+                ForEach(walks) { walk in
+                    Button {
+                        onOpen(walk)
+                    } label: {
+                        WalkRow(walk: walk, tint: hike.tintOpaque)
+                            .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                // What the side panel stands as tall as — see
-                // ``SidePanelFit``.
-                .fitsSidePanel(clearance: MapSidePanelLayout.listClearance)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            // What the side panel stands as tall as — see
+            // ``SidePanelFit``.
+            .fitsSidePanel(clearance: MapSidePanelLayout.listClearance)
         }
     }
 

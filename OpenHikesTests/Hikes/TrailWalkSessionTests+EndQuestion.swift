@@ -4,13 +4,14 @@
 //
 //  The question End asks, from the walked trail's bar or from the map's
 //  capsule, read off a real walk: it asks only while there is a walk, a walk
-//  it keeps goes out to open its summary, and the capsule's Pause and Resume
-//  move the walk as the bar's do. See ``WalkEndQuestion``.
+//  it keeps goes out to open its summary, and the Pause and Resume both places
+//  share move the walk, or say that the store refused. See ``WalkEndQuestion``.
 //
 
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import SwiftData
 import Testing
 
 extension TrailWalkSessionTests {
@@ -132,7 +133,7 @@ extension TrailWalkSessionTests {
         #expect(session.phase == .following)
     }
 
-    @Test("the capsule's Pause and Resume move the walk")
+    @Test("Pause and Resume move the walk")
     func endQuestionTogglesThePhase() {
         let session = session()
         let question = WalkEndQuestion(session: session, endings: EventFeed())
@@ -145,5 +146,38 @@ extension TrailWalkSessionTests {
         question.togglePhase()
         #expect(session.phase == .following)
         #expect(question.refusedPhase == nil)
+    }
+
+    /// The alert reads the phase held here, so a refusal nobody held would be
+    /// a button that does nothing.
+    @Test("a Pause or a Resume the store refused is held for its alert, and the next one that is kept is not")
+    func endQuestionHoldsARefusedPhase() {
+        var refusing = false
+        let session = TrailWalkSession(
+            context: context,
+            clock: clock.read,
+            save: { store in
+                if refusing { throw CocoaError(.fileWriteUnknown) }
+                try store.save()
+            }
+        )
+        let question = WalkEndQuestion(session: session, endings: EventFeed())
+        let hike = hike()
+        walk(session, hike: hike, profile: RouteProfile(route: hike.route), from: 0, through: 3)
+
+        refusing = true
+        question.togglePhase()
+        #expect(question.refusedPhase == .paused)
+        #expect(session.phase == .following)
+
+        refusing = false
+        question.togglePhase()
+        #expect(question.refusedPhase == nil)
+        #expect(session.phase == .paused)
+
+        refusing = true
+        question.togglePhase()
+        #expect(question.refusedPhase == .following)
+        #expect(session.phase == .paused)
     }
 }

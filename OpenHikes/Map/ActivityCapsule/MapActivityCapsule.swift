@@ -200,7 +200,7 @@ final class MapActivityCapsule {
         case .recording, nil:
             recorder.phase.accessibilityTitle
         case .walk:
-            if walk.phase == .paused { String(localized: "Hike Paused") } else { String(localized: "Hike Active") }
+            (walk.phase ?? .following).title
         }
     }
 

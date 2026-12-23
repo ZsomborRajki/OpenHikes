@@ -84,7 +84,7 @@ private struct WalkPhaseRow: View {
                 .fill(phase == .following ? tint : Color.secondary)
                 .frame(width: 10, height: 10)
                 .accessibilityHidden(true)
-            Text(phase == .following ? String(localized: "Hike Active") : String(localized: "Hike Paused"))
+            Text(phase.title)
                 .font(.headline)
             Spacer()
             ActivityClock(elapsed: session.activeSeconds(), isRunning: phase == .following)
@@ -139,7 +139,7 @@ struct WalkBarTitle: View {
                         .fill(phase == .following ? Color.accentColor : Color.secondary)
                         .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
-                    Text(phase == .following ? String(localized: "Hike Active") : String(localized: "Hike Paused"))
+                    Text(phase.title)
                         .font(.subheadline.weight(.semibold))
                 }
                 // Read when the phase moves, and ticking by itself between.
