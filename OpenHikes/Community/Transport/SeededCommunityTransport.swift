@@ -160,13 +160,14 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     /// its own: this transport has a single source, and the curated half a
     /// `curated` launch gets is ``SeededCuratedTrailSource`` behind the real
     /// ``MergedCommunityTransport``, which is what the scope decides anything
-    /// in.
+    /// in. A single source has no first half, so `firstHalf` is never called.
     @concurrent
     func listings(
         near _: CommunitySearchArea,
         limit: Int,
         excluding: Set<String>,
-        scope _: CommunityNearbyScope
+        scope _: CommunityNearbyScope,
+        firstHalf _: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
         // The area is deliberately ignored. What a scenario is asking is
         // "what does the list do with these rows", and
@@ -180,20 +181,22 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         )
     }
 
+    /// A single source has no first half here either, so `firstHalf` is never
+    /// called.
     @concurrent
     func listings(
         matching query: String,
         near area: CommunitySearchArea?,
         limit: Int,
-        excluding: Set<String>
-    ) async throws -> [CommunityListing] {
+        excluding: Set<String>,
+        firstHalf _: @Sendable ([CommunityListing]) async -> Void
+    ) async throws -> CommunityNearbyAnswer {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return try answer(
-            Self.listings(servedBy: scenario).filter { listing in
-                !listing.isHidden(by: excluding)
-                    && listing.title.localizedCaseInsensitiveContains(trimmed)
-            }
-        )
+        let matches = Self.listings(servedBy: scenario).filter { listing in
+            !listing.isHidden(by: excluding)
+                && listing.title.localizedCaseInsensitiveContains(trimmed)
+        }
+        return CommunityNearbyAnswer(listings: try answer(matches))
     }
 
     @concurrent

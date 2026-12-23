@@ -40,7 +40,7 @@ extension CommunityHikeView {
     ///
     /// Only for a route from OpenStreetMap; a published hike carries the
     /// photographs its author took, and the transport answers it with none
-    /// anyway — see ``MergedCommunityTransport/commonsPhotos(for:along:downloadingInto:)``.
+    /// anyway — see ``MergedCommunityTransport/commonsPhotos(for:along:downloadingInto:progress:)``.
     /// Asked here rather than as well, so a published hike's preview starts no
     /// task at all.
     ///

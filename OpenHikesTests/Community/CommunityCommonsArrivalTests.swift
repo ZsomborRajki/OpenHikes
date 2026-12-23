@@ -52,12 +52,6 @@ struct CommunityCommonsArrivalTests {
         }
 
         @concurrent
-        func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async -> [CommonsPhoto] {
-            // The preview asks with its reports, which is the question below.
-            []
-        }
-
-        @concurrent
         func photos(
             along route: [RouteCoordinate],
             downloadingInto directory: URL,

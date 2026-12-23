@@ -256,33 +256,10 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         return try publicationResult.get()
     }
 
-    @concurrent
-    func listings(
-        near area: CommunitySearchArea,
-        limit: Int,
-        excluding: Set<String>,
-        scope: CommunityNearbyScope
-    ) async throws -> CommunityNearbyAnswer {
-        state.withLock { recording in
-            recording.nearbyRequests.append(area)
-            recording.nearbyLimits.append(limit)
-            recording.exclusions.append(excluding)
-            recording.nearbyScopes.append(scope)
-        }
-        await beforeListingsReturn?()
-        return CommunityNearbyAnswer(
-            listings: try answer(excluding: excluding),
-            // Whatever the case asked for, and reported only to a question
-            // that asked about OpenStreetMap — which is what the real
-            // ``MergedCommunityTransport`` does, and the rule
-            // ``CommunityBrowser`` is held to.
-            curated: scope == .withCuratedTrails ? curatedOutcome : .notAsked
-        )
-    }
-
     /// What ``MergedCommunityTransport`` does when Overpass is the slow half,
-    /// when a suite has armed ``curatedHalf``; otherwise the one-piece answer
-    /// above, which is what the protocol's default does too.
+    /// when a suite has armed ``curatedHalf``; otherwise the answer in one
+    /// piece, with `firstHalf` never called, as a transport with one source
+    /// answers.
     @concurrent
     func listings(
         near area: CommunitySearchArea,
@@ -291,7 +268,21 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         scope: CommunityNearbyScope,
         firstHalf: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
-        let published = try await listings(near: area, limit: limit, excluding: excluding, scope: scope)
+        state.withLock { recording in
+            recording.nearbyRequests.append(area)
+            recording.nearbyLimits.append(limit)
+            recording.exclusions.append(excluding)
+            recording.nearbyScopes.append(scope)
+        }
+        await beforeListingsReturn?()
+        let published = CommunityNearbyAnswer(
+            listings: try answer(excluding: excluding),
+            // Whatever the case asked for, and reported only to a question
+            // that asked about OpenStreetMap — which is what the real
+            // ``MergedCommunityTransport`` does, and the rule
+            // ``CommunityBrowser`` is held to.
+            curated: scope == .withCuratedTrails ? curatedOutcome : .notAsked
+        )
         guard scope == .withCuratedTrails, let curatedHalf else { return published }
         if !published.listings.isEmpty { await firstHalf(published.listings) }
         await curatedHalf.gate.wait()
@@ -300,22 +291,6 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
             listings: published.listings + curatedHalf.rows,
             curated: published.curated
         )
-    }
-
-    @concurrent
-    func listings(
-        matching query: String,
-        near area: CommunitySearchArea?,
-        limit: Int,
-        excluding: Set<String>
-    ) async throws -> [CommunityListing] {
-        state.withLock { recording in
-            recording.titleQueries.append(query)
-            recording.titleAreas.append(area)
-            recording.exclusions.append(excluding)
-        }
-        await beforeListingsReturn?()
-        return try answer(excluding: excluding)
     }
 
     /// Honours the exclusion set rather than merely recording it, because the
@@ -704,9 +679,8 @@ extension CommunityReviewBatch {
 
 // An extension rather than more of the class, which is at its length limit.
 extension StubCommunityTransport {
-    /// The title answer of ``listings(matching:near:limit:excluding:)`` with
-    /// ``titleOutcome`` beside it, after handing up ``titleFirstHalf`` when a
-    /// suite has armed it.
+    /// The scripted rows with ``titleOutcome`` beside them, after handing up
+    /// ``titleFirstHalf`` when a suite has armed it.
     @concurrent
     func listings(
         matching query: String,
@@ -715,12 +689,72 @@ extension StubCommunityTransport {
         excluding: Set<String>,
         firstHalf: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
-        let rows = try await listings(matching: query, near: area, limit: limit, excluding: excluding)
+        state.withLock { recording in
+            recording.titleQueries.append(query)
+            recording.titleAreas.append(area)
+            recording.exclusions.append(excluding)
+        }
+        await beforeListingsReturn?()
+        let rows = try answer(excluding: excluding)
         if let titleFirstHalf {
             await firstHalf(titleFirstHalf.rows)
             await titleFirstHalf.gate.wait()
             try Task.checkCancellation()
         }
         return CommunityNearbyAnswer(listings: rows, curated: titleOutcome)
+    }
+}
+
+// MARK: - Asking without listening on the way
+
+/// The community's questions for a suite that wants the whole answer and
+/// nothing before it. Here rather than in the app, so each has one form there.
+nonisolated extension CommunityTransporting {
+    @concurrent
+    func listings(
+        near area: CommunitySearchArea,
+        limit: Int,
+        excluding: Set<String>,
+        scope: CommunityNearbyScope
+    ) async throws -> CommunityNearbyAnswer {
+        try await listings(
+            near: area,
+            limit: limit,
+            excluding: excluding,
+            scope: scope,
+            firstHalf: { _ in /* not watched */ }
+        )
+    }
+
+    @concurrent
+    func listings(
+        matching query: String,
+        near area: CommunitySearchArea?,
+        limit: Int,
+        excluding: Set<String>
+    ) async throws -> [CommunityListing] {
+        try await listings(
+            matching: query,
+            near: area,
+            limit: limit,
+            excluding: excluding,
+            firstHalf: { _ in /* not watched */ }
+        ).listings
+    }
+
+    @concurrent
+    func commonsPhotos(
+        for listing: CommunityListing,
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL
+    ) async throws -> [CommonsPhoto] {
+        try await commonsPhotos(for: listing, along: route, downloadingInto: directory) { _ in /* not watched */ }
+    }
+}
+
+nonisolated extension CommonsPhotoSourcing {
+    @concurrent
+    func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto] {
+        try await photos(along: route, downloadingInto: directory) { _ in /* not watched */ }
     }
 }

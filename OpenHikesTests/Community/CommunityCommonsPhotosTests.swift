@@ -41,9 +41,11 @@ struct CommunityCommonsPhotosTests {
         func release() { opener.yield() }
 
         @concurrent
-        func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async -> [CommonsPhoto] {
-            []
-        }
+        func photos(
+            along route: [RouteCoordinate],
+            downloadingInto directory: URL,
+            progress _: @Sendable (CommonsRouteProgress) async -> Void
+        ) async -> [CommonsPhoto] { [] }
 
         @concurrent
         func photos(
