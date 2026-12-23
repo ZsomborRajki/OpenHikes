@@ -28,7 +28,7 @@ struct HikeListSortTests {
         #expect(arranged.map(\.title) == ["Long", "Middling", "Short"])
     }
 
-    @Test("by name is case- and accent-blind, so É files under E, and numbers sort by value")
+    @Test("by name ignores case, files É under E, and sorts numbers by value")
     func alphabetical() throws {
         let context = try Fixture.modelContext()
         let hikes = [

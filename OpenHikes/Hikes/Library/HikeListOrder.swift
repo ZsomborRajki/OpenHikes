@@ -57,7 +57,8 @@ enum HikeListOrder {
             // other way round costs.
             let relief = sort == .hilliest ? relief(of: unpinned) : [:]
             let keyed = unpinned.map { (key: sort.key(for: $0, verticalMeters: relief[$0.id]), hike: $0) }
-            rest = keyed.sorted { sort.precedes($0.key, $1.key) }.map(\.hike)
+            let locale = Locale.current
+            rest = keyed.sorted { sort.precedes($0.key, $1.key, locale: locale) }.map(\.hike)
         }
         return active.map { [$0] + rest } ?? rest
     }
