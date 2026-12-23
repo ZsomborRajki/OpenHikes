@@ -67,34 +67,18 @@ nonisolated enum TrailDifficulty: String, CaseIterable, Codable, Hashable, Senda
         case .unmapped: String(localized: "No mapped trail nearby")
         }
     }
-
-    /// Whether this category came from actual OSM tagging.
-    var isSurveyed: Bool {
-        let surveyed: Set<Self> = [
-            .hiking, .mountainHiking, .demandingMountainHiking,
-            .alpineHiking, .demandingAlpineHiking, .difficultAlpineHiking,
-        ]
-        return surveyed.contains(self)
-    }
 }
 
 // MARK: - OSM classification
 
 nonisolated extension TrailDifficulty {
+    /// The grades' raw values are OSM's own words for them. ``unmapped`` has
+    /// one too, and a tag that spells it is a way with no known grade, not a
+    /// stretch with no way.
     init(sacScale: String?) {
-        guard let sacScale else {
-            self = .unknown
-            return
-        }
-        switch sacScale.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "hiking": self = .hiking
-        case "mountain_hiking": self = .mountainHiking
-        case "demanding_mountain_hiking": self = .demandingMountainHiking
-        case "alpine_hiking": self = .alpineHiking
-        case "demanding_alpine_hiking": self = .demandingAlpineHiking
-        case "difficult_alpine_hiking": self = .difficultAlpineHiking
-        default: self = .unknown
-        }
+        let tag = sacScale?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let grade = tag.flatMap(Self.init(rawValue:)) ?? .unknown
+        self = grade.isSurveyed ? grade : .unknown
     }
 
     init(edge: TrailGraphEdge) {
