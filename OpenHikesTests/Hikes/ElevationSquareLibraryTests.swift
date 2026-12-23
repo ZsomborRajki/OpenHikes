@@ -11,7 +11,7 @@
 //  sea, ground with no heights, a square that would not come, no archive to
 //  read, and what is kept on the device either side of them.
 //
-//  The database is the trail squares' stub and the directory is the case's
+//  The server is the trail squares' stub and the directory is the case's
 //  own, for the reason the repository's *Deliberate test seams* section
 //  gives.
 //

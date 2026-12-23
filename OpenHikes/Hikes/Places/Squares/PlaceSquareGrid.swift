@@ -64,12 +64,14 @@ nonisolated extension PlaceSquareGrid {
     }
 }
 
-// MARK: - What a square's record is called
+// MARK: - What a square is called
 
 nonisolated extension PlaceSquareGrid {
     private static var namePrefix: String { "places\(generation)" }
 
-    /// The name of the record that says what this generation's squares cover.
+    /// The name of the public database's record that says what this
+    /// generation's squares cover, for the installed builds that read them
+    /// there.
     static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
     /// The name `square` is filed under and asked for by: a storage contract

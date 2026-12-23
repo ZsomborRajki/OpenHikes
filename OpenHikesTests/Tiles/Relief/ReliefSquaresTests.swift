@@ -4,7 +4,7 @@
 //
 //  The heights a map tile's relief is drawn from, read for the tile: what is
 //  asked of the tile server and what is not, and what an answer is when a
-//  square will not come. The database is the trail squares' stub and the
+//  square will not come. The server is the trail squares' stub and the
 //  directory is the case's own, for the reason the repository's *Deliberate
 //  test seams* section gives.
 //

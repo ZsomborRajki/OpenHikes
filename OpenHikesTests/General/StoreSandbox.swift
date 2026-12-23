@@ -14,8 +14,8 @@ import Testing
 /// every container scoped to the call that opens it.
 ///
 /// Deliberately not in-memory: what these tests ask is what a relaunch would
-/// find, and a download's record lives in the *second* store — the unmirrored
-/// one ``HikeLocalState`` is in.
+/// find, and a hike's claim on its tiles lives in the *second* store — the
+/// unmirrored one ``HikeLocalState`` is in.
 final class StoreSandbox {
     let directory: URL
 

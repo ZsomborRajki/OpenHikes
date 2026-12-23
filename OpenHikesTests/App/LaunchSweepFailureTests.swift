@@ -9,8 +9,8 @@
 //  app states is that a fetch which fails sweeps *nothing* rather than
 //  sweeping with an empty claim set — because an empty claim set is not a
 //  cautious answer, it is the maximally destructive one: every durable tile a
-//  user downloaded for a walk, and every photo they took on one, becomes
-//  unclaimed at the same instant.
+//  user saved for a walk, and every photo they took on one, becomes unclaimed
+//  at the same instant.
 //
 //  There is no way to make a `ModelContext` throw on demand — a fetch against
 //  a schema it does not know returns an empty result rather than an error —
@@ -50,7 +50,7 @@ struct LaunchTileTrimFailureTests {
     /// The tile a hike claims, and the one nothing does. Both are written into
     /// the durable directory — `OSMTilesSaved` — because that is where the
     /// stakes are: browsing residue is re-fetched for free, while a tile in
-    /// there was downloaded on purpose for a walk with no signal.
+    /// there was saved on purpose for a walk with no signal.
     private static let claimedKey = "osm/14/8723/5685@2.0"
     private static let strayKey = "osm/14/8724/5685@2.0"
     /// Small enough that two tile files exceed it, so the trim's

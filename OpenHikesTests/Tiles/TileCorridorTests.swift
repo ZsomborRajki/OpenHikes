@@ -194,9 +194,8 @@ struct TileCorridorTests {
         }
     }
 
-    /// Membership and enumeration are the same question asked twice, so they
-    /// have to give the same answer — including for a route that wraps, which
-    /// is where an independent second implementation would go wrong.
+    /// The tiles in the box's columns and rows, and no other, for a route that
+    /// wraps too.
     @Test("a corridor accepts exactly the tiles its own box enumerates", arguments: [
         Fixture.coordinates(Fixture.ridgeRoute), Fixture.antimeridianRoute
     ])

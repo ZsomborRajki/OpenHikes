@@ -3,10 +3,10 @@
 //  OpenHikesSharedTests
 //
 //  `Mercator` replaced hand-written `tan`/`log` in two shipped places at
-//  once — tile indices (which decide what gets downloaded for offline use)
-//  and the widget's basemap registration. The first group of tests below is
-//  the regression net for that: the original formulas, kept verbatim, and
-//  checked against the shared ones over the whole world.
+//  once — tile indices (which name every tile the map draws and saves) and
+//  the widget's basemap registration. The first group of tests below is the
+//  regression net for that: the original formulas, kept verbatim, and checked
+//  against the shared ones over the whole world.
 //
 
 import Foundation

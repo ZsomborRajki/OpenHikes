@@ -2,13 +2,12 @@
 //  TileBoundingBoxTests.swift
 //  OpenHikesTests
 //
-//  The tile columns a route's box spans, which an offline download takes and
-//  the auto-save corridor admits. The box keeps a west edge and a span and
-//  rebuilds its east edge by adding them, so the case that goes wrong is a
-//  route whose east end lies exactly on a column's west edge: a span an ulp
-//  short puts that end in the column before, and the column the route ends
-//  in is left out. `CircularSpanTests` holds the arc itself; this holds what
-//  a download is planned from.
+//  The tile columns a route's box spans, which the auto-save corridor
+//  accepts. The box keeps a west edge and a span and rebuilds its east edge
+//  by adding them, so the case that goes wrong is a route whose east end lies
+//  exactly on a column's west edge: a span an ulp short puts that end in the
+//  column before, and the column the route ends in is left out.
+//  `CircularSpanTests` holds the arc itself.
 //
 
 import CoreLocation

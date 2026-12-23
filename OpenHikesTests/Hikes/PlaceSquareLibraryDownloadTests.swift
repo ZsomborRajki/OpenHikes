@@ -8,7 +8,7 @@
 //  with no signal, one that reaches past it asks only for the rest, and what
 //  the device offers before any search answers includes the download.
 //
-//  The downloads, the database and the directory are the case's own, for the
+//  The downloads, the server and the directory are the case's own, for the
 //  reason the repository's *Deliberate test seams* section gives.
 //
 
