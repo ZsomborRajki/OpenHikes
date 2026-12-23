@@ -43,13 +43,6 @@ struct LibraryTotalsTests {
         #expect(totals.allTime.outings == 1)
     }
 
-    /// Saved from the community and never walked: in the library, not walked.
-    @Test("a hike saved from the community is not walked, even with a clock")
-    func communityImportsDoNotCount() {
-        let totals = Self.totals([.hike(on: Self.date(2026, 5), meters: 12_000, community: true)])
-        #expect(totals.allTime.outings == 0)
-    }
-
     // MARK: Walks, not trails
 
     /// A trail walked six times is six walks and one hike — summing the hike
@@ -67,19 +60,6 @@ struct LibraryTotalsTests {
         #expect(totals.thisYear.outings == 6)
         #expect(totals.thisYear.trails == 1)
         #expect(totals.thisYear.climbMeters == 1200, "each walk's own climb, six times")
-    }
-
-    /// A recording writes a walk of itself; counting both would count the
-    /// recording twice.
-    @Test("a recording's own walk is not counted a second time")
-    func recordingsOwnWalkIsSkipped() {
-        let recorded = UUID()
-        let totals = Self.totals(
-            [.hike(on: Self.date(2026, 3), meters: 9000, id: recorded)],
-            [.walk(of: recorded, on: Self.date(2026, 3), covered: 9000, recordingsOwn: true)]
-        )
-        #expect(totals.allTime.distanceMeters == 9000)
-        #expect(totals.allTime.outings == 1)
     }
 
     /// Following and recording run side by side, so one afternoon can leave
@@ -175,16 +155,6 @@ struct LibraryTotalsTests {
         #expect(totals.allTime.distanceMeters.isApproximatelyEqual(to: 10_000 * 2.5 / 4, absoluteTolerance: 1e-6))
     }
 
-    @Test("a trail saved from the community and walked counts its walk")
-    func walkedCommunityTrailCounts() {
-        let saved = UUID()
-        let totals = Self.totals(
-            [.hike(on: Self.date(2024, 1), meters: 5000, id: saved, community: true)],
-            [.walk(of: saved, on: Self.date(2026, 8), covered: 5000)]
-        )
-        #expect(totals.thisYear.distanceMeters == 5000)
-    }
-
     // MARK: Which year
 
     @Test("this year, last year and all time are separate sums, by the walk's own date")
@@ -257,10 +227,10 @@ struct LibraryTotalsTests {
         #expect(totals.allTime.distanceMeters == 12_000)
         #expect(totals.allTime.climbMeters == 500, "what the walk along the new line climbed, once")
         #expect(totals.allTime.outingsWithoutClimb == 1)
-        #expect(totals.longest?.distanceMeters == 8000)
-        #expect(totals.highest?.distanceMeters == 4000)
-        #expect(totals.highest?.highestMeters == 1300, "the highest its own stretches reached, not the trail's")
-        #expect(totals.steepest?.distanceMeters == 4000)
+        #expect(totals.longest?.outing.distanceMeters == 8000)
+        #expect(totals.highest?.outing.distanceMeters == 4000)
+        #expect(totals.highest?.outing.highestMeters == 1300, "the highest its own stretches reached, not the trail's")
+        #expect(totals.steepest?.outing.distanceMeters == 4000)
     }
 
     // MARK: Records
@@ -291,7 +261,7 @@ struct LibraryTotalsTests {
             [.walk(of: trail, on: Self.date(2026, 3), covered: 2000)]
         )
         #expect(totals.longest?.title == "Recorded")
-        #expect(totals.longest?.distanceMeters == 10_000)
+        #expect(totals.longest?.outing.distanceMeters == 10_000)
     }
 
     /// A few hundred steep metres is a driveway, not a record.

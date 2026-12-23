@@ -36,7 +36,6 @@ extension LibraryHikeFacts {
         climb: Double? = 100,
         highest: Double? = 1000,
         lasting seconds: TimeInterval = 3600,
-        community: Bool = false,
         lying footprint: LibraryFootprint? = nil
     ) -> LibraryHikeFacts {
         LibraryHikeFacts(
@@ -47,7 +46,6 @@ extension LibraryHikeFacts {
             highestMeters: highest,
             movingSeconds: start.map { _ in 3600 },
             clock: start.map { DateInterval(start: $0, duration: seconds) },
-            isFromCommunity: community,
             footprint: footprint
         )
     }
@@ -64,10 +62,9 @@ extension LibraryWalkFacts {
         climb: Double = 0,
         highest: Double? = nil,
         lasting seconds: TimeInterval = 1800,
-        recordingsOwn: Bool = false,
         trailChanged: Bool = false,
         lying footprint: LibraryFootprint? = nil,
-        id: UUID? = UUID(),
+        id: UUID = UUID(),
         fraction: Double = 0.5
     ) -> LibraryWalkFacts {
         LibraryWalkFacts(
@@ -79,7 +76,6 @@ extension LibraryWalkFacts {
             activeSeconds: max(0, seconds),
             climbMeters: climb,
             highestMeters: highest,
-            isRecordingsOwn: recordingsOwn,
             trailHasChanged: trailChanged,
             footprint: footprint,
             walkID: id,

@@ -70,13 +70,10 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
 
     /// The activities made by `date`, by month in `calendar`.
     init(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts], asOf date: Date, calendar: Calendar) {
-        let walked = [UUID: LibraryWalkFacts](
-            walks.compactMap { walk in walk.walkID.map { ($0, walk) } },
-            uniquingKeysWith: { first, _ in first }
-        )
+        let walked = Dictionary(walks.map { ($0.walkID, $0) }, uniquingKeysWith: { first, _ in first })
         let trails = Set(hikes.map(\.hikeID))
         let entries = LibraryTotals.outings(hikes: hikes, walks: walks, asOf: date)
-            .compactMap { Entry($0, walked: walked, trails: trails) }
+            .map { Entry($0, walked: walked, trails: trails) }
             // Two that began in the same instant keep one order across reads.
             .sorted { ($0.date, $0.id.uuidString) > ($1.date, $1.id.uuidString) }
         self.init(entries: entries, calendar: calendar)
@@ -123,30 +120,15 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
 }
 
 nonisolated private extension LibraryHistory.Entry {
-    /// `nil` for a walk the sweep did not read from a row, which nothing could
-    /// open.
-    init?(_ outing: LibraryOuting, walked: [UUID: LibraryWalkFacts], trails: Set<UUID>) {
-        guard outing.isWalk else {
-            self.init(
-                hikeID: outing.hikeID,
-                date: outing.date,
-                distanceMeters: outing.distanceMeters,
-                seconds: outing.movingSeconds,
-                walk: nil
-            )
-            return
-        }
-        guard let id = outing.walkID, let walk = walked[id] else { return nil }
+    init(_ outing: LibraryOuting, walked: [UUID: LibraryWalkFacts], trails: Set<UUID>) {
+        let walk = outing.walkID.flatMap { walked[$0] }
+        let trailIsMissing = !trails.contains(outing.hikeID)
         self.init(
             hikeID: outing.hikeID,
             date: outing.date,
-            distanceMeters: walk.coveredMeters,
-            seconds: walk.activeSeconds,
-            walk: Walk(
-                id: id,
-                coveredFraction: walk.coveredFraction,
-                trailIsMissing: !trails.contains(outing.hikeID)
-            )
+            distanceMeters: walk?.coveredMeters ?? outing.distanceMeters,
+            seconds: walk?.activeSeconds ?? outing.movingSeconds,
+            walk: walk.map { Walk(id: $0.walkID, coveredFraction: $0.coveredFraction, trailIsMissing: trailIsMissing) }
         )
     }
 }

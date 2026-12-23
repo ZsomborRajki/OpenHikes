@@ -111,8 +111,8 @@ struct LibraryTotalsRouteEditTests {
 
         let before = try await Self.totals(in: container)
         #expect(before.allTime.climbMeters.isApproximatelyEqual(to: Heights.originalClimb, absoluteTolerance: 1e-6))
-        #expect(before.highest?.highestMeters == Heights.originalTop)
-        #expect(before.steepest?.hikeID == hike.id)
+        #expect(before.highest?.outing.highestMeters == Heights.originalTop)
+        #expect(before.steepest?.outing.hikeID == hike.id)
         #expect(before.allTime.outingsWithoutClimb == 0)
 
         let redrawn = Self.draft([Line.start, Line.middle, Line.end])
@@ -127,7 +127,7 @@ struct LibraryTotalsRouteEditTests {
         #expect(after.allTime.movingSeconds == Self.hour)
         #expect(after.allTime.climbMeters == 0, "not the redrawn line's climb")
         #expect(after.allTime.outingsWithoutClimb == 1)
-        #expect(after.longest?.hikeID == hike.id)
+        #expect(after.longest?.outing.hikeID == hike.id)
         #expect(after.highest == nil, "not the redrawn line's top")
         #expect(after.steepest == nil)
     }

@@ -87,6 +87,100 @@ struct LibraryTotalsSweepTests {
         #expect(read.outings.map(\.date) == [walkedAt])
     }
 
+    private static let hour: TimeInterval = 3600
+    /// When ``track`` was walked, over an hour.
+    private static let trackedAt = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    private static let track = [47.55, 47.57].enumerated().map { index, latitude in
+        RouteCoordinate(
+            latitude: latitude,
+            longitude: 12.97,
+            timestamp: trackedAt.addingTimeInterval(Double(index) * hour)
+        )
+    }
+
+    /// What *Totals* counts and *History* lists of a read, once ``track`` has
+    /// been walked.
+    private static func counted(
+        _ read: (hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts], rows: Set<PersistentIdentifier>)
+    ) -> (totals: LibraryTotals.Figures, listed: [LibraryHistory.Entry]) {
+        let date = trackedAt.addingTimeInterval(hour)
+        let history = LibraryHistory(hikes: read.hikes, walks: read.walks, asOf: date, calendar: .current)
+        return (
+            LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: date).allTime,
+            history.months.flatMap(\.entries)
+        )
+    }
+
+    /// A recording writes a walk of itself, so counting both would count it
+    /// twice. The row still says when to read again: it can arrive after its
+    /// hike, and be the hike's only clock.
+    @Test("a recording counts once: its own walk is no outing, and is still a row the read was made from")
+    func aRecordingsOwnWalkIsLeftOut() async throws {
+        let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let hike = Hike(title: "Recorded", distanceMeters: 2000, route: Self.track)
+        context.insert(hike)
+        let own = try #require(
+            HikeWalk.recorded(
+                hikeID: hike.id,
+                startedAt: Self.trackedAt,
+                endedAt: Self.trackedAt.addingTimeInterval(Self.hour),
+                activeSeconds: Self.hour,
+                routeLengthMeters: 2000,
+                route: Self.track
+            )
+        )
+        context.insert(own)
+        try context.save()
+
+        let read = try await LibraryTotalsSweep.read(from: container)
+        #expect(read.walks.isEmpty)
+        #expect(read.rows == [hike.persistentModelID, own.persistentModelID])
+        #expect(try await LibraryTotalsSweep.listRows(in: container) == read.rows)
+
+        let counted = Self.counted(read)
+        #expect(counted.totals.outings == 1)
+        #expect(counted.totals.distanceMeters == 2000)
+        #expect(counted.listed.map(\.hikeID) == [hike.id])
+        #expect(counted.listed.first?.walk == nil, "the row opens the hike")
+    }
+
+    /// Its stamps are its author's, so they count for nothing, and take
+    /// nothing from the hiker's own walk along it in those same hours.
+    @Test("a trail saved from the community is not walked, even with a clock, and a walk along it is")
+    func aCommunityCopyCountsByItsWalksAlone() async throws {
+        let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let copy = Hike(title: "Saved", distanceMeters: 2000, route: Self.track)
+        context.insert(copy)
+        copy.importedFromListingID = "listing"
+        try context.save()
+
+        let unwalked = try await LibraryTotalsSweep.read(from: container)
+        #expect(unwalked.hikes.map(\.clock) == [nil])
+        #expect(Self.counted(unwalked).totals.outings == 0)
+        #expect(Self.counted(unwalked).listed.isEmpty)
+
+        let walk = HikeWalk(
+            hikeID: copy.id,
+            startedAt: Self.trackedAt,
+            endedAt: Self.trackedAt.addingTimeInterval(Self.hour),
+            activeSeconds: Self.hour,
+            coveredIntervals: [0, 1500],
+            furthestDistanceMeters: 1500,
+            routeDistanceMeters: 2000,
+            endReason: .ended,
+            routeRevision: TrailWalkRecord.routeRevision(of: Self.track)
+        )
+        context.insert(walk)
+        try context.save()
+
+        let walked = Self.counted(try await LibraryTotalsSweep.read(from: container))
+        #expect(walked.totals.outings == 1)
+        #expect(walked.totals.distanceMeters == 1500)
+        #expect(walked.listed.map(\.walk?.id) == [walk.id])
+    }
+
     private static func walk(of hikeID: UUID, covering meters: Double, along revision: String?) -> HikeWalk {
         HikeWalk(
             hikeID: hikeID,

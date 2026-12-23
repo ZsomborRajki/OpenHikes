@@ -46,22 +46,11 @@ nonisolated struct LibraryOuting: Equatable, Sendable {
     /// height is known there, or the line has been redrawn since.
     let highestMeters: Double?
     let movingSeconds: TimeInterval
-    /// One walk along a saved trail, rather than a clocked hike.
-    let isWalk: Bool
     /// ``LibraryWalkFacts/walkID``; `nil` for a clocked hike.
     var walkID: UUID?
-}
 
-/// An outing as the records are chosen from it. A record is one outing, not one
-/// trail: two kilometres along a trail of thirty are a two-kilometre record, as
-/// high as their own stretches reach.
-nonisolated struct LibraryRecordCandidate: Equatable, Sendable {
-    let hikeID: UUID
-    let title: String
-    let distanceMeters: Double
-    let walkedMeters: Double
-    let climbMeters: Double?
-    let highestMeters: Double?
+    /// One walk along a saved trail, rather than a clocked hike.
+    var isWalk: Bool { walkID != nil }
 
     /// What *Steepest* is chosen by. Over ``distanceMeters``, which counts a
     /// stretch walked both ways once, up a hill and back would read twice as
@@ -72,6 +61,13 @@ nonisolated struct LibraryRecordCandidate: Equatable, Sendable {
     }
 }
 
+/// A record is one outing, not one trail: two kilometres along a trail of
+/// thirty are a two-kilometre record, as high as their own stretches reach.
+nonisolated struct LibraryRecord: Equatable, Sendable {
+    let outing: LibraryOuting
+    let title: String
+}
+
 /// One hike as the sweep read it.
 nonisolated struct LibraryHikeFacts: Equatable, Sendable {
     let hikeID: UUID
@@ -80,10 +76,10 @@ nonisolated struct LibraryHikeFacts: Equatable, Sendable {
     let climbMeters: Double?
     let highestMeters: Double?
     let movingSeconds: TimeInterval?
-    /// First stamp to last, or the clock its recording's own walk keeps. The
+    /// First stamp to last, or the clock its recording's own walk keeps. `nil`
+    /// for a trail saved from the community, whatever its stamps say. The
     /// row's `date` is left out on purpose, because it places nothing.
     let clock: DateInterval?
-    let isFromCommunity: Bool
     /// Where the line lay over ``clock``. `nil`, where that is not known,
     /// counts as anywhere.
     var footprint: LibraryFootprint?
@@ -103,7 +99,6 @@ nonisolated struct LibraryWalkFacts: Equatable, Sendable {
     let climbMeters: Double
     /// Read as ``climbMeters`` is; `nil` when there is no height to read.
     var highestMeters: Double?
-    let isRecordingsOwn: Bool
     /// The trail's line is not the one the walk was measured along
     /// (``HikeWalk/routeRevision``). Its stretches are metres along that other
     /// line, so the walk keeps its distance and its time, adds no climb, and is
@@ -113,8 +108,8 @@ nonisolated struct LibraryWalkFacts: Equatable, Sendable {
     /// Where its stretches lie. `nil`, where that is not known, counts as
     /// anywhere.
     var footprint: LibraryFootprint?
-    /// ``HikeWalk/id``; `nil` for facts that were not read from a row.
-    var walkID: UUID?
+    /// ``HikeWalk/id``.
+    let walkID: UUID
     /// From 0 to 1, by the trail's length at the time. Read by *History*'s rows
     /// and by no figure.
     var coveredFraction = 0.0
@@ -202,9 +197,9 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     /// I to stand beside a leap year's. Laid out once, because the chart's
     /// readout looks a column up for every month a finger passes over.
     let monthColumns: [MonthColumn]
-    let longest: LibraryRecordCandidate?
-    let highest: LibraryRecordCandidate?
-    let steepest: LibraryRecordCandidate?
+    let longest: LibraryRecord?
+    let highest: LibraryRecord?
+    let steepest: LibraryRecord?
 
     /// How long an outing has to be before its gradient is a record, and not a
     /// few hundred steep metres of a driveway.
@@ -237,24 +232,16 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
         monthsLastYear = Self.months(of: previousOutings, in: previous, calendar: calendar)
         monthColumns = Self.columns(thisYear: monthsThisYear, lastYear: monthsLastYear)
 
-        let byID = Self.byID(hikes)
-        let candidates = outings.compactMap { outing -> LibraryRecordCandidate? in
-            guard let hike = byID[outing.hikeID] else { return nil }
-            return LibraryRecordCandidate(
-                hikeID: hike.hikeID,
-                title: hike.title,
-                distanceMeters: outing.distanceMeters,
-                walkedMeters: outing.walkedMeters,
-                climbMeters: hike.climbMeters == nil ? nil : outing.climbMeters,
-                highestMeters: outing.highestMeters
-            )
+        let titles = Dictionary(hikes.map { ($0.hikeID, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let records = outings.compactMap { outing in
+            titles[outing.hikeID].map { LibraryRecord(outing: outing, title: $0) }
         }
-        longest = candidates.max { $0.distanceMeters < $1.distanceMeters }
-        highest = candidates.filter { $0.highestMeters != nil }
-            .max { ($0.highestMeters ?? 0) < ($1.highestMeters ?? 0) }
-        steepest = candidates
-            .filter { $0.distanceMeters >= Self.steepestMinimumMeters && ($0.climbMeters ?? 0) > 0 }
-            .max { $0.gradient < $1.gradient }
+        longest = records.max { $0.outing.distanceMeters < $1.outing.distanceMeters }
+        highest = records.filter { $0.outing.highestMeters != nil }
+            .max { ($0.outing.highestMeters ?? 0) < ($1.outing.highestMeters ?? 0) }
+        steepest = records
+            .filter { $0.outing.distanceMeters >= Self.steepestMinimumMeters && ($0.outing.climbMeters ?? 0) > 0 }
+            .max { $0.outing.gradient < $1.outing.gradient }
     }
 
     private static func columns(thisYear: [MonthDistance], lastYear: [MonthDistance]) -> [MonthColumn] {
@@ -324,7 +311,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     /// fell in which minutes.
     static func outings(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
         let counted = hikes.compactMap { hike -> (hike: LibraryHikeFacts, clock: DateInterval)? in
-            guard let clock = hike.clock, !hike.isFromCommunity else { return nil }
+            guard let clock = hike.clock else { return nil }
             return (hike, clock)
         }
         let clocks = RecordedClocks(counted.map { hike, clock in
@@ -338,12 +325,10 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
                 walkedMeters: hike.distanceMeters,
                 climbMeters: hike.climbMeters ?? 0,
                 highestMeters: hike.highestMeters,
-                movingSeconds: hike.movingSeconds ?? 0,
-                isWalk: false
+                movingSeconds: hike.movingSeconds ?? 0
             )
         }
         let followed = walks.compactMap { walk -> LibraryOuting? in
-            guard !walk.isRecordingsOwn else { return nil }
             let share = unrecordedShare(of: walk, clocks: clocks)
             guard share > 0 else { return nil }
             return LibraryOuting(
@@ -355,7 +340,6 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
                 // Reached or not, whatever share of its hours a clock took.
                 highestMeters: walk.trailHasChanged ? nil : walk.highestMeters,
                 movingSeconds: walk.activeSeconds * share,
-                isWalk: true,
                 walkID: walk.walkID
             )
         }
@@ -378,10 +362,6 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     static func couldShareGround(_ clocked: LibraryFootprint?, _ walked: LibraryFootprint?) -> Bool {
         guard let clocked, let walked else { return true }
         return clocked.meets(walked, within: sameGroundMarginMeters)
-    }
-
-    private static func byID(_ hikes: [LibraryHikeFacts]) -> [UUID: LibraryHikeFacts] {
-        hikes.keyed(by: \.hikeID, resolvingConflictsWith: { _, first, _ in first })
     }
 
     /// Read off the calendar from the year's first day to its last, so a month
@@ -444,32 +424,29 @@ nonisolated enum LibraryTotalsSweep {
         let context = ModelContext(container)
         let hikes = try reads.hikes(context)
         let walks = try reads.walks(context)
+        // A recording's own walk included: it can come after its hike, whose
+        // only clock it may be.
         let rows = Set(hikes.lazy.filter { !$0.isRecording }.map(\.persistentModelID))
             .union(walks.lazy.map(\.persistentModelID))
-        // Hashed from the route its figures are measured from, so a route is
-        // read once.
-        let walkedIDs = Set(walks.map(\.hikeID))
-        // Only a followed trail's route is kept. Every saved recording has a
-        // walk of its own, so keeping every walked trail's would hold every
-        // recording's at once.
-        let followedIDs = Set(walks.filter { $0.endReason != .recorded }.map(\.hikeID))
+        // Only these are read along their trail's line. Every saved recording has
+        // a walk of its own, which is no outing, and a line kept for each would
+        // hold every recording's at once.
+        let followed = walks.filter { $0.endReason != .recorded }
+        let followedIDs = Set(followed.map(\.hikeID))
         let keptClocks = [UUID: KeptClock](
             walks.lazy.filter { $0.endReason == .recorded }.map { ($0.hikeID, KeptClock($0)) },
             uniquingKeysWith: { first, _ in first }
         )
-        var revisions: [UUID: String] = [:]
-        var routes: [UUID: [RouteCoordinate]] = [:]
+        var lines: [UUID: TrailLine] = [:]
         let hikeFacts = hikes.compactMap { hike -> LibraryHikeFacts? in
             // A recording still being drawn is not a walk yet.
             guard !hike.isRecording else { return nil }
+            // Once, because reading the column decodes it whole.
             let route = hike.route
-            if walkedIDs.contains(hike.id), revisions[hike.id] == nil {
-                revisions[hike.id] = TrailWalkRecord.routeRevision(of: route)
-                if followedIDs.contains(hike.id) { routes[hike.id] = route }
-            }
+            if followedIDs.contains(hike.id), lines[hike.id] == nil { lines[hike.id] = TrailLine(route) }
             let statistics = HikeRouteStatistics(distanceMeters: hike.distanceMeters, route: route)
-            let walked = Walked(statistics, kept: keptClocks[hike.id])
             let isFromCommunity = hike.importedFromListingID != nil
+            let walked = isFromCommunity ? nil : Walked(statistics, kept: keptClocks[hike.id])
             return LibraryHikeFacts(
                 hikeID: hike.id,
                 title: hike.displayTitle,
@@ -478,12 +455,10 @@ nonisolated enum LibraryTotalsSweep {
                 highestMeters: statistics.elevation.highMeters,
                 movingSeconds: walked?.movingSeconds,
                 clock: walked?.clock,
-                isFromCommunity: isFromCommunity,
-                // Only a counted clock is ever weighed against a walk.
-                footprint: isFromCommunity ? nil : walked?.footprint(along: route)
+                footprint: walked?.footprint(along: route)
             )
         }
-        return (hikeFacts, walkFacts(walks, revisions: revisions, routes: routes), rows)
+        return (hikeFacts, followed.map { facts(of: $0, along: lines[$0.hikeID]) }, rows)
     }
 
     /// Every row ``read(from:using:)`` makes facts of. Identifiers alone, so no
@@ -566,48 +541,41 @@ nonisolated enum LibraryTotalsSweep {
         return (library.hikes, LibraryTotals.outings(hikes: library.hikes, walks: library.walks, asOf: date))
     }
 
-    /// A trail's profile is built once, and never for a recording's own walk,
-    /// which no figure reads: most hikes have one, and few have been followed.
-    private static func walkFacts(
-        _ walks: [HikeWalk],
-        revisions: [UUID: String],
-        routes: [UUID: [RouteCoordinate]]
-    ) -> [LibraryWalkFacts] {
-        var lines: [UUID: (profile: RouteProfile, loneFixes: Set<Int>)] = [:]
-        return walks.map { walk in
-            let coverage = walk.coverage
-            let isRecordingsOwn = walk.endReason == .recorded
-            let trailHasChanged = revisions[walk.hikeID].map { !walk.isAlong(revision: $0) } ?? false
-            var climb = 0.0
-            var highest: Double?
-            var footprint: LibraryFootprint?
-            if !isRecordingsOwn, !trailHasChanged, let route = routes[walk.hikeID] {
-                let line = lines[walk.hikeID] ?? {
-                    let profile = RouteProfile(route: route)
-                    return (profile, Set(profile.trailRuns.loneFixes))
-                }()
-                lines[walk.hikeID] = line
-                let ranges = coverage.ranges
-                climb = line.profile.climb(walking: coverage)?.gainMeters ?? 0
-                highest = Self.highestMeters(of: route, along: line.profile, skipping: line.loneFixes, over: ranges)
-                footprint = LibraryFootprint(of: ranges, along: line.profile)
-            }
-            return LibraryWalkFacts(
-                hikeID: walk.hikeID,
-                startedAt: walk.startedAt,
-                endedAt: walk.endedAt,
-                coveredMeters: coverage.coveredMeters,
-                walkedMeters: coverage.walkedMeters,
-                activeSeconds: walk.activeSeconds,
-                climbMeters: climb,
-                highestMeters: highest,
-                isRecordingsOwn: isRecordingsOwn,
-                trailHasChanged: trailHasChanged,
-                footprint: footprint,
-                walkID: walk.id,
-                coveredFraction: walk.coveredFraction
-            )
+    /// The line a followed trail draws now, measured once for all its walks.
+    private struct TrailLine {
+        let route: [RouteCoordinate]
+        let revision: String
+        let profile: RouteProfile
+        let loneFixes: Set<Int>
+
+        init(_ route: [RouteCoordinate]) {
+            self.route = route
+            revision = TrailWalkRecord.routeRevision(of: route)
+            profile = RouteProfile(route: route)
+            loneFixes = Set(profile.trailRuns.loneFixes)
         }
+    }
+
+    /// - Parameter line: `nil` when the library does not hold the trail.
+    private static func facts(of walk: HikeWalk, along line: TrailLine?) -> LibraryWalkFacts {
+        let coverage = walk.coverage
+        let ranges = coverage.ranges
+        let trailHasChanged = line.map { !walk.isAlong(revision: $0.revision) } ?? false
+        let walkedLine = trailHasChanged ? nil : line
+        return LibraryWalkFacts(
+            hikeID: walk.hikeID,
+            startedAt: walk.startedAt,
+            endedAt: walk.endedAt,
+            coveredMeters: coverage.coveredMeters,
+            walkedMeters: coverage.walkedMeters,
+            activeSeconds: walk.activeSeconds,
+            climbMeters: walkedLine?.profile.climb(walking: coverage)?.gainMeters ?? 0,
+            highestMeters: walkedLine.flatMap { highestMeters(on: ranges, of: $0) },
+            trailHasChanged: trailHasChanged,
+            footprint: walkedLine.flatMap { LibraryFootprint(of: ranges, along: $0.profile) },
+            walkID: walk.id,
+            coveredFraction: walk.coveredFraction
+        )
     }
 
     /// The highest height on `stretches`; `nil` when no point on them has one.
@@ -625,20 +593,15 @@ nonisolated enum LibraryTotalsSweep {
     /// (``RouteProfile/nearestPoint(to:near:heading:headingOverridesReference:scope:)``).
     /// So a stretch that begins one step past a point began on it.
     ///
-    /// `loneFixes` have a pause on every side (``TrailRuns/loneFixes``). The
+    /// A lone fix has a pause on every side (``TrailRuns/loneFixes``). The
     /// matcher matches nothing to one, so no stretch reached its height.
-    private static func highestMeters(
-        of route: [RouteCoordinate],
-        along profile: RouteProfile,
-        skipping loneFixes: Set<Int>,
-        over stretches: [ClosedRange<Double>]
-    ) -> Double? {
+    private static func highestMeters(on stretches: [ClosedRange<Double>], of line: TrailLine) -> Double? {
         // One distance a route point, in the route's order.
-        let distances = profile.distances
+        let distances = line.profile.distances
         var highest: Double?
         for stretch in stretches {
             // A stretch stored on a longer axis stops where the line does.
-            let end = min(stretch.upperBound, profile.totalDistanceMeters)
+            let end = min(stretch.upperBound, line.profile.totalDistanceMeters)
             let past = distances.partitioningIndex { $0 > stretch.lowerBound }
             let startsOnPoint = past > 0
                 && (distances[past - 1] == stretch.lowerBound || distances[past - 1].nextUp == stretch.lowerBound)
@@ -646,8 +609,8 @@ nonisolated enum LibraryTotalsSweep {
             let reached = distances.partitioningIndex { $0 >= end }
             let last = reached < distances.count && distances[reached] == end ? reached : reached - 1
             guard first <= last else { continue }
-            for index in first...last where !loneFixes.contains(index) {
-                if let height = route[index].elevation, height.isFinite {
+            for index in first...last where !line.loneFixes.contains(index) {
+                if let height = line.route[index].elevation, height.isFinite {
                     highest = max(highest ?? height, height)
                 }
             }
