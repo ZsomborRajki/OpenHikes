@@ -51,6 +51,12 @@ nonisolated struct OffTrailWatch: Equatable {
         return true
     }
 
+    /// Called when the walk stops being watched for a while: only time spent
+    /// walking it counts. A departure already reported stays reported.
+    mutating func restartDwell() {
+        if !hasReported { departedAt = nil }
+    }
+
     /// Called when the walk ends, or is no longer followed.
     mutating func reset() {
         departedAt = nil
