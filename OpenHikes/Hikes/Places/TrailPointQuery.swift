@@ -49,10 +49,10 @@ nonisolated enum TrailPointQuery {
     /// ``TrailPointRanking``. Picked by argument and not measured.
     static let maximumResults = 40
 
-    /// How many stored places a refused search may draw from. Wider than what
-    /// is offered, because ``TrailPointStore`` answers those nearest the middle
-    /// of the map, and ``TrailPointRanking`` then chooses among them by the
-    /// line.
+    /// How many stored places stand in for an answer: a refused search's, and
+    /// *Add Place*'s until its search answers. Wider than what is offered,
+    /// because these are the nearest to the middle of the area, and a search
+    /// then chooses among them by the line.
     static let maximumStoredResults = maximumResults * 5
 
     /// One kind of place: what OpenStreetMap calls it, and the symbol it is

@@ -6,13 +6,13 @@
 //  what survives a change to the list around them.
 //
 //  ``TrailDraftTests`` next door owns the arithmetic of a straight draft.
-//  What is worth asserting here is everything Phase 2 added underneath those
-//  numbers, and the two claims the phases after this one will lean on:
+//  What is worth asserting here is what the legs put underneath those numbers,
+//  and the two claims that editing a line leans on:
 //
 //  - **A resolved leg survives a change to the list.** Reuse is keyed on the
 //    two *places* rather than on the two waypoints, so appending a point
-//    re-asks about one leg rather than all of them. Phase 3's reorder is the
-//    same claim with the points shuffled.
+//    re-asks about one leg rather than all of them. A reorder is the same
+//    claim with the points shuffled.
 //  - **An answer is applied to the leg that asked, or to nothing.** Matching
 //    by ends rather than by index is what makes a late answer safe, and it is
 //    invisible until the day the list changes while a route is in flight.

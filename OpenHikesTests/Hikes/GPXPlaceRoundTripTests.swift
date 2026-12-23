@@ -5,16 +5,14 @@
 //  A marked place, out through `<wpt>` and back.
 //
 //  Two files' worth of behaviour meets here, which is why it is its own suite
-//  rather than an extension of either: `<wpt>` already means *photograph* to
-//  this app, and Phase 4 gives the same element a second meaning. The rule
-//  that keeps them apart is one predicate — a waypoint is a photograph, or it
-//  is a place — and a round trip is the only thing that can show both halves
-//  of it working at once.
+//  rather than an extension of either: `<wpt>` means both *photograph* and
+//  *place* to this app. The rule that keeps them apart is one predicate — a
+//  waypoint is a photograph, or it is a place — and a round trip is the only
+//  thing that can show both halves of it working at once.
 //
-//  The other new behaviour asserted here is about files this app did not
-//  write. Before Phase 4 a `<wpt>` that was not one of our photographs was
-//  dropped on the floor, so a GPX carrying somebody else's huts and springs
-//  arrived as a bare line. They are kept now.
+//  In a file this app did not write, a `<wpt>` beside the line that is not one
+//  of our photographs is a place too, so somebody else's huts and springs come
+//  in with the line.
 //
 
 import CoreLocation
