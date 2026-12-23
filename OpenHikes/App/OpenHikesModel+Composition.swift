@@ -260,8 +260,8 @@ extension OpenHikesModel {
     /// mid-suite would be written into the host's store.
     ///
     /// `storageIsDurable` is false for a launch on the in-memory fallback,
-    /// which must not tell the watch its library is empty. See
-    /// ``WatchLibraryPublication``.
+    /// which must not take a walk from the watch
+    /// (``WatchSessionCoordinator/keep(_:)``).
     static func makeWatchLink(
         container: ModelContainer,
         recorder: HikeRecorder,

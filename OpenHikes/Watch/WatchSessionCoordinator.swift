@@ -89,9 +89,8 @@ final class WatchSessionCoordinator: NSObject {
     /// Tells of a switch turned on this phone, or arriving from iCloud, without
     /// waiting for the library to change.
     @ObservationIgnored private let preferenceObservation = PreferenceObservation()
-    /// False for a launch on the in-memory fallback, which sends the watch no
-    /// library and takes no walk from it: see ``WatchLibraryPublication`` and
-    /// ``keep(_:)``.
+    /// False for a launch on the in-memory fallback, which takes no walk from the
+    /// watch and sends it no trail: see ``keep(_:)`` and ``answer(_:)``.
     @ObservationIgnored private let storageIsDurable: Bool
     /// How many reads of each sent trail are under way, which the watch asking
     /// for one leaves alone. Counted, because a hiker can send one again while
@@ -102,7 +101,7 @@ final class WatchSessionCoordinator: NSObject {
     @ObservationIgnored private var session: WCSession?
     /// The library, what the watch was last sent of it and whether it still has
     /// to go.
-    @ObservationIgnored private var library: WatchLibraryPublication
+    @ObservationIgnored private var library = WatchLibraryPublication()
     @ObservationIgnored private var activation = WatchSessionActivation()
     /// The copies of sent trails this phone cancelled itself, whose failure
     /// owes nothing.
@@ -129,7 +128,6 @@ final class WatchSessionCoordinator: NSObject {
         sentHikes = stored
         sentHikeIDs = Set(stored.entries.map(\.hike.id))
         #if canImport(WatchConnectivity)
-        library = WatchLibraryPublication(storageIsDurable: storageIsDurable)
         owedTrailsSentBefore = storageIsDurable ? .now : nil
         #endif
         super.init()

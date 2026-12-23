@@ -32,7 +32,8 @@ final class HikeIntentCoordinator {
     /// notes which thread it ran on.
     private let libraryReads: LibraryTotalsSweep.Reads
     /// `false` for a launch on the in-memory fallback, whose store holds none of
-    /// the saved hikes: one missing from it is unread, not gone.
+    /// the saved hikes and reads without an error: its library is unread, not
+    /// empty, and a hike missing from it is not gone.
     private let storageIsDurable: Bool
 
     /// Where a store failure's own words go. They are a developer's, and every
@@ -388,6 +389,7 @@ extension HikeIntentCoordinator {
     private func readLibrary() async throws(HikeIntentFailure) -> (
         hikes: [LibraryHikeFacts], outings: [LibraryOuting]
     ) {
+        guard storageIsDurable else { throw .storage }
         do {
             return try await LibraryTotalsSweep.outings(from: container, asOf: clock(), using: libraryReads)
         } catch {
@@ -414,12 +416,13 @@ extension HikeIntentCoordinator {
         }
     }
 
-    /// Every finished hike, newest first, as reports, for Spotlight and the App
-    /// Group's catalogue, which both want the whole library.
+    /// Every finished hike, newest first, as reports, for Spotlight, the App
+    /// Group's catalogue and the watch, which all take it for the whole library.
     ///
     /// Read off the main actor, because the launch asks while the map is coming
     /// up.
     func finishedHikes() async throws(HikeIntentFailure) -> [FinishedHikeReport] {
+        guard storageIsDurable else { throw .storage }
         do {
             return try await Self.readFinishedHikes(from: container, using: libraryReads)
         } catch {

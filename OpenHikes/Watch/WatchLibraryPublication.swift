@@ -10,10 +10,6 @@
 //  has taken it, or a refused context would leave the phone believing the watch
 //  had switches it never got.
 //
-//  A launch on the in-memory fallback sends nothing. Its library would list no
-//  hikes and nothing sent, and the watch would let go of every trail kept for
-//  it.
-//
 
 import Foundation
 import OpenHikesShared
@@ -25,8 +21,6 @@ struct WatchLibraryPublication {
         let junctionWarnings: Bool
     }
 
-    /// False for a launch on the in-memory fallback, which offers nothing.
-    let storageIsDurable: Bool
     /// The library last handed over, sent again when only a switch changed.
     private(set) var latest: SharedHikeCatalog?
     /// Whether ``latest`` still has to reach the watch.
@@ -34,12 +28,7 @@ struct WatchLibraryPublication {
     /// The switches as the last context the session took carried them.
     private(set) var sentSwitches: Switches?
 
-    init(storageIsDurable: Bool = true) {
-        self.storageIsDurable = storageIsDurable
-    }
-
     mutating func offer(_ catalog: SharedHikeCatalog) {
-        guard storageIsDurable else { return }
         latest = catalog
         isPending = true
     }
