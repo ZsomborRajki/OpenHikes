@@ -24,9 +24,6 @@ struct WatchLinkTests {
         let keep = WatchSentTrailRequest(hikeIDs: [Fixture.hikeID], librarySentAt: Date(timeIntervalSince1970: 1000))
         #expect(try WatchLink.sentTrailRequest(from: WatchLink.message(keep)) == keep)
 
-        let walk = try #require(Fixture.walk)
-        #expect(try WatchLink.recordedWalk(from: WatchLink.message(walk)) == walk)
-
         let receipt = WatchWalkReceipt(sessionID: Fixture.sessionID)
         #expect(try WatchLink.walkReceipt(from: WatchLink.message(receipt)) == receipt)
     }
@@ -58,30 +55,45 @@ struct WatchLinkTests {
         #expect(WatchLink.sentTrailStamp(in: try WatchLink.message(package)) == nil, "an answer is not a send")
     }
 
-    @Test("A recorded walk names its session without its recording being read")
-    func walkSessionIsReadableWithoutItsBody() throws {
-        var message = try WatchLink.message(try #require(Fixture.walk))
-        // Spelled out, because a transfer outlives the build that queued it:
-        // the watch reads this key back after an update.
-        #expect(message["session"] as? String == Fixture.sessionID.uuidString)
-        message["body"] = Data()
-        #expect(WatchLink.recordedWalkSessionID(in: message) == Fixture.sessionID)
+    @Test("A walk's file and what crosses beside it read back as the walk the queue was given")
+    func walkCrossesAsItsFile() async throws {
+        let walk = try #require(Fixture.walk)
+        let directory = FileManager.default.temporaryDirectory.appending(path: "walk-file-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let queue = WatchWalkQueue(directory: directory)
+        _ = await queue.enqueue(walk)
+        let file = try #require(await queue.file(of: walk.sessionID))
+
+        let message = try WatchLink.message(
+            fromFileAt: file,
+            metadata: WatchLink.fileMetadata(ofWalk: walk.sessionID)
+        )
+        #expect(WatchLink.kind(of: message) == .recordedWalk)
+        #expect(try WatchLink.recordedWalk(from: message) == walk)
     }
 
-    @Test("A walk queued by a build that wrote no session beside it is still recognized")
-    func walkWithoutItsSessionIsReadFromItsBody() throws {
-        let message = try WatchLink.message(try #require(Fixture.walk))
-        let earlier: [String: Any] = ["kind": "recordedWalk", "body": try #require(message["body"])]
-        #expect(WatchLink.recordedWalkSessionID(in: earlier) == Fixture.sessionID)
+    /// Spelled out, because the metadata crosses to another build and outlives
+    /// the one that queued it.
+    @Test("What crosses beside a walk's file is its kind and its session")
+    func walkMetadataNamesKindAndSession() {
+        let metadata = WatchLink.fileMetadata(ofWalk: Fixture.sessionID)
+        #expect(metadata as? [String: String] == [
+            "kind": "recordedWalk", "session": "22222222-2222-2222-2222-222222222222",
+        ])
+        #expect(WatchLink.walkSessionID(inFileMetadata: metadata) == Fixture.sessionID)
+        #expect(WatchLink.walkSessionID(inFileMetadata: ["session": Fixture.sessionID.uuidString]) == nil)
     }
 
-    @Test("Only a recorded walk names a session")
-    func onlyAWalkNamesASession() throws {
-        let receipt = try WatchLink.message(WatchWalkReceipt(sessionID: Fixture.sessionID))
-        #expect(WatchLink.recordedWalkSessionID(in: receipt) == nil)
-        var request = try WatchLink.message(WatchTrailRequest(hikeID: Fixture.hikeID))
-        request["session"] = Fixture.sessionID.uuidString
-        #expect(WatchLink.recordedWalkSessionID(in: request) == nil)
+    @Test("A walk an earlier watch build sent as a user info still reads")
+    func walkInAUserInfoReads() throws {
+        let walk = try #require(Fixture.walk)
+        let userInfo: [String: Any] = [
+            "kind": "recordedWalk",
+            "session": walk.sessionID.uuidString,
+            "body": try JSONEncoder().encode(walk),
+        ]
+        #expect(WatchLink.kind(of: userInfo) == .recordedWalk)
+        #expect(try WatchLink.recordedWalk(from: userInfo) == walk)
     }
 
     @Test("A kind this build does not know reads as no kind rather than throwing")

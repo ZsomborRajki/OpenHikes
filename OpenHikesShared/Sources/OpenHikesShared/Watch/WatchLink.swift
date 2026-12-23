@@ -6,13 +6,11 @@
 //  the one place either side encodes or decodes one: a ``WatchMessageKind``
 //  naming what it is, and the payload's JSON bytes.
 //
-//  A recorded walk also carries its session ID beside the bytes, for the watch,
-//  which looks through its own queued transfers for a walk and would otherwise
-//  decode whole recordings to compare one field. A sent trail carries its hike
-//  and the time it was read the same way, for the phone to find the copies it
-//  should cancel. Neither key is read by the receiver. A transfer outlives the
-//  build that queued it, so a walk without the key is still read from its
-//  bytes.
+//  A recorded walk's bytes cross as a file, and the rest of its envelope as the
+//  file's metadata. Its session ID is there for the watch, to find a walk among
+//  its own queued transfers. A sent trail carries its hike and the time it was
+//  read the same way, for the phone to find the copies it should cancel.
+//  Neither key is read by the receiver.
 //
 //  The two sides are different binaries that update independently: a watch can
 //  sit on last month's build for weeks. So every decode checks
@@ -32,7 +30,8 @@ public enum WatchMessageKind: String, Codable, Sendable, CaseIterable {
     case libraryRequest = "libraryRequest"
     /// Phone → watch. What the phone's own recorder is doing.
     case phoneRecording = "phoneRecording"
-    /// Watch → phone. A finished recording, to be kept as a hike.
+    /// Watch → phone. A finished recording, to be kept as a hike. The one kind
+    /// that crosses as a file.
     case recordedWalk = "recordedWalk"
     /// Watch → phone. A button on the watch, for the phone's recorder.
     case recordingCommand = "recordingCommand"
@@ -78,7 +77,7 @@ public enum WatchLinkFailure: LocalizedError, Equatable, Sendable {
 public enum WatchLink {
     static let kindKey = "kind"
     static let bodyKey = "body"
-    /// A recorded walk's session, beside its bytes.
+    /// A recorded walk's session, beside its file.
     static let sessionKey = "session"
     /// A sent trail's hike and when it was read, beside its bytes.
     static let hikeKey = "hike"
@@ -186,23 +185,27 @@ public extension WatchLink {
         try payload(WatchSentTrailRequest.self, of: .sentTrailRequest, from: message)
     }
 
-    static func message(_ walk: WatchRecordedWalk) throws -> [String: Any] {
-        var message = try message(.recordedWalk, walk)
-        message[sessionKey] = walk.sessionID.uuidString
+    /// What crosses beside a recorded walk's file, which is the one
+    /// ``WatchWalkQueue`` holds.
+    static func fileMetadata(ofWalk sessionID: UUID) -> [String: Any] {
+        [kindKey: WatchMessageKind.recordedWalk.rawValue, sessionKey: sessionID.uuidString]
+    }
+
+    /// Which walk a file is, from its metadata, or `nil` for any other kind.
+    static func walkSessionID(inFileMetadata metadata: [String: Any]) -> UUID? {
+        guard kind(of: metadata) == .recordedWalk else { return nil }
+        return (metadata[sessionKey] as? String).flatMap(UUID.init(uuidString:))
+    }
+
+    /// The message a file crossed as, with its bytes read into the body.
+    static func message(fromFileAt url: URL, metadata: [String: Any]) throws -> [String: Any] {
+        var message = metadata
+        message[bodyKey] = try Data(contentsOf: url)
         return message
     }
 
     static func recordedWalk(from message: [String: Any]) throws(WatchLinkFailure) -> WatchRecordedWalk {
         try payload(WatchRecordedWalk.self, of: .recordedWalk, from: message)
-    }
-
-    /// Which walk a message carries, read from beside its bytes, or `nil` for
-    /// any other kind. A walk queued by a build from before ``sessionKey`` is
-    /// read from its bytes.
-    static func recordedWalkSessionID(in message: [String: Any]) -> UUID? {
-        guard kind(of: message) == .recordedWalk else { return nil }
-        if let carried = (message[sessionKey] as? String).flatMap(UUID.init(uuidString:)) { return carried }
-        return (try? recordedWalk(from: message))?.sessionID
     }
 
     static func message(_ receipt: WatchWalkReceipt) throws -> [String: Any] {

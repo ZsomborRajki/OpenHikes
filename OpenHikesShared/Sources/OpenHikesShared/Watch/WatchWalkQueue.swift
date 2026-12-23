@@ -62,7 +62,15 @@ public actor WatchWalkQueue {
         snapshot(of: index())
     }
 
-    /// Reads one walk, for sending.
+    /// The file a walk is in, for sending: its bytes are the body the phone
+    /// decodes. Read through first, or a file that is not a walk would cross
+    /// again and again, and count as waiting for good.
+    public func file(of sessionID: UUID) -> URL? {
+        guard walk(sessionID) != nil, let entry = entries[sessionID] else { return nil }
+        return url(of: entry.fileName)
+    }
+
+    /// Reads one walk.
     ///
     /// `nil` for a walk not on the queue, or one that cannot be read. One that
     /// reads but does not decode never will in this build, so it stops
@@ -102,7 +110,7 @@ public actor WatchWalkQueue {
         // A session written again goes over the file it already has, in the one
         // atomic write. Written beside it, a process killed before the old one
         // was removed would leave both, and the next launch would keep
-        // whichever it listed first.
+        // whichever it listed first. A copy already crossing stays whole.
         var entry = updated[walk.sessionID] ?? Entry(sessionID: walk.sessionID, endedAt: walk.endedAt)
         entry.isUndecodable = false
         do {

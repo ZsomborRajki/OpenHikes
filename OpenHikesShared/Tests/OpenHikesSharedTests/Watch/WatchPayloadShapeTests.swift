@@ -231,7 +231,7 @@ struct WatchPayloadShapeTests {
         case .trailPackage: try WatchLink.message(Fixture.trailPackage)
         case .sentTrail: try WatchLink.message(sentTrail: Fixture.trailPackage)
         case .sentTrailRequest: try WatchLink.message(Fixture.sentTrailRequest)
-        case .recordedWalk: try WatchLink.message(Fixture.recordedWalk)
+        case .recordedWalk: WatchLink.fileMetadata(ofWalk: Fixture.sessionID)
         case .walkReceipt: try WatchLink.message(Fixture.walkReceipt)
         case .libraryRequest: try WatchLink.message(Fixture.libraryRequest)
         case .phoneRecording: try WatchLink.message(Fixture.phoneRecording)

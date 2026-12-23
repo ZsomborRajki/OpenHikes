@@ -118,12 +118,9 @@ final class WatchRecorder: NSObject {
     var onFix: (@MainActor (CLLocation) -> Void)?
 
     /// Called once whenever a recording ends with a walk it wrote to the disk
-    /// queue, with the queue as the write left it.
-    ///
-    /// A callback and not only what ``stop()`` returns, because a workout
-    /// session that fails ends a recording too, and its walk has to be offered
-    /// to the phone the same way.
-    var onWalkQueued: (@MainActor (WatchRecordedWalk, WatchQueuedWalks) -> Void)?
+    /// queue, with the queue as the write left it, for the count beside the
+    /// saved walk. ``onQueueReleased`` is what has the walk sent.
+    var onWalkQueued: (@MainActor (WatchQueuedWalks) -> Void)?
 
     /// Called once whenever a recording ends and has taken the location
     /// receiver down with it, whatever ended it: a map still open under the
@@ -568,7 +565,7 @@ extension WatchRecorder {
             // other order would leave neither.
             closeJournal()
             phase = .saved(walk)
-            if let queued { onWalkQueued?(walk, queued) }
+            if let queued { onWalkQueued?(queued) }
             return walk
         }
     }
