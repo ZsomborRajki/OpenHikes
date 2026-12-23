@@ -196,13 +196,9 @@ nonisolated final class HikingRouteSquares: Sendable {
         SquareArchiveServer.live(.routes, requestTimeout: requestTimeout, resourceTimeout: resourceTimeout)
     }
 
-    /// `Caches`, beside the day hikes' squares: everything here is
-    /// OpenStreetMap's and comes back with the next fetch.
+    /// Where the files live for an ordinary launch.
     static func defaultDirectory() -> URL? {
-        FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)
-            .first?
-            .appendingPathComponent("HikingRouteSquares", isDirectory: true)
+        OverpassCache.folder("HikingRouteSquares")
     }
 }
 

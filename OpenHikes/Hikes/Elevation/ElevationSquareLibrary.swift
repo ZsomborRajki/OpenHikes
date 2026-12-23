@@ -88,14 +88,9 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
     static let requestTimeout = TrailCellLibrary.requestTimeout
     static let resourceTimeout = TrailCellLibrary.resourceTimeout * 2
 
-    /// Where the files live for an ordinary launch: `Caches`, beside the
-    /// other squares, for the reason ``TrailCellStore/defaultDirectory()``
-    /// gives.
+    /// Where the files live for an ordinary launch.
     static func defaultDirectory() -> URL? {
-        FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)
-            .first?
-            .appendingPathComponent("ElevationSquares", isDirectory: true)
+        OverpassCache.folder("ElevationSquares")
     }
 
     /// The library every launch that may reach the tile server shares, so

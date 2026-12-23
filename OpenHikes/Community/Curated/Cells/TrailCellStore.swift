@@ -44,32 +44,12 @@ nonisolated struct TrailCellStore: Sendable {
     /// when it wants the room.
     static let maximumFiles = 500
 
-    /// Where the files live for an ordinary launch. `Caches`, for the reason
-    /// ``CuratedTrailStore/defaultDirectory()`` gives.
+    /// Where the files live for an ordinary launch.
     static func defaultDirectory() -> URL? {
-        FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)
-            .first?
-            .appendingPathComponent("TrailCells", isDirectory: true)
+        OverpassCache.folder("TrailCells")
     }
 
-    /// One square's bytes, and when they were fetched — the file format.
-    ///
-    /// Internal rather than private for the reason
-    /// ``CuratedTrailStore/StoredTrail`` is.
-    nonisolated struct StoredCell: OverpassFileEntry {
-        let fetchedAt: Date
-        let bytes: Data
-
-        var value: Data { bytes }
-
-        init(fetchedAt: Date, value: Data) {
-            self.fetchedAt = fetchedAt
-            bytes = value
-        }
-    }
-
-    private let files: OverpassFileStore<StoredCell>
+    private let files: OverpassFileStore<Data>
 
     /// - Parameter maximumFiles: How many squares are kept: ``maximumFiles``
     ///   for the day hikes' search, more for the hiking-routes layer, which
@@ -89,7 +69,7 @@ nonisolated extension TrailCellStore {
     /// The square named `name` and when it was fetched, on the same terms:
     /// for the trail graph, whose regions read out of a square expire with
     /// it — see ``TrailGraphSquareLibrary``.
-    func cell(named name: String) -> StoredCell? {
+    func cell(named name: String) -> OverpassFileEntry<Data>? {
         files.entry(named: name)
     }
 

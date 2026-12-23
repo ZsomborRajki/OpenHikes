@@ -13,7 +13,7 @@
 //  case lays the sibling down by hand, named the way the system names it, and
 //  dates it on the clock the store is given.
 //
-//  The store is driven directly, with an entry type of this suite's own and a
+//  The store is driven directly, holding plain strings, with a
 //  ceiling of a few files, rather than through ``TrailPointStore`` or
 //  ``CuratedTrailStore``: what is asserted is the directory's behavior, which
 //  every store built on it shares, and a ceiling of twelve hundred would be
@@ -40,16 +40,6 @@ struct OverpassFileStoreTests {
     /// What the system appends to a file's name while it stages a write of it.
     static let stagingSuffix = ".sb-5f3e2a1c-Qx7Lm2"
 
-    /// The smallest thing a store can keep: a name, standing at ``center``.
-    ///
-    /// Internal rather than private for the reason ``CuratedTrailStore``'s
-    /// `StoredTrail` is: a `private` generic argument crashes Swift 6.4's
-    /// IRGen.
-    nonisolated struct Spot: OverpassFileEntry {
-        let fetchedAt: Date
-        let value: String
-    }
-
     /// A directory per case. Removed by the case that made it, so a failure
     /// leaves nothing behind for the next run to read.
     static func scratch() -> URL {
@@ -61,7 +51,7 @@ struct OverpassFileStoreTests {
         in directory: URL,
         clock: TestClock,
         keeping maximumFiles: Int = 10
-    ) -> OverpassFileStore<Spot> {
+    ) -> OverpassFileStore<String> {
         OverpassFileStore(directory: directory, maximumFiles: maximumFiles, clock: clock.read)
     }
 
@@ -75,8 +65,8 @@ struct OverpassFileStoreTests {
         return staged
     }
 
-    /// Every stored value within reach of ``center``.
-    static func offered(by store: OverpassFileStore<Spot>) -> [String] {
+    /// Every stored value within reach of ``center``, where each stands.
+    static func offered(by store: OverpassFileStore<String>) -> [String] {
         let here = center
         return store.values(
             near: CommunitySearchArea(coordinate: here, radiusMeters: radiusMeters),

@@ -88,34 +88,11 @@ nonisolated struct CommonsPhotoStore: Sendable {
     static let maximumFiles = 2000
 
     /// Where the files live for an ordinary launch.
-    ///
-    /// `Caches`, for the reason every OpenStreetMap cache beside it is there:
-    /// everything here can be downloaded again, and none of it belongs to the
-    /// hiker.
     static func defaultDirectory() -> URL? {
-        FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)
-            .first?
-            .appendingPathComponent("CommonsPhotos", isDirectory: true)
+        OverpassCache.folder("CommonsPhotos")
     }
 
-    /// One page, and when Commons was asked about it — the file format.
-    ///
-    /// Internal rather than private for the reason ``CuratedTrailStore``'s
-    /// `StoredTrail` is: a `private` generic argument crashes Swift 6.4's IRGen.
-    nonisolated struct StoredPage: OverpassFileEntry {
-        let fetchedAt: Date
-        let page: CommonsPage
-
-        var value: CommonsPage { page }
-
-        init(fetchedAt: Date, value: CommonsPage) {
-            self.fetchedAt = fetchedAt
-            page = value
-        }
-    }
-
-    private let files: OverpassFileStore<StoredPage>
+    private let files: OverpassFileStore<CommonsPage>
 
     init(directory: URL, clock: @escaping @Sendable () -> Date = { Date() }) {
         files = OverpassFileStore(directory: directory, maximumFiles: Self.maximumFiles, clock: clock)

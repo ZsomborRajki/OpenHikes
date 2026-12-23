@@ -86,37 +86,11 @@ nonisolated struct TrailPointStore: Sendable {
     static let maximumFiles = 1200
 
     /// Where the files live for an ordinary launch.
-    ///
-    /// `Caches`, not `Application Support`: every byte here is re-fetchable
-    /// and none of it is the hiker's. The system deleting the lot under
-    /// pressure costs a round trip, which is exactly the trade this directory
-    /// exists to express.
     static func defaultDirectory() -> URL? {
-        FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)
-            .first?
-            .appendingPathComponent("TrailPoints", isDirectory: true)
+        OverpassCache.folder("TrailPoints")
     }
 
-    /// One element, and when it was fetched — the file format.
-    ///
-    /// Internal rather than private, and only because the compiler needs it:
-    /// a `private` type as the generic argument of ``files`` crashes Swift
-    /// 6.4's IRGen ("Global is external, but doesn't have external or weak
-    /// linkage") when the file is compiled in a batch with its neighbours.
-    nonisolated struct StoredPlace: OverpassFileEntry {
-        let fetchedAt: Date
-        let place: TrailPlace
-
-        var value: TrailPlace { place }
-
-        init(fetchedAt: Date, value: TrailPlace) {
-            self.fetchedAt = fetchedAt
-            place = value
-        }
-    }
-
-    private let files: OverpassFileStore<StoredPlace>
+    private let files: OverpassFileStore<TrailPlace>
 
     init(directory: URL, clock: @escaping @Sendable () -> Date) {
         files = OverpassFileStore(directory: directory, maximumFiles: Self.maximumFiles, clock: clock)
