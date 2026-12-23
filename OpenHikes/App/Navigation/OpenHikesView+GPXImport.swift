@@ -67,14 +67,6 @@ extension OpenHikesView {
             selectedHikeID: selectedHike?.id,
             path: sheet.path
         )
-        #if DEBUG
-        // Losing this race needs a selection change inside the moment a GPX
-        // parse takes, which automation cannot aim at: see
-        // ``AppLaunchEnvironment/losesImportSelection``.
-        if AppLaunchEnvironment.losesImportSelection {
-            importSelectionGate.invalidate()
-        }
-        #endif
         let importedHike: Hike
         let placesPastLimit: Int
         // Typed, so that the catch below cannot quietly widen to `any Error`.

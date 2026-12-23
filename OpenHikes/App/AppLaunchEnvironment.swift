@@ -59,7 +59,6 @@ nonisolated enum AppLaunchEnvironment {
         let refusesPublicationReset: Bool
         let refusesHikeDeletion: Bool
         let refusesPhotoDeletion: Bool
-        let losesImportSelection: Bool
         let stubsWeather: Bool
         let isSubscribedToPro: Bool
         /// Whether the trail maker may ask Apple and the tile server — see
@@ -115,7 +114,6 @@ nonisolated enum AppLaunchEnvironment {
             refusesPublicationReset = false
             refusesHikeDeletion = false
             refusesPhotoDeletion = false
-            losesImportSelection = false
             stubsWeather = false
             isSubscribedToPro = false
             asksLiveMakerServices = false
@@ -144,7 +142,6 @@ nonisolated enum AppLaunchEnvironment {
         private static let refusePublicationResetArgument = "--ui-test-refuse-publication-reset"
         private static let refuseHikeDeletionArgument = "--ui-test-refuse-hike-deletion"
         private static let refusePhotoDeletionArgument = "--ui-test-refuse-photo-deletion"
-        private static let loseImportSelectionArgument = "--ui-test-lose-import-selection"
         private static let stubWeatherArgument = "--ui-test-weather"
         private static let proSubscriptionArgument = "--ui-test-pro-subscription"
         private static let liveMakerArgument = "--ui-test-live-maker"
@@ -214,7 +211,6 @@ nonisolated enum AppLaunchEnvironment {
             refusesPublicationReset = isUITesting && arguments.contains(Self.refusePublicationResetArgument)
             refusesHikeDeletion = isUITesting && arguments.contains(Self.refuseHikeDeletionArgument)
             refusesPhotoDeletion = isUITesting && arguments.contains(Self.refusePhotoDeletionArgument)
-            losesImportSelection = isUITesting && arguments.contains(Self.loseImportSelectionArgument)
             stubsWeather = isUITesting && arguments.contains(Self.stubWeatherArgument)
             isSubscribedToPro = isUITesting && arguments.contains(Self.proSubscriptionArgument)
             asksLiveMakerServices = isUITesting && arguments.contains(Self.liveMakerArgument)
@@ -485,19 +481,6 @@ nonisolated enum AppLaunchEnvironment {
     /// reach the alert that says the photo is still there — see
     /// ``PhotoViewerDeletion``.
     static let refusesPhotoDeletion = configuration.refusesPhotoDeletion
-
-    /// Whether an import should give up the selection it would otherwise
-    /// take.
-    ///
-    /// The gate in `OpenHikesView` decides whether an import that started a
-    /// moment ago may still take over the map when its parse finishes, and
-    /// losing that decision is unreachable from automation: it needs a tap to
-    /// land inside the milliseconds a parse takes. Everything that happens to
-    /// the imported hike *after* the gate — the launch fixture photographing
-    /// it, for one — has to work on the losing side too, and this is how a
-    /// scenario gets to stand there. The hike is persisted either way; only
-    /// its claim on the map is dropped.
-    static let losesImportSelection = configuration.losesImportSelection
 
     /// Whether the weather badge should be drawn from a fixed reading.
     ///
