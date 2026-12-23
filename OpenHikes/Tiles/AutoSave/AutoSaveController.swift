@@ -60,9 +60,7 @@ final class AutoSaveController {
     /// Not UI state, so excluded from observation tracking. Ordinary isolated
     /// storage: the `isolated deinit` below is what cancels them, and SE-0371
     /// hops that deinit back to the main actor before it runs, so these are
-    /// only ever touched from the actor that wrote them — the same choice
-    /// ``PowerStateMonitor`` and ``MovementReminderController`` make, and what
-    /// removed the `nonisolated(unsafe)` this used to need.
+    /// only ever touched from the actor that wrote them.
     @ObservationIgnored private var drainTask: Task<Void, Never>?
     @ObservationIgnored private var activationTask: Task<Void, Never>?
     @ObservationIgnored private var isSuspended = false

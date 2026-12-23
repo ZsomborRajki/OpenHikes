@@ -24,22 +24,19 @@ final class BackgroundRefreshMonitor {
     private(set) var status: UIBackgroundRefreshStatus
 
     @ObservationIgnored private let read: () -> UIBackgroundRefreshStatus
-    @ObservationIgnored nonisolated private let center: NotificationCenter
-    /// Unregistered by the `isolated deinit` below, as in
-    /// ``PowerStateMonitor``.
-    @ObservationIgnored private var token: NSObjectProtocol?
+    // periphery:ignore - held and never read: releasing it is what ends the
+    // observation.
+    @ObservationIgnored private var observation: NotificationObservation?
 
     init(
         read: @escaping () -> UIBackgroundRefreshStatus = { UIApplication.shared.backgroundRefreshStatus },
         notificationCenter: NotificationCenter = .default
     ) {
         self.read = read
-        center = notificationCenter
         status = read()
-        token = notificationCenter.addObserver(
-            forName: UIApplication.backgroundRefreshStatusDidChangeNotification,
-            object: nil,
-            queue: nil
+        observation = NotificationObservation(
+            UIApplication.backgroundRefreshStatusDidChangeNotification,
+            on: notificationCenter
         ) { [weak self] _ in
             // UIKit posts it on the main thread, so this runs at once; a post
             // from anywhere else hops.
@@ -47,10 +44,6 @@ final class BackgroundRefreshMonitor {
                 self?.refresh()
             }
         }
-    }
-
-    isolated deinit {
-        if let token { center.removeObserver(token) }
     }
 
     /// Reads the status again, and publishes it only if it moved.

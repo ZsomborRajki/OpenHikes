@@ -42,18 +42,8 @@ final class PreferenceObservation {
     /// app. `LifecycleObservationTests` pins both halves.
     private var lifecycleObservers: [LifecycleObservation] = []
 
-    /// The untyped one, which has no such lifetime: a block-based observer is
-    /// retained by the notification centre until it is removed by token, and
-    /// the app-hosted test bundles build hundreds of these controllers. That
-    /// is the entire job of the `isolated deinit` below — SE-0371 hops it back
-    /// to the main actor before it runs, which is what lets it read main-actor
-    /// storage and what removed the `nonisolated` box this used to need.
-    /// ``PowerStateMonitor`` makes the same choice.
-    private var defaultsObservers: [any NSObjectProtocol] = []
-
-    isolated deinit {
-        for token in defaultsObservers { NotificationCenter.default.removeObserver(token) }
-    }
+    /// The untyped one, held for the same reason.
+    private var defaultsObservers: [NotificationObservation] = []
 
     /// - Parameters:
     ///   - lifecycleCenter: Where the foreground message is listened for. A
@@ -96,11 +86,7 @@ final class PreferenceObservation {
         onChange: @escaping @MainActor @Sendable () -> Void
     ) {
         defaultsObservers.append(
-            NotificationCenter.default.addObserver(
-                forName: UserDefaults.didChangeNotification,
-                object: defaults,
-                queue: nil
-            ) { _ in
+            NotificationObservation(UserDefaults.didChangeNotification, from: defaults) { _ in
                 onMainActor { onChange() }
             }
         )

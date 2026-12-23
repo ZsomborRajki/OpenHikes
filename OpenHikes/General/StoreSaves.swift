@@ -70,8 +70,9 @@ final class StoreSaves {
     private var token: DefaultHistoryToken?
     /// Whether the last look could not read history: see the file header.
     private var lookFailed = false
-    /// Removed by the `isolated deinit` below, on the main actor.
-    private var observer: (any NSObjectProtocol)?
+    // periphery:ignore - held and never read: releasing it is what ends the
+    // observation.
+    private let observation: NotificationObservation
 
     /// How many times the task has been woken, the first pass included. A
     /// seam: ``changes`` gathers the wakes that arrive together into one, so
@@ -93,11 +94,7 @@ final class StoreSaves {
         store.name(storeID)
         let watched = store
         let continuation = wakeUp
-        observer = NotificationCenter.default.addObserver(
-            forName: .NSPersistentStoreRemoteChange,
-            object: nil,
-            queue: nil
-        ) { notification in
+        observation = NotificationObservation(.NSPersistentStoreRemoteChange) { notification in
             // Whichever thread posted it, and dropped there unless it may be
             // the store's.
             guard watched.admits(StoreHistoryCheck.storeID(of: notification)) else { return }
@@ -108,7 +105,6 @@ final class StoreSaves {
     }
 
     isolated deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
         wakeUp.finish()
     }
 
