@@ -256,7 +256,8 @@ clone_simulator_template() {
 
 # Replaces a device with a clone of a template under the same name, and prints
 # the clone's UDID. The clone is made first, under a name of its own, so a
-# failed clone leaves the device it was to replace where it was.
+# failed clone leaves the device it was to replace where it was. A failed rename
+# does not: the old device is gone by then.
 replace_simulator_with_clone() {
     local old="$1" template="$2" name="$3" clone status=0
     clone="$(clone_simulator_template "$template" "$name (replacing)" "${4:-}")" || status=$?
@@ -269,6 +270,32 @@ replace_simulator_with_clone() {
         echo "simctl could not delete $old to replace it." >&2
         return 1
     fi
-    xcrun simctl rename "$clone" "$name"
+    if ! xcrun simctl rename "$clone" "$name"; then
+        xcrun simctl delete "$clone" >/dev/null 2>&1 || true
+        echo "simctl could not rename $clone to $name." >&2
+        return 1
+    fi
     printf '%s\n' "$clone"
+}
+
+# `udid<TAB>name` for every clone still waiting to replace a device, with the
+# name it was to take.
+unfinished_replacements() {
+    simulator_devices | awk -F'\t' 'sub(/ \(replacing\)$/, "", $3) { print $1 "\t" $3 }'
+}
+
+# Ends a replacement that was stopped partway: gives the clone its name when the
+# old device is already deleted, and deletes the clone when it is not. Only for
+# a caller whose lock keeps every other replacement of that device out, because
+# the clone of one under way is listed just the same.
+end_stopped_replacement() {
+    local clone="$1" name="$2"
+    if [[ -z "$(template_device "$name")" ]]; then
+        xcrun simctl rename "$clone" "$name" || return 1
+        echo "Finished a stopped replacement of $name ($clone)." >&2
+    else
+        xcrun simctl shutdown "$clone" >/dev/null 2>&1 || true
+        xcrun simctl delete "$clone" || return 1
+        echo "Deleted the clone a stopped replacement of $name left ($clone)." >&2
+    fi
 }

@@ -203,7 +203,11 @@ reset_screenshot_device() {
     if [[ "$device_pinned" == false && -n "$runtime" ]] \
         && template="$(simulator_template "$device_type" "$runtime")"; then
         if [[ -n "$udid" ]]; then
-            clone="$(replace_simulator_with_clone "$udid" "$template" "$device_name")" || clone=""
+            if ! clone="$(replace_simulator_with_clone "$udid" "$template" "$device_name")"; then
+                clone=""
+                # It may have failed after deleting the device.
+                udid="$(resolve_simulator_udid "$udid" 2>/dev/null)" || udid=""
+            fi
         else
             clone="$(clone_simulator_template "$template" "$device_name")" || clone=""
         fi

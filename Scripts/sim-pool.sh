@@ -48,7 +48,9 @@
 # (Scripts/lib/simulator-templates.sh says why): the device is deleted and a
 # clone of `OpenHikes Template (<device type>, <runtime>)` takes its name, and
 # its number, with a new UDID. A template that cannot be settled is reported,
-# and the device is erased, or created, instead.
+# and the device is erased, or created, instead. An `acquire` stopped before
+# the clone took the name leaves it as `<name> (replacing)`, which the next
+# `acquire` or `prune` finishes or deletes.
 #
 # ## A pool on the deployment floor
 #
@@ -275,11 +277,13 @@ process_names() {
         | POOL_UDID="$1" awk 'index($0, ENVIRON["POOL_UDID"]) && !/sim-pool\.sh/ { found = 1 } END { exit !found }'
 }
 
-# Whether Scripts/run-ui-tests.sh holds the device through a live process.
+# Whether Scripts/run-ui-tests.sh holds the device, by the rule of
+# Scripts/lib/lock.sh: a lock that names no process is held.
 ui_test_run_holds() {
-    local pid
-    pid="$(cat "$ui_test_lock_root/$1.lock/pid" 2>/dev/null || true)"
-    [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null
+    local lock="$ui_test_lock_root/$1.lock" pid
+    [[ -d "$lock" ]] || return 1
+    pid="$(cat "$lock/pid" 2>/dev/null || true)"
+    [[ -z "$pid" ]] || kill -0 "$pid" 2>/dev/null
 }
 
 # Minutes since the claim was written or renewed.
@@ -336,7 +340,7 @@ device_standing() {
 pool_lock="$claim_root/.lock"
 
 take_pool_lock() {
-    # A holder only ever creates one device inside it.
+    # A holder creates at most one device inside it, and a delete takes a moment.
     if ! take_lock "$pool_lock" 120; then
         echo "Timed out waiting for the pool lock held by pid ${lock_holder:-unknown}." >&2
         exit 1
@@ -347,6 +351,20 @@ take_pool_lock() {
 release_pool_lock() {
     rm -rf "$pool_lock"
     trap - EXIT
+}
+
+# Ends the replacements that a stopped `acquire` left. Their clones' names do not
+# end in a number, so nothing else here sees them. Only under the pool lock.
+end_stopped_replacements() {
+    local clones udid name number
+    clones="$(unfinished_replacements)"
+    while IFS=$'\t' read -r udid name; do
+        number="${name#"$pool_prefix "}"
+        [[ "$name" == "$pool_prefix $number" && "$number" =~ ^[0-9]+$ ]] || continue
+        [[ "$(device_standing "$udid")" == free ]] || continue
+        end_stopped_replacement "$udid" "$name" \
+            || echo "simctl could not clear $udid, the clone a stopped replacement of $name left." >&2
+    done <<< "$clones"
 }
 
 # MARK: Commands
@@ -401,6 +419,7 @@ acquire() {
     local template="" template_failed=false clone clone_status
     while :; do
         take_pool_lock
+        end_stopped_replacements
         devices="$(pool_devices)"
         chosen=""; chosen_state=""; chosen_name=""; changed_hands=false
 
@@ -469,19 +488,18 @@ acquire() {
                 clone="$(replace_simulator_with_clone "$chosen" "$template" "$chosen_name" --no-wait)" \
                     || clone_status=$?
             fi
-            if (( clone_status == 2 )); then
-                # Somebody started refreshing the template a moment ago; wait
-                # for it outside the pool lock, as above.
+            if (( clone_status != 0 )); then
+                # 2 is somebody who started refreshing the template a moment
+                # ago; wait for it outside the pool lock, as above. Any other
+                # failure does without a template, and chooses again because it
+                # may have deleted the device it was to replace.
                 release_pool_lock
                 template=""
+                (( clone_status == 2 )) || template_failed=true
                 continue
             fi
-            if (( clone_status == 0 )); then
-                [[ -z "$chosen" ]] || rm -f "$(claim_file "$chosen")"
-                chosen="$clone"; chosen_state="Shutdown"; changed_hands=false
-            else
-                template_failed=true
-            fi
+            [[ -z "$chosen" ]] || rm -f "$(claim_file "$chosen")"
+            chosen="$clone"; chosen_state="Shutdown"; changed_hands=false
         fi
         break
     done
@@ -614,6 +632,7 @@ adopt() {
 
 prune() {
     take_pool_lock
+    end_stopped_replacements
     local devices kept=0 udid state number
     devices="$(pool_devices)"
     while IFS=$'\t' read -r udid state number; do
