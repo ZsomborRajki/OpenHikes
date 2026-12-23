@@ -10,20 +10,6 @@
 import CryptoKit
 import Foundation
 
-/// The file a square is written as.
-protocol SquareFile {
-    /// The whole file, packed.
-    func encoded() -> Data
-    /// The body alone, unpacked, which a square's digest is taken over: see
-    /// `TrailCellFile.encodedBody()`.
-    func encodedBody() -> Data
-}
-
-extension TrailCellFile: SquareFile {}
-extension RouteSquareFile: SquareFile {}
-extension PlaceSquareFile: SquareFile {}
-extension TrailGraphSquareFile: SquareFile {}
-
 struct SquareWriter {
     /// The build's directory, or the one it is staged in.
     let directory: URL
@@ -45,7 +31,7 @@ struct SquareWriter {
     ///
     /// - Parameter items: How many routes, places or trails it holds.
     @discardableResult
-    mutating func write(_ file: some SquareFile, named name: String, items: Int) throws -> BuildManifest.Cell {
+    mutating func write(_ file: some PackedFile, named name: String, items: Int) throws -> BuildManifest.Cell {
         let encoded = file.encoded()
         guard encoded.count <= TrailCellBuild.maximumCellBytes else {
             throw BuildError.cellTooLarge(name: name, bytes: encoded.count)

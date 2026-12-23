@@ -86,6 +86,24 @@ nonisolated enum PackedEnvelope {
     }
 }
 
+/// A file of this format.
+nonisolated protocol PackedFile {
+    /// The four letters the file starts with.
+    static var magic: [UInt8] { get }
+    /// The only version this build reads or writes; another is refused.
+    static var formatVersion: UInt8 { get }
+    /// The body alone, unpacked: what a square's digest is taken over, so the
+    /// same contents have to give the same bytes. The system's compressor does
+    /// not promise that from one release to the next.
+    func encodedBody() -> Data
+}
+
+nonisolated extension PackedFile {
+    func encoded() -> Data {
+        PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
+    }
+}
+
 // MARK: - Integers and strings
 
 nonisolated enum PackedVarint {
@@ -162,6 +180,29 @@ nonisolated struct PackedWriter {
             write(UInt64(text.count))
             bytes.append(contentsOf: text)
         }
+    }
+
+    /// What ``PackedReader/readScaleAndStrings()`` reads.
+    mutating func write(scale: Int32, strings: PackedStringTable) {
+        write(UInt64(scale))
+        write(strings: strings)
+    }
+
+    /// What ``PackedReader/readTags(_:)`` reads, in key order: a dictionary's
+    /// own order differs between two runs of the same program.
+    mutating func write(tags: [String: String], strings: inout PackedStringTable) {
+        write(UInt64(tags.count))
+        for (key, value) in tags.sorted(by: { $0.key < $1.key }) {
+            write(strings.index(of: key))
+            write(strings.index(of: value))
+        }
+    }
+
+    /// A count, then that many things, already written to `items`: writing
+    /// them numbers the strings a body has ahead of them.
+    mutating func write(count: Int, of items: Self) {
+        write(UInt64(count))
+        bytes.append(contentsOf: items.bytes)
     }
 }
 
@@ -287,6 +328,14 @@ nonisolated struct PackedPosition {
         latitude &+= try reader.readStep()
         longitude &+= try reader.readStep()
         return try checked(latitude, longitude)
+    }
+
+    /// Writes the next point as the two steps ``step(_:)`` reads.
+    mutating func write(latitude: Int32, longitude: Int32, to writer: inout PackedWriter) {
+        writer.write(step: Int64(latitude) - self.latitude)
+        writer.write(step: Int64(longitude) - self.longitude)
+        self.latitude = Int64(latitude)
+        self.longitude = Int64(longitude)
     }
 
     /// The point at `latitude` and `longitude`, or an error when that is off

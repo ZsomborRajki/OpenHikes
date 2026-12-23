@@ -30,7 +30,7 @@
 import Foundation
 
 /// The routes filed under one square of ``TrailCellGrid``.
-nonisolated struct TrailCellFile: Equatable, Sendable {
+nonisolated struct TrailCellFile: Equatable, PackedFile, Sendable {
     /// One vertex of a way, in ``coordinateScale`` units.
     nonisolated struct Point: Hashable, Sendable {
         var latitude: Int32
@@ -75,44 +75,28 @@ nonisolated struct TrailCellFile: Equatable, Sendable {
 // MARK: - Writing
 
 nonisolated extension TrailCellFile {
-    func encoded() -> Data {
-        PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
-    }
-
-    /// The body alone, unpacked: what a square's digest is taken over. The same
-    /// relations always give the same bytes here, which the system's compressor
-    /// does not promise from one release to the next.
     func encodedBody() -> Data {
         var strings = PackedStringTable()
         var routes = PackedWriter()
         var previousID: Int64 = 0
-        var previous = Point(latitude: 0, longitude: 0)
+        var position = PackedPosition(unitsPerDegree: coordinateScale)
         for relation in relations {
             routes.write(step: relation.id &- previousID)
             previousID = relation.id
-            let tags = relation.tags.sorted { $0.key < $1.key }
-            routes.write(UInt64(tags.count))
-            for (key, value) in tags {
-                routes.write(strings.index(of: key))
-                routes.write(strings.index(of: value))
-            }
+            routes.write(tags: relation.tags, strings: &strings)
             routes.write(UInt64(relation.ways.count))
             for way in relation.ways {
                 routes.write(strings.index(of: way.role))
                 routes.write(UInt64(way.points.count))
                 for point in way.points {
-                    routes.write(step: Int64(point.latitude) - Int64(previous.latitude))
-                    routes.write(step: Int64(point.longitude) - Int64(previous.longitude))
-                    previous = point
+                    position.write(latitude: point.latitude, longitude: point.longitude, to: &routes)
                 }
             }
         }
 
         var body = PackedWriter()
-        body.write(UInt64(coordinateScale))
-        body.write(strings: strings)
-        body.write(UInt64(relations.count))
-        body.bytes.append(contentsOf: routes.bytes)
+        body.write(scale: coordinateScale, strings: strings)
+        body.write(count: relations.count, of: routes)
         return Data(body.bytes)
     }
 }
@@ -139,8 +123,7 @@ nonisolated extension TrailCellFile {
         self.init(relations: relations, coordinateScale: scale)
     }
 
-    /// The four letters a square's file starts with.
-    private static let magic: [UInt8] = Array("OHTC".utf8)
+    static let magic: [UInt8] = Array("OHTC".utf8)
 }
 
 nonisolated private extension PackedReader {

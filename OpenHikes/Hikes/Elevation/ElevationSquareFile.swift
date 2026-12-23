@@ -25,7 +25,8 @@
 
 import Foundation
 
-nonisolated struct ElevationSquareFile: Equatable, Sendable {
+nonisolated struct ElevationSquareFile: Equatable, PackedFile, Sendable {
+    static let magic: [UInt8] = Array("OHEL".utf8)
     static let formatVersion: UInt8 = 1
 
     static let unknown = Int16.min
@@ -56,7 +57,6 @@ nonisolated struct ElevationSquareFile: Equatable, Sendable {
     /// archive.
     var isSeaLevel: Bool { heights.allSatisfy { $0 == 0 } }
 
-    private static let magic: [UInt8] = Array("OHEL".utf8)
     private static let planeCount = 2
     private static let byteBits = 8
     private static let byteMask: UInt16 = 0xFF
@@ -65,11 +65,7 @@ nonisolated struct ElevationSquareFile: Equatable, Sendable {
 // MARK: - Writing
 
 nonisolated extension ElevationSquareFile {
-    func encoded() -> Data {
-        PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
-    }
-
-    /// The body before the envelope packs it: the size, then the two planes.
+    /// The size, then the two planes.
     func encodedBody() -> Data {
         let count = heights.count
         var body = Data(PackedVarint.bytes(of: UInt64(rows)))

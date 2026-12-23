@@ -25,7 +25,7 @@
 
 import Foundation
 
-nonisolated struct RouteSquareFile: Equatable, Sendable {
+nonisolated struct RouteSquareFile: Equatable, PackedFile, Sendable {
     /// One vertex, in ``coordinateScale`` units.
     nonisolated struct Point: Hashable, Sendable {
         var latitude: Int32
@@ -44,7 +44,7 @@ nonisolated struct RouteSquareFile: Equatable, Sendable {
         var points: [Point]
     }
 
-    /// The only version this build reads or writes.
+    static let magic: [UInt8] = Array("OHRS".utf8)
     static let formatVersion: UInt8 = 1
 
     // swiftlint:disable american_spelling_in_copy
@@ -65,20 +65,11 @@ nonisolated struct RouteSquareFile: Equatable, Sendable {
         self.lines = lines
         self.coordinateScale = coordinateScale
     }
-
-    private static let magic: [UInt8] = Array("OHRS".utf8)
 }
 
 // MARK: - Writing
 
 nonisolated extension RouteSquareFile {
-    /// The envelope and the body, packed when that makes it smaller.
-    func encoded() -> Data {
-        PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
-    }
-
-    /// The body alone, unpacked: what a square's digest is taken over, for the
-    /// reason ``TrailCellFile/encodedBody()`` gives.
     func encodedBody() -> Data {
         var strings = PackedStringTable()
         var table = PackedWriter()
@@ -86,16 +77,11 @@ nonisolated extension RouteSquareFile {
         for route in routes {
             table.write(step: route.id &- previousID)
             previousID = route.id
-            let tags = route.tags.sorted { $0.key < $1.key }
-            table.write(UInt64(tags.count))
-            for (key, value) in tags {
-                table.write(strings.index(of: key))
-                table.write(strings.index(of: value))
-            }
+            table.write(tags: route.tags, strings: &strings)
         }
 
         var drawn = PackedWriter()
-        var previous = Point(latitude: 0, longitude: 0)
+        var position = PackedPosition(unitsPerDegree: coordinateScale)
         for line in lines {
             drawn.write(UInt64(line.network.rawValue))
             drawn.write(UInt64(line.routes.count))
@@ -104,19 +90,14 @@ nonisolated extension RouteSquareFile {
             }
             drawn.write(UInt64(line.points.count))
             for point in line.points {
-                drawn.write(step: Int64(point.latitude) - Int64(previous.latitude))
-                drawn.write(step: Int64(point.longitude) - Int64(previous.longitude))
-                previous = point
+                position.write(latitude: point.latitude, longitude: point.longitude, to: &drawn)
             }
         }
 
         var body = PackedWriter()
-        body.write(UInt64(coordinateScale))
-        body.write(strings: strings)
-        body.write(UInt64(routes.count))
-        body.bytes.append(contentsOf: table.bytes)
-        body.write(UInt64(lines.count))
-        body.bytes.append(contentsOf: drawn.bytes)
+        body.write(scale: coordinateScale, strings: strings)
+        body.write(count: routes.count, of: table)
+        body.write(count: lines.count, of: drawn)
         return Data(body.bytes)
     }
 }
