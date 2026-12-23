@@ -22,79 +22,10 @@ import Testing
 @MainActor
 @Suite("Route edit workout retry")
 struct RouteEditWorkoutRetryTests {
-    private static let start = Date(timeIntervalSince1970: 1_750_000_000)
+    private typealias Harness = RouteEditWorkoutHarness
 
-    private static let route: [RouteCoordinate] = (0..<11).map { index in
-        RouteCoordinate(
-            latitude: 47.63 + Double(index) * 0.001,
-            longitude: 12.86,
-            elevation: 600 + Double(index) * 5,
-            timestamp: start.addingTimeInterval(Double(index) * 60)
-        )
-    }
-
-    private static let trimmed = Array(route[0...6])
-
-    /// A hike this phone wrote to Health, with the switch on.
-    private struct Harness {
-        let container: ModelContainer
-        let hike: Hike
-        let writer = StubWorkoutWriter()
-        let queue = HikeWorkoutQueue()
-        let defaults: UserDefaults
-
-        var health: RouteEditWorkout.Health {
-            health(writing: writer)
-        }
-
-        func health(writing writer: any HikeWorkoutWriting) -> RouteEditWorkout.Health {
-            RouteEditWorkout.Health(writer: writer, queue: queue, container: container, defaults: defaults) { .idle }
-        }
-
-        /// Where *Edit Route* saves the hike, asking this harness's Health.
-        var destination: RouteTrimSession.Destination {
-            RouteTrimSession.Destination(hike: hike, context: container.mainContext, health: health) {
-                RouteEditWorkoutRetryTests.route
-            }
-        }
-
-        /// What the hike's sidecar holds owed, as the store has it: the
-        /// line, and its distance while one is filed.
-        var owed: (route: [RouteCoordinate], distanceMeters: Double?) {
-            let state = HikeLocalState.existing(for: hike.id, in: ModelContext(container))
-            let distance = state?.owedWorkoutFiling == nil ? nil : state?.owedWorkoutDistanceMeters
-            return (state?.owedWorkoutRoute ?? [], distance)
-        }
-
-        init() throws {
-            container = try Fixture.modelContainer()
-            hike = Fixture.hike(in: container.mainContext, route: RouteEditWorkoutRetryTests.route)
-            defaults = try #require(UserDefaults(suiteName: "RouteEditWorkoutRetryTests-\(UUID().uuidString)"))
-            defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
-            try HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true
-            try container.mainContext.save()
-        }
-
-        /// An edit's replacement, waited for.
-        func replace(with route: [RouteCoordinate], distanceMeters: Double) async throws {
-            try await RouteEditWorkout.replace(hike, with: route, distanceMeters: distanceMeters, through: health).value
-        }
-
-        /// What a return to the foreground makes, waited for.
-        func retry() async {
-            for task in RouteEditWorkout.retryOwed(through: health) {
-                await task.value
-            }
-        }
-
-        /// A trim whose old workout came out and whose new one Health would
-        /// not take.
-        func failedTrim() async throws {
-            writer.failure = .unavailable
-            try await replace(with: RouteEditWorkoutRetryTests.trimmed, distanceMeters: 660)
-            writer.failure = nil
-        }
-    }
+    private static let route = Harness.route
+    private static let trimmed = Harness.trimmed
 
     @Test("a write that failed once the old workout was out is owed, and a retry writes it")
     func aFailedWriteIsRetried() async throws {
@@ -113,7 +44,7 @@ struct RouteEditWorkoutRetryTests {
         #expect(harness.writer.written.count == 2)
         #expect(request.route == Self.trimmed)
         #expect(request.distanceMeters == 660)
-        #expect(request.endedAt == Self.start.addingTimeInterval(6 * 60))
+        #expect(request.endedAt == Harness.start.addingTimeInterval(6 * 60))
         #expect(harness.owed.distanceMeters == nil)
         #expect(harness.owed.route.isEmpty)
 
@@ -172,9 +103,9 @@ struct RouteEditWorkoutRetryTests {
     func aRetryReadsWhatIsOwedAtItsTurn() async throws {
         let harness = try Harness()
         try await harness.failedTrim()
-        let gate = Gate()
-        harness.queue.enqueue(for: harness.hike.id) { await gate.pass() }
-        await gate.untilWaiting()
+        let gate = TestGate()
+        harness.queue.enqueue(for: harness.hike.id) { await gate.wait() }
+        await settleDelegateHop(until: "the queue is held up") { gate.isHolding }
 
         let revert = try RouteEditWorkout.replace(
             harness.hike,
@@ -214,9 +145,9 @@ struct RouteEditWorkoutRetryTests {
     func aDeletedHikeIsNotWrittenBack() async throws {
         let harness = try Harness()
         try await harness.failedTrim()
-        let gate = Gate()
-        harness.queue.enqueue(for: harness.hike.id) { await gate.pass() }
-        await gate.untilWaiting()
+        let gate = TestGate()
+        harness.queue.enqueue(for: harness.hike.id) { await gate.wait() }
+        await settleDelegateHop(until: "the queue is held up") { gate.isHolding }
 
         let retries = RouteEditWorkout.retryOwed(through: harness.health)
         try HikeDeletion.delete([harness.hike], workouts: harness.writer)
@@ -299,7 +230,7 @@ struct RouteEditWorkoutRetryTests {
         let health = harness.health(writing: held)
 
         let retries = RouteEditWorkout.retryOwed(through: health)
-        await held.gate.untilWaiting()
+        await settleDelegateHop(until: "the older line's write is held") { held.gate.isHolding }
         let edit = try RouteEditWorkout.replace(harness.hike, with: Self.route, distanceMeters: 1100, through: health)
         held.gate.open()
         for task in retries { await task.value }
@@ -335,7 +266,7 @@ struct RouteEditWorkoutRetryTests {
     /// The stub, with every write held at a gate until a suite opens it.
     @MainActor
     private final class GatedWriter: HikeWorkoutWriting {
-        let gate = Gate()
+        let gate = TestGate()
         private let stub: StubWorkoutWriter
 
         init(_ stub: StubWorkoutWriter) {
@@ -343,7 +274,7 @@ struct RouteEditWorkoutRetryTests {
         }
 
         func write(_ request: HikeWorkoutRequest) async throws {
-            await gate.pass()
+            await gate.wait()
             try await stub.write(request)
         }
 
@@ -355,33 +286,36 @@ struct RouteEditWorkoutRetryTests {
             try await stub.deleteWorkoutToReplace(of: hikeID)
         }
     }
+}
 
-    /// Holds whatever passes it until a suite opens it.
-    @MainActor
-    private final class Gate {
-        private var isOpen = false
-        private var isWaiting = false
-        private var waiter: CheckedContinuation<Void, Never>?
-        private var watcher: CheckedContinuation<Void, Never>?
+private extension RouteEditWorkoutHarness {
+    static let trimmedMeters: Double = 660
 
-        func pass() async {
-            guard !isOpen else { return }
-            isWaiting = true
-            watcher?.resume()
-            watcher = nil
-            await withCheckedContinuation { waiter = $0 }
+    /// What the hike's sidecar holds owed, as the store has it: the
+    /// line, and its distance while one is filed.
+    var owed: (route: [RouteCoordinate], distanceMeters: Double?) {
+        let state = HikeLocalState.existing(for: hike.id, in: ModelContext(container))
+        let distance = state?.owedWorkoutFiling == nil ? nil : state?.owedWorkoutDistanceMeters
+        return (state?.owedWorkoutRoute ?? [], distance)
+    }
+
+    /// An edit's replacement, waited for.
+    func replace(with route: [RouteCoordinate], distanceMeters: Double) async throws {
+        try await RouteEditWorkout.replace(hike, with: route, distanceMeters: distanceMeters, through: health).value
+    }
+
+    /// What a return to the foreground makes, waited for.
+    func retry() async {
+        for task in RouteEditWorkout.retryOwed(through: health) {
+            await task.value
         }
+    }
 
-        /// Returns once something is waiting at the gate.
-        func untilWaiting() async {
-            guard !isWaiting else { return }
-            await withCheckedContinuation { watcher = $0 }
-        }
-
-        func open() {
-            isOpen = true
-            waiter?.resume()
-            waiter = nil
-        }
+    /// A trim whose old workout came out and whose new one Health would
+    /// not take.
+    func failedTrim() async throws {
+        writer.failure = .unavailable
+        try await replace(with: Self.trimmed, distanceMeters: Self.trimmedMeters)
+        writer.failure = nil
     }
 }

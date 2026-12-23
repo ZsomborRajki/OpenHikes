@@ -127,16 +127,16 @@ struct WalkSummaryTrailTests {
         let hike = try #require(walk.hike)
         let line = try await shownLine(of: walk)
         let trail = try await WalkSummaryTrail.prepare(along: WalkSummaryRouteKey(walk: walk, line: line))
-        let gate = SegmentGate()
+        let gate = TestGate()
         let task = Task {
             try await trail.coveredSegments(of: walk, on: line) { ranges, profile in
                 await gate.wait()
                 return await WalkHighlight.segments(covering: ranges, along: profile)
             }
         }
-        await settleDelegateHop(until: "the covered-stretch calculation is in flight") { gate.started }
+        await settleDelegateHop(until: "the covered-stretch calculation is in flight") { gate.isHolding }
         hike.replaceRoute(with: hike.route.reversed())
-        gate.resume()
+        gate.open()
 
         await #expect(throws: CancellationError.self) { try await task.value }
     }
@@ -147,37 +147,17 @@ struct WalkSummaryTrailTests {
         let walk = walk(in: context)
         let line = try await shownLine(of: walk)
         let trail = try await WalkSummaryTrail.prepare(along: WalkSummaryRouteKey(walk: walk, line: line))
-        let gate = SegmentGate()
+        let gate = TestGate()
         let task = Task {
             try await trail.coveredSegments(of: walk, on: line) { ranges, profile in
                 await gate.wait()
                 return await WalkHighlight.segments(covering: ranges, along: profile)
             }
         }
-        await settleDelegateHop(until: "the covered-stretch calculation is in flight") { gate.started }
+        await settleDelegateHop(until: "the covered-stretch calculation is in flight") { gate.isHolding }
         task.cancel()
-        gate.resume()
+        gate.open()
 
         await #expect(throws: CancellationError.self) { try await task.value }
-    }
-}
-
-/// Holds a calculation at its await so an edit or cancellation is ordered
-/// before its answer, without a sleep or a race against the route's size.
-@MainActor
-private final class SegmentGate {
-    private(set) var started = false
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    func wait() async {
-        await withCheckedContinuation { continuation in
-            self.continuation = continuation
-            started = true
-        }
-    }
-
-    func resume() {
-        continuation?.resume()
-        continuation = nil
     }
 }

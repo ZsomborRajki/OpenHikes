@@ -156,14 +156,14 @@ struct HikeLinkSharingTests {
 
     @Test("a row let go elsewhere while its save ran has its record withdrawn, not handed out")
     func rowLetGoDuringTheSave() async throws {
-        let gate = HikeLinkPublishGate()
+        let gate = TestGate()
         let publisher = StubHikeLinkPublisher(gate: gate)
         let sharing = sharing(publisher)
         let share = Task { await sharing.share(hike, source: source()) }
-        await gate.waitForArrival()
+        await settleDelegateHop(until: "the save is held") { gate.isHolding }
         for row in try rows() { context.delete(row) }
         try context.save()
-        await gate.open()
+        gate.open()
         let result = await share.value
 
         #expect(throws: HikeLinkFailure.unavailable) { try result.get() }
@@ -172,15 +172,15 @@ struct HikeLinkSharingTests {
 
     @Test("a hike deleted while its link saved has the record taken back, and its name let go")
     func hikeDeletedDuringTheSave() async throws {
-        let gate = HikeLinkPublishGate()
+        let gate = TestGate()
         let publisher = StubHikeLinkPublisher(gate: gate)
         let sharing = sharing(publisher)
         let hikeID = hike.id
         let share = Task { await sharing.share(hike, source: source()) }
-        await gate.waitForArrival()
+        await settleDelegateHop(until: "the save is held") { gate.isHolding }
         context.delete(hike)
         try context.save()
-        await gate.open()
+        gate.open()
         let result = await share.value
 
         #expect(throws: HikeLinkFailure.unavailable) { try result.get() }
@@ -214,18 +214,18 @@ struct HikeLinkSharingTests {
 
     @Test("a stop asked for while a save runs waits for it, so the record it deletes is the one that landed")
     func stopWaitsForTheSave() async throws {
-        let gate = HikeLinkPublishGate()
+        let gate = TestGate()
         let publisher = StubHikeLinkPublisher(gate: gate)
         let sharing = sharing(publisher)
         // Two screens of the hike: the one that asked for the link, and the
         // one opened after it, which asks for the stop.
         let share = Task { await sharing.share(hike, source: source()) }
-        await gate.waitForArrival()
+        await settleDelegateHop(until: "the save is held") { gate.isHolding }
         #expect(sharing.activity(of: hike.id) == .sharing)
         let stop = Task { await sharing.stop(hike) }
         await settleDelegateHop(until: "the stop is queued behind the save") { sharing.operations(for: hike.id) == 2 }
         #expect(sharing.activity(of: hike.id) == .stopping)
-        await gate.open()
+        gate.open()
         let linkID = try linkID(await share.value)
         _ = await stop.value
 

@@ -74,13 +74,13 @@ struct HikeLinkRequestTests {
 
     @Test("a request overtaken by another shows nothing of its own")
     func overtakenRequest() async {
-        let gate = HikeLinkPublishGate()
+        let gate = TestGate()
         let request = makeRequest()
         let sharing = sharing(StubHikeLinkPublisher(gate: gate))
         let share = request.share(hike, source: source(), through: sharing)
-        await gate.waitForArrival()
+        await settleDelegateHop(until: "the save is held") { gate.isHolding }
         request.askToStop()
-        await gate.open()
+        gate.open()
         await share.value
 
         #expect(request.stage == .confirmingStop)

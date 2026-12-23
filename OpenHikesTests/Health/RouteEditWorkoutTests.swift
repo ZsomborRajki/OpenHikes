@@ -14,59 +14,14 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import RealModule
-import SwiftData
 import Testing
 
 @MainActor
 @Suite("Route edit workout")
 struct RouteEditWorkoutTests {
-    private enum Line {
-        static let start = Date(timeIntervalSince1970: 1_750_000_000)
-        static let latitude = 47.63
-        static let longitude = 12.86
-        static let spacing = 0.001
-        static let secondsPerPoint: TimeInterval = 60
-        static let pointCount = 11
-        static let baseElevation: Double = 600
-        static let climbPerPoint: Double = 5
-    }
+    private typealias Harness = RouteEditWorkoutHarness
 
-    private static let route: [RouteCoordinate] = (0..<Line.pointCount).map { index in
-        RouteCoordinate(
-            latitude: Line.latitude + Double(index) * Line.spacing,
-            longitude: Line.longitude,
-            elevation: Line.baseElevation + Double(index) * Line.climbPerPoint,
-            timestamp: Line.start.addingTimeInterval(Double(index) * Line.secondsPerPoint)
-        )
-    }
-
-    /// A hike this phone wrote to Health, with the switch still on.
-    private struct Harness {
-        let container: ModelContainer
-        let hike: Hike
-        let writer = StubWorkoutWriter()
-        let queue = HikeWorkoutQueue()
-        let defaults: UserDefaults
-
-        var health: RouteEditWorkout.Health {
-            health(writing: writer)
-        }
-
-        func health(writing writer: any HikeWorkoutWriting) -> RouteEditWorkout.Health {
-            RouteEditWorkout.Health(writer: writer, queue: queue, container: container, defaults: defaults) { .idle }
-        }
-
-        init(savesToHealth: Bool = true, wroteToHealth: Bool = true) throws {
-            container = try Fixture.modelContainer()
-            hike = Fixture.hike(in: container.mainContext, route: RouteEditWorkoutTests.route)
-            defaults = try #require(UserDefaults(suiteName: "RouteEditWorkoutTests-\(UUID().uuidString)"))
-            defaults.set(savesToHealth, forKey: SettingsSwitch.saveHikesToHealth.key)
-            if wroteToHealth {
-                try HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true
-            }
-            try container.mainContext.save()
-        }
-    }
+    private static let route = Harness.route
 
     @Test("an edit takes the old workout out and writes one of the new line")
     func replacesTheWorkout() async throws {
@@ -85,8 +40,8 @@ struct RouteEditWorkoutTests {
         let request = try #require(harness.writer.written.first)
         #expect(harness.writer.written.count == 1)
         #expect(request.hikeID == harness.hike.id)
-        #expect(request.startedAt == Line.start)
-        #expect(request.endedAt == Line.start.addingTimeInterval(6 * Line.secondsPerPoint))
+        #expect(request.startedAt == Harness.start)
+        #expect(request.endedAt == Harness.start.addingTimeInterval(6 * Harness.secondsPerPoint))
         #expect(request.pauses.isEmpty)
         #expect(request.distanceMeters == 660)
         #expect(request.elevationGainMeters?.isApproximatelyEqual(to: 30, absoluteTolerance: 0.01) == true)
@@ -142,13 +97,8 @@ struct RouteEditWorkoutTests {
         let session = RouteTrimSession()
         await session.load(Self.route)
         session.move(.end, to: session.totalMeters * 0.6)
-        let destination = RouteTrimSession.Destination(
-            hike: harness.hike,
-            context: harness.container.mainContext,
-            health: harness.health
-        ) { Self.route }
 
-        #expect(await session.save(to: destination))
+        #expect(await session.save(to: harness.destination))
         await session.workoutReplacement?.value
 
         #expect(harness.writer.deletedToReplace == [harness.hike.id])
@@ -165,13 +115,8 @@ struct RouteEditWorkoutTests {
         let kept = session.totalMeters * 0.6
         session.move(.end, to: kept)
         await session.reverse()
-        let destination = RouteTrimSession.Destination(
-            hike: harness.hike,
-            context: harness.container.mainContext,
-            health: harness.health
-        ) { Self.route }
 
-        #expect(await session.save(to: destination))
+        #expect(await session.save(to: harness.destination))
         await session.workoutReplacement?.value
 
         #expect(harness.hike.route.allSatisfy { $0.timestamp == nil }, "precondition: the hike's line has no clock")
@@ -189,13 +134,8 @@ struct RouteEditWorkoutTests {
         // Turned round, the start is the walk's end: four tenths of the line
         // off it leaves the walk's first six.
         session.move(.start, to: session.totalMeters * 0.4)
-        let destination = RouteTrimSession.Destination(
-            hike: harness.hike,
-            context: harness.container.mainContext,
-            health: harness.health
-        ) { Self.route }
 
-        #expect(await session.save(to: destination))
+        #expect(await session.save(to: harness.destination))
         await session.workoutReplacement?.value
 
         let request = try #require(harness.writer.written.first)
@@ -209,13 +149,8 @@ struct RouteEditWorkoutTests {
         let session = RouteTrimSession()
         await session.load(Self.route)
         session.move(.end, to: session.totalMeters * 0.6)
-        let destination = RouteTrimSession.Destination(
-            hike: harness.hike,
-            context: harness.container.mainContext,
-            health: harness.health
-        ) { Self.route }
 
-        #expect(await session.save(to: destination))
+        #expect(await session.save(to: harness.destination))
 
         #expect(session.workoutReplacement == nil)
         #expect(harness.writer.deletedToReplace.isEmpty)

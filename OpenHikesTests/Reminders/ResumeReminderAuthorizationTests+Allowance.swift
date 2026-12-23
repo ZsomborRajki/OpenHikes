@@ -199,9 +199,9 @@ extension ResumeReminderAuthorizationTests {
         let harness = MovementReminderHarness.harness()
         await settledPause(subject, in: harness)
         harness.notifier.holdsThePrompt = true
-        observe(subject, meters: leg, after: apart, in: harness)
+        observeStep(subject, meters: leg, after: apart, in: harness)
         guard await harness.notifier.awaitPrompt() else { return }
-        observe(subject, meters: 2000, after: apart + 60, in: harness)
+        observeStep(subject, meters: 2000, after: apart + 60, in: harness)
 
         harness.notifier.answerPrompt(allowing: true)
         await harness.controller.settle()
@@ -282,7 +282,7 @@ extension ResumeReminderAuthorizationTests {
         harness.controller.hasActiveRecording = { recording.isActive }
         await settledPause(.walk, in: harness)
         harness.notifier.holdsThePrompt = true
-        observe(.walk, meters: leg, after: apart, in: harness)
+        observeStep(.walk, meters: leg, after: apart, in: harness)
         guard await harness.notifier.awaitPrompt() else { return }
 
         recording.isActive = true
@@ -377,25 +377,8 @@ extension ResumeReminderAuthorizationTests {
         after seconds: TimeInterval,
         in harness: Harness
     ) async {
-        observe(subject, meters: meters, after: seconds, in: harness)
+        observeStep(subject, meters: meters, after: seconds, in: harness)
         await harness.controller.settle()
-    }
-
-    private func observe(
-        _ subject: Subject,
-        meters: Double,
-        after seconds: TimeInterval,
-        in harness: Harness
-    ) {
-        let taken = start.addingTimeInterval(seconds)
-        switch subject {
-        case .walk:
-            harness.controller.walkObserved(distanceAlongRoute: meters, at: taken)
-        case .recording:
-            harness.controller.recordingObserved(
-                MovementReminderHarness.fix(northOfAnchorBy: meters, takenAt: taken)
-            )
-        }
     }
 
     private func returnFromSettings(in harness: Harness, allowed: Bool) async {

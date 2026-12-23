@@ -24,35 +24,7 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesShared
-import SwiftData
 import Testing
-
-/// What reached the widget, in order: a temperature, or a `nil` for a clear.
-nonisolated private final class LaunchWidgetLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var written: [Double?] = []
-
-    var all: [Double?] {
-        lock.lock()
-        defer { lock.unlock() }
-        return written
-    }
-
-    private func record(_ write: Double?) {
-        lock.lock()
-        defer { lock.unlock() }
-        written.append(write)
-    }
-
-    var seam: WeatherWidgetPublisher.Store {
-        WeatherWidgetPublisher.Store(
-            load: { nil },
-            save: { self.record($0.temperatureCelsius) },
-            clear: { self.record(nil) }
-        )
-    }
-}
 
 private extension WeatherPollingPolicy {
     /// The standard policy with a movement floor a case can wait out.
@@ -80,35 +52,17 @@ struct WeatherPollLaunchTests {
     /// What the location manager reads a fix's age by.
     private let clock = TestClock()
     private let forecasts = PromptForecasts()
-    private let widget = LaunchWidgetLog()
-    private let store: WeatherReadingStore
-    private let manager: WeatherManager
-    private let model: OpenHikesModel
-    private let container: ModelContainer
-    private let sandbox: TileSandbox
+    private let harness: WeatherPollHarness
+
+    private var widget: WeatherWidgetLog { harness.widget }
+    private var store: WeatherReadingStore { harness.store }
+    private var manager: WeatherManager { harness.manager }
+    private var model: OpenHikesModel { harness.model }
 
     init() throws {
-        let defaults = try #require(UserDefaults(suiteName: "weather-launch-\(UUID().uuidString)"))
-        store = WeatherReadingStore(defaults: defaults)
-        manager = WeatherManager(
-            store: store,
-            widgetPublisher: WeatherWidgetPublisher(reload: { /* no widget to redraw */ }, store: widget.seam),
-            readings: forecasts
-        )
-        container = try Fixture.modelContainer()
-        sandbox = TileSandbox()
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                defaults: defaults
-            ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
-            locationManager: LocationManager(manager: DormantLocationSource(), clock: clock.read),
-            weatherManager: manager,
-            defaults: defaults
+        harness = try WeatherPollHarness(
+            forecasts: forecasts,
+            locationManager: LocationManager(manager: DormantLocationSource(), clock: clock.read)
         )
     }
 

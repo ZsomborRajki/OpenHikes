@@ -19,7 +19,6 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesShared
 import Testing
 
 /// A WeatherKit that answers when it is told to, and not before.
@@ -39,33 +38,6 @@ private final class HeldWeatherReadings: WeatherReadingFetching {
     }
 }
 
-/// The App Group, in memory, as a list of what was written to it: a
-/// temperature, or a `nil` for a clear.
-nonisolated private final class WidgetWrites: @unchecked Sendable {
-    private let lock = NSLock()
-    private var written: [Double?] = []
-
-    var all: [Double?] {
-        lock.lock()
-        defer { lock.unlock() }
-        return written
-    }
-
-    private func record(_ write: Double?) {
-        lock.lock()
-        defer { lock.unlock() }
-        written.append(write)
-    }
-
-    var seam: WeatherWidgetPublisher.Store {
-        WeatherWidgetPublisher.Store(
-            load: { nil },
-            save: { self.record($0.temperatureCelsius) },
-            clear: { self.record(nil) }
-        )
-    }
-}
-
 private struct UpdateFailure: Error {}
 
 @MainActor
@@ -79,11 +51,11 @@ struct WeatherUpdateCancellationTests {
         CLLocationCoordinate2D(latitude: 47.5553, longitude: 12.9225),
         name: "Watzmann"
     )
-    private let answer = Self.reading(celsius: 21)
-    private let cached = Self.reading(celsius: 4)
+    private let answer = WeatherSnapshot.clear(celsius: 21)
+    private let cached = WeatherSnapshot.clear(celsius: 4)
 
     private let held = HeldWeatherReadings()
-    private let widget = WidgetWrites()
+    private let widget = WeatherWidgetLog()
     private let store: WeatherReadingStore
     private let manager: WeatherManager
 
@@ -92,18 +64,8 @@ struct WeatherUpdateCancellationTests {
         store = WeatherReadingStore(defaults: defaults)
         manager = WeatherManager(
             store: store,
-            widgetPublisher: WeatherWidgetPublisher(reload: { /* no widget to redraw */ }, store: widget.seam),
+            widgetPublisher: widget.publisher,
             readings: held
-        )
-    }
-
-    private static func reading(celsius: Double) -> WeatherSnapshot {
-        WeatherSnapshot(
-            symbolName: "sun.max.fill",
-            temperature: Measurement(value: celsius, unit: UnitTemperature.celsius),
-            conditionDescription: "Clear",
-            capturedAt: Date(timeIntervalSinceReferenceDate: 1_000_000),
-            conditions: .preview
         )
     }
 

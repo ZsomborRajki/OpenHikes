@@ -49,9 +49,9 @@ struct HikeWorkoutExportCommitTests {
         let commit = try #require(saved, "the hike was committed")
         #expect(commit.owedFiling != nil, "a process ended at this commit still owes Health the walk")
         #expect(commit.owedRoute == hike.route)
-        await Self.settle(hike, on: harness)
+        await harness.settle(hike)
         #expect(harness.writer.written.count == 1)
-        #expect(Self.isOwed(hike, on: harness) == false)
+        #expect(harness.isOwed(hike) == false)
     }
 
     /// A process ended at the hike's commit runs nothing after it. The next
@@ -73,15 +73,15 @@ struct HikeWorkoutExportCommitTests {
         let recovered = try harness.persist(sessionID: sessionID)
         #expect(recovered.id == sessionID)
         #expect(!recovered.isRecording, "precondition: the recovery found the hike saved")
-        await Self.settle(recovered, on: harness)
+        await harness.settle(recovered)
         #expect(harness.writer.written.isEmpty, "the recovery writes nothing of a hike already saved")
 
-        await Self.retry(on: harness)
+        await harness.retry()
 
         #expect(harness.writer.written.count == 1)
         #expect(harness.writer.written.first?.route == recovered.route)
         #expect(harness.writer.deletedToReplace.isEmpty, "Health was asked nothing before the process ended")
-        #expect(Self.isOwed(recovered, on: harness) == false)
+        #expect(harness.isOwed(recovered) == false)
     }
 
     /// A refused save leaves a draft that can still be saved, and its
@@ -107,10 +107,10 @@ struct HikeWorkoutExportCommitTests {
         case .newHike: #expect(state == nil, "no sidecar for a hike that was not kept")
         }
         let hike = try harness.persist(sessionID: sessionID)
-        await Self.settle(hike, on: harness)
+        await harness.settle(hike)
         #expect(harness.writer.written.count == 1)
         #expect(harness.writer.deletedToReplace.isEmpty)
-        #expect(Self.isOwed(hike, on: harness) == false)
+        #expect(harness.isOwed(hike) == false)
     }
 
     // MARK: - Harness
@@ -141,32 +141,6 @@ struct HikeWorkoutExportCommitTests {
         harness.context.insert(draft)
         draft.ownsRecordingDraft = true
         try harness.context.save()
-    }
-
-    /// Waits for everything asked of Health for `hike` so far.
-    private static func settle(_ hike: Hike, on harness: Harness) async {
-        await harness.recorder.workoutQueue.enqueue(for: hike.id) { /* a turn behind the export */ }.value
-    }
-
-    /// What a return to the foreground makes, waited for.
-    private static func retry(on harness: Harness) async {
-        guard let health = RouteEditWorkout.Health(
-            recorder: harness.recorder,
-            container: harness.context.container,
-            defaults: harness.defaults
-        ) else {
-            Issue.record("the harness's recorder has a writer")
-            return
-        }
-        for task in RouteEditWorkout.retryOwed(through: health) {
-            await task.value
-        }
-    }
-
-    /// Whether `hike` owes Health a workout, as the store has it.
-    private static func isOwed(_ hike: Hike, on harness: Harness) -> Bool {
-        HikeLocalState.existing(for: hike.id, in: ModelContext(harness.context.container))?
-            .owedWorkoutFiling != nil
     }
 }
 
