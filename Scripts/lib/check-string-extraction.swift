@@ -199,7 +199,7 @@ private final class ExtractionCheck: SyntaxVisitor {
         "Logger", "debug", "info", "notice", "warning", "error", "fault", "log", "print",
         "assert", "assertOffMainThread", "assertionFailure", "precondition", "preconditionFailure", "fatalError",
         "accessibilityIdentifier", "appendingPathComponent", "appendingPathExtension", "setValue",
-        "NSPredicate", "ParseStrategy", "persisted", "OverpassConversation",
+        "NSPredicate", "ParseStrategy", "persisted", "OverpassConversation", "folder",
     ]
 }
 
