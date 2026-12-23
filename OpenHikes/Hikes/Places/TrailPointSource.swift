@@ -39,8 +39,8 @@
 //  query, the decode and the seam.
 //
 //  A `struct` rather than an actor for exactly that reason: it holds nothing
-//  mutable. The conversation behind it does, and that one is an actor; the
-//  store is a value over a directory, like ``CuratedTrailStore``.
+//  mutable. Neither does the conversation behind it, and the store is a value
+//  over a directory, like ``CuratedTrailStore``.
 //
 
 import CoreLocation
