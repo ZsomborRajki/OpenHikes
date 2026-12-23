@@ -81057,114 +81057,114 @@
         }
       }
     },
-    "None of these has a place on the trail yet — pick a point on the graph first." : {
+    "None of these has a place on the trail." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Žádná z nich zatím nemá místo na trase – nejdřív vyberte bod na grafu."
+            "value" : "Žádná z nich nemá místo na trase."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keines davon ist bisher auf dem Weg verortet – wähle zuerst einen Punkt im Diagramm."
+            "value" : "Keines davon ist auf dem Weg verortet."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Καμία από αυτές δεν έχει ακόμη θέση στο μονοπάτι – επιλέξτε πρώτα ένα σημείο στο γράφημα."
+            "value" : "Καμία από αυτές δεν έχει θέση στο μονοπάτι."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ninguna de estas fotos está ubicada aún en el sendero: elige primero un punto en el gráfico."
+            "value" : "Ninguna de estas fotos está ubicada en el sendero."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune de ces photos n’est encore placée sur le sentier – choisissez d’abord un point sur le graphique."
+            "value" : "Aucune de ces photos n’est placée sur le sentier."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nijedna od njih još nema mjesto na stazi – najprije odaberite točku na grafikonu."
+            "value" : "Nijedna od njih nema mjesto na stazi."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ezek egyikének sincs még helye az útvonalon – előbb válasszon egy pontot a grafikonon."
+            "value" : "Ezek közül egyik sem kapott helyet az útvonalon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuna di queste ha ancora una posizione sul sentiero: prima scegli un punto sul grafico."
+            "value" : "Nessuna di queste ha una posizione sul sentiero."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "どの写真にもまだトレイル上の位置がありません。先にグラフ上の地点を選んでください。"
+            "value" : "どの写真にもトレイル上の位置がありません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geen van deze heeft al een plek op het pad – kies eerst een punt in de grafiek."
+            "value" : "Geen van deze heeft een plek op het pad."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Żadne z nich nie ma jeszcze miejsca na szlaku – najpierw wybierz punkt na wykresie."
+            "value" : "Żadne z nich nie ma miejsca na szlaku."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhuma destas tem um lugar na trilha ainda — escolha primeiro um ponto no gráfico."
+            "value" : "Nenhuma destas tem um lugar na trilha."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhuma destas tem ainda um local no trilho — escolha primeiro um ponto no gráfico."
+            "value" : "Nenhuma destas tem um local no trilho."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Niciuna dintre aceste poze nu are încă un loc pe traseu – alegeți mai întâi un punct pe grafic."
+            "value" : "Niciuna dintre aceste poze nu are un loc pe traseu."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ни одно из них пока не привязано к тропе — сначала выберите точку на графике."
+            "value" : "Ни одно из них не привязано к тропе."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen av dessa har en plats på leden än – välj först en punkt i diagrammet."
+            "value" : "Ingen av dessa har en plats på leden."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bunların hiçbirinin henüz parkurda bir yeri yok – önce grafikte bir nokta seçin."
+            "value" : "Bunların hiçbirinin parkurda bir yeri yok."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Жодне з них ще не привʼязано до стежки — спочатку виберіть точку на графіку."
+            "value" : "Жодне з них не привʼязано до стежки."
           }
         }
       }
