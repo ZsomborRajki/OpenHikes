@@ -2,9 +2,9 @@
 //  ScreenshotUITests+Chart.swift
 //  OpenHikesUITests
 //
-//  Select a place on the trail by the chart's spoken progress, not a guessed
-//  share of its frame: that frame includes axes whose widths vary by device
-//  and locale. Each tap narrows the measured range until the tracker agrees.
+//  Selects a place on the trail by the progress the chart speaks, and not by a
+//  share of its frame, which includes axes whose widths vary by device and
+//  locale. Each tap narrows the range until the tracker agrees.
 //
 
 import XCTest
@@ -17,8 +17,8 @@ extension ScreenshotUITests {
         lateChartProgress, endChartProgress, middleChartProgress, middleChartProgress, 1,
     ]
 
-    /// Exercise the capture helper where probes can land beyond the plot,
-    /// and where a second selection already has the requested rounded value.
+    /// The helper itself, where a probe can land beyond the plot, and where a
+    /// second selection already has the rounded value asked for.
     @MainActor
     func testSelectsChartProgressThroughAxesAndRoundedValues() throws {
         let app = launchApp(arguments: [
@@ -60,8 +60,8 @@ extension ScreenshotUITests {
                 return
             }
             if abs(percent - targetPercent) <= 1 { return }
-            // Axes do not select a point, and nearby probes can speak the
-            // same rounded value. Keep searching inside the responsive plot.
+            // Axes do not select a point, and nearby probes can speak the same
+            // rounded value, so this keeps searching inside the plot.
             if !changed, let lastResponsivePosition {
                 if position > lastResponsivePosition {
                     upper = position

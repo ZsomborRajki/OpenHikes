@@ -2,25 +2,21 @@
 //  MapModesUITests.swift
 //  OpenHikesUITests
 //
-//  *Map Modes*: that the pill on the map opens it, that a card chosen there
-//  is the map drawn behind it, and that it can present at all — the sheet is
-//  attached inside the map sheet's contents.
-//
-//  None of it is a state a unit test can reach. Which view a presentation is
-//  attached to is resolved only by a running app, as `MapScreenAlertUITests`
-//  says of the alerts.
+//  *Map Modes*: that the pill on the map opens it, that a card chosen there is
+//  the map drawn behind it, and that it can present at all. The sheet is
+//  attached inside the map sheet's contents, and which view a presentation is
+//  attached to is resolved only by a running app.
 //
 
 import XCTest
 
 nonisolated final class MapModesUITests: XCTestCase {
-    /// The whole trip: open, choose, see the map behind change, close, and
-    /// find the choice held.
+    /// Open, choose, see the map behind change, close, and find the choice
+    /// held.
     ///
-    /// The map's own credit line is the witness that the map changed. It
-    /// credits the raster map's providers and the routes over it, and MapKit
-    /// draws its own for Apple's, so with the routes off it is there over
-    /// OpenStreetMap and gone over Apple Maps.
+    /// The map's own credit line shows that the map changed. MapKit draws its
+    /// own for Apple's maps, so with the hiking routes off the line is there
+    /// over the OpenHikes map and gone over Apple Maps.
     @MainActor
     func testChoosingAMapChangesTheMapBehindTheSheet() {
         let app = launchApp()
@@ -38,8 +34,8 @@ nonisolated final class MapModesUITests: XCTestCase {
         openMapModes(in: app)
         let openStreetMap = element("provider-row-osm", in: app)
         XCTAssertTrue(openStreetMap.isSelected, "the map being drawn should be the selected card")
-        // The routes are OpenStreetMap's and credited over any map, Apple's
-        // included, so the line tells the two maps apart only without them.
+        // The routes are credited over any map, Apple's included, so the line
+        // tells the two maps apart only without them.
         let clean = element("hiking-routes-off", in: app)
         clean.tap()
         XCTAssertTrue(waitUntilSelected(clean), "the clean map should become the chosen picture")
@@ -70,14 +66,12 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
-    /// OpenHikes Dark is the second card, beside the map it is the night's
-    /// half of, and is chosen like any other: its summary
-    /// stands under the row, and the map behind keeps OpenStreetMap's
-    /// credit, whose data it is drawn from too.
+    /// OpenHikes Dark is the second card, and is chosen like any other: its
+    /// summary stands under the row, and the map behind credits OpenStreetMap,
+    /// whose data it is drawn from.
     ///
-    /// A launch for UI tests reaches no tile server, and no raster tiles
-    /// stand behind this map, so neither the card nor the map draws a tile.
-    /// What is held here is the choice.
+    /// A UI launch reaches no tile server, and no raster tiles stand behind
+    /// this map, so neither the card nor the map draws a tile.
     @MainActor
     func testTheDarkMapIsTheSecondCardAndCanBeChosen() {
         let app = launchApp()
@@ -114,13 +108,9 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
-    /// OpenHikes Terrain is the third card, after the dark map and ahead
-    /// of Apple's: the summary is its own, and the map behind credits the heights its relief is shaded
-    /// from beside OpenStreetMap.
-    ///
-    /// As with the dark map, a launch for UI tests reaches no tile server,
-    /// so neither the card nor the map draws a tile. What is held here is
-    /// the choice and the credit.
+    /// OpenHikes Terrain is the third card, with a summary of its own, and the
+    /// map behind credits the heights its relief is shaded from beside
+    /// OpenStreetMap. No tile is drawn here either.
     @MainActor
     func testTheTerrainMapIsTheThirdCardAndCanBeChosen() {
         let app = launchApp()
@@ -167,9 +157,9 @@ nonisolated final class MapModesUITests: XCTestCase {
     /// A sheet stays a sheet with the phone on its side, where one left to
     /// adapt would cover the map it is choosing.
     ///
-    /// The map may show above the sheet or beside it. A phone on its side
-    /// draws the sheet as a card in the middle of the bottom edge, and a
-    /// card taller than the window reaches its top, with the map still on either side of it.
+    /// The map may show above the sheet or beside it: a phone on its side draws
+    /// the sheet as a card in the middle of the bottom edge, and one taller
+    /// than the window reaches its top.
     @MainActor
     func testMapModesLeavesTheMapInViewInLandscape() {
         let app = launchApp()
@@ -189,14 +179,12 @@ nonisolated final class MapModesUITests: XCTestCase {
         closeMapModes(in: app)
     }
 
-    /// *Hiking Routes*, as two pictures under the cards: the routes are
-    /// chosen at first, and the clean map takes them off the map behind the
-    /// sheet, held once the sheet is closed and opened again.
+    /// *Hiking Routes*, as two pictures under the cards: the routes are chosen
+    /// at first, and the clean map takes them off the map behind the sheet.
     ///
-    /// Over Apple's map the map's credit line is the witness: the layer is
-    /// OpenStreetMap's routes, so the line names OpenStreetMap there only
-    /// while the layer is drawn. A launch for UI tests fetches no squares, so
-    /// the routes themselves never show.
+    /// Read off the credit line over Apple's map, which names OpenStreetMap
+    /// there only while the layer is on. A UI launch fetches no squares, so the
+    /// routes themselves never show.
     @MainActor
     func testHikingRoutesPicturesSwitchTheLayer() {
         let app = launchApp()
@@ -237,9 +225,9 @@ nonisolated final class MapModesUITests: XCTestCase {
     /// above the sheet or of its width beside it, to count as in view.
     private static let leastMapShare: CGFloat = 0.1
 
-    /// A place card leaves the map live behind it, the pill included, and
-    /// the map sheet is already presenting the card. *Map Modes* asked for
-    /// from under it used to wait, and come up when the card was closed.
+    /// A place card leaves the map live behind it, the pill included, while the
+    /// map sheet is presenting the card. So the card has to present *Map Modes*
+    /// itself.
     @MainActor
     func testMapModesOpensOverAPlaceCard() {
         let app = launchApp(arguments: PlaceFixture.aroundArguments)
@@ -251,17 +239,17 @@ nonisolated final class MapModesUITests: XCTestCase {
 
         app.buttons["places-around-card-close"].tap()
         XCTAssertTrue(waitUntil { !card.exists })
-        // A sheet that had queued behind the card comes up only once the
-        // card has finished going, so this waits out that much.
+        // A sheet queued behind the card comes up once the card has finished
+        // going, so this waits out that much.
         XCTAssertFalse(
             element("map-modes-title", in: app).waitForExistence(timeout: UITestTimeout.brief),
             "closing the card should bring nothing back"
         )
     }
 
-    /// *Offline Maps* is pushed onto the map sheet, under the card *Map
-    /// Modes* came up over, so the card goes first and the list opens in
-    /// front of the map rather than behind the card.
+    /// *Offline Maps* is pushed onto the map sheet, which is under the card
+    /// *Map Modes* came up over. So the card goes first, or the list would open
+    /// behind it.
     @MainActor
     func testOfflineMapsFromMapModesOverAPlaceCardClosesTheCard() {
         let app = launchApp(arguments: PlaceFixture.aroundArguments)
@@ -277,8 +265,7 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
-    /// The trail maker's place card is the other card that leaves the map
-    /// live, and presents *Map Modes* over itself the same way.
+    /// The trail maker's place card leaves the map live too.
     @MainActor
     func testMapModesOpensOverTheMakersPlaceCard() {
         let app = launchApp()
@@ -289,9 +276,9 @@ nonisolated final class MapModesUITests: XCTestCase {
         XCTAssertTrue(card.exists, "the card should still be up under it")
     }
 
-    /// Which sheet presents *Map Modes* follows the cards' own appearing and
-    /// going. A card taken through a turn of the phone and closed must leave
-    /// the map sheet the presenter again, or the pill opens nothing.
+    /// Which sheet presents *Map Modes* follows the cards' appearing and going.
+    /// A card taken through a turn of the phone and closed must leave the map
+    /// sheet the presenter again, or the pill opens nothing.
     @MainActor
     func testMapModesOpensAfterACardWentThroughARotation() {
         let app = launchApp(arguments: PlaceFixture.aroundArguments)

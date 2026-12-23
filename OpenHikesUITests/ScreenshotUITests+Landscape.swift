@@ -2,10 +2,10 @@
 //  ScreenshotUITests+Landscape.swift
 //  OpenHikesUITests
 //
-//  Compose the same captures in the side panel: the open Duo's on its side,
-//  and an iPad's. Read the scrolling viewport and the share
-//  boxes rather than accepting a hit-test result, which on the Duo comes from
-//  the folded-away cover display and on an iPad is no for the whole panel.
+//  The captures where the sheet is a panel beside the map, on an open iPhone
+//  Duo and an iPad. They read the scrolling viewport and never a hit test,
+//  which is no use there: see `WindowSupport.swift`. And how long a map is
+//  given to settle, on every device.
 //
 
 import XCTest
@@ -14,30 +14,23 @@ extension ScreenshotUITests {
     private static let landscapeContentMargin: CGFloat = 12
     static let mapQuietInterval: TimeInterval = 3
     /// How long a map has to draw its tiles in and come to rest. A map with
-    /// relief works each tile's light and contours out on the device, which
-    /// a Debug build on a simulator is slow at: OpenHikes Terrain Dark under
-    /// the recording was still drawing tiles twenty seconds after its last
-    /// zoom, where the flat maps are done in five.
+    /// relief works each tile's light and contours out on the device, which is
+    /// slow in a Debug build on a simulator: still drawing after twenty
+    /// seconds, where a flat map is done in five.
     static let mapSettleTimeout: TimeInterval = 120
 
     /// How many drags the panel gets to come back to its top.
     private static let panelTopPasses = 8
 
-    /// Importing photos leaves the panel scrolled to Find Photos. Bring it
-    /// back to its top, so the hike's screen reads from its profile down
-    /// beside the map it is drawn on, and the chart is there to be tapped.
+    /// Draws the panel back to its top, from the photographs the import leaves
+    /// it scrolled to, until a drag moves nothing.
     ///
-    /// Drawn down until a drag moves nothing, which is the top. The hike's
-    /// title used to be drawn up to the panel's top edge instead, while the
-    /// title was the first thing on the screen; with the profile above it, an
-    /// iPad's panel runs out of screen to scroll before the title gets there.
+    /// Each look waits for the chart to come to rest: a panel drawn down at its
+    /// top springs back, so read on the way the chart always seems to have
+    /// moved.
     ///
-    /// Each look waits for the chart to come to rest. A panel drawn down at
-    /// its top springs back, and read on the way the chart is never where it
-    /// was: on the open iPhone Duo eight drags at the top all read as moves.
-    ///
-    /// From the panel's leading edge, because a drag across the chart moves
-    /// its tracker and not the panel.
+    /// From the panel's leading edge, because a drag across the chart moves its
+    /// tracker and not the panel.
     @MainActor
     func positionLandscapeHikeHeader(in app: XCUIApplication) {
         let chart = element("elevation-chart", in: app)
@@ -63,8 +56,8 @@ extension ScreenshotUITests {
         XCTFail("the side panel should scroll back to the top of the hike's screen")
     }
 
-    /// Where `target` is once it has stopped moving, or `nil` where it is
-    /// not on the screen at all.
+    /// Where `target` is once it has stopped moving, or `nil` where it is not
+    /// there at all.
     @MainActor
     private func restingFrame(of target: XCUIElement) -> CGRect? {
         guard target.exists else { return nil }
@@ -85,9 +78,8 @@ extension ScreenshotUITests {
             XCTAssertTrue(scrollIntoView(strip, in: app))
             return
         }
-        // An iPad's panel is tall enough to show the gallery under the chart
-        // that was just tapped, with nothing scrolled: the whole frame as it
-        // stands, and a strip that no drag could bring to the bottom edge.
+        // An iPad's panel shows the gallery under the chart with nothing
+        // scrolled, and no drag could bring the strip to its bottom edge.
         let viewport = scrollContainer(in: app).frame.intersection(windowFrame(of: app))
         if viewport.contains(strip.frame) { return }
         alignInScreenshotViewport(
@@ -95,9 +87,8 @@ extension ScreenshotUITests {
         )
     }
 
-    /// Element gestures can miss a Duo's display: ten zooms left the
-    /// measured stroke unchanged. Target the capture's display explicitly
-    /// whenever the device has two screens.
+    /// An element gesture can miss a Duo's display, so where the device has two
+    /// screens the capture's own is named.
     @MainActor
     func zoomRecordingMapOut(in app: XCUIApplication) {
         let map = mapElement(in: app)
@@ -112,14 +103,14 @@ extension ScreenshotUITests {
         ))
     }
 
-    /// Observe rendered tiles and their final redraw, including replacement
-    /// of lower-resolution fallback tiles after the camera move.
+    /// Waits for the tiles to be drawn and for their last redraw, in which
+    /// finer tiles replace the ones that stood in for them after the camera
+    /// moved.
     ///
-    /// `requireTerrain` also asks for most of the map to be coloured land, and
-    /// `rejectSmallLoadingPatches` for next to none of it to be loading grid:
-    /// what a frame can ask depends on its map's palette, which
-    /// ``screenshotMapSample(in:on:map:requireTerrain:rejectSmallLoadingPatches:)``
-    /// has the reasons for.
+    /// `requireTerrain` also asks for most of the map to be colored land, and
+    /// `rejectSmallLoadingPatches` for next to none of it to be loading grid.
+    /// What a frame can ask depends on its map's palette: see
+    /// ``screenshotMapSample(in:on:map:requireTerrain:rejectSmallLoadingPatches:)``.
     @MainActor
     func settleScreenshotMapTiles(
         in app: XCUIApplication,
@@ -153,9 +144,8 @@ extension ScreenshotUITests {
     }
 
     /// Waits until nothing in the capture has changed for the quiet interval
-    /// the map frames wait for: what a frame whose map is not most of the
-    /// picture waits on, *Map Modes* for its cards' previews and the weather
-    /// for its sheet.
+    /// the map frames wait for. For a frame whose map is not most of the
+    /// picture: *Map Modes*, for its cards' previews, and the weather.
     @MainActor
     func settleScreenshotScreen(in app: XCUIApplication, until message: String) {
         let display = screenshotDisplay(in: app)

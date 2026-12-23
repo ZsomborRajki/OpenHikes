@@ -2,20 +2,15 @@
 //  MapModesUITests+TerrainDark.swift
 //  OpenHikesUITests
 //
-//  OpenHikes Terrain Dark on *Map Modes*: where its card stands, and that it
-//  is chosen like any other map.
-//
-//  As with the other OpenHikes maps, a launch for UI tests reaches no tile
-//  server and no heights, so neither the card nor the map draws a tile.
-//  What is held here is the choice and the credit.
+//  OpenHikes Terrain Dark on *Map Modes*. No tile is drawn here: see the other
+//  OpenHikes maps in `MapModesUITests.swift`.
 //
 
 import XCTest
 
 extension MapModesUITests {
-    /// The fourth card, between OpenHikes Terrain, which it is the night's
-    /// half of, and Apple's maps. The map behind credits the heights its
-    /// relief is shaded from beside OpenStreetMap, as the light one does.
+    /// The fourth card, before Apple's maps. The map behind credits the heights
+    /// its relief is shaded from beside OpenStreetMap, as the light one does.
     @MainActor
     func testTheDarkTerrainMapIsTheFourthCardAndCanBeChosen() {
         let app = launchApp()

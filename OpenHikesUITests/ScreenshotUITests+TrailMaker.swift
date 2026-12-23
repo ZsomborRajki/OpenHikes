@@ -2,42 +2,25 @@
 //  ScreenshotUITests+TrailMaker.swift
 //  OpenHikesUITests
 //
-//  App Store frame 06, the trail maker, in a file of its own because
-//  `ScreenshotUITests.swift` is at the length the linter allows. An extension
-//  rather than a class, so `Scripts/screenshots.sh` still reaches it by the
-//  one suite name it runs.
+//  App Store frame 06, the trail maker.
 //
 
 import XCTest
 
 extension ScreenshotUITests {
-    /// Drawing a trail: the one frame in the set that shows the app *making*
-    /// something rather than showing something, and the one that is somewhere
-    /// else. Every other frame is of the Königssee, which a listing read in
-    /// Colorado or Kraków takes for where the app works. This one plans the
-    /// round of the Tre Cime di Lavaredo, in the Dolomites: four huts, and
-    /// back to the first, numbered on OpenHikes Terrain.
-    ///
-    /// **A loop**, closed with *Back to Start*, because a route that returns
-    /// to its start is what most day walks are and what the maker draws as
-    /// one leg more.
+    /// A route round the Tre Cime di Lavaredo: four huts, and back to the first
+    /// with *Back to Start*. Somewhere else than the other frames, so that the
+    /// listing does not say the app works at the Königssee alone.
     ///
     /// **Walking, not Hiking.** A Hiking leg follows the trail graph, which no
-    /// launch under automation is given. Walking asks Apple Maps, and
-    /// `--ui-test-live-maker` lets this one launch do so, and read the climb
-    /// from the elevation squares as a hiker's launch does — see
-    /// ``AppLaunchEnvironment/asksLiveMakerServices``. Apple's walking answer
-    /// between these huts is the path the map draws between them.
+    /// launch under automation is given. Walking asks Apple Maps, which
+    /// `--ui-test-live-maker` lets this launch do: see
+    /// ``AppLaunchEnvironment/asksLiveMakerServices``.
     ///
-    /// **The stops are searched for rather than pressed.** This frame used to
-    /// press four points onto the map, and a press lands wherever a camera
-    /// still settling puts it — measured at up to 0.28 of the screen away
-    /// from the tap. A name lands on the place.
-    ///
-    /// The map is opened over the Tre Cime by `--ui-test-map-start`, so the
-    /// search is answered near them and the launch needs no location: the
-    /// walk is planned from home, and a location dot in the Dolomites would
-    /// say otherwise.
+    /// **The stops are searched for and not pressed.** A press lands wherever a
+    /// camera still settling puts it, up to 0.28 of the screen from the tap.
+    /// `--ui-test-map-start` opens the map over the peaks, so the search is
+    /// answered near them with no location.
     @MainActor
     func testCapturesDrawingATrail() {
         let app = launchApp(arguments: Self.arguments([
@@ -53,8 +36,7 @@ extension ScreenshotUITests {
         chooseWalking(in: app)
 
         for (index, stop) in Self.searchedStops.enumerated() {
-            // Scrolled to rather than tapped where it stands, so *Add Stop*
-            // is reached where the stops above it have pushed it out of
+            // Scrolled to, because the stops above it push *Add Stop* out of
             // sight.
             scrollToTap(element(stop.row, in: app), in: app)
             pickSearchResult(stop, in: app)
@@ -76,30 +58,25 @@ extension ScreenshotUITests {
 
     // MARK: - Support
 
-    /// One stop of the drawn frame: which row opens its search, what is typed,
-    /// and the suggestion that is tapped.
+    /// One stop of the route.
     private struct SearchedStop {
         /// The row whose tap opens the search this stop is picked in.
         let row: String
-        /// What is typed. Plain ASCII, since typing an accent through the
-        /// simulator's keyboard is one more thing that can go wrong for no
-        /// gain.
+        /// What is typed. Plain ASCII, because an accent through the
+        /// simulator's keyboard is one more thing to go wrong.
         let query: String
         /// The suggestion's title, which is also what the stop is called.
         let title: String
     }
 
-    /// The middle of the round, between the peaks and the Dreizinnenhütte,
-    /// where the map opens: `--ui-test-map-start`'s latitude and longitude.
+    /// The middle of the round, where the map opens: `--ui-test-map-start`'s
+    /// latitude and longitude.
     private static let treCime = "46.6187,12.3023"
 
-    /// Start, destination, then *Add Stop* twice, which appends: the round
-    /// in the order it is walked, clockwise from the car park at Rifugio
-    /// Auronzo, under the south faces to Rifugio Lavaredo, over the saddle to
-    /// the Dreizinnenhütte and the view the walk is for, and back under the
-    /// north faces by the Langalm, which Apple's map knows by its Italian
-    /// name. Each title is how Apple's own entry for the place begins, and
-    /// Apple's entry for Rifugio Lavaredo begins with its German name.
+    /// The round in the order it is walked, clockwise from the car park at
+    /// Rifugio Auronzo. Each title is how Apple's own entry for the place
+    /// begins, which for Rifugio Lavaredo is its German name and for the
+    /// Langalm its Italian one.
     private static let searchedStops = [
         SearchedStop(row: "trail-draft-open-start", query: "Rifugio Auronzo", title: "Rifugio Auronzo"),
         SearchedStop(row: "trail-draft-open-destination", query: "Rifugio Lavaredo", title: "Lavaredo Hütte"),
@@ -107,18 +84,14 @@ extension ScreenshotUITests {
         SearchedStop(row: "trail-draft-add-stop", query: "Malga Langalm", title: "malga Grava Longa"),
     ]
 
-    /// How long the walked route has to arrive in: an Apple directions
-    /// answer for each leg, the maker's two-second settle, and the heights
-    /// from the tile server.
+    /// How long the walked route has to arrive in: an Apple directions answer
+    /// for each leg, the maker's two-second settle, and the heights from the
+    /// tile server.
     private static let walkedRouteTimeout: TimeInterval = 90
 
-    /// Selects Walking, before the first stop so no leg is ever routed as a
-    /// straight Hiking line first and then re-routed.
-    ///
-    /// Through ``tapUntilSelected(_:timeout:)``, because this is the second
-    /// segmented picker whose first tap is lost in dark appearance. It was
-    /// blamed on the location alert first; with no alert the dark pass still
-    /// lost the tap on both attempts.
+    /// Selects Walking, before the first stop, so that no leg is routed as
+    /// Hiking first. A first tap here is lost in dark appearance: see
+    /// ``tapUntilSelected(_:timeout:)``.
     @MainActor
     private func chooseWalking(in app: XCUIApplication) {
         let walking = app.segmentedControls["trail-draft-mode"].buttons["Walking"]
@@ -129,11 +102,10 @@ extension ScreenshotUITests {
     /// Types a stop's name into the search sheet and taps the suggestion that
     /// is that place.
     ///
-    /// Matched by how its label begins, which is its title: the completer
-    /// answers "Rifugio Lavaredo" with the path to it and the saddle above
-    /// it as well, further down. Not "Rifugio Locatelli" for the third stop,
-    /// though Apple lists one by that name: it is an address in Auronzo, at
-    /// the foot of the road, and the hut is listed under its German name.
+    /// Matched by how its label begins, which is its title: "Rifugio Lavaredo"
+    /// is also answered with the path to it and the saddle above it. The third
+    /// stop is not searched as "Rifugio Locatelli", which Apple lists as an
+    /// address in Auronzo, at the foot of the road.
     @MainActor
     private func pickSearchResult(_ stop: SearchedStop, in app: XCUIApplication) {
         let field = element("trail-stop-search-field", in: app)
@@ -158,10 +130,8 @@ extension ScreenshotUITests {
         )
     }
 
-    /// The keyboard's one-time *slide to type* card, which a simulator erased
-    /// for every run shows on the first keyboard it raises — over the
-    /// suggestions this frame is about to tap. A bounded wait for something
-    /// that is usually absent, which is what ``UITestTimeout/brief`` is for.
+    /// The keyboard's one-time *slide to type* card, which a freshly erased
+    /// simulator shows over the suggestions on the first keyboard it raises.
     @MainActor
     private func dismissKeyboardTip(in app: XCUIApplication) {
         let tip = app.buttons["Continue"]
@@ -171,12 +141,11 @@ extension ScreenshotUITests {
     }
 
     /// Waits until every leg has come back from Apple, the way back to the
-    /// start among them, and the climb has come back for that same line.
+    /// start among them, and the climb for that same line.
     ///
-    /// Read in one condition rather than two waits, because the two undo each
-    /// other: the maker drops a measured climb the instant its line moves, so
-    /// a climb for the straight line can arrive while a leg is still being
-    /// routed, and then vanish. Both at once is only true of the finished line.
+    /// One condition and not two waits: the maker drops a measured climb the
+    /// instant its line moves, so a climb for the straight line can arrive
+    /// while a leg is still being routed, and then vanish.
     @MainActor
     private func waitForTheWalkedRoute(in app: XCUIApplication) {
         let header = app.descendants(matching: .any)
@@ -204,9 +173,8 @@ extension ScreenshotUITests {
         )
     }
 
-    /// Brings the list back to its first stop, which closing the loop left
-    /// scrolled to the rows at its foot, so the frame reads from the start of
-    /// the walk down.
+    /// Brings the list back to its first stop: closing the loop leaves it
+    /// scrolled to its foot.
     @MainActor
     private func showTheStops(in app: XCUIApplication) {
         let first = element("trail-draft-point-1", in: app)

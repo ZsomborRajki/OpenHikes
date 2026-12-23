@@ -2,16 +2,12 @@
 //  ScreenshotUITests+MapCamera.swift
 //  OpenHikesUITests
 //
-//  What the map says of its own camera, for the frames that have to know
-//  where a gesture left it: how far the tilted frame is tilted, and how much
-//  ground the nearby frame's map shows.
+//  What the map says of its own camera: how far it is tilted, and how much
+//  ground it shows.
 //
 //  MapKit describes its camera in the map element's accessibility value, as
-//  JSON, to anything that drives it: the pitch, the zoom and the region the
-//  view covers. It is the only place any of them can be read from out of
-//  process. A photo pin or a red stroke can be measured on the screen; a pitch
-//  cannot, and neither can a scale on a map with no two points of known
-//  distance on it.
+//  JSON. Out of process that is the only place a pitch or a scale can be read
+//  from.
 //
 
 import XCTest
@@ -39,17 +35,15 @@ extension ScreenshotUITests {
     /// One degree of latitude on the ground.
     private static let kilometersPerDegree = 111.32
 
-    /// The map's tilt in degrees, or zero where it says nothing of one.
+    /// The map's tilt in degrees, or zero where the map does not say.
     @MainActor
     func mapPitch(in app: XCUIApplication) -> Double {
         settledMapCamera(in: app)?.camera.pitch ?? 0
     }
 
-    /// The ground the open map shows, in square kilometres, or `nil` where
-    /// the map does not say what it covers.
-    ///
-    /// The open map's share of the region the whole view covers, since the
-    /// view runs on under the sheet or the panel — see ``openMapArea(in:)``.
+    /// The ground the open map shows, in square kilometres, or `nil` where the
+    /// map does not say: the open map's share of the region the whole view
+    /// covers, since the view runs on under the sheet or the panel.
     @MainActor
     func openMapGround(in app: XCUIApplication) -> Double? {
         guard let region = settledMapCamera(in: app)?.fullRegion else { return nil }
@@ -62,14 +56,12 @@ extension ScreenshotUITests {
         return width * height
     }
 
-    /// How far down the window each of `latitudes` is drawn, from one
-    /// reading of the camera, or none where the map does not say what it
-    /// covers.
+    /// How far down the window each of `latitudes` is drawn, or none where the
+    /// map does not say what it covers.
     ///
-    /// Read off the region the whole view covers, whose north and south are
-    /// the map's top and bottom edges on a map lying flat and facing north,
-    /// which is how the frames that ask leave it. Measured in Mercator's
-    /// latitude, which is what the map draws evenly down the screen.
+    /// Only for a map lying flat and facing north, whose top and bottom edges
+    /// are the region's north and south. Measured in Mercator's latitude, which
+    /// is what the map draws evenly down the screen.
     @MainActor
     func screenY(ofLatitudes latitudes: [Double], in app: XCUIApplication) -> [CGFloat] {
         guard let region = settledMapCamera(in: app)?.fullRegion else { return [] }
@@ -84,9 +76,8 @@ extension ScreenshotUITests {
         log(tan(.pi / 4 + latitude * .pi / 360))
     }
 
-    /// The camera once it has stopped moving: the same description twice
-    /// running. A zoom and a tilt both ease to rest after the fingers lift,
-    /// and a reading taken on the way is not where the map ends up.
+    /// The camera once it has stopped moving, which is the same description
+    /// twice running: a zoom and a tilt ease to rest after the fingers lift.
     @MainActor
     private func settledMapCamera(in app: XCUIApplication) -> MapCameraDescription? {
         let map = mapElement(in: app)

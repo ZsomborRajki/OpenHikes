@@ -2,9 +2,7 @@
 //  ScreenshotUITests+MapModes.swift
 //  OpenHikesUITests
 //
-//  App Store frame 05, *Map Modes* open over the walk, in a file of its own
-//  for the reason most frames have one: `ScreenshotUITests.swift` is at the
-//  length the linter allows.
+//  App Store frame 05, *Map Modes* open over the walk.
 //
 
 import XCTest
@@ -24,7 +22,7 @@ extension ScreenshotUITests {
     private static let walkNorth = 47.599436
     private static let walkSouth = 47.54402
     /// From the top of *Map Modes*' ✕ up to the sheet's own top edge, in
-    /// points: the sheet's top padding, and a little for its glass rim.
+    /// points: the sheet's padding, and a little for its glass rim.
     private static let mapModesEdgeAboveClose: CGFloat = 20
     /// Room kept between the walk and what stands over the map, in points.
     private static let walkClearance: CGFloat = 16
@@ -33,9 +31,8 @@ extension ScreenshotUITests {
     /// Where across the window the walk is zoomed from and panned by: on the
     /// lake east of it, because a tap on the drawn line opens its hike.
     private static let lakeX: CGFloat = 0.6
-    /// A first guess at how many zoom levels a point of a one-finger zoom
-    /// moves the map, a level for every 150 points or so, measured again
-    /// after every pass.
+    /// A first guess at how many zoom levels a point of a one-finger zoom moves
+    /// the map by, measured again after every pass.
     private static let zoomLevelsPerPoint: CGFloat = 0.007
     /// The longest one-finger zoom drawn in one pass, in points.
     private static let longestZoomDraw: CGFloat = 150
@@ -45,27 +42,17 @@ extension ScreenshotUITests {
     /// Close enough to the band's middle to leave alone, in points.
     private static let walkCenteringTolerance: CGFloat = 8
 
-    /// Frames the walk, lowers the map sheet out of the way, and opens *Map
-    /// Modes* over the map once its tiles have settled, then waits for the
-    /// cards to draw.
+    /// Frames the walk, lowers the map sheet, and opens *Map Modes* over the
+    /// map once its tiles have settled.
     ///
-    /// *Zoom* fits the walk above the sheet's middle detent, which leaves it
-    /// in the top of the screen: the band *Map Modes*, as tall as its cards,
-    /// leaves open — or did, until the sheet grew a row for *Offline Maps*
-    /// and came up over the stretch to St. Bartholomä. So where *Map Modes*
-    /// covers the walk, ``fitWalk(between:and:in:)`` draws it into the band
+    /// *Zoom* fits the walk above the sheet's middle detent, and *Map Modes*
+    /// can stand taller than that and cover the walk's southern end. Where it
+    /// does, ``fitWalk(between:and:in:)`` draws the walk into the band that is
     /// left, and the sheet is opened again.
     ///
-    /// The map sheet goes to its compact detent first, because the *Map
-    /// Modes* button rides it no higher than the middle and a sheet standing
-    /// there would show between the two. Beside the side panel there is no
-    /// sheet to lower.
-    ///
-    /// The cards are drawn from tiles of their own, over the ground the map
-    /// is on — with no location, as here, `TilePreviewFrame`'s fallback, which
-    /// is this valley — after the sheet is up, with a spinner in each until
-    /// they arrive. So the frame waits for the whole screen to stop changing
-    /// rather than for the map alone.
+    /// The map sheet goes to its compact detent first, because the *Map Modes*
+    /// button rides it no higher than the middle, where the sheet would show
+    /// between the two.
     @MainActor
     func showRouteUnderMapModes(in app: XCUIApplication) {
         let zoom = app.buttons["Zoom"]
@@ -92,10 +79,9 @@ extension ScreenshotUITests {
         settleScreenshotScreen(in: app, until: "the Map Modes cards should finish drawing their previews")
     }
 
-    /// The open map *Map Modes* leaves above itself, down the window: from
-    /// under the status bar to above the sheet, with room to spare at both.
-    /// `nil` beside the side panel, where *Map Modes* is a card in the
-    /// middle and the walk stands beside it.
+    /// The open map *Map Modes* leaves above itself, down the window, with room
+    /// to spare at both ends. `nil` beside the side panel, where *Map Modes* is
+    /// a card in the middle and the walk stands beside it.
     @MainActor
     private func openBandAboveMapModes(in app: XCUIApplication) -> (top: CGFloat, bottom: CGFloat)? {
         guard !isPanelBesideTheMap(in: app) else { return nil }
@@ -107,14 +93,13 @@ extension ScreenshotUITests {
         return (top: top, bottom: bottom)
     }
 
-    /// Zooms the map out until the walk is as tall as the band from `top`
-    /// to `bottom`, then pans it into the band's middle.
+    /// Zooms the map out until the walk is as tall as the band from `top` to
+    /// `bottom`, then pans it into the band's middle.
     ///
-    /// With MapKit's one-finger zoom, which zooms by as much as it is drawn
-    /// rather than by a whole level as a two-finger tap does, and never
-    /// turns the map as a pinch does (see ``zoomMapInOneStep(in:)``). How
-    /// far a point of it zooms is not known ahead, so each pass measures
-    /// what the last one did, as the tilted frame measures its tilt.
+    /// With MapKit's one-finger zoom, which goes by any amount where a
+    /// two-finger tap goes by a whole level, and does not turn the map as a
+    /// pinch does. How far a point of it zooms is not known ahead, so each pass
+    /// measures what the last one did.
     @MainActor
     private func fitWalk(between top: CGFloat, and bottom: CGFloat, in app: XCUIApplication) {
         let display = screenshotDisplay(in: app)
@@ -146,8 +131,7 @@ extension ScreenshotUITests {
         }
     }
 
-    /// Where the walk's ends are drawn down the window, from one reading of
-    /// the camera.
+    /// Where the walk's ends are drawn down the window.
     @MainActor
     private func walkSpan(in app: XCUIApplication) -> WalkSpan? {
         let ends = screenY(ofLatitudes: [Self.walkNorth, Self.walkSouth], in: app)

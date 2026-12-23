@@ -2,18 +2,16 @@
 //  MapModesSupport.swift
 //  OpenHikesUITests
 //
-//  *Map Modes*, opened from the pill on the map, for every suite that needs a
-//  map other than the default: the settings tests, the labels, the audit and
-//  the screenshot set.
+//  *Map Modes*, opened from the pill on the map, for the suites that need a map
+//  other than the default.
 //
 
 import XCTest
 
 extension XCTestCase {
-    /// Opens *Map Modes* from the map's own button and waits for its cards.
-    ///
-    /// The button rides the sheet as far as its middle detent and is gone
-    /// above it, so this is for a launch whose sheet rests at one of those.
+    /// Opens *Map Modes* from the map's own button and waits for its cards. The
+    /// button rides the sheet as far as its middle detent and is gone above it,
+    /// so the sheet has to rest at one of those.
     @MainActor
     func openMapModes(
         in app: XCUIApplication,
@@ -29,7 +27,7 @@ extension XCTestCase {
         )
     }
 
-    /// Closes *Map Modes* with its ✕ and waits for it to be gone, so the
+    /// Closes *Map Modes* with its ✕ and waits for it to be gone, so that the
     /// next tap lands on what was under it.
     @MainActor
     func closeMapModes(
@@ -46,8 +44,7 @@ extension XCTestCase {
         )
     }
 
-    /// Picks one of the catalog's maps on *Map Modes*, by its provider id,
-    /// and closes the sheet again.
+    /// Picks a map on *Map Modes* by its provider id, and closes the sheet.
     @MainActor
     func selectMap(
         _ providerID: String,

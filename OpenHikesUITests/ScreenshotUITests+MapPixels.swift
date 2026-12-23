@@ -2,9 +2,9 @@
 //  ScreenshotUITests+MapPixels.swift
 //  OpenHikesUITests
 //
-//  The recording is a drawn overlay with no accessibility element. Measure
-//  its red stroke in the actual capture so framing can stop when the line
-//  fits, instead of assuming a zoom level or panning by a fixed screen share.
+//  What a frame reads off the pixels of its own capture: whether the map's
+//  tiles have come, and where the recording's red line is, which is an overlay
+//  with no accessibility element.
 //
 
 import CoreGraphics
@@ -21,29 +21,26 @@ extension ScreenshotUITests {
     private static let placeholderGreen = 245
     private static let placeholderBlue = 237
     private static let placeholderTolerance = 2
-    // Pale terrain is near the loading-grid color. The nearby frame's palette
-    // is not, so it can reject the 2% missing corner tile that passes the
-    // general 4% limit.
+    // Pale terrain is near the loading grid's color. The nearby frame's palette
+    // is not, so that frame can also reject a missing corner tile, 2% of the
+    // map, which passes the general limit.
     private static let maximumPlaceholderFraction = 0.04
     private static let maximumSmallPatchFraction = 0.01
-    // What a map view in dark appearance draws where a tile has not come:
-    // 43, 45, 47, measured under OpenHikes Terrain Dark while it loaded,
-    // where it was four fifths of the map. A dark map's own ground is as
-    // dark and nearly as neutral (its land is 28, 30, 32 and a built-up
-    // area 39, 40, 42), so the grid is told from it by this one color and
-    // nothing looser: the rule a light map is held to counts a dark map's
-    // towns and rock as grid.
+    // What a map view in dark appearance draws where a tile has not come: 43,
+    // 45, 47, measured under OpenHikes Terrain Dark. A dark map's own ground is
+    // as dark and nearly as neutral (its land is 28, 30, 32 and a built-up area
+    // 39, 40, 42), so only this one color counts as grid there: the looser rule
+    // a light map is held to would count its towns and rock.
     private static let darkGridRed = 43
     private static let darkGridGreen = 45
     private static let darkGridBlue = 47
     private static let darkGridTolerance = 1
     private static let mapSampleInset: CGFloat = 12
     private static let locationPulseRadius: CGFloat = 64
-    // The flat grey MapKit draws past the last ground of a tilted map is
-    // 99, 99, 99. Rock under hillshading is as dark, and never as even:
-    // 126, 128, 120. A row has it where that grey runs unbroken for 24
-    // points, which the edge of a status bar's glyph never does and the thin
-    // end of the band's ragged edge still does.
+    // The flat grey MapKit draws past the last ground of a tilted map is 99,
+    // 99, 99. Rock under hillshading is as dark and never as even: 126, 128,
+    // 120. A row has the grey where it runs unbroken for 24 points, which the
+    // edge of a status bar's glyph never does.
     private static let farEdgeGray: ClosedRange<UInt8> = 80...120
     private static let farEdgeChannelSpread: UInt8 = 2
     private static let farEdgeRun = 6
@@ -84,8 +81,8 @@ extension ScreenshotUITests {
         return (pixels, width, height)
     }
 
-    /// Palette and signature describe the same rendered frame. Two separate
-    /// screenshots could straddle the redraw we are trying to wait for.
+    /// The palette and the signature are read off one picture: two could
+    /// straddle the redraw this waits for.
     @MainActor
     func screenshotMapSample(
         in app: XCUIApplication,
@@ -105,8 +102,8 @@ extension ScreenshotUITests {
         var signature = Hasher()
         let location = screenshotUserLocation(in: app)
         let center = location.exists ? CGPoint(x: location.frame.midX.rounded(), y: location.frame.midY.rounded()) : nil
-        // Hash the center, not its animated accessibility bounds: camera or
-        // location movement must still restart the quiet interval.
+        // The center and not its frame, which pulses: a camera or location that
+        // moves must still restart the quiet interval.
         signature.combine(center?.x)
         signature.combine(center?.y)
         let pulse = center.map { point in
@@ -122,8 +119,9 @@ extension ScreenshotUITests {
                 let lightGrid = abs(Int(image.bytes[offset]) - Self.placeholderRed) <= Self.placeholderTolerance
                     && abs(Int(image.bytes[offset + 1]) - Self.placeholderGreen) <= Self.placeholderTolerance
                     && abs(Int(image.bytes[offset + 2]) - Self.placeholderBlue) <= Self.placeholderTolerance
-                // Apple Maps follows the appearance. Its dark loading grid
-                // is neutral gray; loaded land and water have a color tint.
+                // Under the tiles, MapKit's own loading grid follows the
+                // appearance: the dark one is neutral grey, where loaded land
+                // and water have a tint.
                 let high = channels.max() ?? 0
                 let low = channels.min() ?? 0
                 let neutralGrid = high <= 60 && high - low <= 6
@@ -137,8 +135,8 @@ extension ScreenshotUITests {
             }
         }
         let maximum = rejectSmallLoadingPatches ? Self.maximumSmallPatchFraction : Self.maximumPlaceholderFraction
-        // A dark map's woods are too dark to pass for coloured land by
-        // their spread, so only a light map can be asked for terrain.
+        // A dark map's woods are too dark to pass for colored land by their
+        // spread, so only a light map can be asked for terrain.
         let wantsTerrain = requireTerrain && !map.isDark
         let hasTiles = samples > 0
             && (!wantsTerrain || Double(terrain) / Double(samples) >= Self.minimumTerrainFraction)
@@ -146,9 +144,8 @@ extension ScreenshotUITests {
         return (hasTiles, signature.finalize())
     }
 
-    /// Every pixel of the capture, on the map sample's stride, as one hash:
-    /// what a frame whose map is not most of the picture waits on to stop
-    /// changing.
+    /// Every pixel of the capture, on the map sample's stride, as one hash,
+    /// which stays the same once nothing changes.
     @MainActor
     func screenshotSignature(on display: ScreenshotDisplay) -> Int? {
         guard let image = screenshotPixels(on: display) else { return nil }
@@ -162,8 +159,8 @@ extension ScreenshotUITests {
         return signature.finalize()
     }
 
-    /// How deep the flat grey past a tilted map's last ground reaches down
-    /// from the top of the open map, in points, or zero where there is none.
+    /// How deep the flat grey past a tilted map's last ground reaches down from
+    /// the top of the open map, in points, or zero where there is none.
     @MainActor
     func screenshotMapFarEdgeDepth(in app: XCUIApplication, on display: ScreenshotDisplay) -> CGFloat {
         guard let image = screenshotPixels(on: display) else { return 0 }
@@ -204,8 +201,8 @@ extension ScreenshotUITests {
         for row in Int(region.minY)..<Int(region.maxY) {
             for column in Int(region.minX)..<Int(region.maxX) {
                 let offset = (row * width + column) * 4
-                // The recording's system red; OSM's brown paths and muted
-                // red labels do not pass this threshold.
+                // The recording's system red: OpenStreetMap's brown paths and
+                // muted red labels do not pass this threshold.
                 guard pixels[offset] > Self.recordingRedFloor,
                       pixels[offset + 1] < Self.recordingOtherChannelCeiling,
                       pixels[offset + 2] < Self.recordingOtherChannelCeiling else {
