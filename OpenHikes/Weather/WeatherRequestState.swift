@@ -4,23 +4,10 @@
 //
 //  When the app may spend a WeatherKit request, and on what.
 //
-//  This replaced `WeatherPollState`, which keyed everything on a ~1.1 km
-//  lat/lon grid derived from the hiker's position. The grid was only ever a
-//  proxy for "has the subject changed", and a bad one: its keys flipped back
-//  and forth underneath a hiker standing on a boundary, which needed an
-//  eight-bucket LRU to absorb, and it could not express the three things the
-//  badge is now about — a recording, a selected trail, a searched city — at
-//  all. Keying on ``WeatherSubject/key`` says the same thing directly, and the
-//  boundary case stops existing rather than being worked around.
-//
-//  The other change is that *why* a request is being considered now matters.
-//  A hiker who has just searched for a city is owed an answer immediately; a
-//  hiker's move is worth a request but not an unlimited number of
-//  them; a hiker who asks where they are is looking at the badge for the
-//  answer, and is owed a newer one than a reading that is merely not old
-//  yet; a reading that has simply expired can wait for its deadline. One
-//  floor per reason, and the movement floor for a subject that owes one, in
-//  ``minimumInterval(for:of:policy:)``, is the whole of it.
+//  There is one floor for each reason to ask (``WeatherRequestReason``), and a
+//  movement a floor refuses is owed. Freshness and backoff are kept by
+//  ``WeatherSubject/key`` and not by position, which would make a new subject
+//  of every step.
 //
 
 import Foundation
@@ -33,21 +20,15 @@ nonisolated struct WeatherPollingPolicy: Sendable {
         retryDelays: [5, 30, 2 * 60, 15 * 60]
     )
 
-    /// How long a successful reading counts as current. Also the floor under
-    /// requests driven by focus and by expiry.
+    /// How long a reading counts as current, and the floor under requests for
+    /// a focus or an expiry.
     let freshnessInterval: TimeInterval
-    /// The floor under requests the hiker's movement asks for, and under
-    /// the ones they ask for themselves at the map's location button.
+    /// The floor under requests for a movement, and for the location button.
     ///
-    /// Moves are already minutes apart — see ``LocationManager/lastMove`` —
-    /// except the first after each return to the app. This is there so that
-    /// leaving and coming back over and over, during a drive, cannot turn
-    /// into a burst of metered requests. A button pressed over and over is
-    /// the same burst by hand.
-    ///
-    /// A movement it refuses is not forgotten: the subject comes due when
-    /// the floor runs out — see
-    /// ``WeatherRequestState/shouldRequest(key:reason:at:policy:isAsking:)``.
+    /// Moves are minutes apart already (``LocationManager/lastMove``), but for
+    /// the first after each return to the app. This keeps leaving and coming
+    /// back, or pressing the button, over and over from becoming a burst of
+    /// metered requests.
     let minimumRequestInterval: TimeInterval
     let retryDelays: [TimeInterval]
 
@@ -57,66 +38,48 @@ nonisolated struct WeatherPollingPolicy: Sendable {
     }
 }
 
-/// Why a request is being considered. Decides how long since the last one is
-/// long enough; see ``WeatherRequestState/shouldRequest(key:reason:at:policy:isAsking:)``.
+/// Why a request is being considered, which decides how long since the last
+/// one is long enough.
 nonisolated enum WeatherRequestReason: Sendable {
-    /// The hiker asked where they are, at the map's location button — see
-    /// ``WeatherFocus/focusOnHiker(at:)``. They are looking at the badge for
-    /// the answer, so a reading a focus would still call fresh is asked for
-    /// again once it is older than the movement floor.
+    /// The hiker asked where they are (``WeatherFocus/focusOnHiker(at:)``).
+    /// They are looking at the badge for the answer, so it is owed a newer
+    /// reading than a focus is.
     case asked
-    /// The reading for the current subject reached its freshness deadline
-    /// with nothing else having happened.
+    /// The reading reached its freshness deadline.
     case expiry
-    /// The subject itself changed — a search resolved, a hike was selected, a
-    /// recording started. The user asked, so the bar is the freshness of what
-    /// is already held for *that* subject and nothing else.
+    /// The subject changed. A reading still fresh for the new one is enough.
     case focus
-    /// The hiker moved appreciably, and the subject follows
-    /// them.
+    /// The hiker moved, and the subject follows them.
     case movement
 }
 
-/// Decides when the weather poll may spend a WeatherKit request for a subject.
-///
-/// State is kept per ``WeatherSubject/key``, so a trail re-selected after a
-/// detour finds its reading still fresh, and a subject never asked about
-/// before is requested immediately.
+/// Decides when the poll may spend a request for a subject. One never asked
+/// about before is asked about at once.
 nonisolated struct WeatherRequestState: Sendable {
-    /// How many subjects to remember. A hiker can only have looked at so many
-    /// places recently, and this is a freshness memory rather than a cache of
-    /// the world — ``WeatherManager`` keeps the readings themselves under the
-    /// same limit so the two cannot disagree about what is remembered.
+    /// How many subjects to remember. ``WeatherManager`` keeps its readings
+    /// under the same limit, so that the two remember the same subjects.
     static let trackedSubjectLimit = 8
 
     private struct Entry: Sendable {
         var lastSuccess: Date?
         var failureCount = 0
         var nextAttempt: Date?
-        /// Whether the subject has moved since the last request about it
-        /// was sent: a movement its floor refused, or one that found that
-        /// request still out. The reading held, or on its way, is for where
-        /// the subject was — see ``shouldRequest(key:reason:at:policy:isAsking:)``.
+        /// Whether the subject has moved since the last request about it was
+        /// sent, so that its reading is for where it was.
         var owesMovement = false
     }
 
-    /// Ordered least- to most-recently used, which is the whole eviction
-    /// policy: touching a subject moves it to the end, so the one to drop
-    /// is always the first.
+    /// Least- to most-recently used, so the one to drop is always the first.
     private var entries: OrderedDictionary<String, Entry> = [:]
 
     /// Whether to ask about `key` now. `isAsking` is whether a request about
     /// it is already out, which is never repeated.
     ///
-    /// **A movement that has to wait is owed.** Its floor refuses it, or it
-    /// finds a request about where the subject was still out, and either way
-    /// the reading the badge ends up with is for the old position. Left at
-    /// that, it stood until the reading expired: a launch whose first fix
-    /// arrived a moment after a cached one drew
-    /// the cached position's forecast for a quarter of an hour. So the
-    /// subject comes due at the movement floor instead — see
-    /// ``nextEligibleDate(key:policy:)`` — and is held to that floor whatever
-    /// wakes the poll, until a request about where it is now goes out.
+    /// **A movement that has to wait is owed.** Its floor refused it, or a
+    /// request about where the subject was is still out, and either way the
+    /// badge ends up with the old position's reading. So the subject comes due
+    /// at the movement floor, whatever wakes the poll, until a request about
+    /// where it is goes out.
     mutating func shouldRequest(
         key: String,
         reason: WeatherRequestReason,
@@ -141,15 +104,11 @@ nonisolated struct WeatherRequestState: Sendable {
         at now: Date,
         policy: WeatherPollingPolicy
     ) -> Bool {
-        // Never asked about this subject: genuinely new ground, so ask.
         guard let entry else { return true }
 
-        // A failure's backoff is honoured whatever the reason, including a
-        // fresh search. When WeatherKit is refusing — a bad entitlement, a
-        // rate limit, no signal — a user retrying by hand is exactly the case
-        // the ladder exists for, and letting `.focus` or `.asked` past it
-        // would turn the search field, or the location button, into a way to
-        // hammer a service that has already said no four times.
+        // A failure's backoff holds whatever the reason. Let past it, the
+        // search field and the location button would be ways to hammer a
+        // service that is refusing.
         if let nextAttempt = entry.nextAttempt { return now >= nextAttempt }
 
         guard let lastSuccess = entry.lastSuccess else { return true }
@@ -171,10 +130,8 @@ nonisolated struct WeatherRequestState: Sendable {
     /// Counts a reading for `key`.
     ///
     /// `inFront` is the subject the hiker is looking at, when the answer is
-    /// another's: a request that was still out when they moved on. It stays
-    /// the most recently used, because a run of those answers would
-    /// otherwise push it out of the memory, and with it the freshness or
-    /// backoff that its next request is timed by.
+    /// another's. It stays the most recently used, so that late answers cannot
+    /// push out the freshness or the backoff its next request is timed by.
     mutating func recordSuccess(key: String, at now: Date, keeping inFront: String? = nil) {
         update(key, keeping: inFront) { entry in
             entry.lastSuccess = now
@@ -198,20 +155,11 @@ nonisolated struct WeatherRequestState: Sendable {
         }
     }
 
-    /// When this subject next comes due without anything else happening, or
-    /// `nil` if it is not waiting on a clock at all.
+    /// When this subject next comes due with nothing else happening, or `nil`
+    /// if it waits on no clock. At the movement floor when it owes a movement.
     ///
-    /// The poll wakes on a new subject and on the hiker's moves;
-    /// this is what tells it when to wake *without* either, so a reading that
-    /// expires — or a failure whose backoff runs out — while the hiker stands
-    /// still is still refreshed on time.
-    ///
-    /// Deliberately non-mutating: asking when a subject comes due is not the
-    /// same as asking about it, and must not reorder the recency list that
-    /// decides which subject is forgotten first.
-    ///
-    /// A subject owed a movement comes due at the movement floor rather than
-    /// when its reading expires: that reading is for where it was.
+    /// Not mutating: asking when a subject comes due must not make it the most
+    /// recently used.
     func nextEligibleDate(
         key: String,
         policy: WeatherPollingPolicy = .standard
@@ -224,18 +172,13 @@ nonisolated struct WeatherRequestState: Sendable {
         )
     }
 
-    /// Applies `change` to `key`'s entry and marks it the most recently used,
-    /// or the one just behind `inFront` when that is another remembered key,
-    /// evicting the least recent one if that puts the memory over its limit.
+    /// Applies `change` to `key`'s entry and marks it used, by
+    /// `OrderedDictionary+Recency.swift`'s rule.
     private mutating func update(
         _ key: String,
         keeping inFront: String? = nil,
         _ change: (inout Entry) -> Void
     ) {
-        // Two separate things, said separately: the entry is changed where it
-        // sits, and *then* moved to the end of the recency order. A key not
-        // seen before is appended by `updateValue`, so the move that follows
-        // finds it already last and does nothing.
         entries.updateValue(forKey: key, default: Entry(), with: change)
         entries.touch(key, keepingInFront: inFront, limit: Self.trackedSubjectLimit)
     }

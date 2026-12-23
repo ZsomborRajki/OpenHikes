@@ -4,29 +4,16 @@
 //
 //  The rest of the reading, a tile each, two to a row.
 //
-//  One request for `.current` answers with a dozen measurements, and the
-//  sheet draws every one it was sent: nothing here is a second request. A
-//  tile rather than a row in a list, because each is a figure a hiker looks
-//  up by its place — the UV index is top right — and a grid of eight keeps a
-//  place for each where a list of nine was a column to read down.
-//
-//  The order is not arbitrary and is worth keeping. It runs from what a
-//  hiker acts on soonest to what they act on least: how cold it will feel
-//  and how strong the sun is, then the two that decide whether to carry
-//  water, then what can be seen, and finally the two that are context rather
-//  than instruction. The wind has a panel of its own between the first pair
-//  and the rest — see ``WeatherWindCard``.
-//
-//  Each tile is one accessibility element with a label and a value, and
-//  carries no identifier: nothing looks one up, and the wind's is the one a
-//  test asks for.
+//  They run from what a hiker acts on soonest to what they act on least: how
+//  cold it will feel and how strong the sun is, then the wind on a card of its
+//  own (``WeatherWindCard``), then water, then what can be seen, and last what
+//  is only context.
 //
 
 import SwiftUI
 
-/// Two tiles side by side, as tall as the taller of them, or one above the
-/// other at an accessibility text size, where half a phone's width is not
-/// room for a figure.
+/// Two tiles side by side and equally tall, or one above the other at an
+/// accessibility text size.
 struct WeatherTilePair<Leading: View, Trailing: View>: View {
     private let leading: Leading
     private let trailing: Trailing
@@ -52,15 +39,13 @@ struct WeatherTilePair<Leading: View, Trailing: View>: View {
     }
 }
 
-/// A tile's measurements. Outside the tile, which is generic and so can
-/// hold no stored constants of its own.
+/// Outside the tile, which is generic and so can hold no stored constants.
 private enum WeatherTileMetrics {
     static let spacing: CGFloat = 6
     static let smallestScale: CGFloat = 0.6
     static let minimumHeight: CGFloat = 92
 }
 
-/// One measurement: what it is in small capitals, and its figure.
 struct WeatherTile<Detail: View>: View {
     private let title: LocalizedStringKey
     private let systemImage: String
@@ -69,9 +54,9 @@ struct WeatherTile<Detail: View>: View {
     private let detail: Detail
 
     /// - Parameters:
-    ///   - spokenValue: What the tile is read out as, where its figure
-    ///     alone is not the whole of what it draws.
-    ///   - detail: What stands under the figure: a band, a scale, a sentence.
+    ///   - spokenValue: what is read out, where the figure alone is not all
+    ///     the tile draws.
+    ///   - detail: what stands under the figure.
     init(
         _ title: LocalizedStringKey,
         systemImage: String,
@@ -111,7 +96,7 @@ struct WeatherTile<Detail: View>: View {
 
 // MARK: - The tiles
 
-/// How cold it will feel and how strong the sun is: the pair above the wind.
+/// How cold it will feel and how strong the sun is.
 struct WeatherExposureTiles: View {
     let temperature: Measurement<UnitTemperature>
     let conditions: WeatherConditions
@@ -131,8 +116,6 @@ struct WeatherExposureTiles: View {
                     .foregroundStyle(.weatherDim)
             }
         } trailing: {
-            // The number and its band, because neither is enough on its
-            // own — see ``WeatherReadingFormat/uvIndex(_:)``.
             WeatherTile(
                 "UV index",
                 systemImage: "sun.max.fill",
@@ -147,8 +130,7 @@ struct WeatherExposureTiles: View {
     }
 }
 
-/// Everything else the reading carries, from what a hiker acts on to what
-/// is the shape of the day.
+/// Everything else the reading carries.
 struct WeatherContextTiles: View {
     let conditions: WeatherConditions
 
@@ -195,11 +177,8 @@ struct WeatherContextTiles: View {
     }
 }
 
-/// The ultraviolet scale, low to extreme, with the index marked on it.
-///
-/// The five colors are the World Health Organization's for its five bands,
-/// which is what makes a dot two-thirds along mean something before the
-/// number is read.
+/// The ultraviolet scale with the index marked on it, in the World Health
+/// Organization's colors for its five bands.
 private struct WeatherUVScale: View {
     private static let thickness: CGFloat = 5
     private static let markerRing: CGFloat = 2

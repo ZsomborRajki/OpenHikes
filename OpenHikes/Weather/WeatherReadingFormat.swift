@@ -4,18 +4,10 @@
 //
 //  How a reading is put into words, and when it stops counting as one.
 //
-//  Both halves are here rather than in the views that draw them, because the
-//  badge and its VoiceOver value were two independent renderings of the same
-//  number and they disagreed. The badge drew `Int(temperature.value)` with a
-//  bare degree sign, and WeatherKit hands this app Celsius: in `en_US` a
-//  hiker read `12°` — twelve degrees Fahrenheit, which is −11 °C — while
-//  VoiceOver, which did convert, said "53.6 degrees Fahrenheit" for the same
-//  reading. On a hike a temperature is safety information, and the two
-//  renderings have to be the same quantity by construction rather than by
-//  someone remembering to change both.
-//
-//  So there is exactly one formatter here, and the only thing a caller picks
-//  is how wide it spells the unit.
+//  Every measurement goes through a formatter here, and is never drawn from
+//  its `value`, which is in the provider's unit: 12 °C drawn as a bare `12°` is
+//  read as Fahrenheit in the US. What is drawn and what VoiceOver speaks differ only
+//  in how wide the unit is spelled.
 //
 
 import Foundation
@@ -24,27 +16,12 @@ import OpenHikesShared
 nonisolated enum WeatherReadingFormat {
     private static let secondsPerMinute: Double = 60
 
-    /// How much walking light is left, as a hiker would say it.
+    /// How much walking light is left, in hours and minutes, without a zero
+    /// field.
     ///
-    /// Hours and minutes, abbreviated and dropping the zero field — "2 hr
-    /// 40 min", "35 min" — because this number is read at a trailhead while
-    /// deciding whether to go on, and "0 hr 35 min" makes that decision
-    /// slower rather than more precise.
-    ///
-    /// Rounded **down** to the minute, which is the direction that cannot
-    /// mislead: a hiker told they have forty minutes and given thirty-nine is
-    /// fine, and one told forty who has thirty-nine and a half is being
-    /// flattered by a rounding rule. Twilight is not a cliff edge, but the
-    /// arithmetic should not be the optimistic part.
-    ///
-    /// **Floored to whole minutes before formatting, not after.** `.units`
-    /// rounds the smallest field it is allowed to show, so handing it 2,370
-    /// seconds with minutes as the floor renders "40 min" — flooring the
-    /// *seconds* does nothing when seconds are not a field. Dropping the
-    /// remainder here is what makes the sentence above true.
-    ///
-    /// `locale` takes the same seam every other formatter here does, so a
-    /// suite can ask about a region rather than inheriting the simulator's.
+    /// Rounded down to the minute, so that it never promises light that is not
+    /// there. The rounding is done before formatting, because `.units` rounds
+    /// the smallest field it shows: 2,370 seconds come out as "40 min".
     static func remainingLight(
         _ seconds: TimeInterval,
         locale: Locale = .autoupdatingCurrent
@@ -61,20 +38,8 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// The one place a temperature becomes text.
-    ///
-    /// The formatter itself is ``WidgetFormat/temperature(_:width:locale:)``
-    /// in the shared package, and this is a name for it rather than a second
-    /// copy — for the reason `HikeFormat.elevation` is: the widget draws this
-    /// same reading on the home screen, and the app and the extension cannot
-    /// round one quantity two ways. See that method for why `usage: .weather`
-    /// and whole degrees, and this file's header for what the two independent
-    /// renderings cost before there was one.
-    ///
-    /// Kept as a member here because every call site in the app reads
-    /// `WeatherReadingFormat` for the other readings, and sending this one
-    /// somewhere else to be spelled would be the split that made them drift in
-    /// the first place.
+    /// A temperature, by the formatter the widget uses too, so that the app
+    /// and the home screen cannot round one reading two ways.
     static func temperature(
         _ measurement: Measurement<UnitTemperature>,
         width: Measurement<UnitTemperature>.FormatStyle.UnitWidth,
@@ -83,19 +48,14 @@ nonisolated enum WeatherReadingFormat {
         WidgetFormat.temperature(measurement, width: width, locale: locale)
     }
 
-    /// A day's high and low as a sentence, for the sheet's head and its rows
-    /// of days to be called aloud by.
+    /// A day's high and low as a sentence, for VoiceOver.
     static func spokenRange(of day: WeatherDaySummary) -> String {
         let highest = temperature(day.highTemperature, width: .wide)
         let lowest = temperature(day.lowTemperature, width: .wide)
         return String(localized: "High \(highest), low \(lowest)", comment: "A day's forecast range, spoken")
     }
 
-    /// A fraction of one, as a percentage.
-    ///
-    /// Whole percent: humidity and cloud cover are both reported to far more
-    /// precision than anybody can act on, and "72.4%" in a detail row reads as
-    /// a measurement rather than as an observation.
+    /// A fraction of one, as a whole percentage.
     static func percentage(
         _ fraction: Double,
         locale: Locale = .autoupdatingCurrent
@@ -105,16 +65,8 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// A wind speed, in whatever unit the reader's region measures speed in.
-    ///
-    /// `usage: .general` for the reason ``HikeFormat/speed(_:locale:)`` uses
-    /// it: `.asProvided` renders the unit it was handed, which would pin every
-    /// reader in the world to the provider's metres per second. `.general`
-    /// gives mph for `en_US` and km/h for `de_DE` from the same input.
-    ///
-    /// Whole units, unlike the hiker's own speed, which carries one decimal.
-    /// A tenth of a kilometre per hour separates one stroll from another and
-    /// means nothing at all about wind.
+    /// A wind speed in whole units, in the one the reader's region uses. That
+    /// takes `usage: .general`: `.asProvided` would keep the provider's.
     static func windSpeed(
         _ measurement: Measurement<UnitSpeed>,
         locale: Locale = .autoupdatingCurrent
@@ -130,17 +82,9 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// Which way the wind is coming from, as a compass point.
-    ///
-    /// Sixteen points rather than the degrees the provider sends, because a
-    /// direction is read and not calculated: nobody stands at a junction
-    /// working out where 315° is. Sixteen rather than eight because eight puts
-    /// a forty-five degree error on every reading, and rather than
-    /// thirty-two because the extra points are names most readers cannot
-    /// place.
-    ///
-    /// The bearing is the direction the wind blows *from*, which is the
-    /// convention every forecast uses — see ``WeatherWind/direction``.
+    /// Which way the wind comes from, as one of sixteen compass points. Eight
+    /// would put too wide an error on a reading, and few readers can place
+    /// thirty-two.
     static func windDirection(_ measurement: Measurement<UnitAngle>) -> String? {
         let degrees = measurement.converted(to: .degrees).value
         guard degrees.isFinite else { return nil }
@@ -151,13 +95,8 @@ nonisolated enum WeatherReadingFormat {
 
     private static let compassSectorDegrees = 22.5
 
-    /// Speed, the way it came from, and the gust when there is one.
-    ///
-    /// One sentence rather than three, because wind is one fact: a speed with
-    /// no direction is half an answer, and a gust on a line of its own reads
-    /// as a separate wind. The gust is left out entirely when the provider
-    /// reports none — see ``WeatherWind/gust``. This is what the wind card
-    /// is called aloud.
+    /// Speed, direction, and the gust when there is one, for the wind card to
+    /// be read aloud as one sentence.
     static func wind(_ wind: WeatherWind) -> String {
         let speed = windSpeed(wind.speed)
         let described = windDirection(wind.direction).map { direction in
@@ -170,12 +109,9 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// A wind speed as its figure and its unit, for the compass, which sets
-    /// one over the other.
-    ///
-    /// Taken apart by the formatter that put them together, never by
-    /// splitting at a space: which side the unit is on, and what stands
-    /// between the two, is the locale's.
+    /// A wind speed as its figure and its unit, for the compass to set apart.
+    /// Taken apart by the formatter's own runs and never at a space: which
+    /// side the unit is on, and what stands between, is the locale's.
     static func windSpeedParts(
         _ measurement: Measurement<UnitSpeed>,
         locale: Locale = .autoupdatingCurrent
@@ -203,8 +139,8 @@ nonisolated enum WeatherReadingFormat {
         return figure.isEmpty ? (String(formatted.characters), "") : (figure, unit)
     }
 
-    /// The bearing the wind comes from, in whole degrees, beside its
-    /// compass point: "315° NW". `nil` where the bearing is not a number.
+    /// The bearing the wind comes from beside its compass point: "315° NW".
+    /// `nil` where the bearing is not a number.
     static func windBearing(
         _ measurement: Measurement<UnitAngle>,
         locale: Locale = .autoupdatingCurrent
@@ -221,17 +157,12 @@ nonisolated enum WeatherReadingFormat {
         return "\(degrees) \(point)"
     }
 
-    /// Below this the chance of rain is not worth drawing: it rounds to
-    /// nothing, and a "0%" against every dry hour and every dry day is noise
-    /// where the point of both forecasts is to make the wet one visible.
-    ///
-    /// One threshold rather than two, because it is one editorial decision —
-    /// and two would be a pair of numbers that agree until somebody changes
-    /// the wrong one.
+    /// Below this a chance of rain is not drawn or spoken, so that the wet
+    /// hour stands out among the dry ones.
     static let precipitationChanceFloor = 0.05
 
-    /// The chance of rain as the forecasts draw and speak it, or `nil` where
-    /// it is below ``precipitationChanceFloor`` and they say nothing.
+    /// The chance of rain as the forecasts draw and speak it, or `nil` below
+    /// ``precipitationChanceFloor``.
     static func precipitationChance(
         _ chance: Double,
         locale: Locale = .autoupdatingCurrent
@@ -239,9 +170,8 @@ nonisolated enum WeatherReadingFormat {
         chance >= precipitationChanceFloor ? percentage(chance, locale: locale) : nil
     }
 
-    /// North first, clockwise. Localized one by one rather than interpolated,
-    /// because these are abbreviations rather than letters: a language whose
-    /// word for north does not begin with N spells its own.
+    /// North first, clockwise. Each is a string of its own, because another
+    /// language's points are not made from ours letter by letter.
     private static let compassPoints: [String] = [
         String(localized: "N"),
         String(localized: "NNE"),
@@ -261,13 +191,9 @@ nonisolated enum WeatherReadingFormat {
         String(localized: "NNW"),
     ]
 
-    /// Barometric pressure, in the reader's own unit.
-    ///
-    /// `usage: .barometric` is what makes that happen: inches of mercury for
-    /// `en_US`, hectopascals almost everywhere else. Whole units for the
-    /// former is wrong — 29.92 inHg is the interesting figure and 30 inHg is
-    /// not — so the precision is given a range rather than a number, and each
-    /// region gets the digits its unit is read to.
+    /// Barometric pressure, in the reader's own unit. Up to two decimals,
+    /// because inches of mercury are read to them: 29.92 is the figure, not
+    /// 30.
     static func pressure(
         _ measurement: Measurement<UnitPressure>,
         locale: Locale = .autoupdatingCurrent
@@ -283,12 +209,7 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// How far it can be seen, in the unit the region measures road distance
-    /// in.
-    ///
-    /// `usage: .road`, which is the same question the hike's own distance row
-    /// asks and therefore the answer that agrees with it: kilometres where the
-    /// signs are metric, miles where they are not.
+    /// How far it can be seen, in the unit the region's road signs use.
     static func visibility(
         _ measurement: Measurement<UnitLength>,
         locale: Locale = .autoupdatingCurrent
@@ -300,12 +221,8 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// Rain or snow, as a depth per hour.
-    ///
-    /// `usage: .rainfall` picks millimetres or inches by region; the hour is
-    /// spelled beside it, because Foundation formats quantities and not rates.
-    /// See ``WeatherConditions/precipitationIntensity`` for why this is a
-    /// length at all when the provider calls it a speed.
+    /// Rain or snow as a depth per hour. Foundation formats quantities and not
+    /// rates, so the hour is spelled beside it.
     static func precipitation(
         _ measurement: Measurement<UnitLength>,
         locale: Locale = .autoupdatingCurrent
@@ -322,12 +239,8 @@ nonisolated enum WeatherReadingFormat {
         return String(localized: "\(depth)/h", comment: "A depth of rain per hour")
     }
 
-    /// The ultraviolet index: the number the sun is rated at, and the band it
-    /// falls in.
-    ///
-    /// Both, because neither is enough on its own. "8" means nothing to
-    /// somebody who does not know the scale, and "Very High" throws away the
-    /// one part of it that can be compared against yesterday.
+    /// The ultraviolet index and its band: the number means little without the
+    /// scale, and the band cannot be compared.
     static func uvIndex(_ index: WeatherUVIndex) -> String {
         String(
             localized: "\(index.value) \(index.category.label)",
@@ -335,12 +248,8 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// How old a reading is, in words.
-    ///
-    /// Two units at most, and seconds are allowed only because they are the
-    /// only truthful answer for a reading taken moments ago — "0 minutes" is
-    /// what the coarser set produces there, and it reads as a bug. Above a
-    /// minute the seconds fall away on their own.
+    /// How old a reading is, in two units at most. Seconds are allowed because
+    /// a reading taken just now would otherwise be "0 minutes" old.
     static func age(
         _ interval: TimeInterval,
         locale: Locale = .autoupdatingCurrent
@@ -357,47 +266,32 @@ nonisolated enum WeatherReadingFormat {
 }
 
 nonisolated extension WeatherPollingPolicy {
-    /// How old a reading may get before the app stops presenting it as the
-    /// current conditions.
+    /// How old a reading may get before it stops being shown as the current
+    /// conditions.
     ///
-    /// Two freshness intervals — half an hour at the standard policy — and it
-    /// is derived from that policy rather than chosen next to it, so lowering
-    /// the refresh rate moves this with it.
+    /// Two freshness intervals. After one it is only due for a refresh, which
+    /// is ordinary. By two, a scheduled refresh and every quick retry of
+    /// `retryDelays` have failed.
     ///
-    /// The argument for *two*: one interval is simply "due for a refresh",
-    /// which happens constantly and harmlessly — a poll a few seconds late, a
-    /// hiker who has not moved, a request already in flight — and dimming
-    /// there would cry wolf on the ordinary case. By two, the reading has had
-    /// one whole scheduled refresh miss plus the entire backoff ladder
-    /// (`retryDelays`: 5 s, 30 s, 2 min, then 15 min) fail against it, which
-    /// is four or more refused attempts. That is a hiker out of signal, or an
-    /// entitlement that has stopped answering, rather than a slow response.
-    ///
-    /// WeatherKit's own `WeatherMetadata.expirationDate` was the obvious
-    /// alternative and is the wrong instrument: it is the provider saying when
-    /// *it* will have new data (typically around an hour out), not this app
-    /// saying when it last managed to reach the provider. A hiker who has
-    /// been out of signal for fifty minutes would still be shown an
-    /// unqualified reading from before the front came through.
+    /// Not WeatherKit's `expirationDate`, which says when the provider will
+    /// have new data, about an hour on, and not when this app last reached it.
     var stalenessInterval: TimeInterval { freshnessInterval * 2 }
 }
 
 extension WeatherSnapshot {
-    /// What the badge draws — the shortest spelling the locale accepts, which
-    /// is a bare `54°` where the unit is unambiguous and `12 °C` where it is
-    /// not.
+    /// What the badge draws, in the locale's shortest spelling: `54°` where
+    /// the unit is unambiguous and `12 °C` where it is not.
     func formattedTemperature(locale: Locale = .autoupdatingCurrent) -> String {
         WeatherReadingFormat.temperature(temperature, width: .narrow, locale: locale)
     }
 
-    /// What VoiceOver speaks: the same rounded quantity, unit spelled out.
+    /// What VoiceOver speaks: the same rounded quantity, its unit spelled out.
     func spokenTemperature(locale: Locale = .autoupdatingCurrent) -> String {
         WeatherReadingFormat.temperature(temperature, width: .wide, locale: locale)
     }
 
-    /// How long ago this reading was taken. Clamped at zero, because a
-    /// provider clock a second ahead of the device's would otherwise produce a
-    /// negative age and a reading from the future.
+    /// How long ago this reading was taken. Never negative, though the
+    /// provider's clock can be ahead of the device's.
     func age(asOf now: Date = .now) -> TimeInterval {
         max(0, now.timeIntervalSince(capturedAt))
     }
@@ -409,8 +303,8 @@ extension WeatherSnapshot {
         WeatherReadingFormat.age(age(asOf: now), locale: locale)
     }
 
-    /// When this reading stops counting as the current conditions — the
-    /// deadline the badge dims at.
+    /// When this reading stops counting as the current conditions, and the
+    /// badge dims.
     func stalenessDate(policy: WeatherPollingPolicy = .standard) -> Date {
         capturedAt.addingTimeInterval(policy.stalenessInterval)
     }

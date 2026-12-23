@@ -2,20 +2,11 @@
 //  WeatherAttribution.swift
 //  OpenHikes
 //
-//  Apple Weather's credits, which are a condition of the WeatherKit
-//  entitlement rather than a courtesy.
+//  Apple Weather's credits, which WeatherKit's terms ask for: its mark, and a
+//  link to the legal page, on the screen that shows its data.
 //
-//  WeatherKit's terms require an app that displays its data to show the Apple
-//  Weather mark and to link the legal attribution page from the screen
-//  presenting that data. This app showed a temperature over the map and
-//  nothing else, which risks the entitlement itself as well as App Review.
-//
-//  Everything here is taken from `WeatherService.attribution` rather than
-//  hardcoded. Apple publishes the marks as URLs precisely so they can change
-//  without every app shipping a new asset, and a logo checked into this
-//  repository would be a copy that silently goes out of date. The one
-//  hardcoded URL below is a *fallback*, used only when the service call
-//  cannot be made at all — see ``AppleWeatherAttribution/fallbackLegalPageURL``.
+//  They are read from `WeatherService.attribution` and not kept in the app,
+//  because Apple can change them.
 //
 
 import Foundation
@@ -23,28 +14,17 @@ import OpenHikesShared
 import os
 import WeatherKit
 
-/// The parts of WeatherKit's `WeatherAttribution` this app draws.
-///
-/// A value of our own rather than the framework type, for the reason
-/// ``WeatherSnapshot`` is not `CurrentWeather`: `WeatherAttribution` can only
-/// be obtained from a live, entitled, networked call, so nothing — a preview,
-/// a test, an offline launch — could stand one up, and the view would be
-/// reachable only against the real service.
+/// The parts of WeatherKit's `WeatherAttribution` the app draws, as a value a
+/// suite can make.
 nonisolated struct WeatherAttributionMarks: Equatable, Sendable {
-    /// What the legal link is called when Apple has not supplied its own
-    /// wording. Apple's `legalAttributionText` is preferred wherever it is
-    /// available, because it is the phrasing the terms were written around.
+    /// What the legal link is called until Apple's own wording has come.
     static let defaultLinkTitle = String(localized: "Other data sources")
 
     let legalPageURL: URL
-    /// The wordmark-plus-glyph pair. Combined rather than `squareMarkURL`,
-    /// because the combined marks carry the words "Apple Weather" beside the
-    /// glyph — which is the attribution — while the square mark is the glyph
-    /// alone and needs the wording supplied separately.
-    ///
-    /// The one for dark backgrounds, because the weather sheet, the only
-    /// screen that draws it, is dark whatever the device is set to. A screen
-    /// that can be light needs `combinedMarkLightURL` as well.
+    /// The combined mark, because the square one is the glyph without the
+    /// words "Apple Weather". The one for dark backgrounds, because the
+    /// weather sheet is always dark: a screen that can be light needs
+    /// `combinedMarkLightURL` too.
     let markURL: URL
     let linkTitle: String
 
@@ -55,9 +35,8 @@ nonisolated struct WeatherAttributionMarks: Equatable, Sendable {
     ) {
         self.legalPageURL = legalPageURL
         self.markURL = markURL
-        // An empty string is a real answer from the framework here, and it
-        // would render as a link with no text at all — worse than a generic
-        // label, because there is nothing left to tap.
+        // WeatherKit can send an empty string, which would be a link with
+        // nothing to tap.
         self.linkTitle = linkTitle.isEmpty ? Self.defaultLinkTitle : linkTitle
     }
 
@@ -76,34 +55,23 @@ nonisolated enum AppleWeatherAttribution {
         category: "WeatherAttribution"
     )
 
-    /// The wording the terms require beside the data, and the one thing that
-    /// is drawn whether or not the marks ever arrive.
+    /// The wording drawn whether or not the marks arrive.
     static let serviceName = String(localized: "Apple Weather")
 
-    /// How tall the published mark is drawn, atop the weather sheet and in its
-    /// attribution section alike — one figure, so the credit Apple's terms ask
-    /// for is the same size wherever the sheet shows it.
     static let markHeight: CGFloat = 18
 
-    /// The trademark in text, for wherever the published mark is not drawn —
-    /// see ``SharedWeatherReading/attributionMark``.
+    /// The trademark in text, for where the published mark is not drawn
+    /// (``SharedWeatherReading/attributionMark``).
     static let textMark = SharedWeatherReading.attributionMark
 
-    // Force-unwrapped deliberately, matching `MapPurchaseLinks`: this is a
-    // compile-time constant, and a typo should fail a test here rather than
-    // quietly remove a link the entitlement depends on.
+    // A constant, so a typo should fail a test and not take away a link the
+    // entitlement depends on.
     // swiftlint:disable:next force_unwrapping
     static let fallbackLegalPageURL = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
 
     /// The credits as WeatherKit reports them, or `nil` when it could not be
-    /// asked.
-    ///
-    /// Failure is expected rather than exceptional: this is a network call
-    /// against the same entitlement the forecast needs, so a hiker with no
-    /// signal — exactly the hiker most likely to open this sheet, since a
-    /// stale reading is what draws them to it — will get `nil`. The caller
-    /// draws the wording and the fallback link in that case; a sheet that
-    /// shows nothing at all would satisfy neither the user nor the terms.
+    /// asked. A hiker with no signal gets `nil`, so the caller has to draw the
+    /// wording and the fallback link then: the terms still hold.
     static func marks(from service: WeatherService = .shared) async -> WeatherAttributionMarks? {
         do {
             return WeatherAttributionMarks(try await service.attribution)

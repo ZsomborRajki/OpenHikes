@@ -2,107 +2,58 @@
 //  WeatherAlertWatch.swift
 //  OpenHikes
 //
-//  Which severe-weather alerts are worth interrupting a walk for, and which
-//  have already been said.
+//  Which severe-weather alerts interrupt a walk, and which have been said.
 //
-//  The same shape as ``OffTrailWatch``, and for the same reasons. A value type
-//  with no clock and no framework in it, so a suite can drive a day of weather
-//  polls through it without waiting for one; and the repeating rule is the
-//  strict one — **once per alert**, not once per poll.
+//  **Once per alert, and not once per poll.** A storm warning stands for hours
+//  and comes back with every reading.
 //
-//  That second half is the whole job. The weather loop re-asks WeatherKit
-//  every few minutes, and an agency's storm warning stands for hours, so the
-//  same alert comes back on every single request. Without this the hiker gets
-//  a banner every poll for the rest of the afternoon, which is the fastest way
-//  to teach somebody to ignore the one notification in this app that could
-//  matter.
-//
-//  ## Why a threshold, and why it is where it is
-//
-//  Not every alert is an interruption. Agencies issue ungraded advisories and
-//  minor notices — pollen, a coastal small-craft advisory — and a banner for
-//  one of those spends the hiker's attention on something they would not have
-//  gone looking for. ``WeatherAlertPolicy/interruptionThreshold`` is where the
-//  line sits, and everything below it is still *drawn* in the detail sheet.
-//  Nothing is hidden; what is rationed is the interruption.
-//
-//  ## Why only while something is under way
-//
-//  The same rationing, by place rather than by grade: the banner is for a
-//  hiker out in the weather, and the app only knows one is while a walk or a
-//  recording runs. ``WeatherAlertSession`` is that rule. A subject it does not
-//  cover is not *observed* either, so an alert read about while browsing a
-//  trail is still news when the walk on that trail starts.
+//  An alert below the threshold, or over somewhere the hiker is not, is only
+//  drawn in the sheet. One that ``WeatherAlertSession`` does not cover is not
+//  marked as said either: it is still news when the walk there starts.
 //
 
 import Foundation
 
-/// The numbers behind the rule, in one place for the reason
-/// ``MovementReminderPolicy`` is one.
 nonisolated enum WeatherAlertPolicy {
-    /// The least severe grade worth a banner.
-    ///
-    /// `.severe` rather than `.moderate`: a moderate alert is the grade
-    /// agencies use for the weather a hiker dressed for, and this app
-    /// interrupts for the weather they did not. Everything below the line is
-    /// still in the sheet.
+    /// The least severe grade worth a banner. A moderate alert is weather a
+    /// hiker dressed for.
     static let interruptionThreshold: WeatherAlertSeverity = .severe
 
-    /// How many distinct alerts are remembered as already-said.
-    ///
-    /// Bounded because the watch outlives a walk and a hiker moving through
-    /// weather over a week would otherwise grow the set forever. Well above
-    /// any plausible number standing over one place at one time, so the bound
-    /// is a leak stop rather than a policy — evicting an alert that is still
-    /// standing would re-announce it, which is exactly what this type exists
-    /// to prevent.
+    /// How many alerts are remembered as said, so that the set cannot grow for
+    /// ever. Well above what can stand over one place at once, because an
+    /// alert forgotten while it stands is said again.
     static let rememberedAlertLimit = 64
 }
 
-/// One subject's relationship to the alerts standing over it.
+/// The alerts said about one subject.
 nonisolated struct WeatherAlertWatch: Equatable {
-    /// The alerts already announced, oldest first, each with the pass that
-    /// announced it.
-    ///
-    /// An array rather than a `Set` because eviction needs an order, and at
-    /// ``WeatherAlertPolicy/rememberedAlertLimit`` entries a linear
-    /// `contains` is cheaper than the hashing it would replace.
+    /// The alerts already said, oldest first for the limit to drop.
     private var announced: [Mark] = []
 
-    /// One alert marked said, and by which pass — see ``retract(markedBy:)``.
+    /// One alert marked said, and by which pass (``retract(markedBy:)``).
     nonisolated private struct Mark: Equatable {
         let alertID: String
         let pass: UUID
     }
 
     init() {
-        // Nothing announced yet, which is what a fresh watch means.
+        // Nothing said yet.
     }
 
-    /// Records what the latest reading said, and answers with the alerts the
-    /// hiker should be interrupted for.
+    /// Marks what `alerts` has that is worth saying, and returns it, worst
+    /// first.
     ///
-    /// Returns the ones that are **both** at or above the threshold and not
-    /// already announced, worst first — so a caller posting only the first
-    /// gets the worst one. Empty is the ordinary answer and means nothing new
-    /// is worth saying.
+    /// Neither ``WeatherAlerts/unavailable`` nor ``WeatherAlerts/clear``
+    /// forgets what was said: the first says nothing about the storm, and
+    /// after the second the same warning issued again is not worth a second
+    /// banner.
     ///
-    /// ``WeatherAlerts/unavailable`` and ``WeatherAlerts/clear`` both return
-    /// empty and neither clears what has been announced. *Unavailable* is the
-    /// app learning nothing rather than learning the storm is over; and a
-    /// *clear* reading is a genuine all-clear, but re-announcing a warning
-    /// that lapsed and was re-issued under the same identifier is a smaller
-    /// harm than silence, so forgetting is left to the bound above.
+    /// A caller that may yet fail to post asks ``unannounced(in:)`` first. An
+    /// alert marked behind a refused permission prompt would stay silent after
+    /// the hiker allowed notifications.
     ///
-    /// Recording is the commitment, so a caller that may yet fail to post —
-    /// one still waiting on notification permission — asks
-    /// ``unannounced(in:)`` first and calls this only once it can. An alert
-    /// marked said behind a refused prompt would stay silent after the hiker
-    /// allowed notifications, for as long as it stands.
-    ///
-    /// `pass` names the attempt the marks belong to, for a caller that may
-    /// have to take them back once its post is answered. A caller that never
-    /// will leaves it to the default, a pass of its own.
+    /// `pass` names the attempt, for a caller that may have to take its marks
+    /// back.
     mutating func observed(
         _ alerts: WeatherAlerts,
         by pass: UUID = UUID()
@@ -118,26 +69,17 @@ nonisolated struct WeatherAlertWatch: Equatable {
         return worthSaying
     }
 
-    /// Takes back what ``observed(_:by:)`` recorded for `pass`, so the next
-    /// reading announces those alerts again.
+    /// Takes back what ``observed(_:by:)`` marked for `pass`, for a banner the
+    /// system refused, so that the next reading says it again.
     ///
-    /// For a banner the system refused after permission was given: the
-    /// commitment was made before the post, which is what keeps two
-    /// overlapping attempts to one banner, and an alert marked said behind a
-    /// post that never reached the screen would stay silent for as long as it
-    /// stands.
-    ///
-    /// **Only that pass's marks**, never the alerts by identifier. A refusal
-    /// can arrive long after the pass marked them, and by then the same
-    /// alert may be marked by a newer pass whose banner went up, the old mark
-    /// having gone with the bound, or with the whole watch, which the
-    /// manager keeps only for so many subjects. Taking that one
-    /// back would say the warning twice.
+    /// Only that pass's marks, never the alerts by identifier: a refusal can
+    /// come late, after another pass has said the same alert in a banner that
+    /// went up.
     mutating func retract(markedBy pass: UUID) {
         announced.removeAll { $0.pass == pass }
     }
 
-    /// What ``observed(_:by:)`` would answer, without recording any of it.
+    /// What ``observed(_:by:)`` would answer, without marking any of it.
     func unannounced(in alerts: WeatherAlerts) -> [WeatherAlertSummary] {
         WeatherAlertSummary.worstFirst(
             alerts.summaries
@@ -147,33 +89,22 @@ nonisolated struct WeatherAlertWatch: Equatable {
     }
 }
 
-/// What the hiker is doing, for deciding whether an alert is theirs to hear.
-///
-/// The interruption is for weather a hiker is **out in**, and the app only
-/// knows that while something is under way: a walk following a trail, or a
-/// recording. Everywhere else the badge is about a place being *looked at* —
-/// a trail browsed from the sofa, a searched city — and a banner for a storm
-/// over a ridge somebody is only reading about spends the one notification
-/// that could matter on a hiker who is not there. The sheet still draws every
-/// alert for whatever the badge is about; what is gated is the banner.
+/// What the hiker is doing, which decides whether an alert is theirs to hear.
+/// The app knows they are out in the weather only while a walk or a recording
+/// runs. Otherwise the badge is about a place being looked at.
 nonisolated enum WeatherAlertSession: Equatable, Sendable {
-    /// Nothing under way. No subject is where the hiker is.
     case browsing
-    /// A recording is under way, which pins the badge to the hiker — see
-    /// ``WeatherFocus/pinToHiker(at:)``.
+    /// A recording is under way, which pins the badge to the hiker
+    /// (``WeatherFocus/pinToHiker(at:)``).
     case recording
-    /// A walk is following `hikeID`.
     case walking(hikeID: UUID)
 
-    /// Whether `subject` is where this hiker is, and so whether its alerts
-    /// may interrupt them.
+    /// Whether `subject` is where this hiker is: `me` while a walk or a
+    /// recording runs, and the walked trail on a walk, but no other trail and
+    /// no searched place.
     ///
-    /// ``WeatherSubject/me`` under any session, and the walked trail under a
-    /// walk — never a searched place, and never another trail opened mid-walk,
-    /// because that is browsing again. A recording covers only `me` rather
-    /// than anything: the pin moves the subject there the moment it starts,
-    /// so anything else is a reading that landed for the place the hiker was
-    /// looking at just before.
+    /// A recording covers `me` alone. Anything else is a reading for the place
+    /// the hiker was looking at just before the pin.
     func covers(_ subject: WeatherSubject) -> Bool {
         switch (self, subject) {
         case (.browsing, _):

@@ -2,75 +2,33 @@
 //  WeatherDaySummary.swift
 //  OpenHikes
 //
-//  One day of the forecast, as the app holds it.
+//  One day of the forecast.
 //
-//  ## Why this exists
-//
-//  It answers *which day this week should I go*. Twelve hours of
-//  ``WeatherHourSummary`` is the right answer once a walk has started and the
-//  wrong one the evening before.
-//
-//  It is not a second request: `.daily` rides the one the badge makes — see
-//  ``WeatherKitReadings`` — and the *Daylight* card reads its sun from the
-//  same days.
-//
-//  ## Why it is a value with no WeatherKit in it
-//
-//  The argument ``WeatherHourSummary`` gives, unchanged: `DayWeather` has no
-//  public initializer, so folding it in would put the day strip beyond the
-//  reach of a preview, a suite or a UI-automation launch — and the mapping
-//  therefore lives in the one file that already speaks WeatherKit rather than
-//  here.
-//
-//  ## What a day row deliberately does not draw
-//
-//  Sunrise and sunset, which are the obvious things to want here and are the
-//  reason to say so. Above the Arctic Circle a day has neither — see
-//  ``WeatherDaylight``, whose header explains why that is a fact to draw
-//  rather than a failure to handle — so a per-day daylight figure would have
-//  to be optional per day, and a strip of seven rows where some have a sunset
-//  and some do not reads as missing data rather than as the midnight sun.
-//  Today's light already has a section of its own that makes the distinction
-//  properly. Anything added here later inherits that requirement.
-//
-//  A day *carries* its sun all the same, for that section. A reading
-//  outlives the day it was taken on — nothing in ``WeatherManager`` expires,
-//  and a refresh can fail — and the sheet calls the day *Today* that is in
-//  progress when it is drawn (``WeatherToday``). The light it draws has to be
-//  that day's, not that of the day the reading was taken on: drawn at ten past
-//  midnight, last evening's sunset under a *Today* row for the new day.
+//  A day has its own sunrise, sunset and dusk, because a reading outlives the
+//  day it was taken on and the sheet draws the day in progress
+//  (``WeatherToday``). The rows do not show them: in the far north a day can
+//  have none, and a gap in one row would read as missing data.
 //
 
 import Foundation
 
 /// What one day of the forecast says, in the units the provider used.
-///
-/// Converted on the way to the screen rather than on the way in, which is the
-/// rule ``WeatherReadingFormat`` keeps for every other temperature in this
-/// feature.
 nonisolated struct WeatherDaySummary: Codable, Equatable, Sendable, Identifiable {
-    /// The day this describes, at its start, as the provider dated it.
+    /// The day's start, at midnight in the forecast's zone.
     let date: Date
     let symbolName: String
     let highTemperature: Measurement<UnitTemperature>
     let lowTemperature: Measurement<UnitTemperature>
-    /// The chance of precipitation across the day, 0...1.
-    ///
-    /// Carried even when it is zero, for the reason
-    /// ``WeatherHourSummary/precipitationChance`` is: a strip that draws the
-    /// figure only for some days makes a dry day and an unreported one look
-    /// the same, and the *drawing* decision belongs to the sheet.
+    /// The chance of precipitation across the day, 0...1. Kept when it is
+    /// zero: whether to draw it is the sheet's to decide.
     let precipitationChance: Double
-    /// The day's light, as the *Daylight* card draws it and a walk's dusk is
-    /// read. The strip does not draw it — see this file's header.
-    ///
     /// One value rather than three optional dates here, so that a stored day
     /// that says nothing of its sun is refused, not restored as a day under
     /// the midnight sun.
     let daylight: WeatherDaylight
 
-    /// The sun defaults to none, which is what a suite or a fixture that is
-    /// not about the light means by leaving it out. The mapping always says.
+    /// The sun defaults to none, for a suite or a fixture that is not about
+    /// the light. The mapping always says.
     init(
         date: Date,
         symbolName: String,
@@ -89,33 +47,20 @@ nonisolated struct WeatherDaySummary: Codable, Equatable, Sendable, Identifiable
         daylight = WeatherDaylight(sunrise: sunrise, sunset: sunset, civilDusk: civilDusk)
     }
 
-    /// Identity is the day itself. Two summaries for the same day are the same
-    /// row, which is what a re-fetch during the same day produces.
     var id: Date { date }
 }
 
 extension WeatherDaySummary {
-    /// The days of `week` that have not ended yet, as of `date`.
+    /// The days of `week` that have not ended as of `date`, the day in
+    /// progress first.
     ///
-    /// **Applied on the way to the screen as well as on the way in**, and
-    /// that is not belt-and-braces. Nothing in ``WeatherManager`` expires: a
-    /// reading restored from the stored blob, or one carried in the in-memory
-    /// cache while the app sat in a rucksack overnight, is drawn exactly as it
-    /// was fetched. Filtered only at the fetch, such a reading opens the strip
-    /// on yesterday — a first row named for the weekday it was, with no row
-    /// saying *Today* anywhere beneath it.
+    /// Applied to a reading as it is fetched and again as it is drawn
+    /// (``WeatherToday``).
     ///
-    /// **A day is kept until it ends, rather than bucketed into a calendar
-    /// day.** `DayWeather` is dated at midnight in the *forecast's* zone, not
-    /// the reader's, so comparing start-of-day in the reader's calendar drops
-    /// the first row of a forecast for a city several hours ahead — Tokyo read
-    /// from California begins the day before, locally. Asking whether the day
-    /// is over instead is the same answer at home and the right one abroad,
-    /// and it keeps the day in progress, which is the point: a hiker reading
-    /// this at four o'clock is still deciding about this evening.
-    ///
-    /// A day ends where the next one starts — see ``WeatherForecastDay`` —
-    /// so `calendar` decides only when the last one does.
+    /// A day is kept until it ends (``WeatherForecastDay``), never compared by
+    /// calendar day: read from California, Tokyo's today can begin yesterday,
+    /// and its row would be dropped. `calendar` decides only when the last day
+    /// ends.
     nonisolated static func upcoming(
         in week: [Self],
         asOf date: Date,
@@ -125,9 +70,8 @@ extension WeatherDaySummary {
         return week.indices
             .filter { index in
                 guard let end = WeatherForecastDay.end(ofDayAt: index, startingAt: starts, calendar: calendar) else {
-                    // A calendar that cannot add a day to a date is not a
-                    // reason to hide the forecast; the row is kept and reads
-                    // as it did.
+                    // A calendar that cannot add a day is no reason to hide
+                    // the forecast.
                     return true
                 }
                 return end > date
@@ -136,24 +80,17 @@ extension WeatherDaySummary {
     }
 }
 
-/// Which forecast day an instant falls in, decided by the days' own starts.
+/// Which forecast day an instant falls in.
 ///
-/// **A day runs from its start to the next day's start**, and that is the
-/// whole of the rule. `DayWeather` is dated at midnight in the *forecast's*
-/// zone, which WeatherKit does not say, so any test that buckets a start into
-/// a calendar day is asking the reader's calendar about somebody else's
-/// midnight: Tokyo's Friday begins on Thursday afternoon in Berlin, and
-/// "the day whose start falls on today" is then Tokyo's Saturday. The span
-/// between two starts needs no zone at all, and it is also exact across a
-/// daylight-saving change at the forecast's end, where a day is 23 or 25
-/// hours long and the reader's calendar may not change its clocks that night.
+/// A day runs from its start to the next day's start. A start is midnight in
+/// the forecast's zone, which WeatherKit does not say, so asking the reader's
+/// calendar which day it falls on gives the wrong day abroad. The span between
+/// two starts needs no zone, and is right on a night the clocks change.
 ///
-/// The last day has no next start, and only there is a `Calendar` asked —
-/// one day on from its start, which is right whenever the reader's clocks and
-/// the forecast's do not change on different nights that week.
+/// Only the last day, with no next start, asks a `Calendar`.
 nonisolated enum WeatherForecastDay {
-    /// The reader's calendar, in the zone a forecast's days are dated in —
-    /// which is the one to ask when the last of them ends.
+    /// The reader's calendar in a forecast's own zone, to ask when its last
+    /// day ends.
     static func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = Calendar.autoupdatingCurrent
         calendar.timeZone = timeZone
@@ -161,10 +98,7 @@ nonisolated enum WeatherForecastDay {
     }
 
     /// When the day starting at `starts[index]` ends, or `nil` when `calendar`
-    /// cannot say.
-    ///
-    /// `starts` is in order, which is how `.daily` arrives and how
-    /// ``WeatherDaySummary/summaries(from:notBefore:calendar:)`` keeps it.
+    /// cannot say. `starts` is in order.
     static func end(ofDayAt index: Int, startingAt starts: [Date], calendar: Calendar) -> Date? {
         let next = starts.index(after: index)
         return next < starts.endIndex
@@ -176,50 +110,28 @@ nonisolated enum WeatherForecastDay {
     /// first day or after the last.
     static func index(containing date: Date, startingAt starts: [Date], calendar: Calendar) -> Int? {
         guard let index = starts.lastIndex(where: { $0 <= date }) else { return nil }
-        // The same allowance ``WeatherDaySummary/upcoming(in:asOf:calendar:)``
-        // makes: a calendar that cannot add a day keeps the last day rather
-        // than losing it.
+        // As in ``WeatherDaySummary/upcoming(in:asOf:calendar:)``, a last day
+        // whose end is not known is kept.
         guard let end = end(ofDayAt: index, startingAt: starts, calendar: calendar) else { return index }
         return date < end ? index : nil
     }
 }
 
-/// How much of the daily forecast is worth keeping.
 nonisolated enum WeatherDailyPolicy {
-    /// Seven days.
-    ///
-    /// **A decision, not the ten WeatherKit happens to send.** The question
-    /// this strip answers is which day *this week* to walk, and a week is the
-    /// unit that question is asked in: a Saturday nine days out is not a plan
-    /// anybody is making at a trailhead, and drawing it would offer a
-    /// precision the forecast does not have that far ahead. Seven also puts
-    /// every weekday on screen exactly once, so whichever day it is read on,
-    /// the strip covers the next weekend.
-    ///
-    /// It bounds the stored blob as well, the way
-    /// ``WeatherHourlyPolicy/horizon`` does: what reaches
-    /// ``WeatherReadingStore`` is written to `UserDefaults` on every
-    /// successful fetch.
+    /// Seven days, and not the ten WeatherKit sends: the strip is for choosing
+    /// a day this week, and seven always reach the next weekend. It bounds
+    /// what is stored with every reading too.
     static let horizon = 7
 }
 
 #if DEBUG
 extension WeatherDaySummary {
-    /// A filled week, for previews and the `--ui-test-weather` fixture.
+    /// A week for previews and the `--ui-test-weather` fixture. Computed,
+    /// because a stored one would begin yesterday in a long simulator session.
     ///
-    /// Computed rather than stored, for the reason
-    /// ``WeatherHourSummary/previewStrip`` is: a `static let` is initialized
-    /// once, and these days are relative to *today*. One stored at launch
-    /// would hand a long simulator session a week that began yesterday.
-    ///
-    /// Every day differs from its neighbours in a way that is visible on
-    /// screen — the high climbs and falls, and exactly one day is wet — so a
-    /// row wired to the wrong value shows it rather than rendering a plausible
-    /// forecast.
-    ///
-    /// Each day's sun is the fixture's own light a whole day on per row, so
-    /// the *Daylight* card, which draws the first, draws what
-    /// ``WeatherDaylight/uiTestFixture`` promises.
+    /// Each day differs from its neighbours and only one is wet, so a row
+    /// wired to the wrong value shows it. The first day's sun is
+    /// ``WeatherDaylight/uiTestFixture``.
     static var previewWeek: [Self] {
         let start = Date.now
         let light = WeatherDaylight.uiTestFixture
@@ -244,16 +156,9 @@ extension WeatherDaySummary {
         }
     }
 
-    /// The fixture's numbers, named so the linter can tell a forecast from a
-    /// row of arithmetic constants.
     private enum Preview {
-        /// A fixed twenty-four hours, which is what a fixture is entitled to
-        /// assume and what the mapping itself is not: a real week crosses a
-        /// daylight-saving boundary, so the mapping asks a `Calendar` rather
-        /// than doing arithmetic on seconds.
         static let daySeconds: TimeInterval = 86_400
-        /// Far enough in that it is not the first row, which is the one a
-        /// mis-indexed strip would put it in.
+        /// Not the first row, where a mis-indexed strip would put it.
         static let wetDay = 2
         static let wetChance = 0.7
         static let peakCelsius: Double = 18

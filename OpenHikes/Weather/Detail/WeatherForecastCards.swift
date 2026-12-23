@@ -3,28 +3,18 @@
 //  OpenHikes
 //
 //  The two forecasts on the weather sheet: the next hours as a strip that
-//  scrolls sideways, and the next days as rows.
-//
-//  A strip for the hours and rows for the days, and the difference is the
-//  question each answers. The hours are a timeline, read along. The days are
-//  a comparison — which day this week to walk — and a row has room for what
-//  compares them: each day's low and high as a bar on one scale, so the warm
-//  day and the wet day are found without reading fourteen figures. See
-//  ``WeatherTemperatureSpan``.
+//  scrolls sideways, and the next days as rows, whose bars share one scale to
+//  be compared by (``WeatherTemperatureSpan``).
 //
 
 import SwiftUI
 
 // MARK: - The next hours
 
-/// The next few hours, which is the half of the reading a hiker at a
-/// trailhead is actually deciding on — see ``WeatherHourSummary``.
-///
-/// One accessibility element per hour rather than per glyph: a time, a sky
-/// and a temperature are one fact about one hour.
+/// The next hours, one accessibility element for each.
 struct WeatherHourlyCard: View {
-    /// Between two hours, and it is the whole of the gap at a large text
-    /// size, where a temperature is wider than ``columnWidth``.
+    /// Between two hours. At a large text size it is the whole of the gap, a
+    /// temperature then being wider than ``columnWidth``.
     private static let columnSpacing: CGFloat = 14
     private static let columnWidth: CGFloat = 46
     private static let rowSpacing: CGFloat = 8
@@ -68,21 +58,15 @@ struct WeatherHourlyCard: View {
         .accessibilityValue(Self.spoken(hour))
     }
 
-    /// The hour's own time, or "Now" for the hour in progress, which the
-    /// strip opens on: "21" at twenty to ten is a time to work out, and the
-    /// first column is the one nobody should have to.
-    ///
-    /// Handed the hours still to come, so the hour in progress is the first
-    /// of them — see ``WeatherHourSummary/upcoming(in:asOf:)``.
+    /// The hour's own time, or "Now" for the hour in progress.
     private func label(for hour: WeatherHourSummary) -> String {
         hour.isInProgress(asOf: now)
             ? String(localized: "Now", comment: "The first column of the hourly forecast, in place of the hour")
             : clock.hour(hour.date)
     }
 
-    /// What one hour says out loud. The chance of rain is spoken whenever the
-    /// strip draws it, and left out entirely when it does not — a reader
-    /// hearing "zero percent" for every dry hour learns nothing twelve times.
+    /// What one hour says aloud. The chance of rain is spoken only where the
+    /// strip draws it.
     private static func spoken(_ hour: WeatherHourSummary) -> String {
         let temperature = WeatherReadingFormat.temperature(hour.temperature, width: .wide)
         guard let chance = WeatherReadingFormat.precipitationChance(hour.precipitationChance) else {
@@ -94,17 +78,13 @@ struct WeatherHourlyCard: View {
 
 // MARK: - The next days
 
-/// The week ahead — see ``WeatherDaySummary``.
-///
-/// Handed the days still to come and which of them is today: the caller
-/// works both out, because only it knows the moment the sheet is drawn at —
-/// see ``WeatherToday``.
+/// The week ahead. The caller works out which days are still to come and which
+/// is today, because only it knows the moment the sheet is drawn at.
 struct WeatherDailyCard: View {
     let days: [WeatherDaySummary]
-    /// The day in progress, which the card names *Today*.
     let today: WeatherDaySummary?
-    /// The reading's temperature, marked on today's bar, or `nil` when the
-    /// reading was taken on another day.
+    /// The reading's temperature for today's bar, or `nil` when it was taken
+    /// on another day.
     let current: Measurement<UnitTemperature>?
     let timeZone: TimeZone
 
@@ -137,17 +117,12 @@ struct WeatherDailyCard: View {
 
 private struct WeatherDayRow: View {
     private static let spacing: CGFloat = 10
-    /// Wide enough for the longest abbreviated weekday a locale is likely to
-    /// hand back, so the glyphs beside them line up down the card rather
-    /// than stepping in and out with the day's name.
-    ///
-    /// A *minimum* rather than a width, because it does not scale with the
-    /// reader's text size: at an accessibility size "Today" is half again
-    /// as wide as this, and a fixed frame would truncate the one row the
-    /// card names in words.
+    /// Wide enough for an abbreviated weekday, so that the glyphs line up. A
+    /// minimum and not a width, because it does not grow with the text and
+    /// would cut "Today" short at an accessibility size.
     private static let dayWidth: CGFloat = 58
     private static let glyphWidth: CGFloat = 40
-    /// Wide enough for a two-figure temperature with its unit, a minimum
+    /// Wide enough for a two-figure temperature with its unit, and a minimum
     /// for the reason ``dayWidth`` is.
     private static let figureWidth: CGFloat = 44
 
@@ -156,7 +131,6 @@ private struct WeatherDayRow: View {
     let timeZone: TimeZone
     let span: WeatherTemperatureSpan
     let gradient: Gradient
-    /// The temperature to mark on this day's bar, if any.
     let current: Measurement<UnitTemperature>?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -164,9 +138,8 @@ private struct WeatherDayRow: View {
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                // Two lines at an accessibility text size: on one, the
-                // day's name and both figures were cut to their first
-                // letters to make room for each other.
+                // On one line, an accessibility text size cuts the day's name
+                // and both figures to their first letters.
                 VStack(spacing: Self.spacing / 2) {
                     HStack(spacing: Self.spacing) {
                         name
@@ -189,14 +162,10 @@ private struct WeatherDayRow: View {
             }
         }
         .frame(minHeight: AccessibilityMetrics.minimumTapTarget)
-        // A day, a sky and a range are one fact about one day — the shape
-        // the hour columns and ``WeatherCardRow`` both take.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(WeatherForecastClock.spokenWeekday(day.date, isToday: isToday, in: timeZone))
         .accessibilityValue(Self.spoken(day))
-        // The same identifier on every row, so a test can count them: the
-        // horizon is the decision this card was filed about, and a forecast
-        // quietly drawing ten days again is the regression worth catching.
+        // The same identifier on every row, so that a test can count the days.
         .accessibilityIdentifier("weather-detail-day")
     }
 
@@ -210,7 +179,6 @@ private struct WeatherDayRow: View {
         WeatherGlyph(symbolName: day.symbolName, precipitationChance: day.precipitationChance)
     }
 
-    /// The low, the bar from it to the high, and the high.
     @ViewBuilder private var range: some View {
         Text(WeatherReadingFormat.temperature(day.lowTemperature, width: .narrow))
             .font(.body.weight(.medium))
@@ -228,12 +196,8 @@ private struct WeatherDayRow: View {
             .frame(minWidth: Self.figureWidth, alignment: .trailing)
     }
 
-    /// What one day says out loud.
-    ///
-    /// The weekday is already the row's label, so this is the forecast
-    /// itself: the range, and the chance of rain only where the row draws it
-    /// — a reader hearing "zero percent" on every dry day learns nothing
-    /// seven times.
+    /// What one day says aloud. The chance of rain is spoken only where the
+    /// row draws it.
     private static func spoken(_ day: WeatherDaySummary) -> String {
         let reach = WeatherReadingFormat.spokenRange(of: day)
         guard let chance = WeatherReadingFormat.precipitationChance(day.precipitationChance) else {
@@ -243,10 +207,9 @@ private struct WeatherDayRow: View {
     }
 }
 
-/// One day's low to its high, as a stretch of the week's scale.
-///
-/// The gradient is laid across the whole track and the day's stretch is a
-/// window onto it, so a color means the same temperature on every row.
+/// One day's low to its high, as a stretch of the week's scale. The gradient
+/// lies across the whole track, so a color means the same temperature on every
+/// row.
 private struct WeatherRangeBar: View {
     private static let thickness: CGFloat = 5
     private static let markerRing: CGFloat = 2
@@ -254,15 +217,14 @@ private struct WeatherRangeBar: View {
 
     /// The stretch of the scale this day covers, 0…1.
     let extent: ClosedRange<Double>
-    /// Where the temperature now stands on the scale, on today's row.
+    /// Where the reading's temperature stands on the scale, on today's row.
     let marker: Double?
     let gradient: Gradient
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            // Never shorter than it is thick: a day whose low is its high
-            // is still a day on the scale, drawn as a dot.
+            // A day whose low is its high is drawn as a dot.
             let length = max((extent.upperBound - extent.lowerBound) * width, Self.thickness)
             let start = min(extent.lowerBound * width, width - length)
             ZStack(alignment: .leading) {
@@ -275,9 +237,8 @@ private struct WeatherRangeBar: View {
                             .offset(x: start)
                     }
                 if let marker {
-                    // Held inside the day's own stretch: the forecast's range
-                    // and the reading can disagree by a degree, and a dot off
-                    // the end of its bar reads as a second, unexplained mark.
+                    // Held inside the day's own stretch, because the reading
+                    // can be a degree outside the forecast's range.
                     let inset = Self.thickness / 2
                     let center = min(max(marker * width, start + inset), start + length - inset)
                     let diameter = Self.thickness + Self.markerRing
@@ -296,7 +257,6 @@ private struct WeatherRangeBar: View {
 }
 
 extension Color {
-    /// A weather tint as a color to draw with.
     init(_ tint: WeatherTint) {
         self.init(.sRGB, red: tint.red, green: tint.green, blue: tint.blue, opacity: 1)
     }

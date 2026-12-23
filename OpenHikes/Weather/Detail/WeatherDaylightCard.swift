@@ -2,18 +2,11 @@
 //  WeatherDaylightCard.swift
 //  OpenHikes
 //
-//  The day's light: how much of it is left, the sun's way across the sky,
-//  and the three times a walk is planned around.
+//  The day's light: how much is left, the sun's way across the sky
+//  (``WeatherSunPath``), and the three times a walk is planned around.
 //
-//  *Light remaining* leads and is set large, because it is the only figure
-//  here that is an answer rather than a fact: everything else is a time the
-//  hiker has to subtract from themselves. The curve beside it is the same
-//  answer for the eye — see ``WeatherSunPath``.
-//
-//  **Drawn only when there is a time to draw.** North of the Arctic Circle
-//  in June there is no sunrise, no sunset and no dusk, and a heading over
-//  nothing would be a worse answer than no heading — the caller asks
-//  ``WeatherDaylight/hasDaylightTimes`` first.
+//  The caller asks ``WeatherDaylight/hasDaylightTimes`` first, or a polar
+//  summer would draw a heading over nothing.
 //
 
 import SwiftUI
@@ -43,8 +36,7 @@ struct WeatherDaylightCard: View {
                     .padding(.bottom, WeatherCardMetrics.rowPadding)
                     WeatherRule()
                 } else if let path {
-                    // After dark there is no light to count, and the curve
-                    // has the panel's width to itself.
+                    // After dark there is no light to count.
                     WeatherSunArc(path: path, now: now)
                         .frame(height: Self.arcHeight)
                         .padding(.bottom, WeatherCardMetrics.rowPadding)
@@ -73,7 +65,6 @@ struct WeatherDaylightCard: View {
         .accessibilityIdentifier("weather-detail-light-remaining")
     }
 
-    /// The three times, each only where the reading has it.
     private var rows: [WeatherRowItem] {
         var items: [WeatherRowItem] = []
         if let sunrise = daylight.sunrise {
@@ -83,8 +74,7 @@ struct WeatherDaylightCard: View {
             items.append(WeatherRowItem(id: "weather-detail-sunset", label: "Sunset", value: clock.time(sunset)))
         }
         if let civilDusk = daylight.civilDusk {
-            // Not sunset again: this is the light that outlasts the sun,
-            // which is the light a hiker walks out by.
+            // Civil dusk, which is the light a hiker walks out by.
             items.append(
                 WeatherRowItem(id: "weather-detail-light-until", label: "Light until", value: clock.time(civilDusk))
             )
@@ -93,7 +83,6 @@ struct WeatherDaylightCard: View {
     }
 }
 
-/// The sun's day as a curve over a horizon, with the sun on it.
 private struct WeatherSunArc: View {
     private static let sunRadius: CGFloat = 5
     private static let glowRadius: CGFloat = 9
@@ -102,8 +91,7 @@ private struct WeatherSunArc: View {
     private static let litOpacity = 0.95
     private static let unlitOpacity = 0.3
     private static let horizonOpacity = 0.45
-    /// One point of the curve for every other point of width: a cosine has
-    /// no corner a finer step would find.
+    /// In points of width. A cosine has no corner a finer step would find.
     private static let step: CGFloat = 2
 
     let path: WeatherSunPath
@@ -116,8 +104,7 @@ private struct WeatherSunArc: View {
             let horizon = middle - path.horizon * amplitude
             let curve = Self.curve(in: size, middle: middle, amplitude: amplitude)
 
-            // The same curve twice, each through its own half of the card:
-            // bright where the sun is up, faint where it is under the line.
+            // The same curve twice: bright above the horizon, faint below it.
             var lit = context
             lit.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: horizon)))
             lit.stroke(
@@ -144,7 +131,6 @@ private struct WeatherSunArc: View {
         .accessibilityHidden(true)
     }
 
-    /// One turn of the cosine across the card, highest in the middle.
     private static func curve(in size: CGSize, middle: CGFloat, amplitude: CGFloat) -> Path {
         var curve = Path()
         for x in stride(from: CGFloat.zero, through: size.width, by: step) {

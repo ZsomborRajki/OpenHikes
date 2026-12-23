@@ -2,27 +2,15 @@
 //  WeatherManager.swift
 //  OpenHikes
 //
-//  Fetches current conditions for a ``WeatherSubject`` via WeatherKit, and
-//  holds what the badge draws.
+//  The reading a ``WeatherSubject`` has, what the badge draws of it, and the
+//  mappings from WeatherKit's current, hourly and daily types.
 //
-//  Two things here are deliberate and were not true before.
+//  What is published is a state and not an optional reading, so that a
+//  forecast that could not be had is drawn as one, and never as nothing.
 //
-//  The published value is a *state*, not an optional snapshot. It used to be
-//  `WeatherSnapshot?`, set only on success, which made every way of having no
-//  forecast look identical from the outside — and identical, on screen, to a
-//  launch that had simply not asked yet. A missing WeatherKit entitlement, a
-//  token fetch that failed, a rate limit and a hiker out of signal all
-//  produced one log line and a badge that was never drawn at all, which is
-//  indistinguishable from a feature that does not exist. ``WeatherBadgeState``
-//  makes the difference visible: once there is a subject there is a badge,
-//  spinning, reading, or plainly unavailable.
-//
-//  And readings are cached per subject. A hiker who looks at a trail, then
-//  searches a city, then goes back to the trail should see the trail's
-//  forecast again immediately rather than watch it be fetched twice — and
-//  ``WeatherRequestState`` is already deciding that the second fetch is
-//  unnecessary, so without a cache here the two would disagree and the badge
-//  would sit empty on a subject the poll considered fresh.
+//  Readings are kept per subject, as ``WeatherRequestState`` keeps their
+//  freshness. Without the reading, a subject it calls fresh would be neither
+//  drawn nor asked about.
 //
 
 import CoreLocation
@@ -33,15 +21,9 @@ import OrderedCollections
 import os
 import WeatherKit
 
-/// What the badge over the map actually draws: a symbol, a temperature and a
-/// sentence.
-///
-/// A value type rather than WeatherKit's `CurrentWeather` for two reasons.
-/// `CurrentWeather` has no public initializer, so nothing — a preview, a test,
-/// a UI automation launch — could ever stand one up, which left the badge the
-/// only piece of the interface reachable solely by a live network call against
-/// an entitlement. And the badge reads three fields out of a type with
-/// dozens, so the narrower value says what it depends on.
+/// A reading, in values of our own: WeatherKit's types have no public
+/// initializer, so a preview, a suite or a UI-testing launch could not make
+/// one.
 ///
 /// ``WeatherReadingStore`` keeps this value and every one inside it under
 /// their property names, so a renamed property is a reading fetched again, no
@@ -51,48 +33,20 @@ nonisolated struct WeatherSnapshot: Codable, Equatable, Sendable {
     let symbolName: String
     let temperature: Measurement<UnitTemperature>
     let conditionDescription: String
-    /// When the reading itself was produced — not when this app asked for it.
-    ///
-    /// ``WeatherManager/update(for:inFront:)`` deliberately keeps the last
-    /// successful reading when WeatherKit is unavailable, which is right (a
-    /// temperature from twenty minutes ago beats an empty badge) and was
-    /// previously indistinguishable from a current one, because nothing
-    /// recorded how old it was. This is what ``isStale(asOf:policy:)``
-    /// answers from.
-    ///
-    /// Taken from WeatherKit's own `metadata.date` rather than from `Date.now`
-    /// at the call site: WeatherKit serves cached payloads, so a response that
-    /// arrives instantly is not necessarily a reading taken just now, and
-    /// stamping the arrival would reset the age of data that never changed.
+    /// When WeatherKit took the reading, by its own `metadata.date`. It
+    /// answers from a cache, so the time a response arrives says nothing about
+    /// its age.
     let capturedAt: Date
-    /// Everything else the same response carried. See ``WeatherConditions``
-    /// for why it is one value rather than nine properties here.
-    ///
-    /// Not optional. A reading either came out of a `CurrentWeather` — which
-    /// carries every one of these — or was restored from the one stored blob,
-    /// and a blob written before these fields existed simply fails to decode
-    /// and is re-fetched within seconds of launch. That is the reset policy
-    /// rather than an oversight: see ``WeatherReadingStore``.
     let conditions: WeatherConditions
-    /// The next few hours, from the same response — see
-    /// ``WeatherHourSummary``.
-    ///
-    /// Empty rather than optional, because empty is a thing that genuinely
-    /// happens: a provider can answer `.current` and have no hourly data for
-    /// the point. The sheet then draws no strip. A stored blob without the
-    /// field fails to decode, as one without ``conditions`` does.
+    /// Empty when WeatherKit has no hourly forecast for the place.
     let hourly: [WeatherHourSummary]
-    /// The week ahead, from the same response — see ``WeatherDaySummary``.
+    /// The week, beginning with the day the reading was taken on, whose dusk
+    /// is the walk's (``WeatherManager/daylight(forWalkOn:at:)``). The sheet
+    /// draws the day in progress instead (``WeatherToday``).
     ///
-    /// Begins with the day the reading was taken on, whose dusk is the
-    /// walk's — see ``WeatherManager/daylight(forWalkOn:at:)``. The sheet
-    /// draws the day in progress instead — see ``WeatherToday``.
-    ///
-    /// Empty, as ``hourly`` is, where the provider had no daily forecast for
-    /// the point, and where the reading was taken after the last day of the
-    /// forecast that came with it.
+    /// Empty when WeatherKit has no daily forecast for the place, or none that
+    /// reaches the reading.
     let days: [WeatherDaySummary]
-    /// What `.alerts` said about this place — see ``WeatherAlerts``.
     let alerts: WeatherAlerts
 
     /// Alerts default to ``WeatherAlerts/unavailable``, which claims nothing:
@@ -137,24 +91,13 @@ nonisolated struct WeatherSnapshot: Codable, Equatable, Sendable {
 }
 
 extension WeatherHourSummary {
-    /// The one place WeatherKit's hourly shape is read.
+    /// The hours from the one in progress on, by
+    /// ``WeatherHourSummary/upcoming(in:asOf:)``, as of the reading's own
+    /// ``WeatherSnapshot/capturedAt``.
     ///
-    /// `nonisolated`, as ``WeatherConditions``' own mapping is: it turns one
-    /// value into another and needs no actor.
-    ///
-    /// Trimmed to ``WeatherHourlyPolicy/horizon`` here rather than at the
-    /// screen, because everything downstream of this stores what it is given:
-    /// `.hourly` answers with days of data and all of it would otherwise be
-    /// written to `UserDefaults` on every successful fetch.
-    ///
-    /// **The hour in progress is kept, and the hours already gone are not**
-    /// — ``WeatherHourSummary/upcoming(in:asOf:)`` is the rule, and the sheet
-    /// applies it a second time on the way to the screen, as it does the
-    /// days'. Mapped before it is trimmed for the reason the days' mapping
-    /// gives: one spelling of the rule, not two. Anchored to the reading's
-    /// own timestamp rather than to `Date.now` for the reason
-    /// ``WeatherSnapshot/capturedAt`` gives: a cached payload is not
-    /// necessarily a reading taken now.
+    /// Cut to ``WeatherHourlyPolicy/horizon`` here and not at the screen,
+    /// because all that is kept is written to `UserDefaults` with every
+    /// reading, and WeatherKit sends days of hours.
     nonisolated static func summaries(
         from forecast: Forecast<HourWeather>,
         notBefore start: Date
@@ -172,34 +115,9 @@ extension WeatherHourSummary {
 }
 
 extension WeatherDaySummary {
-    /// The one place WeatherKit's daily shape is read.
-    ///
-    /// Each day keeps its own sun: the first day's is the walk's dusk, and
-    /// the sheet's *Daylight* card draws the day in progress — see
-    /// ``WeatherToday``.
-    ///
-    /// `nonisolated` for the reason ``WeatherHourSummary``'s own mapping is.
-    ///
-    /// **Trimmed to ``WeatherDailyPolicy/horizon`` here rather than at the
-    /// screen**, because everything downstream stores what it is given, and
-    /// `.daily` answers with ten days that would otherwise be written to
-    /// `UserDefaults` on every successful fetch.
-    ///
-    /// **The day in progress is kept, and the days already gone are not** —
-    /// ``WeatherDaySummary/upcoming(in:asOf:calendar:)`` is the rule, and the
-    /// sheet applies it a second time on the way to the screen because
-    /// nothing here expires: what this trims is the response, and a reading
-    /// is drawn for as long as no later one replaces it.
-    ///
-    /// Anchored to `start`, the reading's own timestamp, rather than to
-    /// `Date.now`, for the reason ``WeatherSnapshot/capturedAt`` gives:
-    /// WeatherKit serves cached payloads, and a response that arrives at
-    /// 00:05 may be a reading taken yesterday.
-    ///
-    /// Mapped before it is trimmed rather than after, which costs three
-    /// values nobody draws and buys the one predicate: the *same* rule has to
-    /// hold here and at the sheet, and two spellings of it would agree until
-    /// somebody changed one.
+    /// The days from the one in progress on, by
+    /// ``WeatherDaySummary/upcoming(in:asOf:calendar:)``, cut to
+    /// ``WeatherDailyPolicy/horizon`` for the reason the hours are.
     nonisolated static func summaries(
         from forecast: Forecast<DayWeather>,
         notBefore start: Date,
@@ -225,18 +143,7 @@ extension WeatherDaySummary {
 }
 
 extension WeatherConditions {
-    /// The one place the shape of WeatherKit's current conditions is read.
-    ///
-    /// `nonisolated` because the caller is: `SWIFT_DEFAULT_ACTOR_ISOLATION` is
-    /// `MainActor` here, so an extension written without it is main-actor
-    /// isolated and unreachable from ``WeatherSnapshot``'s own nonisolated
-    /// initializer — which is the whole point of that type being a value that
-    /// can cross actors.
-    ///
-    /// Here rather than beside the type for the reason ``WeatherSnapshot``
-    /// gives: these values exist so that a preview, a suite or a UI automation
-    /// launch can build a reading without the framework, and an import in that
-    /// file would take the whole point away.
+    /// Here rather than beside the type, whose file imports no WeatherKit.
     nonisolated init(_ weather: CurrentWeather) {
         self.init(
             apparentTemperature: weather.apparentTemperature,
@@ -249,11 +156,9 @@ extension WeatherConditions {
                 category: WeatherUVCategory(weather.uvIndex.category)
             ),
             visibility: weather.visibility,
-            // Converted through the dimension rather than read off `.value`,
-            // which would be trusting the provider to have handed over the
-            // unit its documentation names. A depth per hour expressed as a
-            // speed is a millionth of a kilometre per hour, so this is exact
-            // whatever unit the measurement arrives in.
+            // WeatherKit sends a depth per hour as a speed. Converted rather
+            // than read off `.value`, so it is right whatever unit the speed
+            // is in.
             precipitationIntensity: Measurement(
                 value: weather.precipitationIntensity
                     .converted(to: .kilometersPerHour).value * Self.millimetersPerKilometer,
@@ -271,16 +176,8 @@ extension WeatherConditions {
 }
 
 extension WeatherUVCategory {
-    /// WeatherKit's bands, one for one.
-    ///
-    /// Spelled out rather than bridged through a raw value, so the two
-    /// spellings are matched here on purpose rather than by whatever
-    /// `init(rawValue:)` happened to find.
-    ///
-    /// A band this build has never heard of reads as ``extreme``, which is the
-    /// conservative direction for a sun-exposure reading: the failure of
-    /// over-reporting is a hiker who puts a hat on, and the failure of
-    /// under-reporting is the other one.
+    /// A band this build does not know reads as ``extreme``: too high a
+    /// warning costs a hiker less than too low a one.
     nonisolated init(_ category: UVIndex.ExposureCategory) {
         switch category {
         case .low: self = .low
@@ -293,11 +190,8 @@ extension WeatherUVCategory {
     }
 }
 
-/// Everything the badge can be, once there is something to be about.
-///
-/// ``idle`` is the only state that draws nothing, and it means exactly one
-/// thing: nobody has focused a subject yet. Every other state puts a badge on
-/// screen, which is the point — see this file's header.
+/// What the badge draws. Only ``idle``, where nothing has been focused yet,
+/// draws nothing.
 nonisolated enum WeatherBadgeState: Equatable, Sendable {
     case idle
     case loading(WeatherSubject)
@@ -327,89 +221,59 @@ final class WeatherManager {
         category: "Weather"
     )
 
-    /// What the badge draws.
-    ///
-    /// Assigned only by ``publish(_:)``, which is what keeps the widget's
-    /// temperature on whatever this is showing. A place that moved the badge
-    /// past it would leave the home screen quietly disagreeing with the app.
+    /// What the badge draws. Assigned only by ``publish(_:)``, which keeps the
+    /// widget's temperature the same as this one.
     private(set) var state: WeatherBadgeState = .idle
 
-    /// The reading currently on screen, if there is one.
-    ///
-    /// Kept as a name of its own because the detail sheet asks this question
-    /// and only this question — it has no use for the subject or for why there
-    /// is nothing.
+    /// The reading on screen, if there is one.
     var current: WeatherSnapshot? { state.snapshot }
 
-    /// Readings and their original subjects by ``WeatherSubject/key``, least-
-    /// to most-recently used. A moving focus must not move the cached
-    /// forecast's source: the walk's daylight check measures against it.
+    /// Readings by ``WeatherSubject/key``, least- to most-recently used, each
+    /// with the subject it was requested for. A focus that moves must not move
+    /// the forecast's source: the walk's dusk is measured against it.
     ///
-    /// Uses the same limit and focus recency as ``WeatherRequestState``, so
-    /// revisiting a fresh subject keeps both its reading and request history.
+    /// The limit and the order are ``WeatherRequestState``'s, so a subject
+    /// keeps its reading for as long as its request history.
     @ObservationIgnored private var cache: OrderedDictionary<String, StoredWeatherReading> = [:]
 
-    /// Where a reading comes from — see ``WeatherReadingFetching``.
     @ObservationIgnored private let readings: any WeatherReadingFetching
-    /// The transport a severe-weather banner goes out through, or `nil` for a
-    /// launch that must not post one — which is every test launch, exactly as
-    /// ``OpenHikesModel/makeMovementReminderController(defaults:)`` decides
-    /// for the movement reminders.
+    /// `nil` for a launch that must not post a banner, as every test launch
+    /// is.
     @ObservationIgnored private let notifier: (any MovementReminderNotifying)?
-    /// One watch per subject, bounded the same way ``cache`` is and for the
-    /// same reason. See ``announceAlerts(in:for:standing:)`` for why it is per
-    /// subject rather than one for the app.
+    /// A watch per subject, because an alert said over one ridge is news over
+    /// another. Bounded as ``cache`` is.
     @ObservationIgnored private var alertWatches: OrderedDictionary<String, WeatherAlertWatch> = [:]
     @ObservationIgnored private let store: WeatherReadingStore?
-    /// Where the badge's reading reaches the home screen widget. A suite hands
-    /// this a counter, for the reason ``TrailWidgetReload`` takes one.
     @ObservationIgnored private let widgetPublisher: WeatherWidgetPublisher
-    /// The tail of the publish chain — see ``publish(_:)``. Never cancelled:
-    /// a publish that has started is a file the widget is about to read, and
-    /// abandoning it half-written is the one outcome worse than a late one.
+    /// The tail of the publish chain (``publish(_:)``). Never cancelled, so
+    /// the widget is not left with a write that was abandoned.
     @ObservationIgnored private var pendingWidgetPublish: Task<Void, Never>?
-    /// `nil` for a launch that must not reach the network — see
-    /// ``WeatherPlaceNaming``. The sheet is then headed exactly as it was
-    /// before that file existed.
+    /// `nil` for a launch that must not reach the network. A trail's sheet is
+    /// then headed with the hike's name.
     @ObservationIgnored private let placeNames: (any WeatherPlaceNaming)?
 
-    /// The city and zone a subject's forecast turned out to be for, keyed by
-    /// ``WeatherSubject/key``, each with the subject of the reading it was
-    /// asked about.
+    /// What the geocoder said, by ``WeatherSubject/key``, with the subject of
+    /// the reading it was asked about. Under ``cache``'s limit, and never
+    /// expiring, since a city does not.
     ///
-    /// The same key and the same limit as ``cache``, so a hiker going back to
-    /// a trail gets its title back for free alongside its reading. A city is a
-    /// property of the place rather than of the weather, so unlike a snapshot
-    /// it never goes stale: nothing here expires.
+    /// A trail's key outlives its place: its coordinate follows the hiker
+    /// (``WeatherFocus/hikerMoved(to:)``), so its forecast can come to be
+    /// another town's, in another zone. An answer stands only while it is
+    /// about the reading on the badge (``readingSource(of:)``).
     ///
-    /// **But a trail's key outlives its place.** Its coordinate follows the
-    /// hiker once they are out on it — see ``WeatherFocus/hikerMoved(to:)`` —
-    /// and the forecast fetched there can be for another town, with days that
-    /// begin at another zone's midnight across a border. So an answer stands
-    /// only while the reading on the badge is the one it was asked about —
-    /// see ``readingSource(of:)``.
-    ///
-    /// Observed, because the sheet's title is drawn before the geocode lands
-    /// and has to be redrawn when it does.
+    /// Observed, because the sheet draws its title before the geocode lands.
     private var places: OrderedDictionary<String, KnownPlace> = [:]
 
-    /// What the geocoder said, and the subject of the reading it was asked
-    /// about.
     private typealias KnownPlace = (source: WeatherSubject, place: WeatherPlaceDescription)
 
-    /// What to call the place the current reading is for, or `nil` to fall
-    /// back to whatever the subject calls itself.
-    ///
-    /// Computed against the live reading, so it answers `nil` the instant the
-    /// badge moves on, or its trail's reading is replaced by one fetched
-    /// somewhere else, rather than leaving a stale city over it.
+    /// The city the current reading is for, or `nil` to use the subject's own
+    /// name.
     var cityName: String? {
         currentPlace?.cityName
     }
 
-    /// The zone the current reading's clock times and forecast days belong to, or `nil`
-    /// when it is the reader's own or nobody has said — see
-    /// ``WeatherPlaceNaming``.
+    /// The zone the current reading's hours and days belong to, or `nil` when
+    /// it is the reader's own or not known yet (``WeatherPlaceNaming``).
     var forecastTimeZone: TimeZone? {
         currentPlace?.timeZone
     }
@@ -418,54 +282,37 @@ final class WeatherManager {
         state.subject.flatMap { knownPlace(for: $0)?.place }
     }
 
-    /// What ``resolvePlace()`` would be asked about now, for the detail sheet
-    /// to key its lookup on — see ``WeatherPlaceQuestion``. `nil` where there
-    /// is nothing to ask: no subject, or the hiker's own.
+    /// What the detail sheet's lookup is keyed on (``WeatherPlaceQuestion``),
+    /// or `nil` with nothing to ask.
     ///
-    /// The reading's source from ``cache``, and never ``readingSource(of:)``'s
-    /// fallback to the badge's subject, whose trail follows the hiker before
-    /// a reading does: keyed on that, every step before the first reading
-    /// lands would be a geocode.
+    /// The source is ``cache``'s alone, never ``readingSource(of:)``'s
+    /// fallback to the badge's subject: a trail's follows the hiker, and until
+    /// its first reading landed every step would be a geocode.
     var placeQuestion: WeatherPlaceQuestion? {
         guard let subject = state.subject else { return nil }
         if case .me = subject { return nil }
         return WeatherPlaceQuestion(subjectKey: subject.key, readingSource: cache[subject.key]?.subject)
     }
 
-    /// The subject `subject`'s reading was requested for — ``cache``'s rather
-    /// than the badge's — which is where that reading's days begin at
-    /// midnight.
-    ///
-    /// The two differ while the focus follows the hiker: the badge moves at
-    /// once and its reading only when the next fetch lands, which is why
-    /// ``cache`` keeps a subject of its own. `subject` itself before there is
-    /// a reading, when a title is all the sheet has to draw.
+    /// The subject `subject`'s reading was requested for, or `subject` itself
+    /// before there is a reading. While the focus follows the hiker the two
+    /// differ until the next fetch lands.
     private func readingSource(of subject: WeatherSubject) -> WeatherSubject {
         cache[subject.key]?.subject ?? subject
     }
 
-    /// What the geocoder said about where `subject`'s reading is from, if it
-    /// has been asked since that reading was fetched there.
+    /// What the geocoder said about where `subject`'s reading is from.
     private func knownPlace(for subject: WeatherSubject) -> KnownPlace? {
         guard let known = places[subject.key], known.source == readingSource(of: subject) else { return nil }
         return known
     }
 
-    /// Whether ``restoreLastReading()`` has already run.
-    ///
-    /// The restore is eager and happens exactly once. Guarding on `state`
-    /// alone would not be enough: a launch whose first focus lands before the
-    /// restore leaves the badge non-idle, and without this flag the restore
-    /// would still be sitting there waiting to fire on the next call.
+    /// Not `state`: a launch that focuses before the restore has a badge that
+    /// is no longer idle, and the restore must still run only once.
     @ObservationIgnored private var hasRestored = false
 
-    /// Builds the manager. **Reads nothing**, which is the point.
-    ///
-    /// This runs during app composition, before the first frame, and the
-    /// restore it used to do here cost 18-27 ms of the main thread — a decode
-    /// for a badge that has nothing to draw against until a location fix
-    /// arrives. See ``restoreLastReading()`` for where it went and why the
-    /// time is *relocated* rather than saved.
+    /// Reads nothing: this runs before the first frame, and decoding the
+    /// stored reading here cost it 18 to 27 ms. See ``restoreLastReading()``.
     init(
         store: WeatherReadingStore? = nil,
         placeNames: (any WeatherPlaceNaming)? = nil,
@@ -480,41 +327,25 @@ final class WeatherManager {
         self.readings = readings
     }
 
-    /// Looks up the city the current subject's forecast is for, and its time
-    /// zone, if it is the kind of subject that borrows them.
+    /// Looks up the city and the time zone the current reading is for.
     ///
-    /// **Called by the detail sheet while it is open, not when the subject
-    /// changes.** Only the sheet draws the name, and a hiker who selects six
-    /// trails looking for the right one should not spend six geocodes on
-    /// titles nobody asked to see — the same bargain
-    /// ``CommunityNearbyScope/publishedOnly`` strikes for Overpass. The sheet
-    /// calls this as it opens, and again whenever ``placeQuestion`` moves
-    /// under it — see ``WeatherPlaceQuestion``.
+    /// Called by the detail sheet while it is open, and not when the subject
+    /// changes: only the sheet draws them, and a hiker looking through six
+    /// trails should not cost six geocodes. The sheet asks again whenever
+    /// ``placeQuestion`` moves.
     ///
-    /// Idempotent and cheap on the second call: a city already known is drawn
-    /// without a round trip, so reopening the sheet costs nothing, and a call
-    /// made while the same place is being asked about waits for that answer
-    /// (``placeLookup``). The exception is a trail whose reading has since
-    /// been fetched somewhere else, because its focus follows the hiker — see
-    /// ``places``. That one is asked about again, as its reading lands under
-    /// an open sheet, which draws the hike's name and the reader's zone until
-    /// the answer does: for a trail that follows the hiker, the zone they are
-    /// standing in.
+    /// An answer already known is not asked for again, unless its trail's
+    /// reading has since been fetched somewhere else (``places``).
     func resolvePlace() async {
         guard let subject = state.subject else { return }
-        // ``WeatherSubject/me`` is *here*, which the sheet says by saying
-        // "Weather", and whose days begin at the reader's own midnight.
+        // *Here* is the reader's own zone, and the sheet has a title for it.
         if case .me = subject { return }
         let key = subject.key
         guard knownPlace(for: subject) == nil else { return }
-        // Where the reading was fetched rather than where the badge is: the
-        // days on the sheet begin at midnight there.
         let source = readingSource(of: subject)
         guard var place = await lookUpPlace(of: source) else { return }
-        // A searched place keeps its zone and nothing else. It is already a
-        // place the hiker named by searching for it, and replacing what they
-        // typed with its administrative parent would be answering a question
-        // nobody asked.
+        // A searched place is looked up for its zone alone, and keeps the name
+        // the hiker searched for.
         if case .place = subject {
             place.cityName = nil
         }
@@ -522,25 +353,19 @@ final class WeatherManager {
         places.touch(key, keepingInFront: nil, limit: WeatherRequestState.trackedSubjectLimit)
     }
 
-    /// The geocode out now, and the subject of the reading it is about.
-    ///
-    /// The sheet's lookup restarts whenever ``placeQuestion`` moves, and it
-    /// moves when the first reading lands, often for the very spot the sheet
-    /// opened on and is still asking about: the title is asked of the trail
-    /// where the badge found it, and the reading is fetched there too. Asking
-    /// again would cancel the geocode out and send the same one, a second
-    /// round trip against the geocoder's rate limit with the title waiting on
-    /// it. So a lookup of the same place joins this one.
+    /// The geocode that is out, and the subject of the reading it is about.
+    /// ``placeQuestion`` moves when the first reading lands, often for the
+    /// very spot being asked about, so a second lookup of it joins this one
+    /// rather than cancel it and spend another request.
     @ObservationIgnored private var placeLookup: PlaceLookup?
 
     private typealias PlaceLookup = (source: WeatherSubject, answer: Task<WeatherPlaceDescription?, Never>)
 
-    /// What the geocoder says about where `source` was fetched, asked once
-    /// however many lookups wait on it — see ``placeLookup``.
+    /// What the geocoder says about where `source` was fetched.
     ///
-    /// The geocode runs in a task of its own rather than the caller's. The
-    /// sheet's `.task(id:)` cancels the lookup it restarts, and a geocode
-    /// cancelled with it would answer nothing to the lookup that joined it.
+    /// The geocode has a task of its own, because the sheet's `.task(id:)`
+    /// cancels the lookup it restarts: a geocode cancelled with it would
+    /// answer nothing to the lookup that joined it.
     private func lookUpPlace(of source: WeatherSubject) async -> WeatherPlaceDescription? {
         guard let placeNames else { return nil }
         if let placeLookup, placeLookup.source == source {
@@ -555,40 +380,21 @@ final class WeatherManager {
         return place
     }
 
-    /// Puts the stored reading back on the badge, once, after the first frame.
+    /// Puts the stored reading on the badge, once, after the first frame.
     ///
-    /// The restore itself is not decoration. Without it a cold launch shows
-    /// nothing until a fix arrives *and* a network round trip comes back —
-    /// half a minute in which the weather feature looks absent. The restored
-    /// reading is almost always old enough to be drawn dimmed, which is
-    /// exactly what it is: last night's weather, labelled as such by the same
-    /// staleness rule a live reading is held to.
+    /// Not in ``focus(on:willRequest:)``, which waits for a subject, and so
+    /// for a location fix: the badge would be missing for just the seconds
+    /// this is here to fill.
     ///
-    /// What moved is *when*. It used to run inside `init`, on the composition
-    /// path, where it was the only part of launch that was both this app's and
-    /// deferrable — opening the SwiftData container is larger and the app
-    /// cannot start without it. The payload is one small JSON object out of
-    /// `UserDefaults`, so most of that time is first-touch of Foundation's
-    /// decoding machinery in the process rather than the bytes: **this pushes
-    /// the cost past the first frame rather than deleting it**, which is the
-    /// right trade for time-to-first-frame and is not a saving to claim.
-    ///
-    /// Eager rather than lazy inside ``focus(on:willRequest:)``. Lazy-on-focus
-    /// reads tidier and is wrong: `focus` is driven by the poll loop, which
-    /// needs a subject, which needs a location fix — so it would reintroduce
-    /// the exact gap the restore exists to close.
-    ///
-    /// The cache is seeded whatever the badge is showing, so a subject the
-    /// hiker returns to is answered from the restore rather than fetched
-    /// again. The *state* is only taken when nothing has claimed the badge
-    /// yet: a launch that has already focused somewhere — or published the
-    /// UI-test fixture — must not have last night's reading put over it.
+    /// The cache is filled whatever the badge shows, but the badge is taken
+    /// only while it is idle, so that an old reading never covers one a launch
+    /// has already focused.
     func restoreLastReading() {
         guard !hasRestored else { return }
         hasRestored = true
         guard let stored = store?.load() else { return }
-        // A reading that arrived before the restore keeps its data and
-        // source location; the stored one only fills a missing cache entry.
+        // A reading that came before the restore is the newer one, and keeps
+        // its place.
         let restored = cache[stored.subject.key] ?? stored
         remember(restored.snapshot, for: restored.subject)
         guard state == .idle else { return }
@@ -597,10 +403,8 @@ final class WeatherManager {
 
     /// Points the badge at `subject`, before anything is fetched for it.
     ///
-    /// `willRequest` is the poll loop's own decision, passed in rather than
-    /// re-derived: it is the difference between a subject whose forecast is on
-    /// its way and one the backoff has ruled out, and the badge should not
-    /// spin for the second.
+    /// `willRequest` is whether a forecast is on its way, by the poll's own
+    /// decision: it is what tells a spinner from an unavailable badge.
     func focus(on subject: WeatherSubject?, willRequest: Bool) {
         guard let subject else {
             publish(.idle)
@@ -616,22 +420,15 @@ final class WeatherManager {
         }
     }
 
-    /// Today's light for the walk on `hikeID`, from the newest cached reading
-    /// that is about it — see ``WeatherSubject/isAbout(walkOn:at:)``.
+    /// The light for the walk on `hikeID`, from the newest cached reading that
+    /// is about it (``WeatherSubject/isAbout(walkOn:at:)``).
     ///
-    /// Asked of the cache rather than of the badge. The badge follows
-    /// browsing and the walk does not, so a hiker who glances at a trail in
-    /// another country and pockets the phone leaves the badge there for the
-    /// rest of the walk; the walked trail's own reading, still cached, is the
-    /// walk's dusk all the same. Each entry is measured against the subject
-    /// it was requested for, since a focus that moves reuses the forecast
-    /// before a new one arrives. The newest capture wins because the cache is
-    /// ordered by use, and a trail last opened yesterday still holds
-    /// yesterday's dusk.
+    /// Asked of the cache and not of the badge, which follows browsing while
+    /// the walk goes on. Newest by capture and not by use, since a trail
+    /// opened a moment ago can still hold yesterday's reading.
     ///
-    /// The light is that of the first of ``WeatherSnapshot/days``, the day
-    /// the reading was taken on, and not of the day in progress: a dusk that
-    /// has passed is one ``DuskWatch`` says nothing about. A reading with no
+    /// The light is the first day's, the day the reading was taken on, because
+    /// ``DuskWatch`` says nothing of a dusk that has passed. A reading with no
     /// days is passed over, so that it cannot hide an older one that has them.
     func daylight(forWalkOn hikeID: UUID, at coordinate: CLLocationCoordinate2D?) -> WeatherDaylight? {
         cache.values
@@ -640,42 +437,20 @@ final class WeatherManager {
             .snapshot.days.first?.daylight
     }
 
-    /// Fetches current weather for `subject`, keeping the last reading for it
-    /// when WeatherKit is temporarily unavailable.
+    /// Asks for `subject`'s weather and returns whether it came, which the
+    /// poll counts toward the subject's backoff. A failure keeps the reading
+    /// already held.
     ///
-    /// Returns whether the request succeeded, which is what the poll loop
-    /// records against the subject's backoff.
+    /// A cancelled attempt changes nothing, even if its request succeeds: the
+    /// poll that replaced this one may have moved the badge. The task is
+    /// asked, not the error, because a cancelled request can still answer.
     ///
-    /// **A cancelled attempt says nothing, whatever the request came back
-    /// with.** The poll belongs to a SwiftUI `.task` and this manager outlives
-    /// it, so a request can still answer or throw after its loop has been
-    /// cancelled and the one that replaced it has moved the badge. Nothing
-    /// of it reaches the badge, the cache, the store or the widget. A spinner
-    /// left behind is the next loop's, whose first pass asks again, and the
-    /// `false` goes nowhere: the backoff it would count against ends with its
-    /// loop.
+    /// An answer about a subject that is no longer in front goes in the cache
+    /// and nowhere else, behind the one in front, so that late answers cannot
+    /// push that one out.
     ///
-    /// Asked of the task rather than of the error, because a cancelled request
-    /// may still succeed, and WeatherKit need not fail one with Swift's own
-    /// error. That error from a loop still running is an ordinary failure:
-    /// the loop is there to back off, and its badge has to stop spinning.
-    ///
-    /// **An answer about a subject the hiker has left is kept, and not
-    /// shown.** The loop asks for a subject without waiting on the answer, so
-    /// the hiker can open another trail while the first one's request is
-    /// still out, and that trail owns the badge from then on. The reading
-    /// goes in the cache, where going back to the first trail finds it, and
-    /// nowhere else: not the badge, the store or the widget, which are all
-    /// about what the badge shows. A failure leaves the badge as it is. It
-    /// goes in behind the subject in front, so that a run of late answers
-    /// cannot push that subject's reading out of the cache.
-    ///
-    /// `inFront` is the hiker's focus, read when the answer lands. Not the
-    /// badge's subject: the badge follows the focus only once the loop has
-    /// taken the wake, so for a moment after another trail is opened it is
-    /// still about the old one, and an answer landing in that moment would
-    /// go on the badge, the store and the widget for a trail nobody is
-    /// looking at any more.
+    /// - Parameter inFront: what the hiker is looking at, read as the answer
+    ///   lands. Not the badge's subject, which follows a moment later.
     func update(
         for subject: WeatherSubject,
         inFront: @autoclosure () -> WeatherSubject?
@@ -691,12 +466,8 @@ final class WeatherManager {
             return true
         } catch {
             guard !Task.isCancelled else { return false }
-            // WeatherKit's failure modes are the opaque ones — a missing
-            // entitlement, a token fetch that failed, a rate limit, an
-            // unsupported region — and they are indistinguishable from a
-            // hiker simply being out of signal, which is the one the backoff
-            // is designed for. The log is still the only place the difference
-            // can be read, but the *fact* of it now reaches the screen.
+            // A missing entitlement, a rate limit and no signal all look the
+            // same on the badge. Only this log tells them apart.
             Self.logger.error(
                 """
                 Weather update failed for \(subject.key, privacy: .private): \
@@ -713,32 +484,16 @@ final class WeatherManager {
         }
     }
 
-    /// Interrupts the hiker for anything severe standing over the reading on
-    /// the badge, if that reading is about where they are.
+    /// Interrupts the hiker for a severe alert in the reading on the badge, if
+    /// that reading is fresh and about where they are
+    /// (``WeatherAlertSession``).
     ///
-    /// **Only while a walk or a recording is under way** — see
-    /// ``WeatherAlertSession``. Browsing trails moves the badge from one
-    /// ridge to the next, and none of those is weather anybody is out in.
+    /// Asked on every pass of the poll and not from ``update(for:inFront:)``:
+    /// starting a walk on the trail already showing fetches nothing, and can
+    /// still make its storm the hiker's.
     ///
-    /// Asked by the poll loop on every pass rather than from
-    /// ``update(for:inFront:)``, because the moment an alert becomes the
-    /// hiker's is not always a fetch: starting a walk on the trail already
-    /// showing changes nothing the poll would request for, and the reading
-    /// that came in while they were browsing it is the one with the storm in
-    /// it. Repeating the call costs nothing — the watch says each alert once.
-    ///
-    /// A stale reading is not announced. The restored one at launch is
-    /// usually last night's, and a walk adopted on relaunch should hear about
-    /// the storm from the fetch that follows, not from a warning that may
-    /// already have lapsed.
-    ///
-    /// **`session` and `now` are read twice: before the permission prompt and
-    /// again after it.** Hence the autoclosures. The first prompt waits on the
-    /// hiker for as long as they leave it up, and by the time it is answered
-    /// the walk may have ended, the badge may have moved or cleared, the alert
-    /// may have lapsed, and the poll that asked may have been cancelled. A
-    /// session or a clock captured before the prompt cannot say any of that,
-    /// so the answer is weighed against what is true when it arrives.
+    /// `session` and `now` are autoclosures because both are read again after
+    /// the permission prompt, which can stay up for minutes.
     func announceStandingAlerts(
         during session: @autoclosure () -> WeatherAlertSession,
         asOf now: @autoclosure () -> Date = .now
@@ -749,8 +504,8 @@ final class WeatherManager {
         }
     }
 
-    /// The reading on the badge, if its alerts may interrupt the hiker now:
-    /// fresh, and about somewhere `session` covers.
+    /// The reading on the badge, if its alerts may interrupt the hiker now. A
+    /// stale one may not: its warning can have lapsed, and a fetch follows.
     private func standingReading(
         during session: WeatherAlertSession,
         asOf now: Date
@@ -761,50 +516,16 @@ final class WeatherManager {
         return (snapshot, subject)
     }
 
-    /// Posts the worst alert not said yet over `subject`.
+    /// Posts the worst alert over `subject` that has not been said. One
+    /// banner, because a second of the same kind replaces the first.
     ///
-    /// Everything about *whether* is in ``WeatherAlertWatch``, which is a
-    /// value type with no clock and no framework in it; this is the call that
-    /// follows, exactly the split ``MovementReminderController`` keeps with
-    /// its notifier.
+    /// The permission prompt can stay up for minutes. So nothing is marked as
+    /// said before it, and `standing` is read again after it: the walk can
+    /// have ended, or the reading been replaced.
     ///
-    /// **One banner, even when several alerts are new.** The kind's identifier
-    /// is its own, so a second post would replace the first rather than stack
-    /// under it — and the worst one is what `observed(_:by:)` returns first.
-    /// Three warnings over one ridge is a sheet to open, not three banners.
-    ///
-    /// A watch per subject, because an alert already announced over one ridge
-    /// is news again over another: it is a different place being warned about.
-    ///
-    /// **Said only once it can be.** The watch is asked before permission and
-    /// told after it: a refused or failed `authorize()` leaves the alert
-    /// unsaid, so the poll after the hiker allows notifications in Settings
-    /// still has it to post. And the telling happens after the suspension, in
-    /// the same main-actor turn as the decision to post, so two attempts that
-    /// overlap while a prompt is up cannot both post: whichever resumes first
-    /// marks the alert, and the other finds nothing left to say.
-    ///
-    /// **And only about what still stands once it can be.** After the prompt,
-    /// `standing` re-reads the badge and the session, and what is told and
-    /// posted comes from that rather than from `snapshot` and `subject`. A
-    /// cancelled attempt, or one whose reading is no longer the hiker's — the
-    /// walk ended, the badge moved to a trail being browsed, the reading went
-    /// stale — says nothing and spends nothing, so the alert is still there
-    /// for the pass that next finds it standing. A reading replaced while the
-    /// prompt was up is the one asked about, so a storm that cleared is not
-    /// announced from the reading that had it. Outside the UI-test fixture
-    /// only the poll loop moves the badge, and the loop that asked is waiting
-    /// on this call, so a badge that moved behind the prompt was moved by a
-    /// loop started after that one was cancelled.
-    ///
-    /// **And taken back if the banner never went up.** Permission given is
-    /// not a banner shown: the system can still refuse the request. What this
-    /// pass marked is unmarked then, so the next poll that finds the warning
-    /// standing posts it. The mark still comes before the post, so an attempt
-    /// overlapping this one finds nothing to say while the post is out. Only
-    /// this pass's marks go, never the alerts by name: while the post was
-    /// out, other subjects can have evicted this watch, and a fresh one can
-    /// have said the same warning in a banner that went up.
+    /// The mark comes before the post, because two attempts can overlap when a
+    /// poll is replaced. If the banner is refused, only this pass's marks are
+    /// taken back: the same alert may have been said again since.
     private func announceAlerts(
         in snapshot: WeatherSnapshot,
         for subject: WeatherSubject,
@@ -812,11 +533,7 @@ final class WeatherManager {
     ) async {
         guard let notifier else { return }
         guard !touchAlertWatch(for: subject).unannounced(in: snapshot.alerts).isEmpty else { return }
-        // Asked rather than assumed, and asked only when there is something to
-        // say: `authorize()` prompts the first time, and a prompt that arrives
-        // because a storm warning just came in is a question about something
-        // the hiker is in the middle of. One at launch is a question about
-        // something that may never happen.
+        // Asked only with something to say, because the first ask prompts.
         guard await notifier.authorize(),
               !Task.isCancelled,
               let (reading, place) = standing() else { return }
@@ -836,12 +553,8 @@ final class WeatherManager {
         }
     }
 
-    /// `subject`'s alert watch, made the most recently used so the bound
-    /// evicts some other subject's first.
-    ///
-    /// Touched on every announcement pass, not only the ones that say
-    /// something: a warning standing over the walked trail is asked about on
-    /// every poll, and its watch is the last one that should be forgotten.
+    /// `subject`'s alert watch, made the most recently used on every pass: the
+    /// walked trail's is the last one that should be forgotten.
     private func touchAlertWatch(for subject: WeatherSubject) -> WeatherAlertWatch {
         let watch = alertWatches[subject.key] ?? WeatherAlertWatch()
         alertWatches[subject.key] = watch
@@ -849,23 +562,12 @@ final class WeatherManager {
         return watch
     }
 
-    /// Moves the badge, and tells the widget what the badge now says.
+    /// Moves the badge, and tells the widget what the badge now says. The only
+    /// writer of ``state``.
     ///
-    /// The only writer of ``state``. The widget draws a temperature it cannot
-    /// fetch, so every move of the badge that has something new to say is also
-    /// a publish — see ``WeatherWidgetPublisher``, which decides on its own
-    /// whether the new state is worth a redraw and does both off the main
-    /// thread.
-    ///
-    /// **Chained rather than fired**, for the reason
-    /// `HikeLiveActivityController.enqueue(_:)` chains: the badge moves in
-    /// bursts — a focus, then the fetch that answers it, sometimes a second
-    /// subject on top — and each publish is a read of the App Group file
-    /// followed by a write of it. Unstructured tasks racing into that file
-    /// would settle in whatever order the global executor happened to run
-    /// them, which for the commonest burst means a widget left holding the
-    /// *older* reading until the next badge move, up to
-    /// ``SharedWeatherReading/maximumAge`` later.
+    /// Chained rather than fired, because the badge moves in bursts and each
+    /// publish reads and then writes one App Group file. Run in any order,
+    /// they could leave the widget with the older reading.
     private func publish(_ newState: WeatherBadgeState) {
         guard state != newState else { return }
         state = newState
@@ -878,28 +580,19 @@ final class WeatherManager {
         }
     }
 
-    /// Waits for everything queued for the widget so far.
-    ///
-    /// A test seam, and the reason the suites can assert on a stub without
-    /// sleeping: the publish is `async` and deliberately off the main thread,
-    /// so "the reading landed" is only answerable by draining. See
-    /// `HikeLiveActivityController.settle()`.
+    /// Waits for everything queued for the widget so far, for a suite to
+    /// assert on without sleeping.
     func settleWidgetPublishing() async {
         await pendingWidgetPublish?.value
     }
 
     /// Caches `snapshot` as the most recently used reading, or the one just
-    /// behind `inFrontKey` when that is another subject's, as
-    /// ``WeatherRequestState`` orders the same subjects.
+    /// behind `inFrontKey` when that is another subject's.
     private func remember(
         _ snapshot: WeatherSnapshot,
         for subject: WeatherSubject,
         keeping inFrontKey: String? = nil
     ) {
-        // The reading is stored where the subject already sits and the entry
-        // is *then* moved to the end of the recency order, by the rule
-        // ``WeatherRequestState`` applies to the same subjects
-        // (`OrderedDictionary+Recency.swift`).
         cache[subject.key] = StoredWeatherReading(snapshot: snapshot, subject: subject)
         cache.touch(
             subject.key,
@@ -908,12 +601,8 @@ final class WeatherManager {
         )
     }
 
-    /// Publishes a fixed reading instead of asking WeatherKit.
-    ///
-    /// Only reachable from a `--ui-test-weather` launch: the badge is the one
-    /// control on the first screen whose presence depends on an entitlement, a
-    /// token and a network round trip, so without this it was either absent
-    /// from every automated run or a source of flakes in all of them.
+    /// Publishes a fixed reading instead of asking WeatherKit, for a
+    /// `--ui-test-weather` launch alone.
     #if DEBUG
     func applyUITestSnapshot(
         _ snapshot: WeatherSnapshot = .uiTestFixture,
@@ -927,16 +616,8 @@ final class WeatherManager {
 
 #if DEBUG
 extension WeatherSnapshot {
-    /// The reading `--ui-test-weather` publishes.
-    ///
-    /// Deliberately unmistakable: a temperature no simulator's real location
-    /// is likely to report, so a test that finds this value knows the badge is
-    /// drawing the fixture rather than something that arrived by accident.
-    ///
-    /// Computed rather than stored, so every launch gets a reading captured at
-    /// that launch. A `static let` is initialized once and would hand a long
-    /// simulator session a fixture that ages past the staleness window, which
-    /// would dim the badge in a test that never asked about staleness.
+    /// The reading `--ui-test-weather` publishes. Computed, because a stored
+    /// one would grow stale in a long simulator session and dim the badge.
     static var uiTestFixture: Self {
         Self(
             symbolName: "cloud.sun.fill",
@@ -953,12 +634,8 @@ extension WeatherSnapshot {
 
 extension WeatherDaylight {
     /// The first day's light in the week `--ui-test-weather` publishes.
-    ///
-    /// Relative to the launch rather than at fixed clock times, for the reason
-    /// ``WeatherSnapshot/uiTestFixture`` is computed: a run at nine in the
-    /// evening would otherwise find a dusk that had already passed and no
-    /// *Light remaining* row to assert on. Two hours of light left is enough
-    /// to be unambiguous in either direction.
+    /// Relative to the launch, so that a run in the evening still has light
+    /// left.
     static var uiTestFixture: Self {
         let now = Date.now
         return Self(
@@ -968,15 +645,10 @@ extension WeatherDaylight {
         )
     }
 
-    /// Named so the linter can tell a reading from an arithmetic constant, the
-    /// way ``WeatherConditions``' own preview values are.
     private enum Preview {
-        /// Nine hours ago, so the fixture reads as an afternoon.
         static let sunriseSecondsAgo: TimeInterval = 9 * 3600
         static let sunsetSecondsAhead: TimeInterval = 90 * 60
-        /// Half an hour after sunset, which is about what civil dusk is at
-        /// temperate latitudes — and far enough from it that a row wired to
-        /// the wrong one shows.
+        /// Far enough from sunset that a row wired to the wrong one shows.
         static let civilDuskSecondsAhead: TimeInterval = 120 * 60
     }
 }
@@ -985,8 +657,7 @@ extension WeatherSubject {
     private static let uiTestFixtureLatitude = 47.4979
     private static let uiTestFixtureLongitude = 19.0402
 
-    /// The subject `--ui-test-weather` publishes against. `me`, so the badge
-    /// draws its "here" form and no assertion has to know a place name.
+    /// `me`, so that no assertion has to know a place name.
     static let uiTestFixtureSubject = Self.me(
         CLLocationCoordinate2D(
             latitude: uiTestFixtureLatitude,

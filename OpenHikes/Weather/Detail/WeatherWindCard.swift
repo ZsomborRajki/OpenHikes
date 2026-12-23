@@ -2,18 +2,9 @@
 //  WeatherWindCard.swift
 //  OpenHikes
 //
-//  The wind, as rows and as a compass.
-//
-//  A panel of its own, the full width of the sheet, because wind is the
-//  reading a hiker on a ridge acts on and the one a figure says least about:
-//  "14 km/h NW" has to be turned round in the head to find which side of the
-//  hill is the sheltered one. The compass does that turning. Its arrow flies
-//  the way the wind blows, from the bearing it comes from across to the one
-//  it is going to, as the arrow on Apple Weather's does.
-//
-//  One accessibility element, called what the old row was: speed, direction
-//  and gust are one fact, and a gust on a line of its own reads as a second
-//  wind. The compass says nothing aloud that the sentence has not.
+//  The wind, as rows and as a compass, whose arrow flies the way the wind
+//  blows. One accessibility element, because a gust read out alone would be a
+//  second wind.
 //
 
 import SwiftUI
@@ -38,8 +29,7 @@ struct WeatherWindCard: View {
         .accessibilityIdentifier("weather-detail-wind")
     }
 
-    /// The gust is left out entirely when the provider reports none — a
-    /// still day has a wind speed and no gust — and the direction when the
+    /// No gust when the provider reports none, and no direction when the
     /// bearing is not a number.
     private var rows: [WeatherRowItem] {
         var items = [
@@ -66,25 +56,20 @@ struct WeatherWindCard: View {
 }
 
 /// A compass rose with the wind drawn across it and its speed in the middle.
-///
-/// A drawing in a frame of one size, so its lettering is of one size too
-/// and does not follow the reader's text size: the rows beside it say the
-/// same figures in type that does.
+/// Its lettering does not follow the reader's text size, because the frame
+/// does not: the rows beside it do.
 private struct WeatherCompass: View {
-    /// The rose's measurements, as fractions of its radius where they scale
-    /// with it.
+    /// The rose's measurements. A radius is a fraction of the rose's own, but
+    /// for ``tailRadius``.
     private enum Rose {
         static let tickCount = 72
-        /// Every sixth tick is a long one: thirty degrees apart.
         static let majorEvery = 6
         static let tickLength: CGFloat = 7
         static let minorOpacity = 0.3
         static let majorOpacity = 0.75
         static let majorWidth: CGFloat = 1.5
-        /// Where the four letters stand, inside the ticks.
         static let letterRadius: CGFloat = 0.68
-        /// The middle is the figure's: the arrow stops short of it on both
-        /// sides.
+        /// The middle is the figure's, and the arrow stops short of it.
         static let hubRadius: CGFloat = 0.46
         static let arrowWidth: CGFloat = 2.5
         static let headLength: CGFloat = 9
@@ -147,8 +132,7 @@ private struct WeatherCompass: View {
         }
     }
 
-    /// North, east, south and west, in the reader's own abbreviations: the
-    /// words ``WeatherReadingFormat/windDirection(_:)`` already spells.
+    /// The four points in the reader's own abbreviations.
     private static func drawLetters(in context: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
         for quarter in 0..<4 {
             let degrees = Double(quarter) * Rose.cardinalStep
@@ -157,8 +141,6 @@ private struct WeatherCompass: View {
             context.draw(
                 Text(verbatim: letter)
                     .font(.system(size: Rose.letterSize, weight: .bold))
-                    // The panel's quieter text, which is held to a contrast
-                    // small type can be read at.
                     .foregroundStyle(.weatherDim),
                 at: point(center, degrees: degrees, distance: radius * Rose.letterRadius)
             )
@@ -166,7 +148,7 @@ private struct WeatherCompass: View {
     }
 
     /// The wind's way across the rose: a ring where it comes from, a head
-    /// where it is going, and a gap in the middle for the figure.
+    /// where it is going.
     private static func drawArrow(
         in context: inout GraphicsContext,
         center: CGPoint,
@@ -194,8 +176,6 @@ private struct WeatherCompass: View {
         )
         context.stroke(Path(ellipseIn: ring), with: .color(.white), lineWidth: Rose.arrowWidth)
 
-        // The head's two corners stand a quarter turn either side of the
-        // wind's way, at the neck.
         let across = toDegrees + Rose.cardinalStep
         var head = Path()
         head.move(to: tip)

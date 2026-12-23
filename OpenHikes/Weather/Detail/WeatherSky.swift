@@ -2,43 +2,24 @@
 //  WeatherSky.swift
 //  OpenHikes
 //
-//  The sky the weather sheet is drawn on.
+//  The sky the weather sheet is drawn on. The sheet's glyphs are Apple's
+//  multicolor ones, whose clouds are white, so everything on it is light on
+//  dark, at every hour and in both appearances.
 //
-//  The sheet's symbols are Apple's multicolor weather glyphs, and those are
-//  drawn for a sky: their clouds are white. On the system's light background
-//  a "partly cloudy" glyph was a sun beside nothing at all. So the sheet has a
-//  backdrop of its own, as Apple's Weather has, and everything on it is drawn
-//  light on dark at every hour and in both appearances.
+//  **Read off the symbol's words**, because a reading keeps no condition code.
+//  A variant this file has never seen (`.circle`, say) still lands on the sky
+//  its words describe, and a name with none of them on a clear one.
 //
-//  ## Read off the symbol, not stored
-//
-//  A reading keeps its condition as the SF Symbol WeatherKit names for it and
-//  a sentence, and nothing else: ``WeatherSnapshot`` has no condition code.
-//  Adding one would be a new field in the blob ``WeatherReadingStore`` keeps,
-//  for a backdrop. The symbol already says what the backdrop needs. Its name
-//  is dot-separated words from a small vocabulary (`cloud.sun.rain.fill`),
-//  and the words are what is read here, so a variant this file has never seen
-//  (`.circle`, a new modifier) still lands on the sky its words describe.
-//
-//  A name with none of the words is drawn as a clear sky. That is a color,
-//  not a claim: the glyph and the sentence beside it still say what the
-//  weather is.
-//
-//  ## Day or night
-//
-//  WeatherKit names the sun or the moon in the symbol wherever either can be
-//  seen, and that word wins. Under cloud the symbol says neither, so the
-//  sunrise and sunset of the day in progress decide (``WeatherToday``, which
-//  the *Daylight* card draws), never those of the day the reading was taken
-//  on: the morning after, that day's sunset has always passed. With no day in
-//  progress, or no sunrise or sunset in it, it is day. The instants are
-//  compared as instants, so no time zone is asked.
+//  **Day or night** is the sun or the moon in the symbol, and under cloud,
+//  where it names neither, the sunrise and sunset of the day in progress
+//  (``WeatherToday``). Never those of the day the reading was taken on, whose
+//  sunset has always passed by the morning after. With nothing to say, it is
+//  day.
 //
 
 import Foundation
 
 nonisolated struct WeatherSky: Equatable, Hashable, Sendable {
-    /// What is overhead, as far as a backdrop tells one sky from another.
     enum Cover: CaseIterable, Sendable {
         case clear
         case fog
@@ -54,12 +35,11 @@ nonisolated struct WeatherSky: Equatable, Hashable, Sendable {
 }
 
 nonisolated extension WeatherSky {
-    /// The backdrop of a sheet with no reading on it: no forecast came, so
-    /// no sky is claimed.
+    /// The backdrop of a sheet with no reading on it.
     static let unknown = Self(cover: .overcast, isDaylight: true)
 
-    /// The sky over a reading, by the light of `today`, the day in progress
-    /// at `date`.
+    /// The sky over a reading, by the light of `today`, the day in progress at
+    /// `date`.
     init(_ snapshot: WeatherSnapshot, today: WeatherToday?, asOf date: Date) {
         self.init(symbolName: snapshot.symbolName, daylight: today?.daylight, asOf: date)
     }
@@ -95,8 +75,7 @@ nonisolated extension WeatherSky {
         return sunrise <= date && date < sunset
     }
 
-    /// The words of WeatherKit's symbol names that say something about the
-    /// sky. Apple's vocabulary, not ours.
+    /// The words of WeatherKit's symbol names. Apple's vocabulary, not ours.
     private enum Words {
         static let cloud = "cloud"
         static let moon = "moon"
@@ -115,20 +94,18 @@ nonisolated extension WeatherSky {
 nonisolated extension WeatherSky {
     /// The backdrop's two colors, as `#RRGGBB`.
     struct Backdrop: Equatable, Sendable {
-        /// At the top of the sheet, behind the temperature.
+        /// At the top of the sheet.
         var zenith: String
         /// At the foot of the sheet.
         var horizon: String
     }
 
-    /// The colors of this sky, deeper overhead than at the horizon.
+    /// The colors of this sky.
     ///
-    /// **Every one of them is dark enough for small white text**, the
-    /// lightest included, and ``WeatherSkyTests`` holds each to that: the
-    /// sheet sets its head straight on the backdrop with no panel behind it,
-    /// and its credits and footnotes as well, and anything can scroll down
-    /// to the horizon. That is why a snowy noon here is a slate blue, not
-    /// the near-white a snowy noon is.
+    /// **Every one is dark enough for small white text**, the lightest
+    /// included, because the sheet's head, credits and footnotes stand on it
+    /// with no panel, and anything can scroll to the horizon.
+    /// ``WeatherSkyTests`` holds each to it.
     var backdrop: Backdrop {
         switch (cover, isDaylight) {
         case (.clear, true): Backdrop(zenith: "#1E5FAE", horizon: "#3C77B1")
@@ -152,8 +129,8 @@ nonisolated extension WeatherSky {
 // MARK: - Its panels
 
 nonisolated extension WeatherSky {
-    /// What is laid over the backdrop to make a panel: a color, as
-    /// `#RRGGBB`, and how much of it.
+    /// What is laid over the backdrop to make a panel: a color, as `#RRGGBB`,
+    /// and how much of it.
     struct Panel: Equatable, Sendable {
         var tint: String
         var opacity: Double
@@ -164,14 +141,10 @@ nonisolated extension WeatherSky {
     private static let dayPanel = Panel(tint: "#0D1A38", opacity: dayOpacity)
     private static let nightPanel = Panel(tint: "#FFFFFF", opacity: nightOpacity)
 
-    /// The fill of the sheet's panels on this sky.
-    ///
-    /// A panel has to stand apart from the sky and still carry the sheet's
-    /// quieter text, and the two halves of the day ask opposite things of
-    /// it. A day sky is bright, so its panels are a deep blue laid over it,
-    /// which darkens it. A night sky is nearly black already, and darkening
-    /// it would lose the panel in it, so a night's panels are lit instead.
-    /// ``WeatherSkyTests`` holds every sky to both.
+    /// The fill of the sheet's panels on this sky. A day's panel darkens a
+    /// bright sky. A night's is lit, because darkening a sky that is nearly
+    /// black would lose the panel in it. ``WeatherSkyTests`` holds every sky
+    /// to both.
     var panel: Panel {
         isDaylight ? Self.dayPanel : Self.nightPanel
     }
@@ -180,18 +153,14 @@ nonisolated extension WeatherSky {
 // MARK: - The text on it
 
 nonisolated extension WeatherSky {
-    /// How much of the white the sheet's quieter text keeps: the headings,
-    /// the values beside their labels, the captions.
+    /// How much of the white the sheet's quieter text keeps.
     ///
-    /// **On a panel only.** On the bare sky every word is white, footnotes
-    /// and credits included: thinned, small text there would need a sky
-    /// dark enough to turn a noon into a dusk. ``WeatherSkyTests`` holds the
-    /// quieter text to every sky's panel, and the white to every sky.
+    /// **On a panel only.** On the bare sky every word is white: thinned,
+    /// small text there would need a sky dark enough to turn noon into dusk.
+    /// ``WeatherSkyTests`` holds both.
     static let quietTextOpacity = 0.75
 
-    /// The chance of rain under a glyph, as `#RRGGBB`: a cyan of its own
-    /// rather than the system's, which is a shade too deep for the small
-    /// bold figure on a day's panel. Held to every panel by
-    /// ``WeatherSkyTests``.
+    /// The chance of rain under a glyph, as `#RRGGBB`. Not the system's cyan,
+    /// which is a shade too deep for small text on a day's panel.
     static let rainChanceTint = "#80DAFF"
 }
