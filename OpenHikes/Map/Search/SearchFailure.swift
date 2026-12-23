@@ -2,33 +2,26 @@
 //  SearchFailure.swift
 //  OpenHikes
 //
-//  What the user is told when a place search comes back with an error rather
-//  than a region. Previously they were told nothing at all, which reads as a
-//  search field that has quietly stopped working.
+//  What the hiker is told when a place search fails.
 //
 
 import Foundation
 import MapKit
 
-/// A failed `MKLocalSearch`, in the terms the user needs rather than MapKit's.
-///
-/// A pure value built from the `Error` at the call site, so the mapping from
-/// MapKit's codes to copy is testable without a network, a rate limit or a
-/// SwiftUI hierarchy — which is what the search path lacked.
+/// A failed `MKLocalSearch`, in the hiker's terms and not MapKit's.
 nonisolated struct SearchFailure: LocalizedError, Equatable, Sendable {
-    /// The distinctions worth telling apart. MapKit reports far more codes
-    /// than these; anything else is ``unavailable``, because "try again" is
-    /// the only honest advice for a failure the app cannot name.
+    /// The distinctions worth telling apart. Anything else is ``unavailable``,
+    /// because "try again" is the only honest advice for a failure the app
+    /// cannot name.
     enum Reason: Equatable, Sendable {
         /// The search worked and there is nothing there.
         case noResults
-        /// The request never left the device usefully — no route to a server.
+        /// There is no usable connection.
         case offline
-        /// The server answered, but not with results: it asked us to slow down
+        /// The service is busy: it asked the app to slow down
         /// (`MKError.loadingThrottled`) or failed on its own side
-        /// (`MKError.serverFailure`). Both mean "the service is busy, retry".
+        /// (`MKError.serverFailure`).
         case throttled
-        /// Anything else, including errors MapKit does not document.
         case unavailable
     }
 
@@ -42,8 +35,8 @@ nonisolated struct SearchFailure: LocalizedError, Equatable, Sendable {
         self.init(reason: Self.reason(for: error))
     }
 
-    /// Classifies MapKit's error, falling back to `URLError` for the transport
-    /// failures `MKError` folds into `.unknown`.
+    /// An `MKError` is read by its own code alone. A connection failure is
+    /// recognized only where it arrives as a `URLError`.
     private static func reason(for error: Error) -> Reason {
         if let mapKitError = error as? MKError {
             switch mapKitError.code {
@@ -58,8 +51,8 @@ nonisolated struct SearchFailure: LocalizedError, Equatable, Sendable {
             : .unavailable
     }
 
-    /// The transport failures that mean "there is no usable connection", as
-    /// opposed to a server that answered with something unhelpful.
+    /// The failures that mean there is no usable connection, and not a server
+    /// that answered with something unhelpful.
     private static let offlineURLErrorCodes: Set<URLError.Code> = [
         .notConnectedToInternet,
         .networkConnectionLost,

@@ -2,43 +2,18 @@
 //  BackgroundTrailTracker.swift
 //  OpenHikes
 //
-//  Keeps the widget trail snapshot fresh from three places:
-//  a throttled foreground push (`publishLiveFix`, called from
-//  HikeDetailView's existing auto-follow loop — no extra permission needed);
-//  the map's own location, each time the hiker has moved appreciably with
-//  the app in front and that screen closed (`hikerMoved(to:)`); and
-//  significant-location-change delivery, which can relaunch this app after
-//  it's been suspended or terminated.
+//  Keeps the widget's trail snapshot fresh from three places: the hike screen's
+//  follow loop (`publishLiveFix`), the map's own location with that screen
+//  closed (`hikerMoved(to:)`), and significant location changes, which can
+//  relaunch the app.
 //
-//  Deliberately a *separate* CLLocationManager from LocationManager — that
-//  one's continuous, when-in-use, foreground-tuned behavior (see its own
-//  header comment) is left untouched. This manager only ever asks for Always
-//  authorization, and only once the user turns on Background Trail Tracking
-//  in Settings.
+//  A location manager apart from ``LocationManager``'s, because this one asks
+//  for Always access, and only once Background Trail Tracking is turned on. Its
+//  start and stop reach CoreLocation through
+//  ``SignificantLocationRegistration``.
 //
-//  Separate manager, shared *registration*, and the difference is the whole of
-//  ``SignificantLocationRegistration``: significant-change monitoring
-//  registers the app rather than the manager it was asked of, so the `start`
-//  and `stop` calls below do not reach CoreLocation directly. They state this
-//  feature's wish, and the registration decides — which is what stops
-//  `syncMonitoring` ending a paused recording's watch along with this one.
-//
-//  Significant-change monitoring (unlike continuous background updates)
-//  relies on neither `allowsBackgroundLocationUpdates` nor the "Location
-//  updates" background mode — the app declares both, but only the hike
-//  recorder uses them (see `HikeRecorder+State`). That's what keeps this feed
-//  battery-friendly and free of the persistent background-location indicator.
-//
-//  It does not make the feed free, though: iOS's periodic "has been using
-//  your location in the background" reminder is keyed on background location
-//  *use*, not on the indicator, and every significant change wakes or
-//  relaunches this app. Nor does it make the argument above a promise about
-//  what the hiker sees: this app declares both the mode and the flag for the
-//  recorder's sake, and a device left armed has been reported showing the
-//  system's background-location indicator with no process behind it. So
-//  monitoring is armed only while it has something to do — see
-//  ``syncMonitoring(trackingEnabled:)``, and ``TrailRegion`` for the
-//  condition that finally makes "something to do" untrue again.
+//  Monitoring is armed only while it has something to do: see
+//  ``syncMonitoring(trackingEnabled:)``.
 //
 
 import CoreLocation
@@ -50,27 +25,16 @@ import SwiftData
 import Synchronization
 
 /// The slice of `CLLocationManager` this tracker uses: authorization, and
-/// significant-location-change delivery.
+/// significant-change delivery. Injected so a suite can drive a background
+/// relaunch, which has no state in memory.
 ///
-/// Exists so the background-relaunch path has a seam. It is the app's least
-/// testable surface and its most failure-prone one — a relaunch has no
-/// in-memory state, so everything it does is decided by authorization, by
-/// what `UserDefaults` says the selection was, and by a fix arriving through a
-/// delegate callback. None of those three could be driven from a test while
-/// this was a `private let manager = CLLocationManager()`.
-///
-/// The members are renamed rather than reusing `CLLocationManager`'s own, and
-/// authorization is exposed as two questions rather than as a
-/// `CLAuthorizationStatus`: neither `.authorizedAlways` nor the
-/// significant-change API exists on every Apple platform the sources still
-/// guard for. The `#if os(iOS)` guards therefore live in the adapter,
-/// `SignificantLocationMonitor+CoreLocation.swift`, and the tracker itself has
-/// one code path — which is also the one the tests drive.
+/// The names are its own because neither `.authorizedAlways` nor the
+/// significant-change API exists on every platform the sources guard for. The
+/// guards are in `SignificantLocationMonitor+CoreLocation.swift`.
 protocol SignificantLocationMonitor: AnyObject {
-    /// Whether Always authorization is granted right now.
     var isAlwaysAuthorized: Bool { get }
-    /// Whether asking for it could still change that — i.e. the user has
-    /// neither granted nor refused it yet.
+    /// Whether asking could still get Always access: it is neither granted nor
+    /// refused.
     var canRequestAlwaysAccess: Bool { get }
 
     var monitorDelegate: CLLocationManagerDelegate? { get set }
@@ -83,102 +47,70 @@ protocol SignificantLocationMonitor: AnyObject {
 @Observable
 final class BackgroundTrailTracker: NSObject {
     private let monitor: any SignificantLocationMonitor
-    /// Registers the tracked trail's region with the system and reports what
-    /// it says about it — the proximity half of the arming decision.
+    /// Says whether the phone is near the tracked trail.
     private let regionMonitor: any TrailRegionMonitor
-    /// What the system last said about that region.
-    ///
-    /// In memory and nowhere else, which is the whole privacy argument for
-    /// taking the decision this way: the answer survives a launch as a
-    /// question the system can be re-asked, not as a coordinate this app
-    /// wrote down. Starts ``TrailRegionState/unknown``, which arms.
+    /// What the system last said about the region. In memory only: a launch
+    /// asks again, and no position is ever stored.
     private var regionState: TrailRegionState = .unknown
-    /// The trail-region work: a launch asks for it twice, from `init` and again
-    /// from CoreLocation's first authorization callback. Each piece re-checks
-    /// its own precondition, so the second is a no-op instead of a second
-    /// round trip.
-    ///
-    /// Queued rather than cancelled. The piece being replaced is a
-    /// registration or a removal, and a half-applied one is the state this
-    /// gate has no name for: `clearTrailRegion()` would leave the condition
-    /// registered and the "cleared" flag unwritten, which reads on the next
-    /// launch as a region to ask about that nothing will answer.
+    /// Registering, removing and asking about the region, in order. Queued and
+    /// not cancelled: a removal stopped half way would leave the condition
+    /// registered and the cleared flag unwritten.
     private let regionWork = TaskChain()
-    /// Whether the system is already being watched.
-    ///
-    /// Never reset. The real monitor keeps one event loop for the life of the
-    /// process and `clearTrailRegion()` does not take it down — what it takes
-    /// down is the condition — so once this is true, asking again buys
-    /// nothing. Re-enabling the feature skips straight to the selection that
-    /// registers, and until one does, the system has no condition to report
-    /// on and ``regionState`` stays ``TrailRegionState/unknown``, which arms.
+    /// Whether the system is being watched. Never reset: the monitor keeps one
+    /// event loop for the life of the process, and `clearTrailRegion()` takes
+    /// down only the condition.
     private var isWatchingTrailRegion = false
     private let defaults: UserDefaults
-    /// The Lock Screen, when the app has one. A trail being followed is the
-    /// second thing this app can put there — see
-    /// ``publishFollowActivity(_:)``. Optional so a suite gets a tracker that
-    /// cannot reach ActivityKit.
+    /// The Lock Screen, where a followed trail is shown too. `nil` where
+    /// ActivityKit must not be reached, as in a suite.
     let liveActivityController: HikeLiveActivityController?
-    /// Reads the current time for the two throttles below — injectable so a
-    /// test can step across a 45-second window rather than wait it out.
+    /// Injected so that a suite can step past a throttle.
     let clock: @Sendable () -> Date
     private let container: ModelContainer
-    /// Where the selected hike's line is read for its snapshot: off the main
-    /// actor, once for this and the map's other readers — see ``SelectedLine``.
-    /// Internal, with the one below, for `BackgroundTrailTracker+SelectedLine.swift`.
+    /// Where the selected hike's line is read, off the main actor.
     let lines: SelectedLine
-    /// The line the selection's snapshot was published from, watched so a
+    /// The line the selection's snapshot was published from, watched so that a
     /// line written under the same hike is published too.
     var followedLine: FollowedLine?
-    /// The hike background delivery should match fixes against. Seeded at
-    /// launch from `SettingsKey.lastSelectedHikeID` (written by `OpenHikesModel`)
-    /// since a background relaunch has no in-memory selection to read.
-    ///
-    /// Pinned to the walked hike while a walk is under way — see
-    /// ``walkDidStart(hikeID:)``.
+    /// The hike background fixes are matched against: the walked one while a
+    /// walk is under way, otherwise the selection. Seeded from
+    /// `SettingsKey.lastSelectedHikeID`, because a background relaunch has no
+    /// selection in memory.
     private(set) var trackedHikeID: UUID?
-    /// The hike being walked, which outranks the selection for as long as
-    /// the walk lives: a hiker who locks the phone, or who opens another
-    /// trail to compare it, keeps accruing coverage on significant-change
-    /// updates against the trail they are actually on.
+    /// The hike being walked, which outranks the selection until the walk ends.
     private(set) var walkedHikeID: UUID?
-    /// A selection change that arrived while a walk held the tracked hike,
-    /// applied when the walk ends. A box rather than a bare optional because
-    /// "deselected" and "never changed" are different answers.
+    /// A selection change that arrived during a walk, applied when it ends. A
+    /// box, because "deselected" and "never changed" are different answers.
     private var deferredSelection: DeferredSelection?
-    /// Where a background match's coverage goes. Weak because the session
-    /// holds this tracker, and both live for the app's life either way.
+    /// Where a background match's coverage goes. Weak, because the session
+    /// holds this tracker.
     weak var walkSession: TrailWalkSession?
-    /// Invalidates detached selection work when a newer selection arrives.
+    /// Raised by each selection, so that work for an earlier one can tell it is
+    /// stale.
     private var selectionRevision: UInt64 = 0
     private var selectionPublishTask: Task<Void, Never>?
     private let selectionGeneration: SelectionGeneration
-    /// Shared with the launch sweep so static pinned-trail commits use this
-    /// feed's ordering boundary, rather than an independent writer.
+    /// Shared with the launch sweep, so that a pinned trail's write is ordered
+    /// with this feed's.
     let snapshotWriter: SnapshotWriter
 
-    /// Background fixes being matched against the route, one at a time.
-    /// Matching reads ``lastMatchedDistance`` and writes it back, so two fixes
-    /// matched concurrently would each continue from where the hiker was
-    /// *before* the other one — which on a loop or an out-and-back is the
-    /// exact ambiguity that reference exists to resolve.
+    /// Background fixes being matched, one at a time: each is matched from
+    /// ``lastMatchedDistance``, which the one before it writes.
     private let backgroundMatches = TaskChain()
 
-    /// The last fix matched, and the screens matching fixes themselves: see
-    /// `BackgroundTrailTracker+Moves.swift`, which is why neither is private.
+    /// The last fix matched, and the screens matching fixes themselves, for
+    /// `BackgroundTrailTracker+Moves.swift`.
     @ObservationIgnored var lastMatchedFix: MatchedFix?
     @ObservationIgnored var screenFeeds: [UUID: ScreenFeed] = [:]
 
-    /// The live-fix and walk writes to the App Group, in the order they were
-    /// asked for — see ``queueFixWrite(_:)``.
+    /// The live-fix and walk writes to the App Group, in order: see
+    /// ``queueFixWrite(_:)``.
     private let fixWrites = TaskChain()
 
-    /// Last distance-along-route a fix was actually matched at — the
-    /// continuity reference `RouteProfile.nearestPointHeadingFirst` matches
-    /// the next background fix against, so GPS noise on loops/switchbacks
-    /// can't jump the match while a fix's course has nothing to say against
-    /// it. Persisted so it survives a background relaunch, which starts with
-    /// no in-memory state at all.
+    /// Where along the route a fix was last matched, which the next background
+    /// match continues from, so that noise on a loop or a switchback cannot
+    /// make it jump. Stored, because a background relaunch starts with nothing
+    /// in memory.
     private var lastMatchedDistance: Double? {
         get {
             defaults.object(forKey: SettingsKey.lastMatchedDistance) != nil
@@ -194,50 +126,28 @@ final class BackgroundTrailTracker: NSObject {
         }
     }
 
-    /// Throttles `publishLiveFix`: only actually writes roughly every
-    /// `foregroundPublishInterval`, or immediately when on/off-route status
-    /// flips — avoids spending the widget's reload budget on a per-second feed.
+    /// When `publishLiveFix` last wrote: once per `foregroundPublishInterval`,
+    /// or at once when the hiker leaves or rejoins the trail. WidgetKit
+    /// throttles a widget that overruns its daily reload budget.
     private var lastForegroundPublish: (date: Date, wasOnRoute: Bool)?
     private static let foregroundPublishInterval: TimeInterval = 45
 
-    /// When the status-flip bypass was last taken.
-    ///
-    /// The bypass exists so that genuinely losing the trail reaches the widget
-    /// at once rather than up to 45 s later, and that's worth keeping — but
-    /// unbounded it is a hole straight through the throttle it bypasses. A
-    /// hiker flipping on and off with ordinary GPS noise took it on every fix,
-    /// each time costing a `SharedStore.load`, a re-encode, an atomic App Group
-    /// write and a `WidgetCenter.reloadTimelines`. WidgetKit throttles a widget
-    /// that overruns its daily reload budget, so the unbounded bypass degrades
-    /// the very feature it's trying to keep fresh.
+    /// When such a change last bypassed the interval.
     private var lastStatusFlipPublish: Date?
-    /// Floor under that bypass: the first flip is immediate, a second one waits.
+    /// The least time between two bypasses. Without it, GPS noise around the
+    /// threshold would spend the reload budget on every fix.
     private static let statusFlipInterval: TimeInterval = 30
 
-    /// How far off the trail counts as having left it, once already on it.
-    ///
-    /// Hysteresis, so a fix hovering either side of the follow threshold isn't
-    /// a status change at all. Coming *back* still uses the plain threshold, so
-    /// regaining the trail is as prompt as it ever was; only leaving it is
-    /// grudging, and only by the width of this band.
+    /// How far off the trail counts as having left it: wider than the follow
+    /// threshold, so that a fix hovering around that is no change. Coming back
+    /// takes the plain threshold.
     private static let offRouteExitHysteresisMultiplier: Double = 1.5
     private static let offRouteExitMeters = RouteProfile.followMatchThresholdMeters * offRouteExitHysteresisMultiplier
 
     /// - Parameters:
-    ///   - monitor: significant-change delivery. Deliberately a *separate*
-    ///     manager from `LocationManager`'s — see the file comment.
-    ///   - regionMonitor: the system's answer to "is the phone near the
-    ///     tracked trail". A suite passes a fake, because every interesting
-    ///     path belongs to a process it did not start — see
-    ///     ``TrailRegionMonitor``.
-    ///   - defaults: where the selection, the settings toggle and the matching
-    ///     continuity reference are read from. A test passes a suite of its
-    ///     own rather than editing the ones the host app is using.
-    ///   - clock: reads the current time for the publish throttles.
-    ///   - widgetReload: the redraw seam. A suite hands this a counter so
-    ///     that a call site going back to `WidgetCenter` directly — and so
-    ///     bypassing the recording gate — fails a test instead of quietly
-    ///     spending the reload budget. See ``TrailWidgetReload``.
+    ///   - widgetReload: the redraw seam. A suite counts its calls, so a call
+    ///     site that goes to `WidgetCenter` directly, past the recording gate,
+    ///     fails a test.
     ///   - lines: where a selected hike's line is read. The app hands every
     ///     reader of the selection the same one.
     init(
@@ -263,51 +173,36 @@ final class BackgroundTrailTracker: NSObject {
         super.init()
         self.monitor.monitorDelegate = self
         trackedHikeID = UUID(uuidString: defaults.string(forKey: SettingsKey.lastSelectedHikeID) ?? "")
-        // Re-taken on every launch, and the *down* half is the load-bearing
-        // one. Significant-change monitoring outlives the process that armed
-        // it — that is what makes it able to relaunch an app, and it is why a
-        // force-quit does not clear it — so this is the one place a
-        // registration left over from a previous launch can be cancelled.
-        // `HikeRecorder+State` says the same thing about the same mechanism.
-        // Arming here costs nothing the system was not going to deliver
-        // anyway: the wake that started this launch is already paid for.
+        // Standing down matters here as much as arming: a registration outlives
+        // the process that made it, so a launch is where one left behind is
+        // cancelled.
         syncMonitoring()
         syncTrailRegion()
     }
 
     // MARK: Selection
 
-    /// Called whenever the app's selected hike changes. Snapshots the SwiftData
-    /// values on-main, then prepares and writes the widget payload off-main so
-    /// a long GPX cannot consume most of the tap's frame — the line included,
-    /// which is read off the main actor too, by ``SelectedLine``.
+    /// Called when the selected hike changes. Reads the hike's values here and
+    /// does the rest off the main actor, so that a long route does not take the
+    /// tap's frame.
     func hikeSelectionChanged(to hike: Hike?) {
         // A walk holds the tracked hike, the widget and the Lock Screen until
-        // it ends — opening another trail to compare it is not leaving the
-        // walk. The selection is remembered and applied at the end.
+        // it ends.
         if walkedHikeID != nil {
             deferredSelection = DeferredSelection(hike: hike)
-            // The line followed is the one being left, and the selection
-            // applied at the end follows its own: a write to the old one, or
-            // a comparison of it still in flight, must not be announced over
-            // this one.
+            // A write to the line being left must not be announced over the
+            // selection applied at the end.
             followedLine = nil
             return
         }
-        // Before the id changes, so the activity that comes down is the one
-        // for the trail being left rather than a lookup against the new one.
+        // Before the id changes, so that the activity ended is the one for the
+        // trail being left.
         if hike?.id != trackedHikeID { endFollowActivity(hikeID: nil) }
         trackedHikeID = hike?.id
-        // Whatever the system last said was about the trail being left.
-        // Dropped here rather than overwritten below, because the new region
-        // is computed off the main actor and the gate must not answer the
-        // proximity question about the previous trail in between. Unknown
-        // arms, so the window costs at most a few armed milliseconds and
-        // never a missed fix.
+        // The last answer was about the trail being left.
         regionState = .unknown
-        // The selection is half of what decides whether monitoring should be
-        // running at all, so deselecting is what stands it down: nothing else
-        // will, and the settings toggle deliberately stays on across it.
+        // Deselecting is what stands monitoring down: the settings switch stays
+        // on across it.
         syncMonitoring()
         lastMatchedDistance = nil
         lastForegroundPublish = nil
@@ -317,12 +212,8 @@ final class BackgroundTrailTracker: NSObject {
         selectionGeneration.update(to: revision)
         selectionPublishTask?.cancel()
 
-        // The line, read once off the main actor for this and the map's other
-        // readers, with the length stored beside it, and the rest read here,
-        // where the hike lives. The points are counted once the line lands:
-        // counting reads `route`, which on the main actor decodes all of it
-        // (#1232). No selection, and a line of one point or none, are both
-        // nothing to draw — see ``selectionInput(_:reading:)``.
+        // The line is read once, off the main actor, and its points are counted
+        // when it lands: counting them here would decode the whole `route`.
         followedLine = hike.map(followLine(of:))
         let line = followedLine?.read
         let columns = hike.map(HikeRouteInput.init(columnsOf:))
@@ -336,41 +227,23 @@ final class BackgroundTrailTracker: NSObject {
         }
     }
 
-    /// Releases the in-flight handle once a publication ends, whichever way it
-    /// ended.
-    ///
-    /// It has to be every exit, not just the successful one: `publishLiveFix`
-    /// reads this property as "a snapshot is still being written, don't race
-    /// it", so a publication that returned through one of its guards without
-    /// clearing it would silently stop the live feed until the next selection.
-    /// Revision-guarded because a *newer* selection has already stored its own
-    /// task here, and clearing that would hand the same window to the feed.
+    /// Lets go of a publication's handle, on every way out of it:
+    /// `publishLiveFix` writes nothing while one is held. A newer selection has
+    /// stored its own by then, which the revision leaves alone.
     private func finishSelectionPublish(revision: UInt64) {
         guard selectionRevision == revision else { return }
         selectionPublishTask = nil
     }
 
-    /// Whether a selection publication is still in flight.
-    ///
-    /// A test seam. The property it reports gates `publishLiveFix`, and the
-    /// failure it exists to catch — a publication ending without releasing it —
-    /// is invisible from the outside: the store looks right and the feed is
-    /// simply dead.
+    /// Whether a selection publication is still in flight. For the suites.
     var isPublishingSelection: Bool { selectionPublishTask != nil }
 
-    /// Waits for the latest selection publication. The detail view uses this
-    /// before starting its live-fix loop so the first fix cannot race and be
-    /// overwritten by the trail's initial snapshot.
+    /// Waits for the latest selection publication, so that the first live fix
+    /// is not overwritten by the trail's initial snapshot.
     ///
-    /// Loops rather than awaiting once, because "the latest" can change while
-    /// this is suspended: a selection arriving mid-wait cancels the task being
-    /// awaited, and a cancelled task returns through its guards almost at once.
-    /// Awaiting once would therefore resolve *earlier* than a quiet wait would,
-    /// and hand the caller a store still holding the previous trail.
-    ///
-    /// The revision also bounds the loop, so a handle left behind by some
-    /// future path that forgets to release it is a stale flag rather than a
-    /// spin: an already-finished task at an unchanged revision ends the wait.
+    /// Loops, because a selection that arrives meanwhile cancels the task being
+    /// awaited, which then returns almost at once. The revision bounds the
+    /// loop: a finished task at an unchanged revision ends the wait.
     func waitForSelectionPublish() async {
         var awaitedRevision: UInt64?
         while let task = selectionPublishTask, awaitedRevision != selectionRevision {
@@ -381,22 +254,17 @@ final class BackgroundTrailTracker: NSObject {
 
     // MARK: Foreground feed
 
-    /// Called from `HikeDetailView`'s auto-follow loop, which advances once per
-    /// published fix. Throttled internally — does not write on every call.
+    /// Called by the hike screen's follow loop with each fix. Throttled: most
+    /// calls write nothing.
     ///
     /// - Parameter match: the fix's nearest point on the route, however far
-    ///   off it fell — this decides with its own thresholds whether that is
-    ///   on the trail — or `nil` for a fix that could not be matched at all.
-    ///   Its coordinate is the one published, never one read back from its
-    ///   distance: across a pause a distance can name the far end of the
-    ///   drive (#1350).
-    /// - Parameter walk: what the walk along this hike has recorded so far,
-    ///   or `nil` when nothing is being walked. Written into the snapshot
-    ///   beside the fix, so the widget and the Lock Screen read coverage and
-    ///   position from the same bytes.
-    /// - Parameter line: the line `profile` was built from, and the length
-    ///   stored beside it, as the hike's screen read them off the main actor —
-    ///   see ``liveFixInput(of:line:)``.
+    ///   off, or `nil` for a fix that could not be matched. Its coordinate is
+    ///   published as it is, never read back from its distance: across a pause,
+    ///   a distance can name the far end of the drive.
+    /// - Parameter line: the line `profile` was built from, with its stored
+    ///   length, as the screen read them: see ``liveFixInput(of:line:)``.
+    /// - Parameter walk: what the walk along this hike has recorded, or `nil`
+    ///   without one.
     func publishLiveFix(
         hike: Hike,
         profile: RouteProfile,
@@ -404,29 +272,22 @@ final class BackgroundTrailTracker: NSObject {
         line: SelectedLine.Line? = nil,
         walk: SharedTrailSnapshot.Walk? = nil
     ) {
-        // The first poll waits for selection publication in HikeDetailView.
-        // Keep this guard as a backstop for any other caller; the next poll
-        // retries rather than racing the initial snapshot.
+        // The hike's screen waits for the publication itself. This is for any
+        // other caller, whose next fix tries again.
         guard hike.id == trackedHikeID, selectionPublishTask == nil else { return }
 
         let now = clock()
-        // Ahead of the throttle, which is the widget's reload budget and not
-        // the reminder's: the off-trail dwell is timed from the first fix past
-        // its threshold, and rejoining is what re-arms it, so a report held
-        // back 45 s would make the one late and could miss the other.
+        // Ahead of the throttle, which is the widget's and not the reminder's:
+        // the off-trail dwell runs from the first fix past its threshold, and
+        // rejoining re-arms it.
         reportRouteDistance(hikeID: hike.id, offRouteMeters: match?.offRouteMeters, at: now)
 
-        // Leaving the trail takes the wider threshold, rejoining it the normal
-        // one, so noise around the follow distance doesn't read as a status
-        // change in the first place.
         let wasOnRoute = lastForegroundPublish?.wasOnRoute ?? false
         let threshold = wasOnRoute ? Self.offRouteExitMeters : RouteProfile.followMatchThresholdMeters
         let isOnRoute = (match?.offRouteMeters).map { $0 <= threshold } ?? false
 
         if let last = lastForegroundPublish {
             let intervalElapsed = now.timeIntervalSince(last.date) >= Self.foregroundPublishInterval
-            // A flip may bypass the interval, but not more often than
-            // `statusFlipInterval` — the first one is free, the flapping isn't.
             let flipped = isOnRoute != last.wasOnRoute
             let flipAllowed = flipped
                 && (lastStatusFlipPublish.map { now.timeIntervalSince($0) >= Self.statusFlipInterval } ?? true)
@@ -435,9 +296,7 @@ final class BackgroundTrailTracker: NSObject {
         }
         lastForegroundPublish = (now, isOnRoute)
 
-        // Values, taken here because a `Hike` belongs to its context and
-        // cannot leave the main actor. Everything the write path does with
-        // them happens off it.
+        // Values, because a `Hike` cannot leave the main actor.
         let input = Self.liveFixInput(of: hike, line: line)
         guard isOnRoute, let match else {
             updateStoredLiveFix(nil, input: input, elevation: SnapshotElevation(profile), walk: walk)
@@ -454,30 +313,18 @@ final class BackgroundTrailTracker: NSObject {
 
     // MARK: Background feed
 
-    /// Matches a fix against the persisted selection and publishes it: a
-    /// significant change, or a move the map's location noticed.
+    /// Matches a fix against the tracked hike and publishes it: a significant
+    /// change, or a move the map's location noticed.
     ///
-    /// Internal for `BackgroundTrailTracker+Moves.swift`.
-    ///
-    /// The main actor's share is the fix policy check and nothing else. What
-    /// follows it — reading the hike, building a `RouteProfile` and projecting
-    /// the fix onto it — is a route-sized SwiftData materialisation and then
-    /// O(route points) twice over, and this is the feed that pays it in full:
-    /// a relaunched process has no profile in memory, so a hike imported from
-    /// a five-hour GPX rebuilds all twenty thousand points before it can say
-    /// where the hiker is.
+    /// Only the policy check runs on the main actor. A relaunched process has
+    /// no profile in memory, so the match reads the hike and builds one, over
+    /// every point of its route.
     func handleBackgroundFix(_ location: CLLocation, from source: FixSource = .significantChange) {
         guard isMatchable(location) else { return }
-        // Before the match rather than inside it, and before the tracked hike
-        // is even read. Matching is the only thing that used to reach the
-        // session here, so a hiker who left the trail produced nothing but
-        // unmatched significant changes and the six-hour rule never fired
-        // while the app stayed backgrounded — the widget and the Lock Screen
-        // kept an off-trail walk indefinitely. The foreground path checks on
-        // every fix; this is the same check on every accepted one.
+        // Before the match: a hiker off the trail matches nothing, and an
+        // abandoned walk still has to end with the app in the background.
         walkSession?.endIfAbandoned()
-        // Kept even though monitoring is now disarmed on deselection: a fix
-        // already in flight can still land in the window between the two.
+        // A fix in flight when the trail was deselected still arrives.
         guard let hikeID = trackedHikeID else { return }
         guard takes(location, from: source, for: hikeID) else { return }
 
@@ -489,14 +336,6 @@ final class BackgroundTrailTracker: NSObject {
         let revision = selectionRevision
         backgroundMatches.append { [weak self] in
             guard let self, selectionRevision == revision, trackedHikeID == hikeID else { return }
-            // Continuity from the last match, which the course outranks on
-            // every fix here rather than after `FollowAnchor`'s three: these
-            // fixes are hundreds of metres apart, and three of them on the
-            // wrong leg of an out-and-back is most of the walk home (#836).
-            // The same rule covers what the foreground's re-seeding does for
-            // an unconfirmed anchor, so a reference `publishLiveFix` left
-            // behind is never more than one coursed fix from being corrected.
-            // A fix with no usable course keeps continuity alone.
             let reference = lastMatchedDistance
             let matched = await Self.offMainThread {
                 Self.match(
@@ -511,42 +350,29 @@ final class BackgroundTrailTracker: NSObject {
             guard let matched, selectionRevision == revision, trackedHikeID == hikeID else { return }
             // The hike's screen may have opened while this was being matched.
             guard !leavesToScreen(source, hikeID: hikeID) else { return }
-            // An unmatched fix leaves the reference alone: it says nothing
-            // about where along the route the hiker is.
+            // An unmatched fix says nothing about where along the route the
+            // hiker is.
             if let distance = matched.fix?.distanceAlongRouteMeters {
                 lastMatchedDistance = distance
-                // Coverage accrues from here too — this is the feed that
-                // keeps a walk honest while the phone is in a pocket.
                 let walkRevision = matched.walkRevision
                 let completedWalk = walkSession?.recordBackgroundMatch(
                     hikeID: hikeID, distance: distance, accuracy: accuracy, at: timestamp, revision: walkRevision
                 ) ?? false
-                // A fix that completed the walk is not published: the write
-                // below would carry no walk and start a plain follow over the
-                // finished panel `walkDidEnd` has just queued.
+                // A fix that completed the walk is not published: it would
+                // carry no walk, and start a plain follow over the finished
+                // panel.
                 if completedWalk { return }
             } else {
-                // Off the trail, and the session has to hear it: leaving the
-                // route is the boundary an End waits for, and until this the
-                // only thing that ever reported one was the detail view's own
-                // matcher. A hiker who tapped End, pocketed the phone, left
-                // and came back found the first foreground match still
-                // refused — the leave had happened where nothing was looking.
-                // A rejected fix never gets here, so "off route" still means
-                // matched and found off it rather than no usable evidence.
+                // Leaving the route re-arms a walk's start after an End, and
+                // can happen with the phone in a pocket.
                 walkSession?.recordOffRoute(hikeID: hikeID)
             }
-            // Both branches, because being back on the line is what re-arms
-            // the off-trail reminder — see ``OffTrailWatch``. This is the feed
-            // that carries on with the phone in a pocket, which is exactly
-            // where a wrong turn is worth hearing about.
             reportRouteDistance(
                 hikeID: hikeID,
                 offRouteMeters: matched.offRouteMeters,
                 at: timestamp
             )
-            // A paused walk neither extends the union nor publishes: the
-            // widget already says Paused, and a moving dot would contradict it.
+            // A moving dot would contradict the widget's Paused.
             guard walkSession?.publishes(hikeID: hikeID) ?? true else { return }
             updateStoredLiveFix(
                 matched.fix,
@@ -559,27 +385,17 @@ final class BackgroundTrailTracker: NSObject {
 
     // MARK: Walks
 
-    /// A selection remembered while a walk held the tracked hike.
     struct DeferredSelection {
         let hike: Hike?
     }
 
-    /// Pins the tracked hike to the one being walked.
-    ///
-    /// A walk is proposed in the walked hike's own detail view and confirmed
-    /// there or by this feed's matches against the tracked hike, so the two
-    /// already agree — except after a relaunch, where the tracked
-    /// hike was seeded from the *last selection* and the walk restored from
-    /// disk is the one a background fix has to be matched against. That is
-    /// the relaunch this pin exists for.
+    /// Pins the tracked hike to the one being walked. The two differ after a
+    /// relaunch, where the tracked hike was seeded from the last selection and
+    /// the walk was restored from disk.
     func walkDidStart(hikeID: UUID) {
         walkedHikeID = hikeID
-        // Every path, including the common one where the walked hike is
-        // already the tracked one: a walk outranks the proximity gate, and
-        // the region it would be judged against may well be another trail's
-        // — this pins a hike the registered condition need not be for.
-        // Starting a walk is the strongest possible evidence that the hiker
-        // is at the trail.
+        // On every path: a walk outranks the proximity gate, and the registered
+        // region may be another trail's.
         defer { syncMonitoring() }
         guard trackedHikeID != hikeID else { return }
         trackedHikeID = hikeID
@@ -588,32 +404,23 @@ final class BackgroundTrailTracker: NSObject {
         lastStatusFlipPublish = nil
     }
 
-    /// Releases the pin, clears the walk from the widget, ends the Lock
-    /// Screen panel — lingering with `final`, or at once with `nil` — and
-    /// applies whatever selection arrived meanwhile.
+    /// Releases the pin, clears the walk from the widget, ends the Lock Screen
+    /// panel and applies the selection that arrived meanwhile.
     ///
-    /// - Parameter final: the walk's closing figures, for the panel to show
-    ///   for `HikeLiveActivityController.finishedDismissAfter`. `nil` for a
-    ///   walk that was abandoned or not kept, which leaves nothing behind
-    ///   — the same rule a discarded recording follows.
+    /// - Parameter final: the walk's closing figures, which the panel shows for
+    ///   `HikeLiveActivityController.finishedDismissAfter`. `nil` for a walk
+    ///   abandoned or not kept, which leaves nothing.
     func walkDidEnd(final: SharedTrailSnapshot.Walk?) {
         guard let hikeID = walkedHikeID else { return }
         walkedHikeID = nil
-        // Releasing the pin puts the proximity gate back in charge, so the
-        // decision is re-taken here rather than left until the next fix.
+        // The proximity gate decides again from here.
         syncMonitoring()
-        // The revision this walk's last write is gated on. Applying the
-        // deferred selection bumps it, which is why that now happens inside
-        // the completion below and not beside it: done first, it rejected the
-        // terminal write and the panel was left on screen with no result on
-        // it — or ended at once with nothing, which is what an abandoned walk
-        // gets and not what a finished one does.
+        // The deferred selection is applied in the completion below: it raises
+        // the revision, which would reject this walk's last write.
         let revision = selectionRevision
         updateStoredWalk(nil, hikeID: hikeID) { [weak self] snapshot in
             guard let self else { return }
-            // The result is built from what actually landed; the panel comes
-            // down either way, since a skipped write is no reason to leave a
-            // finished walk on the Lock Screen.
+            // The panel comes down whether or not the write landed.
             let finalState = final.flatMap { walk -> HikeActivityAttributes.ContentState? in
                 guard var closing = snapshot else { return nil }
                 closing.walk = walk
@@ -628,12 +435,8 @@ final class BackgroundTrailTracker: NSObject {
         }
     }
 
-    /// Applies a selection remembered while the walk held the tracked hike.
-    ///
-    /// Dropped rather than applied when the revision has moved on: a newer
-    /// selection arrived after the walk released the pin and has already been
-    /// applied, and re-applying the remembered one would take the hiker back
-    /// to a trail they left.
+    /// Drops the remembered selection when the revision has moved on: a newer
+    /// one has been applied since the walk let go.
     private func applyDeferredSelection(ifRevisionIs revision: UInt64) {
         guard let deferred = deferredSelection else { return }
         deferredSelection = nil
@@ -641,7 +444,7 @@ final class BackgroundTrailTracker: NSObject {
         hikeSelectionChanged(to: deferred.hike)
     }
 
-    /// Puts a pause or a resume in front of the hiker at once.
+    /// Shows a pause or a resume on the widget and the Lock Screen at once.
     func walkStateDidChange(_ walk: SharedTrailSnapshot.Walk, hikeID: UUID) {
         updateStoredWalk(walk, hikeID: hikeID) { [weak self] snapshot in
             guard let snapshot else { return }
@@ -650,39 +453,19 @@ final class BackgroundTrailTracker: NSObject {
     }
 }
 
-/// The two ends a selection's publication comes to: a trail to draw, or
-/// nothing — no selection, or a line of one point or none. In an extension in
-/// this same file for the reason the write path below is: the class body is at
-/// the limit SwiftLint enforces.
 extension BackgroundTrailTracker {
     // MARK: Selection publication
 
     /// Takes the widget off the trail being left.
     ///
     /// - Parameter clearedSelectionID: the selection this clears for. Not
-    ///   necessarily `nil`: a hike with one point or none is also nothing to
-    ///   draw, and it is still the selection. Comparing against the id
-    ///   captured at the selection rather than against `nil` is what lets
-    ///   that case finish — guarding on `trackedHikeID == nil` returned early
-    ///   for it, leaving the widget on the *previous* trail (cleared from the
-    ///   store but never reloaded), the old basemaps un-invalidated, and
-    ///   `selectionPublishTask` non-nil, which shuts off `publishLiveFix` for
-    ///   as long as it is selected.
+    ///   always `nil`: a hike with one point or none is also nothing to draw,
+    ///   and is still the selection.
     private func clearSelection(_ clearedSelectionID: UUID?, revision: UInt64) async {
-        // Nothing left to be near. Before the guard below, so the condition
-        // comes down whether or not the store write lands: a registration for
-        // a trail nobody has open is exactly the standing wake this gate
-        // exists to end.
-        //
-        // Skipped outright when the feature is off, because then there is
-        // nothing registered to take down and asking costs a
-        // `CLLocationManager` and an XPC connection for an answer that cannot
-        // be anything else — see ``syncTrailRegion()``.
-        //
-        // And skipped for a selection since replaced, as registering is: its
-        // line is read off the main actor, that read is not cancelled with
-        // this publication, and by the time it lands the newer selection may
-        // have registered a region of its own (#1232).
+        // Before the guard, so that the condition comes down whether or not the
+        // store write lands. Not with the feature off, when none is registered,
+        // and not for a selection since replaced: the newer one may have
+        // registered a region of its own.
         if wantsTrailRegion, !Task.isCancelled, selectionRevision == revision {
             await regionMonitor.setRegion(nil)
         }
@@ -698,29 +481,17 @@ extension BackgroundTrailTracker {
     /// Registers the selected trail's region and writes its snapshot.
     private func publishSelection(_ input: HikeRouteInput, revision: UInt64) async {
         guard !Task.isCancelled else { return }
-        // Before the snapshot, because it is the cheaper half and the one a
-        // *launch* depends on: the region registered here is what the next
-        // process asks the system about, instead of asking where the phone
-        // is. Off the main actor for the same reason the snapshot is — the
-        // enclosing box over a five-hour recording's twenty thousand points is
-        // a sort, and the tap that selected the trail has a frame to make.
-        //
-        // Only while the feature is on, and the whole block is skipped rather
-        // than only its `setRegion` call: the condition exists to answer one
-        // question — may background matching stand down? — and with the
-        // toggle off there is no background matching to stand down.
-        // Registering one then buys nothing and costs a standing geofence
-        // that survives a force-quit and can relaunch the app. Selecting a
-        // trail is not consent to that; the switch in Settings is. The
-        // snapshot below is not conditional on any of it — the widget draws
-        // the selected trail whatever the toggle says.
+        // Only while the feature is on: a condition survives a force-quit and
+        // can relaunch the app, and selecting a trail is not consent to that.
+        // Off the main actor, because the box over a long recording sorts every
+        // point.
         if wantsTrailRegion {
             let region = await Self.offMainThread { TrailRegion(route: input.route.map(\.clCoordinate)) }
             if !Task.isCancelled, selectionRevision == revision, trackedHikeID == input.hikeID {
                 await regionMonitor.setRegion(region)
                 defaults.set(false, forKey: SettingsKey.trailRegionCleared)
-                // The system starts a freshly registered condition at unknown
-                // whatever it said about the last one, and so does this.
+                // A new condition starts at unknown, whatever was said of the
+                // last.
                 regionState = .unknown
                 syncMonitoring()
             }
@@ -739,23 +510,12 @@ extension BackgroundTrailTracker {
     }
 }
 
-/// Redrawing the widget's basemaps. In an extension in this same file for
-/// the reason the proximity members below are: the class body is at the
-/// limit SwiftLint enforces, and everything here is main-actor state on the
-/// tracker itself.
 extension BackgroundTrailTracker {
     // MARK: Widget basemaps
 
-    /// Re-checks the widget's rendered basemaps against whatever trail is
-    /// currently stored, rendering only if they no longer frame it. Called on
-    /// every foreground as well as on selection, because rendering needs the
-    /// network: a trail selected offline — or one whose images a background
-    /// relaunch couldn't produce — gets its map the next time the app is
-    /// opened somewhere with a connection.
-    ///
-    /// The read goes through the writer for the same reason the writes do:
-    /// every foreground calls this, and decoding the snapshot is an App Group
-    /// file read that has no business on the frame that brought the app back.
+    /// Renders the stored trail's basemaps again if they no longer frame it.
+    /// Called on every return to the foreground as well as on selection,
+    /// because rendering needs the network and a trail can be selected offline.
     func refreshBasemaps() {
         Task { [weak self] in
             guard let writer = self?.snapshotWriter else { return }
@@ -765,8 +525,7 @@ extension BackgroundTrailTracker {
     }
 
     private func refreshBasemaps(for snapshot: SharedTrailSnapshot) {
-        // Framed from the same decimated polyline the widget draws, so the
-        // rendered region can't disagree with the line drawn over it.
+        // Framed from the polyline the widget draws, so that the two agree.
         Task {
             await TrailBasemapRenderer.shared.refreshIfNeeded(
                 hikeID: snapshot.hikeID,
@@ -776,68 +535,25 @@ extension BackgroundTrailTracker {
     }
 }
 
-/// The proximity half of the arming decision: what the system says about the
-/// region the tracked trail sits in.
-///
-/// In an extension in this same file for the reason the write path below is:
-/// the class body is at the limit SwiftLint enforces, and everything here is
-/// main-actor state on the tracker itself. It stays `private` because a
-/// `private` member is visible to the whole file.
 extension BackgroundTrailTracker {
     // MARK: Proximity
 
-    /// Whether the phone is near enough to the tracked trail for a wake to be
-    /// able to buy anything.
-    ///
-    /// Answers `true` whenever it cannot prove otherwise, and that direction
-    /// is the point: the cost of arming wrongly is background wakes, and the
-    /// cost of standing down wrongly is a walk that goes unmatched while the
-    /// phone is in a pocket. A launch before the system has answered, a trail
-    /// too large to fence, a hiker who has never granted Always, a condition
-    /// the system has stopped watching — every one of them leaves
-    /// ``regionState`` at ``TrailRegionState/unknown``, which arms, so every
-    /// one of them behaves exactly as it did before this condition existed.
+    /// Everything but ``TrailRegionState/outside`` counts as near: see
+    /// ``TrailRegionState/unknown``.
     private var isNearTrackedTrail: Bool {
-        // A walk under way outranks the region question outright. The hiker is
-        // on the trail by definition, and this is the feed that keeps their
-        // coverage honest while the app is not on screen — see
-        // ``handleBackgroundFix(_:from:)``. It is also the answer for a walk
-        // pinned to a hike the registered condition is not for, which
-        // ``walkDidStart(hikeID:)`` can do.
+        // A walk is on its trail, and may be pinned to a hike the registered
+        // region is not for.
         if walkedHikeID != nil { return true }
         return regionState != .outside
     }
 
-    /// Opens the system monitor and takes the proximity decision again with
-    /// whatever it has to say.
-    ///
-    /// Two questions, and they answer different ones. The record is the state
-    /// a *previous* process's registration has been accruing — the ordinary
-    /// launch, where nothing has changed and the phone has been at home for a
-    /// week, and the one that finally stands a leftover registration down. The
-    /// event stream is how the crossing that relaunched this process gets
-    /// delivered, and how a hiker arriving at the trailhead re-arms matching
-    /// with the app closed. That second half is what the box-and-position
-    /// draft of this gate could not do on its own: once monitoring is down
-    /// there is no feed of the tracker's left to notice anyone approaching, so
-    /// it had to borrow positions from feeds that happened to be running.
-    /// Here the system is the feed, and it costs no wakes in between.
-    ///
-    /// Neither question asks CoreLocation for a location, and nothing either
-    /// of them returns is written down.
-    ///
-    /// Detached from `init` rather than awaited in it: opening a `CLMonitor`
-    /// suspends, and a launch the system started to hand over one fix has to
-    /// get on with that. Until this lands, ``regionState`` is
-    /// ``TrailRegionState/unknown`` and monitoring is armed — the same
-    /// fail-open direction as everything else here.
+    /// Starts listening for crossings, then asks for the answer an earlier
+    /// process's registration has accrued. Queued and not awaited, because
+    /// opening a `CLMonitor` suspends and a launch may have a fix to deal with.
     private func startWatchingTrailRegion() {
         regionWork.append { [weak self] in
-            // `startObserving` is idempotent on its own — the monitor keeps
-            // one event loop however often it is asked — but `currentState()`
-            // is a round trip, and a launch asks for this twice. Checked
-            // inside the queued work rather than at the call site so that the
-            // first piece has finished setting it before the second looks.
+            // Checked inside the queued work: a launch asks for this twice, and
+            // the first has to have set the flag before the second looks.
             guard let self, !isWatchingTrailRegion else { return }
             isWatchingTrailRegion = true
             await regionMonitor.startObserving { [weak self] state in
@@ -847,23 +563,11 @@ extension BackgroundTrailTracker {
         }
     }
 
-    /// Waits for the launch to have asked the system where the phone is.
-    ///
-    /// A test seam, in the same spirit as ``waitForSelectionPublish()``.
-    /// Nothing in the app waits for this — arming is idempotent and the gate
-    /// is armed until it lands — but a test asserting on the decision has to
-    /// know the answer it turns on has arrived.
+    /// Waits for the launch to have asked where the phone is. For the suites.
     func waitForTrailRegionWatch() async {
         await regionWork.settle()
     }
 
-    /// Applies an answer the system reported, and re-takes the decision that
-    /// turns on it.
-    ///
-    /// Guarded on a change because both sources deliver the state a launch has
-    /// already read: the pending event that relaunched the process and the
-    /// record it is recorded in say the same thing, and arming is idempotent
-    /// but does not need saying twice.
     private func regionStateChanged(to state: TrailRegionState) {
         guard regionState != state else { return }
         regionState = state
@@ -871,30 +575,11 @@ extension BackgroundTrailTracker {
     }
 }
 
-/// The App Group write path shared by both feeds. In an extension rather
-/// than in the class body only because a type this size has to be split
-/// somewhere; everything here is main-actor state on the tracker itself.
 extension BackgroundTrailTracker {
     // MARK: Shared write path
 
-    /// Updates just the live-fix portion of the stored snapshot, off the main
-    /// actor, in the order the fixes arrived.
-    ///
-    /// The caller has already reduced its `Hike` to values and computed the
-    /// elevation summary from a profile it holds, so the rebuild below doesn't
-    /// repeat that O(route points) work. What is left — reading the stored
-    /// snapshot, decimating the route when the trail changed, encoding, and
-    /// the atomic App Group write — is disk and arithmetic, and belongs off
-    /// the frame.
-    ///
-    /// Ordering is by construction rather than by luck, and the construction is
-    /// ``queueFixWrite(_:)`` — writes are queued synchronously on the main
-    /// actor, which serializes these calls, and every one waits for the one
-    /// before it to finish with the store. ``SnapshotWriter`` alone would not
-    /// be enough: an actor grants mutual exclusion but says nothing about the
-    /// order suspended callers resume in, so two fixes could commit backwards
-    /// and leave the widget showing the older one for as long as the hiker
-    /// kept to the same on/off-route status.
+    /// Updates the live-fix part of the stored snapshot, off the main actor and
+    /// in the order the fixes arrived: see ``queueFixWrite(_:)``.
     private func updateStoredLiveFix(
         _ fix: SharedTrailSnapshot.LiveFix?,
         input: HikeRouteInput,
@@ -913,26 +598,18 @@ extension BackgroundTrailTracker {
             else { return }
             await tracker.snapshotWriter.reloadWidget()
             tracker.publishFollowActivity(write.snapshot)
-            // Only when the trail itself changed. A moving position needs no
-            // new basemap — that's the whole reason images are affordable here.
+            // A moved position needs no new basemap.
             if write.isNewTrail { tracker.refreshBasemaps(for: write.snapshot) }
         }
     }
 
-    /// Replaces just the walk portion of the stored snapshot — a pause, a
-    /// resume, an end — leaving the fix and the trail as they are, and hands
-    /// what landed to `then` on the same chain the fixes ride.
+    /// Replaces the walk part of the stored snapshot and hands what landed to
+    /// `completion`. Queued with the fixes, so that a Paused between two of
+    /// them is not overwritten by the earlier one.
     ///
-    /// The status-change bypass for a walk, in effect: the widget is redrawn
-    /// and the Lock Screen offered the new run state at once, through the
-    /// same funnel a fix goes through, so a Paused that arrives between two
-    /// fixes cannot be overwritten by the earlier of them landing late.
-    ///
-    /// - Parameter completion: handed what landed, or `nil` for a write the
-    ///   store skipped — a snapshot for another trail, or a selection that
-    ///   arrived while this was in flight. Called either way, because the end
-    ///   of a walk has work that has to happen whether or not the widget took
-    ///   the write: see ``walkDidEnd(final:)``.
+    /// - Parameter completion: handed `nil` for a write the store skipped.
+    ///   Called either way, because the end of a walk has work to do whether or
+    ///   not the write landed.
     func updateStoredWalk(
         _ walk: SharedTrailSnapshot.Walk?,
         hikeID: UUID,
@@ -952,26 +629,13 @@ extension BackgroundTrailTracker {
         }
     }
 
-    /// Queues one App Group write behind everything the live-fix chain already
-    /// has in flight, and hands the publication the selection revision it was
-    /// queued against.
+    /// Queues one App Group write behind those already on their way, which the
+    /// writer's actor alone would not keep in order.
     ///
-    /// This is the ordering both writers depend on, in one place rather than
-    /// two. The revision and the selection's handle are both read **now**, not
-    /// when the write's turn comes: a selection that changes while this waits
-    /// is then detectable rather than invisible, and the publication waited
-    /// for is the one that was in flight at the call.
-    ///
-    /// The selection's handle is easy to leave out. A selection publication
-    /// writes the whole trail, so a fix landing before it would simply be
-    /// overwritten by that trail's own snapshot, which carries none.
-    /// ``publishLiveFix(hike:profile:match:line:walk:)`` refuses outright while one
-    /// is in flight; the background feed cannot refuse, so it queues behind it
-    /// instead.
-    ///
-    /// The tracker is handed back rather than captured, and the publication
-    /// runs only if it is still here: a write chained behind a tracker that
-    /// has gone is a write nothing is waiting for.
+    /// It also waits for a selection being published, which writes the whole
+    /// trail and would drop a fix written before it. `publish` is given the
+    /// selection revision as of this call, so that it can tell when the hiker
+    /// has since picked another trail.
     private func queueFixWrite(
         _ publish: @escaping @MainActor @Sendable (BackgroundTrailTracker, UInt64) async -> Void
     ) {
@@ -984,14 +648,8 @@ extension BackgroundTrailTracker {
         }
     }
 
-    /// Waits for everything the live-fix feed currently has in flight: a
-    /// background fix still being matched, and the App Group write behind it.
-    ///
-    /// The matches first, because matching *queues* the write.
-    ///
-    /// A test seam. Nothing in the app waits for a fix to land — the widget
-    /// reads whatever is there whenever WidgetKit asks — but a test asserting
-    /// on the store has to know the write it provoked has happened.
+    /// Waits for what the live-fix feed has in flight, the matches first
+    /// because matching queues the write. For the suites.
     func waitForLiveFixPublish() async {
         await backgroundMatches.settle()
         await fixWrites.settle()
@@ -1005,20 +663,14 @@ extension BackgroundTrailTracker: CLLocationManagerDelegate {
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        // Read back from the injected monitor rather than from the manager
-        // handed in: they are the same object in the app, and only the former
-        // is something a test can decide the answer for.
+        // The injected monitor is asked, not the one handed in, so that a suite
+        // can decide the answer.
         onMainActor { [weak self] in self?.authorizationChanged() }
     }
 
-    /// Arms monitoring the moment Always is granted — the grant arrives long
-    /// after `setEnabled(true)` asked for it, because the user has to leave
-    /// the app and answer a system prompt in between — and stands it down
-    /// again if the grant is later taken away in Settings.
-    ///
-    /// The region follows the same grant: `CLMonitor` needs Always, so the
-    /// launch that asked for it registered nothing, and this is where that
-    /// becomes possible.
+    /// The grant arrives long after it was asked for, and can be taken away in
+    /// Settings. The region follows it, because `CLMonitor` needs Always
+    /// access.
     private func authorizationChanged() {
         syncMonitoring()
         syncTrailRegion()
@@ -1027,78 +679,44 @@ extension BackgroundTrailTracker: CLLocationManagerDelegate {
 
 // MARK: - The arming decision, and who is allowed to be armed
 
-// An extension because the class above is at its `type_body_length` limit;
-// same file, so nothing had to be opened up to reach its members. Everything
-// here is one question — should this app be registered for background
-// location, and may it register a region to help decide? — which is why the
-// four conditions behind it sit together rather than beside the state they
-// read.
 extension BackgroundTrailTracker {
     // MARK: The settings toggle
 
-    /// Turns background tracking on or off, and says what came of it.
-    ///
-    /// `@discardableResult` for the one caller that has nothing to do with the
-    /// answer — turning the feature *off* always settles — rather than as an
-    /// invitation to ignore it. The switch in Settings is the caller that must
-    /// read it: see ``BackgroundTrackingOutcome``.
+    /// Turns background tracking on or off. Discardable because off always
+    /// settles: the switch in Settings has to read what on came to.
     @discardableResult func setEnabled(_ enabled: Bool) -> BackgroundTrackingOutcome {
         guard enabled else {
             monitor.stopSignificantLocationUpdates()
-            // A registered condition outlives the process that added it, so
-            // turning the feature off has to *remove* it rather than merely
-            // stop arming on what it says. Without this the switch left a
-            // standing geofence — and the background launches it buys — behind
-            // a feature the hiker had turned off, which is the one thing a
-            // switch like this must not do.
+            // A registered condition outlives the process, and would go on
+            // relaunching the app for a feature that is off.
             clearTrailRegion()
             return .settled
         }
         if monitor.isAlwaysAuthorized {
             syncMonitoring(trackingEnabled: true)
-            // The watch, but not the condition: the region is registered by a
-            // selection, and the selection that would have registered this one
-            // happened while the feature was off. The next one re-registers
-            // it, and so does the next launch, which restores the stored
-            // selection. Until then the gate reads `unknown` and arms, which
-            // is the fail-open direction everything else here takes.
+            // The region itself is registered by the next selection or launch.
+            // Until then the gate reads unknown.
             defaults.set(false, forKey: SettingsKey.trailRegionCleared)
             startWatchingTrailRegion()
             return .settled
         }
-        // Denied or restricted: nothing to ask and nothing to start — which
-        // used to be the end of it, and is now the one thing this method
-        // exists to be able to say.
+        // Denied or restricted: there is nothing to ask and nothing to start.
         guard monitor.canRequestAlwaysAccess else { return .needsSettings }
-        // Asked for even with no hike selected: the toggle is a standing
-        // preference, and the grant is a trip out of the app the user
-        // shouldn't have to make again the moment they pick a trail. The
-        // answer arrives at `authorizationChanged()`.
+        // Asked for even with no hike selected, because the switch is a
+        // standing preference. The answer arrives at `authorizationChanged()`.
         monitor.requestAlwaysAccess()
         return .awaitingPrompt
     }
 
-    /// Brings monitoring in line with the conditions under which it is worth
-    /// having armed.
+    /// Arms monitoring only while a fix could be used. Otherwise a long drive
+    /// would relaunch the app every few hundred metres for nothing, and iOS
+    /// reminds the hiker of background location use.
     ///
-    /// The selection and ``isNearTrackedTrail`` belong here as much as the
-    /// toggle and the authorization do. Armed without a hike, every
-    /// significant change — one every few hundred metres of driving — wakes
-    /// or relaunches the app only for `handleBackgroundFix` to return at its
-    /// `trackedHikeID` guard, having already paid for the launch. A long
-    /// drive's worth of those is precisely the usage iOS's periodic
-    /// background-location reminder exists to surface, so an idle armed feed
-    /// costs the user prompts as well as battery.
+    /// Every arming site goes through here. Both calls are idempotent.
     ///
-    /// Every arming site goes through here rather than calling the monitor
-    /// directly, so the condition can't drift apart between them — the bug
-    /// this replaces was three `start` sites agreeing with each other and
-    /// none of them agreeing with the fix handler. Both calls are idempotent,
-    /// so re-stating the state monitoring is already in is free.
-    ///
-    /// - Parameter trackingEnabled: the settings toggle's value. `setEnabled`
-    ///   passes its own argument, so arming doesn't depend on whether the
-    ///   `@AppStorage` binding behind the switch has written the new value yet.
+    /// - Parameter trackingEnabled: the settings switch. `setEnabled` passes
+    ///   its own argument, because the binding behind the switch may not have
+    ///   written the new value yet.
     private func syncMonitoring(trackingEnabled: Bool) {
         if trackingEnabled, monitor.isAlwaysAuthorized, trackedHikeID != nil, isNearTrackedTrail {
             monitor.startSignificantLocationUpdates()
@@ -1107,48 +725,23 @@ extension BackgroundTrailTracker {
         }
     }
 
-    /// The same, for the callers with no toggle value in hand — a launch, an
-    /// authorization change, a selection — which read the stored one.
     private func syncMonitoring() {
         syncMonitoring(trackingEnabled: isTrackingEnabled)
     }
 
-    /// The settings toggle, as stored. Read rather than held so that a change
-    /// made in Settings is in force at the next question rather than at the
-    /// next launch.
     private var isTrackingEnabled: Bool {
         defaults.isOn(.backgroundTracking)
     }
 
-    /// Whether a region is worth having registered at all.
-    ///
-    /// Both halves, because either one alone makes the condition useless: with
-    /// the toggle off nothing would ever arm on the answer, and without Always
-    /// `CLMonitor` cannot produce one. Registering anyway leaves a standing
-    /// geofence that nothing reads, nothing removes, and the system will still
-    /// relaunch this app for.
+    /// Whether a region is worth registering: with the switch off nothing reads
+    /// the answer, and without Always access `CLMonitor` gives none.
     private var wantsTrailRegion: Bool {
         isTrackingEnabled && monitor.isAlwaysAuthorized
     }
 
-    /// Brings the registered region — and the watch on it — in line with the
-    /// settings toggle.
-    ///
-    /// The *down* half is the load-bearing one here, exactly as it is in
-    /// ``syncMonitoring()``, and for the same reason: a condition added to a
-    /// `CLMonitor` persists until it is removed, so it outlives the process
-    /// that added it and can relaunch this app. Nothing about it is written
-    /// down by this app, so CoreLocation's own store is the only record that
-    /// one exists, and a launch is the only place one left behind by a build
-    /// that registered it regardless of the toggle can be taken away.
-    ///
-    /// It asks once and remembers that it has. With the toggle off there is
-    /// nothing left to remove afterwards — turning the feature off clears the
-    /// condition where it is turned off, in ``setEnabled(_:)`` — and opening a
-    /// monitor to ask costs a `CLLocationManager` and an XPC connection for an
-    /// answer that cannot be anything else. So the steady state for a hiker
-    /// who does not use Background Trail Tracking is a launch that touches
-    /// `CLMonitor` not at all.
+    /// Brings the registered region in line with the settings switch and the
+    /// grant. A launch may have one to remove, because a condition outlives the
+    /// process that added it.
     func syncTrailRegion() {
         guard wantsTrailRegion else {
             clearTrailRegion()
@@ -1157,23 +750,15 @@ extension BackgroundTrailTracker {
         startWatchingTrailRegion()
     }
 
-    /// Removes the registered condition and stops treating the system as a
-    /// source of proximity answers.
-    ///
-    /// ``TrailRegionState/unknown`` rather than leaving the last answer in
-    /// place: with nothing registered the system has nothing to say, and
-    /// unknown is both the honest value and the one that arms — which is what
-    /// keeps turning the feature off from *also* quietly turning the gate
-    /// against a hiker who turns it back on.
+    /// Removes the registered condition, once: opening a monitor costs a
+    /// `CLLocationManager` and an XPC connection, so a launch with the feature
+    /// off remembers that nothing is left to remove.
     func clearTrailRegion() {
         regionState = .unknown
         regionWork.append { [weak self] in
             guard let self else { return }
-            // Asked here rather than at the call site: a launch queues this
-            // twice and the flag is only written at the end of the first, so
-            // an answer read before queueing is stale by the time this runs,
-            // and the second removal a wasted round trip against a condition
-            // that is already gone.
+            // Asked here and not at the call site: a launch queues this twice,
+            // and the first writes the flag only as it ends.
             guard !defaults.bool(forKey: SettingsKey.trailRegionCleared) else { return }
             await regionMonitor.setRegion(nil)
             defaults.set(true, forKey: SettingsKey.trailRegionCleared)

@@ -2,13 +2,10 @@
 //  BackgroundTrailTracker+Moves.swift
 //  OpenHikes
 //
-//  The moves the map's location hands over, and which fixes are worth
-//  matching now that two feeds can report one move.
-//
-//  Background Trail Tracking is off unless the hiker turns it on, and
-//  without it nothing else moves a walk on while the app is open anywhere
-//  but on the walked hike's screen. So each ``LocationManager/lastMove`` is
-//  matched here as a significant change is.
+//  The moves the map's location hands over, and which fixes are worth matching
+//  now that two feeds can report one move. Background Trail Tracking is off
+//  unless the hiker turns it on, and without it nothing else moves a walk on
+//  with its hike's screen closed.
 //
 
 import CoreLocation
@@ -16,13 +13,11 @@ import Foundation
 import OpenHikesData
 
 extension BackgroundTrailTracker {
-    /// Who reported a fix.
     enum FixSource {
         case mapLocation
         case significantChange
     }
 
-    /// A fix that was matched, and against which hike.
     struct MatchedFix {
         let hikeID: UUID
         let location: CLLocation
@@ -66,10 +61,8 @@ extension BackgroundTrailTracker {
         source == .mapLocation && screenFeeds.values.contains { $0.hikeID == hikeID && $0.isMatching() }
     }
 
-    /// Whether `location` is good enough to match at all. Significant-change
-    /// delivery can include stale cached fixes on relaunch, and matching
-    /// requires uncertainty no wider than the same route tolerance used by
-    /// foreground tracking.
+    /// Whether `location` is good enough to match. Significant-change delivery
+    /// can hand a relaunch a stale cached fix.
     func isMatchable(_ location: CLLocation) -> Bool {
         LocationFixPolicy.accepts(
             location,
@@ -81,11 +74,9 @@ extension BackgroundTrailTracker {
 
     /// Whether to match `location`, and if so, that it is now the last one.
     ///
-    /// Asked before the match, because everything after it but the walk's
-    /// own record believes any fix: an older one would move the continuity
+    /// Asked before the match: an older fix would move the continuity
     /// reference, the off-trail dwell and the widget back, and one move
-    /// reported twice would count as two steps of a walk setting off and cost
-    /// the widget two reloads.
+    /// reported twice would count as two steps of a walk setting off.
     func takes(_ location: CLLocation, from source: FixSource, for hikeID: UUID) -> Bool {
         guard !leavesToScreen(source, hikeID: hikeID) else { return false }
         if let last = lastMatchedFix, last.hikeID == hikeID {
