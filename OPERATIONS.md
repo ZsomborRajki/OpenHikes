@@ -207,15 +207,16 @@ indexed* in `AGENTS.md` gives.
 
 ### Tile server deployment state
 
-Checked 2026-12-07. The bucket holds every area of build `20261201`, cut from
+Checked 2026-12-23. The bucket holds every area of build `20261201`, cut from
 `planet-20261201` and `extras-20261201-11`, with its day hikes from
 `trails-20261201-11` 50 km round it, its heights from
-`elevation-20261126-20` 5 km round it and its trail graph from
-`routing-20261201-11` 5 km round it: 381 of them (234 countries, and the 51
-states, 13 provinces and 83 regions of the three split ones), 2,667 files and
-273.9 GB, of which the day hikes are 280 MB, the heights 72.0 GB and the trail
-graph 20.5 GB, and no other country file. The Worker's country route serves
-all seven of an area's files.
+`elevation-20261126-20` 5 km round it, its trail graph from
+`routing-20261201-11` 5 km round it and its places from
+`places-20261201-11` 15 km round it: 381 of them (234 countries, and the 51
+states, 13 provinces and 83 regions of the three split ones), 3,048 files and
+274.0 GB, of which the day hikes are 280 MB, the heights 72.0 GB, the trail
+graph 20.5 GB and the places 99 MB, and no other country file. The Worker's
+country route serves all eight of an area's files.
 Beside them it holds those two archives, the five sets of squares, and the
 manifest at revision 14, which names all seven, and nothing else. The squares
 are `routing-20261201-11`, `trails-20261201-11`, `routes-20261201-11` and
