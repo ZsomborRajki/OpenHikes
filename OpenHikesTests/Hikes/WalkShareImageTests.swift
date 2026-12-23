@@ -88,7 +88,7 @@ struct WalkShareImageTests {
         var low = WalkShareLayout.standard
         low.hidden = [.route, .elevation]
         var high = low
-        high.stats.center = .zero
+        high[.stats].center = .zero
         var none = low
         none.hidden = [.stats, .route, .elevation]
         // Clear of the figures, which are held against the left margin, and
@@ -115,7 +115,7 @@ struct WalkShareImageTests {
         // margin it reaches 175.
         var layout = WalkShareLayout.standard
         layout.hidden = [.stats, .elevation]
-        layout.route.center = CGPoint(x: 0, y: 0.5)
+        layout[.route].center = CGPoint(x: 0, y: 0.5)
         layout.routeStyle = .card
         let card = try Self.rendered(
             picture: await Self.picture(WalkShareFixture.photo(size: Self.canvas)),
@@ -138,9 +138,9 @@ struct WalkShareImageTests {
         var left = WalkShareLayout.standard
         left.hidden = [.stats, .elevation]
         left.routeStyle = .card
-        left.route.center = CGPoint(x: 0, y: 0.5)
+        left[.route].center = CGPoint(x: 0, y: 0.5)
         var right = left
-        right.route.center = CGPoint(x: 1, y: 0.5)
+        right[.route].center = CGPoint(x: 1, y: 0.5)
         // Inside the backing's padding, in the box's top outer corner, so
         // clear of the line and far from where the two colours meet.
         let side = (WalkShareRouteBox.naturalSide + WalkShareBacking.cardPadding * 2) * Self.canvas.width
@@ -190,7 +190,7 @@ struct WalkShareImageTests {
         let picture = await Self.picture(WalkShareFixture.photo(size: Self.canvas))
         var layout = WalkShareLayout.standard
         layout.routeStyle = .card
-        layout.route.center = CGPoint(x: 0.5, y: 0.3)
+        layout[.route].center = CGPoint(x: 0.5, y: 0.3)
         var hidden = layout
         hidden.hidden = [.stats, .route, .elevation]
         let spot = CGPoint(x: 120, y: 150)

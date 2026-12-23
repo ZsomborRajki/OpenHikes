@@ -84,8 +84,8 @@ struct WalkShareLayoutTests {
         let usable = Self.canvas.height * (1 - WalkShareLayout.wordmarkBand)
 
         for size in [Self.box, CGSize(width: 240, height: 130)] {
-            let stats = WalkShareLayout.drawnCenter(of: layout.stats.center, boxSize: size, canvas: Self.canvas)
-            let route = WalkShareLayout.drawnCenter(of: layout.route.center, boxSize: size, canvas: Self.canvas)
+            let stats = WalkShareLayout.drawnCenter(of: layout[.stats].center, boxSize: size, canvas: Self.canvas)
+            let route = WalkShareLayout.drawnCenter(of: layout[.route].center, boxSize: size, canvas: Self.canvas)
 
             #expect(stats.x - size.width / 2 == Self.margin, "against the left margin")
             #expect((stats.y + size.height / 2).isApproximatelyEqual(to: usable, absoluteTolerance: 1e-9))
@@ -98,22 +98,22 @@ struct WalkShareLayoutTests {
     @Test("each shape keeps its own arrangement")
     func shapesKeepTheirOwnArrangements() {
         var layout = WalkShareLayout.standard
-        layout.stats.center = CGPoint(x: 0.4, y: 0.3)
+        layout[.stats].center = CGPoint(x: 0.4, y: 0.3)
 
         layout.format = .square
-        #expect(layout.stats == WalkShareArrangement.standard(for: .square).stats)
-        layout.route.scale = 1.7
+        #expect(layout[.stats] == WalkShareArrangement.standard(for: .square).stats)
+        layout[.route].scale = 1.7
 
         layout.format = .story
-        #expect(layout.stats.center == CGPoint(x: 0.4, y: 0.3))
-        #expect(layout.route == WalkShareArrangement.standard(for: .story).route)
+        #expect(layout[.stats].center == CGPoint(x: 0.4, y: 0.3))
+        #expect(layout[.route] == WalkShareArrangement.standard(for: .story).route)
     }
 
     @Test("Reset Layout puts everything back but the card's shape")
     func resetKeepsTheShape() {
         var layout = WalkShareLayout.standard
         layout.format = .portrait
-        layout.stats.center = CGPoint(x: 0.5, y: 0.5)
+        layout[.stats].center = CGPoint(x: 0.5, y: 0.5)
         layout.statsStyle = .card
         layout.hidden = [.route]
         layout.showsDate = false
@@ -149,7 +149,7 @@ struct WalkShareLayoutTests {
         defaults.removePersistentDomain(forName: "WalkShareLayoutTests.remembers")
         var layout = WalkShareLayout.standard
         layout.format = .square
-        layout.stats.center = CGPoint(x: 0.25, y: 0.75)
+        layout[.stats].center = CGPoint(x: 0.25, y: 0.75)
         layout.routeStyle = .card
         layout.lineColor = .black
         layout.hidden = [.route]
@@ -195,13 +195,13 @@ struct WalkShareLayoutTests {
         let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.clamped"))
         defaults.removePersistentDomain(forName: "WalkShareLayoutTests.clamped")
         var layout = WalkShareLayout.standard
-        layout.route.scale = 40
+        layout[.route].scale = 40
         layout.square.stats.scale = 0
         layout.shownStats = []
         layout.remember(in: defaults)
 
         let restored = WalkShareLayout.remembered(in: defaults)
-        #expect(restored.route.scale == WalkShareWidgetPlacement.scaleRange.upperBound)
+        #expect(restored[.route].scale == WalkShareWidgetPlacement.scaleRange.upperBound)
         #expect(restored.square.stats.scale == WalkShareWidgetPlacement.scaleRange.lowerBound, "in every shape")
         #expect(restored.shownStats == WalkShareStat.defaultShown)
         #expect(restored.format == .story)

@@ -96,13 +96,13 @@ struct WalkShareStepTests {
     func modelSteps() throws {
         let model = try Self.model(suite: "WalkShareStepTests.step")
         model.place(.stats, at: CGPoint(x: 200, y: 300))
-        let before = model.layout.stats.center
+        let before = model.layout[.stats].center
 
         model.step(.stats, .down, boxSize: Self.box)
 
-        #expect(model.layout.stats.center.x == before.x)
+        #expect(model.layout[.stats].center.x == before.x)
         #expect(
-            model.layout.stats.center.y
+            model.layout[.stats].center.y
                 .isApproximatelyEqual(to: before.y + Self.step / Self.canvas.height, absoluteTolerance: 1e-9)
         )
     }
@@ -113,11 +113,11 @@ struct WalkShareStepTests {
         let range = WalkShareWidgetPlacement.scaleRange
 
         model.rescale(.route, larger: true, boxSize: Self.box)
-        #expect(model.layout.route.scale == WalkShareLayout.scaleStep)
+        #expect(model.layout[.route].scale == WalkShareLayout.scaleStep)
         for _ in 0..<10 { model.rescale(.route, larger: true, boxSize: Self.box) }
-        #expect(model.layout.route.scale == range.upperBound)
+        #expect(model.layout[.route].scale == range.upperBound)
         for _ in 0..<10 { model.rescale(.route, larger: false, boxSize: Self.box) }
-        #expect(model.layout.route.scale == range.lowerBound)
+        #expect(model.layout[.route].scale == range.lowerBound)
     }
 
     @Test("a box grown against an edge is pulled back onto the card at its new size")
@@ -129,7 +129,7 @@ struct WalkShareStepTests {
 
         let grownHalfWidth = Self.box.width * WalkShareLayout.scaleStep / 2
         #expect(
-            (model.layout.route.center.x * Self.canvas.width)
+            (model.layout[.route].center.x * Self.canvas.width)
                 .isApproximatelyEqual(to: Self.canvas.width - Self.margin - grownHalfWidth, absoluteTolerance: 1e-9)
         )
     }
@@ -137,13 +137,13 @@ struct WalkShareStepTests {
     @Test("a box held against a margin stays held when it is resized")
     func rescaleKeepsAHeldBoxHeld() throws {
         let model = try Self.model(suite: "WalkShareStepTests.held")
-        let held = model.layout.stats.center
+        let held = model.layout[.stats].center
         try #require(held == CGPoint(x: 0, y: 1), "a first card's figures are held bottom left")
 
         model.rescale(.stats, larger: true, boxSize: Self.box)
 
-        #expect(model.layout.stats.center == held)
-        #expect(model.layout.stats.scale == WalkShareLayout.scaleStep)
+        #expect(model.layout[.stats].center == held)
+        #expect(model.layout[.stats].scale == WalkShareLayout.scaleStep)
     }
 
     @Test("the photograph steps and zooms, and never shows past its edge")

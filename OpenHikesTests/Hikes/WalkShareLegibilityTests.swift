@@ -62,12 +62,12 @@ struct WalkShareLegibilityTests {
             widget: .stats,
             card: card,
             layout: layout,
-            metric: WalkShareMetrics.unit(for: canvas) * layout.stats.scale,
+            metric: WalkShareMetrics.unit(for: canvas) * layout[.stats].scale,
             canvas: canvas
         )
         let size = UIHostingController(rootView: content)
             .sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity))
-        let center = WalkShareLayout.drawnCenter(of: layout.stats.center, boxSize: size, canvas: canvas)
+        let center = WalkShareLayout.drawnCenter(of: layout[.stats].center, boxSize: size, canvas: canvas)
         return CGRect(
             x: center.x - size.width / 2,
             y: center.y - size.height / 2,

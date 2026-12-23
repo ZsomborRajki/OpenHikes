@@ -100,7 +100,7 @@ struct WalkShareRouteShapeTests {
     @Test("points too close to draw apart are dropped, the ends never")
     func thinsButKeepsTheEnds() {
         let points = (0...100).map { CGPoint(x: CGFloat($0) * 0.0001, y: 0) } + [CGPoint(x: 1, y: 1)]
-        let thinned = WalkShareRouteShape.thinned(points)
+        let thinned = WalkShareRouteShape.thinned(points, minimumStep: WalkShareRouteShape.minimumStep)
 
         #expect(thinned.count < points.count)
         #expect(thinned.first == points.first)

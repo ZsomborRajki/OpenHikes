@@ -43,11 +43,7 @@ struct WalkShareFlow: View {
                 if let editor = session.editor, let walk = session.walk {
                     WalkShareEditor(
                         model: editor,
-                        photos: Self.offered(
-                            walk.hike?.orderedPhotos ?? [],
-                            walkedFrom: walk.startedAt,
-                            to: walk.endedAt
-                        ),
+                        photos: Self.offered(for: walk),
                         store: store
                     )
                 } else {
@@ -98,7 +94,7 @@ struct WalkShareFlow: View {
         // A flow presented again after a turn: a finger that was down on
         // the one it replaced lifted with it.
         editor.endGestures()
-        let first = Self.offered(walk.hike?.orderedPhotos ?? [], walkedFrom: walk.startedAt, to: walk.endedAt).first
+        let first = Self.offered(for: walk).first
         editor.openOnFirstPicture(first.map { .photo($0.id) }) { [store] in
             guard let first else { return nil }
             return await WalkSharePictureLoading.image(of: first, in: store)

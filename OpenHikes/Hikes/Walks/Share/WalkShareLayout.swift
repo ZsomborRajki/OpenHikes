@@ -189,21 +189,6 @@ nonisolated struct WalkShareLayout: Codable, Equatable, Sendable {
         }
     }
 
-    var stats: WalkShareWidgetPlacement {
-        get { arrangement.stats }
-        set { arrangement.stats = newValue }
-    }
-
-    var route: WalkShareWidgetPlacement {
-        get { arrangement.route }
-        set { arrangement.route = newValue }
-    }
-
-    var elevation: WalkShareWidgetPlacement {
-        get { arrangement.elevation }
-        set { arrangement.elevation = newValue }
-    }
-
     subscript(widget: WalkShareWidget) -> WalkShareWidgetPlacement {
         get { arrangement[widget] }
         set { arrangement[widget] = newValue }
