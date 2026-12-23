@@ -35,9 +35,6 @@ extension MapCoordinatorTests {
         return maker
     }
 
-    /// The owner's report was a pin that showed a digit or none depending on
-    /// where it stood. Every pin has its place in the route now, and a point
-    /// added at the end changes no pin before it.
     @Test("every pin carries its number, and adding to the end renumbers none")
     func everyPinIsNumbered() async {
         #if os(iOS)

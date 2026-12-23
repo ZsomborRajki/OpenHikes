@@ -3,14 +3,8 @@
 //  OpenHikesTests
 //
 //  A widget pinned to a trail draws that trail whatever the app has selected,
-//  so its map has to survive the selection moving on. It did not: the
-//  container held one set, the selection's render replaced it, and a pinned
-//  widget went on drawing its trail's line on a grey fill with the trail's
-//  figures above it — the report this file answers.
-//
-//  The pinned set is injected rather than asked of WidgetKit, for the reason
-//  the render boundary is: the test host has no placed widgets, and what is
-//  worth asserting is what the renderer does with the answer.
+//  so its map has to survive the selection moving on. The pinned set is
+//  injected, because the test host has no placed widgets.
 //
 
 import Foundation
@@ -38,7 +32,6 @@ extension TrailBasemapRendererTests {
         )
     }
 
-    /// The report, end to end at the store: a trail pinned, another selected.
     @Test("a pinned trail keeps its map when another trail is selected")
     func pinnedMapSurvivesASelection() async throws {
         let pinned = UUID()
@@ -54,9 +47,8 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: [pinned, selected], "after selecting past a pinned trail")
     }
 
-    /// The same trail reached the way the user reached it: selected first,
-    /// pinned while selected, then left. Its set came from the selection's
-    /// pass, and the next selection's prune is what has to know better.
+    /// Its set came from the selection's pass, so it is the next selection's
+    /// prune that has to spare it.
     @Test("a trail's map outlives its selection once a widget is pinned to it")
     func selectedThenPinnedMapSurvives() async {
         let first = UUID()
@@ -71,7 +63,6 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: [first, second], "after the selection left a pinned trail")
     }
 
-    /// Deselection drops the selected trail's map and nothing pinned.
     @Test("deselecting spares a pinned trail's map")
     func deselectingSparesThePinnedMap() async {
         let pinned = UUID()
@@ -87,9 +78,9 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: [pinned, selected], "after deselecting beside a pinned trail")
     }
 
-    /// WidgetKit not answering is not the same as nothing being pinned. A
-    /// set nothing draws costs bytes until the next prune that can tell; a
-    /// pinned one deleted on the guess costs a grey widget and six renders.
+    /// WidgetKit not answering is not the same as nothing being pinned. A set
+    /// kept for nothing costs bytes until the next prune that can tell, and a
+    /// pinned one deleted on a guess costs a gray widget and six renders.
     @Test("when the pinned trails are unknown, no other trail's map is dropped")
     func unknownPinsDropNothing() async {
         let earlier = UUID()
@@ -105,10 +96,9 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: [earlier, later], "after pruning blind")
     }
 
-    /// The launch that exercises both lanes at once: the sweep rendering a
-    /// pinned trail while the restored selection renders — and, here, is
-    /// deselected — inside the pinned pass's first snapshot. Neither is a
-    /// reason for the pinned pass to give up.
+    /// As at a launch, where the sweep renders a pinned trail beside the restored
+    /// selection. Here that renders, and is deselected, inside the pinned pass's
+    /// first snapshot.
     @Test("a pinned render is not overtaken by the selection or by a deselection")
     func pinnedRenderIsNotOvertaken() async throws {
         let pinned = UUID()
@@ -138,7 +128,6 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: [pinned, selected], "after a selection inside a pinned render")
     }
 
-    /// The sweep's prune: what it names stays, everything else goes.
     @Test("the sweep's prune keeps the trails it names and drops the rest")
     func sweepPruneKeepsNamedTrails() async {
         let kept = UUID()

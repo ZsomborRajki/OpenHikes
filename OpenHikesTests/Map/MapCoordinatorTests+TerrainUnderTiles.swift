@@ -2,15 +2,11 @@
 //  MapCoordinatorTests+TerrainUnderTiles.swift
 //  OpenHikesTests
 //
-//  The ground under the raster tiles: the flat map while the map lies flat,
-//  the satellite map's terrain once it is tilted. Switched where the map
-//  settles, only when the tilt crosses the line, and never over Apple's own
-//  maps, whose configuration is their style's.
+//  The ground under the tiles: see `MapCoordinator+TerrainUnderTiles.swift`.
 //
 //  What is asserted is the configuration handed to MapKit. That MapKit then
-//  drapes the tiles over the terrain is its own doing, watched on two
-//  simulators and argued in `MapCoordinator+TerrainUnderTiles.swift`; a map
-//  that is never in a window renders nothing a test could look at.
+//  drapes the tiles over the terrain no test here can see, because a map that is
+//  never in a window renders nothing.
 //
 
 import CoreLocation
@@ -91,8 +87,8 @@ extension MapCoordinatorTests {
         #expect(map.preferredConfiguration === installed)
     }
 
-    /// A style picked in Settings while the map behind the sheet is tilted:
-    /// no settle comes to switch it, so the switch to tiles has to.
+    /// No settle follows a map picked on *Map Modes*, so the switch to tiles has
+    /// to bring the terrain itself.
     @Test("tiles picked while the map is tilted go straight onto the terrain")
     func tilesPickedWhileTiltedStartOnTheTerrain() throws {
         let coordinator = MapView.Coordinator()

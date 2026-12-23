@@ -3,13 +3,8 @@
 //  OpenHikesTests
 //
 //  A search started through ``LocalSearching`` gives a main-actor caller back
-//  on the main actor, whether MapKit answers or fails.
-//
-//  It did not in 1.7.3 and 1.7.4: the requirement was
-//  `nonisolated(nonsending)`, MapKit's imported `start()` witnessed it
-//  without hopping back, and the caller carried on from a background thread.
-//  The map sheet's search crashed there on its next main-actor check. Each
-//  test here was watched failing with the requirement left plain.
+//  on the main actor, whether MapKit answers or fails. Each test was watched
+//  failing with the requirement left plain: `LocalSearchRun.swift` says why.
 //
 
 import Darwin

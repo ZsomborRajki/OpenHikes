@@ -2,29 +2,16 @@
 //  MapModesSheet.swift
 //  OpenHikes
 //
-//  *Map Modes*: which map is drawn, chosen on the map it changes, as in Apple
-//  Maps. A row of cards, the selected map's summary, the *Hiking Routes*
-//  choice drawn over whichever map that is, and every card's credits along
-//  the bottom.
-//
-//  It was a section of Settings, where a tap changed a map nobody could see:
-//  Settings covers it. Here the sheet is only as tall as its cards, so the
-//  map above it turns over as they are tapped.
-//
-//  The button that opens it is in the map's own pill, over the "my location"
-//  button — see `MapCoordinator+TrackingButton.swift` — and the sheet is
-//  presented from inside the map sheet's contents, for the reason
-//  ``MapScreenAlerts`` gives: a modal attached beside a sheet that is never
-//  dismissed is never presented at all. ``MapModesPresentation`` carries the
-//  tap from one to the other, and ``MapControlModals`` says which sheet
-//  presents it.
+//  *Map Modes*: a card for every map, the *Hiking Routes* choice, the way to
+//  *Offline Maps*, and the credits along the bottom. Only as tall as what it
+//  holds, so the map above it is in view as a card changes it.
 //
 
 import SwiftUI
 
 extension View {
-    /// Attaches *Map Modes* to `presenter`: the map sheet's contents, not the
-    /// view that presents the sheet, or a place card over them — see
+    /// Attaches *Map Modes* to `presenter`, the map sheet's contents or a place
+    /// card, and never to the view that presents the sheet: see
     /// ``MapControlModals``.
     func mapModesSheet(
         _ modals: MapControlModals,
@@ -69,33 +56,26 @@ private struct MapModesSheetModifier: ViewModifier {
 }
 
 struct MapModesView: View {
-    /// Where the map is chosen, and which one is drawn.
     let settings: StoredSettings
-    /// Read once, by the cards, for the ground their previews show.
     let locationManager: LocationManager
     let offlineCountries: OfflineCountries
     let onClose: () -> Void
     let onOpenOfflineMaps: () -> Void
 
     @AppStorage(.hikingRoutes) private var showsHikingRoutes: Bool
-    /// How tall the contents stand, which is how tall the sheet is: nothing
-    /// under the credits, and as much of the map as that leaves above them.
+    /// How tall the contents stand, and so the sheet.
     @State private var contentHeight = Self.estimatedHeight
 
-    /// What the sheet opens at for the one pass before it has been measured.
+    /// For the one pass before the contents have been measured.
     private static let estimatedHeight: CGFloat = 320
     private static let horizontalMargin: CGFloat = 16
     private static let topPadding: CGFloat = 14
     private static let bottomPadding: CGFloat = 8
     private static let headerSpacing: CGFloat = 8
 
-    /// The provider the map is really drawing with, which is not always the
-    /// stored one — see ``MapChoice``. The ring, the summary and the credits
-    /// follow this.
+    /// The map drawn, which is not always the one stored: see ``MapChoice``.
     private var selectedProvider: TileProvider { TileProvider.provider(id: settings.tileProviderID) }
 
-    /// The map's credits and the layer's, then every source the sheet shows
-    /// a picture of — see ``TileAttribution/mapModes(selected:showsHikingRoutes:cards:)``.
     private var credits: TileAttribution {
         TileAttribution.mapModes(
             selected: selectedProvider,
@@ -105,8 +85,8 @@ struct MapModesView: View {
     }
 
     var body: some View {
-        // Scrolls only where the contents outgrow the screen, which takes an
-        // accessibility text size: the sheet is otherwise exactly their height.
+        // Scrolls only at an accessibility text size, where the contents outgrow
+        // the screen.
         ScrollView {
             VStack(spacing: 0) {
                 header
@@ -129,22 +109,17 @@ struct MapModesView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(contentHeight)])
-        // A sheet stays a sheet in landscape, for the reason the place cards
-        // give: over the whole map, it would hide the map being chosen.
+        // In landscape a sheet left to adapt covers the map being chosen.
         .presentationCompactAdaptation(.none)
-        // And in a wide window it is a card as tall as its contents, where
-        // the system's own form would leave most of itself empty.
+        // In a wide window the system's own form leaves most of itself empty.
         .presentationSizing(.form.fitted(horizontal: false, vertical: true))
     }
 
-    /// The title in the middle and the ✕ at the trailing edge, as Maps has
-    /// them. The button is the place cards', which copy the same app.
     private var header: some View {
-        // A row rather than an overlay on the title, so it is as tall as the
-        // button and the ✕ stands inside the sheet's top edge. An unseen copy
-        // of the button holds the leading side, so the title stays centered
-        // and wraps between the two at the largest text sizes rather than
-        // running under the ✕.
+        // A row and not an overlay on the title, so that it is as tall as the
+        // button and the ✕ stands inside the sheet's top edge. The hidden copy
+        // of the button keeps the title centered, and wraps it at the largest
+        // text sizes before it runs under the ✕.
         HStack(alignment: .center, spacing: Self.headerSpacing) {
             closeButton
                 .hidden()
@@ -167,7 +142,6 @@ struct MapModesView: View {
             .placeCardControl()
     }
 
-    /// The credits, last of all: where Maps puts its own.
     private var footer: some View {
         TileAttributionView(attribution: credits)
         .font(.caption)

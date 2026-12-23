@@ -3,13 +3,11 @@
 //  OpenHikesTests
 //
 //  What the device-local store saves while a hike is followed never reaches
-//  the watch's check of the store's history. Two of that store's columns are
-//  composite, and SwiftData traps building a transaction that wrote one: a
-//  walk in progress on iOS 18.6 and 27, and a drawing's travel mode on 18.6.
-//  A check with no token read both stores by time until this was fixed, and
-//  so the app crashed in the middle of a walk. See `StoreHistoryCheck`.
+//  the watch's check of the store's history: `StoreHistoryCheck.swift` says why
+//  it would trap. Of that store's two composite columns, a walk in progress
+//  traps on iOS 18.6 and 27, and a drawing's travel mode on 18.6 alone.
 //
-//  The checks are the watch's own, started by the store's own remote-change
+//  The checks are the watch's own, started by the store's remote-change
 //  notification, and the other device's save is the stand-in
 //  `SelectedLineStoreWatchTests` uses for the import.
 //
@@ -71,11 +69,10 @@ struct SelectedLineLocalStoreTests {
         await stage.lines.refreshing?.value
     }
 
-    /// A walk keeps its progress in the hike's device-local row, and ends in
-    /// one save of both stores: the walk's row in the hike's store, and the
-    /// column cleared in the other. That save starts a check. With no import
-    /// first, the watch holds no token yet, and `WalkUITests` crashed here,
-    /// four tests of nine. After one, the check reads by token.
+    /// A walk ends in one save of both stores, which starts a check: the walk's
+    /// row in the hike's store, and the column cleared in the device-local one.
+    /// With no import first the watch holds no token yet, and after one the check
+    /// reads by token.
     @Test(
         "a walk saved while the hike is followed traps no check, and a line saved elsewhere then reaches it",
         arguments: [false, true]
@@ -129,10 +126,9 @@ struct SelectedLineLocalStoreTests {
         #expect(await stage.lines.read(of: stage.hike).route == moved)
     }
 
-    /// The trail maker lets the selection go, and keeps its drawing in the
-    /// device-local store, travel mode and all. Followed again, the hike is
-    /// checked from the read its readers still hold, which began before the
-    /// drawing. Only iOS 18.6 trapped on the drawing; 27 builds that column.
+    /// The trail maker lets the selection go and keeps its drawing in the
+    /// device-local store. Followed again, the hike is checked from the read its
+    /// readers still hold, which began before the drawing.
     @Test("a drawing saved while the hike was let go traps no check once it is followed again")
     func aDrawingTrapsNoCheck() async throws {
         let stage = try await stage()

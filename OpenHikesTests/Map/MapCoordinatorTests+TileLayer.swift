@@ -3,10 +3,8 @@
 //  OpenHikesTests
 //
 //  The hiking-route layer's place in the map's one overlay level: over the
-//  selected map's tiles — or over Apple's map, with nothing replaced — and
-//  under every line. Each claim is checked on the `MKMapView` itself, in the
-//  order MapKit will draw, rather than on the code that was meant to put it
-//  there.
+//  selected map's tiles, or over Apple's map, and under every line. Checked on
+//  the `MKMapView` itself, in the order MapKit will draw.
 //
 
 import Foundation
@@ -18,11 +16,10 @@ extension MapCoordinatorTests {
     static let routesLayer = TileLayer.hikingRoutes
 
     /// Squares from a stub and kept nowhere: a map under test may ask for
-    /// them as it lays out, and must reach neither the public database nor
-    /// the app's `Caches`.
+    /// them as it lays out, and must reach neither the tile server nor the app's
+    /// `Caches`.
     static let routeSquares = HikingRouteSquares(server: StubTrailCellDatabase(), directory: nil)
 
-    /// The map with the layer switched on, drawn from the stub's squares.
     func layeredMapView(route: DisplayedRoute? = nil, base: MapBase = .tiles(osm)) -> MapView {
         mapView(route: route, base: base, tileLayer: Self.routesLayer, hikingRouteSquares: Self.routeSquares)
     }
@@ -69,8 +66,7 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The case the layer is most wanted for: satellite or Apple's own map
-    /// underneath, which has no tile overlay of ours to sit on.
+    /// Apple's maps have no tile overlay of ours for the layer to sit on.
     @Test(
         "over Apple's maps the layer is the only overlay, and the map stays drawn",
         arguments: [SystemMapStyle.standard, .hybrid]
@@ -115,9 +111,8 @@ extension MapCoordinatorTests {
         #expect(stack(map).first === base)
     }
 
-    /// Switched on with a hike already drawn — the usual order, since the
-    /// switch is in Settings and a hike is open behind it. The layer has to
-    /// slide in under the line rather than be stacked on top of it.
+    /// The layer has to slide in under a line already drawn, not be stacked on
+    /// top of it.
     @Test("switching the layer on under a drawn route keeps the route on top")
     func layerGoesUnderAnExistingRoute() throws {
         let coordinator = MapView.Coordinator()
@@ -137,8 +132,7 @@ extension MapCoordinatorTests {
         #expect(layerIndex < lineIndex, "the layer is drawn over the hiker's own line")
     }
 
-    /// And a route drawn after the layer is already on anchors above the
-    /// layer rather than on the map's tiles beneath it.
+    /// The line anchors above the layer, and not on the map's tiles beneath it.
     @Test("a route drawn over the layer goes above it")
     func routeGoesAboveAnExistingLayer() throws {
         let coordinator = MapView.Coordinator()
@@ -189,11 +183,7 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Every raster map the app offers is drawn from OpenStreetMap's data and
-    /// credits it already, and the layer credits OpenStreetMap alone, so over
-    /// one the line is the map's own: the party it names twice is named once.
-    /// Over Apple's maps the layer's credit is the line's only one, which the
-    /// tests beside this hold.
+    /// Both credit OpenStreetMap, and the line names a party once.
     @Test("over a raster map the line is the map's own credit, OpenStreetMap named once")
     func layerAddsNoSecondCreditOverARasterMap() throws {
         #if os(iOS)

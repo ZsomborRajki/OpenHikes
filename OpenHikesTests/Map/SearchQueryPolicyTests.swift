@@ -2,15 +2,9 @@
 //  SearchQueryPolicyTests.swift
 //  OpenHikesTests
 //
-//  A request that was never made looks exactly like one that hasn't
-//  answered yet, so the decision is asserted here, on its own.
-//  `SearchCompleterFragmentTests` asserts what `SearchCompleter` then hands
-//  MapKit, against a completer subclass that records instead of asking.
-//
-//  Two of the cases below are the reason it exists at all. The echo case
-//  stops a wasted network round-trip every time a suggestion is tapped; the
-//  cancel case stops an answer for a question the user has withdrawn from
-//  refilling the list under a search field they have just emptied.
+//  A request that was never made looks exactly like one that hasn't answered
+//  yet, so the decision is asserted here on its own. What `SearchCompleter` then
+//  hands MapKit is `SearchCompleterFragmentTests`'.
 //
 
 import Foundation

@@ -2,21 +2,10 @@
 //  MapCoordinatorTests+SearchRegion.swift
 //  OpenHikesTests
 //
-//  Place search was the one location question in the app that never said
-//  where the hiker was. Neither `MKLocalSearchCompleter` nor the
-//  `MKLocalSearch.Request` behind a typed Return carried a region, so both
-//  fell back to MapKit's global default and a common name — "Blue Lake",
-//  "Bergsee", "Ridge Trail" — could answer from the other side of the planet
-//  and take the camera and the weather badge with it.
-//
-//  What is asserted here is the hand-over rather than MapKit's ranking: that
-//  a settled region reaches ``SearchCompleter``, that it arrives from the same
-//  coordinator callback the community list already learns the map moved from,
-//  and — in ``SearchCompleterRegionTests``, whose stub counts what MapKit is
-//  told — that a settle which did not move the map is not forwarded, because
-//  assigning `region` while a query fragment is outstanding makes MapKit
-//  answer it again. Whether the suggestions are *better* for it is a device
-//  pass; this is the plumbing that makes them possible.
+//  The map's settled region reaches ``SearchCompleter``, whose
+//  ``SearchCompleter/regionDidSettle(_:)`` says what a search without one
+//  answers. Only the hand-over is asserted, never MapKit's ranking, and which
+//  settles are passed on to MapKit is ``SearchCompleterRegionTests``'.
 //
 
 import CoreLocation
@@ -58,9 +47,6 @@ extension MapCoordinatorTests {
         #expect(stored.span.latitudeDelta == region.span.latitudeDelta)
     }
 
-    /// The map moving again replaces the bias rather than keeping the first
-    /// answer, which is the difference between following the hiker and
-    /// following wherever they happened to open the app.
     @Test("a second settle replaces the first")
     func searchCompleterFollowsTheMap() throws {
         let completer = SearchCompleter()
@@ -72,10 +58,8 @@ extension MapCoordinatorTests {
         #expect(stored.center.longitude == 11.5)
     }
 
-    /// The same call site that tells the community list the map moved. It is
-    /// deliberately the *settled* region — `mapViewDidChangeVisibleRegion`
-    /// fires per frame through a pan — and this asserts the completer is on
-    /// it, not that MapKit chose the moment.
+    /// The settled region, because `mapViewDidChangeVisibleRegion` fires per
+    /// frame through a pan.
     @Test("the coordinator hands the settled region to place search")
     func settledRegionReachesPlaceSearch() throws {
         #if os(iOS)

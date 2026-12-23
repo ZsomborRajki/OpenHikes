@@ -13,9 +13,6 @@ import Testing
 
 @Suite("Route style")
 struct RouteStyleTests {
-    /// Selecting a hike must put its colour and width on the map before
-    /// anything is dragged — the line is drawn in them, not merely updated to
-    /// them later.
     @Test("following a hike adopts its appearance immediately")
     func followAdoptsAppearance() throws {
         let context = try Fixture.modelContext()
@@ -34,8 +31,8 @@ struct RouteStyleTests {
         #expect(style.border == Color(hex: "#FFFFFFFF"))
     }
 
-    /// Deselecting leaves no trace of the last trail: the next route to be
-    /// drawn before its hike is followed must not inherit a stranger's colour.
+    /// A route drawn before its hike is followed must not inherit the last
+    /// one's color.
     @Test("clearing the selection returns to the defaults")
     func clearingResetsToDefaults() async throws {
         let context = try Fixture.modelContext()
@@ -62,21 +59,11 @@ struct RouteStyleTests {
         #expect(style.tint == RouteStyle.defaultTint)
     }
 
-    /// The map's observer is a `Task` hop and a renderer invalidation away, so
-    /// a drag that returns a colour to where it already was must stop here.
-    ///
-    /// What stops it is Observation's own expansion, which skips an assignment
-    /// that compares equal, and `Color`, `Double` and `RouteLinePattern` all
-    /// are `Equatable`. `an equal write to the map's appearance types notifies
-    /// nobody` in `ObservationCostTests` pins that runtime behaviour.
-    ///
-    /// Which makes the precondition below the load-bearing half of this test.
-    /// SwiftData does *not* coalesce a same-value write, so `RouteStyle.track`
-    /// really is woken, really does re-derive the tint from `tintHex` and
-    /// really does reach `apply`. Were that ever to change — the belief that it
-    /// already had is what this precondition was added to refute — the zero
-    /// below would still hold while measuring nothing at all, so assert that
-    /// the write arrived before asserting what it cost.
+    /// SwiftData does not filter a same-value write, so `RouteStyle` applies it,
+    /// and Observation drops the equal values there:
+    /// `RenderIsolationTests+Observation.swift` holds both. Were SwiftData to
+    /// filter it, the zero below would measure nothing, so the write is shown to
+    /// arrive first.
     @Test("an unchanged appearance doesn't wake the map")
     func unchangedWriteIsFiltered() async throws {
         let context = try Fixture.modelContext()
@@ -101,13 +88,8 @@ struct RouteStyleTests {
         #expect(map.count == 1, "a real change must still get through")
     }
 
-    /// The same claim without the model in the way. Re-following the hike
-    /// already followed drives ``RouteStyle/apply(tint:width:pattern:border:)``
-    /// synchronously with the appearance it is already showing, so the zero
-    /// here is a fact about what `RouteStyle` publishes rather than about
-    /// whether anything called it — which is the one thing the test above
-    /// cannot separate, since it can only observe the far end of a
-    /// notification it did not see arrive.
+    /// Following again applies synchronously, so the zero here is about what
+    /// `RouteStyle` publishes and not about whether anything reached it.
     @Test("restating the same appearance publishes nothing")
     func refollowingTheSameHikeIsSilent() async throws {
         let context = try Fixture.modelContext()
@@ -139,18 +121,10 @@ struct RouteStyleTests {
         #expect(style.width == 4)
     }
 
-    /// Switching trails while the previous one's notification is still in
-    /// flight: the callback re-registered for the old hike has no way to be
-    /// cancelled, so it has to recognise that it is stale.
-    ///
-    /// Two independent mechanisms make it: the `generation` comparison, and
-    /// the callback re-reading `self.trackedHike` instead of capturing the
-    /// hike it registered against. Mutation-tested, either one alone is
-    /// sufficient — this only goes red when *both* are removed, so neither is
-    /// individually protected by any test here, and a reader deleting one on
-    /// the evidence of a green suite would be right by luck. The value
-    /// assertions are what catch it; the count assertion below has never
-    /// failed under any mutation and is documentation, not evidence.
+    /// The old hike's callback cannot be cancelled, so it has to find itself
+    /// stale: by `generation`, or by reading `trackedHike` again. This fails only
+    /// with both removed, and then on the values, never on the count, so it is no
+    /// evidence that either one can go.
     @Test("a hike that is no longer selected can't restyle the route")
     func staleFollowIsIgnored() async throws {
         let context = try Fixture.modelContext()
@@ -184,9 +158,8 @@ struct RouteStyleTests {
         #expect(style.width == 7)
     }
 
-    /// The border is picked on the detail screen while the hike is followed,
-    /// exactly as the tint is, so it has to arrive the same way — through the
-    /// registration — rather than only on the next selection.
+    /// Picked while the hike is followed, so it has to arrive through the
+    /// registration and not only on the next selection.
     @Test("a border picked while following reaches the style")
     func borderWriteReachesTheStyle() async throws {
         let context = try Fixture.modelContext()
@@ -229,10 +202,8 @@ struct RouteStyleTests {
         #expect([false, true].allSatisfy { hike.routeBorder(onDarkMap: $0) == picked })
     }
 
-    /// Two writes in one turn: the second lands while no registration is armed
-    /// (the first consumed it and the re-registration hasn't run yet). The
-    /// callback re-reads the hike rather than carrying a value, so the style
-    /// still converges on the later write instead of stopping at the first.
+    /// The second write lands while no registration is armed, so the callback has
+    /// to read the hike again and not carry a value.
     @Test("two writes in one turn converge on the last")
     func coalescedWritesConverge() async throws {
         let context = try Fixture.modelContext()

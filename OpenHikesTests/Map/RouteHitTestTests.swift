@@ -2,22 +2,16 @@
 //  RouteHitTestTests.swift
 //  OpenHikesTests
 //
-//  Which line a thumb landed on, without a map in the room.
-//
-//  The geometry is separated from the map for exactly this: a tap on a
-//  polyline is the one interaction MapKit gives nothing for, so the rule about
-//  what counts as a hit is this app's own and is worth stating in numbers a
-//  test can hold. `MapCoordinatorTests+RouteTap.swift` and
-//  `MapCoordinatorTests+CommunityRoutes.swift` cover the half that needs a
-//  real `MKMapView` — that the lines are installed and that a tap reaches
-//  this at all.
+//  Which line a thumb landed on, without a map. The half that needs a real
+//  `MKMapView`, that the lines are installed and a tap reaches this at all, is
+//  `MapCoordinatorTests+RouteTap.swift`'s and
+//  `MapCoordinatorTests+CommunityRoutes.swift`'s.
 //
 
 import CoreGraphics
 @testable import OpenHikes
 import Testing
 
-/// Point-to-polyline distance in screen points, and the pick that follows.
 @Suite("Route hit test")
 struct RouteHitTestTests {
     /// A fingertip, the same number the map uses.
@@ -37,8 +31,7 @@ struct RouteHitTestTests {
         #expect(index == 0)
     }
 
-    /// The affordance the tolerance is: a line three points wide that had to
-    /// be hit exactly would not be tappable at all.
+    /// A line three points wide that had to be hit exactly could not be tapped.
     @Test("a tap near the line hits it")
     func aTapNearTheLineHits() {
         let index = RouteHitTest.nearest(
@@ -50,7 +43,6 @@ struct RouteHitTestTests {
         #expect(index == 0)
     }
 
-    /// And the other half of it: a tap on the map is still a tap on the map.
     @Test("a tap well away from the line misses")
     func aDistantTapMisses() {
         let index = RouteHitTest.nearest(
@@ -62,10 +54,8 @@ struct RouteHitTestTests {
         #expect(index == nil)
     }
 
-    /// Two published trails sharing a valley floor overlap on screen at any
-    /// zoom showing both, and the hiker is aiming at the pixels under their
-    /// thumb rather than at whichever the query returned first. This is the
-    /// reason the pick is nearest rather than first.
+    /// Two trails along one valley floor overlap on screen, and the hiker aims at
+    /// what is under their thumb, not at whichever the query returned first.
     @Test("the nearest of two overlapping lines wins")
     func theNearestLineWins() {
         let far = [CGPoint(x: 0, y: 90), CGPoint(x: 300, y: 90)]
@@ -80,9 +70,7 @@ struct RouteHitTestTests {
         #expect(index == 1)
     }
 
-    /// A tie goes to the earlier line rather than to the later one. Nothing
-    /// depends on which, but something does depend on it being decided: two
-    /// lines an equal distance away must not open a different hike on each
+    /// Which of the two does not matter, only that it is the same one on every
     /// tap.
     @Test("an exact tie keeps the first line")
     func aTieIsStable() {
@@ -98,8 +86,8 @@ struct RouteHitTestTests {
         #expect(index == 0)
     }
 
-    /// A bend is where a per-segment measure and a first-and-last one
-    /// disagree, and a trail is mostly bends.
+    /// Where a distance to each segment and one to the straight line between the
+    /// ends disagree.
     @Test("a tap on the far leg of a bend hits it")
     func aBendIsMeasuredPerSegment() {
         let bend = [

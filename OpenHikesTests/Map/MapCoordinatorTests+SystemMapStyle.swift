@@ -65,9 +65,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The choice is made in Settings while the map is up, and taken back the
-    /// same way: every step has to land on the map that is already there,
-    /// with the route on it untouched, rather than on a rebuilt one.
+    /// The choice is made while the map is up, so every step has to land on the
+    /// map already there, with the route on it untouched.
     @Test("switching to satellite and back reconfigures the same map")
     func switchingStylesIsLive() throws {
         let coordinator = MapView.Coordinator()

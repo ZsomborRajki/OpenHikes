@@ -2,14 +2,8 @@
 //  MapControllerFramingTests.swift
 //  OpenHikesTests
 //
-//  Framing a line the map is not otherwise drawing.
-//
-//  ``MapController/fitToRoute()`` fits the *selected hike's* overlay, which
-//  while the trail maker is up is a different line or no line at all. So the
-//  drawing has its own, and the two claims worth holding are that it frames
-//  every point it was given and that it leaves the camera alone when there is
-//  nothing to frame — a maker opened on an empty draft must not fly anywhere,
-//  because where the hiker is looking is where they are about to draw.
+//  Framing the trail maker's line, which ``MapController/fitToRoute()`` cannot
+//  do: it fits the selected hike's overlay.
 //
 
 import CoreLocation
@@ -43,6 +37,7 @@ struct MapControllerFramingTests {
             && abs(region.center.longitude - coordinate.longitude) <= region.span.longitudeDelta / 2
     }
 
+    /// Where the hiker is looking is where they are about to draw.
     @Test("an empty drawing moves nothing")
     func nothingDrawnFramesNothing() {
         let controller = MapController()
@@ -51,8 +46,7 @@ struct MapControllerFramingTests {
         #expect(controller.region == nil)
     }
 
-    /// A line of one coordinate has no extent, so it is framed by a span rather
-    /// than by a fit — `MKMapRect` would otherwise frame nothing at all.
+    /// One coordinate has no extent, so its `MKMapRect` would frame nothing.
     @Test("a lone point is framed around itself")
     func onePointIsCentered() throws {
         let controller = MapController()
@@ -84,8 +78,7 @@ struct MapControllerFramingTests {
         }
     }
 
-    /// Room around the line, so a pin at either end sits inside the frame
-    /// rather than half off its edge.
+    /// So that a pin at either end is not half off the edge.
     @Test("the frame is wider than the line itself")
     func theFrameIsPadded() throws {
         let controller = MapController()

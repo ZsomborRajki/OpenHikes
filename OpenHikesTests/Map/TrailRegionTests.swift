@@ -2,8 +2,7 @@
 //  TrailRegionTests.swift
 //  OpenHikesTests
 //
-//  The geometry the arming gate hands the system: the circle a trail sits
-//  inside. On its own, without a tracker around it.
+//  The circle a trail sits inside, which the arming gate hands the system.
 //
 
 import CoreLocation
@@ -14,8 +13,6 @@ import Testing
 
 @Suite("Trail region")
 struct TrailRegionTests {
-    /// Metres between two coordinates, for asserting on a radius in the units
-    /// the radius is in.
     private func distance(
         _ first: CLLocationCoordinate2D,
         _ second: CLLocationCoordinate2D
@@ -29,8 +26,7 @@ struct TrailRegionTests {
         #expect(TrailRegion(route: []) == nil)
     }
 
-    /// The circle has to cover the trail, or the gate would stand monitoring
-    /// down with the hiker standing on it. Every point, plus the slack.
+    /// Or the gate would stand monitoring down with the hiker on the trail.
     @Test("the region covers every point of the route")
     func regionCoversTheRoute() throws {
         let route = [
@@ -45,9 +41,8 @@ struct TrailRegionTests {
         }
     }
 
-    /// The slack is what a hiker on the last stretch of the drive is inside,
-    /// so it has to be real ground distance beyond the trail rather than a
-    /// number the radius merely contains.
+    /// A hiker on the last stretch of the drive is inside the slack, so it has to
+    /// be real ground distance beyond the trail.
     @Test("the slack reaches beyond the far end of the route")
     func slackReachesBeyondTheRoute() throws {
         let end = CLLocationCoordinate2D(latitude: 37.3500, longitude: -122.0200)
@@ -57,8 +52,6 @@ struct TrailRegionTests {
         #expect(region.radiusMeters >= distance(region.center, end) + 9000)
     }
 
-    /// A single-point route is a circle of just the slack, centred on it —
-    /// the degenerate case the bounding box still answers.
     @Test("a one-point route is a circle of the slack")
     func onePointRouteIsTheSlack() throws {
         let point = CLLocationCoordinate2D(latitude: 47.4979, longitude: 19.0402)
@@ -68,11 +61,8 @@ struct TrailRegionTests {
         #expect(distance(region.center, point) < 1)
     }
 
-    /// The reason this is built on `TileBoundingBox` and not on min/max. A
-    /// route either side of the antimeridian has an east edge numerically
-    /// *west* of its west edge; averaging the two raw longitudes centres the
-    /// circle on the far side of the planet, and every hiker on earth is then
-    /// either always near the trail or never near it.
+    /// Averaging the two raw longitudes would center the circle on the far side of
+    /// the planet.
     @Test("a route across the antimeridian is centred on the route")
     func antimeridianRouteIsCenteredOnTheRoute() throws {
         let route = [
@@ -90,9 +80,7 @@ struct TrailRegionTests {
         }
     }
 
-    /// A trail too big to fence gets no condition, and the caller reads that
-    /// as *stay armed* — the same answer, and the same behaviour, as before
-    /// the gate existed.
+    /// The caller reads no region as *stay armed*.
     @Test("a route larger than the maximum radius has no region")
     func oversizeRouteHasNoRegion() {
         let route = [
@@ -103,8 +91,6 @@ struct TrailRegionTests {
         #expect(TrailRegion(route: route) == nil)
     }
 
-    /// The boundary the case above sits past, from the other side: a trail
-    /// that fits still gets one.
     @Test("a day-hike-sized route is well within the maximum")
     func ordinaryRouteIsWithinTheMaximum() throws {
         let route = [
@@ -116,10 +102,8 @@ struct TrailRegionTests {
         #expect(region.radiusMeters < TrailRegion.maximumRadiusMeters)
     }
 
-    /// Longitude degrees are shortest at the poles, so a high-latitude box
-    /// must not be measured as if it were at the equator — that would
-    /// overstate the radius. Overstating is the safe direction, so this pins
-    /// only that the scaling happens at all.
+    /// Too large a radius is the safe direction, so this holds only that
+    /// longitude is scaled at all.
     @Test("a high-latitude route is narrower than the same span at the equator")
     func highLatitudeSpanIsScaled() throws {
         let span = 0.5

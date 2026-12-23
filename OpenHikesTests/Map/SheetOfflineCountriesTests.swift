@@ -2,13 +2,9 @@
 //  SheetOfflineCountriesTests.swift
 //  OpenHikesTests
 //
-//  Where *Offline Maps* lands in the sheet. It is opened from *Map Modes*
-//  over whatever the sheet shows, so it is pushed on top of that, with the
-//  sheet at its middle so the outlines behind it are in view; and opened
-//  again while it is already further down, it is come back to rather than
-//  pushed twice. Its search field takes the whole sheet, and what the list
-//  holds — the search, the order picked, the countries open — lasts through a
-//  turn of the phone and goes with the screen.
+//  Where *Offline Maps* lands in the sheet: on top of whatever the sheet shows
+//  as *Map Modes* opens it, never twice, and with the sheet at its middle so the
+//  outlines behind it are in view.
 //
 
 @testable import OpenHikes
@@ -64,8 +60,8 @@ struct SheetOfflineCountriesTests {
         #expect(presentation.isFullHeight)
     }
 
-    /// A turn moves the list between the sheet and the side panel, which
-    /// builds it again; as its own state, the search and the order went.
+    /// A turn of the phone builds the list again in the other host, so none of
+    /// this can be the view's own state.
     @Test("the list's search, order and open countries outlive a turn, and go with the screen")
     func listOutlivesATurn() {
         let presentation = SheetPresentation(detent: .medium)

@@ -9,11 +9,8 @@ import Foundation
 import OpenHikesData
 import Testing
 
-/// The latch that keeps live follow from rescanning the whole route on every
-/// fix once the hiker has left it. A full scan is O(route), so on a long
-/// trail an off-route hiker paid for one per fix — the one case where the
-/// search can't short-circuit on a hit — to be told again that nothing is
-/// near.
+/// The latch that keeps live follow from scanning the whole route on every fix
+/// once the hiker has left it, where no hit cuts the scan short.
 @Suite("Off-route search policy")
 struct OffRouteSearchPolicyTests {
     /// The first fix has to be able to find the route from anywhere: there is

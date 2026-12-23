@@ -2,18 +2,12 @@
 //  MapCoordinatorTests+CommunityPins.swift
 //  OpenHikesTests
 //
-//  What the map does with the shared hikes in the list.
+//  The shared hikes' markers on the map: they arrive with no SwiftUI in between,
+//  and a tap on one opens the preview its row in the list opens.
 //
-//  The feature's whole premise is that the map is the query — a region goes to
-//  ``CommunityBrowser`` and a page of listings comes back — and for a while
-//  the answer was drawn only as rows in a sheet over the map that asked. These
-//  pin the other direction: that the results reach MapKit, that they reach it
-//  without SwiftUI in between, and that a tap on one leads back to the same
-//  preview the row opens.
-//
-//  As with the photo pins, the assertions name MapKit's own classes on
-//  purpose. A custom annotation view here would look identical in a
-//  screenshot and lose the drop, the selection growth and the decluttering.
+//  The assertions name MapKit's own classes on purpose, as the photo pins' do. A
+//  custom annotation view would look the same in a screenshot and lose the drop,
+//  the selection growth and the decluttering.
 //
 
 import CoreLocation
@@ -24,8 +18,6 @@ import SwiftUI
 import Testing
 
 extension MapCoordinatorTests {
-    /// A browser holding two published hikes, without anything having to
-    /// happen on a network.
     private func loadedBrowser(
         _ listings: [CommunityListing]
     ) async -> (browser: CommunityBrowser, transport: StubCommunityTransport) {
@@ -48,9 +40,6 @@ extension MapCoordinatorTests {
         #expect(!map.annotations.contains { $0 is CommunityMapAnnotation })
     }
 
-    /// The loop this whole file is about: a region goes in, listings come
-    /// back, and markers stand where they are — with no SwiftUI body between
-    /// the answer and the map.
     @Test("published hikes become annotations on the map")
     func listingsBecomeAnnotations() async {
         let (browser, _) = await loadedBrowser([
@@ -68,8 +57,6 @@ extension MapCoordinatorTests {
         #expect(map.annotations.compactMap { $0 as? CommunityMapAnnotation }.count == 2)
     }
 
-    /// Hiding the section takes the pins with it. Rows the hiker has put away
-    /// must not be left standing on the map they were about.
     @Test("hiding the section takes the pins off the map")
     func hidingRemovesTheAnnotations() async {
         let (browser, _) = await loadedBrowser([.stub()])
@@ -87,9 +74,8 @@ extension MapCoordinatorTests {
         #expect(!map.annotations.contains { $0 is CommunityMapAnnotation })
     }
 
-    /// Rebuilding drops and re-drops every marker, which is a visible
-    /// animation on a map the hiker is looking at — and closes a callout they
-    /// had open. A republish of the same listings has to be free.
+    /// A rebuild drops every marker again in front of the hiker, and closes a
+    /// callout they had open.
     @Test("republishing the same listings leaves the annotations alone")
     func anUnchangedCommunityRepublishKeepsTheAnnotations() async throws {
         let listing = CommunityListing.stub()
@@ -107,9 +93,6 @@ extension MapCoordinatorTests {
         #expect(coordinator.communityAnnotations.first === original)
     }
 
-    /// Built out of MapKit's pieces on purpose — see the file header — and
-    /// deliberately *not* in the route's tint, which belongs to the hiker's
-    /// own selected hike and may well be drawn on the same screen.
     @Test("a shared hike is a marker with a callout that opens it")
     func aCommunityPinUsesMapKitsMarkerAndCallout() async throws {
         #if os(iOS)
@@ -138,9 +121,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Three kinds of annotation share one delegate callback, and the branch
-    /// between them is what is worth pinning: a shared hike drawn as an 18pt
-    /// scrub dot is the failure this catches.
+    /// One delegate callback serves every kind of annotation, and a shared hike
+    /// could come out as the 18 pt scrub dot.
     @Test("the selection dot and a shared hike get different views")
     func theHighlightDotIsNotACommunityPin() async throws {
         let (browser, _) = await loadedBrowser([.stub()])
@@ -161,9 +143,8 @@ extension MapCoordinatorTests {
         #expect(!dotView.canShowCallout)
     }
 
-    /// The way back into the sheet. The map cannot see the navigation stack,
-    /// so the destination is a closure the root view sets — and a pin whose
-    /// tap reached nothing would be a marker that does nothing at all.
+    /// The map cannot see the navigation stack, so what a tap opens is a closure
+    /// the root view sets.
     @Test("tapping a pin's callout opens that hike")
     func tappingTheCalloutOpensTheListing() async throws {
         #if os(iOS)
