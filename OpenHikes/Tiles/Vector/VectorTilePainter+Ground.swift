@@ -419,17 +419,22 @@ nonisolated extension VectorTilePainter {
     /// The largest area first, so a smaller one lying in it is drawn over it.
     /// OpenStreetMap Carto orders its areas by size; the archive gives every
     /// area the same `sort_rank`. An area is measured cut at the archive tile's
-    /// edge, which keeps the order of one lying inside another.
+    /// edge, so two that both fill the tile measure the same.
+    ///
+    /// Of two the same, what grows or lies on the ground is drawn over what the
+    /// ground is used for, as a wood is over the park it lies in. After that
+    /// the tile's order stands, which has the extras' areas last: an orchard
+    /// over the farmland the basemap files it as.
     private func largestFirst(_ areas: [FilledArea]) -> [FilledArea] {
-        let measured = areas.enumerated().map { index, area in
-            (filled: area, area: area.geometry.area(of: area.feature), index: index)
-        }
-        // Equal areas keep the tile's order, so every tile cut from one archive
-        // tile settles a tie the same way, and the extras' area is drawn over
-        // the basemap's of the same ground: an orchard over the farmland the
-        // basemap files it as.
-        return measured
-            .sorted { lhs, rhs in lhs.area == rhs.area ? lhs.index < rhs.index : lhs.area > rhs.area }
+        let natural = Set(areas.filter(\.isNatural).compactMap(\.feature.id))
+        return areas.enumerated()
+            .map { index, area in
+                // An area tagged as a park and as a wood is in both archives,
+                // and Carto fills it as the park.
+                let isOver = area.isNatural || area.basemapID.map(natural.contains) ?? false
+                return (filled: area, order: (-area.geometry.area(of: area.feature), isOver ? 1 : 0, index))
+            }
+            .sorted { $0.order < $1.order }
             .map(\.filled)
     }
 }
@@ -441,4 +446,13 @@ nonisolated private struct FilledArea {
     let geometry: VectorTileGeometry
     let color: CGColor?
     let pattern: VectorTilePatterns.Pattern?
+
+    var isNatural: Bool {
+        feature.string("kind").map(VectorTileStyle.naturalGround.contains) ?? false
+    }
+
+    /// The basemap's id for the element, for one of the extras' areas.
+    var basemapID: UInt64? {
+        feature.isFromExtras ? feature.id.flatMap(VectorTileAreaDetails.basemapID(ofExtras:)) : nil
+    }
 }

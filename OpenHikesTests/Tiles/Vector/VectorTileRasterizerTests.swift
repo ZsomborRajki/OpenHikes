@@ -306,16 +306,21 @@ struct VectorTileRasterizerTests {
         return .init(type: .line, properties: properties, geometry: VectorTileFixture.line(ends))
     }
 
-    private func draw(_ layers: [VectorTileFixture.Layer], at target: VectorTileAddress) throws -> CGImage {
-        try draw(layers, from: target, at: target)
+    private func draw(
+        _ layers: [VectorTileFixture.Layer],
+        at target: VectorTileAddress,
+        extras: [VectorTileFixture.Layer] = []
+    ) throws -> CGImage {
+        try draw(layers, from: target, at: target, extras: extras)
     }
 
     private func draw(
         _ layers: [VectorTileFixture.Layer],
         from source: VectorTileAddress,
-        at target: VectorTileAddress
+        at target: VectorTileAddress,
+        extras: [VectorTileFixture.Layer] = []
     ) throws -> CGImage {
-        let decoded = try VectorTileFixture.decoded(layers)
+        let decoded = try VectorTileFixture.decoded(layers).merging(VectorTileFixture.decoded(extras))
         return try #require(VectorTileRasterizer.image(
             of: decoded,
             from: source,
@@ -389,8 +394,15 @@ extension VectorTileRasterizerTests {
 // MARK: The extras' ground and lines
 
 extension VectorTileRasterizerTests {
-    private func area(_ kind: String, in layer: String, _ geometry: [UInt32]) -> VectorTileFixture.Layer {
-        .init(name: layer, features: [.init(type: .polygon, properties: ["kind": .string(kind)], geometry: geometry)])
+    private func area(
+        _ kind: String,
+        in layer: String,
+        _ geometry: [UInt32],
+        id: UInt64? = nil
+    ) -> VectorTileFixture.Layer {
+        .init(name: layer, features: [
+            .init(type: .polygon, properties: ["kind": .string(kind)], geometry: geometry, id: id),
+        ])
     }
 
     /// Triglav's rock and ice were filled in a city park's green: the basemap
@@ -405,6 +417,46 @@ extension VectorTileRasterizerTests {
         #expect(try pixel(image, x: left, y: middle, is: "#C8FACC"), "the extras' park")
         #expect(try pixel(image, x: right, y: middle, is: "#F2EFE9"), "the basemap's is left as the ground it lies on")
         #expect(try pixel(wide, x: left, y: middle, is: "#F2EFE9"), "and no park is filled before zoom 10")
+    }
+
+    /// At zoom 12, before a wood's trees and a rock's marks.
+    @Test("what grows or lies on the ground is drawn over the park it fills the tile with", arguments: [
+        ("wood", "#ADD19E"), ("scrub", "#C8D7AB"), ("meadow", "#CDEBB0"), ("sand", "#F5E9C6"), ("bare_rock", "#EEE5DC"),
+    ])
+    func naturalGroundOverThePark(kind: String, fill: String) throws {
+        let image = try draw(
+            [land, area(kind, in: "landuse", whole)],
+            at: VectorTileAddress(z: 12, x: 2200, y: 1425),
+            extras: [area("park", in: "parks", whole)]
+        )
+
+        #expect(try pixel(image, x: middle, y: middle, is: fill))
+    }
+
+    @Test("a park is drawn over the residential area it fills the tile with")
+    func parkOverTheResidentialArea() throws {
+        let image = try draw(
+            [land, area("residential", in: "landuse", whole)],
+            at: tile,
+            extras: [area("park", in: "parks", whole)]
+        )
+
+        #expect(try pixel(image, x: middle, y: middle, is: "#C8FACC"))
+    }
+
+    /// The basemap and the extras each file such an element, under an id of
+    /// their own for it.
+    @Test("an element that is a park and a wood is filled as the park, a wood in another park as the wood", arguments: [
+        (park: UInt64(16_710_183), fill: "#C8FACC"), (park: 119_923_383, fill: "#ADD19E"),
+    ])
+    func parkThatIsAWood(park: UInt64, fill: String) throws {
+        let image = try draw(
+            [land, area("wood", in: "landuse", whole, id: 52_776_559_804_266)],
+            at: VectorTileAddress(z: 12, x: 2200, y: 1425),
+            extras: [area("park", in: "parks", whole, id: park)]
+        )
+
+        #expect(try pixel(image, x: middle, y: middle, is: fill))
     }
 
     @Test("the extras' area is drawn over the basemap's of the same ground")
