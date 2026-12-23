@@ -172,17 +172,16 @@ nonisolated final class ReliefSquares: Sendable {
     }
 
     /// `tile`'s ground sampled from `read`: whole where it holds every one
-    /// of `squares`, and otherwise what there is of it.
+    /// of `squares`, and otherwise what there is of it. `read` holds no
+    /// square that is not one of `squares`, so the counts settle it.
     private static func answer(
         for tile: VectorTileAddress,
         from read: [ElevationSquare: ElevationSquareFile?],
         of squares: [ElevationSquare]
     ) -> Answer {
-        if read.count == squares.count, let whole = ReliefHeights(tile: tile, squares: read) {
-            return .heights(whole)
-        }
         guard !read.isEmpty else { return .unavailable(partial: nil) }
-        return .unavailable(partial: ReliefHeights(tile: tile, squares: read, leavingMissingUnknown: true))
+        let heights = ReliefHeights(tile: tile, squares: read)
+        return read.count == squares.count ? .heights(heights) : .unavailable(partial: heights)
     }
 }
 

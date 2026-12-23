@@ -202,14 +202,14 @@ struct ReliefShadingTests {
     }
 
     @Test("two tiles side by side are lit alike where they meet")
-    func neighborsAgreeAcrossTheirEdge() throws {
+    func neighborsAgreeAcrossTheirEdge() {
         let rugged: (Double, Double) -> Double = { latitude, longitude in
             1500 + 600 * sin(latitude * 900) * cos(longitude * 700)
         }
         let west = ReliefFixture.alps
         let east = VectorTileAddress(z: west.z, x: west.x + 1, y: west.y)
-        let left = try #require(ReliefHeights(tile: west, squares: ReliefFixture.squares(under: west, height: rugged)))
-        let right = try #require(ReliefHeights(tile: east, squares: ReliefFixture.squares(under: east, height: rugged)))
+        let left = ReliefHeights(tile: west, squares: ReliefFixture.squares(under: west, height: rugged))
+        let right = ReliefHeights(tile: east, squares: ReliefFixture.squares(under: east, height: rugged))
         let mine = ReliefShading.light(of: left, look: Self.look)
         let theirs = ReliefShading.light(of: right, look: Self.look)
 

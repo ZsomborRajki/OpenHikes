@@ -72,7 +72,7 @@ nonisolated struct ElevationMosaic: Sendable {
     }
 
     /// What `squares` holds for one square of the span.
-    private enum Square: Equatable {
+    private enum Square {
         case file(ElevationSquareFile)
         /// The archive has no tile there: sea, at sea level.
         case sea
@@ -107,14 +107,9 @@ nonisolated struct ElevationMosaic: Sendable {
         ((value % count) + count) % count
     }
 
-    /// The posts of `span`, read out of `squares`; `nil` when one of the
-    /// squares that hold them is not there, unless `leavingMissingUnknown`,
-    /// which reads such a square's posts as ground with no height.
-    init?(
-        _ span: Span,
-        squares: [ElevationSquare: ElevationSquareFile?],
-        leavingMissingUnknown: Bool = false
-    ) {
+    /// The posts of `span`, read out of `squares`: `nan` for those of a square
+    /// that is not there.
+    init(_ span: Span, squares: [ElevationSquare: ElevationSquareFile?]) {
         var lines: [Row] = []
         var heights: [Float] = []
         let perSquare = ElevationSquareGrid.rowsPerSquare
@@ -134,9 +129,7 @@ nonisolated struct ElevationMosaic: Sendable {
                 let wrapped = Self.wrapped(column, to: around)
                 let squareColumn = wrapped / width
                 if held?.column != squareColumn {
-                    let square = Square(squares[ElevationSquare(row: squareRow, column: squareColumn)])
-                    guard square != .missing || leavingMissingUnknown else { return nil }
-                    held = (squareColumn, square)
+                    held = (squareColumn, Square(squares[ElevationSquare(row: squareRow, column: squareColumn)]))
                 }
                 let file: ElevationSquareFile
                 switch held?.square {

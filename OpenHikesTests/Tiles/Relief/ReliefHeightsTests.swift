@@ -77,7 +77,7 @@ struct ReliefHeightsTests {
     /// parallel Copernicus has a post every arc-second and a half of
     /// longitude, and south of it one an arc-second, so the upper tile's
     /// middle is in one band of posts and the lower tile's in the other.
-    private static let northOfFifty = VectorTileAddress(z: 14, x: 9056, y: 5556)
+    nonisolated private static let northOfFifty = VectorTileAddress(z: 14, x: 9056, y: 5556)
     private static let southOfFifty = VectorTileAddress(z: 14, x: 9056, y: 5557)
 
     @Test("a row is smoothed by its own latitude's posts, which change across the 50th parallel")
@@ -115,7 +115,7 @@ struct ReliefHeightsTests {
     }
 
     @Test("two tiles one above the other, in different bands of posts, read the same heights where they meet")
-    func neighborsAgreeAcrossAChangeOfBand() throws {
+    func neighborsAgreeAcrossAChangeOfBand() {
         // A ridge running north, so every row is smoothed along itself
         // across a slope that turns.
         let ridge: (Double, Double) -> Double = { latitude, longitude in
@@ -125,8 +125,8 @@ struct ReliefHeightsTests {
         let south = Self.southOfFifty
         let above = ReliefFixture.squares(under: north, height: ridge)
         let below = ReliefFixture.squares(under: south, height: ridge)
-        let upper = try #require(ReliefHeights(tile: north, squares: above))
-        let lower = try #require(ReliefHeights(tile: south, squares: below))
+        let upper = ReliefHeights(tile: north, squares: above)
+        let lower = ReliefHeights(tile: south, squares: below)
 
         #expect(upper.side == lower.side)
         // Three rows either side of the shared edge, on every tenth column.
@@ -196,9 +196,9 @@ struct ReliefHeightsTests {
     // MARK: - Sampling
 
     @Test("a slope that is a plane is sampled as that plane")
-    func planeIsSampled() throws {
+    func planeIsSampled() {
         let squares = ReliefFixture.squares(under: Self.alps, height: Self.plane)
-        let heights = try #require(ReliefHeights(tile: Self.alps, squares: squares))
+        let heights = ReliefHeights(tile: Self.alps, squares: squares)
         let frame = ReliefHeights.frame(of: Self.alps)
 
         #expect(heights.side == 256 && heights.margin == frame.margin)
@@ -214,14 +214,14 @@ struct ReliefHeightsTests {
     }
 
     @Test("two tiles side by side read the same heights where they meet")
-    func neighborsAgreeAcrossTheirEdge() throws {
+    func neighborsAgreeAcrossTheirEdge() {
         let rugged: (Double, Double) -> Double = { latitude, longitude in
             1500 + 600 * sin(latitude * 900) * cos(longitude * 700)
         }
         let west = Self.alps
         let east = VectorTileAddress(z: west.z, x: west.x + 1, y: west.y)
-        let left = try #require(ReliefHeights(tile: west, squares: ReliefFixture.squares(under: west, height: rugged)))
-        let right = try #require(ReliefHeights(tile: east, squares: ReliefFixture.squares(under: east, height: rugged)))
+        let left = ReliefHeights(tile: west, squares: ReliefFixture.squares(under: west, height: rugged))
+        let right = ReliefHeights(tile: east, squares: ReliefFixture.squares(under: east, height: rugged))
 
         #expect(left.margin == right.margin)
         // Three samples either side of the shared edge, on every tenth row.
@@ -241,31 +241,35 @@ struct ReliefHeightsTests {
         }
     }
 
-    @Test("a tile over the sea, which has no squares, is level at sea level")
-    func seaIsLevel() throws {
-        let tile = VectorTileAddress(z: 12, x: 2000, y: 2048)
+    nonisolated private static let seas = [
+        VectorTileAddress(z: 12, x: 2000, y: 2048),
+        // Either side of the antimeridian, the map's northern and southern
+        // edges, and a change of band.
+        VectorTileAddress(z: 12, x: 0, y: 1400),
+        VectorTileAddress(z: 12, x: (1 << 12) - 1, y: 1400),
+        VectorTileAddress(z: 11, x: 1097, y: 0),
+        VectorTileAddress(z: 11, x: 1097, y: (1 << 11) - 1),
+        northOfFifty,
+    ]
+
+    /// Every sample, margins included: a tile that read a square it had not
+    /// named would be filed as whole with ground that has no height.
+    @Test("a tile over the sea, which has no squares, is level at sea level", arguments: seas)
+    func seaIsLevel(tile: VectorTileAddress) {
         let squares = Dictionary(
             uniqueKeysWithValues: ReliefHeights.squares(under: tile).map { ($0, ElevationSquareFile?.none) }
         )
-        let heights = try #require(ReliefHeights(tile: tile, squares: squares))
+        let heights = ReliefHeights(tile: tile, squares: squares)
         #expect(heights.heights.allSatisfy { $0 == 0 })
     }
 
-    @Test("a tile missing one of its squares has no heights at all")
-    func missingSquareIsNoAnswer() {
-        var squares = ReliefFixture.squares(under: Self.alps, height: Self.plane)
-        let first = ReliefHeights.squares(under: Self.alps)[0]
-        squares[first] = nil
-        #expect(ReliefHeights(tile: Self.alps, squares: squares) == nil)
-    }
-
     @Test("ground Copernicus gives no height for stays without one, and is left out of its neighbors'")
-    func unknownGroundStaysUnknown() throws {
+    func unknownGroundStaysUnknown() {
         // Level ground at 800 m, with none north of the tile's middle.
         let frame = ReliefHeights.frame(of: Self.alps)
         let middle = frame.latitude(ofRow: frame.width / 2)
         let squares = ReliefFixture.squares(under: Self.alps) { latitude, _ in latitude > middle ? .nan : 800 }
-        let heights = try #require(ReliefHeights(tile: Self.alps, squares: squares))
+        let heights = ReliefHeights(tile: Self.alps, squares: squares)
         let width = heights.width
 
         // A post is two and a half samples deep here, and a sample beside
@@ -335,9 +339,7 @@ struct ReliefHeightsTests {
         for square in squares.keys where square.column == east.column {
             squares[square] = nil
         }
-        #expect(ReliefHeights(tile: tile, squares: squares) == nil, "not the tile's whole ground")
-
-        let partial = try #require(ReliefHeights(tile: tile, squares: squares, leavingMissingUnknown: true))
+        let partial = ReliefHeights(tile: tile, squares: squares)
         let row = partial.heights[(partial.width / 2 * partial.width)..<((partial.width / 2 + 1) * partial.width)]
         let known = row.prefix { !$0.isNaN }
         #expect(known.count > partial.margin && known.count < partial.width - partial.margin, "west of the meridian")
