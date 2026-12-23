@@ -11,7 +11,8 @@
 //  explain it needs room for the sentence, so each one is on a page with its
 //  footer under it, and what is left here fits one screen and names where
 //  things are: iCloud with its status, the three pages of switches, the two
-//  about what is kept on the device, the subscription, the blocks and About.
+//  about what is kept on the device, the subscription, the app's icon, the
+//  blocks and About.
 //
 //  Which map is drawn, and whether the hiking routes are drawn over it, is
 //  chosen on the map — see ``MapModesView``.
@@ -39,6 +40,7 @@ struct SettingsView: View {
     let blocks: CommunityBlockList
     let cloudSync: CloudSyncCoordinator
     let proSubscription: ProSubscriptionStore
+    let appIcons: AppIconController
 
     @State private var showProSupport = false
 
@@ -46,10 +48,10 @@ struct SettingsView: View {
         // This body reads nothing that moves: no stored setting, no status,
         // no subscription and no hike. Each row that shows one is a view of
         // its own (the iCloud status, the bytes the countries take, the
-        // subscription, the count of blocks), and each page declares the
-        // `@AppStorage` behind its own switches, so a write to the defaults
-        // re-runs the page that is up and never this menu (*Render
-        // isolation, in practice* in `AGENTS.md`).
+        // subscription, the icon, the count of blocks), and each page declares
+        // the `@AppStorage` behind its own switches, so a write to the defaults
+        // re-runs the page that is up and never this menu (*Render isolation,
+        // in practice* in `AGENTS.md`).
         NavigationStack {
             Form {
                 Section {
@@ -74,6 +76,7 @@ struct SettingsView: View {
                 Section {
                     // Never behind a condition: see ``SettingsProRow``.
                     SettingsProRow(subscription: proSubscription) { showProSupport = true }
+                    AppIconSettingsRow(icons: appIcons, subscription: proSubscription) { showProSupport = true }
                     BlockedHikersRow(blocks: blocks)
                 }
                 aboutSection
@@ -159,12 +162,14 @@ struct SettingsView: View {
     } catch {
         preconditionFailure("Failed to create preview container: \(error)")
     }
+    let subscription = ProSubscriptionStore(currentEntitlements: { false })
     return SettingsView(
         autoSave: AutoSaveController(),
         backgroundTracker: BackgroundTrailTracker(container: container),
         locationManager: LocationManager(),
         blocks: CommunityBlockList(),
         cloudSync: CloudSyncCoordinator(defaults: .standard, isSyncingThisLaunch: false),
-        proSubscription: ProSubscriptionStore(currentEntitlements: { false })
+        proSubscription: subscription,
+        appIcons: AppIconController(subscription: subscription)
     )
 }

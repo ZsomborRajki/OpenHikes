@@ -509,8 +509,9 @@ nonisolated enum AppLaunchEnvironment {
     static let stubsWeather = configuration.stubsWeather
 
     /// Whether this launch should behave as though OpenHikes Pro has been
-    /// bought, for what Settings shows a subscriber. A UI test cannot buy
-    /// anything, and without this every test launch is unsubscribed.
+    /// bought, for what Settings shows a subscriber and the icons it unlocks.
+    /// A UI test cannot buy anything, and without this every test launch is
+    /// unsubscribed.
     static let isSubscribedToPro = configuration.isSubscribedToPro
 
     /// Whether the trail maker should ask Apple Maps for directions and the

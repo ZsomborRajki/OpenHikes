@@ -29,7 +29,7 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 - **Community**: browse hikes others published, with no account, beside OpenStreetMap's waymarked routes with photos from Wikimedia Commons. Publish your own, which a person reviews before anyone else sees it.
 - **English, German, French, Spanish, Italian, Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek, Hungarian, Czech, Swedish, Japanese, and Portuguese for Brazil and for Portugal**, following the device's language.
 
-Every map and feature is free. **OpenHikes Pro** is an optional monthly subscription that supports the app's development and unlocks nothing.
+Every map and hiking feature is free. **OpenHikes Pro** is an optional monthly subscription that supports the app's development and unlocks extra app icons.
 
 ## Requirements
 

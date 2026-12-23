@@ -3,12 +3,14 @@
 //  OpenHikes
 //
 //  *OpenHikes Pro*: an optional subscription that supports the app and unlocks
-//  nothing, by the owner's decision. Reached only from Settings' row
-//  (``SettingsProRow``), never presented on its own.
+//  its extra icons, by the owner's decision. Reached only from Settings: its
+//  row (``SettingsProRow``) and a Pro icon (``AppIconSettings``). Never
+//  presented on its own.
 //
-//  The copy says both halves, that everything is free and that this unlocks
-//  nothing, because App Review checks a subscription's screen against what the
-//  subscription does. A feature put behind it has to be listed here.
+//  The copy says both halves, that every map and hiking feature is free and
+//  that this unlocks the icons, and shows each icon, because App Review checks
+//  a subscription's screen against what the subscription does. Anything else
+//  put behind it has to be listed here.
 //
 //  `SubscriptionStoreView` words the price, the period, the renewal and the
 //  trial, in the buyer's own language and with its plural rules, and decides
@@ -105,12 +107,14 @@ struct ProSupportView: View {
                 .font(.title2.weight(.semibold))
             Text(
                 """
-                    OpenHikes is free, with every map and feature included. OpenHikes Pro is an optional \
-                    subscription that supports its development. It doesn’t unlock anything.
+                    OpenHikes is free, with every map and hiking feature included. OpenHikes Pro is an \
+                    optional subscription that supports its development and unlocks extra app icons.
                     """
             )
             .font(.subheadline)
             .foregroundStyle(.secondary)
+            ProIconGallery()
+                .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)

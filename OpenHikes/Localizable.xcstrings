@@ -22444,6 +22444,118 @@
         }
       }
     },
+    "Alpenglow" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alpské žhnutí"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alpenglühen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αλπική λάμψη"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrebol alpino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lueur alpine"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alpski sjaj"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alpesi izzás"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enrosadira"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルペングロー"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alpengloeien"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alpejska poświata"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brilho Alpino"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brilho alpino"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strălucire alpină"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Альпийское сияние"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alpglöd"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alp Kızıllığı"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Альпійське сяйво"
+          }
+        }
+      }
+    },
     "Alpine Hiking" : {
       "localizations" : {
         "cs" : {
@@ -23896,6 +24008,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Усе, що допоможе швидко ухвалити рішення: яке фото, яка частина маршруту."
+          }
+        }
+      }
+    },
+    "App Icon" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikona aplikace"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Symbol"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εικονίδιο εφαρμογής"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icono de la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icône de l’app"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikona aplikacije"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appikon"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icona dell’app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリアイコン"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appsymbool"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikona aplikacji"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ícone do App"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ícone da aplicação"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictograma aplicației"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значок приложения"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appsymbol"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama Simgesi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Іконка програми"
           }
         }
       }
@@ -36110,6 +36334,118 @@
         }
       }
     },
+    "Contours" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrstevnice"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhenlinien"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ισοϋψείς"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curvas de nivel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courbes de niveau"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izohipse"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szintvonalak"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curve di livello"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等高線"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoogtelijnen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poziomice"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curvas de Nível"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curvas de nível"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curbe de nivel"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Горизонтали"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höjdkurvor"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eş Yükselti Eğrileri"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Горизонталі"
+          }
+        }
+      }
+    },
     "Coordinates" : {
       "localizations" : {
         "cs" : {
@@ -36778,6 +37114,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося підсумувати ваші походи"
+          }
+        }
+      }
+    },
+    "Couldn’t Change Icon" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikonu se nepodařilo změnit"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol konnte nicht geändert werden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αδυναμία αλλαγής εικονιδίου"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el icono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de modifier l’icône"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije moguće promijeniti ikonu"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nem sikerült módosítani az ikont"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile cambiare l’icona"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイコンを変更できません"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kon symbool niet wijzigen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się zmienić ikony"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível mudar o ícone"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível mudar o ícone"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-a putut schimba pictograma"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось изменить значок"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att ändra symbolen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simge Değiştirilemedi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося змінити іконку"
           }
         }
       }
@@ -87916,114 +88364,114 @@
         }
       }
     },
-    "OpenHikes is free, with every map and feature included. OpenHikes Pro is an optional subscription that supports its development. It doesn’t unlock anything." : {
+    "OpenHikes is free, with every map and hiking feature included. OpenHikes Pro is an optional subscription that supports its development and unlocks extra app icons." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aplikace OpenHikes je zdarma, včetně všech map a funkcí. OpenHikes Pro je dobrovolné předplatné, které podporuje její vývoj. Nic neodemyká."
+            "value" : "Aplikace OpenHikes je zdarma, včetně všech map a turistických funkcí. OpenHikes Pro je dobrovolné předplatné, které podporuje její vývoj a odemyká další ikony aplikace."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes ist kostenlos, mit allen Karten und Funktionen. OpenHikes Pro ist ein freiwilliges Abo, das die Entwicklung unterstützt. Es schaltet nichts frei."
+            "value" : "OpenHikes ist kostenlos, mit allen Karten und Wanderfunktionen. OpenHikes Pro ist ein freiwilliges Abo, das die Entwicklung unterstützt und zusätzliche App-Symbole freischaltet."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Το OpenHikes είναι δωρεάν, με όλους τους χάρτες και όλες τις λειτουργίες. Το OpenHikes Pro είναι μια προαιρετική συνδρομή που στηρίζει την ανάπτυξή του. Δεν ξεκλειδώνει τίποτα."
+            "value" : "Το OpenHikes είναι δωρεάν, με όλους τους χάρτες και όλες τις λειτουργίες πεζοπορίας. Το OpenHikes Pro είναι μια προαιρετική συνδρομή που στηρίζει την ανάπτυξή του και ξεκλειδώνει επιπλέον εικονίδια εφαρμογής."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes es gratis, con todos los mapas y funciones incluidos. OpenHikes Pro es una suscripción opcional que apoya su desarrollo. No desbloquea nada."
+            "value" : "OpenHikes es gratis, con todos los mapas y funciones de senderismo incluidos. OpenHikes Pro es una suscripción opcional que apoya su desarrollo y desbloquea iconos adicionales para la app."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes est gratuit, avec toutes les cartes et fonctionnalités incluses. OpenHikes Pro est un abonnement facultatif qui soutient son développement. Il ne déverrouille rien."
+            "value" : "OpenHikes est gratuit, avec toutes les cartes et fonctionnalités de randonnée incluses. OpenHikes Pro est un abonnement facultatif qui soutient son développement et déverrouille des icônes supplémentaires pour l’app."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes je besplatan, sa svim kartama i značajkama. OpenHikes Pro neobavezna je pretplata koja podupire njegov razvoj. Ne otključava ništa."
+            "value" : "OpenHikes je besplatan, sa svim kartama i značajkama za planinarenje. OpenHikes Pro neobavezna je pretplata koja podupire njegov razvoj i otključava dodatne ikone aplikacije."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az OpenHikes ingyenes, minden térképpel és funkcióval együtt. Az OpenHikes Pro nem kötelező előfizetés, amely a fejlesztést támogatja. Nem old fel semmit."
+            "value" : "Az OpenHikes ingyenes, minden térképpel és túrafunkcióval együtt. Az OpenHikes Pro nem kötelező előfizetés, amely a fejlesztést támogatja, és további appikonokat old fel."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes è gratuita, con tutte le mappe e le funzioni incluse. OpenHikes Pro è un abbonamento facoltativo che ne sostiene lo sviluppo. Non sblocca nulla."
+            "value" : "OpenHikes è gratuita, con tutte le mappe e le funzioni per le escursioni incluse. OpenHikes Pro è un abbonamento facoltativo che ne sostiene lo sviluppo e sblocca altre icone per l’app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikesは無料で、すべてのマップと機能を利用できます。OpenHikes Proは、開発を支援するための任意のサブスクリプションです。登録しても、新たに使えるようになる機能はありません。"
+            "value" : "OpenHikesは無料で、すべてのマップとハイキング機能を利用できます。OpenHikes Proは、開発を支援するための任意のサブスクリプションで、追加のアプリアイコンを使えるようになります。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes is gratis, met alle kaarten en functies. OpenHikes Pro is een optioneel abonnement dat de ontwikkeling ondersteunt. Het ontgrendelt niets."
+            "value" : "OpenHikes is gratis, met alle kaarten en wandelfuncties. OpenHikes Pro is een optioneel abonnement dat de ontwikkeling ondersteunt en extra appsymbolen ontgrendelt."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aplikacja OpenHikes jest bezpłatna i zawiera wszystkie mapy i funkcje. OpenHikes Pro to dobrowolna subskrypcja, która wspiera jej rozwój. Niczego nie odblokowuje."
+            "value" : "Aplikacja OpenHikes jest bezpłatna i zawiera wszystkie mapy i funkcje turystyczne. OpenHikes Pro to dobrowolna subskrypcja, która wspiera jej rozwój i odblokowuje dodatkowe ikony aplikacji."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes é gratuito, com todos os mapas e recursos incluídos. O OpenHikes Pro é uma assinatura opcional que apoia o desenvolvimento. Ela não desbloqueia nada."
+            "value" : "O OpenHikes é gratuito, com todos os mapas e recursos de trilha incluídos. O OpenHikes Pro é uma assinatura opcional que apoia o desenvolvimento e desbloqueia ícones extras para o app."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes é gratuito, com todos os mapas e funcionalidades incluídos. O OpenHikes Pro é uma assinatura opcional que apoia o seu desenvolvimento. Não desbloqueia nada."
+            "value" : "O OpenHikes é gratuito, com todos os mapas e funcionalidades de caminhada incluídos. O OpenHikes Pro é uma assinatura opcional que apoia o seu desenvolvimento e desbloqueia ícones adicionais para a aplicação."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aplicația OpenHikes este gratuită și include toate hărțile și funcționalitățile. OpenHikes Pro este un abonament opțional care susține dezvoltarea ei. Nu deblochează nimic."
+            "value" : "Aplicația OpenHikes este gratuită și include toate hărțile și funcționalitățile pentru drumeții. OpenHikes Pro este un abonament opțional care susține dezvoltarea ei și deblochează pictograme suplimentare pentru aplicație."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Приложение OpenHikes бесплатное: в нем доступны все карты и функции. OpenHikes Pro — это необязательная подписка, которая поддерживает его разработку. Она ничего не открывает."
+            "value" : "Приложение OpenHikes бесплатное: в нем доступны все карты и функции для походов. OpenHikes Pro — это необязательная подписка, которая поддерживает его разработку и открывает дополнительные значки приложения."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes är gratis, med alla kartor och funktioner. OpenHikes Pro är ett valfritt abonnemang som stöder utvecklingen. Det låser inte upp något."
+            "value" : "OpenHikes är gratis, med alla kartor och vandringsfunktioner. OpenHikes Pro är ett valfritt abonnemang som stöder utvecklingen och låser upp fler appsymboler."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes ücretsizdir; tüm haritalar ve özellikler dahildir. OpenHikes Pro, uygulamanın geliştirilmesini destekleyen isteğe bağlı bir aboneliktir. Hiçbir şeyin kilidini açmaz."
+            "value" : "OpenHikes ücretsizdir; tüm haritalar ve yürüyüş özellikleri dahildir. OpenHikes Pro, uygulamanın geliştirilmesini destekleyen ve ek uygulama simgelerinin kilidini açan isteğe bağlı bir aboneliktir."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Програма OpenHikes безкоштовна: у ній доступні всі карти й функції. OpenHikes Pro — це необовʼязкова підписка, яка підтримує її розробку. Вона нічого не відкриває."
+            "value" : "Програма OpenHikes безкоштовна: у ній доступні всі карти й функції для походів. OpenHikes Pro — це необовʼязкова підписка, яка підтримує її розробку й відкриває додаткові іконки програми."
           }
         }
       }
@@ -89036,6 +89484,118 @@
         }
       }
     },
+    "OpenHikes Pro unlocks these icons. If your subscription ends, the standard icon comes back." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tyto ikony odemyká OpenHikes Pro. Pokud vaše předplatné skončí, vrátí se standardní ikona."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro schaltet diese Symbole frei. Wenn dein Abo endet, kommt das Standardsymbol zurück."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes Pro ξεκλειδώνει αυτά τα εικονίδια. Αν λήξει η συνδρομή σας, επιστρέφει το τυπικό εικονίδιο."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro desbloquea estos iconos. Si tu suscripción termina, vuelve el icono estándar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro déverrouille ces icônes. Si votre abonnement prend fin, l’icône standard revient."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro otključava ove ikone. Ako vaša pretplata završi, vraća se standardna ikona."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ezeket az ikonokat az OpenHikes Pro oldja fel. Ha az előfizetése véget ér, visszatér a normál ikon."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro sblocca queste icone. Se il tuo abbonamento termina, torna l’icona standard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらのアイコンはOpenHikes Proで使えるようになります。サブスクリプションが終了すると、標準のアイコンに戻ります。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro ontgrendelt deze symbolen. Als je abonnement eindigt, komt het standaardsymbool terug."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro odblokowuje te ikony. Gdy subskrypcja się zakończy, wróci ikona standardowa."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes Pro desbloqueia estes ícones. Se a sua assinatura terminar, o ícone padrão volta."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes Pro desbloqueia estes ícones. Se a sua assinatura terminar, o ícone padrão volta."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro deblochează aceste pictograme. Dacă abonamentul dvs. se încheie, revine pictograma standard."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro открывает эти значки. Если подписка закончится, вернется стандартный значок."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro låser upp de här symbolerna. Om ditt abonnemang upphör kommer standardsymbolen tillbaka."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro bu simgelerin kilidini açar. Aboneliğiniz sona ererse standart simge geri gelir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro відкриває ці іконки. Якщо підписка закінчиться, повернеться стандартна іконка."
+          }
+        }
+      }
+    },
     "OpenHikes Terrain" : {
       "comment" : "The name of a map style on Map Modes: the OpenHikes map, with shaded relief and contour lines",
       "localizations" : {
@@ -89930,6 +90490,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відкриває ліцензію карти в браузері"
+          }
+        }
+      }
+    },
+    "Opens the OpenHikes Pro screen." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevře obrazovku OpenHikes Pro."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Seite zu OpenHikes Pro."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ανοίγει την οθόνη του OpenHikes Pro."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la pantalla de OpenHikes Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre l’écran OpenHikes Pro."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otvara zaslon OpenHikes Pro."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Megnyitja az OpenHikes Pro képernyőjét."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre la schermata di OpenHikes Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Proの画面を開きます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opent het scherm van OpenHikes Pro."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwiera ekran OpenHikes Pro."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a tela do OpenHikes Pro."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre o ecrã do OpenHikes Pro."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide ecranul OpenHikes Pro."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает экран OpenHikes Pro."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppnar skärmen för OpenHikes Pro."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Pro ekranını açar."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкриває екран OpenHikes Pro."
           }
         }
       }
@@ -98811,6 +99483,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "привʼязано до стежки"
+          }
+        }
+      }
+    },
+    "Pixel Hiker" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pixelový turista"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pixelwanderung"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πεζοπόρος σε pixel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excursión en píxeles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Randonnée en pixels"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pikselni planinar"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pixeles túrázó"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escursione in pixel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピクセルハイカー"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pixelwandelaar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pikselowa wędrówka"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilha em Pixels"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caminhada em píxeis"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drumeție în pixeli"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пиксельный турист"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pixelvandrare"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piksel Yürüyüşçü"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Піксельний похід"
           }
         }
       }
@@ -124040,6 +124824,230 @@
         }
       }
     },
+    "Standard" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardní"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Τυπικό"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estándar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardna"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normál"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standaard"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardowa"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padrão"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padrão"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стандартный"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standart"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стандартна"
+          }
+        }
+      }
+    },
+    "Star Trails" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopy hvězd"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sternspuren"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ίχνη αστεριών"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rastros de estrellas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filés d’étoiles"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tragovi zvijezda"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Csillagívek"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scie stellari"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星の軌跡"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sterrensporen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ślady gwiazd"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rastros de Estrelas"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rastos de estrelas"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Urme de stele"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следы звезд"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stjärnspår"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yıldız İzleri"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сліди зірок"
+          }
+        }
+      }
+    },
     "Start" : {
       "localizations" : {
         "cs" : {
@@ -129636,6 +130644,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Синхронізує ваші походи з іншими вашими пристроями через ваше приватне сховище iCloud. Фото й офлайн-карти залишаються на пристрої, на якому їх збережено."
+          }
+        }
+      }
+    },
+    "Synthwave" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンセウェイブ"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синтвейв"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthwave"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синтвейв"
           }
         }
       }
@@ -145306,6 +146426,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Довжина стежки"
+          }
+        }
+      }
+    },
+    "Trail Map" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turistická mapa"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wanderkarte"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πεζοπορικός χάρτης"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa de senderos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte de randonnée"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planinarska karta"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turistatérkép"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappa escursionistica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルマップ"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wandelkaart"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa szlaków"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa de Trilhas"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa de trilhos"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hartă de trasee"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта троп"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandringskarta"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkur Haritası"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта стежок"
           }
         }
       }

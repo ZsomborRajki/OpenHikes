@@ -4,7 +4,7 @@
 //
 //  *OpenHikes Pro* on the settings menu: the subscription's screen for a hiker
 //  who has not subscribed, and the App Store's subscription sheet for one who
-//  has. The one way in to either.
+//  has.
 //
 //  Drawn whatever the store says, because App Review has to be able to find the
 //  purchase, and *Restore Purchases* is on its screen.

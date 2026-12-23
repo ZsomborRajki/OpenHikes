@@ -76,6 +76,8 @@ final class OpenHikesModel {
     /// Whether this Apple Account has OpenHikes Pro. Built here rather than
     /// per-view because its StoreKit listener has to outlive any screen.
     let proSubscription: ProSubscriptionStore
+    /// The icon the app wears on the Home Screen — see ``AppIconController``.
+    let appIcons: AppIconController
     /// The published hikes the sheet is showing, and the thresholds that
     /// decide when to ask for more — see ``CommunityBrowser``.
     ///
@@ -287,6 +289,7 @@ final class OpenHikesModel {
         self.communityTransport = communityTransport
         self.hikingRouteSquares = hikingRouteSquares
         proSubscription = Self.makeProSubscription()
+        appIcons = Self.makeAppIcons(subscription: proSubscription)
         // The maker's own provider, where a launch has two: see
         // ``TrailGraphProviders``.
         let makerGraph = routingGraphProvider ?? trailGraphProvider

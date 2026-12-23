@@ -175,6 +175,20 @@ extension OpenHikesModel {
         return store
     }
 
+    static func makeAppIcons(subscription: ProSubscriptionStore) -> AppIconController {
+        #if DEBUG
+        if AppLaunchEnvironment.isRunningTests {
+            let icon = SeededAppIcon()
+            return AppIconController(
+                subscription: subscription,
+                application: { icon },
+                subscriptionHasEnded: { false }
+            )
+        }
+        #endif
+        return AppIconController(subscription: subscription)
+    }
+
     /// The trail maker, pointed at the unmirrored store a half-drawn trail
     /// belongs in — see ``TrailDraftRecord`` for why that is the one it
     /// belongs in and what the choice costs (nothing: no `CD_` type, no
