@@ -19,7 +19,6 @@ import CloudKit
 import Foundation
 
 /// The reads, the save and the delete behind the reviewer's queue.
-/// `@concurrent`, as every requirement of ``CommunityTransporting`` is.
 nonisolated protocol CommunityReviewDatabase: Sendable {
     /// Where the next page of a query starts. Not CloudKit's own type, because
     /// a `CKQueryOperation.Cursor` has no initializer a suite could call.

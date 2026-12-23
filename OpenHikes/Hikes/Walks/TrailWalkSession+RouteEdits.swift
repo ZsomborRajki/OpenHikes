@@ -78,8 +78,7 @@ extension TrailWalkSession {
     }
 
     /// The line `read` holds, as a walk names it, or `nil` for a row the store
-    /// no longer holds. `@concurrent`, because this hashes every point and
-    /// would otherwise run on the caller's executor.
+    /// no longer holds.
     @concurrent
     nonisolated private static func revision(of read: SelectedLine.Read) async -> String? {
         let route = await read.route

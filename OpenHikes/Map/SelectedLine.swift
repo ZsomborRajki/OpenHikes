@@ -286,9 +286,6 @@ final class SelectedLine {
 
     /// Reads a saved row in a context made here and dropped on return, or hands
     /// an unsaved hike's line straight back.
-    ///
-    /// `@concurrent`, because a `nonisolated async` function runs on its caller's
-    /// executor.
     @concurrent
     nonisolated private static func readOffMain(
         _ source: Source,

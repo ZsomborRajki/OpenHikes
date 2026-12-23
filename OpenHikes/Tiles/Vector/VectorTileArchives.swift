@@ -21,7 +21,6 @@ import os
 import Synchronization
 
 protocol VectorTileManifestServing: Sendable {
-    /// `@concurrent`, so the read is off the main actor whoever asks.
     @concurrent
     func manifest() async throws -> VectorTileArchiveManifest
 }
@@ -369,8 +368,6 @@ nonisolated final class VectorTileArchives: Sendable {
         }
     }
 
-    /// `@concurrent`, so that the writes are never the main actor's, which the
-    /// app's coming to the front asks from.
     @concurrent
     private func readManifest() async {
         // A write that failed before goes first, whatever the read comes to: a

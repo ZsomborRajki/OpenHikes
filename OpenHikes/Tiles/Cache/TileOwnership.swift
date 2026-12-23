@@ -83,9 +83,7 @@ nonisolated struct StoredTileDeletionPlan: Sendable {
         doomed.exclusiveTileKeys(against: survivors)
     }
 
-    /// Works out and frees this plan's exclusive tiles. `@concurrent`, because
-    /// the deletion asserts it is off the main thread and a `Task` started on
-    /// the main actor stays on it.
+    /// Works out and frees this plan's exclusive tiles.
     @concurrent
     func removeExclusiveTiles(from cache: TileCache) async {
         let keys = exclusiveTileKeys()

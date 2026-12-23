@@ -182,9 +182,7 @@ nonisolated enum SharedHikeCatalogPublisher {
     /// One hike read into values, for each pinned trail at launch and for the
     /// trail a watch asks for (``WatchTrailPackaging/answer(to:from:fetch:)``).
     ///
-    /// `@concurrent`, because `HikeRouteInput` decodes the whole route, which on
-    /// the main actor would stall every launch once for each pinned widget. The
-    /// context and its `Hike` stay inside this call.
+    /// The context and its `Hike` stay inside this call.
     ///
     /// A watch draws the same for ``RouteRead/gone`` and ``RouteRead/failed``. The
     /// sweep does not: only a hike that is gone loses its files.
