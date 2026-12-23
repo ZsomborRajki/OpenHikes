@@ -3,22 +3,15 @@
 //  OpenHikes
 //
 //  How steep each stretch of a route is, from the heights its own points
-//  carry, on the scale the difficulty grades are drawn on — see
-//  ``RouteShade`` and ``RouteColoring/elevation``.
+//  carry, on the ``RouteShade`` scale.
 //
-//  A grade is measured over a window of route rather than point to point.
-//  Neighbouring fixes a few metres apart disagree about height by more than
-//  the ground between them rises, so a point-to-point slope paints a level
-//  track in every colour of the scale. The heights are averaged over a short
-//  stretch first, and the grade is then taken across two hundred metres: an
-//  elevation service's points are about fifteen metres apart and a few metres
-//  out each, and over a hundred metres that error alone was a whole step of
-//  the scale, so the Königssee fixture changed colour fifty-five times in
-//  eleven kilometres. A stretch shorter than ``minimumStretchMeters`` then
-//  takes the colour of the one beside it nearest its own, so the line reads
-//  as a few long climbs rather than a flicker. Up and down count alike: a 25% descent
-//  is as hard on the knees as the climb is on the lungs, and more likely to
-//  be where a hiker slips.
+//  A grade is measured over a window of route, never point to point:
+//  neighboring points disagree about height by more than the ground between
+//  them rises. The heights are averaged over a short stretch first, and the
+//  grade is then taken across two hundred meters. Over one hundred, an
+//  elevation service's error alone was a whole step of the scale. A stretch
+//  shorter than ``minimumStretchMeters`` takes a neighbor's color. Up and down
+//  count alike.
 //
 
 import Algorithms
@@ -28,33 +21,26 @@ import OpenHikesData
 import OpenHikesShared
 
 nonisolated enum RouteSteepness {
-    /// How much route one grade is measured across — see the file header.
+    /// How much route one grade is measured across.
     static let windowMeters = 200.0
-    /// How far along the route either side of a point its height is averaged
-    /// over before any grade is measured — see the file header.
+    /// How far either side of a point its height is averaged over.
     static let smoothingRadiusMeters = 50.0
-    /// The shortest stretch drawn in a colour of its own. Anything shorter
-    /// takes the colour of a neighbour — see ``absorbingShort(_:along:)``.
+    /// The shortest stretch drawn in a color of its own: see
+    /// ``absorbingShort(_:along:)``.
     static let minimumStretchMeters = 300.0
 
-    /// One unbroken stretch at a single step of the scale.
     struct Run: Sendable {
         let shade: RouteShade
-        /// From the first point of the stretch's first window to the last
-        /// point of its last, through the route's own points. Never fewer
-        /// than two.
+        /// The route's own points along the stretch, never fewer than two.
         let coordinates: [CLLocationCoordinate2D]
-        /// The same stretch as distances along the route, which is where the
-        /// elevation graph draws it — see ``ElevationChartShade``.
+        /// The same stretch as distances along the route, for the elevation graph.
         let meters: ClosedRange<Double>
     }
 
-    /// The grade, in percent, at which each step of the scale after the
-    /// first begins: under 10% is easy walking, 20% a stiff climb on a path,
-    /// 30% steep mountain ground, and from 40% it is ground where hands come
-    /// out. Set for mountain paths, where an ordinary climb to a hut runs at
-    /// 15–20% and a lower scale drew most of a day out in its last two steps.
-    /// Round numbers rather than fitted ones, so the key can print them.
+    /// The grade, in percent, at which each step of the scale after the first
+    /// begins. Set for mountain paths, where an ordinary climb to a hut runs at
+    /// 15–20% and a lower scale draws most of a day in its last two steps. Round
+    /// numbers, so the key can print them.
     static let thresholdsPercent: [Double] = [10, 15, 20, 30, 40]
 
     /// Where a grade, in percent and either way, falls on the scale.
@@ -68,9 +54,7 @@ nonisolated enum RouteSteepness {
         shade == .easiest ? 0 : thresholdsPercent[shade.rawValue - 1]
     }
 
-    /// ``runs(route:)`` off the main actor, for the map to colour the
-    /// selected line by. A long recorded hike is tens of thousands of points,
-    /// which is quick to walk but no reason to walk it on the main thread.
+    /// ``runs(route:)`` off the main actor.
     @concurrent
     static func measuredRuns(route: [RouteCoordinate]) async -> [Run] {
         runs(route: route)
@@ -79,19 +63,13 @@ nonisolated enum RouteSteepness {
     /// Every stretch of `route` that has heights to measure, in order.
     ///
     /// A point with no usable height closes the window it falls in without
-    /// measuring it, so the line keeps the hike's own colour across the gap
-    /// rather than being given one grade averaged over ground nobody measured.
-    /// The last window of a stretch is usually short; under half a window, it
-    /// is folded into the stretch before it, because a slope over a few
-    /// metres is the noise the window exists to average away.
+    /// measuring it, so the line keeps the hike's own color across the gap. The
+    /// last window of a stretch, under half a window long, is folded into the one
+    /// before it, because a slope over a few meters is noise.
     ///
-    /// A pause closes the window too, and the next starts on the fix the
-    /// pause ended at: the windows are laid one of the route's
-    /// ``TrailRuns/pieces`` at a time. The leg between is not trail (see
-    /// ``RouteBoundary``): the height across it was carried by car or by
-    /// lift, and measured as a slope, a drive up to a second level walk was
-    /// the steepest ground on the scale (#992). The stretches either side
-    /// never join, whatever their shades, and a lone fix has no slope.
+    /// A pause closes the window too, because the height across it was gained by
+    /// car or by lift (``RouteBoundary``), and the stretches either side never
+    /// join.
     static func runs(route: [RouteCoordinate]) -> [Run] {
         let heights = smoothedHeights(of: route)
         let along = RouteTrim.distances(along: route)
@@ -118,17 +96,11 @@ nonisolated enum RouteSteepness {
     }
 
     /// Each point's height averaged over the route within
-    /// ``smoothingRadiusMeters`` of it, or `nil` where the point has no usable
-    /// height.
+    /// ``smoothingRadiusMeters`` of it, or `nil` where it has no usable height.
     ///
-    /// The average is over distance, not over points: a snapped line's nodes
-    /// bunch up on every hairpin and a timed track's on every stop, and
-    /// counting them would pull a point on a steady climb towards the height
-    /// of the nearest bend. It never reaches across a gap in the heights or a
-    /// pause, taking the route one of its ``TrailRuns/pieces`` at a time, and
-    /// near the end of a stretch it narrows to the same distance either side,
-    /// so a steady climb keeps its grade right to its last point rather than
-    /// being flattened by an average that can only look back.
+    /// Over distance, not over points, which bunch up on hairpins and at stops.
+    /// Never across a gap or a pause, and near the end of a stretch over the same
+    /// distance either side, so a steady climb keeps its grade to its last point.
     static func smoothedHeights(of route: [RouteCoordinate]) -> [Double?] {
         var smoothed = [Double?](repeating: nil, count: route.count)
         for piece in route.trailRuns.pieces {
@@ -138,8 +110,7 @@ nonisolated enum RouteSteepness {
                     index += 1
                     continue
                 }
-                // Up to the next point with no height, or the end of the
-                // piece: a pause starts a stretch of its own.
+                // Up to the next point with no height, or the end of the piece.
                 let end = route[(index + 1)..<piece.upperBound].firstIndex { $0.elevation?.isFinite != true }
                 let stretch = index..<(end ?? piece.upperBound)
                 smoothStretch(route[stretch], into: &smoothed)
@@ -149,15 +120,14 @@ nonisolated enum RouteSteepness {
         return smoothed
     }
 
-    /// ``smoothedHeights(of:)`` for one stretch whose every point has a
-    /// height.
+    /// ``smoothedHeights(of:)`` for one stretch whose every point has a height.
     private static func smoothStretch(_ stretch: ArraySlice<RouteCoordinate>, into smoothed: inout [Double?]) {
         let heights = stretch.map { $0.elevation ?? 0 }
         let along = stretch.adjacentPairs().reductions(0.0) { traveled, leg in
             traveled + RouteGeometry.distanceMeters(from: leg.0.clCoordinate, to: leg.1.clCoordinate)
         }
-        // The area under the profile up to each point, the height running
-        // straight between neighbours.
+        // The area under the profile up to each point, the height running straight
+        // between neighbors.
         let areas = zip(along.adjacentPairs(), heights.adjacentPairs()).reductions(0.0) { area, step in
             let ((start, end), (startHeight, endHeight)) = step
             return area + (end - start) * (startHeight + endHeight) / 2
@@ -185,8 +155,8 @@ nonisolated enum RouteSteepness {
         var shade: RouteShade
         var start: Int
         var end: Int
-        /// Whether it begins where the piece before it ends, rather than
-        /// after a gap in the heights or a pause.
+        /// Whether it begins where the piece before it ends, with no gap and no pause
+        /// between.
         var joinsPrevious: Bool
     }
 
@@ -194,9 +164,8 @@ nonisolated enum RouteSteepness {
     private struct Builder {
         let route: [RouteCoordinate]
         let heights: [Double?]
-        /// ``RouteTrim/distances(along:)`` of `route`: the rule the route's
-        /// length and the elevation graph's axis are measured by, which gives
-        /// a paused leg none.
+        /// ``RouteTrim/distances(along:)`` of `route`, as the route's length and the
+        /// elevation graph's axis are measured.
         let along: [Double]
         private var pieces: [Piece] = []
 
@@ -245,15 +214,13 @@ nonisolated enum RouteSteepness {
         }
     }
 
-    /// `pieces`, measured by `along`, with each one shorter than
-    /// ``minimumStretchMeters`` merged into the piece it touches whose shade is
-    /// nearest its own, the longer on a tie, shortest first, so a blip is never
-    /// what decides the colour of the stretch around it. Nearest rather than
-    /// longest, because a steady climb whose windows fall either side of a
-    /// threshold is two short pieces a step apart, and handing each to the level
-    /// ground around it would draw the climb as no climb at all. A piece with
-    /// nothing beside it — a stretch between two gaps in the heights, or two
-    /// pauses — keeps its own colour however short it is.
+    /// `pieces`, with each one shorter than ``minimumStretchMeters`` merged into
+    /// the piece it touches whose shade is nearest its own, the longer on a tie,
+    /// shortest first, so a blip never decides the color around it.
+    ///
+    /// Nearest rather than longest, because a steady climb either side of a
+    /// threshold is two short pieces a step apart, and the level ground around
+    /// them would swallow both. A piece that touches nothing keeps its color.
     private static func absorbingShort(_ pieces: [Piece], along: [Double]) -> [Piece] {
         var pieces = pieces
         func length(_ index: Int) -> Double { along[pieces[index].end] - along[pieces[index].start] }
@@ -278,8 +245,8 @@ nonisolated enum RouteSteepness {
                 pieces[kept].start = absorbed.start
                 pieces[kept].joinsPrevious = absorbed.joinsPrevious
             }
-            // The piece now touches the one on absorbed's far side, and the
-            // two may be the same shade.
+            // The piece now touches the one on absorbed's far side, maybe of its own
+            // shade.
             let after = kept + 1
             if pieces.indices.contains(after), pieces[after].joinsPrevious, pieces[after].shade == pieces[kept].shade {
                 pieces[kept].end = pieces.remove(at: after).end

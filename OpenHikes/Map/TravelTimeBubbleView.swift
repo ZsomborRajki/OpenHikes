@@ -2,14 +2,9 @@
 //  TravelTimeBubbleView.swift
 //  OpenHikes
 //
-//  A time in a capsule, standing on a line: the trail maker's route times,
-//  and the time left on a walk.
-//
-//  One look for both, so the bubble a hiker learned while drawing a trail
-//  reads the same way on the trail they are walking. What a bubble says, how
-//  it gives way to its neighbours and how VoiceOver speaks it are each
-//  owner's own — see `MapTrailDraftRouteChoices.swift` and
-//  `MapCoordinator+WalkTimeLeft.swift`.
+//  A time in a capsule, standing on a line: the trail maker's route times, and
+//  the time left on a walk. One look for both; what a bubble says and how it
+//  gives way to its neighbors are each owner's own.
 //
 
 import MapKit
@@ -44,10 +39,9 @@ class TravelTimeBubbleView: MKAnnotationView {
         fatalError("A travel time bubble is created in code only")
     }
 
-    /// Draws `time` in the page's own colour on `fill`, or in the label colour
-    /// on the system background when there is no fill, and sizes the capsule
-    /// to it. Both colours stay dynamic, so the text and the capsule turn
-    /// over together when the map's appearance does.
+    /// Draws `time` in the page's own color on `fill`, or in the label color on the
+    /// system background when there is no fill. Both stay dynamic, so they turn over
+    /// with the map's appearance.
     func showTime(_ time: String?, fill: UIColor?) {
         label.text = time
         label.textColor = fill == nil ? .label : .systemBackground

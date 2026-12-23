@@ -3,64 +3,29 @@
 //  OpenHikes
 //
 //  Putting something on screen: which part of the map counts as "on screen",
-//  and the arithmetic that is easy to get subtly wrong in a second copy.
+//  measured once for every camera move.
 //
-//  Split out of `MapCoordinator.swift` for the reason the walk highlight and
-//  the tracking button were — the coordinator's own file is the observation
-//  plumbing — and because there are several callers now rather than one. The
-//  hiker's own route is fitted here by the initial draw and the detail view's
-//  Zoom button; a shared hike's route is fitted by the preview that opened it;
-//  and a searched place or a photograph's pin is shown through the same
-//  measurement. See `MapCommunityRoutes.swift` and `MapState.swift`.
+//  Something is always drawn over part of the map, ``MapSheet`` or
+//  ``MapSidePanel``, so ``obstructionInsets(in:)`` says how much and on which
+//  physical edge. The sheet is measured at its **middle** detent and not where
+//  it is: every path that moves the camera also puts it there, through
+//  ``SheetPresentation/makeRoomForTheMap()``, and its current top would be the
+//  height it is animating away from.
 //
-//  ## The focus area
-//
-//  The map fills the window and something is always drawn over part of it:
-//  ``MapSheet`` in portrait, ``MapSidePanel`` in landscape. A camera move that
-//  ignores them frames what it is aiming at into the *window*, which puts the
-//  bottom half of a route behind the sheet and the leading edge of one behind
-//  the panel — the half of the walk the hiker asked to see is the half they
-//  cannot.
-//
-//  So every camera move measures the same thing first: how much of the map is
-//  covered, and on which physical edge. ``obstructionInsets(in:)`` is that
-//  measurement and nothing else, which is what lets a route fit and a search
-//  result share it while disagreeing about everything else — a route wants
-//  breathing room around the line, and a search's `boundingRegion` already has
-//  its own framing that nobody here should be adding to.
-//
-//  The portrait number is the sheet at its **middle** detent, not wherever the
-//  sheet happens to be. Every path that moves the camera also puts the sheet
-//  there — see ``SheetPresentation/makeRoomForTheMap()`` — so the middle detent
-//  is where the sheet is about to be, and measuring the sheet's *current* top
-//  would frame against the height it is animating away from.
-//
-//  MapKit's padding is in *physical* edges and the panel occupies a *leading*
-//  one, so the conversion between them — including the safe area the panel is
-//  positioned inside — belongs in exactly one place.
-//
-//  And MapKit does not measure that padding from the edge of the map: it
-//  measures it from the map's layout margins, which ``MapView`` has already
-//  pushed off the leading edge for the panel's sake. The panel is therefore
-//  easy to pay for twice, and a camera asked for more padding than it has map
-//  does not come back cramped — it comes back wrong. See ``setVisible``.
+//  MapKit adds its layout margins to the padding it is given: see
+//  ``setVisible``.
 //
 
 import MapKit
 import OpenHikesData
 
 extension MapView.Coordinator {
-    /// Fits the currently drawn route into the focus area. Shared by the
-    /// initial draw and the detail view's Zoom button.
     func fitToCurrentRoute(_ mapView: MKMapView, animated: Bool) {
         guard let polyline = routeOverlay else { return }
         fit(polyline.boundingMapRect, on: mapView, animated: animated)
     }
 
-    /// Puts `rect` on screen inside the route padding *and* the focus area.
-    ///
-    /// Its own method because a shared hike's line is fitted the same way the
-    /// hiker's own route is — see `MapCommunityRoutes.swift`.
+    /// Puts `rect` on screen inside the route padding and the focus area.
     func fit(_ rect: MKMapRect, on mapView: MKMapView, animated: Bool) {
         var insets = obstructionInsets(in: mapView)
         insets.top += Self.routeInsets.top
@@ -70,16 +35,8 @@ extension MapView.Coordinator {
         setVisible(rect, on: mapView, edgePadding: insets, animated: animated)
     }
 
-    /// Shows `region` inside the focus area, with no padding of its own.
-    ///
-    /// The difference from ``fit(_:on:animated:)`` is deliberate and is the
-    /// whole reason the two are separate. A route is a line and wants air
-    /// around it; a region was chosen by whoever asked — a search result's
-    /// `boundingRegion`, the span a photograph's pin is shown at — and adding
-    /// sixty points of route padding to it would zoom out of a framing
-    /// somebody already decided. What it does need is the same obstruction
-    /// measurement, because a photograph centred in the *window* is a
-    /// photograph under the sheet.
+    /// Shows `region` inside the focus area, with no padding of its own: whoever
+    /// chose the region framed it already.
     func show(_ region: MKCoordinateRegion, on mapView: MKMapView, animated: Bool) {
         setVisible(
             region.mapRect,
@@ -89,17 +46,14 @@ extension MapView.Coordinator {
         )
     }
 
-    /// How much of the map is covered, per physical edge.
-    ///
-    /// Landscape and portrait are the two shapes and they never overlap: the
-    /// panel replaces the sheet rather than joining it, so exactly one of the
-    /// branches below contributes.
+    /// How much of the map is covered, per physical edge: by the panel or by the
+    /// sheet, never both.
     func obstructionInsets(in mapView: MKMapView) -> MapEdgeInsets {
         var insets = MapEdgeInsets()
         #if canImport(UIKit)
         if sidePanelInset > 0 {
-            // MapKit padding uses physical edges; the panel uses leading.
-            // Include the safe area the panel itself is positioned inside.
+            // MapKit's padding is in physical edges and the panel's is leading,
+            // inside the safe area.
             if mapView.effectiveUserInterfaceLayoutDirection == .rightToLeft {
                 insets.right += sidePanelInset + mapView.safeAreaInsets.right
             } else {
@@ -112,19 +66,8 @@ extension MapView.Coordinator {
         return insets
     }
 
-    /// How much of the map's height the sheet takes at its middle detent.
-    ///
-    /// Measured where possible: ``SheetMetrics/middleRestY`` is learned by
-    /// watching the sheet come to rest, because there is no fraction that
-    /// works across devices — the system's medium detent rests 43% of the way
-    /// down one phone and 48% down another.
-    ///
-    /// The fallback is a guess and it is deliberately the *pessimistic* one.
-    /// Until the sheet has been seen resting there — the first draw of a launch
-    /// that restored a selected hike is exactly that moment — the alternative
-    /// to guessing is to frame against the whole window, which is the bug this
-    /// exists to fix. Being a little too conservative costs a route some of the
-    /// screen it could have had; being too generous puts it under the sheet.
+    /// How much of the map's height the sheet takes at its middle detent, as
+    /// ``SheetMetrics/middleRestY`` measured it, or a guess until it has.
     private func sheetOccupiedHeight(in mapView: MKMapView) -> CGFloat {
         let height = mapView.bounds.height
         guard let restY = sheetMetrics?.middleRestY, restY > 0, restY < height else {
@@ -133,41 +76,15 @@ extension MapView.Coordinator {
         return height - restY
     }
 
-    /// Applies `edgePadding`, having first taken off what MapKit is going to
-    /// add back and made sure there is a viewport left to apply it to.
+    /// Applies `edgePadding`, less what MapKit adds back.
     ///
-    /// ## What MapKit counts twice
+    /// `setVisibleMapRect(_:edgePadding:animated:)` measures the padding from the
+    /// map's layout margins, and ``MapView`` has already put the panel's width in
+    /// the leading one. Unsubtracted, the panel is paid for twice and leaves no
+    /// viewport, which MapKit answers with the route off screen.
     ///
-    /// `setVisibleMapRect(_:edgePadding:animated:)` frames into the map's
-    /// **layout margins**, not into its bounds: whatever is passed here is
-    /// added to `directionalLayoutMargins` rather than measured from the edge
-    /// of the view. Those margins are not incidental — ``MapView`` sets the
-    /// leading one to the width of ``MapSidePanel`` so MapKit's own compass and
-    /// scale clear it — so in landscape the panel was being paid for twice, at
-    /// 344 points a go. On an iPhone 18 Pro that is 884 points of left padding
-    /// on an 874-point-wide map: no viewport at all, and
-    /// `setVisibleMapRect` answers a request like that with a camera that puts
-    /// the route off the trailing edge of the screen. Measured on a route that
-    /// should have spanned 466–814 points: it was drawn from 756 to 917.
-    ///
-    /// So the margins are subtracted before the call and added back by MapKit
-    /// during it, which leaves the *effective* padding equal to what the
-    /// caller asked for on every edge where the margin is the smaller of the
-    /// two. Where it is larger — the trailing edge in landscape, where a
-    /// device's own safe area already exceeds the route's 60 points of air —
-    /// the margin wins, which is right: something is drawn there.
-    ///
-    /// ## And why it is still clamped
-    ///
-    /// `setVisibleMapRect(_:edgePadding:animated:)` is undefined when the
-    /// padding exceeds the view, and the padding here is the sum of two
-    /// independent things — a sheet's height and a route's breathing room —
-    /// neither of which knows how small the other has left the map. On an
-    /// iPhone SE in landscape that sum is most of the width. So the padding is
-    /// scaled to fit rather than trusted: a cramped viewport is a worse picture
-    /// than a generous one, and either is a picture. The size it is scaled to
-    /// fit is the map less its margins, for the same reason the subtraction
-    /// above happens at all — that is the box MapKit is actually framing into.
+    /// Clamped too, because padding larger than the view is undefined, and a
+    /// sheet's height and a route's air know nothing of each other.
     private func setVisible(
         _ rect: MKMapRect,
         on mapView: MKMapView,
@@ -178,8 +95,8 @@ extension MapView.Coordinator {
         mapView.setVisibleMapRect(rect, edgePadding: padding.platformInsets, animated: animated)
     }
 
-    /// What ``setVisible`` hands MapKit for `edgePadding`: the padding less
-    /// the margins MapKit adds back, clamped to the box it frames into.
+    /// What ``setVisible`` hands MapKit: the padding less the margins, clamped to
+    /// the box MapKit frames into.
     private static func residualPadding(_ edgePadding: MapEdgeInsets, on mapView: MKMapView) -> MapEdgeInsets {
         let margins = layoutMargins(of: mapView)
         let residual = MapEdgeInsets(
@@ -195,21 +112,15 @@ extension MapView.Coordinator {
         return clamped(residual, toFit: framed)
     }
 
-    /// The middle of the focus area, in the map's own points: where
-    /// ``show(_:on:animated:)`` puts the centre of the region it is given.
-    ///
-    /// The same arithmetic ``setVisible`` hands MapKit, read back as a point,
-    /// so a pin standing here and a region shown through the focus area agree
-    /// to the point — see `MapPlacePlacement.swift`, which stands a pin here
-    /// and moves the map under it.
+    /// The middle of the focus area, in the map's own points, by the arithmetic
+    /// ``setVisible`` hands MapKit, so a pin standing here and a region shown
+    /// agree to the point.
     func focusPoint(in mapView: MKMapView) -> CGPoint {
         let area = focusArea(in: mapView)
         return CGPoint(x: area.midX, y: area.midY)
     }
 
-    /// The part of the map nothing is drawn over, in the map's own points —
-    /// what ``focusPoint(in:)`` is the middle of, and what a spot revealed on
-    /// the map has to be inside to be seen.
+    /// The part of the map nothing is drawn over, in the map's own points.
     func focusArea(in mapView: MKMapView) -> CGRect {
         let margins = Self.layoutMargins(of: mapView)
         let padding = Self.residualPadding(obstructionInsets(in: mapView), on: mapView)
@@ -221,14 +132,8 @@ extension MapView.Coordinator {
         return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
     }
 
-    /// Carries out ``MapController``'s last region request: a region framed
-    /// in the focus area, or a spot slid into it at the zoom the map is at.
-    ///
-    /// The region goes through ``show(_:on:animated:)`` rather than
-    /// `setRegion`, so a searched place and a photograph's pin land in the
-    /// map the hiker can see rather than in the window. `setRegion` has no
-    /// edge padding at all, which is what put a result's centre behind the
-    /// sheet.
+    /// Carries out ``MapController``'s last region request. Not through
+    /// `setRegion`, which takes no edge padding.
     func applyRegionRequest(of controller: MapController, on mapView: MKMapView) {
         if let region = controller.region {
             show(region, on: mapView, animated: true)
@@ -237,25 +142,18 @@ extension MapView.Coordinator {
         }
     }
 
-    /// How far inside the focus area a revealed spot has to stand to count as
-    /// in view: the height of a Commons thumbnail, which stands on its spot
-    /// rather than around it — see `CommonsPhotoPinView.swift`.
+    /// How far inside the focus area a revealed spot has to stand to count as in
+    /// view: the height of a Commons thumbnail, which stands on its spot.
     static let revealedSpotClearance: CGFloat = 44
 
-    /// Slides the map, at the zoom it is at, so `coordinate` stands in the
-    /// middle of the part nothing is drawn over — or does nothing when it
-    /// already stands `clearance` points inside it.
+    /// Slides the map, at the zoom it is at, so `coordinate` stands in the middle
+    /// of the part nothing is drawn over, or does nothing when it already stands
+    /// `clearance` points inside it. Measured on the map as drawn, so a map the
+    /// hiker has turned slides the right way.
     ///
-    /// The same slide *Add Place* makes under its pin — see
-    /// `MapPlacePlacement.swift` — measured on the map as drawn, so a map the
-    /// hiker has turned slides the right way. Only the camera's centre moves:
-    /// the hiker chose the zoom, and a screen opened from a pin is no request
-    /// to change it.
-    ///
-    /// A tilted map can put either end of that measurement past the horizon,
-    /// where MapKit answers with a non-finite point or an invalid coordinate —
-    /// and `setCenter` raises on an invalid one. Those spots are left where
-    /// they stand.
+    /// On a tilted map either end can be past the horizon, where MapKit answers
+    /// with a non-finite point or an invalid coordinate, and `setCenter` raises
+    /// on one.
     func slideIntoView(
         _ coordinate: CLLocationCoordinate2D,
         on mapView: MKMapView,
@@ -275,18 +173,9 @@ extension MapView.Coordinator {
         mapView.setCenter(target, animated: true)
     }
 
-    /// The map's own layout margins, per *physical* edge.
-    ///
-    /// The map's are directional — ``MapView/applyBuiltInControlMargins(to:)``
-    /// writes the panel into the leading one — and everything a camera move
-    /// spends is physical, so this is the same leading-to-left conversion
-    /// ``obstructionInsets(in:)`` makes, against the same layout direction.
-    ///
-    /// Read rather than recomputed from ``sidePanelInset``: the getter returns
-    /// the margins MapKit will actually frame into, which is the set value
-    /// *plus* the safe area it is inset from — 356 points becomes 418 on a
-    /// phone held sideways — and a second copy of that arithmetic here would
-    /// be a second thing to keep true.
+    /// The map's own layout margins, per physical edge. Read rather than worked
+    /// out from ``sidePanelInset``, because the getter adds the safe area, and
+    /// that is what MapKit frames into.
     private static func layoutMargins(of mapView: MKMapView) -> MapEdgeInsets {
         #if canImport(UIKit)
         let margins = mapView.directionalLayoutMargins
@@ -303,12 +192,8 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// Scales `insets` down, per axis, until each leaves at least
+    /// Scales `insets` down, per axis, until they leave at least
     /// ``minimumViewport`` points of map between them.
-    ///
-    /// A pure function so it can be asserted directly: the sizes that break
-    /// this are small landscape windows, and building one of those in a test is
-    /// exactly the thing the arithmetic should not need.
     static func clamped(_ insets: MapEdgeInsets, toFit size: CGSize) -> MapEdgeInsets {
         var result = insets
         let horizontal = insets.left + insets.right
@@ -326,27 +211,18 @@ extension MapView.Coordinator {
         return result
     }
 
-    /// The least map a camera move will leave itself, on either axis.
-    ///
-    /// Small on purpose: this is a floor that stops the padding eating the
-    /// viewport, not a layout decision.
+    /// The least map a camera move leaves itself, on either axis: a floor, not a
+    /// layout decision.
     static let minimumViewport: CGFloat = 80
 
-    /// What fraction of the map's height the sheet is assumed to take at its
-    /// middle detent, before one has been measured.
-    ///
-    /// The larger of the two occupancies ``SheetMetrics/middleRestY``'s own
-    /// documentation names — a detent resting 43% down takes 57% — so the
-    /// unmeasured case errs towards a route that is fully visible rather than
-    /// one whose last stretch is behind the sheet.
+    /// What share of the map's height the sheet is assumed to take at its middle
+    /// detent before one has been measured. The larger of the two measured, so a
+    /// route is whole on screen rather than behind the sheet.
     static let assumedMiddleDetentShare: CGFloat = 0.57
 }
 
-/// Edge padding for a camera move, in points, per *physical* edge.
-///
-/// A type of this app's own rather than `UIEdgeInsets` so the arithmetic above
-/// compiles on macOS, where the equivalent is `NSEdgeInsets` and the two agree
-/// about nothing but their field names.
+/// Edge padding for a camera move, in points, per physical edge. A type of the
+/// app's own so the arithmetic above compiles on macOS too.
 struct MapEdgeInsets: Equatable {
     var top: CGFloat = 0
     var left: CGFloat = 0
@@ -365,24 +241,14 @@ struct MapEdgeInsets: Equatable {
 }
 
 extension MKCoordinateRegion {
-    /// This region as a map rect.
+    /// This region as a map rect. The top and bottom are projected, because a
+    /// degree of latitude is a different number of map points everywhere.
     ///
-    /// Its top and bottom are projected from the two edges' latitudes,
-    /// because a degree of latitude is a different number of map points at
-    /// every latitude. Its width is the span's share of the world, measured
-    /// east from the west edge, because a degree of longitude is the same
-    /// number everywhere.
-    ///
-    /// So a region across the antimeridian, such as the one *Offline Maps*
-    /// frames Fiji in, becomes a rect that runs on past the world's east
-    /// edge, which is how MapKit spells one across the 180th meridian. An
-    /// east corner taken on its own would lie past 180°, where `MKMapPoint`
-    /// has no answer.
-    ///
-    /// A span wider than the world is held to the world's width before the
-    /// west edge is placed, so the rect keeps the region's centre: placed
-    /// from the whole span, the edge would move it west by half of what was
-    /// cut.
+    /// The width is measured east from the west edge, so a region across the
+    /// antimeridian runs on past the world's east edge, as MapKit spells one: its
+    /// east corner would lie past 180°, where `MKMapPoint` has no answer. A span
+    /// wider than the world is cut before the west edge is placed, or the rect
+    /// would lose the region's center.
     var mapRect: MKMapRect {
         let longitudeSpan = min(span.longitudeDelta, 360)
         let west = RouteGeometry.normalizedLongitude(center.longitude - longitudeSpan / 2)

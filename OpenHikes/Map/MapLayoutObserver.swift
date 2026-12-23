@@ -2,24 +2,15 @@
 //  MapLayoutObserver.swift
 //  OpenHikes
 //
-//  How the row along the map's bottom hears that the map changed size.
-//
-//  That row — the "my location" button, the credit line and the pill above it
-//  — is placed by a constant measured from the map's own height: see
-//  `MapCoordinator+TrackingButton.swift`. So it is measured again whenever the
-//  height moves, and SwiftUI was what said that it had. On a phone a turn
-//  swaps the sheet for the side panel, which is an input of ``MapView``, so
-//  `update(_:_:)` ran and measured on its way through.
-//
-//  An iPad keeps the panel either way up. Turning one changes no input,
-//  `MapView.==` holds, and `update` never runs: the row stayed where the other
-//  way up had put it, which after a turn to landscape is 300 points under the
-//  bottom edge, the record and trail buttons with it. A window resized on
-//  iPadOS 26 is the same case at every size in between.
+//  How the row along the map's bottom hears that the map changed size. The row
+//  is placed by a constant measured from the map's own height, and a window can
+//  change size and keep the side panel, as an iPad's does when it turns. No
+//  input of ``MapView`` changes then, so `update(_:_:)` never runs, and the row
+//  would stay where the old height had put it.
 //
 //  So the map says so itself. `MKMapView` is not meant to be subclassed, and
-//  its delegate hears about the region and never about the bounds; a subview
-//  pinned to the map's height is laid out exactly when that height changes.
+//  its delegate hears nothing of the bounds, but a subview pinned to the map's
+//  height is laid out exactly when that height changes.
 //
 
 #if os(iOS)
@@ -54,14 +45,10 @@ final class MapLayoutObserver: UIView {
 }
 
 extension MapView {
-    /// Has the map's bottom row follow the map's own size — see the file
-    /// header for why SwiftUI cannot be what tells it.
-    ///
-    /// No width, so there is nothing of it to draw or to touch, and the map's
-    /// full height, so its bounds change with the map's and at no other time.
+    /// Has the map's bottom row follow the map's own size. No width, so there is
+    /// nothing of it to draw or to touch.
     func addLayoutObserver(to mapView: MKMapView, _ coordinator: Coordinator) {
-        // The map holds the observer through its subviews, and the coordinator
-        // through its delegate. Weak, so neither loop closes.
+        // Weak, so neither the map's subviews nor its delegate closes a loop.
         let observer = MapLayoutObserver { [weak coordinator, weak mapView] in
             guard let coordinator, let mapView else { return }
             coordinator.applySheetTopIfGeometryChanged(on: mapView)

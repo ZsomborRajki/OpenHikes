@@ -3,37 +3,23 @@
 //  OpenHikes
 //
 //  What the map's glyph pills are made of: capsules of glass, one per button,
-//  stacked in a container that merges them into one shape.
-//
-//  The camera pill and the trail maker's pill each built these for
-//  themselves — the same button, the same capsule, the same container and
-//  stack, and the same three figures — and one of them already reached into
-//  the other for the fourth. They sit in one slot and take turns in it, so a
-//  point of difference between them is a slot that changes size as it changes
-//  hands. What each pill owns is which buttons it offers and what they do.
+//  stacked in a container that merges them into one shape. Pills take turns in
+//  one slot, so a difference between them would be a slot that changes size.
 //
 
 #if os(iOS)
 import UIKit
 
 enum MapGlassPill {
-    /// The height every floating control on this map shares, so they line up
-    /// across it rather than merely sitting near each other. The tracking
-    /// pill and the *Search this area* pills take their size from here too —
-    /// see ``MapView/makeTrackingPill(for:_:)``.
-    ///
-    /// The audit's minimum, because it is what each glyph button is sized to:
-    /// a control on this map is exactly as big as it has to be to be hit.
+    /// The height every floating control on this map shares: the audit's minimum,
+    /// so a control is exactly as big as it has to be to be hit.
     static let controlSize = AccessibilityMetrics.minimumTapTarget
-    /// Over the 4pt gap between the buttons, so their glass merges into one
-    /// shape at rest while each button stays a target of its own — the
-    /// opposite of ``ActionTileMetrics/glassSpacing``, which keeps the sheet's
-    /// tiles apart until their row tightens.
+    /// Over the 4pt gap between the buttons, so their glass merges into one shape
+    /// while each button stays a target of its own.
     private static let glassMergeSpacing: CGFloat = 10
     private static let buttonSpacing: CGFloat = 4
     private static let symbolPointSize: CGFloat = 17
 
-    /// A glyph at the size and weight the pills draw every glyph at.
     static func symbol(_ name: String) -> UIImage? {
         UIImage(
             systemName: name,
@@ -44,16 +30,10 @@ enum MapGlassPill {
         )
     }
 
-    /// One glass capsule with a glyph-only button inside it.
-    ///
-    /// The button is sized to ``AccessibilityMetrics/minimumTapTarget`` rather
-    /// than to its symbol, and carries a spoken name of its own: a glyph is
-    /// not a label, and `performAccessibilityAudit` measures both — the same
-    /// rule ``minimumTapTarget()`` and the explicit `accessibilityLabel`s
-    /// enforce on the SwiftUI side.
-    ///
-    /// Both halves are handed back, for a pill that re-dresses a button in
-    /// place — see ``MapTrailDraftControlsView/setRecording(_:)``.
+    /// One glass capsule with a glyph-only button inside it, sized to
+    /// ``AccessibilityMetrics/minimumTapTarget`` and not to its symbol, with a
+    /// spoken name of its own. Both halves are handed back, for a pill that
+    /// re-dresses a button in place.
     static func button(
         symbol: String,
         label: String,
@@ -84,14 +64,9 @@ enum MapGlassPill {
         return (glass, button)
     }
 
-    /// Stacks `capsules` top to bottom — or, for the activity capsule, side
-    /// by side — in one glass container that fills `host`.
-    ///
-    /// Grouped the way iOS groups bar items: a glass container renders every
-    /// glass shape in one pass and merges them as they come close, so they
-    /// read as one pill with seams rather than as floating circles — which is
-    /// what they are below iOS 26, see ``MapGlass``. A hidden capsule leaves
-    /// the stack, so the pill is only as tall as what it offers.
+    /// Stacks `capsules` top to bottom, or side by side, in one glass container
+    /// that fills `host`. A hidden capsule leaves the stack, so the pill is only as
+    /// tall as what it offers.
     static func install(_ capsules: [UIView], in host: UIView, axis: NSLayoutConstraint.Axis = .vertical) {
         let container = MapGlass.container(spacing: glassMergeSpacing)
 

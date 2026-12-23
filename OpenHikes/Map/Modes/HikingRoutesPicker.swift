@@ -3,30 +3,18 @@
 //  OpenHikes
 //
 //  *Hiking Routes*: the switch as two pictures of the same ground, one clean
-//  and one with the marked routes over it, so the choice shows what it does
-//  before it is made. On *Map Modes* it sits under the map cards, because
-//  the layer is drawn over whichever of them is chosen — see ``TileLayer``.
+//  and one with the marked routes over it.
 //
-//  *Map Modes* is its only place, deliberately. Not on the hike detail's *On
-//  the Map* card: every other row there is that hike's, so a choice among
-//  them reads as this hike's, and it is every map's on every device the
-//  setting syncs to. And no longer in the trail maker's *On the Map*
-//  section, which drew the same pair, bound to the same setting: *Map
-//  Modes* opens from the pill the location button stands in while the maker
-//  is up, so it was the one choice offered twice.
+//  *Map Modes* is its only place. On the hike's own *On the Map* card a choice
+//  would read as that hike's, and this one is every map's on every device.
 //
-//  The pictures are fixed, not drawn from the layer: a live one would need
-//  the layer's squares for wherever the hiker is, and would show nothing
-//  where no route is marked, which is where the choice most needs showing.
-//  Both are the same square of the Bavarian Alps around Oberammergau,
-//  OpenStreetMap's map with the layer over one of them, so *Map Modes*
+//  The pictures are fixed: a live one would show nothing where no route is
+//  marked. Both are OpenStreetMap's map of the same ground, so *Map Modes*
 //  credits OpenStreetMap for them whatever is chosen.
 //
-//  The caption names both of the layer's sources: OpenStreetMap, whose routes
-//  these are, and Waymarked Trails, whose map style the lines and signs are
-//  drawn to — see ``HikingRoutesStyle``. The line on the map credits only
-//  whose data is drawn, so this is the one place the app says where the look
-//  came from, and it stays while the look does.
+//  The caption credits OpenStreetMap for the routes and Waymarked Trails for
+//  the look (``HikingRoutesStyle``). It is the one place the app says where the
+//  look came from, and it stays while the look does.
 //
 
 import SwiftUI
@@ -39,10 +27,9 @@ struct HikingRoutesPicker: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            // One above the other where the two side by side are wider than
-            // the sheet, which an accessibility text size makes them: a row
-            // that does not fit widens everything stacked with it, the ✕ and
-            // the credits included, past the screen's edges.
+            // One above the other where the two are wider than the sheet, as at an
+            // accessibility text size: a row that does not fit widens everything
+            // stacked with it past the screen's edges.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: Self.cardSpacing) { options }
                 VStack(spacing: Self.cardSpacing) { options }
@@ -75,7 +62,6 @@ struct HikingRoutesPicker: View {
     }
 }
 
-/// One of the two: its picture, framed as a map card is, and its name.
 private struct HikingRoutesOption: View {
     let title: Text
     let image: ImageResource

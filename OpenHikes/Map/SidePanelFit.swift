@@ -2,83 +2,50 @@
 //  SidePanelFit.swift
 //  OpenHikes
 //
-//  How tall ``MapSidePanel`` stands where its window has height to spare.
+//  How tall ``MapSidePanel`` stands where its window has height to spare: as
+//  tall as the screen on top of the sheet's stack needs, from the top edge.
 //
-//  The panel was the window's height everywhere, which is all an iPhone on its
-//  side has. On an iPad the same column is close to three times as tall as a
-//  recording has anything to say in: a card of figures at the top and glass
-//  under it down to the bottom edge, over map the hiker could have been
-//  reading. So at a regular height the panel is as tall as the screen on top
-//  of the sheet's stack needs, and stands at the top of the leading edge, so
-//  the search field and the bar stay where they were as it changes height.
+//  A navigation stack takes whatever height it is offered, so the screens say
+//  what they need, in three figures added up here:
 //
-//  ## What a screen asks for
+//  - the bars the stack draws around the screen, from `sidePanelScreen(depth:)`
+//  - what the screen draws beside its scroll view, from `fitsSidePanel()`
+//  - what that scroll view has to scroll, from `fitsSidePanel()` too
 //
-//  A navigation stack takes whatever height it is offered, so nothing in
-//  SwiftUI's own layout can say how tall its screen would like to be. The
-//  screens say it themselves, in three figures that the model adds up:
+//  **None of them may move when the panel does.** A scroll view's overflow plus
+//  the panel's height would be the plain measure, and both follow the panel and
+//  arrive apart, so every correction would call for another.
 //
-//  - the bars the stack draws around the screen, from `sidePanelScreen(depth:)`;
-//  - what the screen draws beside its scroll view rather than inside it — the
-//    search field over the hikes list, *Details | History* over a hike — and
-//  - what that scroll view has to scroll, both from `fitsSidePanel()`.
+//  The keyboard is in none of them, because the panel is laid out inside the
+//  safe area, the keyboard's included.
 //
-//  **Not one of them moves when the panel does**, and that is why there are
-//  three. The plain measure is the one scroll view's overflow added to the
-//  panel's height, which are two readings that both follow the panel and
-//  arrive apart: a pass that has one new and the other old asks for a height
-//  that is wrong by exactly the change under way, the panel takes it, and the
-//  next pass is wrong by the correction. A sum of figures that do not depend
-//  on the answer has nothing to chase.
-//
-//  The keyboard is in none of them. The panel is laid out inside the safe
-//  area, the keyboard's included, so it is never under the keys; a list of
-//  suggestions longer than what is left above them is given all of it, and
-//  scrolls.
-//
-//  ## Which screen is asked
-//
-//  The one on top, by how deep it is in the stack — see
-//  ``EnvironmentValues/sidePanelDepth``. A screen pushed over keeps what it
-//  asked for, because nothing about it changes while it is covered and so it
-//  will not say it again when the screen over it is popped. A screen that has
-//  not asked yet changes nothing: the panel keeps the height it has until the
-//  new screen is laid out, rather than opening to the whole window for the
-//  frame in between.
-//
+//  The screen on top is asked, by its depth in the stack. A screen pushed over
+//  keeps what it asked for, because it will not say it again when it is
+//  uncovered. While a new screen has not asked yet, the panel keeps its height.
 
 import SwiftUI
 
 @Observable
 final class SidePanelFit {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
+    /// Nonisolated for the reason ``LocationManager``'s is.
     nonisolated deinit { /* intentionally empty */ }
 
-    /// The coordinate space each of the sheet's screens is laid out in, which
-    /// its scroll view measures itself against. Named by
-    /// `sidePanelScreen(depth:)`.
+    /// The coordinate space each of the sheet's screens is laid out in, which its
+    /// scroll view measures itself against.
     ///
-    /// `nonisolated` because it is read inside `onGeometryChange`'s transform,
-    /// which the iOS 26 SDK makes a `@Sendable` closure. Swift 6.4 lets the
-    /// main-actor default pass there, and the Swift 6.3 that CodeQL builds
-    /// with does not.
+    /// `nonisolated` because `onGeometryChange`'s transform reads it, a `@Sendable`
+    /// closure that Swift 6.3, which CodeQL builds with, holds to that.
     nonisolated static let screenSpace = "side-panel-screen"
 
-    /// How tall the panel stands, or `nil` for the whole height of its window:
-    /// at a compact height, and until the first screen has been laid out.
-    ///
-    /// The one thing here a view reads, and ``MapSidePanel`` is the view.
+    /// How tall the panel stands, or `nil` for the whole height of its window. The
+    /// one thing here a view reads, and ``MapSidePanel`` is the view.
     private(set) var height: CGFloat?
 
-    /// Whether the window has height to spare, which a compact one has not:
-    /// an iPhone on its side shows less of every screen than the screen has,
-    /// so its panel keeps the window's height. Written by
-    /// ``SheetLayoutReader``, where the size class is read.
+    /// Whether the window has height to spare, which a compact one has not.
+    /// Written by ``SheetLayoutReader``.
     ///
-    /// What the screens asked for is kept while this is off. A closed iPhone
-    /// Duo turned on its side and opened again is the same panel and the same
-    /// screens, and they will not ask twice.
+    /// What the screens asked for is kept while this is off: the same screens can
+    /// be back in the same panel when it comes on, and they will not ask twice.
     var fitsContent: Bool {
         get { storedFitsContent }
         set {
@@ -88,7 +55,6 @@ final class SidePanelFit {
         }
     }
 
-    /// What a screen's scroll view asked for, and which screen it was.
     private struct Content {
         let screen: Int
         let height: CGFloat
@@ -99,37 +65,29 @@ final class SidePanelFit {
     @ObservationIgnored private var contents: [Int: Content] = [:]
     @ObservationIgnored private var depth = 0
     @ObservationIgnored private var lastScreen = 0
-    /// Whether the panel has stood at a fitted height since it was put up,
-    /// which is when a change to it starts being animated — see ``settle()``.
+    /// Whether the panel has stood at a fitted height since it was put up, from
+    /// when a change to it is animated.
     @ObservationIgnored private var hasFitted = false
 
-    /// A name for one screen's scroll view, newer than every name before it.
-    ///
-    /// Two screens can stand at one depth for a moment: a preview tapped over
-    /// another replaces it in place, and the one going can still be laid out
-    /// on its way off. The newer screen's word is the one kept — see
-    /// ``report(content:from:atDepth:)``.
+    /// A name for one screen's scroll view, newer than every name before it. Two
+    /// screens can stand at one depth for a moment, when one replaces the other in
+    /// place, and the newer one's word is kept.
     func nameScreen() -> Int {
         lastScreen += 1
         return lastScreen
     }
 
-    /// The height of the bars the navigation stack draws around the screen at
-    /// `depth` — its safe area, top and bottom. Reported more than once for
-    /// one screen: a pushed screen is laid out before its bar is, and the bar
-    /// is ten points taller once the push has finished.
+    /// The height of the bars around the screen at `depth`: its safe area, top and
+    /// bottom. Reported again as a push finishes, when the bar grows.
     func report(bars height: CGFloat, atDepth depth: Int) {
         guard bars[depth] != height else { return }
         bars[depth] = height
         settle()
     }
 
-    /// The height the screen at `depth` needs inside those bars: what its
-    /// scroll view has to scroll, and what it draws beside that scroll view.
-    ///
-    /// Ignored from a screen older than the one already heard from at that
-    /// depth, which is a screen on its way off — see ``nameScreen()`` — and
-    /// from one deeper than the stack goes, which is a screen being popped.
+    /// The height the screen at `depth` needs inside those bars. Ignored from a
+    /// screen on its way off: one older than the one already heard from at that
+    /// depth, or one deeper than the stack goes.
     func report(content height: CGFloat, from screen: Int, atDepth depth: Int) {
         guard depth <= self.depth else { return }
         if let heard = contents[depth] {
@@ -140,14 +98,9 @@ final class SidePanelFit {
         settle()
     }
 
-    /// The sheet's stack changed: `depth` screens are pushed, the first `kept`
-    /// of them are the screens that were there before.
-    ///
-    /// What any other screen asked for goes with it. A screen popped is
-    /// gone, and so is one a jump replaced from deeper in the stack — a tap
-    /// on a trail's line, or *Record*, assigns the whole path. The next
-    /// screen at that depth is another screen, and the panel would otherwise
-    /// open to the old one's height on its way to the new one's.
+    /// The sheet's stack changed: `depth` screens are pushed, and the first `kept`
+    /// of them were there before. What any other screen asked for is dropped, or
+    /// the next one at its depth would open at the old one's height.
     func show(depth: Int, keeping kept: Int) {
         self.depth = depth
         bars = bars.filter { $0.key <= kept }
@@ -155,9 +108,8 @@ final class SidePanelFit {
         settle()
     }
 
-    /// The panel was taken down — the window is a sheet's again. The screens
-    /// are built anew in the next panel and each says what it needs as it is
-    /// laid out, so nothing heard in this one is kept.
+    /// The panel was taken down. The screens are built anew in the next one, and
+    /// each says again what it needs.
     func forget() {
         bars = [:]
         contents = [:]
@@ -165,14 +117,9 @@ final class SidePanelFit {
         if height != nil { height = nil }
     }
 
-    /// Works ``height`` out again, and publishes it if it moved.
-    ///
-    /// **Animated, except for the first.** A push to a longer screen and a
-    /// place added to a recording are both the panel changing in front of the
-    /// hiker. The first height a panel takes is not:
-    /// it is put up at the window's height because nothing has been laid out
-    /// to measure, and a launch that began with it closing down to its
-    /// contents would be an animation about bookkeeping.
+    /// Works ``height`` out again, and publishes it if it moved. Animated, except
+    /// for the first: a panel is put up at the window's height only because nothing
+    /// has been measured yet.
     private func settle() {
         let fitted: CGFloat?
         if !storedFitsContent {
@@ -180,8 +127,7 @@ final class SidePanelFit {
         } else if let around = bars[depth], let content = contents[depth] {
             fitted = max((around + content.height).rounded(.up), MapSidePanelLayout.minimumHeight)
         } else {
-            // The screen on top has not been laid out yet. Keep the height
-            // the panel has — see the header.
+            // The screen on top has not been laid out yet.
             return
         }
         guard fitted != height else { return }

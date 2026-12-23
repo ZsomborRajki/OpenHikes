@@ -3,21 +3,9 @@
 //  OpenHikes
 //
 //  The selection dot: one annotation that follows an elevation-chart scrub or
-//  an auto-follow match, added, moved and removed straight on `MKMapView`.
-//
-//  Split out of `MapCoordinator.swift` for the same reason the tracking button
-//  was: the coordinator's own file is the observation plumbing, and each thing
-//  that plumbing drives reads better beside its own justification than folded
-//  into the middle of it.
-//
-//  Internal rather than private, which is what a file split costs in Swift —
-//  `private` is file-scoped, and `observeHighlight(_:on:)` and two delegate
-//  callbacks still live next door.
-//
-//  The dot's *view* is here for a second caller as well: an open community
-//  preview's chart stands the same dot on that hike's line, in its own colour
-//  — see `MapCommunityPreviewHighlight.swift`. Two dots, drawn one way, so a
-//  scrub reads the same on the map whoever's trail the chart is of.
+//  an auto-follow match, added, moved and removed straight on `MKMapView`. Its
+//  view is an open community preview's dot too, on that hike's line: see
+//  `MapCommunityPreviewHighlight.swift`.
 //
 
 import MapKit
@@ -27,13 +15,10 @@ import UIKit
 #endif
 
 extension MapView.Coordinator {
-    /// A small filled dot in `tint` with a white ring: the selected hike's,
-    /// in its route tint, and an open preview's, in its listing's colour.
+    /// A small filled dot in `tint` with a white ring.
     ///
-    /// Each kind under a reuse identifier of its own, so whatever a caller
-    /// sets on the view beyond this — the preview's stands in front of the
-    /// pins and is named for UI automation — never turns up on a recycled
-    /// view of the other.
+    /// Each kind has a reuse identifier of its own, so what a caller sets on the
+    /// view beyond this never turns up on a recycled view of the other.
     func highlightDotView(
         for annotation: any MKAnnotation,
         tint: Color,
@@ -64,24 +49,20 @@ extension MapView.Coordinator {
         layer.shadowRadius = 2
         layer.shadowOffset = .zero
         // Faded here as well as on every move, for two views the move never
-        // reaches: a new dot's, which MapKit has not made yet when the move
-        // asks for it, and a recycled one, which comes back at whatever alpha
-        // the last dot on it was left at — a preview opened at the hiker's
-        // feet would otherwise hand its fade to the next preview's dot, a
-        // valley away. See ``updateHighlightOpacity(on:)``.
+        // reaches: a new dot's, which MapKit has not made yet, and a recycled
+        // one, which comes back at the alpha it was left at.
         setAlpha(highlightAlpha(at: annotation.coordinate, on: mapView), on: view)
         return view
     }
 
-    /// Rebuilds the highlight annotation so `viewFor` recreates its dot in the
-    /// new route tint. Cheap — there is at most one such annotation.
+    /// Rebuilds the annotation so `viewFor` recreates its dot in the new tint.
     func refreshHighlightColor(on mapView: MKMapView) {
         guard let annotation = highlightAnnotation else { return }
         mapView.removeAnnotation(annotation)
         mapView.addAnnotation(annotation)
     }
 
-    /// Adds/moves/removes the single highlight annotation. O(1).
+    /// Adds, moves or removes the single highlight annotation.
     func applyHighlight(_ coordinate: CLLocationCoordinate2D?, on mapView: MKMapView) {
         guard let coordinate else {
             if let annotation = highlightAnnotation {
@@ -104,14 +85,9 @@ extension MapView.Coordinator {
         updateHighlightOpacity(on: mapView)
     }
 
-    /// Fades the selection dot when it visually coincides with the "my location"
-    /// puck, so the two don't blend into an ambiguous blob and the user's real
-    /// position stays the one that reads clearly. zPriority doesn't help here —
-    /// MKUserLocationView isn't ordered against custom annotations the normal way.
-    ///
-    /// Both dots, for the same reason: a preview's stands at the trailhead
-    /// until its chart is touched, and a stranger's trailhead can be exactly
-    /// where the hiker is standing.
+    /// Fades both dots where one coincides with the "my location" puck, so the
+    /// hiker's real position stays the one that reads clearly. `zPriority` does not
+    /// help: `MKUserLocationView` isn't ordered against custom annotations.
     func updateHighlightOpacity(on mapView: MKMapView) {
         updateOpacity(of: highlightAnnotation, on: mapView)
         updateOpacity(of: communityPreviewHighlight, on: mapView)
@@ -123,8 +99,6 @@ extension MapView.Coordinator {
         setAlpha(highlightAlpha(at: annotation.coordinate, on: mapView), on: view)
     }
 
-    /// Faded within ``overlapThresholdPoints`` of the location puck, and
-    /// opaque anywhere else or with no puck on the map.
     private func highlightAlpha(at coordinate: CLLocationCoordinate2D, on mapView: MKMapView) -> CGFloat {
         guard let userCoordinate = mapView.userLocation.location?.coordinate else { return 1 }
         let selectionPoint = mapView.convert(coordinate, toPointTo: mapView)

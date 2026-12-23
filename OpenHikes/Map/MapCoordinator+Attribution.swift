@@ -2,28 +2,14 @@
 //  MapCoordinator+Attribution.swift
 //  OpenHikes
 //
-//  The one thing about the credit line's placement that Auto Layout cannot do
-//  on its own: closing the gap it leaves behind when there is nothing to
-//  credit.
+//  Closing the gap the credit line leaves at the foot of the leading column
+//  when there is nothing to credit, which Auto Layout cannot do on its own: a
+//  hidden view still takes part in layout. The system base map hides the line,
+//  because MapKit draws its own **Legal** link.
 //
-//  Everything else up there is a constraint. The line's bottom is the sheet's
-//  to drive — `applySheetTop(on:)` next door writes it, once, for the whole
-//  leading-edge stack — and the camera pill hangs a fixed gap above the line,
-//  so a credit that wraps onto a second row or grows with the reader's text
-//  size moves the pill without anybody being told. See
-//  ``MapView/addPhotoControls(to:_:alignedTo:)``.
-//
-//  What breaks that is `isHidden`. A hidden view still takes part in layout,
-//  and the system base map hides this one — MapKit draws its own **Legal**
-//  link, so the app must not draw a second credit beside it. Left alone, the
-//  pill would then float a credit line's height above the sheet with nothing
-//  drawn in between. So the pill has two constraints, one for each case, and
-//  this is where exactly one of them is on.
-//
-//  Two pills share that slot — the camera's and the maker's, which are offered
-//  on opposite signals and so can never both draw — and each carries its own
-//  pair, because a constraint belongs to one view. Both pairs are switched
-//  here, together, off the same question.
+//  So whatever stands on the line has one constraint for each case, and this
+//  is where exactly one of them is on. The rest of that column is constraints:
+//  a credit that wraps or grows moves what stands on it by itself.
 //
 
 import MapKit
@@ -32,23 +18,17 @@ import UIKit
 #endif
 
 #if os(iOS)
-/// One pill's ways of standing at the foot of the leading column: a fixed gap
-/// above the credit line, flush with where the line's bottom would be when
-/// there is no line drawn, and — while the activity capsule is up — a fixed
-/// gap above the capsule, which takes the foot of the column then. See
-/// `MapCoordinator+ActivityCapsule.swift`.
-///
-/// A constraint belongs to one view, so each pill in the slot carries a set of
-/// its own, built against the same anchors by
-/// ``MapView/placeInCreditLineSlot(_:on:_:alignedTo:)``. The capsule's own has
-/// no third, because it is what the third stands on.
+/// One view's ways of standing at the foot of the leading column: a fixed gap
+/// above the credit line, flush with where the line's bottom would be when no
+/// line is drawn, or, while the activity capsule is up, a fixed gap above the
+/// capsule. One set a view, because a constraint belongs to one view. The
+/// capsule's own has no third.
 struct CreditLineClearance {
     let above: NSLayoutConstraint
     let flush: NSLayoutConstraint
     var onCapsule: NSLayoutConstraint?
 
-    /// Turns on whichever of the three `wantsFlush` and `standsOnCapsule`
-    /// call for, and does nothing when it is already the one that is on.
+    /// Turns on whichever of the three is called for.
     func apply(flush wantsFlush: Bool, onCapsule standsOnCapsule: Bool = false) {
         let wanted = if standsOnCapsule, let onCapsule { onCapsule } else { wantsFlush ? flush : above }
         guard !wanted.isActive else { return }
@@ -63,17 +43,10 @@ struct CreditLineClearance {
 }
 
 extension MapView {
-    /// Puts a glyph pill in the slot on the map's leading edge directly above
-    /// the credit line, withdrawn until its first visibility pass says
-    /// otherwise, and hands back the pair that picks between the line's two
-    /// cases — `nil` before there is a credit line to hang it from.
-    ///
-    /// Both pills in that slot — the camera's, see
-    /// ``addPhotoControls(to:_:alignedTo:)``, and the maker's, see
-    /// ``addTrailDraftControls(to:_:alignedTo:)`` — are placed here, because
-    /// they take turns in one place and ride the sheet as one row. Two
-    /// spellings of that geometry is two pills that drift a point apart as
-    /// they change hands.
+    /// Puts a glyph pill in the slot directly above the credit line, withdrawn
+    /// until its first visibility pass, and hands back what picks between the
+    /// line's cases, or `nil` before there is a credit line. One place for every
+    /// pill in that slot, because they take turns in it.
     func placeInCreditLineSlot(
         _ pill: UIView,
         on mapView: MKMapView,
@@ -110,31 +83,22 @@ extension MapView {
 }
 
 extension MapView.Coordinator {
-    /// Leaves room above the credit line for the pills in its slot, or closes
-    /// that room when there is no line to leave it for.
+    /// Leaves room above the credit line for what stands on it, or closes that
+    /// room when there is no line.
     ///
-    /// Idempotent, and deliberately so: this runs from the tile-source pass,
-    /// which is reached on every provider change, and `NSLayoutConstraint`
-    /// activation invalidates the map's layout whether or not anything moved.
-    /// The map is the one view here that cannot afford a free layout pass.
-    ///
-    /// An absent pair is the ordinary case during `makeMapView`, where the
-    /// pills are built one after the other and each calls this as soon as it
-    /// has its own.
+    /// Writes nothing when nothing changed, because activating a constraint
+    /// invalidates the map's layout, and every tile-source pass asks. An absent
+    /// pair is ordinary during `makeMapView`, where each pill calls this as soon
+    /// as it has its own.
     func applyCreditLineClearance() {
         guard let attributionView else { return }
         let wantsFlush = attributionView.isHidden
-        // The capsule takes the line's place at the foot of the column while
-        // it is up, and the pills stand on it.
+        // The capsule takes the foot of the column while it is up.
         activityCapsule.clearance?.apply(flush: wantsFlush)
         let onCapsule = activityCapsule.isUp
         photoControlsClearance?.apply(flush: wantsFlush, onCapsule: onCapsule)
         trailDraftClearance?.apply(flush: wantsFlush, onCapsule: onCapsule)
-        // And the maker's draw button, which has the slot while the maker's
-        // screen is up.
         traceMap.clearance?.apply(flush: wantsFlush, onCapsule: onCapsule)
-        // The junction warnings button stands on the line when neither pill
-        // is up, so it takes the same answer.
         applyJunctionButtonPlacement()
     }
 }

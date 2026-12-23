@@ -2,13 +2,9 @@
 //  MapSheet+PhotoGallery.swift
 //  OpenHikes
 //
-//  Opening the sheet's photographs full screen — see ``PhotoGallery``.
-//
-//  Not destinations: a photograph is opened over the screen it is on, and that
-//  screen stays where it is on the stack. That is also what keeps a shared
-//  hike's pictures alive under its gallery, since the files belong to the
-//  visit underneath, which keeps them for as long as its route is on the
-//  stack.
+//  Opening the sheet's photographs full screen: see ``PhotoGallery``. Not a
+//  destination, so the screen underneath stays on the stack, which is what
+//  keeps a shared hike's downloaded files.
 //
 
 import OpenHikesData
@@ -29,8 +25,7 @@ extension MapSheet {
         }
     }
 
-    /// One of a shared hike's photographs, over the preview that downloaded
-    /// them.
+    /// One of a shared hike's photographs, over its preview.
     func openGallery(of listing: CommunityListing, photos: [CommunityGalleryPhoto], at index: Int) {
         guard let opening = photos.first(where: { $0.index == index }) else { return }
         presentation.photoGallery.open(at: .file(opening.fileURL)) {
@@ -41,29 +36,22 @@ extension MapSheet {
                 listing: listing,
                 onShowOnMap: presentation.makeRoomForTheMap,
                 community: appModel.community,
-                // The preview underneath, so a gallery opened before the last
-                // of a curated route's Commons photographs landed pages on to
-                // them.
+                // So a gallery opened before the last of a curated route's Commons
+                // photographs landed pages on to them.
                 live: CommunityPhotoViewer.Live(
                     session: presentation.communityPreview(of: listing),
                     blockList: appModel.communityBlocks,
                     review: appModel.communityReview
                 ),
-                // Absent on a launch with no transport, which is every hosted
-                // suite and every UI scenario that did not ask for one — the
-                // rule the share button and the community list already follow,
-                // so a menu is never drawn over an action the launch could not
-                // perform.
+                // Absent on a launch with no transport, so a menu is never drawn
+                // over an action the launch could not perform.
                 actions: appModel.communityTransport.map { transport in
                     CommunityPhotoViewer.Context(
                         listing: listing,
                         blockList: appModel.communityBlocks,
                         transport: transport,
-                        // Whether this account may take a contribution down —
-                        // a fact about the account rather than about the
-                        // photograph — and where a takedown is recorded so the
-                        // trail behind this gallery stops drawing it. See
-                        // ``CommunityReviewQueue``.
+                        // Whether this account may take a contribution down, and where
+                        // a takedown is recorded so the trail behind stops drawing it.
                         review: appModel.communityReview
                     )
                 }

@@ -3,22 +3,13 @@
 //  OpenHikes
 //
 //  A plain line with an outline: the trail being drawn in the maker, the red
-//  line of a recording, and the shared hikes' lines in the Community tab. All
-//  of them sit on the same basemaps a hike's own line does, and a hike's line
-//  carries a border by default — see ``RouteStyle/defaultBorder(onDarkMap:)``
-//  — so these carry the same one, or the line on top of a green valley is the
-//  only one that disappears into it. The map decides its colour: see
+//  line of a recording, and the shared hikes' lines. They sit on the maps a
+//  hike's line does, and the map decides the outline's color: see
 //  `MapCoordinator+LineOutlines.swift`.
 //
-//  Drawn the way ``DirectionalPolylineRenderer`` draws a hike's border, and
-//  from the same copy of the line, ``RouteBorderLine``: MapKit's own stroke,
-//  wider, underneath, with the line's stroke cleared back out of it so a
-//  translucent line shows the map through it rather than the border — inside
-//  a layer of its own, so that clear does not take the map with it. Not that
-//  renderer itself, because its dashes come from a ``RouteLinePattern`` and
-//  these lines dash by what their state means — a leg being routed, a leg
-//  that found no path, a recording's live tail — so the border here follows
-//  the renderer's own `lineDashPattern`.
+//  Drawn as ``DirectionalPolylineRenderer`` draws a hike's border, from the
+//  same ``RouteBorderLine``. Not that renderer itself, because its dashes come
+//  from a ``RouteLinePattern``, and these lines dash by what their state means.
 //
 
 import MapKit
@@ -31,14 +22,11 @@ import AppKit
 #endif
 
 nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
-    /// The outline's colour, or `nil` — or a clear colour — for none.
+    /// The outline's color, or `nil`, or a clear color, for none.
     ///
-    /// Held under the lock its copy of the line is kept under, with that
-    /// copy, because it changes on the main thread while MapKit draws on
-    /// its own: when the map turns over (`MapCoordinator+LineOutlines.swift`).
-    /// A draw reads the two together and builds the copy from the colour it
-    /// finds there, so it can neither read the colour as it is written nor
-    /// put a copy in the old colour back after a change has cleared it.
+    /// Held under one lock with the copy built from it, because it changes on
+    /// the main thread while MapKit draws on its own. A draw reads the two
+    /// together, so it cannot put a copy in the old color back after a change.
     var borderColor: CGColor? {
         get { outline.withLockUnchecked { $0.color } }
         set {
@@ -63,30 +51,28 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
         didSet { invalidateBorderLine() }
     }
 
-    /// The outline's colour, and the border's copy of the line in it.
+    /// The outline's color, and the border's copy of the line in it.
     private struct Outline {
         var color: CGColor?
-        /// Built by the first draw that needs it, from ``color``, and never
-        /// changed afterwards, for the reasons ``DirectionalPolylineRenderer``'s
-        /// own copy gives. Dropped with any change it was built from.
+        /// Built by the first draw that needs it and never changed afterwards, as
+        /// ``DirectionalPolylineRenderer``'s own copy is.
         var line: (scale: CGFloat, line: MKPolylineRenderer)?
     }
 
     private let outline = OSAllocatedUnfairLock<Outline>(uncheckedState: Outline())
 
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
-        // One read of the outline for the whole draw — see ``borderColor``.
+        // One read of the outline for the whole draw.
         let border = borderLine(forScale: contentScaleFactor)
         let isolation = border == nil ? nil : isolationBounds(in: mapRect, zoomScale: zoomScale)
         if let isolation { context.beginTransparencyLayer(in: isolation, auxiliaryInfo: nil) }
         if let border {
             context.saveGState()
-            // MapKit can leave a dash on the context, which a copy drawn solid
-            // would otherwise inherit.
+            // MapKit can leave a dash on the context, which a solid copy would
+            // inherit.
             context.setLineDash(phase: 0, lengths: [])
             border.draw(mapRect, zoomScale: zoomScale, in: context)
-            // The line's own stroke, clearing what it covers, so what is left
-            // of the copy is a ring.
+            // Clears what the line covers, and leaves a ring.
             context.setBlendMode(.clear)
             super.draw(mapRect, zoomScale: zoomScale, in: context)
             context.restoreGState()
@@ -95,24 +81,10 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
         if isolation != nil { context.endTransparencyLayer() }
     }
 
-    /// Where to draw the line and its border into a transparency layer, or
-    /// `nil` where they need none: under an opaque line. Asked only for a
-    /// line drawn with a border.
-    ///
-    /// The context MapKit hands a renderer is the tile every overlay at the
-    /// line's level is drawn into, the basemap's tiles first — see
-    /// ``DirectionalPolylineRenderer``'s own `isolationBounds`. So the clear
-    /// that makes the border's copy a ring clears the *map* under the line
-    /// too. An opaque line paints all of it back; a translucent one is laid
-    /// over the empty grid behind the tiles, which shows white, instead of
-    /// over the map — a shared hike's faded line came out a flat pale
-    /// stripe, the street names under it gone. Inside a layer the clear
-    /// reaches only the copy this draw put there, and the layer is laid over
-    /// the map as one.
-    ///
-    /// Only then, because the layer is a bitmap the size of what it covers,
-    /// made on every draw — bounded by the line and its border, so a tile the
-    /// line only crosses a corner of pays for that corner.
+    /// Where to draw the line and its border into a transparency layer, or `nil`
+    /// under an opaque line, which paints back what the clear took. A translucent
+    /// one would be laid over the empty grid, white, instead of over the map: see
+    /// ``DirectionalPolylineRenderer``'s own `isolationBounds`.
     private func isolationBounds(in mapRect: MKMapRect, zoomScale: MKZoomScale) -> CGRect? {
         guard (strokeColor?.cgColor.alpha ?? 0) < 1 else { return nil }
         let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
@@ -125,9 +97,8 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
         outline.withLockUnchecked { $0.line = nil }
     }
 
-    /// The border's copy of the line for a renderer at `scale`, in the
-    /// outline's colour, or `nil` for no outline. Built under the lock the
-    /// colour is held under, from the colour held there.
+    /// The border's copy of the line at `scale`, or `nil` for no outline. Built
+    /// under the lock the color is held under.
     private func borderLine(forScale scale: CGFloat) -> MKPolylineRenderer? {
         outline.withLockUnchecked { outline in
             guard let color = outline.color, color.alpha > 0 else { return nil }
@@ -147,15 +118,19 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
 }
 
 /// The border's copy of a line: MapKit's own polyline renderer, wider, in the
-/// border colour, never added to a map — only drawn from inside another
+/// border color, never added to a map and only drawn from inside another
 /// renderer's draw, under the line it outlines.
 ///
-/// MapKit's stroke rather than a path stroked by hand, because MapKit thins a
-/// line's points to what the zoom can show before stroking it and nothing
-/// outside it can — see ``RouteBorder`` for what the hand-stroked outline
-/// cost. Sized by the outer renderer's `contentScaleFactor`, which is how
-/// MapKit widens the line on top; the copy is never on a map, so its own
-/// factor stays one and the factor goes into its width and dashes instead.
+/// MapKit's stroke, because it thins a line's points to what the zoom can show
+/// and nothing outside it can: a route seen whole, stroked by hand, cost tens
+/// of milliseconds a tile.
+///
+/// MapKit widens a line on a map by its renderer's `contentScaleFactor`, the
+/// screen's scale. The copy is never on a map and its own factor stays one, so
+/// the factor goes into its width and dashes, or the border comes out a third
+/// as wide as the line and hidden under it. Not into the zoom scale: that
+/// thins the points, and would cut corners the line keeps. A renderer drawn in
+/// a test has a factor of one, so no unit test sees any of this.
 nonisolated enum RouteBorderLine {
     /// - Parameters:
     ///   - lineWidth: the outlined line's width, in points.
