@@ -100,6 +100,8 @@ source "$script_directory/lib/simulator.sh"
 source "$script_directory/lib/simulator-templates.sh"
 # shellcheck source=lib/args.sh
 source "$script_directory/lib/args.sh"
+# shellcheck source=lib/lock.sh
+source "$script_directory/lib/lock.sh"
 
 pool_prefix="${OPENHIKES_SIM_POOL_PREFIX:-OpenHikes Pool}"
 pool_max="${OPENHIKES_SIM_POOL_MAX:-5}"
@@ -343,30 +345,15 @@ device_standing() {
 # MARK: The critical section
 
 # One `acquire` at a time across every session, so two started together cannot
-# both read a device as free and both take it. `mkdir` because it is one atomic
-# step; the PID inside lets a lock left by a killed run be taken over rather
-# than wedge the pool.
+# both read a device as free and both take it.
 pool_lock="$claim_root/.lock"
 
 take_pool_lock() {
-    local waited=0
-    until mkdir "$pool_lock" 2>/dev/null; do
-        local holder
-        holder="$(cat "$pool_lock/pid" 2>/dev/null || true)"
-        if [[ -n "$holder" ]] && ! kill -0 "$holder" 2>/dev/null; then
-            rm -rf "$pool_lock"
-            continue
-        fi
-        # Polling the lock itself — the thing being waited on — rather than
-        # sleeping a guess. A holder only ever creates one device inside it.
-        if (( waited >= 1200 )); then
-            echo "Timed out waiting for the pool lock held by pid ${holder:-unknown}." >&2
-            exit 1
-        fi
-        sleep 0.1
-        waited=$((waited + 1))
-    done
-    printf '%s\n' "$$" > "$pool_lock/pid"
+    # A holder only ever creates one device inside it.
+    if ! take_lock "$pool_lock" 120; then
+        echo "Timed out waiting for the pool lock held by pid ${lock_holder:-unknown}." >&2
+        exit 1
+    fi
     trap 'rm -rf "$pool_lock"' EXIT
 }
 

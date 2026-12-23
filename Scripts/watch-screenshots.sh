@@ -103,6 +103,8 @@ source "$repository_root/Scripts/lib/simulator-templates.sh"
 source "$repository_root/Scripts/lib/screenshot-output.sh"
 # shellcheck source=lib/watch-screenshot-map.sh
 source "$repository_root/Scripts/lib/watch-screenshot-map.sh"
+# shellcheck source=lib/args.sh
+source "$repository_root/Scripts/lib/args.sh"
 project="$repository_root/OpenHikes.xcodeproj"
 scheme="OpenHikesWatch"
 
@@ -190,11 +192,11 @@ EOF
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --output) output_root="${2:?--output needs a directory}"; shift 2 ;;
+        --output) require_value "$1" "${2:-}"; output_root="$2"; shift 2 ;;
         --clean) clean_output=true; shift ;;
-        --device) device_name="${2:?--device needs a name}"; shift 2 ;;
-        --device-type) device_type="${2:?--device-type needs a type}"; shift 2 ;;
-        --settle) settle_seconds="${2:?--settle needs a number}"; shift 2 ;;
+        --device) require_value "$1" "${2:-}"; device_name="$2"; shift 2 ;;
+        --device-type) require_value "$1" "${2:-}"; device_type="$2"; shift 2 ;;
+        --settle) require_value "$1" "${2:-}"; settle_seconds="$2"; shift 2 ;;
         --no-build) skip_build=true; shift ;;
         --no-pair) skip_pair=true; shift ;;
         --no-erase) skip_erase=true; shift ;;

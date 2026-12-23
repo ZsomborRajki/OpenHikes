@@ -294,7 +294,7 @@ read_build_arguments() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --out)
-                [[ $# -ge 2 ]] || usage_error "missing value for --out."
+                require_value "$1" "${2:-}"
                 out="$2"
                 shift 2
                 ;;
@@ -539,7 +539,7 @@ pack() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --out|--name)
-                [[ $# -ge 2 ]] || usage_error "missing value for $1."
+                require_value "$1" "${2:-}"
                 if [[ "$1" == --out ]]; then out="$2"; else name="$2"; fi
                 shift 2
                 ;;
@@ -571,12 +571,12 @@ build_elevation() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --out)
-                [[ $# -ge 2 ]] || usage_error "missing value for --out."
+                require_value "$1" "${2:-}"
                 out="$2"
                 shift 2
                 ;;
             --area|--name|--source|--coarser|--jobs)
-                [[ $# -ge 2 ]] || usage_error "missing value for $1."
+                require_value "$1" "${2:-}"
                 arguments+=("$1" "$2")
                 shift 2
                 ;;
@@ -631,7 +631,7 @@ update_planet() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --size)
-                [[ $# -ge 2 ]] || usage_error "missing value for --size."
+                require_value "$1" "${2:-}"
                 [[ "$2" =~ ^[1-9][0-9]*$ ]] || usage_error "--size takes a whole number of megabytes."
                 size="$2"
                 shift 2
