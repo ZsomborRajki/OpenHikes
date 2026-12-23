@@ -4,12 +4,12 @@
 //
 //  Writing what the app knows about a photograph into the photograph.
 //
-//  Two copies leaving the app need this:
+//  Two photographs need this:
 //
-//  - A capture filed into the photo library (``PhotoLibraryWriter``). It is
-//    encoded from a `UIImage`, which carries no EXIF. The asset's own date and
-//    location are what Photos indexes, but an export or an AirDrop carries the
-//    file alone, so the bytes get both too.
+//  - A capture, as it is encoded (``HikePhotoImport``). That is from a
+//    `UIImage`, which carries no EXIF, and *Share*, a hike's archive and the
+//    copy in the photo library all send the stored bytes. The library's asset
+//    has a date and a location of its own, which an export of the file loses.
 //  - A Wikimedia Commons photograph, whose license asks for its credit wherever
 //    the picture goes — see ``credited(_:with:)``.
 //

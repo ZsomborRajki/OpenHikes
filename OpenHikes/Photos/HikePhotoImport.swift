@@ -26,12 +26,15 @@ import os
 import SwiftData
 
 nonisolated enum HikePhotoImport {
+    /// Writes a capture's time and place into its bytes, or answers `nil`.
+    typealias Stamp = @Sendable (Data, Date, CLLocationCoordinate2D?) -> Data?
+
     /// Stores image bytes and attaches them to `hike`. A returned photo is on
     /// disk in both halves, file and row.
     ///
     /// - Parameter writer: Files a second copy in the hiker's photo library.
-    ///   Passed only for a frame from the camera, and only while
-    ///   ``SettingsSwitch/savePhotosToLibrary`` is on.
+    ///   Passed only for a frame from the camera, whose bytes are stamped
+    ///   already, and only while ``SettingsSwitch/savePhotosToLibrary`` is on.
     /// - Parameter assetLocalIdentifier: The library asset these bytes were
     ///   copied out of, checked so the same picture is not attached to one hike
     ///   twice.
@@ -222,12 +225,16 @@ nonisolated enum HikePhotoImport {
         return refiled
     }
 
-    /// Encodes a frame straight off the camera, then stores it as above.
+    /// Encodes a frame straight off the camera, stamps it with the time and the
+    /// place its row gets, then stores it as above. Stamped here, once, so that
+    /// everything that hands on the stored file sends both.
     ///
     /// - Parameter capturedAt: Only the fallback. The frame's own shutter time
     ///   wins whenever the camera reported one, because a capture reaches here
     ///   only when the user accepts it in the review screen — see
     ///   ``CameraCaptureMetadata``.
+    /// - Parameter stamp: The seam the stamp goes through, so a test can fail
+    ///   it.
     @MainActor
     @discardableResult static func add(
         captured frame: CapturedFrame,
@@ -237,15 +244,23 @@ nonisolated enum HikePhotoImport {
         capturedAt: Date = .now,
         placeID: UUID? = nil,
         store: HikePhotoStore = .shared,
+        stamp: @escaping Stamp = { PhotoMetadataStamp.stamped($0, capturedAt: $1, coordinate: $2) },
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> HikePhoto? {
-        guard let data = await encoded(frame, in: store) else { return nil }
+        let taken = frame.capturedAt ?? capturedAt
+        guard let data = await encoded(
+            frame,
+            capturedAt: taken,
+            coordinate: coordinate,
+            stamp: stamp,
+            in: store
+        ) else { return nil }
         return await add(
             data,
             to: hike,
             coordinate: coordinate,
             mirroredBy: writer,
-            capturedAt: frame.capturedAt ?? capturedAt,
+            capturedAt: taken,
             placeID: placeID,
             store: store,
             save: save
@@ -348,12 +363,18 @@ nonisolated enum HikePhotoImport {
         store.store(data, capturedAt: capturedAt, coordinate: coordinate, origin: origin)
     }
 
+    /// The frame's bytes with its time and place in them, or without when the
+    /// stamp fails: there is no other copy of the picture.
     @concurrent
     private static func encoded(
         _ frame: CapturedFrame,
+        capturedAt: Date,
+        coordinate: CLLocationCoordinate2D?,
+        stamp: Stamp,
         in store: HikePhotoStore
     ) async -> Data? {
-        store.encode(frame.image)
+        guard let data = store.encode(frame.image) else { return nil }
+        return stamp(data, capturedAt, coordinate) ?? data
     }
 
     @concurrent
