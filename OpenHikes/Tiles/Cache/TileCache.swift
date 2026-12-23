@@ -412,7 +412,7 @@ nonisolated extension TileCache {
                 reason: decision.reason ?? "unknown",
                 hasStaleCoverage: answeringWithStaleCoverage,
                 token: token,
-                otherwise: .suppressed
+                otherwise: otherAppearance(ofKey: key, after: stored, token: token) ?? .suppressed
             )
         }
 

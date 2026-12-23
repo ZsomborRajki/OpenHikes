@@ -63,6 +63,7 @@ nonisolated struct SyncedSetting: Equatable, Sendable {
     /// second copy of a key is a second thing to get wrong.
     static let all: [Self] = [
         Self(key: SettingsKey.tileProviderID, kind: .text),
+        Self(key: SettingsKey.keptTileProviderID, kind: .text),
         Self(key: SettingsSwitch.hikingRoutes.key, kind: .boolean),
         Self(key: SettingsSwitch.savePhotosToLibrary.key, kind: .boolean),
         // Its `true` sends a hike's line to Wikimedia: see

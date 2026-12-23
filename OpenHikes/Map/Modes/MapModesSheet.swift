@@ -29,6 +29,7 @@ extension View {
     func mapModesSheet(
         _ modals: MapControlModals,
         from presenter: MapControlModals.Presenter,
+        settings: StoredSettings,
         locationManager: LocationManager,
         offlineCountries: OfflineCountries
     ) -> some View {
@@ -36,6 +37,7 @@ extension View {
             MapModesSheetModifier(
                 modals: modals,
                 presenter: presenter,
+                settings: settings,
                 locationManager: locationManager,
                 offlineCountries: offlineCountries
             )
@@ -46,6 +48,7 @@ extension View {
 private struct MapModesSheetModifier: ViewModifier {
     let modals: MapControlModals
     let presenter: MapControlModals.Presenter
+    let settings: StoredSettings
     let locationManager: LocationManager
     let offlineCountries: OfflineCountries
 
@@ -55,6 +58,7 @@ private struct MapModesSheetModifier: ViewModifier {
             onDismiss: modals.mapModesDidDismiss
         ) {
             MapModesView(
+                settings: settings,
                 locationManager: locationManager,
                 offlineCountries: offlineCountries,
                 onClose: modals.mapModes.dismiss,
@@ -65,13 +69,14 @@ private struct MapModesSheetModifier: ViewModifier {
 }
 
 struct MapModesView: View {
+    /// Where the map is chosen, and which one is drawn.
+    let settings: StoredSettings
     /// Read once, by the cards, for the ground their previews show.
     let locationManager: LocationManager
     let offlineCountries: OfflineCountries
     let onClose: () -> Void
     let onOpenOfflineMaps: () -> Void
 
-    @AppStorage(SettingsKey.tileProviderID) private var tileProviderID = TileProvider.default.id
     @AppStorage(.hikingRoutes) private var showsHikingRoutes: Bool
     /// How tall the contents stand, which is how tall the sheet is: nothing
     /// under the credits, and as much of the map as that leaves above them.
@@ -85,9 +90,9 @@ struct MapModesView: View {
     private static let headerSpacing: CGFloat = 8
 
     /// The provider the map is really drawing with, which is not always the
-    /// stored one — see ``TileProvider/provider(id:)``. The ring, the summary
-    /// and the credits follow this.
-    private var selectedProvider: TileProvider { TileProvider.provider(id: tileProviderID) }
+    /// stored one — see ``MapChoice``. The ring, the summary and the credits
+    /// follow this.
+    private var selectedProvider: TileProvider { TileProvider.provider(id: settings.tileProviderID) }
 
     /// The map's credits and the layer's, then every source the sheet shows
     /// a picture of — see ``TileAttribution/mapModes(selected:showsHikingRoutes:cards:)``.
@@ -106,8 +111,8 @@ struct MapModesView: View {
             VStack(spacing: 0) {
                 header
                 MapStylePicker(
-                    tileProviderID: $tileProviderID,
                     selected: selectedProvider,
+                    onChoose: settings.chooseMap,
                     locationManager: locationManager
                 )
                 HikingRoutesPicker(showsHikingRoutes: $showsHikingRoutes)
@@ -176,6 +181,7 @@ struct MapModesView: View {
 
 #Preview("Map Modes") {
     MapModesView(
+        settings: StoredSettings(defaults: .standard),
         locationManager: LocationManager(),
         offlineCountries: OfflineCountries(
             store: OfflineCountryStore(directory: FileManager.default.temporaryDirectory),

@@ -956,6 +956,15 @@ is promoted, and stamps the version at build time: the tags, not
 - **The map is chosen on the map.** *Map Modes* (`MapModesView`) is the only
   place the map and *Hiking Routes* are chosen. Settings keeps only a
   subscriber's subscription row.
+- **The map suits the phone, by the owner's decision, and the choice is never
+  rewritten for it** (`MapChoice`). OpenHikes and OpenHikes Terrain are drawn
+  dark on a dark phone, before anything is chosen too, and a card picked in
+  the phone's other appearance is drawn as picked in both.
+  - The stored id travels through iCloud, so two devices in different
+    appearances would rewrite it for each other without end. A screen reads
+    the map drawn from `StoredSettings.tileProviderID`, never from the key.
+  - The appearance is read in `PhoneAppearanceReader` alone, and not in the
+    background, where the app switcher's snapshots are drawn in both.
 - **The primary surface has two shapes: a sheet in a narrow window, a panel
   beside the map in a wide or a short one.**
   `SheetLayout(windowSize:isCompactHeight:)` is the rule, and
@@ -1085,6 +1094,10 @@ is promoted, and stamps the version at build time: the tags, not
     (`VectorTileClient.Drawing.unavailable`)
   - every tile of a map not drawn in Carto's colors
     (`TileProvider.fallsBackToRasterTiles`)
+- **With no request allowed, the map's other colors stand in** for a tile the
+  device has no copy of (`TileCache.otherAppearance(ofKey:after:token:)`),
+  because the map turns dark with the phone wherever the hiker is. In memory
+  alone, as a provisional tile is.
 - **openstreetmap.org stands beside it while the style is new.**
   `TileProvider.openStreetMapRaster` (`osm_raster`), the card after Apple's
   on *Map Modes*, draws the OSMF's raster tiles alone, for comparison. It

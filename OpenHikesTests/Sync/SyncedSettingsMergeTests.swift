@@ -152,6 +152,7 @@ struct SyncedSettingsMergeTests {
 
         #expect(keys == [
             SettingsKey.tileProviderID,
+            SettingsKey.keptTileProviderID,
             SettingsSwitch.hikingRoutes.key,
             SettingsSwitch.savePhotosToLibrary.key,
             SettingsSwitch.commonsPhotos.key,

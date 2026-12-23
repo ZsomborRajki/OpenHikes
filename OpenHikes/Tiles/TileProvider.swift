@@ -6,6 +6,7 @@
 //  none and leave MapKit's own map in place.
 //
 
+import Algorithms
 import Foundation
 
 /// One choice of map. Add new sources to ``all``. `nonisolated`, because tile
@@ -66,7 +67,8 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
 nonisolated extension TileProvider {
     private static let osmMaximumZ = 19
 
-    /// The default: OpenStreetMap's data, drawn on the device from the
+    /// The default, ``openHikesDark`` on a dark phone (``MapChoice``):
+    /// OpenStreetMap's data, drawn on the device from the
     /// OpenHikes tile server's vector tiles, with the OSMF's raster tiles as
     /// the fallback. The id and the cache keys are the raster style's, so saved
     /// coverage and stored choices keep answering.
@@ -259,6 +261,30 @@ nonisolated extension TileProvider {
 
     static let `default` = openStreetMap
 
+    /// The maps drawn once in light colors and once in dark ones.
+    private static let appearancePairs: [(light: TileProvider, dark: TileProvider)] = [
+        (light: openStreetMap, dark: openHikesDark),
+        (light: openHikesTerrain, dark: openHikesTerrainDark),
+    ]
+
+    /// This map as a light or a dark phone draws it: the half of its pair that
+    /// suits, or itself where it has only one look.
+    func drawn(onDarkPhone isPhoneDark: Bool) -> TileProvider {
+        guard let pair = Self.appearancePairs.first(where: { $0.light.id == id || $0.dark.id == id }) else {
+            return self
+        }
+        return isPhoneDark ? pair.dark : pair.light
+    }
+
+    /// The other half of the pair the provider with `id` belongs to, or `nil`
+    /// for a map with only one look.
+    static func otherAppearance(ofProviderID id: String) -> TileProvider? {
+        appearancePairs.firstNonNil { pair in
+            if pair.light.id == id { return pair.dark }
+            return pair.dark.id == id ? pair.light : nil
+        }
+    }
+
     /// The provider with `id`, or the default if none matches, as for a map
     /// the app no longer has.
     ///
@@ -292,14 +318,6 @@ extension ActiveTileSource {
             urlTemplate: provider.urlTemplate,
             maximumZ: provider.maximumZ
         )
-    }
-}
-
-nonisolated extension TileProvider {
-    /// The provider the map is drawing with, read from `defaults`, for a caller
-    /// outside SwiftUI.
-    static func selected(in defaults: UserDefaults) -> TileProvider {
-        provider(id: defaults.string(forKey: SettingsKey.tileProviderID))
     }
 }
 

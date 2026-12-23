@@ -153,6 +153,7 @@ private extension View {
             .mapModesSheet(
                 modals,
                 from: presenter,
+                settings: model.storedSettings,
                 locationManager: model.locationManager,
                 offlineCountries: model.offlineCountries
             )

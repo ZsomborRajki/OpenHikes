@@ -126,7 +126,7 @@ struct OpenHikesView: View {
     /// file.
     private var usesSidePanel: Bool { sheet.layout == .sidePanel }
 
-    /// The selected tile provider, persisted by *Map Modes*.
+    /// The map drawn, light or dark as the phone is — see ``MapChoice``.
     ///
     /// This and the two below are read from ``StoredSettings`` and never held
     /// as `@AppStorage`, which re-runs the view declaring it on every write any
@@ -265,6 +265,9 @@ struct OpenHikesView: View {
             .background {
                 SheetLayoutReader(presentation: sheet, metrics: sheetMetrics)
             }
+            // Draws nothing either, and is where the phone's appearance is
+            // read, for the same reason.
+            .background { PhoneAppearanceReader(settings: appModel.storedSettings) }
     }
 
     /// The map, and everything presented over it.

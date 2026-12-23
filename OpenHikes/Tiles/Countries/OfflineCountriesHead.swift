@@ -72,7 +72,7 @@ struct OfflineCountriesMapRow: View {
             let selected = TileProvider.provider(id: appModel.storedSettings.tileProviderID)
             if !OfflineCountries.areDrawn(on: selected) {
                 Button {
-                    appModel.storedSettings.setTileProviderID(TileProvider.openStreetMap.id)
+                    appModel.storedSettings.chooseOpenHikesMap()
                 } label: {
                     label(selected: selected)
                 }
