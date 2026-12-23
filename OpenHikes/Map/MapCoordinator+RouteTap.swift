@@ -75,6 +75,20 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         true
     }
 
+    /// Whether a recognizer hears of a touch at all: not of one that comes down
+    /// on a control, which is the control's to the end. Asked this early because
+    /// a finger may drift off its button before it counts as a press.
+    ///
+    /// The finger that draws a route asks for itself as it comes down, because
+    /// MapKit's recognizers wait for that one to fail.
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let mapView = recognizer.view as? MKMapView else { return true }
+        #if os(iOS)
+        if recognizer is TrailStrokeRecognizer { return true }
+        #endif
+        return !views(from: touch.view, upTo: mapView).contains(where: isControl)
+    }
+
     /// The tap waits for MapKit's own double tap and for the maker's press that
     /// drops a pin.
     ///
@@ -116,8 +130,6 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         guard let mapView = recognizer.view as? MKMapView else { return true }
         let point = recognizer.location(in: mapView)
-        // A press on a control is the control's, whatever of the map is under it.
-        if recognizer is UILongPressGestureRecognizer, isOnControl(at: point, in: mapView) { return false }
         #if os(iOS)
         // A finger that paused along the line it is drawing takes hold of no
         // stop and drops no pin.
@@ -235,8 +247,7 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         return coordinates.map { mapView.convert($0, toPointTo: mapView) }
     }
 
-    /// The line a tap at `point` landed on, if any. Apart from the handler,
-    /// because a suite cannot set a recognizer's state or location.
+    /// The line a tap at `point` landed on, if any.
     func routeTapTarget(at point: CGPoint, in mapView: MKMapView) -> RouteTapTarget? {
         guard !isTapClaimed(at: point, in: mapView) else { return nil }
         if isTapOnDrawnRoute(at: point, in: mapView) { return .drawnRoute }
@@ -256,29 +267,35 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     }
 
     /// Whether something on top of the map has a better claim to this tap: a
-    /// control, or any annotation. The recognizer sees every touch, so this is
-    /// all that stops a tap from opening a hike as well as pressing a button.
+    /// control, or any annotation.
     func isTapClaimed(at point: CGPoint, in mapView: MKMapView) -> Bool {
         views(at: point, in: mapView).contains { $0 is MKAnnotationView || isControl($0) }
     }
 
-    /// Whether `point` is on a control over the map. Asked for a press, which
-    /// ``isTapClaimed(at:in:)`` would keep off a stop and a trim's handle: both
-    /// are annotations.
+    /// Whether `point` is on a control over the map.
     func isOnControl(at point: CGPoint, in mapView: MKMapView) -> Bool {
         views(at: point, in: mapView).contains(where: isControl)
     }
 
-    /// Whether `point` is on the dot that says where the hiker is.
-    func isOnUserLocation(at point: CGPoint, in mapView: MKMapView) -> Bool {
-        views(at: point, in: mapView).contains { ($0 as? MKAnnotationView)?.annotation is MKUserLocation }
+    /// Whether `point` is on a dot that answers no tap: the hiker's own, or the
+    /// one a chart moves along a line.
+    func isOnPassiveDot(at point: CGPoint, in mapView: MKMapView) -> Bool {
+        views(at: point, in: mapView).contains { view in
+            guard let annotation = (view as? MKAnnotationView)?.annotation else { return false }
+            return annotation is MKUserLocation || annotation === highlightAnnotation
+                || annotation === communityPreviewHighlight
+        }
     }
 
-    /// The views over the map at `point`, innermost first: a touch lands on a
-    /// label inside a button inside an annotation view.
     private func views(at point: CGPoint, in mapView: MKMapView) -> [UIView] {
+        views(from: mapView.hitTest(point, with: nil), upTo: mapView)
+    }
+
+    /// The views over the map from `innermost` out, because a touch lands on a
+    /// label inside a button inside an annotation view.
+    private func views(from innermost: UIView?, upTo mapView: MKMapView) -> [UIView] {
         var views: [UIView] = []
-        var view = mapView.hitTest(point, with: nil)
+        var view = innermost
         while let current = view, current !== mapView {
             views.append(current)
             view = current.superview
