@@ -11,6 +11,10 @@
 //  `HikePhotoStore.reclaimOrphans(claimedBy:)` cannot tell it from an honestly
 //  empty one. So a fetch that fails sweeps nothing.
 //
+//  **A fetch that succeeds and finds no hike proves no deletion either.** So a
+//  photo file, which nothing can bring back, goes only after an
+//  ``UnclaimedWait``.
+//
 //  Each rule is `static` and is handed its fetch, because nothing makes a
 //  `ModelContext` throw on demand. Without that seam a `guard` here could
 //  become `?? []` with every test still passing.
@@ -120,7 +124,7 @@ extension OpenHikesModel {
         }
     }
 
-    /// Deletes photo files that no hike claims any more.
+    /// Deletes photo files that no hike has claimed for long enough.
     func reclaimOrphanedPhotos(
         in modelContext: ModelContext,
         store: HikePhotoStore = .shared
@@ -135,17 +139,18 @@ extension OpenHikesModel {
     /// unstructured tasks have no order between them.
     @discardableResult static func reclaimOrphanedPhotos(
         from store: HikePhotoStore,
+        now: Date = .now,
         fetchingHikes fetch: () throws -> [Hike]
     ) -> Task<Void, Never>? {
         guard let claimed = try? photoClaims(fetchingHikes: fetch) else { return nil }
         return Task(priority: .utility) {
-            await reclaim(claimed, in: store)
+            await reclaim(claimed, in: store, now: now)
         }
     }
 
     @concurrent
-    private static func reclaim(_ claimed: Set<String>, in store: HikePhotoStore) async {
-        store.reclaimOrphans(claimedBy: claimed)
+    private static func reclaim(_ claimed: Set<String>, in store: HikePhotoStore, now: Date) async {
+        store.reclaimOrphans(claimedBy: claimed, now: now)
     }
 
     /// Deletes ``HikeLocalState`` rows whose hike is no longer in the store.

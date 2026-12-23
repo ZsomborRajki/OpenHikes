@@ -16,12 +16,6 @@ import Testing
 /// A class rather than a value type so `deinit` does the cleanup, the same
 /// arrangement ``TileSandbox`` uses and for the same reason.
 nonisolated private final class ReclaimSandbox: Sendable {
-    /// Comfortably past ``HikePhotoStore/reclaimOrphans(claimedBy:youngerThan:now:)``'s
-    /// grace period, which exists so a photo being written right now is not
-    /// mistaken for an orphan. A file left inside it is never a witness to
-    /// anything.
-    private static let pastTheGracePeriod: TimeInterval = 600
-
     let root: URL
     let store: HikePhotoStore
 
@@ -36,15 +30,8 @@ nonisolated private final class ReclaimSandbox: Sendable {
         try? FileManager.default.removeItem(at: root)
     }
 
-    /// Writes `name` and back-dates it out of the grace period, so the reclaim
-    /// would delete it if nothing claimed it.
-    func writeAgedFile(_ name: String) throws {
-        let url = store.directory.appendingPathComponent(name)
-        try Data("photo bytes".utf8).write(to: url)
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSinceNow: -Self.pastTheGracePeriod)],
-            ofItemAtPath: url.path
-        )
+    func writeFile(_ name: String) throws {
+        try Data("photo bytes".utf8).write(to: store.directory.appendingPathComponent(name))
     }
 
     func exists(_ name: String) -> Bool {
@@ -63,13 +50,13 @@ private struct ClaimedPhotoFixture {
     let stray: String
 }
 
-@Suite("Launch photo reclaim under a failed claim fetch")
+@Suite("Launch photo reclaim")
 struct LaunchPhotoReclaimFailureTests {
     /// What a red run on this suite means, in the terms the user would meet it.
     private static let emptyClaimSetComment: Comment = """
-        The failed claim fetch swept with an empty claim set. In the app this deletes every \
-        photo file on the device, at launch, while the hikes that referenced them stay in the \
-        library pointing at nothing.
+        The failed claim fetch swept with an empty claim set. In the app that ends in deleting \
+        every photo file on the device, while the hikes that referenced them stay in the library \
+        pointing at nothing.
         """
 
     /// A hike holding one photo, with that photo's file on disk beside a stray
@@ -81,27 +68,39 @@ struct LaunchPhotoReclaimFailureTests {
         let hike = Fixture.hike(in: context, title: "Holds the only claim on a file")
         hike.photos.append(photo)
         let stray = "\(UUID().uuidString).jpg"
-        try sandbox.writeAgedFile(photo.fileName)
-        try sandbox.writeAgedFile(stray)
+        try sandbox.writeFile(photo.fileName)
+        try sandbox.writeFile(stray)
         return ClaimedPhotoFixture(sandbox: sandbox, hike: hike, claimed: photo.fileName, stray: stray)
     }
 
-    /// The assertion the whole file exists for, on the photo side.
-    ///
+    /// One launch's sweep, finished.
+    private func sweep(
+        _ sandbox: ReclaimSandbox,
+        at launch: Date,
+        finding hikes: [Hike]
+    ) async throws {
+        let sweep = try #require(
+            OpenHikesModel.reclaimOrphanedPhotos(from: sandbox.store, now: launch) { hikes }
+        )
+        await sweep.value
+    }
+
     /// The failing sweep's task is awaited before anything on disk is read.
-    /// In the correct implementation there is no task — the `guard` is checked
-    /// synchronously and nothing is queued — so `nil` is the refusal, and
-    /// awaiting it is a no-op. Under a `?? []` there *is* one, and awaiting it
-    /// is what puts the destructive sweep before these assertions instead of
-    /// somewhere after them. Without that the only detector would be whether
-    /// a `.utility` task happened to outrun the `#expect`s below, which is
-    /// not a test.
-    @Test("a claim fetch that throws deletes no photo, not even an unclaimed one")
+    /// In the correct implementation there is no task, and awaiting `nil` is a
+    /// no-op. Under a `?? []` there *is* one, and awaiting it puts the
+    /// destructive sweep before these assertions instead of somewhere after
+    /// them.
+    @Test("a claim fetch that throws deletes no photo, not even one whose wait is over")
     func failedClaimFetchReclaimsNothing() async throws {
         let fixture = try sandboxWithClaimedPhoto()
         let (sandbox, claimed, stray) = (fixture.sandbox, fixture.claimed, fixture.stray)
+        let launches = UnclaimedWait.launchesUntilOver()
+        let last = try #require(launches.last)
+        for launch in launches.dropLast() {
+            try await sweep(sandbox, at: launch, finding: [fixture.hike])
+        }
 
-        let refused = OpenHikesModel.reclaimOrphanedPhotos(from: sandbox.store) {
+        let refused = OpenHikesModel.reclaimOrphanedPhotos(from: sandbox.store, now: last) {
             throw LaunchClaimFetchFailure()
         }
         await refused?.value
@@ -110,43 +109,46 @@ struct LaunchPhotoReclaimFailureTests {
         #expect(sandbox.exists(claimed), Self.emptyClaimSetComment)
         #expect(sandbox.exists(stray), Self.emptyClaimSetComment)
 
-        let healthy = try #require(
-            OpenHikesModel.reclaimOrphanedPhotos(from: sandbox.store) { [fixture.hike] }
-        )
-        await healthy.value
-
-        // The control, in the same test: these two files were deletable all
-        // along, so the assertions above are about the refusal rather than
-        // about a sandbox the sweep could never reach.
+        // The control, in the same test: the stray was deletable at that launch.
+        try await sweep(sandbox, at: last, finding: [fixture.hike])
         #expect(!sandbox.exists(stray))
         #expect(sandbox.exists(claimed), Self.emptyClaimSetComment)
     }
 
-    /// The control, for the same reason as on the tile side.
-    @Test("a claim fetch that succeeds still deletes the unclaimed file")
-    func healthyClaimFetchReclaimsTheStrayFile() async throws {
+    /// Signing out of iCloud takes the hikes off the device, and the fetch
+    /// *succeeds* and finds none. Signing in again brings them back.
+    @Test("a library that comes back empty for a while loses no photo")
+    func emptiedLibraryKeepsItsPhotos() async throws {
         let fixture = try sandboxWithClaimedPhoto()
         let (sandbox, claimed, stray) = (fixture.sandbox, fixture.claimed, fixture.stray)
+        let launches = UnclaimedWait.launchesUntilOver()
+        let last = try #require(launches.last)
 
-        let sweep = try #require(
-            OpenHikesModel.reclaimOrphanedPhotos(from: sandbox.store) { [fixture.hike] }
-        )
-        await sweep.value
-
-        #expect(!sandbox.exists(stray))
+        for launch in launches.dropLast() {
+            try await sweep(sandbox, at: launch, finding: [])
+            #expect(sandbox.exists(claimed))
+        }
+        try await sweep(sandbox, at: last, finding: [fixture.hike])
         #expect(sandbox.exists(claimed))
+        #expect(!sandbox.exists(stray), "the control: only the claim kept the other")
+
+        // Signed out once more, the wait starts over.
+        for launch in UnclaimedWait.launchesUntilOver(from: last).dropLast() {
+            try await sweep(sandbox, at: launch, finding: [])
+            #expect(sandbox.exists(claimed))
+        }
     }
 
-    /// A hike whose photo has been removed leaves its file behind — deletion
-    /// is fire-and-forget, so the sweep is the only thing that ever collects
-    /// it. The claim set is honestly empty here, and it sweeps.
-    @Test("a library with no photos is an honest empty claim, and reclaims")
+    /// Deletion is fire-and-forget, so the sweep is the only thing that ever
+    /// collects a file it left behind, the last hike's included.
+    @Test("a library that stays empty gives its photos up once the wait is over")
     func emptyLibraryStillReclaims() async throws {
         let fixture = try sandboxWithClaimedPhoto()
         let (sandbox, claimed, stray) = (fixture.sandbox, fixture.claimed, fixture.stray)
 
-        let sweep = try #require(OpenHikesModel.reclaimOrphanedPhotos(from: sandbox.store) { [] })
-        await sweep.value
+        for launch in UnclaimedWait.launchesUntilOver() {
+            try await sweep(sandbox, at: launch, finding: [])
+        }
 
         #expect(!sandbox.exists(stray))
         #expect(!sandbox.exists(claimed))

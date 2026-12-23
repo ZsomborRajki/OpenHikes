@@ -83,6 +83,8 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// Where the full-size files live. Internal so a test can inspect its own.
     let directory: URL
     private let thumbnailDirectory: URL
+    /// Beside the photos, and not among them, where the sweep would find it.
+    private let unclaimedWait: UnclaimedWait
     // swiftlint:disable:next legacy_objc_type
     private let thumbnails = NSCache<NSString, PhotoImage>()
     /// Where a Wikimedia Commons copy whose file is not here is downloaded
@@ -114,6 +116,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
             Self.thumbnailDirectoryName,
             isDirectory: true
         )
+        unclaimedWait = UnclaimedWait(file: root.appending(path: "UnclaimedPhotos.json"))
         thumbnails.totalCostLimit = Self.thumbnailByteLimit
         thumbnails.countLimit = Self.thumbnailCountLimit
     }
@@ -357,46 +360,23 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         }
     }
 
-    /// Deletes files no ``HikePhoto`` claims any more, and returns how many
-    /// went. Photo deletes are fire-and-forget, so one the app was killed under
-    /// leaves its files behind.
+    /// Deletes files no ``HikePhoto`` has claimed for long enough, and returns
+    /// how many went. A deletion the app was killed under leaves such files, and
+    /// so does one made on another device. An import in flight has no claim yet
+    /// either, because a photo is written before it is attached: the
+    /// ``UnclaimedWait`` covers that too.
     ///
-    /// - Parameters:
-    ///   - claimed: Every file name still spoken for, full-size and thumbnail
-    ///     alike. Must be complete: an under-reported claim deletes a real photo.
-    ///   - youngerThan: Files newer than this are left alone. A photo is written
-    ///     before it is attached, so an import in flight has no claim yet.
-    @discardableResult func reclaimOrphans(
-        claimedBy claimed: Set<String>,
-        youngerThan grace: TimeInterval = 300,
-        now: Date = .now
-    ) -> Int {
+    /// - Parameter claimed: Every file name still spoken for, full-size and
+    ///   thumbnail alike. Must be complete.
+    @discardableResult func reclaimOrphans(claimedBy claimed: Set<String>, now: Date = .now) -> Int {
         assertOffMainThread("Photo reclamation must stay off the main thread")
-        let cutoff = now.addingTimeInterval(-grace)
-        return reclaim(in: directory, claimedBy: claimed, before: cutoff)
-            + reclaim(in: thumbnailDirectory, claimedBy: claimed, before: cutoff)
-    }
-
-    private func reclaim(
-        in directory: URL,
-        claimedBy claimed: Set<String>,
-        before cutoff: Date
-    ) -> Int {
-        guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey]
-        ) else { return 0 }
+        let unclaimed = [directory, thumbnailDirectory]
+            .flatMap(Self.files(in:))
+            .filter { !claimed.contains($0.lastPathComponent) }
+        let due = unclaimedWait.over(for: Set(unclaimed.map(Self.nameInFolder)), at: now)
         var removed = 0
-        for entry in entries {
-            let values = try? entry.resourceValues(
-                forKeys: [.isRegularFileKey, .contentModificationDateKey]
-            )
-            guard values?.isRegularFile == true else { continue }
-            guard !claimed.contains(entry.lastPathComponent) else { continue }
-            guard let modified = values?.contentModificationDate,
-                  modified < cutoff
-            else { continue }
-            if (try? FileManager.default.removeItem(at: entry)) != nil { removed += 1 }
+        for file in unclaimed where due.contains(Self.nameInFolder(file)) {
+            if (try? FileManager.default.removeItem(at: file)) != nil { removed += 1 }
         }
         if removed > 0 {
             Self.logger.info("Reclaimed \(removed, privacy: .public) orphaned photo files.")
@@ -405,6 +385,22 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     }
 
     // MARK: - Files
+
+    private static func files(in directory: URL) -> [URL] {
+        let entries = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isRegularFileKey]
+        )
+        return (entries ?? []).filter { entry in
+            (try? entry.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        }
+    }
+
+    /// A JPEG and its thumbnail have one name, in two folders. Never the whole
+    /// path, which changes when the app is updated.
+    private static func nameInFolder(_ file: URL) -> String {
+        file.pathComponents.suffix(2).joined(separator: "/")
+    }
 
     private func createDirectories() throws {
         try FileManager.default.createDirectory(

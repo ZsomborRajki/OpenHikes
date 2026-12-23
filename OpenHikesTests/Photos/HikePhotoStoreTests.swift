@@ -256,11 +256,11 @@ struct HikePhotoStoreTests {
         _ = await offMain { sandbox.store.thumbnail(for: kept) }
         _ = await offMain { sandbox.store.thumbnail(for: orphaned) }
 
-        let removed = await offMain {
-            sandbox.store.reclaimOrphans(
-                claimedBy: [kept.fileName, kept.thumbnailFileName],
-                now: .now.addingTimeInterval(Self.pastTheGracePeriod)
-            )
+        let claimed: Set = [kept.fileName, kept.thumbnailFileName]
+        var removed = 0
+        for launch in UnclaimedWait.launchesUntilOver() {
+            #expect(removed == 0, "and nothing before the wait is over")
+            removed = await offMain { sandbox.store.reclaimOrphans(claimedBy: claimed, now: launch) }
         }
 
         #expect(removed == 2, "the orphan's full-size file and its thumbnail")
@@ -270,10 +270,10 @@ struct HikePhotoStoreTests {
 
     /// The sweep runs while imports can be in flight, and a photo is on disk
     /// before it is attached — so for a moment a perfectly good picture looks
-    /// exactly like an orphan. Deleting it would be the sweep causing the very
-    /// loss it exists to prevent.
-    @Test("a file too young to have been attached yet is left alone")
-    func reclaimSparesFilesInsideTheGracePeriod() async throws {
+    /// exactly like an orphan. The sweep knows it by never having found it
+    /// before, whatever the file's date and the clock say.
+    @Test("a file that has not been attached yet is left alone")
+    func reclaimSparesAFileNotYetAttached() async throws {
         let sandbox = PhotoStoreSandbox()
         let inFlight = try #require(
             await offMain {
@@ -286,11 +286,56 @@ struct HikePhotoStoreTests {
         )
 
         let removed = await offMain {
-            sandbox.store.reclaimOrphans(claimedBy: [])
+            sandbox.store.reclaimOrphans(claimedBy: [], now: .distantFuture)
         }
 
         #expect(removed == 0)
         #expect(await offMain { sandbox.store.byteCount(of: [.init(inFlight)]) } > 0)
+    }
+
+    /// A JPEG and its thumbnail have the same name. The original is downloaded
+    /// again here once its thumbnail's wait is nearly over.
+    @Test("a file does not take over the wait of its namesake in the other folder")
+    func reclaimTellsAPhotoFromItsThumbnail() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let name = "\(UUID().uuidString).jpeg"
+        let original = sandbox.store.directory.appending(path: name)
+        let thumbnail = sandbox.store.directory.appending(path: "Thumbnails").appending(path: name)
+        try FileManager.default.createDirectory(
+            at: thumbnail.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("thumbnail".utf8).write(to: thumbnail)
+        let launches = UnclaimedWait.launchesUntilOver()
+        for launch in launches.dropLast() {
+            await offMain { _ = sandbox.store.reclaimOrphans(claimedBy: [], now: launch) }
+        }
+        try Data("original".utf8).write(to: original)
+        let last = try #require(launches.last)
+
+        #expect(await offMain { sandbox.store.reclaimOrphans(claimedBy: [], now: last) } == 1)
+        #expect(FileManager.default.fileExists(atPath: original.path))
+        #expect(!FileManager.default.fileExists(atPath: thumbnail.path))
+    }
+
+    /// A Commons copy is downloaded again under the name it had, and its hike
+    /// can be missing at the very next launch.
+    @Test("a file written again under a swept name waits afresh")
+    func reclaimSparesAFileWrittenAgain() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let file = sandbox.store.directory.appending(path: "\(UUID().uuidString).jpeg")
+        try FileManager.default.createDirectory(at: sandbox.store.directory, withIntermediateDirectories: true)
+        try Data("first".utf8).write(to: file)
+        let launches = UnclaimedWait.launchesUntilOver()
+        for launch in launches {
+            await offMain { _ = sandbox.store.reclaimOrphans(claimedBy: [], now: launch) }
+        }
+        try #require(!FileManager.default.fileExists(atPath: file.path))
+        try Data("again".utf8).write(to: file)
+        let next = try #require(launches.last).addingTimeInterval(UnclaimedWait.longestStep)
+
+        #expect(await offMain { sandbox.store.reclaimOrphans(claimedBy: [], now: next) } == 0)
+        #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
     @Test("a sweep of a store that has never written anything is not an error")
@@ -299,8 +344,4 @@ struct HikePhotoStoreTests {
 
         #expect(await offMain { sandbox.store.reclaimOrphans(claimedBy: []) } == 0)
     }
-
-    /// Far enough past a file's write that the grace period no longer covers
-    /// it, without the test having to wait for real time to pass.
-    nonisolated private static let pastTheGracePeriod: TimeInterval = 3600
 }
