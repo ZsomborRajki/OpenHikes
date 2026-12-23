@@ -37,7 +37,7 @@
 set -euo pipefail
 
 # shellcheck source=lib/args.sh
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/args.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/args.sh"
 
 default_project="OpenHikes.xcodeproj/project.pbxproj"
 
