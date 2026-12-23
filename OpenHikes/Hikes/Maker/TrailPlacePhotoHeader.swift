@@ -2,20 +2,13 @@
 //  TrailPlacePhotoHeader.swift
 //  OpenHikes
 //
-//  The photograph at the head of the maker's place card, when the card is
-//  about one — see ``TrailDraftPhotos``.
+//  The photograph at the head of a card about one: the maker's place card
+//  (``TrailDraftPhotos``) and the *Community* tab's photograph screen
+//  (``CommonsPhotoView``). A tap opens it full screen, and the two page
+//  through different answers, so the tap is the caller's.
 //
-//  Wide rather than square, and above the title, because the picture is what
-//  the hiker tapped to see; the card under it is what they can do about it.
-//  The credit sits on the picture, as it does in every gallery that shows a
-//  Commons photograph, because the licence is owed wherever it is shown — see
-//  ``PhotoLicenseCredit``. A tap opens it full screen in the gallery a curated
-//  route's preview uses, paging through everything the searches found — see
-//  ``CommonsPhotoGallery``.
-//
-//  The *Community* tab's photograph screen is headed by the same thing — see
-//  ``CommonsPhotoView`` — and the two page through different answers, so the
-//  tap is the caller's.
+//  The credit sits on the picture, because the license is owed wherever it is
+//  shown (``PhotoLicenseCredit``).
 //
 
 import OpenHikesData
@@ -31,8 +24,8 @@ struct TrailPlacePhotoHeader: View {
 
     private static let height: CGFloat = 180
     private static let cornerRadius: CGFloat = 12
-    /// The card is a phone's width at most, and the picture is drawn at
-    /// three times its points.
+    /// The card is a phone's width at most, and the picture is drawn at three
+    /// times its points.
     private static let maxPixelSize = 1200
 
     var body: some View {
@@ -54,18 +47,18 @@ struct TrailPlacePhotoHeader: View {
         .accessibilityLabel(PhotoLicenseCredit.line(author: photo.credit.author, license: photo.credit.license))
         .accessibilityHint("Opens the photo full screen")
         .accessibilityIdentifier(accessibilityIdentifier)
-        // Beside the button rather than inside it, so a tap on the credit
+        // Beside the button and not inside it, so that a tap on the credit
         // opens its menu and not the viewer.
         .overlay(alignment: .bottomLeading) {
             PhotoLicenseCredit(author: photo.credit.author, license: photo.credit.license)
-                // White over a photograph, rather than the maker's accent the
-                // menu's label would otherwise take — green on a meadow.
+                // White over a photograph, and not the maker's accent, which is
+                // green on a meadow.
                 .tint(.white)
                 .padding(8)
         }
-        // Keyed by the file, so a card the maker hands another place's
-        // photograph never shows the last one's while the new one decodes,
-        // nor after: the last decode, cancelled, hands over nothing.
+        // Keyed by the file, so that a card handed another place's photograph
+        // never shows the last one's, neither while the new one decodes nor
+        // after.
         .task(id: photo.fileURL) {
             image = nil
             await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: Self.maxPixelSize) { image = $0 }
@@ -77,8 +70,8 @@ struct TrailPlacePhotoHeader: View {
 struct TrailDraftPhotoHeader: View {
     let photo: CommonsPhoto
     /// Every photograph the full-screen viewer pages through. Read when the
-    /// viewer opens rather than when this is built, so a search landing
-    /// behind the card does not redraw it.
+    /// viewer opens, so that a search landing behind the card does not redraw
+    /// it.
     let found: () -> [CommonsPhoto]
     let mapController: MapController
 

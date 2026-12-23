@@ -4,42 +4,24 @@
 //
 //  Where *Add Stop* puts a spot, worked out before the button is pressed.
 //
-//  The maker has one verb for a spot on the map, and for a year it had one
-//  answer to where the stop went: into the leg nearest to it, never onto the
-//  end. That was chosen so a press meant as "on the way" would not become a
-//  new destination, and on a loop it was wrong both ways. Past the end of
-//  three quarters of a circle the nearest leg is the first one — the new
-//  point became the first stop and the route doubled back to reach it — or
-//  the last one, where it landed before the destination it was meant to
-//  follow.
+//  **On the line goes in, anywhere else goes onto the end**, by the owner's
+//  decision. Into the nearest leg every time could not draw a loop: past
+//  three quarters of a circle the nearest leg is the first one.
 //
-//  ## On the line goes in, anywhere else goes on
+//  *On the line* is asked two ways. A press is judged on screen, by the leg
+//  under the thumb, which the map hands over as `preferredLeg`. A place or a
+//  photograph is judged on the ground, within ``TrailDraft/onLineMeters`` of
+//  a leg.
 //
-//  A spot **on the drawn line** goes into the leg it is on, as before. A spot
-//  anywhere else becomes the new end of the route, which is where Apple Maps'
-//  own Add Stop puts one and what this screen's list row has always done.
-//  A stop that belongs somewhere else is moved by dragging its row.
-//
-//  *On the line* is asked two ways, because a spot is pointed at two ways. A
-//  press is judged on the glass, by the leg under the thumb, which the map
-//  hands over as `preferredLeg`. A place or a photograph has no thumb on it,
-//  so it is judged on the ground: within ``TrailDraft/onLineMeters`` of a leg.
-//
-//  ## Said before it is done
-//
-//  The card says where the stop will go under its heading, and the map draws
-//  the leg it would add as a dashed line — ``TrailDraft/placementHint(for:)``
-//  and ``TrailDraft/previewCoordinates(for:ofStopAt:)``. Both are read off the
-//  same ``TrailStopPlacement`` the button then acts on, so what is promised is
+//  **Said before it is done.** The card's hint
+//  (``TrailDraft/placementHint(for:)``) and the dashed line on the map
+//  (``TrailDraft/previewCoordinates(for:ofStopAt:)``) are read off the
+//  ``TrailStopPlacement`` the button then acts on, so what is promised is
 //  what happens.
 //
-//  ## A loop closes at its start
-//
-//  A spot beside the first point of a route that has not come back yet is
-//  where a loop closes — ``TrailDraft/closesLoop(at:)``, by the distance
-//  ``RouteShape`` already calls a loop. The card offers that first and *Add
-//  Stop* beside it, since a stop near the start is still a thing a hiker can
-//  mean.
+//  A spot beside the first point of an open route is where a loop closes
+//  (``TrailDraft/closesLoop(at:)``). The card offers that first and *Add
+//  Stop* beside it.
 //
 
 import Algorithms
@@ -49,7 +31,7 @@ import OpenHikesData
 
 /// Where a new stop joins the route.
 nonisolated enum TrailStopPlacement: Equatable, Sendable {
-    /// After the last point: the new end of the route. In a loop, the last
+    /// After the last point: the new end of the route, or in a loop the last
     /// stop before the way back.
     case end
     /// Into an open start or destination field.
@@ -59,17 +41,16 @@ nonisolated enum TrailStopPlacement: Equatable, Sendable {
 }
 
 extension TrailDraft {
-    /// How near a leg a place has to stand to be *on* it: the distance at
-    /// which the trail is said to touch a place at all — see
-    /// ``TrailPlaceAnchor/touchedOffRouteMeters``.
+    /// How near a leg a place has to stand to be *on* it: the distance at which
+    /// the trail is said to touch a place at all.
     static let onLineMeters = TrailPlaceAnchor.touchedOffRouteMeters
 
-    /// Where a stop at `coordinate` would go — see the file header.
+    /// Where a stop at `coordinate` would go. See the file header.
     ///
-    /// - Parameters:
-    ///   - preferredLeg: the leg a press landed on. Ignored when out of range.
-    ///   - reach: how far from a leg, on the ground, still counts as on it.
-    ///     `nil` for a press, which was judged on the glass instead.
+    /// - Parameter preferredLeg: the leg a press landed on. Ignored when out of
+    ///   range.
+    /// - Parameter reach: how far from a leg, on the ground, still counts as on
+    ///   it. `nil` for a press.
     func placement(
         ofStopAt coordinate: CLLocationCoordinate2D,
         preferringLeg preferredLeg: Int? = nil,
@@ -84,7 +65,7 @@ extension TrailDraft {
     }
 
     /// Puts a stop where ``placement(ofStopAt:preferringLeg:onLineWithin:)``
-    /// says it goes. What the place card's *Add Stop* does.
+    /// says it goes.
     func addStop(
         _ coordinate: CLLocationCoordinate2D,
         named name: String = "",
@@ -104,17 +85,15 @@ extension TrailDraft {
     }
 
     /// Whether a spot is where an open route would close into a loop: beside
-    /// its first point, by the distance two ends of a loop may leave.
+    /// its first point, by the distance ``RouteShape`` calls a loop.
     func closesLoop(at coordinate: CLLocationCoordinate2D) -> Bool {
         guard offersReturnToStart, let start = waypoints.first else { return false }
         return RouteGeometry.distanceMeters(from: start.clCoordinate, to: coordinate)
             <= RouteShape.closingToleranceMeters
     }
 
-    /// What the card says about where the stop will go, or `nil` for an open
-    /// field, whose row already says it.
-    ///
-    /// By the pins' numbers, which are what a hiker is looking at.
+    /// What the card says about where the stop will go, by the pins' numbers,
+    /// or `nil` for an open field, whose row already says it.
     func placementHint(for placement: TrailStopPlacement) -> String? {
         switch placement {
         case .field:
@@ -131,9 +110,9 @@ extension TrailDraft {
         }
     }
 
-    /// The line a stop would add, drawn before it is added: from the point it
-    /// would follow, through the spot, to the point it would come before.
-    /// Empty where there is nothing to join it to.
+    /// The line a stop would add: from the point it would follow, through the
+    /// spot, to the point it would come before. Empty where there is nothing to
+    /// join it to.
     func previewCoordinates(
         for placement: TrailStopPlacement,
         ofStopAt coordinate: CLLocationCoordinate2D
@@ -152,8 +131,8 @@ extension TrailDraft {
         }
     }
 
-    /// The way back a closed loop would add: from the last point to the
-    /// first. Empty for a route that cannot close.
+    /// The way back a closed loop would add, or empty for a route that cannot
+    /// close.
     var returnPreviewCoordinates: [CLLocationCoordinate2D] {
         guard offersReturnToStart, let last = waypoints.last, let first = waypoints.first else { return [] }
         return [last.clCoordinate, first.clCoordinate]
@@ -162,14 +141,9 @@ extension TrailDraft {
     /// Which leg of the line runs nearest to `coordinate` and how far from it
     /// that is, or `nil` when there is no line.
     ///
-    /// Measured on the ground rather than on the glass, unlike the leg
-    /// hit-test that answers a thumb: this is a question about where a place
-    /// belongs in a route, and the answer must not depend on how the camera
-    /// happened to be turned.
-    ///
-    /// Distance to the leg's drawn shape rather than to the straight line
-    /// between its ends, so a snapped leg that loops round a spur is judged by
-    /// the path it actually follows.
+    /// On the ground and not on screen, because where a place belongs in a
+    /// route must not depend on the camera. To the leg's drawn shape, so that a
+    /// leg that loops round a spur is judged by its path.
     func nearestLeg(to coordinate: CLLocationCoordinate2D) -> (index: Int, offRouteMeters: Double)? {
         var best: (index: Int, offRouteMeters: Double)?
         for (index, leg) in legs.enumerated() {

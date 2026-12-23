@@ -2,14 +2,11 @@
 //  TrailPlaceCard.swift
 //  OpenHikes
 //
-//  What the maker's place card says, apart from how it is drawn: the card's
-//  title, subtitle and verb for a selection, OpenStreetMap's facts in the
-//  hiker's words, and a coordinate as Apple Maps writes and links it.
-//  `TrailPlaceSheet.swift` is the card itself, and its header is the argument
-//  for it.
+//  What the maker's place card says: its title, subtitle and verb for a
+//  selection, OpenStreetMap's facts in the hiker's words, and a coordinate as
+//  Apple Maps writes and links it. `TrailPlaceSheet.swift` draws it.
 //
-//  A file of its own so the coverage floor keeps measuring this while the
-//  sheet, which is view bodies only CI's unmeasured UI suite evaluates, is on
+//  A file of its own so that the coverage floor measures it: the sheet is on
 //  `Scripts/coverage-exclusions.txt`.
 //
 
@@ -20,12 +17,12 @@ import OpenHikesShared
 import SwiftUI
 
 /// What the card says about the selection, resolved against the drawing as it
-/// is now — `nil` for something that has gone, which closes the card.
+/// is now. `nil` for something that has gone, which closes the card.
 struct TrailPlaceCard: Equatable {
     enum Primary: Equatable {
-        /// - Parameter onLineWithin: how near a leg the spot stands and is
-        ///   on it, for a place or a photograph. `nil` for a dropped pin,
-        ///   whose press the map judged — see `TrailStopPlacement.swift`.
+        /// - Parameter onLineWithin: how near a leg the spot has to stand to be
+        ///   on it. `nil` for a dropped pin, whose press the map judged
+        ///   (`TrailStopPlacement.swift`).
         case addStop(name: String, preferredLeg: TrailLegEnds?, onLineWithin: Double? = nil)
         case removeStop(UUID)
     }
@@ -38,37 +35,36 @@ struct TrailPlaceCard: Equatable {
     var longitude: Double
     var facts: [TrailPlaceFact] = []
     var openStreetMapURL: URL?
-    /// The Wikidata item the place links to — see ``WikidataPlaceSection``.
+    /// The Wikidata item the place links to (``WikidataPlaceSection``).
     var wikidataItem: String?
     var primary: Primary
-    /// The place's id when *Remove* takes it off the trail; `nil` for the
-    /// dropped pin, whose *Remove Pin* takes the pin off the map.
+    /// The place's id when *Remove* takes it off the trail, or `nil` for the
+    /// dropped pin.
     var removablePlace: UUID?
-    /// Whether this is the dropped pin's card — the one whose *Add Stop* also
-    /// takes the pin away, since it has become the stop.
+    /// Whether *Add Stop* also takes the pin away, because it has become the
+    /// stop.
     var isDroppedPin = false
-    /// The Commons photograph this card is about, drawn at its head with its
-    /// credit, or `nil` for every other card.
+    /// The Commons photograph this card is about, or `nil` for every other
+    /// card.
     var photo: CommonsPhoto?
-    /// Where *Add Stop* would put this spot, by the pins' numbers, or `nil`
-    /// for a stop's own card and for a spot going into an open field. See
-    /// ``TrailDraft/placementHint(for:)``. Said under the button's name on a
-    /// card where *Close Loop* leads.
+    /// Where *Add Stop* would put this spot
+    /// (``TrailDraft/placementHint(for:)``), or `nil` for a stop's own card and
+    /// for a spot going into an open field.
     var placementHint: String?
-    /// Whether *Close Loop* is offered: first, on a spot beside the start of
-    /// a route that has not come back, and beside *Remove Stop* on the
-    /// start's own card.
+    /// Whether *Close Loop* is offered: first, on a spot beside the start of a
+    /// route that has not come back, and beside *Remove Stop* on the start's
+    /// own card.
     var offersClosingLoop = false
-    /// The line the map draws dashed while this card is up: the leg *Add
-    /// Stop* would draw, or the way back *Close Loop* would.
+    /// The line the map draws dashed while this card is up: the leg *Add Stop*
+    /// would draw, or the way back *Close Loop* would.
     var previewLine: [RouteCoordinate] = []
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    /// - Parameter photos: What *Search this area* has found, which a
-    ///   photograph's card is resolved against — see ``TrailDraftPhotos``.
+    /// - Parameter photos: what *Search this area* has found, which a
+    ///   photograph's card is resolved against (``TrailDraftPhotos``).
     @MainActor
     init?(
         _ selection: TrailDraftSelection,
@@ -80,15 +76,15 @@ struct TrailPlaceCard: Equatable {
         case .droppedPin:
             guard let spot = droppedPin else { return nil }
             isDroppedPin = true
-            // A label's own name when the pin went down on one — see
-            // `MapTrailDraftFeatures.swift` — and Apple Maps' heading otherwise.
+            // A label's own name when the pin went down on one
+            // (`MapTrailDraftFeatures.swift`).
             title = spot.name.isEmpty ? String(localized: "Dropped Pin") : spot.name
             systemImage = "mappin"
             tint = .red
             latitude = spot.latitude
             longitude = spot.longitude
-            // A named pin's stop keeps that name. An unnamed one is named by
-            // its address when it becomes a stop.
+            // A named pin's stop keeps that name. An unnamed one is named when
+            // it becomes a stop.
             primary = .addStop(name: spot.name, preferredLeg: spot.leg)
         case .place(let id):
             guard let row = draft.placeRows.first(where: { $0.id == id }) else { return nil }
@@ -112,8 +108,8 @@ struct TrailPlaceCard: Equatable {
             let waypoint = draft.waypoints[index]
             let role = draft.role(ofWaypointAt: index)
             title = TrailStopLine.heading(of: waypoint, as: role)
-            // What its row says under the same heading, and the number its
-            // row's dot carries, which a card has no dot to say.
+            // What its row says, and the number its row's dot carries, because
+            // a card draws no dot.
             subtitle = TrailStopLine.detail(
                 of: waypoint,
                 as: role,
@@ -137,21 +133,19 @@ struct TrailPlaceCard: Equatable {
             ].joined(separator: " · ")
             systemImage = "photo"
             tint = .purple
-            // Where the camera stood, which is the spot the picture is of the
-            // view *from* — the one a hiker walks to.
+            // Where the camera stood, which is the spot a hiker walks to for
+            // the view.
             latitude = camera.latitude
             longitude = camera.longitude
-            // Named by its address once it is a stop, as a dropped pin is: a
-            // Commons file name is a camera's `IMG_2041` as often as a place.
+            // Unnamed, because a Commons file name is a camera's `IMG_2041` as
+            // often as a place.
             primary = .addStop(name: "", preferredLeg: nil, onLineWithin: TrailDraft.onLineMeters)
         }
         promise(in: draft)
     }
 
     /// Works out what the card promises before its button is pressed, and the
-    /// line the map draws for it: that the loop closes here — a spot beside
-    /// the start of a route that has not come back, or the start's own card —
-    /// or where *Add Stop* would put the spot.
+    /// line the map draws for it.
     @MainActor
     private mutating func promise(in draft: TrailDraft) {
         switch primary {
@@ -169,11 +163,9 @@ struct TrailPlaceCard: Equatable {
                 previewLine = Self.line(draft.previewCoordinates(for: placement, ofStopAt: coordinate))
                 return
             }
-            // *Close Loop* leads here, so the dashed line is its way back.
-            // *Add Stop* stands beside it and still puts a stop somewhere
-            // else, which the card says by the button's name: under two
-            // buttons a bare "New end of the route" would be read as the
-            // first one's.
+            // *Close Loop* leads here, so the dashed line is its way back. The
+            // hint names *Add Stop*, or under two buttons it would be read as
+            // the first one's.
             offersClosingLoop = true
             placementHint = hint.map { String(localized: "Add Stop: \($0)") }
             previewLine = Self.line(draft.returnPreviewCoordinates)
@@ -184,8 +176,8 @@ struct TrailPlaceCard: Equatable {
         coordinates.map(RouteCoordinate.init)
     }
 
-    /// What a place says under its name: its kind, and how far along the
-    /// route it is met.
+    /// What a place says under its name: its kind, and how far along the route
+    /// it is met.
     nonisolated static func subtitle(kind: String?, distance: Double?) -> String? {
         let along = distance.map { meters in
             let length = Measurement(value: meters, unit: UnitLength.meters)
@@ -236,7 +228,7 @@ extension TrailPlaceFact {
 
 /// How a coordinate is written on the card and in what is shared.
 enum TrailPlaceCoordinates {
-    /// "47.55412° N, 12.97310° E" — Apple Maps' own spelling.
+    /// As Apple Maps writes one: "47.55412° N, 12.97310° E".
     static func text(_ coordinate: CLLocationCoordinate2D) -> String {
         let latitude = abs(coordinate.latitude).formatted(.number.precision(.fractionLength(5)))
         let longitude = abs(coordinate.longitude).formatted(.number.precision(.fractionLength(5)))

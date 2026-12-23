@@ -3,33 +3,15 @@
 //  OpenHikes
 //
 //  What the card on the maker's map is about, drawn on the map: the stop it
-//  is on, larger, and the line its button would add, dashed.
+//  is on, larger, and the line its button would add, dashed
+//  (`TrailStopPlacement.swift`).
 //
-//  ## Said before it is done
+//  The line is straight and in the short dash of a leg waiting for its route,
+//  because the router has not been asked for its shape.
 //
-//  *Add Stop* used to be a button whose effect a hiker found out by pressing
-//  it: the stop went into whichever leg ran nearest, which on a loop was
-//  rarely the one they meant. The rule is simpler now — see
-//  `TrailStopPlacement.swift` — and it is also shown. While a card that can
-//  add to the route is up, the map draws the leg the stop would add, from
-//  the point it would follow through the spot to the point it would come
-//  before; for *Close Loop*, the way back to the start. Straight and in the
-//  short dash a leg waiting for its route wears, because that is what it is:
-//  a line that does not exist yet, whose shape the router has not been asked
-//  for.
-//
-//  ## The stop the card is on
-//
-//  Apple Maps enlarges the marker whose card is open. The maker's pins are
-//  deselected the moment MapKit selects them — see
-//  `MapTrailDraftSelection.swift` — so there is no selection of MapKit's to
-//  draw, and the pin is scaled from ``TrailDraftController/selection``
-//  instead. Its row is tinted off the same value, so the card, the pin and
-//  the row read as one thing.
-//
-//  Both are applied from the draft's one observation pass, like everything
-//  else the maker draws, and each is compared with what is already on the
-//  map first: a tap that changes neither costs nothing.
+//  The pin is scaled from ``TrailDraftController/selection``, because
+//  MapKit's own selection is let go of at once
+//  (`MapTrailDraftSelection.swift`).
 //
 
 import MapKit
@@ -53,11 +35,12 @@ extension MapView.Coordinator {
     static let trailDraftSelectedPinScale: CGFloat = 1.3
     private static let trailDraftPreviewLineWidth: CGFloat = 3
     private static let trailDraftPinResizeSeconds: TimeInterval = 0.2
-    /// The short dash of a leg still being routed — see
-    /// `MapTrailDraftOverlay.swift` for what the three weights mean.
+    /// The short dash of a leg still being routed
+    /// (`MapTrailDraftOverlay.swift`).
     private static let trailDraftPreviewDashes = [2, 8]
 
-    /// Brings the enlarged pin and the dashed line up to the card.
+    /// Brings the enlarged pin and the dashed line up to the card, touching
+    /// only what has changed.
     func applyTrailDraftPreview(_ controller: TrailDraftController, isDrawing: Bool, on mapView: MKMapView) {
         let selected: UUID? = if isDrawing, case .stop(let id) = controller.selection { id } else { nil }
         if selected != trailDraftPreview.selectedStop {
@@ -78,8 +61,8 @@ extension MapView.Coordinator {
         let coordinates = wanted.map(\.clCoordinate)
         let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
         trailDraftPreview.line = line
-        // The level the legs are drawn at, for the reason they are: the tile
-        // overlay is opaque, so anything below it is buried.
+        // The level the legs are drawn at: the tile overlay is opaque, so
+        // anything below it is buried.
         mapView.addOverlay(line, level: .aboveLabels)
     }
 
@@ -108,8 +91,8 @@ extension MapView.Coordinator {
         return CGAffineTransform(scaleX: scale, y: scale)
     }
 
-    /// Grows or shrinks one pin that is on screen. A pin that is not has no
-    /// view, and is given its size when MapKit asks for one.
+    /// Grows or shrinks one pin that is on screen. One that is not has no view,
+    /// and is given its size when MapKit asks for one.
     private func resizeTrailDraftPin(_ id: UUID, on mapView: MKMapView) {
         guard let pin = trailDraftAnnotations.first(where: { $0.waypointID == id }),
               let view = mapView.view(for: pin) else { return }

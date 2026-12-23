@@ -4,26 +4,17 @@
 //
 //  The *make a trail* and *record* buttons, on the map's leading edge.
 //
-//  They sit in the slot ``MapPhotoControlsView`` occupies, and that is a
-//  decision rather than a coincidence of layout. The camera pill is offered
-//  only while a screen is pushed that has attached a hike to photograph, so on
-//  the search screen — the one a hiker is looking at when they decide where to
-//  walk on Saturday — that corner of the map is empty and has been since it
-//  was built. `MapView.addPhotoControls` says so in its own comment. This is
-//  what goes there: the two ways of making a hike that happen on the map.
-//  Importing a file is the third, and it stays beside the list it adds to.
+//  They share ``MapPhotoControlsView``'s slot, and the two can never both be
+//  up: the camera is offered only while a screen is pushed that has a hike to
+//  photograph, and these only while **no** screen is pushed. Neither type
+//  knows of the other.
 //
-//  *Record* is the lower of the two, because the bottom of the column is the
-//  one a thumb reaches first and recording is the one a hiker does standing
-//  at a trailhead. It is on the map rather than in the sheet so it can be
-//  reached at the compact detent, where the sheet draws no list at all.
+//  *Record* is the lower, where a thumb reaches first, and on the map so that
+//  it can be reached at the compact detent.
 //
-//  UIKit for the reason the camera pill is, and it is the same reason twice
-//  over: it has to sit at exactly the height the tracking button sits at,
-//  follow the sheet through ``MapView/Coordinator/applySheetTop(on:)`` without
-//  a SwiftUI pass in between, and fade exactly where the rest of that row
-//  fades. It is built from ``MapGlassPill``, as the camera pill is, and shares
-//  ``MapView/Coordinator/applyCreditLineClearance()`` with it.
+//  UIKit, because it follows the sheet through
+//  ``MapView/Coordinator/applySheetTop(on:)`` with no SwiftUI pass in
+//  between.
 //
 
 import Foundation
@@ -33,16 +24,12 @@ import MapKit
 import OpenHikesData
 import UIKit
 
-/// The pill itself. Owns its appearance and its two actions; where it sits is
-/// decided by ``MapView/Coordinator/applySheetTop(on:)``, which positions the
-/// whole leading-edge column together.
+/// The pill itself. ``MapView/Coordinator/applySheetTop(on:)`` positions it
+/// with the rest of the column.
 final class MapTrailDraftControlsView: UIView {
-    /// The glyph a route is drawn with everywhere this app has one to draw:
-    /// two points and the line between them.
-    ///
-    /// `nonisolated`, as the record glyph's is, because the first-run tips
-    /// about these two buttons draw the same glyphs — see ``MakeTrailTip`` —
-    /// and a tip is not main-actor isolated.
+    /// The glyph a route is drawn with everywhere in the app. `nonisolated`,
+    /// like the record glyph's, because the first-run tips draw them and are
+    /// not main-actor isolated.
     nonisolated static let symbolName = "point.topleft.down.to.point.bottomright.curvepath"
     /// The record button's glyph.
     nonisolated static let recordSymbolName = "record.circle"
@@ -50,7 +37,7 @@ final class MapTrailDraftControlsView: UIView {
     private let onDraw: () -> Void
     private let onRecord: () -> Void
     private let onEndWalkAndRecord: () -> Void
-    /// Kept for ``setWalkToEnd(_:)``, which gives it its question.
+    /// Kept for ``setWalkToEnd(_:)``.
     private(set) var recordButton: UIButton?
     private var recordGlass: UIVisualEffectView?
     /// What ``setRecording(_:)`` last drew, so a repeat is free.
@@ -76,15 +63,11 @@ final class MapTrailDraftControlsView: UIView {
         fatalError("MapTrailDraftControlsView is created in code only")
     }
 
-    /// Takes the record button out of the pill while a recording is under
-    /// way, and puts it back when there is none.
-    ///
-    /// The recording's capsule stands where it stood then, at the foot of the
-    /// column, with Stop where the button was — see
-    /// `MapCoordinator+ActivityCapsule.swift`. A red button above it that only
-    /// opened the recording would be a second Stop that does not stop. The
-    /// map is told to lay out, as ``MapPhotoControlsView/setAddPlaceVisible(_:)``
-    /// tells it, so the pill is one button tall at once.
+    /// Takes the record button out of the pill while a recording is under way.
+    /// The recording's capsule has Stop
+    /// (`MapCoordinator+ActivityCapsule.swift`), and a red button above it that
+    /// only opened the recording would read as a second one. The map is told to
+    /// lay out, so the pill is one button tall at once.
     func setRecording(_ recording: Bool) {
         guard recording != isRecording else { return }
         isRecording = recording
@@ -92,11 +75,9 @@ final class MapTrailDraftControlsView: UIView {
     }
 
     /// Has the record button ask before it ends the walk along `trail`, or
-    /// record straight away when `trail` is `nil`.
-    ///
-    /// A hiker walks or records, never both — see ``RecordingEntry``. A menu
-    /// on the button rather than an alert: it opens from the tap that asked,
-    /// anchored to the button, and dismissing it is the Cancel.
+    /// record straight away when `trail` is `nil`: a hiker walks or records,
+    /// never both (``RecordingEntry``). A menu, because it opens from the tap
+    /// that asked, and dismissing it is the Cancel.
     func setWalkToEnd(_ trail: String?) {
         guard trail != walkToEnd else { return }
         walkToEnd = trail
@@ -130,16 +111,15 @@ final class MapTrailDraftControlsView: UIView {
             identifier: "map-trail-maker-button",
             action: onDraw
         )
-        // The same identifier the sheet's button carried, so everything that
-        // starts a recording by it still finds one.
+        // The UI tests start a recording by this identifier.
         let record = MapGlassPill.button(
             symbol: Self.recordSymbolName,
             label: String(localized: "Record a hike"),
             identifier: "record-hike-button",
             action: onRecord
         )
-        // The configuration's colour rather than the button's tint, which a
-        // plain button on glass does not carry to its glyph.
+        // The configuration's color: a plain button on glass does not carry its
+        // tint to its glyph.
         record.button.configuration?.baseForegroundColor = .systemRed
         recordGlass = record.glass
         recordButton = record.button
@@ -150,37 +130,25 @@ final class MapTrailDraftControlsView: UIView {
 #endif
 
 #if os(iOS)
-/// Where the pill is put on the map.
-///
-/// Here rather than in `MapView.swift` for the reason
-/// ``MapView/addAreaSearchControl(to:_:alignedTo:)`` is in the community
-/// folder: a feature owns the piece of the map it draws, and the file that
-/// builds every control on this map is at its length limit.
+/// Where the pill is put on the map. Here because `MapView.swift` is at its
+/// length limit.
 extension MapView {
-    /// The *make a trail* and *record* pill, in the same place the camera
-    /// pill sits.
+    /// The *make a trail* and *record* pill, in the slot the camera pill sits
+    /// in.
     ///
-    /// Not merely nearby: it hangs off the same two constraints against the
-    /// credit line that ``addPhotoControls(to:_:alignedTo:)`` builds, so the
-    /// two occupy one slot and ride the sheet as one row. They can never both
-    /// be visible — see ``TrailDraftController`` for why that falls out of the
-    /// two availability rules rather than out of anything here — which is what
-    /// makes sharing the slot safe rather than merely tidy.
-    ///
-    /// Sharing the *constraints* is not possible, because a constraint belongs
-    /// to one view, so ``placeInCreditLineSlot(_:on:_:alignedTo:)`` builds this
-    /// pill a pair of its own against the same anchors.
-    /// ``MapView/Coordinator/applyCreditLineClearance()`` activates whichever
-    /// of each pair the current provider calls for.
+    /// A constraint belongs to one view, so
+    /// ``placeInCreditLineSlot(_:on:_:alignedTo:)`` builds this pill a pair of
+    /// its own against the same anchors, and
+    /// ``MapView/Coordinator/applyCreditLineClearance()`` activates the one the
+    /// current provider calls for.
     func addTrailDraftControls(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
         alignedTo guide: UILayoutGuide
     ) {
-        // Each tap retires the first-run tip about its button: a hiker who has
-        // used one has no more need of being told about it. And on an empty
-        // list it is a new hiker's first hike, which leaves the other button's
-        // tip its turn — see ``CreationTipsAudience``.
+        // Each tap retires the first-run tip about its button. On an empty list
+        // it is a new hiker's first hike, which leaves the other button's tip
+        // its turn (``CreationTipsAudience``).
         let controls = MapTrailDraftControlsView(
             onDraw: { [trailMaker, weak coordinator] in
                 coordinator?.pillUsed(retiring: MakeTrailTip())
@@ -192,10 +160,8 @@ extension MapView {
             },
             onEndWalkAndRecord: { [recordingEntry] in recordingEntry.endWalkAndRecord() }
         )
-        // Starts out of the way, for the reason the camera pill does:
-        // `observeTrailDraftControls` decides on its first pass whether there
-        // is anything to offer, and a pill that flashed in before it answered
-        // would be visible over a screen that is already pushed.
+        // Starts out of the way, or it would flash in over a screen that is
+        // already pushed before `observeTrailDraftControls` has answered.
         coordinator.trailDraftClearance = placeInCreditLineSlot(
             controls,
             on: mapView,
@@ -210,12 +176,8 @@ extension MapView {
 
 extension MapView.Coordinator {
     /// Observes whether a trail can be made right now and shows or hides the
-    /// pill, then re-registers — the same imperative arrangement
-    /// ``observePhotoControls(_:)`` uses, so navigating between screens never
-    /// re-renders the map.
-    ///
-    /// The record button in the same pill is registered here too: it is one
-    /// view, observed once.
+    /// pill, so that navigating never re-renders the map. The record button in
+    /// the same pill is observed here too.
     func observeTrailDraftControls(
         _ controller: TrailDraftController,
         recording entry: RecordingEntry
@@ -249,16 +211,13 @@ extension MapView.Coordinator {
         }
         // The junction warnings button stands on whichever pill is up.
         applyJunctionButtonPlacement()
-        // A tip about one of these buttons goes and comes back with them —
-        // see `MapTipCards.swift`.
+        // A tip about one of these buttons goes and comes back with them.
         syncMapTips(animated: animated)
         #endif
     }
 
-    /// Keeps the record button's red, and whether it asks before ending a
-    /// walk, in step with the recorder and the walk, then re-registers — the
-    /// arrangement every observation on this map uses, so a recording or a
-    /// walk starting or ending re-dresses one button and re-renders nothing.
+    /// Keeps the record button, and whether it asks before ending a walk, in
+    /// step with the recorder and the walk.
     private func trackRecordingEntry(_ entry: RecordingEntry) {
         #if os(iOS)
         trailDraftControls?.setRecording(entry.isRecording)

@@ -2,22 +2,13 @@
 //  TrailDraftTips.swift
 //  OpenHikes
 //
-//  The gestures the maker's map answers to, taught once.
+//  The gestures the maker's map answers to, taught once, as first-run tips
+//  (``AppTips``): nothing on the screen says that a press and hold drops a
+//  pin or moves a stop, or that a gray route is a choice.
 //
-//  A press and hold that drops a pin, a press and hold that moves a stop, and
-//  a gray route that looks like scenery rather than a choice: nothing on the
-//  screen says any of them, and for a year a paragraph under the stops did,
-//  for as long as the maker was up. Apple Maps explains none of its gestures
-//  on screen, and a hiker who has drawn one trail has no use for the
-//  paragraph on the second. So they are first-run tips — see ``AppTips`` —
-//  each gone for good once it is closed or its gesture is used.
-//
-//  Inline, as every tip in this app is: a popover here would be presented by
-//  the permanent sheet. See *First-run tips* in `AGENTS.md`.
-//
-//  A view of its own, so the tip group and the legs are read here and not in
-//  ``TrailDraftView``'s body, which every leg that lands would otherwise
-//  rebuild.
+//  Inline, as every tip in this app is (*First-run tips* in `AGENTS.md`). A
+//  view of its own, so that the tip group and the legs are not read in
+//  ``TrailDraftView``'s body.
 //
 
 import SwiftUI
@@ -38,9 +29,8 @@ struct TrailDraftTips: View {
         }
     }
 
-    /// The tip whose turn it is. The second waits for a gray route to be on
-    /// the map: a tip about a choice nobody is being offered would only be a
-    /// sentence about nothing.
+    /// The tip whose turn it is. The second waits for a gray route to be on the
+    /// map.
     @ViewBuilder
     private func tip(of tips: AppTips) -> some View {
         let hasChosenAWay = !draft.chosenLegs.isEmpty

@@ -63,7 +63,7 @@ nonisolated enum RouteReroute {
         let spots = [start, via, end].compactMap(\.self).map(RouteCoordinate.init)
         var way = Way(coordinates: [], isMapped: true)
         // One after the other, for the reason the maker's legs are: see the
-        // file header of `TrailLegRouter.swift`.
+        // file header of `TrailDraftController.swift`.
         for (from, to) in spots.adjacentPairs() {
             guard let leg = await router.route(TrailLegEnds(start: from, end: to)) else { return nil }
             if leg.snap != .snapped { way.isMapped = false }

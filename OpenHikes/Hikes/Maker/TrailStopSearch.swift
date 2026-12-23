@@ -3,42 +3,17 @@
 //  OpenHikes
 //
 //  Finding a place, and putting it in the row the search was started from.
+//  The camera follows, so every search ends in the route as well as on the
+//  map.
 //
-//  Through Phase 6 the maker carried a *Find a Place* field that moved the
-//  camera and placed nothing — somewhere to look while drawing, and nothing
-//  more. That field is gone, and this is what replaced it: a sheet raised *by a
-//  row*, which fills that row with what it finds. It is the Apple Maps
-//  arrangement and it is better than the field was for one reason — every
-//  search now ends in the hiker's route rather than only in the camera, and the
-//  camera still moves, so "go and look at that valley" costs exactly what it
-//  did and leaves a point behind when it gets there.
+//  **The list is the completer's, and MapKit is searched on the tap.** A
+//  `MKLocalSearchCompleter` answers each keystroke with a title and an
+//  address, and has no coordinate, so one `MKLocalSearch` runs per place
+//  chosen and none per character.
 //
-//  ## The list is the completer's, and the resolve happens on the tap
-//
-//  A `MKLocalSearchCompleter` answers a keystroke with a title and a subtitle,
-//  and the subtitle *is* the address — "Lurdy Ház" over "Könyves Kálmán körút
-//  12-14, Budapest". That is already the list the hiker asked to see, it costs
-//  no `MKLocalSearch` per keystroke, and it is what this draws.
-//
-//  What a completion has *not* got is a coordinate, so one `MKLocalSearch` runs
-//  when a row is tapped — one per place actually chosen, rather than one per
-//  character typed. The row shows a spinner while that is in flight, because it
-//  is the one moment in this sheet where a tap is not instant.
-//
-//  ## It borrows the map's completer, and gives it back
-//
-//  The same one ``MapSheet``'s own field uses, which is fed the settled region
-//  by `MapView.Coordinator` — so a hiker drawing in Bavaria is offered places
-//  in Bavaria rather than places on the other side of the planet. Because it is
-//  shared, this sheet clears it on the way out, exactly as the field it
-//  replaced did.
-//
-//  ## The travel mode is not chosen here
-//
-//  Apple Maps puts its car/walk/transit selector above this list; the maker
-//  puts it above the stops instead — see ``TrailTravelModePicker``. It is a
-//  property of the whole draft rather than of one stop, so a search that
-//  fills a row changes where the line goes and never how it is routed.
+//  **The completer is the map's**, fed the region in view, so a hiker drawing
+//  in Bavaria is offered Bavaria. It is shared with ``MapSheet``'s own field,
+//  so this sheet clears it on the way out.
 //
 
 import CoreLocation
@@ -47,28 +22,25 @@ import Observation
 import OpenHikesShared
 import SwiftUI
 
-/// The sheet: a field, the places it finds, and the hiker's own position.
+/// A field, the places it finds, and the hiker's own position.
 struct TrailStopSearchSheet: View {
-    /// Fed the settled map region by the coordinator, so suggestions are
-    /// answered near what the hiker is looking at — see ``SearchCompleter``.
+    /// Shared with the map. See the file header.
     let completer: SearchCompleter
     /// Held by the screen, for the reason ``TrailStopSearchRun`` gives.
     let run: TrailStopSearchRun
-    /// The hiker's own position, or `nil` for a launch with no location — the
-    /// *My Location* row then waits, disabled, as it does before a first fix.
+    /// For the *My Location* row, which waits, disabled, when this is `nil`.
     var locationManager: LocationManager?
-    /// The places picked here before — shown while nothing has been typed, as
-    /// Apple Maps' *Recents* are. See ``TrailStopRecents``.
+    /// The places picked here before, shown while nothing has been typed.
     let recents: TrailStopRecents
     var onPick: (TrailStopSearchPick) -> Void
     var onClose: () -> Void
 
     @State private var query = ""
-    /// The field's selection — the whole of what it opened holding, so a
-    /// keystroke replaces it. See `onAppear` below.
+    /// The field's selection: all of what it opened holding, so a keystroke
+    /// replaces it.
     @State private var selection: TextSelection?
-    /// Whether that first selection has been made; once per presentation, so
-    /// focusing the field again later does not select over the hiker's typing.
+    /// Once per presentation, so that focusing the field again later does not
+    /// select over the hiker's typing.
     @State private var hasSelectedPrefill = false
     @FocusState private var isFocused: Bool
 
@@ -76,9 +48,7 @@ struct TrailStopSearchSheet: View {
         NavigationStack {
             List {
                 queryField
-                // Recents while nothing has been typed, *My Location* always
-                // first among them — see ``TrailStopRecentsSection``. The
-                // text a row opens holding counts as nothing typed: it is a
+                // The text a row opens holding counts as nothing typed: it is a
                 // place already chosen, and the hiker has not searched yet.
                 if query.isEmpty || query == run.prefill {
                     TrailStopRecentsSection(recents: recents, locationManager: locationManager, onPick: onPick)
@@ -96,25 +66,17 @@ struct TrailStopSearchSheet: View {
                         .accessibilityIdentifier("trail-stop-search-cancel")
                 }
             }
-            // Focused on the way in, because a sheet whose whole purpose is a
-            // field is a sheet that should be ready to type into. `onAppear`
-            // rather than at declaration: a `@FocusState` set before the field
-            // is in the hierarchy is set on nothing.
+            // `onAppear`, because a `@FocusState` set before the field is in
+            // the hierarchy is set on nothing.
             //
             // **A row that already holds a place opens with it in the field**,
-            // as Apple Maps' own fields do — its address, street and number
-            // and all — and selected whole, so one keystroke replaces it and
-            // one delete clears it. Until then the list under it is the one an
-            // empty field shows, *My Location* first, rather than places
-            // matching a name the hiker did not type.
+            // as in Apple Maps, and selected whole.
             .onAppear {
                 query = run.prefill
                 isFocused = true
             }
-            // The completer is shared with the sheet underneath, so what this
-            // asked it has to be given back — the same hand-back the field this
-            // replaced made, and for the same reason. On the `NavigationStack`
-            // rather than on a row, because a `List` is lazy.
+            // The shared completer is given back. On the `NavigationStack` and
+            // not on a row, because a `List` is lazy.
             .onDisappear {
                 run.cancel()
                 completer.clear()
@@ -131,8 +93,8 @@ struct TrailStopSearchSheet: View {
                 TextField("Search for a place", text: $query, selection: $selection)
                     .accessibilityIdentifier("trail-stop-search-field")
                     .focused($isFocused)
-                    // Selected once the field has the keyboard, which is when
-                    // a selection is something it can hold — see `onAppear`.
+                    // A field can hold a selection only once it has the
+                    // keyboard.
                     .onChange(of: isFocused) { _, focused in
                         guard focused, !hasSelectedPrefill, !query.isEmpty else { return }
                         hasSelectedPrefill = true
@@ -142,7 +104,7 @@ struct TrailStopSearchSheet: View {
                     .submitLabel(.search)
                     .onChange(of: query) { _, value in
                         run.cancel()
-                        // The opening text is not a search — see `onAppear`.
+                        // The opening text is not a search.
                         completer.update(query: value == run.prefill ? "" : value)
                     }
                     #if os(iOS)
@@ -159,9 +121,8 @@ struct TrailStopSearchSheet: View {
                     row(for: suggestion)
                 }
                 .buttonStyle(.plain)
-                // Anything already being resolved holds the sheet: a second
-                // tap while the first is in flight would leave two searches
-                // racing to fill one row.
+                // A second tap while one place is being resolved would leave
+                // two searches racing to fill one row.
                 .disabled(run.resolving != nil)
             }
         }
@@ -191,14 +152,10 @@ struct TrailStopSearchSheet: View {
         }
     }
 
-    /// **The field is not written with what was tapped**, and the absence is
-    /// load-bearing rather than a simplification. Writing it would fire the
-    /// `onChange` above on the next update — which cancels whatever is being
-    /// resolved, including the resolve this very tap has just started. The
-    /// suggestions stay on screen for the same reason a `commit(query:)` is not
-    /// made here: a resolve that fails leaves the hiker looking at the list
-    /// they were choosing from, with a line underneath saying why nothing
-    /// happened, rather than at an empty sheet.
+    /// **The field is not written with what was tapped.** That would fire the
+    /// `onChange` above, which cancels the resolve this tap has just started.
+    /// The suggestions stay, so a resolve that fails leaves the hiker at the
+    /// list, with the reason under it.
     private func pick(_ suggestion: MKLocalSearchCompletion) {
         isFocused = false
         run.resolve(suggestion, near: completer.region, deliver: onPick)
@@ -206,14 +163,11 @@ struct TrailStopSearchSheet: View {
 }
 
 /// *Recents*: where the hiker is, and then the places picked here before,
-/// newest first, each one a tap from being put down again with no search at
-/// all. Swiping one away forgets it.
-///
-/// Its own `View`, so a recent being recorded or forgotten re-renders this
-/// section and not the field above it.
+/// newest first. Its own `View`, so that a recent coming or going does not
+/// re-render the field.
 private struct TrailStopRecentsSection: View {
     let recents: TrailStopRecents
-    /// The hiker's own position, or `nil` for a launch with no location.
+    /// `nil` for a launch with no location.
     var locationManager: LocationManager?
     var onPick: (TrailStopSearchPick) -> Void
 
@@ -231,29 +185,18 @@ private struct TrailStopRecentsSection: View {
         }
     }
 
-    /// Where the hiker is — **always the first row**, as Apple Maps' own list
-    /// starts, because a walk usually starts where you are standing and the
-    /// alternative is searching for the name of a car park you can see.
+    /// Where the hiker is, **always the first row**. Until there is a fix it
+    /// says so and is disabled. It reads ``LocationManager/hasFix``, which
+    /// changes once, and the position only on the tap, so the sheet is not
+    /// rebuilt on every fix.
     ///
-    /// Always there, rather than appearing with the first fix: a row that is
-    /// sometimes missing is a row a hiker learns not to look for. Until there
-    /// is a fix it says so and waits, disabled, instead of doing nothing when
-    /// pressed. Offered on ``LocationManager/hasFix``, which changes once, and
-    /// resolved on the tap, so the sheet is not rebuilt on every fix while the
-    /// hiker is typing.
-    ///
-    /// **The stop it puts down is not called "My Location".** Apple Maps' row
-    /// means the hiker, and follows them; this one puts a point where they are
-    /// standing *now*, which stays there. A row reading "My Location" would be
-    /// true until they took a step, and the draft is kept across launches, so
-    /// tomorrow it would name yesterday's car park after wherever the phone
-    /// happens to be. The stop goes down unnamed instead and ``TrailStopNamer``
-    /// gives it the address of the spot it stands on — the one description of
-    /// it that stays true. For the same reason it is never kept as a recent.
+    /// **The stop it puts down is not called "My Location".** It stays where
+    /// the hiker stood, and the draft is kept across launches, so tomorrow the
+    /// name would be wrong. It goes down unnamed for ``TrailStopNamer``, and is
+    /// never kept as a recent.
     private var myLocationRow: some View {
         let hasFix = locationManager?.hasFix == true
-        // Said, rather than waited on for ever: a refusal is the one state
-        // no fix is coming from — see ``LocationManager/isAccessDenied``.
+        // A refusal is the one state no fix is coming from.
         let isDenied = locationManager?.isAccessDenied == true
         let status = if hasFix {
             ""

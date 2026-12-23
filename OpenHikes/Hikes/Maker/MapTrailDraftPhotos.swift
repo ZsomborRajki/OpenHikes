@@ -3,15 +3,12 @@
 //  OpenHikes
 //
 //  The Wikimedia Commons photographs *Search this area* found, on the maker's
-//  map — see ``TrailDraftPhotos``.
+//  map (``TrailDraftPhotos``). Each is a thumbnail that gives way to the
+//  drawing's own stops and places (``CommonsPhotoPinView``): a hidden
+//  photograph is a zoom away, and a hidden stop could not be dragged.
 //
-//  Each is a thumbnail that gives way to the drawing's own stops and places —
-//  see ``CommonsPhotoPinView``. A hidden photograph is still one tap of zoom
-//  away, where a hidden stop would be a stop nobody can drag.
-//
-//  A tap opens the maker's place card on it — see
-//  ``TrailDraftSelection/photo(_:)`` — never a callout, for the reason the
-//  maker has none (`MapTrailDraftSelection.swift`).
+//  A tap opens the maker's place card on it
+//  (``TrailDraftSelection/photo(_:)``), never a callout.
 //
 
 import MapKit
@@ -19,16 +16,15 @@ import MapKit
 import UIKit
 #endif
 
-/// One of the maker's photographs on the map: its own class, so the maker
-/// reads back only its own — see ``CommonsPhotoAnnotation``.
+/// One of the maker's photographs on the map: its own class, so that the maker
+/// reads back only its own (``CommonsPhotoAnnotation``).
 final class TrailDraftPhotoAnnotation: CommonsPhotoAnnotation {
     static let reuseIdentifier = "trailDraftPhoto"
 }
 
 extension MapView.Coordinator {
-    /// Puts the maker's photographs on the map, leaving the *Community*
-    /// tab's alone — see ``applyCommonsPhotos(_:as:on:)``. An unrelated pass
-    /// over the draft re-drops none of them.
+    /// Puts the maker's photographs on the map, leaving the *Community* tab's
+    /// alone (``applyCommonsPhotos(_:as:on:)``).
     func applyTrailDraftPhotos(_ photos: [CommonsPhoto], on mapView: MKMapView) {
         applyCommonsPhotos(photos, as: TrailDraftPhotoAnnotation.self, on: mapView)
     }

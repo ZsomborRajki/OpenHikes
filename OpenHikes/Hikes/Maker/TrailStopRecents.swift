@@ -3,24 +3,11 @@
 //  OpenHikes
 //
 //  The places a hiker has picked out of the stop search before, offered again
-//  before they type anything — Apple Maps' *Recents*.
+//  before they type anything, as in Apple Maps' *Recents*.
 //
-//  A trail is often drawn from the same few places: the car park the walks
-//  start from, the hut a weekend is built around, the town the bus goes back
-//  to. Typing "Wimbachbrücke" for the fourth time is the cost this removes.
-//
-//  ## What is kept, and what is not
-//
-//  A place the search *resolved* — its name, the address line the suggestion
-//  carried, and where it is. Not a query, not a suggestion nobody picked, and
-//  not a *My Location* pick, which names nothing: the next time, the hiker is
-//  standing somewhere else. Newest first, one entry per place, and at most
-//  ``TrailStopRecents/limit`` of them, because a list that grows forever stops
-//  being the short list of places this hiker actually uses.
-//
-//  On this device only, in `UserDefaults` beside the other settings — see
-//  ``SettingsKey/trailStopRecents``. Not synced: it is a convenience of this
-//  phone's search field, and none of it leaves the device.
+//  Kept are places the search *resolved*: not a query, not a suggestion
+//  nobody picked, and not a *My Location* pick, which names nothing. On this
+//  device only (``SettingsKey/trailStopRecents``), never synced.
 //
 
 import CoreLocation
@@ -55,12 +42,9 @@ nonisolated struct TrailStopRecent: Codable, Hashable, Identifiable, Sendable {
         TrailStopSearchPick(name: name, coordinate: clCoordinate, subtitle: subtitle)
     }
 
-    /// Whether `other` is this place picked again.
-    ///
-    /// By name and by being within a few metres, rather than by coordinate
-    /// alone: two picks of one car park land a metre or two apart depending on
-    /// which suggestion resolved them, and two different huts can share a
-    /// name across a range.
+    /// Whether `other` is this place picked again. By name *and* within a few
+    /// metres: two picks of one car park can land a little apart, and two
+    /// different huts can share a name.
     func isSamePlace(as other: Self) -> Bool {
         name == other.name
             && RouteGeometry.distanceMeters(from: clCoordinate, to: other.clCoordinate)
@@ -70,24 +54,21 @@ nonisolated struct TrailStopRecent: Codable, Hashable, Identifiable, Sendable {
     private static let samePlaceMeters: CLLocationDistance = 50
 }
 
-/// The recent places, newest first, kept across launches.
-///
-/// A stable `@Observable` for the reason ``TrailStopSearchRun`` is one: the
-/// sheet that shows the list is torn down between searches and the list is
-/// not. Held by ``TrailDraftController`` so every maker session shares it.
+/// The recent places, newest first, one entry a place, kept across launches.
+/// Held by ``TrailDraftController``, because the sheet that shows the list is
+/// torn down between searches.
 @MainActor
 @Observable
 final class TrailStopRecents {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
-    /// How many are kept — enough for the places a hiker returns to, few
-    /// enough that the list still fits above the keyboard.
+    /// Few enough that the list still fits above the keyboard.
     static let limit = 10
 
     private(set) var entries: [TrailStopRecent]
 
-    /// Where they are kept, or `nil` for a list that lives only as long as
-    /// this object — a preview, and every suite that does not ask for one.
+    /// Where they are kept, or `nil` for a list that lives only as long as this
+    /// object, as in a preview or a suite.
     @ObservationIgnored private let defaults: UserDefaults?
 
     init(defaults: UserDefaults?) {
@@ -98,8 +79,7 @@ final class TrailStopRecents {
     nonisolated deinit { /* intentionally empty */ }
 
     /// Puts a picked place at the top, taking out an older entry for the same
-    /// place. Refused for a pick with no name, which is a *My Location* pick —
-    /// see the file header.
+    /// place. Refused for a pick with no name.
     func record(_ pick: TrailStopSearchPick) {
         guard !pick.name.isEmpty else { return }
         let recent = TrailStopRecent(
@@ -115,7 +95,7 @@ final class TrailStopRecents {
         save()
     }
 
-    /// Forgets the entries at `offsets` — a swipe on a row of the list.
+    /// Forgets the entries at `offsets`: a swipe on a row of the list.
     func remove(atOffsets offsets: IndexSet) {
         let kept = entries.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
         guard kept.count != entries.count else { return }

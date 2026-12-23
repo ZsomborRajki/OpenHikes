@@ -2,25 +2,14 @@
 //  TrailDraftPhotoCopy.swift
 //  OpenHikes
 //
-//  The Commons photographs a drawn trail's save copies into the hike, after
-//  the save rather than as part of it, and what that copy came to.
+//  The Commons photographs a drawn trail's save copies into the hike, and
+//  what that copy missed.
 //
-//  ## Missed, said, and offered again
-//
-//  A save does not wait for its photographs — a dozen pictures are not worth
-//  holding the button for — so the hike is already on screen when the copy
-//  finishes, and the maker that started it has been thrown away. A store or a
-//  save that refused one of them was invisible: the hike simply had fewer
-//  pictures than the map had shown along its line, and the downloaded file a
-//  second try would need was deleted with the rest.
-//
-//  So this holds what was missed, with its files, outside the maker — on the
-//  app model, which outlives every screen — and the map screen's alert says so
-//  and offers *Try Again*, which copies only what is still missing, or *Skip*,
-//  which deletes the files. The same bargain ``CommunityPhotoCopy`` makes on
-//  the community preview, said from where the hiker now is rather than from a
-//  screen that has gone. The alert is attached beside ``MapScreenAlerts``,
-//  for the reason that file gives.
+//  A save does not wait for its photographs, so the maker that started the
+//  copy is gone when it finishes. This holds what was missed, with its files,
+//  on the app model, which outlives every screen. The map screen's alert
+//  offers *Try Again*, which copies only what is still missing, or *Skip*,
+//  which deletes the files (`TrailDraftPhotoCopyAlert.swift`).
 //
 
 import DequeModule
@@ -36,8 +25,8 @@ final class TrailDraftPhotoCopy {
     struct Missed: Identifiable {
         let id = UUID()
         let hike: Hike
-        /// Its name when the copy finished, so the alert never reads a hike
-        /// that has been deleted under it.
+        /// Its name when the copy finished, so that the alert never reads a
+        /// hike that has been deleted under it.
         let hikeTitle: String
         let photos: TrailDraftPhotoHandOff
     }
@@ -46,16 +35,16 @@ final class TrailDraftPhotoCopy {
     private(set) var missed: Missed?
 
     /// Trails missed while the alert was answering an earlier one, oldest
-    /// first. Only ``attach(_:along:to:)`` adds to it: a retry that misses
-    /// again keeps the alert rather than joining the back.
+    /// first. A retry that misses again keeps the alert and does not join the
+    /// back.
     @ObservationIgnored private var pending: Deque<Missed> = []
     @ObservationIgnored private var tail: Task<Void, Never>?
     private var isRetrying = false
     @ObservationIgnored private let store: HikePhotoStore
     @ObservationIgnored private let save: (ModelContext) throws -> Void
 
-    /// - Parameters: The hand-off's own seams, so a suite can make the store
-    ///   or the save refuse without Wikimedia or a full disk.
+    /// - Parameter store: a suite passes one that refuses.
+    /// - Parameter save: a suite passes one that throws.
     init(
         store: HikePhotoStore = .shared,
         save: @escaping (ModelContext) throws -> Void = { try $0.save() }
@@ -67,15 +56,12 @@ final class TrailDraftPhotoCopy {
     nonisolated deinit { /* intentionally empty */ }
 
     /// Copies the photographs in `found` that `route` passes onto `hike`, and
-    /// holds whatever it misses for the alert.
+    /// holds whatever it misses for the alert. Answers the task so that a suite
+    /// can wait on it.
     ///
-    /// Answers the task so a suite can wait on it; the save that calls this
-    /// does not. Attempts run in order, including retries: two attempts for
-    /// the same hike must not both pass its duplicate check before either
-    /// has committed the photograph. Which ones the line passes is worked out
-    /// in the same turn, off the main actor — see
-    /// ``TrailDraftPhotoHandOff/placed(along:)`` — and the files of those it
-    /// passes by are deleted there.
+    /// Attempts run in order, retries included: two for the same hike must not
+    /// both pass its duplicate check before either has committed the
+    /// photograph.
     @discardableResult func attach(
         _ found: TrailDraftPhotoHandOff,
         along route: [RouteCoordinate],
@@ -85,16 +71,15 @@ final class TrailDraftPhotoCopy {
             guard let handOff = await found.placed(along: route),
                   let failed = await self.copy(handOff, to: hike)
             else { return }
-            // Each trail keeps its sources until the hiker answers it. A
-            // later save is not permission to abandon the earlier one's.
+            // Each trail keeps its sources until the hiker answers it: a later
+            // save does not abandon the earlier one's.
             self.pending.append(failed)
             self.showNext()
         }
     }
 
-    /// Copies the missed photographs again — only those, since the hike
-    /// already holds the rest. Whatever is still missed comes back as a new
-    /// alert.
+    /// Copies the missed photographs again. Whatever is still missed comes back
+    /// as a new alert.
     @discardableResult func retry() -> Task<Void, Never>? {
         guard let missed, !isRetrying else { return nil }
         isRetrying = true
@@ -139,7 +124,7 @@ final class TrailDraftPhotoCopy {
         return next
     }
 
-    /// A retry hides the alert while keeping its sources claimed. Only the
-    /// alert's own modifier reads this, so no enclosing screen observes it.
+    /// A retry hides the alert while keeping its sources. Only the alert's own
+    /// modifier reads this, so no enclosing screen observes it.
     var isShowing: Bool { missed != nil && !isRetrying }
 }

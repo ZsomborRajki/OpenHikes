@@ -2,47 +2,22 @@
 //  MapTrailDraftDrag.swift
 //  OpenHikes
 //
-//  Moving a point that is already down.
+//  Moving a point that is already down, with a finger on its pin.
 //
-//  The one edit that can only happen on the map. Deleting, reordering and
-//  reversing are all things a list can express; *this point should be forty
-//  metres further up the spur* is a place on the ground, and the only honest
-//  way to say it is to put a finger on the pin and move it.
+//  **Our own recognizer, not `MKAnnotationView.isDraggable`**, which reports
+//  only that a drag started and finished. The two legs would stay where they
+//  were and jump as the finger lifted, and the *line* is what a hiker is
+//  aiming.
 //
-//  ## Our own recognizer rather than `MKAnnotationView.isDraggable`
+//  **The map's scrolling is off while a pin is held.**
+//  `shouldRecognizeSimultaneouslyWith` is not enough: MapKit's own pan has
+//  its own delegate, which a "no" from ours does not bind. A press anywhere
+//  but on a pin never begins
+//  (``MapView/Coordinator/gestureRecognizerShouldBegin(_:)``), so panning is
+//  otherwise untouched.
 //
-//  MapKit's own dragging moves the view and reports two states — it started,
-//  and it finished. Nothing arrives in between, so the two legs either side of
-//  the point would stay where they were for the whole gesture and jump when
-//  the finger lifted. What a hiker is actually aiming at while dragging is the
-//  *line*, not the dot, so a drag that does not move the line is a drag done
-//  blind.
-//
-//  It also keeps the two gestures independent of the tap rules: a waypoint pin
-//  is selectable and a tap on it opens the place sheet — see
-//  `MapTrailDraftSelection.swift`. Nothing here depends on that, because none
-//  of this is anything the annotation view does with a touch.
-//
-//  ## What the gesture does to the map underneath it
-//
-//  A long press that lands on a pin turns the map's own scrolling off for as
-//  long as the finger is down, and back on afterwards. That is the reliable
-//  half of the arrangement: `shouldRecognizeSimultaneouslyWith` is a request
-//  rather than a rule — MapKit's own pan recognizer has its own delegate, and
-//  a "no" from ours does not bind it — so a drag that relied on it would
-//  sometimes drag the point and pan the map at the same time.
-//
-//  A press that lands anywhere else never begins, because
-//  ``MapView/Coordinator/gestureRecognizerShouldBegin(_:)`` refuses it. So
-//  panning and zooming are exactly what they were, and nothing about this
-//  gesture is felt unless a pin is under it.
-//
-//  ## The offset, and why the pin does not jump
-//
-//  A thumb 6 points off a pin's centre would otherwise move the pin 6 points
-//  the moment the drag began. The distance between the touch and the pin is
-//  taken once, when the press is recognized, and carried for the rest of the
-//  gesture — so the point travels exactly as far as the finger does.
+//  The distance from the touch to the pin is taken once and carried, so that
+//  the pin does not jump to the thumb.
 //
 
 import CoreLocation
@@ -54,21 +29,17 @@ import UIKit
 
 extension MapView.Coordinator {
     /// How long a finger has to be still on a pin before it takes hold of it.
-    ///
-    /// Shorter than the system's default half-second, because this is not a
-    /// menu press: the hiker has already decided to move the point and is
-    /// waiting to be allowed to. Long enough that a pan started with a thumb
-    /// that happens to begin over a pin is still a pan — a pan moves further
-    /// than ``waypointGrabAllowableMovement`` well inside it.
+    /// Shorter than the system's half-second, because the hiker has already
+    /// decided to move it. Long enough that a pan which begins over a pin is
+    /// still a pan: it moves further than ``waypointGrabAllowableMovement``
+    /// well inside it.
     static let waypointGrabPressDuration: TimeInterval = 0.25
 
     /// How far the finger may drift before the press is abandoned as a pan.
     static let waypointGrabAllowableMovement: CGFloat = 10
 
-    /// Adds the recognizer that moves a waypoint.
-    ///
-    /// Idempotent: a second recognizer would take hold of the same pin twice
-    /// and answer the gesture with two drags.
+    /// Adds the recognizer that moves a waypoint. Idempotent: a second one
+    /// would answer the gesture with two drags.
     func installTrailDraftDrag(on mapView: MKMapView) {
         guard trailDraftDragRecognizer == nil else { return }
         let recognizer = UILongPressGestureRecognizer(
@@ -77,9 +48,8 @@ extension MapView.Coordinator {
         )
         recognizer.minimumPressDuration = Self.waypointGrabPressDuration
         recognizer.allowableMovement = Self.waypointGrabAllowableMovement
-        // The same delegate the route tap uses, which is what
-        // `gestureRecognizerShouldBegin` discriminates on: this one begins
-        // only over a pin, and that one begins over anything.
+        // The delegate the route tap uses, where `gestureRecognizerShouldBegin`
+        // tells the two apart.
         recognizer.delegate = self
         trailDraftDragRecognizer = recognizer
         mapView.addGestureRecognizer(recognizer)
@@ -95,9 +65,8 @@ extension MapView.Coordinator {
             moveTrailDraftDrag(to: point, in: mapView)
         case .ended:
             endTrailDraftDrag(on: mapView)
-        // A cancelled gesture is not a small edit: the finger was taken away
-        // by something that is not the hiker — a call, a system gesture — so
-        // the point goes back where it was.
+        // The finger was taken away by something that is not the hiker, such as
+        // a call, so the point goes back.
         case .cancelled, .failed:
             cancelTrailDraftDrag(on: mapView)
         case .possible: break
@@ -106,25 +75,19 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Takes hold of whichever point is under `point`.
-    ///
-    /// - Returns: whether one was. Split from the handler above because a
-    ///   recognizer's state and location are set by the touch system and
-    ///   cannot be driven by a suite, so the half worth asserting on has to be
-    ///   reachable without one.
+    /// Takes hold of whichever point is under `point`, and answers whether one
+    /// was. Apart from the handler, because a suite cannot drive a recognizer.
     @discardableResult func beginTrailDraftDrag(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let controller = trailDraftController,
               let index = trailDraftWaypointIndex(at: point, in: mapView),
               controller.beginDrag(ofWaypointAt: index) else { return false }
         let pin = mapView.convert(trailDraftCoordinates[index], toPointTo: mapView)
         trailDraftDragOffset = CGSize(width: pin.x - point.x, height: pin.y - point.y)
-        // The map stops moving under the point for as long as the point is
-        // moving over the map. Remembered rather than assumed, so a map that
-        // was already not scrolling is handed back the way it was found.
+        // Remembered, so that a map that was already not scrolling is handed
+        // back as it was found.
         trailDraftDragPausedScrolling = mapView.isScrollEnabled
         mapView.isScrollEnabled = false
-        // The same moment the drawn line answers a tap with: something that
-        // could have been missed, and was not.
+        // What a drawn line answers a tap with.
         HapticMoment.targetHit.play()
         return true
     }
@@ -145,9 +108,7 @@ extension MapView.Coordinator {
     func endTrailDraftDrag(on mapView: MKMapView) {
         let moved = trailDraftController?.endDrag() == true
         releaseTrailDraftDrag(on: mapView)
-        // Only a point that actually went somewhere. A press held on a pin and
-        // released without travelling is not an edit, and answering it would
-        // buzz for nothing.
+        // A press that went nowhere is not an edit.
         if moved { HapticMoment.rowMoved.play() }
     }
 
@@ -156,18 +117,9 @@ extension MapView.Coordinator {
         releaseTrailDraftDrag(on: mapView)
     }
 
-    /// Which waypoint is under `point`, if any.
-    ///
-    /// Measured against the pins the map is currently drawing rather than
-    /// against the draft, which is the same list one observation pass later —
-    /// and the pins are what the hiker aimed at. The nearest within a
-    /// fingertip wins, so two points close together at a zoomed-out camera
-    /// resolve to the one actually pressed rather than to the first in the
-    /// list.
-    ///
-    /// The tolerance is ``lineTapTolerancePoints``, deliberately the same
-    /// number the lines use: it is a number about thumbs rather than about
-    /// what happens to be under one.
+    /// Which waypoint is under `point`, if any: the nearest within
+    /// ``lineTapTolerancePoints``. Measured against the pins the map is drawing
+    /// and not the draft, because they are what the hiker aimed at.
     func trailDraftWaypointIndex(at point: CGPoint, in mapView: MKMapView) -> Int? {
         guard trailDraftController?.isEditing == true,
               !trailDraftCoordinates.isEmpty else { return nil }

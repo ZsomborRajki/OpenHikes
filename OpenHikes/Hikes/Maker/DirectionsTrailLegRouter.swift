@@ -38,10 +38,10 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
         } catch {
             if Task.isCancelled || error is CancellationError
                 || (error as? URLError)?.code == .cancelled { return nil }
-            // *No route* is an answer and is cached; a request the network
-            // failed can be told the same thing by MapKit, and caching that
-            // would leave the leg saying so after the signal came back, with
-            // no *Try Again* to offer. So the network is asked about first.
+            // *No route* is cached, but MapKit can say the same of a request
+            // the network failed. Cached, that would outlast the lost signal
+            // with no *Try Again* to offer, so the network is asked about
+            // first.
             if let mapError = error as? MKError,
                mapError.code == .directionsNotFound || mapError.code == .placemarkNotFound,
                !TrailDirectionsFailure.hasNetworkCause(error) {
@@ -53,20 +53,17 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
         }
     }
 
-    /// MapKit can stop at a road entrance instead of the pin. Keep the chosen
-    /// stop, but do not present a substantial unchecked connector as routed.
+    /// How far from the stop Apple's route may begin or end before the leg says
+    /// so. MapKit can stop at a road entrance, and a long connector nobody
+    /// checked is not a routed one.
     ///
-    /// The hiking router's own snap radius rather than a figure of its own.
-    /// Apple's directions start and end on the nearest road or path, so a stop
-    /// put down on a meadow, a car park or a summit is routinely tens of
-    /// metres from where the route begins — at ten metres nearly every
-    /// walking and cycling leg wore the warning. A hiking leg already joins
-    /// its path by a connector this long without saying anything, and one
-    /// rule about how far is still *at* the stop is the honest one.
+    /// The hiking router's snap radius, because Apple starts on the nearest
+    /// road or path: at ten metres nearly every walking and cycling leg wore
+    /// the warning.
     static let endpointToleranceMeters = OverpassTrailLegRouter.snapRadiusMeters
 
     /// The first usable answer drawn, the rest offered as alternatives. Every
-    /// shape runs from the stop itself to the stop itself, connectors included.
+    /// shape runs from stop to stop, connectors included.
     private static func route(along ends: TrailLegEnds, answers: [Answer]) -> TrailLegRoute {
         let usable = answers.filter { answer in
             answer.coordinates.count > 1
@@ -101,8 +98,8 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
 }
 
 nonisolated extension DirectionsTrailLegRouter {
-    /// MKDirections' cancel is designed to interrupt its asynchronous request.
-    /// The immutable handle lets the cancellation handler reach that same object.
+    /// `MKDirections.cancel()` is meant to interrupt the asynchronous request,
+    /// so the cancellation handler may reach the same object.
     private struct Handle: @unchecked Sendable {
         let directions: MKDirections
     }
@@ -172,11 +169,9 @@ nonisolated enum TrailDirectionsFailure: Equatable, Sendable {
     }
 
     /// Whether a network error that `matches` is behind `error`: any at all,
-    /// unless told which.
-    ///
-    /// Through the underlying error as well as the error itself: MapKit
-    /// rarely hands a `URLError` over bare, and reports a lost connection as
-    /// one of its own errors with the network's reason underneath.
+    /// unless told which. Through the underlying error too, because MapKit
+    /// reports a lost connection as an error of its own with the network's
+    /// reason underneath.
     static func hasNetworkCause(
         _ error: any Error,
         where matches: (URLError) -> Bool = { _ in true }

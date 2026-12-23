@@ -2,27 +2,15 @@
 //  TrailPlaceSheet.swift
 //  OpenHikes
 //
-//  Apple Maps' place card, for whatever the hiker picks on the maker's map.
+//  Apple Maps' place card, for whatever the hiker picks on the maker's map:
+//  open ground, one of the trail's places, one of its stops or a photograph.
+//  It says where the spot is and what is known about it, and offers **Add
+//  Stop**, saying first where the stop would go (`TrailStopPlacement.swift`).
+//  A stop's card offers to take it out instead.
 //
-//  One sheet for whatever it is — open ground, one of the trail's places, one
-//  of its stops — because to the hiker they are the same question: *what is
-//  here, and do I want my route to go through it?* So the card always says
-//  where it is (the address MapKit finds and the coordinates), what
-//  OpenStreetMap knows about it when it came from there, and offers the one
-//  verb the maker has for a spot: **Add Stop**, which fills an open start or
-//  destination field, goes into the leg the spot is on, and otherwise becomes
-//  the new end of the route — the card says which before the button is pressed,
-//  and beside the start of a route that has not come back it offers *Close
-//  Loop* first. See `TrailStopPlacement.swift`. A stop's card offers to take it
-//  out instead.
-//
-//  ## A sheet over the sheet, and the map still live behind it
-//
-//  Presented from inside the maker's screen, like the stop search — see
-//  *Present modals from inside the sheet's contents* in the repository
-//  instructions. Its smallest detent leaves the map uncovered and interactive,
-//  so tapping another pin moves the card to there rather than closing it
-//  first, the way Apple Maps behaves.
+//  Presented from inside the maker's screen (*Present modals from inside the
+//  sheet's contents* in `AGENTS.md`). Its smaller detents leave the map live,
+//  so tapping another pin moves the card there.
 //
 
 import Algorithms
@@ -31,12 +19,9 @@ import MapKit
 import OpenHikesShared
 import SwiftUI
 
-/// Presents the place sheet off ``TrailDraftController/selection``.
-///
-/// A modifier rather than a `.sheet` in ``TrailDraftView``'s body, so the
-/// selection is read here and a tap on the map does not rebuild the list of
-/// stops underneath — a `ViewModifier` is a render boundary for the reason a
-/// `View` is.
+/// Presents the place sheet off ``TrailDraftController/selection``. A modifier,
+/// because one is a render boundary: a `.sheet` in ``TrailDraftView``'s body
+/// would rebuild the list of stops on every tap on the map.
 struct TrailPlaceSheetPresenter: ViewModifier {
     let maker: TrailDraftController
     /// For a photograph's full-screen viewer, whose *Show on Map* moves it.
@@ -56,9 +41,8 @@ struct TrailPlaceSheet: View {
     let maker: TrailDraftController
     let mapController: MapController
 
-    /// Where the card rests. It opens at the middle height, where the buttons
-    /// and the address are in view, and a new selection leaves it wherever the
-    /// hiker put it. State of this view rather than of the presenter, so every
+    /// Where the card rests. A new selection leaves it wherever the hiker put
+    /// it. State of this view and not of the presenter, so that every
     /// presentation starts from the middle again.
     @State private var detent: PresentationDetent = .medium
 
@@ -79,25 +63,22 @@ struct TrailPlaceSheet: View {
                     allowsScrolling: detent == .large
                 )
             } else {
-                // What the card was about has gone — a stop deleted from the
-                // list under it — so there is nothing left to say about it.
+                // What the card was about has gone, such as a stop deleted from
+                // the list under it.
                 Color.clear.onAppear { maker.select(nil) }
             }
         }
-        // The smallest detent is the map sheet's own: the title and the ✕, and
-        // the rest of the screen left to the map the hiker is choosing from.
+        // The smallest detent is the map sheet's own: the title and the ✕.
         .presentationDetents(
             [SheetPresentation.compactDetent, .medium, .large],
             selection: $detent
         )
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-        // A sheet stays a sheet in landscape. Left to adapt, a vertically
-        // compact phone presents it as a full-screen cover — the whole map
-        // hidden behind a card about one spot on it, on the one screen whose
-        // job is the map.
+        // Left to adapt, a vertically compact phone presents a sheet as a
+        // full-screen cover, which would hide the map.
         .presentationCompactAdaptation(.none)
-        // The map's own buttons stay live behind the card, and this sheet is
-        // what anything they open has to come up over.
+        // The map's own buttons stay live behind the card, and what they open
+        // has to come up over it.
         .presentsMapControlsOverCard()
         .makesRoomForPhotoOnMap($detent)
     }
@@ -105,22 +86,19 @@ struct TrailPlaceSheet: View {
 
 private struct TrailPlaceCardView: View {
     let maker: TrailDraftController
-    /// What brings the card back to its top when it changes. Not the card,
-    /// which is rebuilt from the live drawing: how far along the route a
-    /// place or stop is gets measured again every time a leg is routed.
+    /// What brings the card back to its top when it changes. Not `card`, which
+    /// is rebuilt every time a leg is routed.
     let selection: TrailDraftSelection
     let card: TrailPlaceCard
     let mapController: MapController
     let allowsScrolling: Bool
 
     /// The address MapKit found, `nil` until it answers and for a spot it
-    /// cannot place. Asked once per coordinate, and written only by the
-    /// question about the coordinate the card is on now — see
-    /// ``TrailDraftController/address(at:show:)``.
+    /// cannot place. Written only by the question about the coordinate the card
+    /// is on now (``TrailDraftController/address(at:show:)``).
     @State private var address: String?
 
-    /// The maker's first tip is about this card's *Add Stop*, and is retired
-    /// when it is used — see ``TrailDraftTips``.
+    /// For the tip about this card's *Add Stop*, retired when it is used.
     @Environment(\.appTips) private var tips
 
     /// Room between the grabber and the title, as the map sheet leaves above
@@ -175,8 +153,7 @@ private struct TrailPlaceCardView: View {
                     .accessibilityIdentifier("trail-place-placement")
             }
         } trailing: {
-            // Drawn as Maps' own ✕ and as the recording card's controls: a
-            // round glass button, not a bare glyph in a grey circle.
+            // A round glass button, as the recording card's controls are.
             Button("Close", systemImage: "xmark") { maker.select(nil) }
                 .glassButtonStyle()
                 .placeCardControl()
@@ -188,9 +165,8 @@ private struct TrailPlaceCardView: View {
         TrailPlaceActions {
             switch card.primary {
             case let .addStop(name, leg, reach):
-                // Beside the start of a route that has not come back, the
-                // loop closing is what the spot is most likely for, so it
-                // leads and *Add Stop* stands beside it.
+                // Beside the start of an open route, closing the loop is what
+                // the spot is most likely for, so it leads.
                 if card.offersClosingLoop { closeLoopButton(prominent: true) }
                 action(
                     "Add Stop",
@@ -200,16 +176,15 @@ private struct TrailPlaceCardView: View {
                     identifier: "trail-place-add-stop"
                 ) {
                     maker.select(nil)
-                    // The pin has become the stop; two markers on one spot
-                    // would be the map saying it twice.
+                    // The pin has become the stop: one marker on one spot.
                     if card.isDroppedPin { maker.removeDroppedPin() }
                     maker.addStop(at: card.coordinate, named: name, preferringLeg: leg, onLineWithin: reach)
                     HapticMoment.targetHit.play()
                     if card.isDroppedPin { tips?.used(MakerMapStopsTip()) }
                 }
             case .removeStop(let id):
-                // Destructive, and drawn so: the card's one filled button is
-                // otherwise the accent, which is what *Add Stop* looks like.
+                // Drawn as destructive, because the card's one filled button is
+                // otherwise the accent of *Add Stop*.
                 action(
                     "Remove Stop",
                     systemImage: "trash",
@@ -224,7 +199,7 @@ private struct TrailPlaceCardView: View {
             }
             shareButton
             // A photograph is not the maker's to remove: the *Photos* chip
-            // is what takes them off the map.
+            // takes them off the map.
             if case .addStop = card.primary, card.photo == nil { removeButton }
         }
     }
@@ -247,8 +222,8 @@ private struct TrailPlaceCardView: View {
         }
     }
 
-    /// *Remove Pin* for the dropped pin, which takes it off the map, and
-    /// *Remove* for one of the trail's places, which takes it off the trail.
+    /// *Remove Pin* takes the dropped pin off the map, and *Remove* takes one
+    /// of the trail's places off the trail.
     private var removeButton: some View {
         action(
             card.removablePlace == nil ? "Remove Pin" : "Remove",

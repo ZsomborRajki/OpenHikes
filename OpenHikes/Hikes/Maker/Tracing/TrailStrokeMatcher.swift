@@ -4,43 +4,22 @@
 //
 //  Putting a line drawn with a finger onto the paths under it.
 //
-//  ## Why not the nearest path at each spot
+//  **Not the nearest path at each spot.** A finger is as wide as the junction
+//  it crosses, so a stroke along a ridge would take the first metres of every
+//  side path. The stroke is matched whole, as a recording is
+//  (``TrailMatcher``): each spot has a few candidates, and the sequence kept
+//  stays near the finger *and* is walked through the graph in about the
+//  distance the finger moved. It has no clock and no accuracy, only a reach,
+//  and is sampled a reach apart, so that the finger's wobble is no wider than
+//  the step.
 //
-//  A finger is as wide as the junction it crosses. Snapped spot by spot, a
-//  stroke along a ridge path takes the first metres of every side path it
-//  passes, and the line it leaves has a spur at each. So the stroke is
-//  matched whole, the way a recording is (``TrailMatcher``): each spot along
-//  it is given the few paths within its reach, and the one sequence of them
-//  is kept that stays near the finger *and* is walked through the graph in
-//  about the distance the finger moved. A side path loses to the path the
-//  stroke goes on along, because reaching it and coming back is distance the
-//  finger never drew.
+//  **One candidate a way.** The graph cuts a way at every node, so the
+//  nearest eight segments are usually pieces of one path. A stroke's reach
+//  can be hundreds of metres, and the path it means may be the second
+//  nearest.
 //
-//  The graph work is ``TrailMatcherGraphIndex``'s, as it is for a recording
-//  and for a drawn leg: the projections, the candidates' transitions and the
-//  shortest paths under them. What is the stroke's own is how the spots are
-//  chosen and scored, because a stroke is not a recording. It has no clock
-//  and no accuracy, only a reach (``TrailStroke``), and it is sampled a
-//  reach apart, so that the finger's wobble between two spots is no wider
-//  than the step between them.
-//
-//  ## One candidate a way
-//
-//  The graph cuts a way at every node, so the eight segments nearest a spot
-//  are usually eight pieces of the one path it is on. The recording's
-//  candidates are kept that way because a fix is within metres of its path.
-//  A stroke's reach can be hundreds of metres, and the path it means may be
-//  the second nearest. So a spot keeps the nearest point of each *way*
-//  within reach, and the nearest few ways.
-//
-//  ## Where no path is found, the stroke stays
-//
-//  A spot with no path within reach ends the run before it, and the next
-//  spot with one begins another. What lies between is handed back as it was
-//  drawn (``TrailTracePiece/isMatched``), for the maker to route like any
-//  stretch between two stops, or to draw straight where nothing is mapped.
-//  Nothing here may block drawing, as nothing in the maker may
-//  (`TrailLeg.swift`).
+//  **Where no path is found, the stroke stays**
+//  (``TrailTracePiece/isMatched``), for the maker to route or draw straight.
 //
 
 import Algorithms
@@ -49,28 +28,26 @@ import Foundation
 import OpenHikesData
 
 /// One stretch of a drawn line: along mapped paths, or where none was found.
-///
 /// Consecutive pieces share the coordinate they meet at.
 nonisolated struct TrailTracePiece: Equatable, Sendable {
     var coordinates: [RouteCoordinate]
     /// Whether the stretch follows the trail graph. One that does not is the
-    /// stroke itself, reduced to the points that keep its shape.
+    /// stroke, reduced to the points that keep its shape.
     var isMatched: Bool
 }
 
 nonisolated enum TrailStrokeMatcher {
     /// How many ways a spot keeps as the ones it may be on.
     static let maximumCandidates = 6
-    /// The most spots a stroke is sampled at. A longer one is sampled
-    /// further apart, which only a stroke across several screens reaches.
+    /// The most spots a stroke is sampled at. A longer one, across several
+    /// screens, is sampled further apart.
     static let maximumSamples = 240
     /// The most points a stretch no path was found for is kept as. Each is a
-    /// stop on the route, so this is how many stops one loose stretch costs.
+    /// stop on the route.
     static let maximumLoosePoints = 8
 
     /// The pieces of the line `stroke` follows over `index`'s graph, in the
-    /// order it was drawn. A stroke no path was found for at all is one
-    /// piece, unmatched.
+    /// order it was drawn.
     static func match(_ stroke: TrailStroke, using index: inout TrailMatcherGraphIndex) -> [TrailTracePiece] {
         let line = stroke.coordinates.map(\.clCoordinate)
         let samples = TrailStrokeGeometry.resampled(line, every: stroke.reachMeters, limit: maximumSamples)
@@ -92,9 +69,8 @@ nonisolated enum TrailStrokeMatcher {
         return builder.finished()
     }
 
-    /// The whole stroke as one piece no path was looked for: what a launch
-    /// with no graph, a mode the graph does not route and a stroke the graph
-    /// could not be read for all draw.
+    /// The whole stroke as one piece no path was looked for: with no graph, or
+    /// in a mode the graph does not route.
     static func loose(_ stroke: TrailStroke) -> [TrailTracePiece] {
         let kept = TrailStrokeGeometry.simplified(
             stroke.coordinates.map(\.clCoordinate),
@@ -110,7 +86,7 @@ nonisolated enum TrailStrokeMatcher {
 
 nonisolated extension TrailStrokeMatcher {
     /// The nearest point of each way within `reach` of `coordinate`, the
-    /// nearest ways first — see the file header.
+    /// nearest ways first.
     static func candidates(
         for coordinate: CLLocationCoordinate2D,
         within reach: Double,
@@ -125,16 +101,15 @@ nonisolated extension TrailStrokeMatcher {
         return nearest.values.min(count: maximumCandidates)
     }
 
-    /// How likely a spot on the stroke is to mean the way `candidate` is on:
-    /// a finger is taken to be within half its reach of the path it means
-    /// two times in three.
+    /// How likely a spot on the stroke is to mean the way `candidate` is on: a
+    /// finger is taken to be within half its reach of the path it means two
+    /// times in three.
     ///
-    /// A road counts as further away than it is, by what a metre of it
-    /// costs a drawn leg (``TrailGraphHighway/walkingCost(of:)``): with a
-    /// path and a lane both in reach, a hiker drawing a hike means the path.
-    /// The walk between two spots cannot say so, because spots a reach apart
-    /// are nearly always on one edge or two that meet, where no whole edge
-    /// is walked and nothing is weighed.
+    /// A road counts as further away than it is
+    /// (``TrailGraphHighway/walkingCost(of:)``), because a hiker drawing a hike
+    /// means the path beside it. The walk between two spots cannot say so:
+    /// spots a reach apart are nearly always on one edge or two that meet,
+    /// where nothing is weighed.
     private static func emission(
         _ candidate: TrailMatcherCandidate,
         reach: Double,
@@ -147,12 +122,10 @@ nonisolated extension TrailStrokeMatcher {
 
     /// What the graph is asked between two consecutive spots.
     ///
-    /// The distance expected is the finger's own, and the walk through the
-    /// graph may be several times that: a path switchbacks where a finger
-    /// goes straight up, and a whole edge of road costs more than its length
-    /// in the index a drawing is routed over
-    /// (``TrailMatcherGraphIndex/Network/walking``). No walk turns round on
-    /// an edge, since a stroke has no pedometer to say it did.
+    /// The walk may be several times the finger's own distance: a path
+    /// switchbacks where a finger goes straight up, and a road costs more than
+    /// its length. No walk turns round on an edge, because nothing says the
+    /// finger did.
     private static func parameters(
         from previous: CLLocationCoordinate2D,
         to next: CLLocationCoordinate2D,
@@ -174,9 +147,9 @@ nonisolated extension TrailStrokeMatcher {
 // MARK: - The run
 
 nonisolated private extension TrailStrokeMatcher {
-    /// The candidates chosen for the spots from `start` on, one a spot, for
-    /// as far as each can be walked to from the one before. Empty where the
-    /// first spot has no path within reach.
+    /// The candidates chosen for the spots from `start` on, one a spot, for as
+    /// far as each can be walked to from the one before. Empty where the first
+    /// spot has no path within reach.
     static func bestRun(
         from start: Int,
         samples: [CLLocationCoordinate2D],
@@ -239,8 +212,8 @@ nonisolated private extension TrailStrokeMatcher {
         let spots = samples[start...].adjacentPairs()
         for ((from, to), (previous, next)) in zip(run.adjacentPairs(), spots) {
             let asked = parameters(from: previous, to: next, reach: stroke.reachMeters)
-            // Asked once already, in choosing the run, so the shortest paths
-            // under it are the ones the index remembers.
+            // Asked once already, in choosing the run, so the index remembers
+            // the shortest paths under it.
             guard let walk = index.transition(from: from, to: to, parameters: asked) else { return [] }
             line.append(contentsOf: walk.coordinates)
         }
@@ -256,15 +229,13 @@ nonisolated private extension TrailStrokeMatcher {
 // MARK: - Spurs
 
 nonisolated extension TrailStrokeMatcher {
-    /// `line` without the short stretches it walks out along and straight
-    /// back over.
+    /// `line` without the short stretches it walks out along and straight back
+    /// over.
     ///
-    /// The run's scores make a spur unlikely, not impossible: a spot's
-    /// nearest point on the right path can lie a few metres past a junction
-    /// the next spot's walk leaves by. A spur is taken out whole or left
-    /// whole, by how far it goes out: one shorter than a step of the stroke
-    /// is the finger's width, and a longer one is a dead end the finger went
-    /// to the end of and came back from, which is a walk.
+    /// The scores make a spur unlikely, not impossible: a spot's nearest point
+    /// can lie a few metres past the junction the next walk leaves by. A spur
+    /// shorter than a step of the stroke is the finger's width. A longer one is
+    /// a dead end the finger went to the end of, and stays.
     static func withoutSpurs(
         _ line: [CLLocationCoordinate2D],
         shorterThan limit: Double
@@ -272,8 +243,8 @@ nonisolated extension TrailStrokeMatcher {
         var points = line
         var turn = 1
         while turn + 1 < points.count {
-            // How many steps either side of the turn say the same points,
-            // and how far out they go.
+            // How many steps either side of the turn say the same points, and
+            // how far out they go.
             var steps = 0
             var arm = 0.0
             while turn - steps - 1 >= 0, turn + steps + 1 < points.count,
@@ -320,10 +291,9 @@ nonisolated private struct PieceBuilder {
         return pieces
     }
 
-    /// Turns the loose spots into the piece between the run before them and
-    /// the run after: from where the one ended, through them, to where the
-    /// other begins. Two runs with nothing between them still get a piece,
-    /// the gap the graph could not be walked across.
+    /// Turns the loose spots into the piece between the run before them and the
+    /// run after. Two runs with nothing between them still get a piece, the gap
+    /// the graph could not be walked across.
     private mutating func closeLoose(endingAt next: CLLocationCoordinate2D?) {
         let previous = pieces.last?.coordinates.last?.clCoordinate
         guard !loose.isEmpty || (previous != nil && next != nil) else { return }

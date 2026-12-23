@@ -2,48 +2,24 @@
 //  TrailDraftPhotos.swift
 //  OpenHikes
 //
-//  Wikimedia Commons photographs of the area the maker's map is showing.
+//  Wikimedia Commons photographs of the area the maker's map is showing. Each
+//  is a place a stop can go: its card's *Add Stop* is at the camera's own
+//  position.
 //
-//  A planning tool is better for pictures: whether the lake is worth the
-//  detour and which side of the ridge the view is on are questions a
-//  photograph answers and a pin does not. Commons already has geotagged,
-//  openly licensed ones across most hiking country, and the curated preview
-//  shows them along a route — see ``CommonsPhoto``. Here they are shown over
-//  an *area*, because there is no route yet, and each one is a place a stop
-//  can go: its card has *Add Stop* at the camera's own position.
+//  **Asked for only by *Search this area***, when the *Photos* chip is on
+//  (``TrailPlaceFilter/photosShown``), and never on a pan or an open. A
+//  second search adds to the first, and one over the same ground asks for the
+//  next ones along (``WikimediaCommonsSource``).
 //
-//  ## Asked by the pill that already asks
+//  **Not part of the drawing**: nothing here is written down. The files are
+//  in a directory of this object's own under the temporary directory, deleted
+//  with the drawing and swept whole at the next launch, when none can be
+//  wanted.
 //
-//  *Search this area* is the maker's one way to ask anything about the ground,
-//  and a tap that asked Overpass for the huts and Commons for the photographs
-//  is one question to the hiker. So the *Photos* chip under it decides whether
-//  that tap asks Commons too — see ``TrailPlaceFilter/photosShown`` — and
-//  nothing here runs on a pan, an open or a timer. A second tap over another
-//  valley adds that valley's photographs to the ones already on the map, and
-//  a tap over the same valley again asks for the next ones along rather than
-//  the same — see ``WikimediaCommonsSource``.
-//
-//  ## Not part of the drawing
-//
-//  Held beside it like ``TrailPointFinder``: nothing here is written down with
-//  the draft or restored with it, and a relaunch starts without them — the
-//  pill brings them back. The files are in a directory of this object's own
-//  under the temporary directory, deleted when the drawing is thrown away and
-//  swept at the next launch whatever happened, since none of them can be
-//  wanted by then.
-//
-//  ## Kept by a save, credited
-//
-//  The user's call of 2026-10-12: Save copies the photographs the finished
-//  line passes into the hike, exactly as *Add to My Hikes* copies a curated
-//  route's — credited, under the licence each came with, pinned onto the line,
-//  and never offered for publishing, which ``HikePhoto/isOwn`` refuses for any
-//  photograph with a licence. *Passes* is the rule the picked photographs
-//  follow (``CommonsTrailPhotos/corridorMeters``), for the reason a save keeps
-//  only the places the line touches: a search puts everything near the drawing
-//  on the map, and the summit across the valley is not a picture of this walk.
-//  See ``TrailDraftPhotoHandOff``, and ``TrailDraftPhotoCopy`` for what
-//  happens to the ones the copy misses.
+//  **A save keeps the ones its line passes**, by the owner's decision,
+//  credited and never offered for publishing (``HikePhoto/isOwn``). *Passes*
+//  is within ``CommonsTrailPhotos/corridorMeters``, as for a curated route.
+//  See ``TrailDraftPhotoHandOff``.
 //
 
 import CoreLocation
@@ -58,30 +34,27 @@ import SwiftData
 final class TrailDraftPhotos {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
-    /// What every search so far found, nearest the middle of its area first
-    /// and in the order the searches landed.
+    /// What every search so far found, in the order the searches landed.
     private(set) var photos: [CommonsPhoto] = []
 
-    /// Whether a search is out. Spins the pill alongside the place search.
+    /// Whether a search is out.
     private(set) var isSearching = false
 
-    /// Where a search asks, or `nil` for a launch that must not — a preview,
-    /// and every test launch that did not name a scenario. See
-    /// ``OpenHikesModel/makeTrailPhotoSource()``.
+    /// Where a search asks, or `nil` for a launch that must not: a preview, and
+    /// a test launch that named no scenario.
     @ObservationIgnored let source: (any CommonsPhotoSourcing)?
     @ObservationIgnored private var task: Task<Void, Never>?
-    /// Where every launch's photographs go, one directory per drawing under
-    /// it — see the file header for why it is swept whole.
+    /// Where every launch's photographs go, one directory per drawing.
     @ObservationIgnored private let root: URL
     /// The directory this drawing's photographs are downloaded into.
     @ObservationIgnored private(set) var directory: URL
-    /// Where a save's photographs go once they are handed over, and what the
-    /// copy missed. Held here because this outlives the drawing, which a save
-    /// throws away before the copy has finished.
+    /// Where a save's photographs go, and what the copy missed. Held here
+    /// because this outlives the drawing, which a save throws away before the
+    /// copy has finished.
     @ObservationIgnored let photoCopy: TrailDraftPhotoCopy
 
-    /// - Parameter root: Where the directories go. A suite passes one of its
-    ///   own, so two suites never sweep each other's.
+    /// - Parameter root: where the directories go. A suite passes its own, so
+    ///   that two never sweep each other's.
     init(
         source: (any CommonsPhotoSourcing)? = nil,
         root: URL = FileManager.default.temporaryDirectory
@@ -101,13 +74,13 @@ final class TrailDraftPhotos {
     var isAvailable: Bool { source != nil }
 
     /// The photograph whose downloaded copy is at `fileURL`, which is how the
-    /// map and the card name one — see ``TrailDraftSelection/photo(_:)``.
+    /// map and the card name one.
     func photo(at fileURL: URL) -> CommonsPhoto? {
         photos.first { $0.fileURL == fileURL }
     }
 
-    /// Asks for the photographs taken in `area`. Refused while one is out,
-    /// like the place search beside it. Answers whether it asked.
+    /// Asks for the photographs taken in `area`. Refused while a search is out.
+    /// Answers whether it asked.
     @discardableResult func search(in area: CommunitySearchArea) -> Bool {
         guard let source, !isSearching else { return false }
         isSearching = true
@@ -131,16 +104,14 @@ final class TrailDraftPhotos {
         return true
     }
 
-    /// Drops a search in flight and keeps what is already found — what the
-    /// maker closing, or the places switch hiding everything, does.
+    /// Drops a search in flight and keeps what is already found.
     func cancelSearch() {
         task?.cancel()
         task = nil
         if isSearching { isSearching = false }
     }
 
-    /// Forgets every photograph and deletes their files — the *Photos* chip
-    /// turned off, and the drawing thrown away.
+    /// Forgets every photograph and deletes their files.
     func clear() {
         cancelSearch()
         if !photos.isEmpty { photos = [] }
@@ -148,15 +119,13 @@ final class TrailDraftPhotos {
         directory = StagedFiles.freshDirectory(in: root)
     }
 
-    /// Takes a photograph found somewhere else onto this drawing's map — the
-    /// *Community* tab's, whose *Plan a Trail Here* made it the destination.
-    /// See ``TrailDraftController/plan(to:)``.
+    /// Takes a photograph the *Community* tab found onto this drawing's map
+    /// (``TrailDraftController/plan(to:)``).
     ///
-    /// The file is copied into this drawing's directory, off the main actor,
-    /// so it outlives the tab's next search, which deletes the one it came
-    /// from. Nothing happens for a photograph already here (by its Commons
-    /// page), or when the copy fails — the destination is still set, and the
-    /// picture is only missing from the map.
+    /// The file is copied into this drawing's directory, because the tab's next
+    /// search deletes the one it came from. Nothing happens for a photograph
+    /// already here, by its Commons page, or when the copy fails: the
+    /// destination is still set.
     @discardableResult func adopt(_ photo: CommonsPhoto) -> Task<Void, Never> {
         let page = photo.credit.license.sourceURL
         let target = directory
@@ -164,8 +133,7 @@ final class TrailDraftPhotos {
             guard self?.photos.contains(where: { $0.credit.license.sourceURL == page }) == false,
                   let copy = await Self.copy(photo.fileURL, into: target),
                   let self,
-                  // Cleared while the copy was being made: the chip went
-                  // off, or the drawing was thrown away.
+                  // Cleared while the copy was being made.
                   target == directory,
                   !photos.contains(where: { $0.credit.license.sourceURL == page })
             else { return }
@@ -175,15 +143,14 @@ final class TrailDraftPhotos {
         }
     }
 
-    /// Hands every photograph found to whatever copies the ones the saved
-    /// line passes into the hike, and forgets them here without deleting
-    /// their files — the hand-off owns those now. `nil` when there are none.
+    /// Hands every photograph found to whatever copies them into the hike, and
+    /// forgets them here without deleting their files, which the hand-off owns
+    /// now. `nil` when there are none.
     ///
-    /// Taken before the drawing is discarded, which is what would otherwise
-    /// delete the files mid-copy. Which of them the line passes is left to
-    /// ``TrailDraftPhotoHandOff/placed(along:)``, off the main actor: that
-    /// takes the whole line's ``RouteProfile``, and a save with no
-    /// photographs, which is most of them, must not even read the line.
+    /// Taken before the drawing is discarded, which would delete the files
+    /// mid-copy. Which of them the line passes is worked out later, off the
+    /// main actor (``TrailDraftPhotoHandOff/placed(along:)``): a save with no
+    /// photographs must not even read the line.
     func handOff() -> TrailDraftPhotoHandOff? {
         cancelSearch()
         guard !photos.isEmpty else { return nil }
@@ -195,17 +162,16 @@ final class TrailDraftPhotos {
 
     /// The photographs whose camera stood within
     /// ``CommonsTrailPhotos/corridorMeters`` of `route`, each pinned onto the
-    /// line, in walking order — how a curated route's are placed, so a
-    /// photograph saved from either reads the same on the hike.
+    /// line, in walking order.
     nonisolated static func onTrail(_ photos: [CommonsPhoto], along route: [RouteCoordinate]) -> [CommonsPhoto] {
-        // Each photograph stands in by its position in the list, which is the
-        // one identity the placement needs: it only reads it back.
+        // Each photograph stands in by its position in the list, which the
+        // placement only reads back.
         let candidates = photos.indices.compactMap { index in
             photos[index].pin.coordinate.map { coordinate in
                 CommonsPhotoCandidate(pageID: index, latitude: coordinate.latitude, longitude: coordinate.longitude)
             }
         }
-        // Before the profile, which indexes the whole line to place nothing.
+        // Before the profile, which indexes the whole line.
         guard route.count > 1, !candidates.isEmpty else { return [] }
         return CommonsTrailPhotos.placed(candidates, on: RouteProfile(route: route))
             .sorted { $0.distanceAlongRoute < $1.distanceAlongRoute }
@@ -218,8 +184,7 @@ final class TrailDraftPhotos {
 
     private func receive(_ found: [CommonsPhoto], into target: URL) {
         isSearching = false
-        // Landed in a directory that has since been cleared — the chip went
-        // off and on again while the request was out.
+        // Landed in a directory that has since been cleared.
         guard target == directory else { return }
         let held = Set(photos.map(\.fileURL))
         let added = found.filter { !held.contains($0.fileURL) }
@@ -243,22 +208,14 @@ final class TrailDraftPhotos {
 }
 
 /// The photographs a saved trail passes, on their way into the hike.
-///
-/// Each is copied, and credited, as a hike's first open copies the ones it
-/// finds — see ``CommonsPhotoImport``.
 nonisolated struct TrailDraftPhotoHandOff: Sendable {
     let photos: [CommonsPhoto]
     /// Where their files are, deleted once they are copied or let go.
     let directory: URL
 
-    /// The photographs `route` passes, pinned onto it — see
-    /// ``TrailDraftPhotos/onTrail(_:along:)`` — in a hand-off that keeps
-    /// this one's files, or `nil`, with the files deleted, when it passes
-    /// none.
-    ///
-    /// Off the main actor, because placing them indexes the whole line, and
-    /// on a long drawing that costs frames the screen that saved it is still
-    /// drawing.
+    /// The photographs `route` passes, pinned onto it, in a hand-off that keeps
+    /// this one's files, or `nil`, with the files deleted, when it passes none.
+    /// Off the main actor, because placing them indexes the whole line.
     @concurrent
     func placed(along route: [RouteCoordinate]) async -> Self? {
         let kept = TrailDraftPhotos.onTrail(photos, along: route)
@@ -269,17 +226,11 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
         return Self(photos: kept, directory: directory)
     }
 
-    /// Copies each photograph onto `hike` that it does not already hold.
-    /// Answers the ones the store or the save refused, as a hand-off of their
-    /// own whose files are still on disk for another try — see
-    /// ``TrailDraftPhotoCopy`` — or `nil` when nothing is left to copy, which
-    /// is when the downloaded files are deleted.
-    ///
-    /// *Already holds* is by Commons page, so an edited trail saved again does
-    /// not gain a second copy of a picture its first save kept, and a retry
-    /// copies only what the first attempt missed. An unreadable source is
-    /// handed back too: a read failure must be reported, and a later attempt
-    /// may be able to read it.
+    /// Copies each photograph onto `hike` that it does not already hold, by
+    /// Commons page. Answers the ones that were refused or could not be read,
+    /// as a hand-off whose files are still on disk for another try
+    /// (``TrailDraftPhotoCopy``), or `nil`, with the files deleted, when
+    /// nothing is left to copy.
     @MainActor
     func attach(
         to hike: Hike,
@@ -287,8 +238,8 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Self? {
         var missed: [CommonsPhoto] = []
-        // Each picture asks whether the hike is still there: it can be
-        // deleted while a dozen are being copied.
+        // Each picture asks whether the hike is still there: it can be deleted
+        // while a dozen are being copied.
         for photo in photos {
             let copied = await CommonsPhotoImport.add(
                 photo,
@@ -306,9 +257,8 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
         return Self(photos: missed, directory: directory)
     }
 
-    /// Deletes the downloaded files, off the main actor: what a hand-off
-    /// comes to once nothing is left to copy, or once the hiker lets the
-    /// missing photographs go.
+    /// Deletes the downloaded files, once nothing is left to copy or the hiker
+    /// lets the missing ones go.
     func discard() {
         StagedFiles.remove(directory)
     }

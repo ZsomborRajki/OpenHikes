@@ -2,37 +2,24 @@
 //  TrailDraftShading.swift
 //  OpenHikes
 //
-//  The trail being drawn, coloured stretch by stretch on the ``RouteShade``
-//  scale — the same colours, from the same measurements, as a saved hike's
-//  line, so the maker shows what the hike will look like once it is saved.
+//  The trail being drawn, colored stretch by stretch on the ``RouteShade``
+//  scale, from the measurements a saved hike's line has. Hiking only: the
+//  other modes run along roads, where neither a SAC grade nor a hill matters.
 //
-//  Both ways are measured, not just the one the *Color By* control is on.
-//  That control is shared by every hike (see ``RouteShading``) and moving it
-//  in the maker has to repaint the line straight away, and each answer is
-//  cheap: neither one asks anything of the network.
+//  Both ways are measured, not just the one *Color By* is on: moving it has
+//  to repaint the line straight away, and neither answer asks anything of the
+//  network.
 //
-//  - **Difficulty** comes from the trail graph a hiking leg was routed over,
-//    and only from the cache — see ``HikeTrailAnalysis/difficultyRuns(route:provider:downloading:)``.
-//    Asked after every leg lands, once no leg is still waiting.
-//  - **Elevation** comes from the heights ``TrailDraftElevation`` reads, once
-//    they land. Those are two hundred readings along a line of any length, so
-//    the points between them are interpolated before steepness is measured —
-//    see ``RouteHeightSamples/interpolating(_:)``. A leg drawn dashed because
-//    no path joined its ends, or Overpass refused it, is left uncoloured: its
-//    straight placeholder is not ground anyone will walk, and colours over it
-//    would hide the dashes that say so.
+//  - **Difficulty** comes from the trail graph, only from the cache, once no
+//    leg is still waiting.
+//  - **Elevation** comes from the heights ``TrailDraftElevation`` reads,
+//    interpolated between its two hundred readings. A leg drawn dashed is
+//    left uncolored: its straight line is not ground anyone will walk, and
+//    colors would hide the dashes that say so.
 //
-//  Hiking only. Walking, cycling and driving legs come from Apple's
-//  directions and run along roads, where neither a SAC grade nor a hill on a
-//  footpath is the thing worth knowing.
-//
-//  ## When the control is offered
-//
-//  ``offered`` is every way of colouring this drawing has had an answer for
-//  since the maker opened, and it stays set while the line changes. Each edit
-//  throws the colours away until the line has been measured again, so a
-//  section shown only while the colours are up would hide and come back with
-//  every point the hiker put down, moving everything under it each time.
+//  ``offered`` stays set while the line changes. Each edit throws the colors
+//  away until the line is measured again, and a section shown only with them
+//  would hide and come back with every point.
 //
 
 import CoreLocation
@@ -40,43 +27,37 @@ import Foundation
 import Observation
 import OpenHikesData
 
-/// The colours of the trail being drawn, and what asks for them.
-///
-/// A stable `@Observable` reference type for the reason ``TrailDraftElevation``
-/// is one, and held beside it for the same reason: nothing here is part of the
-/// drawing, and closing the maker forgets all of it.
+/// The colors of the trail being drawn, and what asks for them. Not part of the
+/// drawing: closing the maker forgets them.
 @Observable
 final class TrailDraftShading {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
+    /// Non-isolated, so that releasing the last reference never requires the
+    /// main actor.
     nonisolated deinit { /* intentionally empty */ }
 
     /// Bumped on every change to what the map should draw. The map observes
-    /// this one `Int` and reads ``stretches(for:)`` in the same pass — the
-    /// arrangement ``RouteShading/revision`` explains.
+    /// this alone and reads ``stretches(for:)`` in the same pass.
     private(set) var revision = 0
 
-    /// The ways of colouring this drawing that have had an answer since the
-    /// maker opened — see the file header. Read by the maker's *Color By*
-    /// section, which is shown while this is not empty.
+    /// The ways of coloring this drawing that have had an answer since the
+    /// maker opened. The *Color By* section is shown while this is not empty.
     private(set) var offered: Set<RouteColoring> = []
 
-    /// The line's stretches in each colouring that has some, in route order.
+    /// The line's stretches in each coloring that has some, in route order.
     @ObservationIgnored private var stretches: [RouteColoring: [RouteShading.Stretch]] = [:]
 
-    /// The measurement in flight, if any. Readable so a suite can wait on the
-    /// effect rather than on a duration.
+    /// The measurement in flight, if any. Readable so that a suite can wait on
+    /// it.
     @ObservationIgnored private(set) var measurement: Task<Void, Never>?
 
     @ObservationIgnored private let draft: TrailDraft
     @ObservationIgnored private let provider: (any TrailGraphProviding)?
-    /// Identifies the line the measurements are about, so an answer that
-    /// lands after the line moved on is dropped rather than drawn over it.
+    /// Identifies the line the measurements are about, so that a late answer is
+    /// dropped and not drawn over the next one.
     @ObservationIgnored private var generation = 0
 
     /// - Parameter provider: the graph the hiking legs are routed over, or
-    ///   `nil` for a launch with none — then nothing is graded, and only the
-    ///   heights can colour the line.
+    ///   `nil`, and then nothing is graded.
     init(draft: TrailDraft, provider: (any TrailGraphProviding)?) {
         self.draft = draft
         self.provider = provider
@@ -87,18 +68,15 @@ final class TrailDraftShading {
         stretches[coloring] ?? []
     }
 
-    /// The line moved: both answers are about a trail that no longer exists.
-    ///
-    /// Called wherever ``TrailDraftElevation/drawingDidChange()`` is. The
-    /// grades are asked for again at once if no leg is still being routed;
-    /// otherwise the leg that lands last asks. The heights come back through
-    /// ``heightsDidLand(_:)``.
+    /// The line moved. The grades are asked for again at once if no leg is
+    /// still being routed; otherwise the leg that lands last asks. The heights
+    /// come back through ``heightsDidLand(_:)``.
     func drawingDidChange() {
         forget()
         measureDifficulty()
     }
 
-    /// The line's heights have been read: colour it by steepness.
+    /// The line's heights have been read: color it by steepness.
     func heightsDidLand(_ samples: RouteHeightSamples) {
         guard draft.travelMode == .hiking else { return }
         let route = draft.routeCoordinates
@@ -111,21 +89,18 @@ final class TrailDraftShading {
         }
     }
 
-    /// Forgets everything, the offer included. What closing, saving and
-    /// discarding the drawing do.
+    /// Forgets everything, the offer included.
     func clear() {
         forget()
         offered = []
     }
 
-    /// `route` with no height on any point of a leg ``TrailLegSnap/isDegraded``
-    /// says is drawn dashed, so ``RouteSteepness`` ends a stretch where one
-    /// begins — see the file header. Its two ends go too: a leg that is two
-    /// points has nothing between them to clear, and a window spanning it is
-    /// the grade of the placeholder.
+    /// `route` with no height on any point of a leg that is drawn dashed, so
+    /// that ``RouteSteepness`` ends a stretch where one begins. Its two ends go
+    /// too, or a window spanning it would be the grade of the placeholder.
     ///
-    /// `legs` are the ones `route` was flattened from, so leg *n* starts
-    /// where leg *n − 1* ends — see ``TrailLeg/flattened(_:)``.
+    /// `legs` are the ones `route` was flattened from, so leg *n* starts where
+    /// leg *n − 1* ends (``TrailLeg/flattened(_:)``).
     private static func withoutDegradedLegs(_ route: [RouteCoordinate], legs: [TrailLeg]) -> [RouteCoordinate] {
         var cleared = route
         var start = 0
@@ -154,12 +129,10 @@ final class TrailDraftShading {
         }
     }
 
-    /// Runs `measure` and publishes its answer as the line's `coloring`,
-    /// unless the line has moved on by the time it lands.
-    ///
-    /// Chained onto the measurement already running rather than replacing
-    /// it: the grades and the heights are two questions about one line, and
-    /// one landing must not cancel the other.
+    /// Runs `measure` and publishes its answer as the line's `coloring`, unless
+    /// the line has moved on. Chained onto the measurement already running,
+    /// because the grades and the heights are two questions about one line and
+    /// one must not cancel the other.
     private func start(
         _ coloring: RouteColoring,
         _ measure: @escaping @Sendable () async -> [RouteShading.Stretch]
@@ -175,15 +148,15 @@ final class TrailDraftShading {
     }
 
     private func publish(_ measured: [RouteShading.Stretch], as coloring: RouteColoring) {
-        // No entry for an answer with nothing in it, so ``forget()`` wakes
-        // the map only when there were colours to take off it.
+        // No entry for an empty answer, so that ``forget()`` wakes the map only
+        // when there were colors to take off it.
         stretches[coloring] = measured.isEmpty ? nil : measured
         if !measured.isEmpty { offer(coloring) }
         revision &+= 1
     }
 
-    /// Adds `coloring` to the offer — only when it is new, so an answer
-    /// landing does not wake the section to find nothing changed.
+    /// Only when it is new, so that an answer landing does not wake the section
+    /// for nothing.
     private func offer(_ coloring: RouteColoring) {
         guard !offered.contains(coloring) else { return }
         offered.insert(coloring)

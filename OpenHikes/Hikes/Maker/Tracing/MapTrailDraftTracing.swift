@@ -2,69 +2,26 @@
 //  MapTrailDraftTracing.swift
 //  OpenHikes
 //
-//  Drawing the route on the map with a finger: the button that turns it on,
-//  the stroke under the finger, and the line it leaves while its route is
-//  being worked out.
+//  Drawing the route on the map with a finger: the button, the stroke and the
+//  line it leaves.
 //
-//  ## The button
-//
-//  On the map's leading edge, in the slot above the credit line: where the
-//  record button stands on the main screen, by the owner's decision. The
-//  maker's screen is a pushed one, so neither pill that takes that slot is
-//  up while this is (`MapTrailDraftControls.swift`), and the junction
-//  warnings button, which a walk under way offers on every screen, stands on
-//  it. A toggle, shown as that one shows its state: the glyph in the label
-//  colour while off and in the accent while on, and `.selected` for
-//  VoiceOver. What a tap does is ``TrailDraftTracing``'s, the paywall
-//  included.
-//
-//  ## One finger draws, two move the map
-//
-//  A map has one meaning for a finger dragged across it, and it is *pan*.
-//  While drawing is on, that finger draws instead. Nothing of MapKit's is
-//  switched off for it: the stroke's recognizer asks that every recognizer
-//  of the map's own wait until it has failed
-//  (`gestureRecognizer(_:shouldBeRequiredToFailBy:)`), so one finger that
-//  moves is a stroke and never also a pan, or the zoom a double tap and a
-//  drag would be. A line longer than the screen is drawn a stretch at a
-//  time, and the map has to move between the stretches without leaving the
-//  mode, so two fingers stay MapKit's: they move the map, pinch it and turn
-//  it.
+//  **One finger draws, two move the map.** Nothing of MapKit's is switched
+//  off: every recognizer of the map's own waits until the stroke's has failed
+//  (`gestureRecognizer(_:shouldBeRequiredToFailBy:)`), so a moving finger is
+//  never also a pan. Two fingers stay MapKit's.
 //
 //  **The stroke is decided when the finger lifts, and not before**
-//  (``TrailStrokeRecognizer``). Two fingers rarely land together: one comes
-//  down, moves, and the other follows. A recognizer that had already begun
-//  by then could only be cancelled, with MapKit's own long since failed, and
-//  the pinch would do nothing. One that is still undecided simply fails, and
-//  the whole gesture is MapKit's as if drawing were off: the line under the
-//  first finger is wiped, nothing reaches the route, and the map moves. The
-//  maker has no undo, so a pinch must never leave a route behind.
+//  (``TrailStrokeRecognizer``). Two fingers rarely land together. Had the
+//  stroke begun with the first, the pinch would do nothing. Undecided, it
+//  fails and the whole gesture is MapKit's. A pan limited to one touch will
+//  not do: it is not told of a second, and adds a stop under a pinch.
 //
-//  The first version was a pan held to one touch. A pan that has its one
-//  touch is not told of a second, so it followed the first finger to the end
-//  and added a stop under a pinch. An earlier draft still took the map's
-//  scrolling and tilt away while drawing was on and moved the map itself
-//  under two fingers: a second pan to keep in step with MapKit's pinch.
+//  A finger that rests on a pin takes hold of it, and one that moves at once
+//  draws from it (`MapTrailDraftDrag.swift`). Neither press begins under a
+//  stroke, and no stroke under a press.
 //
-//  A tap and a press keep their meanings, and so does the press that moves a
-//  stop: a finger that rests on a pin takes hold of it, and one that moves
-//  at once draws from it (`MapTrailDraftDrag.swift`). Neither press begins
-//  under a stroke, and no stroke begins under a press.
-//
-//  ## The stroke is drawn on the screen, and the line it leaves on the route
-//
-//  Under the finger the stroke is a layer over the map, in the screen's own
-//  points: it is drawn at the display's rate, and an overlay replaced at
-//  that rate would be a renderer made per frame. The moment the finger lifts
-//  the stroke is on the route instead, as the maker's own leg in the short
-//  dash of one still being routed, where it stays until its paths are found
-//  (``TrailDraft/hold(_:)``).
-//
-//  ## How far a finger reaches
-//
-//  The stroke is handed over with what ``traceReachPoints`` comes to on the
-//  ground where it was drawn, which is the one thing about the screen the
-//  matcher needs — see `TrailStroke.swift`.
+//  Under the finger the stroke is a layer over the map, because an overlay
+//  replaced at the display's rate is a renderer per frame.
 //
 
 import MapKit
@@ -72,8 +29,7 @@ import OpenHikesData
 import OpenHikesShared
 import SwiftUI
 #if canImport(UIKit)
-// The whole of UIKit, and with it what a recognizer's subclass may set: its
-// own state.
+// What a recognizer's subclass needs to set its own state.
 import UIKit.UIGestureRecognizerSubclass
 #endif
 
@@ -89,22 +45,14 @@ struct TrailTraceMapParts {
     var points: [CGPoint] = []
 }
 
-/// The finger that draws: one touch, followed from where it comes down to
-/// where it lifts, and nobody else's.
+/// The finger that draws: one touch, followed from where it comes down to where
+/// it lifts. It stays undecided throughout, for the reason in the file header,
+/// and ``onStep`` tells what the finger does on the way.
 ///
-/// It follows the touch itself and stays undecided throughout, recognizing
-/// only as the finger lifts — see the file header for why a recognizer that
-/// begins cannot do this. What the finger does on the way is told through
-/// ``onStep``, so the line is on the screen while it is drawn.
-///
-/// It gives up, and everything of MapKit's that waited for it goes ahead:
-/// - when a second finger is down on the map, before the first has moved or
-///   after;
-/// - as the finger comes down wherever no stroke may begin, a control or a
-///   map that is not being drawn on, rather than when it has moved, since
-///   every gesture of MapKit's waits for this one and should wait no longer
-///   than it has to;
-/// - when the finger lifts without having moved, which is a tap.
+/// It gives up, and MapKit's recognizers go ahead, when a second finger is
+/// down, when the finger lifts without having moved, and as it comes down where
+/// no stroke may begin: every gesture of MapKit's waits for this one, and
+/// should wait no longer than it has to.
 final class TrailStrokeRecognizer: UIGestureRecognizer {
     /// What the finger did.
     enum Step: Equatable {
@@ -116,13 +64,13 @@ final class TrailStrokeRecognizer: UIGestureRecognizer {
         case gaveUp
     }
 
-    /// How far a finger moves before it is drawing: what a pan allows
-    /// before it begins, and the most a press may move and still be one.
+    /// How far a finger moves before it is drawing: what a pan allows, and the
+    /// most a press may move and still be one.
     static let slopPoints: CGFloat = 10
 
-    /// Whether a stroke may begin at a point of the recognizer's view. Asked
-    /// as the finger comes down, and again as it begins to draw, with where
-    /// it came down both times.
+    /// Whether a stroke may begin at a point of the recognizer's view. Asked as
+    /// the finger comes down and again as it begins to draw, with where it came
+    /// down both times.
     var mayBegin: ((CGPoint) -> Bool)?
     var onStep: ((Step) -> Void)?
 
@@ -209,8 +157,7 @@ final class TrailStrokeRecognizer: UIGestureRecognizer {
     }
 }
 
-/// The stroke under the finger: one path, in the screen's points, over the
-/// map and under its controls. It takes no touches.
+/// The stroke under the finger, over the map and under its controls.
 final class TrailStrokeCanvas: UIView {
     override static var layerClass: AnyClass { CAShapeLayer.self }
 
@@ -246,10 +193,9 @@ final class TrailStrokeCanvas: UIView {
 }
 
 extension MapView.Coordinator {
-    /// How far from a path a finger may draw and still mean it, on screen:
-    /// a little more than the reach a tap on a line is given
-    /// (``lineTapTolerancePoints``), since a finger that is moving is less
-    /// sure of itself than one put down.
+    /// How far from a path a finger may draw and still mean it, on screen: a
+    /// little more than a tap on a line is given (``lineTapTolerancePoints``),
+    /// because a moving finger is less sure.
     static let traceReachPoints: CGFloat = 30
     static let traceStrokeWidth: CGFloat = 5
     /// How far the finger moves before the stroke takes another point.
@@ -257,8 +203,8 @@ extension MapView.Coordinator {
 
     // MARK: Observation
 
-    /// Follows the maker's drawing switch and the strokes it is working on.
-    /// Called from `makeMapView`, after the controls exist.
+    /// Follows the maker's drawing switch. Called from `makeMapView`, after the
+    /// controls exist.
     func observeTrailDraftTracing(_ controller: TrailDraftController, on mapView: MKMapView) {
         installTraceRecognizer(on: mapView)
         applyTrailDraftTracing(controller, on: mapView, animated: false)
@@ -296,9 +242,8 @@ extension MapView.Coordinator {
 
     // MARK: The mode
 
-    /// Gives the finger to the stroke, or back to the map — see the file
-    /// header. Idempotent. Off, the recognizer takes no touch and nothing
-    /// of MapKit's waits for it.
+    /// Gives the finger to the stroke, or back to the map. Off, the recognizer
+    /// takes no touch and nothing of MapKit's waits for it.
     func setTraceMode(_ isDrawing: Bool) {
         guard traceMap.drawRecognizer?.isEnabled != isDrawing else { return }
         traceMap.drawRecognizer?.isEnabled = isDrawing
@@ -308,8 +253,8 @@ extension MapView.Coordinator {
     private func installTraceRecognizer(on mapView: MKMapView) {
         guard traceMap.drawRecognizer == nil else { return }
         let draw = TrailStrokeRecognizer(target: nil, action: nil)
-        // The delegate every recognizer on this map shares, which is where
-        // each is told what waits for it.
+        // The delegate every recognizer on this map shares, which says what
+        // waits for each.
         draw.delegate = self
         draw.isEnabled = false
         draw.mayBegin = { [weak self, weak mapView] point in
@@ -324,25 +269,21 @@ extension MapView.Coordinator {
         traceMap.drawRecognizer = draw
     }
 
-    /// Whether a finger is drawing right now, which is what keeps the press
-    /// that drops a pin and the one that takes hold of a stop from answering
-    /// a finger that paused half way along its line.
+    /// Whether a finger is drawing right now. It keeps the maker's presses from
+    /// answering a finger that paused half way along its line.
     var isTracingStroke: Bool { !traceMap.points.isEmpty }
 
-    /// Whether `other` has to wait for `recognizer` to fail: every
-    /// recognizer of MapKit's own, for the stroke's. This file's header has
-    /// the argument. MapKit's are on the map or inside it and answer to
-    /// MapKit, and this coordinator's own answer to it, which is how the two
-    /// are told apart. A recognizer above the map, the system's among them,
-    /// is nobody's to hold back.
+    /// Whether `other` has to wait for the stroke's recognizer to fail: every
+    /// one of MapKit's own. MapKit's are on the map or inside it and do not
+    /// have this coordinator as their delegate, which is how the two are told
+    /// apart. A recognizer above the map is nobody's to hold back.
     func mustWaitForTraceStroke(_ other: UIGestureRecognizer, behind recognizer: UIGestureRecognizer) -> Bool {
         guard recognizer === traceMap.drawRecognizer, other.delegate !== self,
               let mapView = recognizer.view else { return false }
         return other.view?.isDescendant(of: mapView) == true
     }
 
-    /// Whether one of the maker's presses has taken the finger: a pin was
-    /// dropped under it, or it holds a stop.
+    /// Whether one of the maker's presses has taken the finger.
     private func isPressRecognized(on mapView: MKMapView) -> Bool {
         (mapView.gestureRecognizers ?? []).contains { recognizer in
             guard recognizer is TrailDraftPinDropRecognizer || recognizer === trailDraftDragRecognizer else {
@@ -365,7 +306,7 @@ extension MapView.Coordinator {
 
     // MARK: The stroke
 
-    /// What the finger did — see ``TrailStrokeRecognizer/Step``.
+    /// What the finger did.
     func takeTraceStep(_ step: TrailStrokeRecognizer.Step, on mapView: MKMapView) {
         switch step {
         case .began(let point):
@@ -375,8 +316,8 @@ extension MapView.Coordinator {
         case .ended(let point):
             extendTraceStroke(to: point, on: mapView)
             endTraceStroke(on: mapView)
-        // A second finger, or a finger taken away by something that is not
-        // the hiker, draws nothing, as it moves no stop.
+        // A second finger, or a finger taken away by something that is not the
+        // hiker.
         case .gaveUp:
             clearTraceStroke()
         }
@@ -394,9 +335,8 @@ extension MapView.Coordinator {
         drawTraceStroke(on: mapView)
     }
 
-    /// Hands the finished stroke to the maker and takes it off the screen:
-    /// the maker's own dashed leg is on the route in its place by the time
-    /// this returns.
+    /// Hands the finished stroke to the maker and takes it off the screen. The
+    /// maker's dashed leg is on the route by the time this returns.
     func endTraceStroke(on mapView: MKMapView) {
         let points = traceMap.points
         clearTraceStroke()
@@ -440,9 +380,8 @@ extension MapView {
     static let traceButtonSymbol = "hand.draw"
     private static let traceButtonSpacing: CGFloat = 8
 
-    /// Adds the draw button and the canvas its strokes are drawn on,
-    /// withdrawn until the maker's screen is up. Before the junction
-    /// warnings button, which stands on it.
+    /// Adds the draw button and the canvas, withdrawn until the maker's screen
+    /// is up. Before the junction warnings button, which stands on it.
     func addTraceButton(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
