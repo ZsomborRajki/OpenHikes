@@ -179,6 +179,10 @@ struct StringCatalogTests {
     /// sync leaves behind.
     @Test("the settings, sync and offline-map words are in the app's catalog", arguments: [
         "Support OpenHikes",
+        """
+        OpenHikes is free, with every map and feature included. OpenHikes Pro is an optional \
+        subscription that supports its development. It doesn’t unlock anything.
+        """,
         "Map Cache",
         "Maps Saved with Hikes",
         "Lock Screen & Widget",

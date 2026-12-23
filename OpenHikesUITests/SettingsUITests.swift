@@ -217,7 +217,8 @@ nonisolated final class SettingsUITests: XCTestCase {
 
     /// Settings' row is the only way to OpenHikes Pro, and to **Restore
     /// Purchases** for a subscriber reinstalling. It says the subscription is
-    /// optional, and the screen says that it unlocks nothing.
+    /// optional. What the screen says is not read here: StoreKit draws it only
+    /// once it has the product, which a UI run need not get.
     ///
     /// Tapped, rather than merely present — a row that opens nothing is a dead
     /// end.
@@ -240,11 +241,6 @@ nonisolated final class SettingsUITests: XCTestCase {
                 .waitForExistence(timeout: UITestTimeout.navigation),
             "the row should open the subscription's screen, where Restore Purchases lives"
         )
-        // Drawn only once StoreKit has handed `SubscriptionStoreView` the
-        // product, which on a loaded machine is seconds later.
-        let explanation = element("pro-support-explanation", in: app)
-        XCTAssertTrue(explanation.waitForExistence(timeout: UITestTimeout.navigation))
-        expectLabel(explanation, contains: "doesn’t unlock anything", "the screen says what is not bought")
     }
 
     /// The support screen is for buying, so a subscriber's row does not open

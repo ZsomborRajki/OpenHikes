@@ -111,7 +111,6 @@ struct ProSupportView: View {
             )
             .font(.subheadline)
             .foregroundStyle(.secondary)
-            .accessibilityIdentifier("pro-support-explanation")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
