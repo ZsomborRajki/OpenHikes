@@ -10,35 +10,29 @@ import SwiftData
 
 @Model
 public final class Hike {
-    /// Each serves a query on that one column: `id` the lookup of a single
-    /// hike, `date` the hikes list, `isRecording` the launch sweep for orphaned
-    /// drafts. Not one compound index, which serves only a prefix of its
-    /// columns.
-    ///
-    /// No `#Unique` on `id`: CloudKit mirroring forbids one, and it would turn
-    /// a second hike with the same id into a silent upsert that loses the
-    /// first.
+    /// Each serves a query on that one column: one hike by `id`, the hikes list
+    /// by `date`, the launch sweep for orphaned drafts by `isRecording`. A
+    /// compound index serves only a prefix of its columns. No `#Unique` on
+    /// `id`: CloudKit mirroring forbids one, and it would turn a second hike
+    /// with the same id into a silent upsert that loses the first.
     #Index<Hike>([\.id], [\.date], [\.isRecording])
 
-    // Every non-optional column below needs an inline default: CloudKit
-    // mirroring refuses to open a store whose mandatory attributes cannot be
-    // backfilled, and the launch fails.
+    // Every stored column below is mirrored to the hiker's other devices, and
+    // every non-optional one needs an inline default: CloudKit mirroring
+    // refuses to open a store whose mandatory attributes cannot be backfilled,
+    // and the launch fails.
 
-    /// Stable identity, also used to key the route drawn on the map.
     public var id = UUID()
     public var title: String = ""
-    /// Total route length, in meters.
     public var distanceMeters: Double = 0
-    /// Seconds from the route's first stamped point to its last, or `nil` for a
-    /// route whose clock never ran: a drawn trail, a GPX without timestamps.
-    /// The hike's *Duration*, by the rule ``HikeRouteStatistics/duration``
-    /// follows.
+    /// Seconds from the route's first stamped point to its last, by the rule
+    /// ``HikeRouteStatistics/duration`` follows, or `nil` for a route whose
+    /// clock never ran: a drawn trail, a GPX without timestamps.
     ///
     /// Stored so that Siri, Spotlight and the widget's catalogue need not
-    /// decode every ``route`` for it. Written with the route and nowhere else,
-    /// by the initializer and ``replaceRoute(with:)``. Mirrored. A row saved
-    /// before the column existed reads as having no clock, and nothing converts
-    /// it.
+    /// decode every ``route`` for it, and written only with the route. A row
+    /// saved before the column existed reads as having no clock, and nothing
+    /// converts it.
     public private(set) var durationSeconds: Double?
     /// Activity date — the GPX start time when available, otherwise the import date.
     public var date = Date.distantPast
@@ -47,36 +41,32 @@ public final class Hike {
     public var tintHex: String = "#1B7F3B"
     /// Map polyline width, in points.
     public var routeWidth: Double = 3
-    /// How the map draws this route's line, as ``RouteLinePattern``'s stable
-    /// string id rather than the enum, so an unknown value degrades to the
-    /// default instead of failing to decode.
+    /// ``RouteLinePattern``'s stable string id rather than the enum, so that an
+    /// unknown value degrades to the default instead of failing to decode.
     public var routeLinePatternID: String = RouteLinePattern.default.rawValue
-    /// The colour of the outline drawn around the map polyline
-    /// (``RouteBorder``), stored like ``tintHex``. Empty until the hiker picks
-    /// one, which the app draws in the border that stands off the map. "No
-    /// border" is a colour faded to zero opacity.
+    /// The outline around the map polyline (``RouteBorder``), stored like
+    /// ``tintHex``. Empty until the hiker picks one, which the app draws in the
+    /// border that stands off the map. "No border" is a colour faded to zero
+    /// opacity.
     public var routeBorderHex: String = ""
-    /// Ordered track points making up the route.
+    /// The ordered track points. External so that mirroring carries them as a
+    /// `CKAsset`: a day's recording is some twenty thousand points, a couple of
+    /// megabytes encoded, and a `CKRecord`'s own fields have to stay under one,
+    /// or the longest hikes silently fail to sync.
     ///
-    /// Stored externally so mirroring carries it as a `CKAsset`: a day's
-    /// recording is some twenty thousand points, a couple of megabytes encoded,
-    /// and a `CKRecord`'s own fields have to stay under one, or the longest
-    /// hikes silently fail to sync.
-    ///
-    /// Written through ``replaceRoute(with:)`` once the hike exists, and the
-    /// setter is private so that the compiler holds every writer to it.
+    /// The setter is private so that the compiler holds every later writer to
+    /// ``replaceRoute(with:)``.
     @Attribute(.externalStorage) public private(set) var route: [RouteCoordinate] = []
-    /// A user-chosen name that overrides the GPS/import-derived ``title``.
-    /// `nil` means no override is set and the original title is displayed.
+    /// A name the hiker chose over the GPS or import-derived ``title``, or
+    /// `nil`.
     public var customName: String?
 
-    /// The unmatched GPS trace when trail matching moved a recorded route.
-    /// Imported hikes and recordings that stayed raw leave this empty. External
-    /// for the reason ``route`` is.
+    /// The unmatched GPS trace when trail matching moved a recorded route, and
+    /// empty otherwise. External for the reason ``route`` is.
     @Attribute(.externalStorage) public var rawRoute: [RouteCoordinate] = []
-    /// True while this row is the durable draft owned by an active recording.
-    /// The route stays empty until Stop finalizes the draft in place: the fixes
-    /// live in this device's `TrackJournal` until then.
+    /// True while this row is the draft of a recording under way. The route
+    /// stays empty until Stop: the fixes live in this device's `TrackJournal`
+    /// until then.
     ///
     /// Mirrored, because SwiftData's sync cannot hold a row back, so a second
     /// device sees the draft as a hike with no line. The flag proves nothing
@@ -89,62 +79,47 @@ public final class Hike {
     public var autoFollowEnabled: Bool = true
 
     /// The public-database submission this hike was shared as, or `nil` if it
-    /// was never shared from this account.
-    ///
-    /// Written only once CloudKit has accepted the upload
-    /// (``CommunityPublisher``). It says *sent* and never *published*: only
+    /// was never shared from this account. Written only once CloudKit has
+    /// accepted the upload. It says *sent* and never *published*: only
     /// ``communityListingID`` can say that.
     ///
-    /// Mirrored, because sharing is an act of the account: a second device must
-    /// not offer to send the hike again.
+    /// Mirrored, as the three below are, because sharing is an act of the
+    /// account: a second device must not offer to send the hike again.
     public var communitySubmissionID: String?
 
-    /// The listing this hike's submission became, or `nil` while none has been
-    /// seen. Beside a ``communitySubmissionID``, `nil` reads *waiting for
-    /// review* and never *rejected*: a declined submission is gone, and leaves
-    /// nothing that says why.
+    /// The listing that submission became, or `nil` while none has been seen,
+    /// which reads *waiting for review* and never *rejected*: a declined
+    /// submission is gone, and leaves nothing that says why.
     ///
-    /// Remembered once seen and not asked again, which would cost a request at
-    /// every opening of the hike, so a takedown leaves it stale until the hiker
-    /// taps *Check Whether It's Still Live*
-    /// (``CommunityPublicationCheck/liveness(of:transport:)``). Only the reset
-    /// after that clears it, together with the submission
-    /// (``CommunityPublicationCheck/forgetPublication(_:save:)``). The reset
-    /// after *Check Whether It's Still Waiting* clears the submission alone
-    /// (``CommunityWaitingCheck``). The two are one answer about one submission,
-    /// so whatever writes both does it in one commit. Mirrored for the reason
-    /// the submission is.
+    /// Not asked again once seen, which would cost a request at every opening
+    /// of the hike, so a takedown leaves it stale until the hiker taps *Check
+    /// Whether It's Still Live*. Only the reset after that clears it, together
+    /// with the submission (``CommunityPublicationCheck``). The reset after
+    /// *Check Whether It's Still Waiting* clears the submission alone
+    /// (``CommunityWaitingCheck``). The two are one answer about one
+    /// submission, so whatever writes both does it in one commit.
     public var communityListingID: String?
 
-    /// The public-database photo submission this hike's pictures were offered
-    /// as, or `nil` if they never have been.
-    ///
-    /// A second pair of columns beside the two above, because both can be set
-    /// at once: a hiker who published a walk adds its pictures later as a
-    /// contribution to their own listing
-    /// (``CommunityPhotoTarget/published(listingID:title:)``). Written once
-    /// CloudKit has accepted the upload (``CommunityPhotoPublisher``), and
-    /// mirrored, for the reasons ``communitySubmissionID`` is.
+    /// The photo submission this hike's pictures were offered as, or `nil`. A
+    /// second pair of columns, because both can be set at once: a hiker who
+    /// published a walk adds its pictures later as a contribution to their own
+    /// listing (``CommunityPhotoTarget/published(listingID:title:)``).
     public var communityPhotoSubmissionID: String?
 
-    /// The published contribution this hike's photographs became, or `nil`
-    /// while none has been seen, which reads *waiting for review* and never
-    /// *rejected*, as ``communityListingID`` does.
-    ///
-    /// Written by ``CommunityContributionCheck`` and ``CommunityWaitingCheck``,
-    /// and cleared whenever a second set is sent, so that it and
-    /// ``communityPhotoSubmissionID`` never describe different uploads.
+    /// The published contribution those pictures became, or `nil` while none
+    /// has been seen, read as ``communityListingID`` is. Cleared whenever a
+    /// second set is sent, so that the pair never describes two different
+    /// uploads.
     public var communityPhotoContributionID: String?
 
-    /// The published listing this hike was imported from, or `nil` for a hike
-    /// this hiker recorded or imported from a file. Kept so that the same
-    /// shared hike is not imported twice and its walker can be credited.
-    /// Mirrored, so that no device offers it again.
+    /// The published listing this hike was imported from, or `nil`: what keeps
+    /// any of the hiker's devices from importing it twice, and credits its
+    /// walker.
     public var importedFromListingID: String?
 
-    /// Who walked this originally, for a hike imported from the community: a
-    /// name typed into this app to be credited by. ``author`` is whatever a GPX
-    /// file's `<author>` said, which is not this app's claim about anybody.
+    /// Who walked an imported community hike originally: a name typed into this
+    /// app to be credited by. ``author`` is whatever a GPX file's `<author>`
+    /// said, which is not this app's claim about anybody.
     public var importedAuthorName: String?
 
     // Optional metadata pulled from the GPX file.
@@ -152,21 +127,17 @@ public final class Hike {
     public var author: String?
     public var keywords: String?
 
-    /// Metres of this route attributed to each ``TrailSurface``, keyed by the
-    /// surface's raw value.
-    ///
+    /// Metres of this route on each ``TrailSurface``, keyed by its raw value.
     /// Stored because working it out needs the trail graph of every region the
-    /// route crosses, which can mean asking Overpass. Empty means "never
-    /// analyzed", and opening the hike then measures it (the app's
-    /// `Hike.needsTrailBreakdowns`).
+    /// route crosses, which can mean asking Overpass.
     ///
-    /// Kept until the route is edited: a newer build or graph does not measure
-    /// them again. If either reads as never analyzed, both are measured again.
+    /// Empty means never analyzed. If this or ``difficultyMetersByGrade`` reads
+    /// so, opening the hike measures both (the app's
+    /// `Hike.needsTrailBreakdowns`). Otherwise they are kept until the route is
+    /// edited, and a newer build or graph does not measure them again.
     public var surfaceMetersByCategory: [String: Double] = [:]
 
-    /// Metres of this route attributed to each ``TrailDifficulty``, keyed by
-    /// the grade's raw value. Stored, and measured again, as
-    /// ``surfaceMetersByCategory`` is and together with it.
+    /// The same for each ``TrailDifficulty``, keyed by the grade's raw value.
     public var difficultyMetersByGrade: [String: Double] = [:]
 
     /// What a 1.6 build's trail maker kept of how it drew this trail, as JSON,
@@ -174,76 +145,58 @@ public final class Hike {
     /// the submission the trail was last edited under while it was shared.
     ///
     /// The column stays for the 1.6 installs the owner keeps working, against
-    /// *Schema and migration policy*. Its submission is the only record that a
-    /// shared trail's listing shows a line the trail was since edited away
-    /// from, which the app reads. Nothing writes it but *Edit Route*, which
-    /// clears it, and that is what tells a 1.6 device not to reopen the line in
-    /// its maker, which would route it afresh over the edit.
+    /// *Schema and migration policy*. The app reads its submission, the only
+    /// record that a shared trail's listing shows a line since edited away
+    /// from. Nothing writes it but *Edit Route*, which clears it: that tells a
+    /// 1.6 device not to reopen the line in its maker, which would route it
+    /// afresh over the edit.
     public var drawnRouteData: Data?
 
-    /// The line as it stood before *Edit Route* first changed it, or empty for
-    /// a hike whose line was never edited: what *Revert to Original* puts back,
-    /// on whichever device the hiker reverts on.
-    ///
-    /// The whole line, because an edit must never be the only copy of a walk.
-    /// Written by the first edit and left alone by every later one, so a second
-    /// edit cannot make the first permanent.
+    /// What *Revert to Original* puts back, on whichever device: the whole line
+    /// as it stood before *Edit Route* first changed it, because an edit must
+    /// never be the only copy of a walk. Empty for a line never edited. Only
+    /// the first edit writes it, or a second would make the first permanent.
     ///
     /// External for the reason ``route`` is. Not ``rawRoute``, which is the
     /// unmatched trace of a recording and stays whole under an edit.
     @Attribute(.externalStorage) public var originalRoute: [RouteCoordinate] = []
 
-    /// What an edited hike was before its line was edited, beside the line
-    /// itself, as JSON, or `nil` for a hike never edited. Read through the
-    /// app's `routeEdit`. One `Data` column, so that a later addition to it
-    /// costs no schema change.
+    /// The app's `RouteEdit` as JSON, or `nil` for a hike never edited. One
+    /// `Data` column, so that a later addition to it costs no schema change.
     public var routeEditData: Data?
 
-    /// Photos taken or imported while this hike was open, newest last once read
-    /// through ``orderedPhotos``.
-    ///
-    /// Metadata only. The pixels live on disk under ``HikePhotoStore``, because
-    /// a SwiftData column is loaded whole whenever the row is touched. So they
-    /// do not sync, by decision (*Settled decisions*), and a second device
-    /// shows the photo as ``PhotoUnavailability/notOnThisDevice``.
+    /// Read in order through ``orderedPhotos``. Metadata only: the pixels live
+    /// on disk under ``HikePhotoStore``, because a SwiftData column is loaded
+    /// whole whenever the row is touched. They do not sync, by decision
+    /// (*Settled decisions*).
     public var photos: [HikePhoto] = []
 
-    /// Whether Wikimedia Commons has answered for this hike's line: the search
-    /// a hike with no photographs makes the first time it is opened (the app's
-    /// `HikeCommonsPhotos`). Set only once Commons has answered, finding
-    /// photographs or none, so a first open without a signal asks again at the
-    /// next.
-    ///
-    /// Mirrored, so a hike is asked about once across every device, and a
-    /// reinstall does not bring back photographs the hiker deleted.
+    /// Whether Wikimedia Commons has answered for this hike's line, with
+    /// photographs or with none (the app's `HikeCommonsPhotos`). A first open
+    /// without a signal leaves it false, and the next one asks again. Mirrored,
+    /// so a hike is asked about once across every device, and a reinstall does
+    /// not bring back photographs the hiker deleted.
     public var commonsPhotosAsked: Bool = false
 
     // swiftlint:disable discouraged_optional_collection
-    /// Every finished walk along this trail (``HikeWalk``). Here for the
-    /// cascade, which takes the walks with the hike.
-    ///
+    /// Every finished walk along this trail. Here for the cascade, which takes
+    /// the walks with the hike: the History segment reads ``HikeWalk/hikeID``
+    /// instead, so that a write to this row does not re-rank its query.
     /// Optional because CloudKit mirroring requires every relationship to be.
-    /// The History segment reads ``HikeWalk/hikeID`` instead, so that a write
-    /// to this row does not re-rank its query.
     @Relationship(deleteRule: .cascade, inverse: \HikeWalk.hike) public var walks: [HikeWalk]?
 
-    /// Every place marked along this trail (``TrailPoint``), read in the order
-    /// ``orderedPlaces`` gives. Optional for the reason above, and read through
-    /// here, unlike ``walks``: no screen lists places across hikes.
+    /// Every place marked along this trail, read through ``orderedPlaces``.
+    /// Optional for the reason above.
     @Relationship(deleteRule: .cascade, inverse: \TrailPoint.hike) public var trailPoints: [TrailPoint]?
     // swiftlint:enable discouraged_optional_collection
 
-    /// The resolved ``HikeLocalState``, remembered so repeated tile-ownership
-    /// questions cost one fetch per hike.
-    ///
-    /// `@Transient` because it points into the *other* store, and a cross-store
-    /// reference cannot be persisted. Dropped by ``Hike/deleteLocalState()``
-    /// and by the attachment and deletion checks in
-    /// ``Hike/resolveLocalState()``.
+    /// The resolved ``HikeLocalState``, remembered because
+    /// ``StoredTileDeletionPlan`` asks every hike in the library. `@Transient`
+    /// because it points into the *other* store, and a cross-store reference
+    /// cannot be persisted.
     @Transient public var cachedLocalState: HikeLocalState?
 
-    /// How many times this instance's line has been replaced — read through
-    /// ``lineRevision``, which says why it is not a column.
+    /// Read through ``lineRevision``, which says why it is not a column.
     @Transient private var lineReplacements = 0
 
     public init(
@@ -292,12 +245,8 @@ public final class Hike {
 
 public extension Hike {
     /// Registers this route as an observation dependency without decoding its
-    /// externally stored value.
-    ///
-    /// It says that something was saved, not that the line changed:
-    /// ``lineRevision`` says that. Its one reader, a hike's screen
-    /// (`ShownLine`), registers it to ask again whose read it takes its line
-    /// from.
+    /// externally stored value. It says that something was saved, not that the
+    /// line changed: ``lineRevision`` says that.
     func trackRouteChanges() {
         access(keyPath: \.route)
     }
@@ -307,26 +256,24 @@ public extension Hike {
     /// ``route``.
     ///
     /// With a `@Query` live in a window, every save to the store, any context's
-    /// and of any hike, refreshes every registered hike and notifies the
-    /// observers of every persisted property, changed or not (measured on iOS
-    /// 18.6 and 27). A registration on `route` therefore cannot tell a new line
-    /// from a rename two rows down. This counter is `@Transient`, so it moves
-    /// only when this context writes a line. A line another context saved is
-    /// the app's to notice, from the store's history (`StoreHistoryCheck`).
+    /// and of any hike, notifies the observers of every persisted property of
+    /// every registered hike, changed or not (measured on iOS 18.6 and 27). A
+    /// registration on `route` therefore cannot tell a new line from a rename
+    /// two rows down. This counter is `@Transient`, so it moves only when this
+    /// context writes a line. A line another context saved is the app's to
+    /// notice, from the store's history (`StoreHistoryCheck`).
     var lineRevision: Int {
         access(keyPath: \.lineRevision)
         return lineReplacements
     }
 
-    /// Registers ``lineRevision`` as an observation dependency.
     func trackLineReplacements() {
         access(keyPath: \.lineRevision)
     }
 
-    /// Replaces the route, and the duration stored from it, and moves
-    /// ``lineRevision``: the one way to write ``route`` once the hike exists.
-    /// The revision moves last, so whoever it notifies finds the new line
-    /// already in place.
+    /// The one way to write ``route`` once the hike exists, and
+    /// ``durationSeconds`` with it. The revision moves last, so whoever it
+    /// notifies finds the new line already in place.
     func replaceRoute(with route: [RouteCoordinate]) {
         self.route = route
         durationSeconds = HikeRouteStatistics.duration(of: route)
@@ -337,15 +284,12 @@ public extension Hike {
 // MARK: - Device-local state
 
 extension Hike {
-    /// This hike's device-local record, or `nil` if this device has never
-    /// stored anything for it. Resolved once and remembered, because
-    /// ``StoredTileDeletionPlan`` asks every hike in the library.
+    /// `nil` if this device has never stored anything for this hike.
     public var localState: HikeLocalState? { try? resolveLocalState() }
 
-    /// The same record, with a sidecar fetch that failed thrown rather than
-    /// read as "nothing stored". ``tileClaim()`` and recording ownership need
-    /// the difference, because their answers authorize deletion; the
-    /// passthroughs below do not make it.
+    /// ``localState``, with a failed fetch thrown rather than read as "nothing
+    /// stored". ``tileClaim()`` and recording ownership need the difference,
+    /// because their answers authorize deletion.
     ///
     /// Resolving through here also warms the cache the passthroughs read, so a
     /// later fetch that fails cannot contradict a claim taken this way.
@@ -366,12 +310,9 @@ extension Hike {
         return found
     }
 
-    /// The same record, brought into existence by the first write.
-    ///
-    /// `nil`, which drops the write, for a hike with no context and when the
-    /// sidecar fetch fails: a failed fetch is not a missing row, and creating
-    /// one on it would fork the sidecar into two rows, of which a later read
-    /// finds only one.
+    /// The same record, brought into existence by the first write. `nil`, which
+    /// drops the write, for a hike with no context, and when the fetch fails
+    /// (``HikeLocalState/forHike(_:in:)`` says why).
     private var mutableLocalState: HikeLocalState? {
         do {
             if let existing = try resolveLocalState() { return existing }
@@ -384,10 +325,9 @@ extension Hike {
         return created
     }
 
-    /// ``HikeLocalState/autoSavedTileKeys``. This and the passthroughs below
-    /// read and write this hike's ``HikeLocalState``, whose columns say what
-    /// each is and why none of them syncs. A setter does nothing on a hike with
-    /// no context.
+    /// This and the passthroughs below read and write this hike's
+    /// ``HikeLocalState``, whose columns say what each is and why none of them
+    /// syncs. A setter does nothing on a hike with no context.
     public var autoSavedTileKeys: [String] {
         get { localState?.autoSavedTileKeys ?? [] }
         set { mutableLocalState?.autoSavedTileKeys = newValue }
@@ -398,8 +338,6 @@ extension Hike {
         set { mutableLocalState?.walkInProgress = newValue }
     }
 
-    /// Whether this device has claimed the recording through its own journal. A
-    /// sidecar's mere existence proves nothing about that.
     public var ownsRecordingDraft: Bool {
         get { localState?.ownsRecordingDraft ?? false }
         set { mutableLocalState?.ownsRecordingDraft = newValue }
@@ -430,7 +368,6 @@ extension Hike {
         set { mutableLocalState?.elevationRouteRevision = newValue }
     }
 
-    /// See ``pendingCommunityQueueing`` for when it still counts.
     public var unqueuedSubmissionID: String? {
         get { localState?.unqueuedSubmissionID }
         set { mutableLocalState?.unqueuedSubmissionID = newValue }
@@ -441,9 +378,9 @@ extension Hike {
         set { mutableLocalState?.unqueuedPhotoSubmissionID = newValue }
     }
 
-    /// Removes the sidecar, for a hike on its way out of the store. Explicit
-    /// because nothing cascades between two stores, and a sidecar left behind
-    /// would claim this hike's tiles forever.
+    /// For a hike on its way out of the store. Explicit because nothing
+    /// cascades between two stores, and a sidecar left behind would claim this
+    /// hike's tiles forever.
     public func deleteLocalState() {
         guard let modelContext, let state = localState else { return }
         cachedLocalState = nil
@@ -452,37 +389,36 @@ extension Hike {
 }
 
 public extension Hike {
-    /// Whether this hike is still part of a store, and so still worth writing
-    /// to.
+    /// Whether this hike is still part of a store. A write to a detached model
+    /// succeeds and persists nothing.
     ///
     /// Both halves are needed: `isDeleted` is true between `delete(_:)` and the
     /// save, then goes *back* to false once the save detaches the object, and
-    /// from then on it is `modelContext` that is nil. A write to a detached
-    /// model succeeds and persists nothing. `HikeAttachmentTests` pins this.
+    /// from then on it is `modelContext` that is nil. `HikeAttachmentTests`
+    /// pins this.
     var isAttached: Bool { !isDeleted && modelContext != nil }
 
     /// Whether this hike was in a store and has left it: deleted, with the save
-    /// still to come, or detached by the save that deleted it.
+    /// still to come, or detached by it. Asked before reading the line of a
+    /// hike with unsaved edits in place, because off a detached row a line
+    /// traps (``resolveDecodedColumns()``).
     ///
     /// Not ``isAttached`` turned round: a hike never saved has no context
     /// either, but holds its values in memory and can be read. A detached
     /// hike's identifier keeps the store it came from, and a never-saved one's
-    /// names none. Asked before reading the line of a hike with unsaved edits
-    /// in place, because off a detached row a line traps
-    /// (``resolveDecodedColumns()``).
+    /// names none.
     var hasLeftItsStore: Bool {
         isDeleted || (modelContext == nil && persistentModelID.storeIdentifier != nil)
     }
 
-    /// Reads the columns SwiftData decodes on first read, other than the lines,
-    /// so that a hike about to be deleted still answers them once the save has
-    /// detached it.
+    /// Reads the columns SwiftData decodes on first read, so that a hike about
+    /// to be deleted still answers them once the save has detached it: its
+    /// screen is drawn once more after that, as the pop takes it away.
     ///
     /// Off a detached hike a decoded column traps ("detached from a context
     /// without resolving attribute faults") unless it was read since the hike's
     /// last save. So call this after any save of the hike's own changes and
-    /// just before the delete: the hike's screen is drawn once more after the
-    /// deletion is saved, as the pop takes it away.
+    /// just before the delete.
     ///
     /// The lines are left out, because decoding one belongs off the main actor.
     /// Their readers ask ``isAttached`` first, or ``hasLeftItsStore``.
@@ -494,33 +430,29 @@ public extension Hike {
         _ = difficultyMetersByGrade
     }
 
-    /// The persisted flag covers normal recording and recovery. The recorder's
-    /// current ID bridges the short window after the finished route is saved
-    /// but before shared-state and journal cleanup release ownership.
+    /// The persisted flag covers recording and recovery. The recorder's current
+    /// ID bridges the short window after the finished route is saved but before
+    /// shared-state and journal cleanup release ownership.
     func belongsToActiveRecording(currentHikeID: UUID?) -> Bool {
         isRecording || id == currentHikeID
     }
 
     /// A draft whose `isRecording` flag no journal on this device stands
-    /// behind.
+    /// behind. The flag is mirrored and ``ownsRecordingDraft`` is not, so one
+    /// can arrive from CloudKit, onto a second device or a reinstalled app.
     ///
-    /// `isRecording` is mirrored and ``ownsRecordingDraft`` is not, so a draft
-    /// can arrive from CloudKit, onto a second device or a reinstalled app,
-    /// with the flag set and no claim.
     /// `HikeRecorder.deleteOrphanedRecordingHikes()` must not sweep one,
     /// because another phone may be recording into it right now. So the hikes
-    /// list offers the choice by hand
-    /// (``canBeDeletedFromLibrary(currentHikeID:)``).
+    /// list offers the choice by hand.
     func isAbandonedRecordingDraft(currentHikeID: UUID?) -> Bool {
         isRecording && id != currentHikeID && !ownsRecordingDraft
     }
 
-    /// Whether the hikes list may offer to delete this row.
-    ///
-    /// Not the inverse of ``belongsToActiveRecording(currentHikeID:)``, which
-    /// is true of an abandoned draft too, and nothing else can remove one of
-    /// those. Reads ``ownsRecordingDraft``, a fetch, only once `isRecording` is
-    /// already true.
+    /// Whether the hikes list may offer to delete this row. Not the inverse of
+    /// ``belongsToActiveRecording(currentHikeID:)``, which is true of an
+    /// abandoned draft too, and nothing else can remove one. Reads
+    /// ``ownsRecordingDraft``, a fetch, only once `isRecording` is already
+    /// true.
     func canBeDeletedFromLibrary(currentHikeID: UUID?) -> Bool {
         guard belongsToActiveRecording(currentHikeID: currentHikeID) else {
             return true
