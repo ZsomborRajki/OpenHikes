@@ -9,11 +9,12 @@
 //  right now* — and forget the answer. This is what remembers it. A walk
 //  begins once matched fixes with Follow This Trail on show the hiker moving
 //  along the route — see ``PendingWalkStart`` — or on the detail's Start —
-//  ``start(hike:profile:)`` — and keeps the union of along-route intervals its consecutive matches spanned, can be
-//  paused and resumed, and ends into a `HikeWalk` row the History segment
-//  lists. It outlives the screen that started it: popping the detail or
-//  opening another trail changes nothing here. A recording asked for on this
-//  phone does: it ends the walk first, or is refused — see ``isRecording``.
+//  ``TrailWalkSession/start(hike:profile:revision:)`` — and keeps the union
+//  of along-route intervals its consecutive matches spanned, can be paused
+//  and resumed, and ends into a `HikeWalk` row the History segment lists. It
+//  outlives the screen that started it: popping the detail or opening another
+//  trail changes nothing here. A recording asked for on this phone does: it
+//  ends the walk first, or is refused — see ``isRecording``.
 //
 //  One `@Observable` reference type, read by the leaves and never by
 //  `HikeDetailView.body`, with its properties split by rate. `walkedHikeID`,
@@ -595,7 +596,7 @@ final class TrailWalkSession {
         // are already measured from. Closing at `now` banked the idle hours as
         // active time, which is what the History row and the summary's "Active
         // Time" then said — a four-minute walk swept at the next day's launch
-        // read as twenty-four hours. The other two reasons end when they say.
+        // read as twenty-four hours. Every other reason ends at `now`.
         let endedAt = reason == .abandoned ? closing.lastActivityAt : now
         let kept = closing.coverage.meetsMinimum
         var row: HikeWalk?

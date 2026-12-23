@@ -33,9 +33,10 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
 
     /// Takes the four fields as given. The only initializer that does not
     /// check ``isFinite`` — it has no way to refuse — so it is the one place
-    /// a non-finite rect can enter. Nothing in the app or the widget calls
-    /// it; the two failable initializers below and `Codable` are the real
-    /// entry points, and `JSONDecoder` rejects a non-finite `Double` itself.
+    /// a non-finite rect can enter. Outside this type only the widget's
+    /// gallery basemaps call it, with literals. Computed rects come through
+    /// the two failable initializers below, and decoded ones through
+    /// `JSONDecoder`, which rejects a non-finite `Double` itself.
     public init(originX: Double, originY: Double, width: Double, height: Double) {
         self.originX = originX
         self.originY = originY

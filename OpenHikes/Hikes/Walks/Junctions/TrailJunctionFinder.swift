@@ -113,7 +113,7 @@ nonisolated enum TrailJunctionFinder {
         try await find(along: profile, from: provider).junctions
     }
 
-    /// What ``find(along:from:)`` found.
+    /// What ``find(along:from:keeping:)`` found.
     struct Found: Sendable {
         let junctions: [TrailJunction]
         /// Whether the graph lacked ground the line crosses, which a later

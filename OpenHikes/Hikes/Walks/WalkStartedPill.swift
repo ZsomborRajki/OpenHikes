@@ -5,12 +5,9 @@
 //  The pill at the top of the map that says a hike has started.
 //
 //  A walk begins on its own, once matched fixes with Follow This Trail on
-//  show the hiker moving along the route — see ``PendingWalkStart``. Its controls live on the trail's detail,
-//  under the progress bar, which is nowhere near where a hiker is looking
-//  when they reach the trailhead with the sheet pulled down. Starting
-//  silently there read as the app doing something behind their back, so the
-//  start is said on the map, where it is seen at every detent: which trail,
-//  a tap to open it and reach Pause and End, and an *x*.
+//  show the hiker moving along the route — see ``PendingWalkStart``. Nobody
+//  tapped anything, so the start is said on the map, where it is seen at
+//  every detent: which trail, a tap to open it, and an *x*.
 //
 //  The same place and the same glass as the caption *Search this area* hangs
 //  under — see ``MapAreaSearchView`` — centred and dropped past the weather
