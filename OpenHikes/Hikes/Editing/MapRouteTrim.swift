@@ -39,6 +39,10 @@ final class RouteTrimHandleAnnotation: NSObject, MKAnnotation {
     /// `dynamic`, so MapKit moves the view with the cut. Removing and adding
     /// the handle would run at drag frequency.
     @objc dynamic var coordinate: CLLocationCoordinate2D
+    /// Both keys, though the handle says nothing by them: see
+    /// `MapAnnotationKeyCodingTests`.
+    @objc let title: String? = nil
+    @objc let subtitle: String? = nil
 
     init(handle: RouteTrimHandle, coordinate: CLLocationCoordinate2D) {
         self.handle = handle
