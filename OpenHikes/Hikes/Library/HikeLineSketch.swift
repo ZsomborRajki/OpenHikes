@@ -37,19 +37,7 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
     /// Fits `outline`, a line cut at its pauses. A run of fewer than two points
     /// is no line, and is left out of the fit as well.
     init(outline: [[CLLocationCoordinate2D]]) {
-        let lines = outline.filter { $0.count > 1 }
-        let points = Array(lines.joined())
-        // The point each run after the first begins on is the point its
-        // pause arrived at, which is what a pause is named by: see
-        // ``TrailRuns``.
-        var pauses: [Int] = []
-        var count = 0
-        for line in lines.dropLast() {
-            count += line.count
-            pauses.append(count)
-        }
-        let cut = TrailRuns(pointCount: points.count, pauseIndices: pauses)
-        let fitted = WalkShareRouteShape(fitting: points, walked: [], cutAt: cut).trail
+        let fitted = WalkShareRouteShape(fitting: outline.filter { $0.count > 1 }, walked: []).trail
         runs = Self.closingUnseenGaps(fitted).map { Self.simplified($0) }
     }
 

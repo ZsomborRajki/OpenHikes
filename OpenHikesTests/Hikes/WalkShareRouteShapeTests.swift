@@ -26,7 +26,7 @@ struct WalkShareRouteShapeTests {
 
     @Test("the longer side spans the square and the other keeps its share")
     func keepsTheShape() throws {
-        let shape = WalkShareRouteShape(fitting: Self.tall, walked: [])
+        let shape = WalkShareRouteShape(fitting: [Self.tall], walked: [])
         let line = try #require(shape.trail.first)
         let start = try #require(line.first)
         let end = try #require(line.last)
@@ -39,7 +39,7 @@ struct WalkShareRouteShapeTests {
 
     @Test("north is up and the narrow side is centred")
     func northIsUpAndCentered() throws {
-        let shape = WalkShareRouteShape(fitting: Self.tall, walked: [])
+        let shape = WalkShareRouteShape(fitting: [Self.tall], walked: [])
         let line = try #require(shape.trail.first)
         let south = try #require(line.first)
         let north = try #require(line.last)
@@ -51,7 +51,7 @@ struct WalkShareRouteShapeTests {
     @Test("a walked stretch lands on the trail it was walked along")
     func walkedSharesTheTrailsFrame() throws {
         let middle = CLLocationCoordinate2D(latitude: 0.01, longitude: 0.005)
-        let shape = WalkShareRouteShape(fitting: Self.tall, walked: [[Self.tall[0], middle]])
+        let shape = WalkShareRouteShape(fitting: [Self.tall], walked: [[Self.tall[0], middle]])
         let stretch = try #require(shape.walked.first)
         let stretchEnd = try #require(stretch.last)
 
@@ -79,7 +79,7 @@ struct WalkShareRouteShapeTests {
             let trail = Self.letterU(west: west)
             let ordered = reversed ? trail.reversed() : trail
             let bottom = Array(ordered[1...2])
-            return WalkShareRouteShape(fitting: ordered, walked: [bottom])
+            return WalkShareRouteShape(fitting: [ordered], walked: [bottom])
         }
         let greenwich = drawn(west: 0)
         let dateLine = drawn(west: 179.99)
@@ -112,7 +112,7 @@ struct WalkShareRouteShapeTests {
         #expect(WalkShareRouteShape(fitting: [], walked: []) == .empty)
 
         let still = CLLocationCoordinate2D(latitude: 47, longitude: 12)
-        let point = try #require(WalkShareRouteShape(fitting: [still, still], walked: []).trail.first?.first)
+        let point = try #require(WalkShareRouteShape(fitting: [[still, still]], walked: []).trail.first?.first)
         #expect(point == CGPoint(x: 0.5, y: 0.5))
     }
 }

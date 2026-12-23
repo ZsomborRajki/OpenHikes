@@ -14,7 +14,6 @@ import CoreGraphics
 import CoreLocation
 import Foundation
 import OpenHikesData
-import OpenHikesShared
 
 nonisolated struct WalkShareRouteShape: Equatable, Sendable {
     /// The whole trail, in a unit square: centered, the longer side spanning
@@ -31,18 +30,14 @@ nonisolated struct WalkShareRouteShape: Equatable, Sendable {
     static let minimumStep: CGFloat = 0.002
     private static let minimumCosLatitude = 0.15
 
-    /// Fits `trail`'s walked runs and `walked` into one unit square,
+    /// Fits the trail's walked `runs` and `walked` into one unit square,
     /// equirectangular around the middle latitude: there is no map for it to
     /// line up with.
     ///
-    /// - Parameter runs: `trail` cut at its pauses, or `nil` for a line that
-    ///   was never paused.
-    init(fitting trail: [CLLocationCoordinate2D], walked: [[CLLocationCoordinate2D]], cutAt runs: TrailRuns? = nil) {
-        // Runs counted on another line would cut this one in the wrong places.
-        let cut = runs.flatMap { $0.pointCount == trail.count ? $0 : nil }
-            ?? TrailRuns(pointCount: trail.count, pauseIndices: [])
-        let lines = cut.walkedRuns.map { trail[$0] }
-        guard let bounds = TileBoundingBox(route: Array(lines.joined())) else {
+    /// - Parameter runs: two points or more each, because a lone fix would be
+    ///   fitted too.
+    init(fitting runs: [[CLLocationCoordinate2D]], walked: [[CLLocationCoordinate2D]]) {
+        guard let bounds = TileBoundingBox(route: Array(runs.joined())) else {
             self = .empty
             return
         }
@@ -68,7 +63,7 @@ nonisolated struct WalkShareRouteShape: Equatable, Sendable {
         }
 
         self.init(
-            trail: lines.map { Self.thinned($0.map(fit), minimumStep: Self.minimumStep) },
+            trail: runs.map { Self.thinned($0.map(fit), minimumStep: Self.minimumStep) },
             walked: walked.map { Self.thinned($0.map(fit), minimumStep: Self.minimumStep) }.filter { $0.count > 1 }
         )
     }
