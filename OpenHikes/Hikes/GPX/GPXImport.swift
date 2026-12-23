@@ -27,7 +27,6 @@ nonisolated enum GPXImport {
     /// against.
     struct Photograph: Sendable {
         let coordinate: CLLocationCoordinate2D
-        let elevation: Double?
         /// Required, because any stand-in for a missing `<time>` would sort the
         /// photograph where it was not taken.
         let capturedAt: Date
@@ -42,7 +41,7 @@ nonisolated enum GPXImport {
         /// track with none, the file's own `<time>`
         /// (``GPXImport/firstStamp(of:)``).
         let startTime: Date?
-        let points: [Point]
+        /// The line ``route(of:)`` draws, pauses marked.
         let route: [RouteCoordinate]
         let distanceMeters: Double
         let photographs: [Photograph]
@@ -53,26 +52,13 @@ nonisolated enum GPXImport {
         /// once they are shared out among several tracks.
         let placeOffsets: [Int]
 
-        /// Built from `<trkseg>`-shaped runs rather than one flat list, so that
-        /// the leg joining two segments is a pause (``RouteBoundary``) and
-        /// counts for no distance.
-        ///
-        /// A pause and not ``RouteProvenance/inferred``, even in another app's
-        /// file that segments for its own reasons: a segment break is the
-        /// *writer* saying the recording stopped there, where an inference
-        /// would be a claim of ours about ground nobody recorded.
-        ///
-        /// `route` is ``route(of:)``'s line through `segments`, for a caller
-        /// that has drawn it already, so that a file at the point limit does
-        /// not hold its lines twice. Left empty, the track draws its own.
         init(
             name: String?,
             trackDescription: String?,
             author: String?,
             keywords: String?,
             startTime: Date?,
-            segments: [[Point]],
-            route: [RouteCoordinate] = [],
+            route: [RouteCoordinate],
             photographs: [Photograph] = [],
             places: [(offset: Int, element: TrailPlace)] = []
         ) {
@@ -84,16 +70,18 @@ nonisolated enum GPXImport {
             self.photographs = photographs
             self.places = places.map(\.element)
             placeOffsets = places.map(\.offset)
-            points = Array(segments.joined())
-            self.route = route.isEmpty ? Self.route(of: segments) : route
-            distanceMeters = self.route.lengthMeters
+            self.route = route
+            distanceMeters = route.lengthMeters
         }
 
         /// The one line through `segments`, with each leg that joins two of
-        /// them marked as a ``RouteBoundary/paused``. ``GPXTrackSplit`` shares
-        /// a file's waypoints out along these lines before the tracks exist,
-        /// and the marks keep a waypoint on a join off a track that never
-        /// walked there.
+        /// them marked as a ``RouteBoundary/paused``, so that it counts for no
+        /// distance. Not ``RouteProvenance/inferred``, even in another app's
+        /// file: a segment break is the *writer* saying the recording stopped.
+        ///
+        /// ``GPXTrackSplit`` shares a file's waypoints out along these lines
+        /// before the tracks exist, and the marks keep a waypoint on a join off
+        /// a track that never walked there.
         static func route(of segments: [[Point]]) -> [RouteCoordinate] {
             var coordinates: [RouteCoordinate] = []
             coordinates.reserveCapacity(segments.reduce(0) { $0 + $1.count })
@@ -115,15 +103,6 @@ nonisolated enum GPXImport {
             }
             return coordinates
         }
-    }
-
-    /// Parses the file at `url`, which has to hold exactly one track. A
-    /// one-point file parses *successfully*: refusing it is the import's call
-    /// (``ImportFailure/tooShort``).
-    static func load(from url: URL, limits: Limits = .standard) throws(ImportFailure) -> Track {
-        let tracks = try contents(of: try document(at: url, limits: limits), limits: limits).tracks
-        guard tracks.count == 1, let track = tracks.first else { throw .multipleTracks }
-        return track
     }
 
     /// The file read and parsed, before any of it is judged as a track.
@@ -155,7 +134,9 @@ nonisolated enum GPXImport {
     /// Each becomes its own hike, never one line joined across the gaps, and
     /// the file's loose `<wpt>`s go to the track they lie on
     /// (``GPXTrackSplit``). Past ``Limits/maximumTrackCount`` the file is
-    /// refused as ``ImportFailure/tooLarge``.
+    /// refused as ``ImportFailure/tooLarge``. A one-point file parses
+    /// *successfully*: refusing it is the import's call
+    /// (``ImportFailure/tooShort``).
     static func loadAll(from url: URL, limits: Limits = .standard) throws(ImportFailure) -> Contents {
         try contents(of: try document(at: url, limits: limits), limits: limits)
     }
@@ -238,7 +219,7 @@ nonisolated enum GPXImport {
             keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
             // The file's `<time>` only for a line with no clock of its own.
             startTime: firstStamp(of: segments) ?? document.fileWords.chosen.time,
-            segments: segments,
+            route: Track.route(of: segments),
             // Only when the route came from somewhere else: a file whose
             // waypoints *are* its geometry would have a photograph or a place
             // pinned to every vertex of its line.
@@ -288,7 +269,6 @@ nonisolated enum GPXImport {
                 author: BoundedText.bounded(document.fileWords.chosen.author, to: .credit),
                 keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
                 startTime: firstStamp(of: container.segments),
-                segments: container.segments,
                 route: routes[offset],
                 photographs: photographsByTrack[offset],
                 places: placesByTrack[offset]
@@ -350,7 +330,6 @@ nonisolated enum GPXImport {
         guard let point = point(waypoint), let capturedAt = point.time else { return nil }
         return Photograph(
             coordinate: point.coordinate,
-            elevation: point.elevation,
             capturedAt: capturedAt
         )
     }

@@ -93,7 +93,6 @@ struct GPXImportPhotographTests {
         #expect(
             photograph.coordinate.longitude.isApproximatelyEqual(to: Self.photographLongitude, absoluteTolerance: 1e-9)
         )
-        #expect(photograph.elevation == 930.0)
     }
 
     /// The route is still the track's, which is the half `GPXExportTests`

@@ -357,7 +357,7 @@ struct GPXExportTests {
     }
 
     /// Staged inside the app's own directory, which is the only place
-    /// ``GPXExport/purgeStagedExports(in:before:)`` looks — a file written
+    /// ``StagedFiles/purge(in:before:)`` is pointed at — a file written
     /// anywhere else under `tmp` would outlive every share that could clean
     /// it up.
     @Test("a staged export sits in the directory the purge sweeps")
@@ -404,7 +404,7 @@ struct GPXExportTests {
         )
         let fresh = try Self.stageDirectory(named: "fresh", in: directory)
 
-        GPXExport.purgeStagedExports(in: directory, before: cutoff)
+        StagedFiles.purge(in: directory, before: cutoff)
 
         #expect(!FileManager.default.fileExists(atPath: stale.path))
         #expect(FileManager.default.fileExists(atPath: fresh.path))
@@ -418,7 +418,7 @@ struct GPXExportTests {
         let missing = FileManager.default.temporaryDirectory
             .appending(path: "absent-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-        GPXExport.purgeStagedExports(in: missing, before: .now)
+        StagedFiles.purge(in: missing, before: .now)
 
         #expect(!FileManager.default.fileExists(atPath: missing.path))
     }

@@ -184,7 +184,6 @@ struct GPXMultiTrackTests {
         #expect(assigned[1].map(\.latitude) == [10.01])
     }
 
-    /// The one-track answer is unchanged, `load` included.
     @Test("a one-track file is exactly what it always was")
     func oneTrackIsUnchanged() throws {
         let single = """
@@ -236,16 +235,19 @@ struct GPXMultiTrackTests {
         #expect(stored.count == 2)
     }
 
-    /// Cancelling is the one thing ``GPXImport/ImportFailure/multipleTracks``
-    /// still means.
+    /// An import with no hikes, not a failure: the hiker said so, and there is
+    /// nothing to tell them. The app's own copy of the file goes with it.
     @Test("choosing none imports nothing")
     func choosingNoneImportsNothing() async throws {
         let url = try write(Self.tripGPX)
         let context = try openStore(in: url.deletingLastPathComponent())
 
-        await #expect(throws: HikeImportFailure.file(.multipleTracks)) {
-            _ = try await HikeImport.hikes(from: url, into: context) { _, _ in [] }
-        }
+        let kept = try await HikeImport.hikes(from: url, into: context) { _, _ in [] }
+
+        #expect(kept.hikes.isEmpty)
+        #expect(kept.unannouncedPlacesPastLimit == 0)
+        #expect(HikeImportOutcome.canceled.discardsSourceCopy)
+        #expect(HikeImportOutcome.canceled.hike == nil)
         let stored = try openStore(in: url.deletingLastPathComponent()).fetch(FetchDescriptor<Hike>())
         #expect(stored.isEmpty)
     }

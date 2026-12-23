@@ -33,7 +33,6 @@ extension GPXExportTests {
     /// with the rest.
     static let firstPhotographLatitude = 47.6301234
     static let firstPhotographLongitude = 12.9901234
-    static let firstPhotographElevation = 812.5
     static let secondPhotographLatitude = 47.6404321
     static let secondPhotographLongitude = 12.9804321
     /// Ten minutes and twenty minutes into the walk, measured from the
@@ -48,15 +47,14 @@ extension GPXExportTests {
     private static var photographs: [GPXExport.Photograph] {
         [
             GPXExport.Photograph(
-                coordinate: RouteCoordinate(
+                coordinate: CLLocationCoordinate2D(
                     latitude: firstPhotographLatitude,
-                    longitude: firstPhotographLongitude,
-                    elevation: firstPhotographElevation
+                    longitude: firstPhotographLongitude
                 ),
                 capturedAt: firstPhotographTime
             ),
             GPXExport.Photograph(
-                coordinate: RouteCoordinate(
+                coordinate: CLLocationCoordinate2D(
                     latitude: secondPhotographLatitude,
                     longitude: secondPhotographLongitude
                 ),
@@ -80,7 +78,6 @@ extension GPXExportTests {
         #expect(xml.components(separatedBy: "<wpt ").count - 1 == 2)
         #expect(xml.contains("<wpt lat=\"47.6301234\" lon=\"12.9901234\">"))
         #expect(xml.contains("<wpt lat=\"47.6404321\" lon=\"12.9804321\">"))
-        #expect(xml.contains("<ele>812.50</ele>"))
         #expect(xml.contains("<name>Photo</name>"))
         #expect(xml.contains("<sym>Photo</sym>"))
     }

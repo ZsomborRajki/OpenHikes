@@ -71,8 +71,8 @@ struct GPXImportContainerTests {
     @Test("every segment of a track is imported, in order")
     func multipleSegments() throws {
         let track = try GPXImport.load(from: try gpxFile(Self.pausedTrack))
-        #expect(track.points.count == 3)
-        #expect(track.points.map { ($0.coordinate.latitude * 1e4).rounded() } == [476_300, 476_310, 476_400])
+        #expect(track.route.count == 3)
+        #expect(track.route.map { ($0.latitude * 1e4).rounded() } == [476_300, 476_310, 476_400])
     }
 
     /// The point that opens the second segment arrives across ground the file
@@ -146,15 +146,15 @@ struct GPXImportContainerTests {
         </gpx>
         """
         let track = try GPXImport.load(from: try gpxFile(xml))
-        #expect(track.points.count == 2)
+        #expect(track.route.count == 2)
         #expect(!track.route.trailRuns.isPaused)
     }
 
     /// Two `<trk>` elements are two walks, and a hike holds one route. Joining
     /// them would draw a leg between two valleys; picking one would throw the
-    /// other away without saying so. Refusing is the only answer that is true.
-    @Test("a file holding several tracks is refused rather than joined")
-    func refusesMultipleTracks() throws {
+    /// other away without saying so.
+    @Test("a file holding several tracks keeps them apart rather than joining them")
+    func keepsMultipleTracksApart() throws {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
@@ -168,16 +168,15 @@ struct GPXImportContainerTests {
             </trkseg></trk>
         </gpx>
         """
-        #expect(throws: GPXImport.ImportFailure.multipleTracks) {
-            try GPXImport.load(from: try gpxFile(xml))
-        }
+        let tracks = try GPXImport.loadAll(from: try gpxFile(xml)).tracks
+        #expect(tracks.map(\.route.count) == [2, 2])
     }
 
     /// Several `<rte>` elements are the same problem in the flavour below
-    /// tracks, and the fallback must not quietly re-flatten what the track
-    /// path refuses.
-    @Test("a file holding several routes is refused too")
-    func refusesMultipleRoutes() throws {
+    /// tracks, and the fallback must not quietly join what the track path
+    /// keeps apart.
+    @Test("a file holding several routes keeps them apart too")
+    func keepsMultipleRoutesApart() throws {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
@@ -185,9 +184,8 @@ struct GPXImportContainerTests {
             <rte><rtept lat="48.1000" lon="11.5000"/><rtept lat="48.1010" lon="11.5000"/></rte>
         </gpx>
         """
-        #expect(throws: GPXImport.ImportFailure.multipleTracks) {
-            try GPXImport.load(from: try gpxFile(xml))
-        }
+        let tracks = try GPXImport.loadAll(from: try gpxFile(xml)).tracks
+        #expect(tracks.map(\.route.count) == [2, 2])
     }
 
     /// A second `<trk>` that carries nothing importable is not a second walk.
@@ -211,7 +209,7 @@ struct GPXImportContainerTests {
         </gpx>
         """
         let track = try GPXImport.load(from: try gpxFile(xml))
-        #expect(track.points.count == 2)
+        #expect(track.route.count == 2)
         #expect(track.name == "Thumsee Loop")
     }
 
@@ -227,7 +225,7 @@ struct GPXImportContainerTests {
         </gpx>
         """
         let track = try GPXImport.load(from: try gpxFile(single))
-        #expect(track.points.count == 2)
+        #expect(track.route.count == 2)
         #expect(track.route.inferredSegments.isEmpty)
 
         let pair = """
@@ -237,8 +235,7 @@ struct GPXImportContainerTests {
             <trk><trkpt lat="48.1000" lon="11.5000"/><trkpt lat="48.1010" lon="11.5000"/></trk>
         </gpx>
         """
-        #expect(throws: GPXImport.ImportFailure.multipleTracks) {
-            try GPXImport.load(from: try gpxFile(pair))
-        }
+        let tracks = try GPXImport.loadAll(from: try gpxFile(pair)).tracks
+        #expect(tracks.map(\.route.count) == [2, 2])
     }
 }

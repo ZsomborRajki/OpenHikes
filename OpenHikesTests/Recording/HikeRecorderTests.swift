@@ -418,22 +418,22 @@ final class HikeRecorderTests {
         endingAt endDate: Date,
         duration: TimeInterval = 20
     ) -> [CLLocation] {
-        guard track.points.count > 1 else { return [] }
-        let interval = duration / Double(track.points.count - 1)
+        guard track.route.count > 1 else { return [] }
+        let interval = duration / Double(track.route.count - 1)
         let startedAt = endDate.addingTimeInterval(-duration)
 
-        return track.points.enumerated().map { index, point in
+        return track.route.enumerated().map { index, point in
             let speed: CLLocationSpeed
             if index == 0 {
                 speed = 0
             } else {
                 speed = RouteGeometry.distanceMeters(
-                    from: track.points[index - 1].coordinate,
-                    to: point.coordinate
+                    from: track.route[index - 1].clCoordinate,
+                    to: point.clCoordinate
                 ) / interval
             }
             return CLLocation(
-                coordinate: point.coordinate,
+                coordinate: point.clCoordinate,
                 altitude: point.elevation ?? 0,
                 horizontalAccuracy: 5,
                 verticalAccuracy: point.elevation == nil ? -1 : 5,

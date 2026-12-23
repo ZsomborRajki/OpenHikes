@@ -50,7 +50,7 @@ struct ImportWorkloadTests {
 
     /// The headline. Measured on the Simulator, a 18,000-point file:
     ///
-    ///     GPXImport.load .......... 60 ms
+    ///     GPXImport.loadAll ....... 60 ms
     ///     Track.distanceMeters .... 5 ms
     ///
     /// Both would land on the main thread while the document picker is
@@ -59,7 +59,7 @@ struct ImportWorkloadTests {
     /// several times that again.
     ///
     /// The fix is structural rather than clever: `GPXImport` is `nonisolated`
-    /// and takes a `URL`, so `loadOffMain` parses on the concurrent executor
+    /// and takes a `URL`, so `loadAllOffMain` parses on the concurrent executor
     /// (`@concurrent`) and only the `Hike` construction and insert need the
     /// main actor. It asserts it is off the main thread, so awaiting it from
     /// this main-actor-isolated suite is the check.
@@ -68,9 +68,9 @@ struct ImportWorkloadTests {
         let url = try writeGPX(pointCount: 18_000)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let observed = try await GPXImport.loadOffMain(from: url)
+        let observed = try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
 
-        #expect(observed.points.count == 18_000, "precondition: the whole file was read")
+        #expect(observed.route.count == 18_000, "precondition: the whole file was read")
     }
 
     /// Derived route data is prepared once during parsing. Repeated reads must
@@ -79,7 +79,7 @@ struct ImportWorkloadTests {
     func derivedLengthIsNotRecomputedPerAccess() async throws {
         let url = try writeGPX(pointCount: 18_000)
         defer { try? FileManager.default.removeItem(at: url) }
-        let track = try await GPXImport.loadOffMain(from: url)
+        let track = try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
 
         var checksum = 0.0
         let repeatedReadMs = milliseconds {
@@ -97,7 +97,7 @@ struct ImportWorkloadTests {
     func longImportIsCorrect() async throws {
         let url = try writeGPX(pointCount: 5000)
         defer { try? FileManager.default.removeItem(at: url) }
-        let track = try await GPXImport.loadOffMain(from: url)
+        let track = try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
 
         let profile = RouteProfile(route: track.route)
         #expect(profile.coordinates.count == 5000)

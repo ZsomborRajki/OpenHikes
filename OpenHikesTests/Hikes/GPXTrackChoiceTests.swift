@@ -5,7 +5,6 @@
 //  The question a multi-track file asks, and its answers.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -22,7 +21,7 @@ struct GPXTrackChoiceTests {
                 author: nil,
                 keywords: nil,
                 startTime: nil,
-                segments: [Self.points(from: 47 + Double(index))]
+                route: Self.route(from: 47 + Double(index))
             )
         }
     }
@@ -44,7 +43,7 @@ struct GPXTrackChoiceTests {
                     author: nil,
                     keywords: nil,
                     startTime: nil,
-                    segments: [Self.points(from: 47 + Double(index))],
+                    route: Self.route(from: 47 + Double(index)),
                     places: places
                 )
             )
@@ -52,10 +51,8 @@ struct GPXTrackChoiceTests {
         return tracks
     }
 
-    private static func points(from latitude: Double) -> [GPXImport.Point] {
-        [latitude, latitude + 0.001].map { lat in
-            GPXImport.Point(coordinate: .init(latitude: lat, longitude: 12), elevation: nil, time: nil)
-        }
+    private static func route(from latitude: Double) -> [RouteCoordinate] {
+        [latitude, latitude + 0.001].map { RouteCoordinate(latitude: $0, longitude: 12) }
     }
 
     /// Waits for the question to be on screen, which is what a tap needs.

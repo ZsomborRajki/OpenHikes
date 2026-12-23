@@ -47,7 +47,7 @@ struct GPXImportPlaceholderTests {
         points[60] = (0, 0)
         let track = try GPXImport.load(from: try gpxFile(points: points, pointElement: pointElement))
 
-        #expect(track.points.count == 119)
+        #expect(track.route.count == 119)
         #expect(track.distanceMeters < 8000)
     }
 
@@ -57,7 +57,7 @@ struct GPXImportPlaceholderTests {
         points[60] = (10, 40)
         let track = try GPXImport.load(from: try gpxFile(points: points))
 
-        #expect(track.points.count == 119)
+        #expect(track.route.count == 119)
         #expect(track.distanceMeters < 8000)
     }
 
@@ -73,10 +73,10 @@ struct GPXImportPlaceholderTests {
         points[61] = (10, 40.0005)
         let track = try GPXImport.load(from: try gpxFile(points: points))
 
-        #expect(track.points.count == 120)
-        #expect(track.points.first?.coordinate.latitude == 10)
-        #expect(track.points.last?.coordinate.latitude == 10)
-        #expect(track.points[60].coordinate.longitude == 40)
+        #expect(track.route.count == 120)
+        #expect(track.route.first?.latitude == 10)
+        #expect(track.route.last?.latitude == 10)
+        #expect(track.route[60].longitude == 40)
     }
 
     @Test("a genuine long leg between far-apart points is untouched")
@@ -84,7 +84,7 @@ struct GPXImportPlaceholderTests {
         let points = Self.walk.prefix(10) + [(48.5, 13.5), (48.5, 13.5005)]
         let track = try GPXImport.load(from: try gpxFile(points: Array(points)))
 
-        #expect(track.points.count == 12)
+        #expect(track.route.count == 12)
     }
 
     @Test("a sparse planned out-and-back keeps its turnaround", arguments: ["rtept", "wpt"])
@@ -92,7 +92,7 @@ struct GPXImportPlaceholderTests {
         let points = [(47.55, 12.86), (48.55, 12.86), (47.55, 12.86)]
         let track = try GPXImport.load(from: try gpxFile(points: points, pointElement: pointElement))
 
-        #expect(track.points.count == 3)
+        #expect(track.route.count == 3)
         #expect(track.distanceMeters.isApproximatelyEqual(to: 222_390, absoluteTolerance: 10))
     }
 }

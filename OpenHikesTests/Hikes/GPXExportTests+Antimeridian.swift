@@ -76,7 +76,7 @@ extension GPXExportTests {
         let roundedOnto = RouteCoordinate(latitude: -16.8, longitude: 179.99999999)
         var exported = track(route: [onMeridian, roundedOnto])
         exported.photographs = [
-            GPXExport.Photograph(coordinate: onMeridian, capturedAt: Self.date),
+            GPXExport.Photograph(coordinate: onMeridian.clCoordinate, capturedAt: Self.date),
         ]
         exported.places = [
             TrailPlace(latitude: -16.75, longitude: 180, name: "Date Line Hut"),

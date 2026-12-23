@@ -167,22 +167,22 @@ extension HikeRecorderTests {
         let hike = try await hikeRecorder.stop()
         let first = try #require(hike.route.first)
         let last = try #require(hike.route.last)
-        let sourceFirst = try #require(track.points.first)
-        let sourceLast = try #require(track.points.last)
+        let sourceFirst = try #require(track.route.first)
+        let sourceLast = try #require(track.route.last)
 
-        #expect(track.points.count > 300)
+        #expect(track.route.count > 300)
         #expect(acceptedPointCount > 250)
         #expect(hike.route.count == acceptedPointCount)
         #expect(
             RouteGeometry.distanceMeters(
                 from: first.clCoordinate,
-                to: sourceFirst.coordinate
+                to: sourceFirst.clCoordinate
             ) < 1
         )
         #expect(
             RouteGeometry.distanceMeters(
                 from: last.clCoordinate,
-                to: sourceLast.coordinate
+                to: sourceLast.clCoordinate
             ) < 1
         )
         #expect(

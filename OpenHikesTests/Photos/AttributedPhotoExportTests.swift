@@ -345,7 +345,7 @@ struct AttributedPhotoExportTests {
                 HikeArchive.Photograph(
                     files: HikePhotoStore.PhotoFiles(entry.0),
                     fileName: "photo-\(index + 1).\(entry.0.pathExtension)",
-                    coordinate: RouteCoordinate(latitude: latitude, longitude: longitude),
+                    coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
                     capturedAt: entry.0.capturedAt,
                     credit: entry.1
                 )

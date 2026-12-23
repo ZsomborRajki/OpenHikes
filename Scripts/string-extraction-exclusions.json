@@ -203,7 +203,6 @@
       "\"  </metadata>\\n\"",
       "\"  <wpt lat=\\\"\\(latitude)\\\" lon=\\\"\\(longitude)\\\">\\n\"",
       "\"  <wpt lat=\\\"\\(latitude)\\\" lon=\\\"\\(longitude)\\\">\\n\"",
-      "\"    <ele>\\(elevation.formatted(elevationStyle))</ele>\\n\"",
       "\"    <time>\\(timeStyle.format(photograph.capturedAt))</time>\\n\"",
       "\"    <name>\\(escaped(photographName))</name>\\n\"",
       "\"    <desc>\\(escaped(credit.line))</desc>\\n\"",

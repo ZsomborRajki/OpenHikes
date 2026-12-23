@@ -17,6 +17,7 @@
 //  arrived as a bare line. They are kept now.
 //
 
+import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -196,7 +197,7 @@ struct GPXPlaceRoundTripTests {
         ])
         track.photographs = [
             GPXExport.Photograph(
-                coordinate: RouteCoordinate(latitude: Line.south + 0.008, longitude: Line.longitude),
+                coordinate: CLLocationCoordinate2D(latitude: Line.south + 0.008, longitude: Line.longitude),
                 capturedAt: Date(timeIntervalSince1970: 1_700_000_500)
             ),
         ]
@@ -234,7 +235,7 @@ struct GPXPlaceRoundTripTests {
         ])
         track.photographs = [
             GPXExport.Photograph(
-                coordinate: RouteCoordinate(latitude: Line.south + 0.008, longitude: Line.longitude),
+                coordinate: CLLocationCoordinate2D(latitude: Line.south + 0.008, longitude: Line.longitude),
                 capturedAt: Date(timeIntervalSince1970: 1_700_000_500)
             ),
         ]

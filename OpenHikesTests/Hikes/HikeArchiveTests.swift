@@ -114,12 +114,7 @@ struct HikeArchiveTests {
                 HikeArchive.Photograph(
                     files: HikePhotoStore.PhotoFiles(photo),
                     fileName: "photo-\(index + 1).\(photo.pathExtension)",
-                    coordinate: photo.coordinate.map { coordinate in
-                        RouteCoordinate(
-                            latitude: coordinate.latitude,
-                            longitude: coordinate.longitude
-                        )
-                    },
+                    coordinate: photo.coordinate,
                     capturedAt: photo.capturedAt
                 )
             }
@@ -240,7 +235,7 @@ struct HikeArchiveTests {
             route: [RouteCoordinate(latitude: Self.latitude, longitude: Self.longitude)],
             photographs: [
                 GPXExport.Photograph(
-                    coordinate: RouteCoordinate(
+                    coordinate: CLLocationCoordinate2D(
                         latitude: Self.latitude,
                         longitude: Self.longitude
                     ),

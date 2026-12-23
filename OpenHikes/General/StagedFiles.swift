@@ -16,8 +16,8 @@
 //  It was written twice before this file existed, once in ``GPXExport`` and
 //  once in ``CommunityStaging``, with the second citing the first. The two
 //  bodies were identical; what differs between the callers is the parent and
-//  the lifetime, and both of those are arguments. The policy the two owners
-//  keep is *which* directory and *how long*, and those stay where they are.
+//  the lifetime, and both of those are arguments. What a share stages is kept
+//  for ``shareLifetime``; Community's transfers have a longer one of their own.
 //
 //  ## Directories that last a launch
 //
@@ -43,6 +43,11 @@ import Foundation
 
 /// Names, sweeps and removes the app's staging directories in `tmp`.
 nonisolated enum StagedFiles {
+    /// How long a file staged for the share sheet is left alone before a later
+    /// share removes it. The sheet copies it within seconds, so this is slack
+    /// for a slow destination.
+    static let shareLifetime: TimeInterval = 3600
+
     /// Removes everything in `parent` last written before `cutoff`.
     ///
     /// Dated rather than emptied wholesale: an entry written a moment ago

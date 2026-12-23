@@ -75,14 +75,14 @@ import UniformTypeIdentifiers
 /// A `Sendable` snapshot for the same reason ``GPXExport/Track`` is one: the
 /// share sheet calls its exporter on whatever executor it likes, and a `Hike`
 /// is a `@Model` that must be read where its context lives.
-nonisolated struct HikeArchive: Sendable, Equatable {
+nonisolated struct HikeArchive: Sendable {
     /// One photograph the archive carries.
     ///
     /// Holds ``HikePhotoStore/PhotoFiles`` rather than a ``HikePhoto`` because
     /// the copy runs off the main actor, long after the model graph it was
     /// read from is out of reach — the same snapshot the measurement and the
     /// erase are handed.
-    struct Photograph: Sendable, Equatable {
+    struct Photograph: Sendable {
         var files: HikePhotoStore.PhotoFiles
         /// What it is called inside `Photos/`, and so the tail of the `href`
         /// the waypoint carries.
@@ -92,7 +92,7 @@ nonisolated struct HikeArchive: Sendable, Equatable {
         /// on `<wpt>`, and ``HikePhoto``'s coordinate is optional on purpose.
         /// Such a photograph is still a photograph of the walk; it is in the
         /// zip, and only its position is missing, which was missing already.
-        var coordinate: RouteCoordinate?
+        var coordinate: CLLocationCoordinate2D?
         var capturedAt: Date
         /// The credit a Commons copy carries — see this file's header. `nil`
         /// for every other photograph.
@@ -143,7 +143,7 @@ nonisolated extension HikeArchive {
     ) async throws -> URL {
         assertOffMainThread("Archiving a hike must stay off the main thread")
         let directory = GPXExport.stagingDirectory
-        GPXExport.purgeStagedExports(in: directory, before: .now - stagedArchiveLifetime)
+        StagedFiles.purge(in: directory, before: .now - StagedFiles.shareLifetime)
 
         let staged = directory.appending(
             path: UUID().uuidString,
@@ -233,10 +233,6 @@ nonisolated extension HikeArchive {
         }
     }
 
-    /// An archive is bigger than a `.gpx` and a share of one takes longer, so
-    /// it is given the hour ``GPXExport`` gives an export rather than less.
-    private static let stagedArchiveLifetime: TimeInterval = 3600
-
     /// Zips `folder` and returns the archive, written into `directory`.
     ///
     /// `NSFileCoordinator`'s `.forUploading` is the system's own zip and the
@@ -307,12 +303,7 @@ extension HikeArchive {
                     // One-based, because this is a name a person reads in a
                     // folder rather than an index anything computes with.
                     fileName: "photo-\(index + 1).\(photo.pathExtension)",
-                    coordinate: photo.coordinate.map { coordinate in
-                        RouteCoordinate(
-                            latitude: coordinate.latitude,
-                            longitude: coordinate.longitude
-                        )
-                    },
+                    coordinate: photo.coordinate,
                     capturedAt: photo.capturedAt,
                     credit: CommonsPhotoCredit(photo)
                 )

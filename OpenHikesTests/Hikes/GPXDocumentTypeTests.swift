@@ -6,9 +6,8 @@
 //  compiler can check: the app appears in the Files app's "Open With" list
 //  only because of declarations in a property list, and a rename or a merge
 //  that drops one of them breaks opening a downloaded .gpx without breaking a
-//  build. The type declaration also has a second job — it's what makes
-//  `UTType(filenameExtension: "gpx")` resolve at all, which the document
-//  picker's allowed content types depend on.
+//  build. The type declaration also has a second job — it's what makes a .gpx
+//  file the type the document picker allows.
 //
 
 import Foundation
@@ -62,6 +61,7 @@ struct GPXDocumentTypeTests {
         let type = try #require(UTType(filenameExtension: "gpx"))
 
         #expect(type.identifier == Self.gpxIdentifier)
+        #expect(GPXContentTypes.importable == [type, .xml])
         #expect(!type.isDynamic)
         // Conformance is what lets the picker and the share sheet treat a GPX
         // file as the text it is rather than an opaque blob.

@@ -56,8 +56,7 @@ struct GPXImportElevationTests {
         )
 
         // The coordinate was never in question, so the route keeps its shape.
-        #expect(track.points.count == 3)
-        #expect(track.points.map(\.elevation) == [nil, 620, 640])
+        #expect(track.route.count == 3)
         #expect(track.route.map(\.elevation) == [nil, 620, 640])
 
         let range = try #require(RouteProfile(route: track.route).elevationRange)

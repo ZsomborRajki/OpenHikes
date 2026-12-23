@@ -45,7 +45,7 @@ nonisolated enum SeededRecordingFixture {
     /// for this launch, and answers whether there is one to recover.
     static func write(fixture name: String, into directory: URL, now: Date = .now) async -> Bool {
         guard let url = Bundle.main.url(forResource: name, withExtension: "gpx"),
-              let track = try? GPXImport.load(from: url) else { return false }
+              let track = try? GPXImport.loadAll(from: url).tracks.first else { return false }
         let points = recordedPoints(of: track.route, upTo: walkedMeters, endingAt: now - lastPointAge)
         guard let first = points.first else { return false }
         let journal = TrackJournal(directory: directory)

@@ -31,7 +31,7 @@ extension OpenHikesView {
                 if outcome.placesPastLimit > 0 {
                     cut.append(.init(fileName: url.lastPathComponent, placesPastLimit: outcome.placesPastLimit))
                 }
-                guard case let .refused(failure) = outcome, failure != .file(.multipleTracks) else { continue }
+                guard case let .refused(failure) = outcome else { continue }
                 failures.append(
                     HikeImportFailure.FileFailure(
                         fileName: url.lastPathComponent,
@@ -63,18 +63,18 @@ extension OpenHikesView {
     /// left to do to the new hike needs the hike itself; reading the selection
     /// afterwards would hand it whatever won the race instead.
     ///
-    /// Refused only when the file could not become a *kept* hike, which the
-    /// alert this raises is already the report of. The failure is carried out
-    /// as well as shown, because what a caller may do with the file next
-    /// depends on which of the two failures it was — see
+    /// Canceled when the hiker chose none of a file's tracks, which is nothing
+    /// to report: they said so. Refused only when the file could not become a
+    /// *kept* hike, which the alert this raises is already the report of. The
+    /// failure is carried out as well as shown, because what a caller may do
+    /// with the file next depends on which of the two failures it was — see
     /// ``HikeImportOutcome``. A hike kept without every place the file marked
     /// raises the notice that says so, and carries the count out the same way
     /// (#1076).
     ///
     /// - Parameter reportsOutcome: whether a refusal or a cut raises its
     ///   alert here, or is left to a caller that is gathering several into
-    ///   one. A multi-track file the hiker chose none of is not a failure to
-    ///   report either way: they said so.
+    ///   one.
     func performImport(from url: URL, reportsOutcome: Bool = true) async -> HikeImportOutcome {
         let selectionToken = importSelectionGate.token(
             selectedHikeID: selectedHike?.id,
@@ -98,13 +98,11 @@ extension OpenHikesView {
             let kept = try await HikeImport.hikes(from: url, into: modelContext) { tracks, unplaced in
                 await choice.ask(fileName: url.lastPathComponent, tracks: tracks, unplacedWaypoints: unplaced)
             }
-            // `hikes` is never empty on success — a file that became nothing
-            // throws — so this is the first of what the hiker chose.
-            guard let first = kept.hikes.first else { return .refused(.file(.multipleTracks)) }
+            guard let first = kept.hikes.first else { return .canceled }
             importedHike = first
             placesPastLimit = kept.unannouncedPlacesPastLimit
         } catch {
-            if reportsOutcome, error != .file(.multipleTracks) { importReport.failure = error }
+            if reportsOutcome { importReport.failure = error }
             return .refused(error)
         }
         if reportsOutcome, placesPastLimit > 0 {

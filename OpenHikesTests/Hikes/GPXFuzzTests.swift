@@ -20,7 +20,6 @@
 //  time is every other suite's time too.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -86,11 +85,11 @@ struct GPXFuzzTests {
         <trkpt lat="47.7" lon="12.9"><ele>700</ele></trkpt>
         </trkseg></trk></gpx>
         """
-        let track = try Self.load(Data(document.utf8))
+        let track = try #require(Self.contents(Data(document.utf8)).tracks.first)
 
-        #expect(track.points.count == 2, "a bad height must not cost the point its coordinate")
-        #expect(track.points[0].elevation == nil, "\(spelling) was kept as an elevation")
-        #expect(track.points[1].elevation == 700)
+        #expect(track.route.count == 2, "a bad height must not cost the point its coordinate")
+        #expect(track.route[0].elevation == nil, "\(spelling) was kept as an elevation")
+        #expect(track.route[1].elevation == 700)
         let range = RouteProfile(route: track.route).elevationRange
         #expect(range == 700...700)
     }
@@ -127,14 +126,11 @@ struct GPXFuzzTests {
         <trkpt lat="NaN" lon="12.8"/>
         </trkseg></trk></gpx>
         """
-        let track = try Self.load(Data(document.utf8))
+        let track = try #require(Self.contents(Data(document.utf8)).tracks.first)
 
-        #expect(track.points.count == 2)
-        #expect(track.points.allSatisfy { point in
-            Mercator.isRepresentable(
-                latitude: point.coordinate.latitude,
-                longitude: point.coordinate.longitude
-            )
+        #expect(track.route.count == 2)
+        #expect(track.route.allSatisfy { point in
+            Mercator.isRepresentable(latitude: point.latitude, longitude: point.longitude)
         })
         #expect(track.distanceMeters > 0)
     }
@@ -148,13 +144,13 @@ struct GPXFuzzTests {
         let notXML = Data("this is a photograph, not a track".utf8)
 
         #expect(throws: GPXImport.ImportFailure.noUsablePoints) {
-            try Self.load(notGPX)
+            try Self.contents(notGPX)
         }
         #expect(throws: GPXImport.ImportFailure.unreadable) {
-            try Self.load(notXML)
+            try Self.contents(notXML)
         }
         #expect(throws: GPXImport.ImportFailure.unreadable) {
-            try Self.load(Data())
+            try Self.contents(Data())
         }
     }
 
@@ -167,14 +163,14 @@ struct GPXFuzzTests {
         let cap = 50
         let limits = GPXImport.Limits(maximumFileSizeBytes: 1 << 20, maximumPointCount: cap)
 
-        let atCap = try Self.load(
+        let atCap = try #require(Self.contents(
             Data(GPXFuzzCorpus.minimalPoints(cap).utf8),
             limits: limits
-        )
-        #expect(atCap.points.count == cap)
+        ).tracks.first)
+        #expect(atCap.route.count == cap)
 
         #expect(throws: GPXImport.ImportFailure.tooLarge) {
-            try Self.load(
+            try Self.contents(
                 Data(GPXFuzzCorpus.minimalPoints(cap + 1).utf8),
                 limits: limits
             )
@@ -189,14 +185,14 @@ struct GPXFuzzTests {
         let document = GPXFuzzCorpus.minimalPoints(8)
         let size = Data(document.utf8).count
 
-        let atCap = try Self.load(
+        let atCap = try #require(Self.contents(
             Data(document.utf8),
             limits: GPXImport.Limits(maximumFileSizeBytes: size, maximumPointCount: 1000)
-        )
-        #expect(atCap.points.count == 8)
+        ).tracks.first)
+        #expect(atCap.route.count == 8)
 
         #expect(throws: GPXImport.ImportFailure.tooLarge) {
-            try Self.load(
+            try Self.contents(
                 Data(document.utf8),
                 limits: GPXImport.Limits(maximumFileSizeBytes: size - 1, maximumPointCount: 1000)
             )
@@ -213,7 +209,7 @@ struct GPXFuzzTests {
         document.removeLast("</trkseg></trk></gpx>".count)
 
         #expect(throws: GPXImport.ImportFailure.tooLarge) {
-            try Self.load(Data(document.utf8), limits: limits)
+            try Self.contents(Data(document.utf8), limits: limits)
         }
     }
 
@@ -238,16 +234,17 @@ struct GPXFuzzTests {
         }
     }
 
-    /// The `catch` is untyped-looking but isn't: `load` declares
+    /// The `catch` is untyped-looking but isn't: `contents` declares
     /// `throws(GPXImport.ImportFailure)`, so the compiler already guarantees
     /// the half of the contract that says nothing else escapes — which is
     /// worth more than an assertion would be, and is why there is no
     /// "something other than an ImportFailure was thrown" branch to write.
     private static func assertOutcome(_ bytes: Data, label: String) {
         do {
-            let track = try load(bytes)
-            if let complaint = complaint(about: track) {
-                Issue.record("\(label): \(complaint)")
+            for track in try contents(bytes).tracks {
+                if let complaint = complaint(about: track) {
+                    Issue.record("\(label): \(complaint)")
+                }
             }
         } catch {
             // A typed refusal is a pass. Reading the copy is not incidental:
@@ -268,16 +265,11 @@ struct GPXFuzzTests {
         guard track.distanceMeters.isFinite, track.distanceMeters >= 0 else {
             return "distance is \(track.distanceMeters)"
         }
-        guard track.points.count == track.route.count else {
-            return "\(track.points.count) points became \(track.route.count) route coordinates"
-        }
-        if let bad = track.points.first(where: { point in
-            !Mercator.isRepresentable(
-                latitude: point.coordinate.latitude,
-                longitude: point.coordinate.longitude
-            ) || (point.elevation.map { !$0.isFinite } ?? false)
+        if let bad = track.route.first(where: { point in
+            !Mercator.isRepresentable(latitude: point.latitude, longitude: point.longitude)
+                || (point.elevation.map { !$0.isFinite } ?? false)
         }) {
-            return "kept an unusable point \(bad.coordinate) ele \(String(describing: bad.elevation))"
+            return "kept an unusable point \(bad.latitude), \(bad.longitude) ele \(String(describing: bad.elevation))"
         }
 
         let profile = RouteProfile(route: track.route)
@@ -298,13 +290,13 @@ struct GPXFuzzTests {
         return nil
     }
 
-    /// Writes the bytes and imports them, because `load(from:)` takes a URL and
+    /// Writes the bytes and imports them, because the parser takes a URL and
     /// the file-size ceiling is asked of the file system before the read — a
     /// seam that would go untested by anything handing the parser a `Data`.
-    private static func load(
+    private static func contents(
         _ bytes: Data,
         limits: GPXImport.Limits = .standard
-    ) throws(GPXImport.ImportFailure) -> GPXImport.Track {
+    ) throws(GPXImport.ImportFailure) -> GPXImport.Contents {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("gpx-fuzz-\(UUID().uuidString).gpx")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -313,6 +305,6 @@ struct GPXFuzzTests {
         } catch {
             throw .unreadable
         }
-        return try GPXImport.load(from: url, limits: limits)
+        return try GPXImport.loadAll(from: url, limits: limits)
     }
 }
