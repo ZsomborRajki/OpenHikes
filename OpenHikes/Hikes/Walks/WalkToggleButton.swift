@@ -21,6 +21,8 @@ import OpenHikesShared
 import SwiftUI
 
 struct WalkToggleButton: View {
+    static let startSymbolName = "play.fill"
+
     let hike: Hike
     /// `nil` until the detail has built it.
     let line: WalkableLine?
@@ -37,7 +39,7 @@ struct WalkToggleButton: View {
                     .accessibilityIdentifier("walk-toggle")
             } else if session.walkedHikeID == nil, let line, line.profile.totalDistanceMeters > 0,
                       session.canStartByHand(hike) {
-                Button("Start Hike", systemImage: "play.fill") {
+                Button("Start Hike", systemImage: Self.startSymbolName) {
                     // The start's haptic is ``WalkPhaseHaptics``'.
                     session.start(hike: hike, profile: line.profile, revision: line.revision)
                 }
