@@ -22,19 +22,19 @@ enum OfflineCountryRowState {
         switch self {
         case .waitingForWiFi: String(localized: "Waiting for Wi-Fi")
         case .downloading(let download): String(
-            localized: "\(Self.bytes(download.writtenBytes)) of \(Self.bytes(download.byteCount))"
+            localized: "\(download.writtenBytes.fileSizeText) of \(download.byteCount.fileSizeText)"
         )
         case .checking: String(localized: "Checking…")
         case .failed(let failure): OfflineCountryRow.message(for: failure)
-        case let .update(_, byteCount): String(localized: "Update available · \(Self.bytes(byteCount))")
+        case let .update(_, byteCount): String(localized: "Update available · \(byteCount.fileSizeText)")
         case .damaged: OfflineCountryRow.message(for: .damaged)
         // Whether it has its heights, which neither the size nor the switch
         // would say.
         case .downloaded(let record) where record.hasElevation:
-            String(localized: "Downloaded with elevation · \(Self.bytes(record.byteCount))")
+            String(localized: "Downloaded with elevation · \(record.byteCount.fileSizeText)")
         case .downloaded(let record):
-            String(localized: "Downloaded without elevation · \(Self.bytes(record.byteCount))")
-        case .offered(let byteCount): Self.bytes(byteCount)
+            String(localized: "Downloaded without elevation · \(record.byteCount.fileSizeText)")
+        case .offered(let byteCount): byteCount.fileSizeText
         }
     }
 
@@ -44,8 +44,6 @@ enum OfflineCountryRowState {
         default: false
         }
     }
-
-    private static func bytes(_ count: Int64) -> String { OfflineCountryRow.bytes(count) }
 }
 
 extension OfflineCountries {

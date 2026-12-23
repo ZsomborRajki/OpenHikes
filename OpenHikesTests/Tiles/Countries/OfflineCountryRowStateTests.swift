@@ -73,7 +73,7 @@ struct OfflineCountryRowStateTests {
             let country = OfflineCountryFixture.country(bytes: basemap)
             let countries = await OfflineCountryHarness.make(in: directory, offering: [country]).countries
 
-            let size = OfflineCountryRow.bytes(Int64(basemap.count))
+            let size = Int64(basemap.count).fileSizeText
             expect(countries.rowState(of: country), is: .offered, saying: size)
         }
     }
@@ -88,7 +88,7 @@ struct OfflineCountryRowStateTests {
             harness.downloader.progress(.basemap, 10)
             let download = try #require(countries.downloads["SI"])
 
-            let (written, all) = (OfflineCountryRow.bytes(10), OfflineCountryRow.bytes(Int64(basemap.count)))
+            let (written, all) = (Int64(10).fileSizeText, Int64(basemap.count).fileSizeText)
             expect(countries.rowState(of: country), is: .downloading, saying: "\(written) of \(all)")
             download.set(.waitingForWiFi)
             expect(countries.rowState(of: country), is: .waitingForWiFi, saying: "Waiting for Wi-Fi")
@@ -120,7 +120,7 @@ struct OfflineCountryRowStateTests {
                 hasElevation: hasElevation
             )
 
-            let size = OfflineCountryRow.bytes(Int64(basemap.count * (hasElevation ? 2 : 1)))
+            let size = Int64(basemap.count * (hasElevation ? 2 : 1)).fileSizeText
             let words = hasElevation ? "Downloaded with elevation" : "Downloaded without elevation"
             expect(countries.rowState(of: country), is: .downloaded, saying: "\(words) · \(size)")
         }
@@ -154,7 +154,7 @@ struct OfflineCountryRowStateTests {
             )
             try #require(countries.needsRepair("SI"))
 
-            let size = OfflineCountryRow.bytes(Int64(basemap.count))
+            let size = Int64(basemap.count).fileSizeText
             let state = countries.rowState(of: newer)
             expect(state, is: .update, saying: "Update available · \(size)")
             guard case let .update(build, _) = state else { return }

@@ -81,7 +81,7 @@ private struct OfflineMapsRowLabel<Icon: View>: View {
                 icon
             }
             Spacer()
-            if let amount = bytes.map(OfflineCountryRow.bytes) ?? placeholder {
+            if let amount = bytes.map(\.fileSizeText) ?? placeholder {
                 Text(amount)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -94,7 +94,7 @@ private struct OfflineMapsRowLabel<Icon: View>: View {
 
     /// "…" is a placeholder a screen reader has no way to interpret.
     private var spokenAmount: String {
-        if let bytes { return OfflineCountryRow.bytes(bytes) }
+        if let bytes { return bytes.fileSizeText }
         return placeholder == nil ? "" : String(localized: "Measuring")
     }
 }

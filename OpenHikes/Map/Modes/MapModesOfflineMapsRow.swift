@@ -72,7 +72,7 @@ struct MapModesOfflineMapsRow: View {
         guard !names.isEmpty else {
             return String(localized: "Download a country to use the OpenHikes map with no signal.")
         }
-        let size = OfflineCountryRow.bytes(countries.installedByteCount)
+        let size = countries.installedByteCount.fileSizeText
         return String(localized: "\(names.formatted(.list(type: .and))) · \(size)")
     }
 }

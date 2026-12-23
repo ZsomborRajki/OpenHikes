@@ -208,10 +208,6 @@ struct OfflineCountryRow: View {
 
     private static let selectedTint = 0.12
 
-    static func bytes(_ count: Int64) -> String {
-        count.formatted(.byteCount(style: .file))
-    }
-
     static func message(for failure: OfflineCountries.Failure) -> String {
         switch failure {
         case .connection: String(localized: "Couldn’t download. Try again on Wi-Fi.")

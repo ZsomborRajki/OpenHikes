@@ -49,7 +49,7 @@ struct StorageBreakdownSection: View {
                 Text("On This Device")
                     .font(.headline)
                 Spacer()
-                Text(breakdown.map { Self.byteText($0.total) } ?? "…")
+                Text(breakdown.map(\.total.fileSizeText) ?? "…")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
@@ -59,7 +59,7 @@ struct StorageBreakdownSection: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("On This Device")
         // "…" is a placeholder a screen reader has no way to interpret.
-        .accessibilityValue(breakdown.map { Self.byteText($0.total) } ?? String(localized: "Measuring"))
+        .accessibilityValue(breakdown.map(\.total.fileSizeText) ?? String(localized: "Measuring"))
         .accessibilityIdentifier("storage-total")
     }
 
@@ -71,19 +71,13 @@ struct StorageBreakdownSection: View {
                 StorageMarker(color: part.color)
             }
             Spacer()
-            Text(bytes.map(Self.byteText) ?? "…")
+            Text(bytes.map(\.fileSizeText) ?? "…")
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(part.title)
-        .accessibilityValue(bytes.map(Self.byteText) ?? String(localized: "Measuring"))
-    }
-
-    /// `nonisolated`, because it is passed as a bare function reference to
-    /// `Optional.map`, which does not inherit the view's isolation.
-    nonisolated private static func byteText(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .file))
+        .accessibilityValue(bytes.map(\.fileSizeText) ?? String(localized: "Measuring"))
     }
 }
 
