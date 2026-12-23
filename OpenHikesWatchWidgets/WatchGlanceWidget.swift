@@ -56,6 +56,7 @@ struct WatchGlanceWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WatchGlanceStore.widgetKind, provider: WatchGlanceProvider()) { entry in
             WatchGlanceView(display: entry.display)
+                .widgetURL(TrailWidgetDeepLink.recordingURL())
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("OpenHikes")
