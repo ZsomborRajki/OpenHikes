@@ -3,15 +3,7 @@
 //  OpenHikes
 //
 //  One of each OpenStreetMap element in a list of places, for the searches
-//  whose answers overlap: neighbouring corridor stretches both answer for the
-//  hut on their shared edge, and the squares kept on the device and the store
-//  of earlier Overpass answers both hold the summit.
-//
-//  The element is ``TrailPlaceOSM/Element``, never the whole
-//  ``TrailPlaceOSM``, whose `Hashable` counts the facts two answers may
-//  disagree on. A place with no element — one the hiker made — is no copy of
-//  anything, so it is kept under its own id rather than under a shared `nil`,
-//  which would leave only the first of them.
+//  whose answers overlap.
 //
 
 import Algorithms
@@ -20,9 +12,10 @@ import OpenHikesData
 
 /// What makes two places in a search's answer the same one.
 nonisolated enum TrailPlaceSearchKey: Hashable, Sendable {
-    /// A place from OpenStreetMap: the same element, whatever it carries.
+    /// The same element, whatever facts it carries.
     case element(TrailPlaceOSM.Element)
-    /// A place the hiker made, which only it can be.
+    /// A place the hiker made is a copy of nothing. Under a shared `nil`, only
+    /// the first of them would be kept.
     case own(UUID)
 
     init(_ place: TrailPlace) {

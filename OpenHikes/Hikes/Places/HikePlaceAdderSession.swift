@@ -2,23 +2,14 @@
 //  HikePlaceAdderSession.swift
 //  OpenHikes
 //
-//  *Add Place*'s form, held where a turn of the phone cannot reach it.
+//  What *Add Place*'s form has been told and handed. ``SheetPresentation``
+//  keeps it while the form is on the stack, because a rotation moves the form
+//  between the sheet and the side panel, which replaces the view with all of
+//  its `@State`. Held there, a turn would lose the name and the photographs,
+//  and take down an open camera.
 //
-//  The form is drawn in the sheet in portrait and in the side panel in
-//  landscape, so a rotation replaces it and every `@State` it had. Held
-//  there, a turn took down the camera the form had open — it was presented
-//  from that state, which went with the old host — and the form that came
-//  back in the other host was a new one: the name back to the kind's, the
-//  strip empty. ``SheetPresentation`` keeps one of these for each *Add Place*
-//  on the stack, as it keeps a walk's ``WalkShareSession``, so the form in the
-//  new host is the same form, the camera it had open is presented again over
-//  it, and whatever a camera hands back lands here, whichever form presented
-//  it.
-//
-//  Released with its route, at *Cancel* or once *Add* replaces the form with
-//  the new place's screen — the photographs held here are camera frames, and
-//  they go when the form does: once it has slid out, at the next change of
-//  the sheet's path — see ``SheetRetained``.
+//  Released with its route (``SheetRetained``), because the photographs held
+//  here are whole camera frames.
 //
 
 import Foundation
@@ -28,36 +19,32 @@ import SwiftUI
 
 @Observable
 final class HikePlaceAdderSession {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
+    /// See ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }
 
-    /// The name, kind and note the hiker has given so far. A reference of its
-    /// own rather than a value here, so a keystroke is a change to the name
-    /// and not to the session — see ``HikePlaceDraft``.
+    /// A reference of its own, so a keystroke changes the name and not the
+    /// session: see ``HikePlaceDraft``.
     let draft = HikePlaceDraft()
     /// What was taken or picked and is waiting for *Add*, in that order.
     private(set) var photos: [HikePlaceStagedPhoto] = []
-    /// The form's own camera and picker — see ``HikePlaceAdder`` for why not
-    /// the pill's. Here rather than on the form, so a camera a turn took down
-    /// is presented again by the form in the new host.
+    /// The form's own camera and picker. Here, so that a camera a turn took
+    /// down is presented again by the form in the new host.
     var capture = PhotoCaptureState()
-    /// Photographs taken or picked that are still being read into the strip.
-    /// *Add* waits for them: it files what the strip holds, and a frame
-    /// straight off the camera that arrived a moment after it would be lost.
+    /// Photographs still being read into the strip. *Add* waits for them: it
+    /// files what the strip holds, and one that arrived a moment later would be
+    /// lost.
     private(set) var stagingCount = 0
-    /// The held photographs are being filed under the new place.
     var isAdding = false
     /// The place, once it is on the hike, while an alert about a photograph
     /// that did not make it is still up. The place's screen opens when the
     /// alert goes.
     var addedID: UUID?
-    /// Set when *Add*'s save was refused. The form stays up under it, as it
-    /// was, so tapping *Add* again is the retry.
+    /// Set when *Add*'s save was refused. The form stays up as it was, so *Add*
+    /// again is the retry.
     var refusal: HikePlaceRefusal?
 
-    /// Holds a frame straight off the camera, once the strip has a thumbnail
-    /// of it.
+    /// Holds a frame straight off the camera, once the strip has a thumbnail of
+    /// it.
     @discardableResult func stage(_ frame: CapturedFrame) -> Task<Void, Never> {
         stagingCount += 1
         return Task {
@@ -67,9 +54,8 @@ final class HikePlaceAdderSession {
         }
     }
 
-    /// Loads what was picked now rather than at *Add*, so the strip can show
-    /// it and a picture that cannot be read is reported while the hiker is
-    /// still choosing.
+    /// Loads what was picked now and not at *Add*, so a picture that cannot be
+    /// read is reported while the hiker is still choosing.
     @discardableResult func stage(_ items: [PhotosPickerItem]) -> Task<Void, Never> {
         stage(picks: items.map { item in
             Pick(assetLocalIdentifier: item.itemIdentifier) {
@@ -78,9 +64,8 @@ final class HikePlaceAdderSession {
         })
     }
 
-    /// One picked picture and how its bytes are read: through the picker's
-    /// item in the app, handed straight over by the suites, which have no
-    /// picker to ask.
+    /// One picked picture and how its bytes are read. The suites hand them
+    /// over, because they have no picker.
     struct Pick {
         let assetLocalIdentifier: String?
         let load: () async -> Data?
@@ -104,7 +89,6 @@ final class HikePlaceAdderSession {
         }
     }
 
-    /// Takes a held photograph back out of the strip.
     func remove(_ id: UUID) {
         photos.removeAll { $0.id == id }
     }

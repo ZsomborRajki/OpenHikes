@@ -2,46 +2,18 @@
 //  MapTrailPointSearchControl.swift
 //  OpenHikes
 //
-//  *Search this area*, in the trail maker.
+//  *Search this area*, in the trail maker: a second ``MapAreaSearchView``, with
+//  its own callback, caption and rule for when it is on screen.
 //
-//  **The button is the one that already exists.** ``MapAreaSearchView`` is the
-//  Community tab's one verb — the glass capsule centred on the map's top edge,
-//  the spinner in place of its glyph while a request is out, the caption
-//  underneath saying what came back — and every one of those is exactly what
-//  this needs. So this file builds a second one rather than a second design:
-//  the same class, the same treatment, the same two sentences it already knows
-//  how to draw. What is this feature's own is the callback, the caption's
-//  words and when the pill is on screen at all.
+//  **This pill and the Community tab's are never up together.** They stand in
+//  one strip, and a tab selection survives a push, so both would be offered to
+//  a hiker who went from the Community tab to the maker.
+//  ``MapView/Coordinator/withdrawAreaSearchForDrawing(_:)`` withdraws the other
+//  one.
 //
-//  ## The two are never up together, and this one *is* a rule
-//
-//  Everywhere else in the maker the exclusions fall out of existing
-//  definitions: the camera pill and the draw pill are offered on opposite
-//  answers to *is a screen pushed*, so neither knows the other exists. This
-//  pair is not like that. Selecting the *Community* tab is what raises the
-//  other pill, and a tab selection survives a push — so a hiker browsing
-//  shared trails who then taps *make a trail* had two pills in one strip, one
-//  asking OpenStreetMap for routes and one asking it for places, with no way
-//  to tell which was which.
-//
-//  ``MapView/Coordinator/withdrawAreaSearchForDrawing(_:)`` is the rule, and
-//  the maker's is the one that stays: it is what the hiker is doing. It is
-//  written at the far end, beside the control it withdraws, rather than here.
-//
-//  ## What it is offered on
-//
-//  The maker being up, and nothing else. Not on whether there is a line yet —
-//  *what is near here* is a question a hiker can ask before drawing anything,
-//  and marking the hut before drawing the walk to it is the most useful order
-//  to work in. Not on whether the last search failed, for the reason the
-//  Community pill is not disabled by a rate limit either: the answer to a busy
-//  server is to tap again in a moment, and a control that disabled itself
-//  would be taking that away.
-//
-//  The one state it is disabled in is above ``TrailPointQuery/maximumRadiusMeters``,
-//  where a tap would ask nothing. Disabled rather than withdrawn, exactly as
-//  the Community pill is above its own ceiling: a control that vanished at a
-//  zoom level would be reporting policy by absence.
+//  Offered whenever the maker is up, before there is a line too, and after a
+//  failure, because the answer to a busy server is to tap again. Above
+//  ``TrailPointQuery/maximumRadiusMeters`` it is dimmed and not withdrawn.
 //
 
 import Foundation
@@ -49,18 +21,12 @@ import MapKit
 
 #if os(iOS)
 extension MapView {
-    /// The maker's *Search this area*, in the same strip the Community tab's
-    /// sits in.
+    /// The maker's *Search this area*, in the strip the Community tab's sits
+    /// in.
     ///
-    /// The same geometry as ``addAreaSearchControl(to:_:alignedTo:)``, from
-    /// ``placeInAreaSearchStrip(_:on:alignedTo:)``. Two views occupying one
-    /// strip is safe because only one of them is ever visible; see this file's
-    /// header for why that needed saying out loud.
-    ///
-    /// The tap tells the finder what is on screen before it asks, as the
-    /// Community tab's does: the map above the sheet where it is now, or above
-    /// its middle detent when the lowered sheet's map is past the places'
-    /// ceiling. See `MapCoordinator+AreaSearchRegion.swift`.
+    /// The tap tells the finder what is on screen before it asks: the map above
+    /// the sheet, or above its middle detent when the lowered sheet's map is
+    /// past the places' ceiling. See `MapCoordinator+AreaSearchRegion.swift`.
     func addTrailPointSearchControl(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
@@ -78,9 +44,7 @@ extension MapView {
             },
             onDismissNotice: { [trailMaker] in trailMaker.finder.dismissNotice() }
         )
-        // The maker is not up on launch, and a pill that flashed in before its
-        // first visibility pass would be offering to search an area for a
-        // screen nobody has opened.
+        // The maker is not up on launch, so the pill starts hidden.
         placeInAreaSearchStrip(control, on: mapView, alignedTo: guide)
         coordinator.trailPointSearchControl = control
     }
@@ -88,70 +52,46 @@ extension MapView {
 #endif
 
 extension MapView.Coordinator {
-    /// Observes whether the maker is up, whether a search is out, whether a
-    /// tap would ask anything and what the last one said — and shows, hides,
-    /// dims, spins or captions the pill.
-    ///
-    /// All four in one registration because they are four parts of one
-    /// question, the arrangement ``observeAreaSearch(_:animated:)`` uses one
-    /// feature over. All four are coarse: a screen is pushed by hand, a search
-    /// is a tap, and the area only changes when the map settles somewhere a
-    /// different size.
-    ///
-    /// Applies once per change and then re-registers. Only a re-registration
-    /// is `animated`: the first pass is arranging a control nobody has seen.
+    /// Shows, hides, dims, spins or captions the pill as the maker and its
+    /// finder change. Only a re-registration is `animated`: the first pass
+    /// arranges a control nobody has seen.
     func observeTrailPointSearch(_ controller: TrailDraftController, animated: Bool = false) {
         applyTrailPointSearchVisibility(animated: animated)
         reobserving(self, controller) {
             _ = controller.isEditing
             _ = controller.finder.isSearching
             // The photographs are the same tap's other question, so their
-            // search spins the same pill — see ``TrailDraftPhotos``.
+            // search spins the same pill.
             _ = controller.photos.isSearching
             _ = controller.finder.searchableArea
             _ = controller.finder.notice
-            // Every switch off disables the pill — see `canSearchArea`.
             _ = controller.finder.filter.hidden
             _ = controller.finder.filter.photosShown
-            // And the one above them withdraws it.
             _ = controller.finder.filter.placesShown
         } onChange: { coordinator, model in
             coordinator.observeTrailPointSearch(model, animated: true)
         }
     }
 
-    /// Takes the maker's pill off the map while a callout is open, and puts it
-    /// back when one closes.
-    ///
-    /// The same reason the Community one is withdrawn: MapKit draws a callout
-    /// *above* its pin, so a pin the camera has framed near the top of the map
-    /// opens underneath the pill. The maker's own pins open the place sheet
-    /// rather than a callout, so this is about the shared hikes' pins. Driven
-    /// from ``withdrawAreaSearchForCallout(open:)``, which is where
-    /// ``hasOpenCallout`` is kept, because there is one answer for both.
+    /// Shows the maker's pill or takes it away. Withdrawn while a callout is
+    /// open, because MapKit draws a callout above its pin, where the pill would
+    /// cover it: see ``withdrawAreaSearchForCallout(open:)``.
     func applyTrailPointSearchVisibility(animated: Bool) {
         #if os(iOS)
         guard let trailPointSearchControl, let controller = trailDraftController else { return }
         let finder = controller.finder
-        // Withheld entirely on a launch with no source — a preview, or a UI
-        // run that was never given one. A pill that spun and then said
-        // *unavailable* would be worse than no pill: the honest statement is
-        // that this launch cannot ask. Withdrawn too while the switch beside
-        // *Search This Area* has hidden the trail's places: a search would add
-        // pins nobody can see.
+        // Withheld on a launch with no source, and while the places are
+        // switched off: a search would add pins nobody can see.
         let visible = controller.isEditing && finder.isAvailable && finder.filter.placesShown
             && !hasOpenCallout
         trailPointSearchControl.isSearching = controller.isSearchingArea
-        // Busy and out of range are different states and only one of them is a
-        // policy — see `MapCommunitySearchControl.swift`, where the same pair
-        // of reasons shares one `isEnabled` for the same reason: a control can
-        // only be tapped or not, and the spinner is what tells them apart.
+        // Busy and out of range share one `isEnabled`, and the spinner tells
+        // them apart.
         trailPointSearchControl.isEnabled = controller.canSearchArea
-        // Cleared along with the pill, so a caption never outlives the maker
-        // it is about.
+        // Cleared with the pill, so a caption never outlives it.
         trailPointSearchControl.notice = visible ? finder.notice?.caption : nil
-        // The switch is re-read along with the maker when a fade-out lands,
-        // because it withdraws the pill with the maker still up.
+        // Read again when a fade-out lands, because the switch withdraws the
+        // pill with the maker still up.
         trailPointSearchControl.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated) { [weak self] in
             guard let self else { return false }
             return trailDraftController.map { $0.isEditing && $0.finder.filter.placesShown } != true

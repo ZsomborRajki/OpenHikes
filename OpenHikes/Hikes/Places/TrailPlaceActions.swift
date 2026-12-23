@@ -2,21 +2,20 @@
 //  TrailPlaceActions.swift
 //  OpenHikes
 //
-//  Every place card measures its actual buttons at the available column
-//  width. Two caption lines are ordinary on a phone; taller captions move
-//  whole buttons to another row. A fixed width or an unconstrained ideal
-//  width would reject even short English captions on a standard-size phone.
+//  A place card's buttons, measured at the width there is. Two caption lines
+//  share a row, and taller captions move whole buttons to another. Measured,
+//  because a fixed or an ideal width would reject even short English captions
+//  on a standard phone.
 //
-//  The rule counts lines, not words: one long word that a narrow column
-//  breaks across both lines still passes. A layout's measurements cannot tell
-//  a break inside a word from one between two.
+//  The rule counts lines, not words: a long word broken across both lines still
+//  passes, because a layout cannot tell the two apart.
 //
 
 import SwiftUI
 
 struct TrailPlaceActions<Content: View>: View {
-    /// One line of the buttons' caption at the default size, scaled by the
-    /// caption's own text style so the allowance grows with what it measures.
+    /// One line of the buttons' caption at the default size, scaled with the
+    /// caption's own text style.
     @ScaledMetric(relativeTo: TrailPlaceActionLabelStyle.captionStyle) private var captionLineHeight: CGFloat = 15
     @ViewBuilder let content: Content
 
@@ -55,8 +54,7 @@ private struct TrailPlaceActionLayout: Layout {
     }
 }
 
-/// The measured sizes are inputs so the two-line cutoff and row geometry can
-/// be checked without creating SwiftUI layout subviews.
+/// The measured sizes are inputs, so a test needs no SwiftUI subviews.
 nonisolated enum TrailPlaceActionFrames {
     private static let spacing: CGFloat = 8
 

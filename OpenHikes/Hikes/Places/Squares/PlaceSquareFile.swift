@@ -3,58 +3,33 @@
 //  OpenHikes
 //
 //  One square of OpenStreetMap's places, as the bytes of its tile in the
-//  archive. ``PlaceSquareGrid`` says which square; this is what is in it.
+//  archive. ``PlaceSquareGrid`` says which square. Also compiled by
+//  `Scripts/trail-cells.sh`: imports Foundation only.
 //
-//  ## What a square holds: the elements an Overpass search would answer with
-//
-//  Each place is its element — a node, or the way or relation a hut or a
-//  campsite is mapped as — with the box it covers and the tags a place is read
-//  from. The box is a node's own point, or the box around a way's nodes or
-//  around a relation's member nodes and ways. Its middle is where the pin
-//  stands, which is what Overpass's `out center` puts on a way or a relation,
-//  and the box itself is what a search tests, because Overpass finds a hut
-//  whose outline reaches into the map wherever its middle is: see
-//  ``PlaceSquareLibrary``. Which symbol a place is drawn as, and whether it is
-//  one at all, stays
-//  ``TrailPointDecoding``'s to decide, on exactly what it decides it on for an
-//  Overpass answer, so a place reads the same whichever of the two brought it.
-//
-//  What the tool that writes these does decide is which elements are filed —
-//  the ones ``kinds`` names, which are the ones ``TrailPointQuery`` asks for —
-//  and which of their tags are kept: ``keptTagKeys``, everything a place, its
-//  symbol and its card are read from, and nothing else, because the rest of
-//  an element's tags are most of a square and nothing reads them.
-//
-//  ## The bytes
-//
-//  An envelope — `OHPS`, a version, how the rest is packed and how long it is
-//  unpacked; see ``PackedEnvelope`` — and then the body, which is unsigned
-//  LEB128 integers throughout:
-//
-//      scale                          coordinate units in one degree
-//      count, then each string        every tag key and value, once
-//      count, then each place:
-//          element                    0 a node, 1 a way, 2 a relation
-//          id                         as the step from the place before
-//          box's south-west corner    as the step from the place before
-//          box's height, then width   0 and 0 for a node
-//          count, then each tag       two indices into the strings
-//
-//  Places are written by element and then by id, and steps are zigzag-encoded,
-//  so a step back costs what a step forward does.
-//
-//  ## Compiled twice
-//
-//  By the app and by the tool, for the reason ``PlaceSquareGrid`` gives, so
-//  this file imports Foundation and nothing of the app's. The envelope and the
-//  integers are `PackedBytes.swift`'s.
+//  An element is filed with the box it covers, because Overpass finds a hut
+//  whose outline reaches into the map wherever its middle is, and with the tags
+//  ``PlaceSquareFile/keptTagKeys`` names. What it is drawn as stays
+//  ``TrailPointDecoding``'s to decide, as for an Overpass answer.
 //
 
 import Foundation
 
 /// The places filed under one square of ``PlaceSquareGrid``.
+///
+/// An envelope (`OHPS`, a version, how the rest is packed and how long it is
+/// unpacked: see ``PackedEnvelope``) and a body of unsigned LEB128 integers:
+///
+///     scale                          coordinate units in one degree
+///     count, then each string        every tag key and value, once
+///     count, then each place:
+///         element                    0 a node, 1 a way, 2 a relation
+///         id                         as the step from the place before
+///         box's south-west corner    as the step from the place before
+///         box's height, then width   0 and 0 for a node
+///         count, then each tag       two indices into the strings
+///
+/// Places are written by element and then by id, and steps are zigzag-encoded.
 nonisolated struct PlaceSquareFile: Equatable, Sendable {
-    /// Which kind of OpenStreetMap element a place is.
     nonisolated enum Element: UInt8, CaseIterable, Comparable, Sendable {
         case node = 0
         case way = 1
@@ -79,10 +54,8 @@ nonisolated struct PlaceSquareFile: Equatable, Sendable {
     }
 
     /// The ground an element covers, in ``coordinateScale`` units, edges
-    /// included.
-    ///
-    /// The plain least and greatest of each coordinate, as Overpass takes
-    /// one: a hut does not straddle the date line.
+    /// included: the plain least and greatest of each coordinate, as Overpass
+    /// takes one, never split at the date line.
     nonisolated struct Box: Hashable, Sendable {
         var south: Int32
         var west: Int32
@@ -90,41 +63,35 @@ nonisolated struct PlaceSquareFile: Equatable, Sendable {
         var east: Int32
     }
 
-    /// One place.
     nonisolated struct Place: Equatable, Sendable {
         var element: Element
         var id: Int64
-        /// A node's own point, or the box around a way's nodes or a
-        /// relation's member nodes and ways.
+        /// A node's own point, or the box around a way's nodes or a relation's
+        /// member nodes and ways.
         var box: Box
         /// The element's tags that ``keptTagKeys`` names.
         var tags: [String: String]
 
-        /// Where the place's pin stands: the middle of ``box``, which is a
-        /// node's own point and what Overpass's `out center` puts on a way or
-        /// a relation.
+        /// Where the pin stands: the middle of ``box``, which is what
+        /// Overpass's `out center` puts on a way or a relation.
         var point: Point { box.center }
     }
 
-    /// One kind of place: the tag that makes an element one, and whether a
-    /// way or a relation carrying it is one as well as a node.
+    /// The tag that makes an element a place, and whether a way or a relation
+    /// carrying it is one as well as a node.
     nonisolated struct Kind: Hashable, Sendable {
         var key: String
         var value: String
         var includesAreas: Bool
     }
 
-    /// The only version this build reads or writes. A file of another
-    /// version is refused — see ``PlaceSquareGrid/generation`` for where one
-    /// would be put.
-    ///
-    /// Version 1 kept a pin without its box. No release read it, so 2
-    /// replaced it under the same generation, and a square of 1 left in a
-    /// database or on a device is refused rather than read as this layout.
+    /// The only version this build reads or writes; another is refused. A
+    /// layout installed builds cannot read goes up under the next
+    /// ``PlaceSquareGrid/generation``. Version 1, which no release read, kept a
+    /// pin without its box.
     static let formatVersion: UInt8 = 2
 
-    /// The scale the tool writes: millionths of a degree, about 11 cm, the
-    /// day hikes' squares' own. See ``TrailCellFile/standardCoordinateScale``.
+    /// Millionths of a degree, about 11 cm.
     static let standardCoordinateScale: Int32 = 1_000_000
 
     /// Every kind of place the tool files: ``TrailPointQuery/kinds`` without
@@ -144,17 +111,16 @@ nonisolated struct PlaceSquareFile: Equatable, Sendable {
         Kind(key: "amenity", value: "parking", includesAreas: false),
     ]
 
-    /// The tags a place keeps in a square: the ones its kind is read from,
-    /// its name, its Wikidata link and every fact its card shows — see
-    /// ``TrailPlaceFact/Kind/tagKeys``, which `PlaceSquareFileTests` holds
-    /// this to. OpenStreetMap's spellings, as its keys are.
+    /// The tags a place keeps: the ones its kind is read from, its name, its
+    /// Wikidata link and every fact its card shows
+    /// (``TrailPlaceFact/Kind/tagKeys``, which `PlaceSquareFileTests` holds
+    /// this to).
     static let keptTagKeys: Set<String> = Set(kinds.map(\.key)).union([
         "name", "wikidata",
         "access", "capacity", "description", "drinking_water", "ele", "fee", "opening_hours", "operator",
         "phone", "contact:phone", "website", "contact:website", "url",
     ])
 
-    /// How many coordinate units make one degree.
     var coordinateScale: Int32
     var places: [Place]
 
@@ -163,9 +129,8 @@ nonisolated struct PlaceSquareFile: Equatable, Sendable {
         self.coordinateScale = coordinateScale
     }
 
-    /// Whether an element carrying `tags` is a place: a node with any kind's
-    /// tag, or a way or a relation with the tag of a kind that is mapped as
-    /// an area — the elements ``TrailPointQuery/query(in:symbols:)`` asks for.
+    /// Whether an element carrying `tags` is a place: the elements
+    /// ``TrailPointQuery/query(in:symbols:)`` asks for.
     static func isPlace(_ element: Element, tags: [String: String]) -> Bool {
         kinds.contains { kind in
             (element == .node || kind.includesAreas) && tags[kind.key] == kind.value
@@ -176,7 +141,6 @@ nonisolated struct PlaceSquareFile: Equatable, Sendable {
 // MARK: - Boxes
 
 nonisolated extension PlaceSquareFile.Box {
-    /// A point's own box, which is the point: a node's.
     init(_ point: PlaceSquareFile.Point) {
         self.init(south: point.latitude, west: point.longitude, north: point.latitude, east: point.longitude)
     }
@@ -191,7 +155,6 @@ nonisolated extension PlaceSquareFile.Box {
 
     // periphery:ignore - the tool behind `Scripts/trail-cells.sh`, which
     // compiles this file, boxes a way or a relation with it.
-    /// The box around both.
     func union(_ other: Self) -> Self {
         Self(
             south: min(south, other.south),
@@ -203,7 +166,6 @@ nonisolated extension PlaceSquareFile.Box {
 }
 
 nonisolated extension PlaceSquareFile.Place {
-    /// A place that is one point: a node.
     init(element: PlaceSquareFile.Element, id: Int64, point: PlaceSquareFile.Point, tags: [String: String]) {
         self.init(element: element, id: id, box: PlaceSquareFile.Box(point), tags: tags)
     }
@@ -212,18 +174,14 @@ nonisolated extension PlaceSquareFile.Place {
 // MARK: - Writing
 
 nonisolated extension PlaceSquareFile {
-    /// The file: the envelope and the body, packed when that makes it
-    /// smaller.
     func encoded() -> Data {
         PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
     }
 
-    /// The body alone, unpacked: what a square's digest is taken over, for
-    /// the reason ``TrailCellFile/encodedBody()`` gives.
-    ///
-    /// The same places always give the same bytes: they are written by
-    /// element and id, their tags in key order, and strings are numbered in
-    /// the order they are met.
+    /// The body alone, unpacked: what a square's digest is taken over. The same
+    /// places always give the same bytes: they are written by element and id,
+    /// their tags in key order, and strings are numbered in the order they are
+    /// met.
     func encodedBody() -> Data {
         var strings = PackedStringTable()
         var written = PackedWriter()
@@ -263,11 +221,9 @@ nonisolated extension PlaceSquareFile {
 // MARK: - Reading
 
 nonisolated extension PlaceSquareFile {
-    /// Reads a file ``encoded()`` wrote.
-    ///
-    /// Everything is checked on the way in, for the reason
-    /// ``TrailCellFile/init(decoding:)`` is: bytes that are not a square have
-    /// to be an error, never a pin in an ocean.
+    /// Reads a file ``encoded()`` wrote. Everything is checked on the way in:
+    /// bytes that are not a square have to be an error, never a pin in an
+    /// ocean.
     init(decoding file: Data) throws {
         var reader = PackedReader(
             bytes: try PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion)
@@ -283,13 +239,12 @@ nonisolated extension PlaceSquareFile {
         self.init(places: places, coordinateScale: scale)
     }
 
-    /// The four letters a square's file starts with.
     private static let magic: [UInt8] = Array("OHPS".utf8)
 }
 
 nonisolated private extension PackedReader {
-    /// The next place, which steps from the `id` and the `position` the one
-    /// before it left.
+    /// The next place, stepped from the `id` and the `position` the one before
+    /// it left.
     mutating func readPlace(
         id: inout Int64,
         position: inout PackedPosition,
@@ -304,8 +259,8 @@ nonisolated private extension PackedReader {
         return PlaceSquareFile.Place(element: element, id: id, box: box, tags: try readTags(strings))
     }
 
-    /// A box, from the step to its south-west corner, which is where
-    /// `position` is left, and its height and width.
+    /// A box, from the step to its south-west corner, where `position` is left,
+    /// and its height and width.
     private mutating func readBox(position: inout PackedPosition) throws -> PlaceSquareFile.Box {
         let southWest = try position.step(&self)
         let height = try readVarint()

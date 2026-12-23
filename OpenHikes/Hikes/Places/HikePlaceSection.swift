@@ -2,39 +2,12 @@
 //  HikePlaceSection.swift
 //  OpenHikes
 //
-//  The places marked along a saved trail, on the trail's own screen.
+//  The places marked along a saved trail, on the trail's own screen, and the
+//  row that opens *Places Around Trail*.
 //
-//  Its own view for the reason every other section of the detail screen is one
-//  — see ``HikePhotoSection``: a hike's places arrive from CloudKit on their
-//  own schedule, and that write should redraw a short list rather than the
-//  elevation chart, the stats grid and the whole action bar with it.
-//
-//  ## A row opens the place, and the section can find more
-//
-//  Each row opens the place's own screen — ``HikePlaceView`` — where its
-//  photographs are added and, for a place the hiker made, its name and kind
-//  changed. The route itself is still not editable here; the places along it
-//  are the part of a finished trail a hiker adds to.
-//
-//  *Places Around Trail* asks OpenStreetMap what is on and around the line,
-//  for a trail that never went through the maker's *Search this area* — a
-//  recorded walk, an imported file, a hike saved from somebody else — and
-//  pushes a screen of its own, with the places on the map. See
-//  ``HikePlacesAroundView``. It is the row that closes the card, in the accent
-//  colour, as the row that adds to a list is on a Maps card; it was a button
-//  of its own under the card.
-//
-//  The switch beside the heading takes every saved hike's places off the map
-//  and deletes none of them — see ``TrailPlacePinController/showsPins``. The
-//  pins are claimed by the screen around this section, not by it, so they
-//  outlast a flip to the hike's History — see ``HikePlacePinClaim``.
-//
-//  ## Absent only when there is nothing to show and nothing to offer
-//
-//  A hike with no places draws the section when it can offer the search —
-//  a line to search along, and a launch that may ask OpenStreetMap — and
-//  nothing otherwise, which is every hike under a test launch and a hike with
-//  no route.
+//  Its own view, because places arrive from CloudKit on their own schedule, and
+//  that should redraw this list and not the whole screen. A hike with no places
+//  still draws the section when it can offer the search.
 //
 
 import OpenHikesData
@@ -42,36 +15,31 @@ import SwiftUI
 
 struct HikePlaceSection: View {
     let hike: Hike
-    /// Holds the switch beside the heading that takes these places off the
-    /// map. The pins themselves are claimed by the screen around this
-    /// section — see ``HikePlacePinClaim``. `nil` in a preview, and in a test
-    /// that has no map, and then there is no switch.
+    /// Holds the switch beside the heading. The pins are claimed by the screen
+    /// around this section, so they outlast a flip to its *History*: see
+    /// ``HikePlacePinClaim``. `nil` where there is no map, and then there is no
+    /// switch.
     var mapPins: TrailPlacePinController?
-    /// The hike's line as a saved hike's screen read it, off the main actor —
-    /// see ``ShownLine``. This body is drawn again by every save to the
-    /// store, and measuring along `hike.route` here decoded the whole line on
-    /// the main actor each time (#1252). `nil` on the recording screen, whose
-    /// draft has no line to decode.
+    /// The hike's line as a saved hike's screen read it: see ``ShownLine``.
+    /// Every save to the store draws this body again, and `hike.route` read
+    /// here would decode the whole line each time. `nil` on the recording
+    /// screen, whose draft has no line.
     var line: ShownLine?
-    /// Opens *Places Around Trail*, or `nil` where it is not offered — the
-    /// recording screen, which has *Add Place* instead.
+    /// Opens *Places Around Trail*, or `nil` on the recording screen, which has
+    /// *Add Place* instead.
     var onFindPlaces: (() -> Void)?
-    /// Opens one place's screen.
     var onOpen: (UUID) -> Void = { _ in /* no-op default */ }
 
-    /// Whether *Places Around Trail* can ask anything: a line to ask about,
-    /// and a launch that may ask OpenStreetMap — see
-    /// ``OpenHikesModel/makeTrailPointSource(squares:retryDeadline:)``.
+    /// Whether *Places Around Trail* can ask anything: a line, and a launch
+    /// that may ask OpenStreetMap.
     private var canSearch: Bool {
         guard onFindPlaces != nil, mapPins?.around.finder.isAvailable == true, hike.isAttached else { return false }
         return (line?.pointCount ?? hike.pointCount) > 1 && !hike.isRecording
     }
 
     @ViewBuilder var body: some View {
-        // Ordered once and handed down, the way ``HikePhotoSection`` orders
-        // its photographs once, and through ``HikePlaceRows``: this re-runs
-        // for every photograph added, and none of them moves a place along
-        // the line.
+        // Through ``HikePlaceRows``, because this re-runs for every photograph
+        // added.
         let rows = hike.orderedPlaces(on: line, preparedBy: mapPins?.placeRows)
         if !rows.isEmpty || canSearch {
             VStack(alignment: .leading, spacing: 12) {
@@ -89,7 +57,6 @@ struct HikePlaceSection: View {
         }
     }
 
-    /// The places, and the row that goes looking for more, as one card.
     private func card(_ rows: [TrailPlaceRow]) -> some View {
         VStack(spacing: 0) {
             if !rows.isEmpty {
@@ -111,19 +78,18 @@ struct HikePlaceSection: View {
                         if row.id != rows.last?.id { Divider() }
                     }
                 }
-                // On the places alone, and not on the card: an
-                // identifier on a container is pushed onto everything
-                // in it, and would take the search row's own.
+                // On the places and not on the card: an identifier on a
+                // container is pushed onto everything in it, the search row
+                // included.
                 .accessibilityIdentifier("hike-places")
             }
             if canSearch, let onFindPlaces {
                 if !rows.isEmpty { Divider() }
-                // A closure onto the sheet's path, as every place
-                // screen is pushed, rather than a
-                // `NavigationLink(value:)`: a screen pushed over one a
-                // value link had pushed made SwiftUI appear the hike's
-                // screen underneath again, whose claims then took the
-                // map's pins and camera pill back.
+                // A closure onto the sheet's path and not a
+                // `NavigationLink(value:)`: pushing a screen over one a value
+                // link had pushed made SwiftUI appear the hike's screen
+                // underneath again, whose claims took the map's pins and camera
+                // pill back.
                 Button(action: onFindPlaces) {
                     PlaceCardActionLabel(
                         title: String(localized: "Places Around Trail"),
@@ -134,12 +100,9 @@ struct HikePlaceSection: View {
                 .accessibilityIdentifier("hike-place-search")
             }
         }
-        // In the grouped card the statistics sit in, so a place card
-        // files its rows one way throughout.
         .placeCardGroup()
     }
 
-    /// How many photographs each place has, counted once for every row.
     private static func photoCounts(_ photos: [HikePhoto]) -> [UUID: Int] {
         photos.reduce(into: [:]) { counts, photo in
             guard let placeID = photo.placeID else { return }
@@ -148,23 +111,18 @@ struct HikePlaceSection: View {
     }
 }
 
-/// The switch beside a saved hike's *Places* heading: on draws every saved
-/// hike's places on the map, off takes the pins away and deletes nothing. See
-/// ``TrailPlacePinController/showsPins``.
-///
-/// Its own view so the switch's position is read here and not by the section:
-/// flipping it redraws one control rather than the list beside it.
+/// The switch that takes every saved hike's place pins off the map and deletes
+/// nothing. Its own view, so flipping it does not redraw the list.
 private struct TrailPlacePinSwitch: View {
     let controller: TrailPlacePinController
 
     var body: some View {
         Toggle(
             "Show Places on Map",
-            // A closure rather than `controller.setShowsPins` itself: handing
-            // the main-actor method over as the setter makes the compiler
-            // write an `@isolated(any)` reabstraction thunk, and Swift 6.3's
-            // IRGen crashes emitting it — which is the compiler CodeQL still
-            // builds with.
+            // A closure and not `controller.setShowsPins` itself: with the
+            // main-actor method as the setter the compiler writes an
+            // `@isolated(any)` reabstraction thunk, and Swift 6.3's IRGen,
+            // which CodeQL still builds with, crashes emitting it.
             isOn: Binding(get: { controller.showsPins }, set: { controller.setShowsPins($0) })
         )
         .labelsHidden()
@@ -172,19 +130,15 @@ private struct TrailPlacePinSwitch: View {
     }
 }
 
-/// A shared hike's places, on its preview: the same rows as a saved hike's
-/// section, and nothing to tap — the places are the author's until the hike
-/// is saved, and saving is what copies them. See ``CommunityImport``.
+/// A shared hike's places, on its preview. Nothing to tap: the places are the
+/// author's until the hike is saved, which copies them (``CommunityImport``).
 struct SharedTrailPlaceSection: View {
     let places: [TrailPlace]
     let route: [RouteCoordinate]
 
-    /// The preview's own, for as long as it is up: what a saved hike's
-    /// screens share through ``TrailPlacePinController/placeRows``, for a
-    /// trail that is not anybody's hike yet. See ``HikePlaceRows``.
+    /// The preview's own, for a trail that is not anybody's hike yet.
     @State private var prepared = HikePlaceRows()
 
-    /// Who ``prepared`` keeps the anchors for. It holds one trail's only.
     private static let owner = UUID()
 
     @ViewBuilder var body: some View {
@@ -207,19 +161,13 @@ struct SharedTrailPlaceSection: View {
     }
 }
 
-/// One place, as a row: its glyph, what it is called, what kind of place it is
-/// and how far along the trail it sits.
-///
-/// Shared by the maker's list and the detail screen's, because it is the same
-/// row — the maker adds a swipe and a tap to it rather than a different shape.
-/// The second line is the whole of what identifies an unnamed place, which is
-/// the normal case; see ``TrailPlace/displayName``.
+/// One place, as a row, in the maker's list and the detail screen's. The second
+/// line is all that identifies a place with no name, which is the normal case.
 struct TrailPlaceRowView: View {
     let row: TrailPlaceRow
-    /// How many photographs are filed under it, drawn when there are any.
     var photoCount = 0
-    /// How much of the note to draw. Two lines in a list; all of it where a
-    /// reviewer has to read every word — see ``CommunityReviewView``.
+    /// How much of the note to draw. All of it where a reviewer has to read
+    /// every word: see ``CommunityReviewView``.
     var noteLineLimit: Int? = 2
 
     private var place: TrailPlace { row.place }
@@ -259,15 +207,12 @@ struct TrailPlaceRowView: View {
             }
         }
         .padding(.vertical, 8)
-        // One element rather than four, the rule every composite row here
-        // follows — see ``HikeRow``.
+        // One element, as every composite row is: see ``HikeRow``.
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("trail-place-row")
     }
 
-    /// How far off the line a place stands, for one a hiker walking it does
-    /// not pass — the hut up the side path, the summit across the valley.
-    /// `nil` for a place on the line, where saying so would be noise.
+    /// How far off the line a place stands, or `nil` for a place on the line.
     static func offTrail(_ row: TrailPlaceRow) -> String? {
         guard let meters = row.offRouteMeters, !row.isOnTheLine else { return nil }
         return String(localized: "\(length(meters)) off trail")

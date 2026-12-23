@@ -2,26 +2,16 @@
 //  MapTrailPlacePins.swift
 //  OpenHikes
 //
-//  Putting the places on the map, from whichever of the two sources is live.
+//  Putting the places on the map: the draft's, from ``TrailDraft/placeRows``,
+//  while a trail is being drawn, and a saved hike's, through
+//  ``TrailPlacePinController``, while its screen is up.
 //
-//  While a trail is being drawn they come off ``TrailDraft/placeRows`` through
-//  the maker's own observation — see `MapTrailDraftOverlay.swift` — and a tap
-//  opens the maker's place sheet. While a saved hike's screen is pushed
-//  they come off its ``TrailPoint`` rows through ``TrailPlacePinController``,
-//  and a tap opens that place's own screen — see ``HikePlaceView``.
+//  The two are never on screen together, and still they are two arrays: one
+//  array written by two observers is how a pin outlives its screen.
 //
-//  **The two are never on screen together**, and nothing here enforces it —
-//  the same arrangement the camera pill and the maker's pill fall out of. The
-//  maker and a hike's detail are two different pushed screens, and the
-//  controller below withdraws its pins whenever its own screen is not up,
-//  exactly as ``PhotoMapPinController`` does. They are still two arrays,
-//  because one array written by two observers is how a pin belonging to a
-//  screen that has gone survives on the map.
-//
-//  The claim/withdraw dance, the token, and why it is a token at all are all
-//  ``PhotoMapPinController``'s and are not restated: SwiftUI presents the
-//  incoming screen before it tears the outgoing one down, so a release checked
-//  against anything else cancels the screen that has already replaced it.
+//  A claim is held by a token, because SwiftUI presents the incoming screen
+//  before it tears the outgoing one down: a release checked against anything
+//  else would cancel the screen that has replaced it.
 //
 
 import MapKit
@@ -29,75 +19,52 @@ import Observation
 import OpenHikesData
 import SwiftUI
 
-/// The places of the hike whose screen is up, and the claim a screen holds
-/// them by.
+/// The places of the hike whose screen is up, and the claim a screen holds them
+/// by. The map observes this object directly, never through a SwiftUI body.
 ///
-/// A reference type for the reason ``PhotoMapPinController`` is one: the pins
-/// are drawn by MapKit, the hike is on a screen inside the sheet, and the map
-/// observes this object directly rather than being handed a list through a
-/// SwiftUI body.
-///
-/// A tap on a pin opens that place's screen through ``open(_:)``, which asks
-/// whichever screen holds the claim — the claim carries the opener, for the
-/// reason it carries the rows: a pin belongs to the screen that put it there.
-/// There is no callout. A place's screen says more than a callout can, and a
-/// callout MapKit opened is one MapKit closes again a moment later — the race
-/// the maker's own pins were taken off callouts for.
+/// A tap on a pin opens that place's screen and never a callout: MapKit closes
+/// again a moment later a callout that the tap opened.
 @MainActor
 @Observable
 final class TrailPlacePinController {
-    /// Observed directly by ``MapView/Coordinator``, so a hike's places
-    /// arriving from CloudKit redraws MapKit's annotations and no SwiftUI
-    /// view.
+    /// Observed by ``MapView/Coordinator``, so a hike's places arriving from
+    /// CloudKit redraw annotations and no SwiftUI view.
     private(set) var rows: [TrailPlaceRow] = []
 
-    /// What one screen's claim says: its places, kept apart from ``rows`` so a
-    /// screen being navigated away from can have its pins taken off the map
-    /// and put back without re-deriving them; a place not on the hike yet —
-    /// the one ``HikePlaceAdder`` is about to add — whose pin the map stands
-    /// in its middle, and kept apart because the show-places switch does not
-    /// hide it;
-    /// and what a tap on one of the pins does — see ``open(_:)``.
+    /// What one screen's claim says. `rows` stay here while the screen's pins
+    /// are off the map, so they can be put back. `placeholder` is the place
+    /// ``HikePlaceAdder`` is about to add, apart because the show-places switch
+    /// does not hide it.
     private struct Claim {
         var rows: [TrailPlaceRow]
         var placeholder: TrailPlaceRow?
         var opener: ((UUID) -> Void)?
     }
 
-    /// Every screen's claim, the deepest in force — see ``ScreenClaims``.
+    /// Every screen's claim, the deepest in force: see ``ScreenClaims``.
     @ObservationIgnored private var claims = ScreenClaims<Claim>()
-    /// Which of ``rows`` is the placeholder, so the map can stand its pin in
-    /// the middle of the map rather than among the others. Written before
-    /// ``rows``, and observed beside them: *Add* can turn the placeholder into
-    /// the hike's own row without the rows changing at all — an unnamed place
-    /// off the line reads the same either way — and the pin still has to go.
+    /// Which of ``rows`` is the placeholder, whose pin stands in the middle of
+    /// the map. Written before ``rows`` and observed beside them: *Add* can
+    /// turn the placeholder into the hike's own row without the rows changing
+    /// at all, and the pin still has to go.
     private(set) var placeholderID: UUID?
     /// Where the hiker has moved the placeholder to, by moving the map under
-    /// its pin — see `MapPlacePlacement.swift`. Observed, so the form's
-    /// coordinates follow the map; the map itself writes it and never reads
-    /// it back through observation. Keyed by the placeholder's id, so a move
-    /// made for one form is never read as another's.
+    /// its pin: see `MapPlacePlacement.swift`. The map writes it and never
+    /// reads it back through observation. Keyed by the placeholder's id, so a
+    /// move made for one form is never read as another's.
     private(set) var placeholderMove: HikePlaceSpot?
     /// See ``setHostScreenPresent(_:)``.
     @ObservationIgnored private var hasHostScreen = true
     /// Whether the hiker wants saved hikes' places on the map at all.
-    /// Observed, so the switch drawing it follows a change made from another
-    /// screen. See ``setShowsPins(_:)``.
     private(set) var showsPins: Bool
     /// Where ``showsPins`` is kept, or `nil` for a choice that lives only as
-    /// long as this object — a preview, and every suite that does not ask for
-    /// one.
+    /// long as this object.
     @ObservationIgnored private let defaults: UserDefaults?
 
-    /// *Places Around Trail*'s half of the map: the places found near the
-    /// hike and not on it, its *Search This Area* and its press — see
-    /// ``TrailPlacesAround``. Here because it is the same map layer, drawn for
-    /// the same hike's screens.
+    /// *Places Around Trail*'s half of the map: see ``TrailPlacesAround``.
     @ObservationIgnored let around: TrailPlacesAround
     /// The open hike's places in order along its line, measured once per line
-    /// and shared by every screen that lists or pins them — see
-    /// ``HikePlaceRows``. Here because every one of those screens already
-    /// holds this controller.
+    /// and shared by every screen that lists or pins them.
     @ObservationIgnored let placeRows: HikePlaceRows
 
     init(
@@ -108,18 +75,15 @@ final class TrailPlacePinController {
         self.defaults = defaults
         self.around = around
         self.placeRows = placeRows
-        // What is stored is the switch turned *off*, so an empty store is the
-        // default: places are drawn.
+        // Stored is the switch turned *off*, so an empty store draws the
+        // places.
         showsPins = !(defaults?.bool(forKey: SettingsKey.trailPlacePinsHidden) ?? false)
     }
 
     nonisolated deinit { /* intentionally empty */ }
 
-    /// Claims the map's place pins for a screen, returning the token that has
-    /// to be handed back to withdraw them.
-    ///
-    /// `depth` is how deep in the sheet's stack the screen is, and the
-    /// deepest claim is the one drawn — see ``ScreenClaims``.
+    /// Claims the map's place pins for a screen, returning the token that
+    /// withdraws them. `depth` is how deep in the sheet's stack the screen is.
     @discardableResult func attach(
         _ rows: [TrailPlaceRow],
         placeholder: TrailPlaceRow? = nil,
@@ -131,8 +95,8 @@ final class TrailPlacePinController {
         return token
     }
 
-    /// Opens the place a pin stands for, on the screen that drew it. Answers
-    /// whether anything could — a pin whose screen has gone opens nothing.
+    /// Opens the place a pin stands for, on the screen that drew it, answering
+    /// whether anything could.
     @discardableResult func open(_ placeID: UUID) -> Bool {
         guard hasHostScreen, showsPins, let opener = claims.active?.payload.opener, placeID != placeholderID,
               rows.contains(where: { $0.id == placeID }) else { return false }
@@ -140,8 +104,7 @@ final class TrailPlacePinController {
         return true
     }
 
-    /// Redraws the pins of a screen that already holds the claim — a place
-    /// arriving from another device while the hike is open.
+    /// Redraws the pins of a screen that already holds a claim.
     func update(_ rows: [TrailPlaceRow], token: Int, placeholder: TrailPlaceRow? = nil) {
         guard claims.update(token, { claim in
             claim.rows = rows
@@ -150,27 +113,25 @@ final class TrailPlacePinController {
         publish()
     }
 
-    /// Withdraws a screen's pins, handing the map to the claim beneath, if
-    /// any.
+    /// Withdraws a screen's pins, handing the map to the claim beneath, if any.
     func detach(token: Int) {
         claims.detach(token)
         publish()
     }
 
-    /// Takes the pins off the map for as long as the sheet has no screen
-    /// pushed they could belong to, for the reason
-    /// ``PhotoMapPinController/setHostScreenPresent(_:)`` exists: a pop
-    /// animation runs before the leaving screen's `onDisappear`.
+    /// Takes the pins off the map while the sheet has no screen pushed that
+    /// they could belong to: a pop animation runs before the leaving screen's
+    /// `onDisappear`.
     func setHostScreenPresent(_ present: Bool) {
         guard hasHostScreen != present else { return }
         hasHostScreen = present
         publish()
     }
 
-    /// Records that the map has the placeholder at `coordinate` now. Does
-    /// nothing while there is no placeholder, and nothing for a coordinate it
-    /// already holds — `CLLocationCoordinate2D` is not `Equatable`, so
-    /// Observation would otherwise wake the form on every settle of the map.
+    /// Records that the map has the placeholder at `coordinate` now. A
+    /// coordinate already held is dropped here, because
+    /// `CLLocationCoordinate2D` is not `Equatable` and Observation would wake
+    /// the form on every settle of the map.
     func movePlaceholder(to coordinate: CLLocationCoordinate2D) {
         guard let placeholderID else { return }
         let moved = HikePlaceSpot(coordinate, id: placeholderID)
@@ -178,15 +139,13 @@ final class TrailPlacePinController {
         placeholderMove = moved
     }
 
-    /// Where the place about to be added at `spot` stands now: where the hiker
-    /// moved it to, or the spot itself while they have not.
+    /// Where the place about to be added at `spot` stands now.
     func placement(of spot: HikePlaceSpot) -> HikePlaceSpot {
         guard let placeholderMove, placeholderMove.id == spot.id else { return spot }
         return placeholderMove
     }
 
-    /// Puts every saved hike's places on the map, or takes them off. Hiding
-    /// removes pins, not places.
+    /// Puts every saved hike's places on the map, or takes their pins off.
     func setShowsPins(_ shows: Bool) {
         guard showsPins != shows else { return }
         showsPins = shows
@@ -203,10 +162,9 @@ final class TrailPlacePinController {
             return
         }
         var visible = showsPins ? claimed : []
-        // *Add* puts the place on the hike under the placeholder's own id, and
-        // the form stays up while its photographs are filed. From then on the
-        // hike's row is the pin, and drawing the placeholder too would stand
-        // two pins on one spot with one id between them.
+        // *Add* puts the place on the hike under the placeholder's id while the
+        // form is still up. From then on the hike's row is the pin, and a
+        // placeholder beside it would be two pins with one id.
         let pending = placeholder.flatMap { row in visible.contains { $0.id == row.id } ? nil : row }
         if let pending { visible.append(pending) }
         if placeholderID != pending?.id { placeholderID = pending?.id }
@@ -216,17 +174,13 @@ final class TrailPlacePinController {
 }
 
 extension View {
-    /// Draws this hike's marked places on the map for as long as this screen
-    /// is up.
+    /// Draws this hike's marked places on the map while this screen is up.
     ///
     /// - Parameters:
-    ///   - controller: `nil` draws nothing, which is what a preview or a test
-    ///     with no map passes.
-    ///   - rows: The hike's places in along-route order — see
-    ///     ``Hike/orderedPlaces``.
+    ///   - controller: `nil` draws nothing.
+    ///   - rows: The hike's places in along-route order.
     ///   - placeholder: A place not on the hike yet, whose pin stands in the
-    ///     middle of the map whether or not the hike's places are shown. See
-    ///     ``HikePlaceAdder``.
+    ///     middle of the map whether or not the hike's places are shown.
     ///   - onOpen: What a tap on one of the pins does.
     func trailPlacePins(
         _ controller: TrailPlacePinController?,
@@ -240,12 +194,8 @@ extension View {
     }
 }
 
-/// The claim, as a modifier, so a screen says *these are mine* in one line.
-///
-/// Its own type rather than three `onAppear`/`onChange`/`onDisappear` closures
-/// at the call site, which is the shape ``PhotoMapPinController``'s own
-/// modifier already takes and for the same reason: the token has to outlive
-/// the body that created it.
+/// The claim, as a modifier, because the token has to outlive the body that
+/// created it.
 private struct TrailPlacePinsModifier: ViewModifier {
     let controller: TrailPlacePinController?
     let rows: [TrailPlaceRow]
@@ -258,8 +208,8 @@ private struct TrailPlacePinsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear {
-                // A screen SwiftUI appears twice without a disappear between
-                // holds one claim, not two — see ``ScreenClaims``.
+                // A screen that appears twice without disappearing holds one
+                // claim.
                 if let token { controller?.detach(token: token) }
                 token = controller?.attach(rows, placeholder: placeholder, depth: depth, onOpen: onOpen)
             }
@@ -279,30 +229,18 @@ private struct TrailPlacePinsModifier: ViewModifier {
     }
 }
 
-/// A hike's places on the map, claimed by a whole screen rather than by the
-/// section that lists them.
+/// A hike's places on the map, claimed for a whole screen. It hangs off the
+/// screen's container and not off the *Places* section, or flipping the hike's
+/// *Details* to *History* would take the pins with the list.
 ///
-/// The detail screen's *Places* section is only drawn on its *Details* face,
-/// and a claim made from there was withdrawn by flipping to *History* — the
-/// pins went with the list. Hung off the screen's container instead, where the
-/// segment switch never reaches, so the pins stay for as long as the hike's
-/// screen does.
-///
-/// A view of its own, and reading the hike's places in its own body, so a
-/// place arriving from CloudKit redraws this and not the screen that hosts
-/// it. Read through ``HikePlaceRows``, so that redraw measures nothing the
-/// line has not moved.
-///
-/// *Add Place* claims the pins through this too, with the place it is about to
-/// add as the placeholder — see ``HikePlaceAdder`` — so what that form's
-/// every keystroke re-evaluates is not the ordering of every place along the
-/// route.
+/// A view of its own that reads the places in its own body, so that a place
+/// arriving, or a keystroke in ``HikePlaceAdder``, redraws this and not the
+/// screen.
 struct HikePlacePinClaim: View {
     let hike: Hike
     let controller: TrailPlacePinController?
-    /// The hike's line as its screens read it, off the main actor, on any
-    /// screen about a saved hike — see ``ShownLine``. `nil` on a recording's,
-    /// which measures along the hike's own line: it has none until Stop.
+    /// The hike's line as its screens read it: see ``ShownLine``. `nil` on a
+    /// recording's screen, which has no line until Stop.
     var line: ShownLine?
     var placeholder: TrailPlaceRow?
     var onOpen: ((UUID) -> Void)?
@@ -322,12 +260,10 @@ struct HikePlacePinClaim: View {
 // MARK: - The map's half
 
 extension MapView.Coordinator {
-    /// Observes a saved hike's places and draws them, then re-registers.
     func observeHikePlaces(_ controller: TrailPlacePinController, on mapView: MKMapView) {
         hikePlaceController = controller
-        // The placeholder is not a pin among the others: it stands still in
-        // the middle of the map while the map moves under it — see
-        // `MapPlacePlacement.swift`.
+        // The placeholder is not among the others: it stands still while the
+        // map moves under it.
         let placeholderID = controller.placeholderID
         applyPlaceAnnotations(
             controller.rows.filter { $0.id != placeholderID },
@@ -344,10 +280,8 @@ extension MapView.Coordinator {
         }
     }
 
-    /// The maker's own places. Called from ``applyTrailDraft(_:on:)`` rather
-    /// than from an observation of its own, because they are drawn while the
-    /// maker is up and not otherwise — which is a question that registration
-    /// already computes.
+    /// The maker's own places, called from ``applyTrailDraft(_:on:)`` and not
+    /// observed here, because they are drawn only while the maker is up.
     func applyTrailDraftPlaces(_ rows: [TrailPlaceRow], on mapView: MKMapView) {
         applyPlaceAnnotations(
             rows,
@@ -357,13 +291,9 @@ extension MapView.Coordinator {
         )
     }
 
-    /// Rebuilds one source's pins wholesale rather than diffing them.
-    ///
-    /// This runs when a search adds places or one is removed — a few dozen
-    /// pins, a few times a session.
-    ///
-    /// The guard compares every drawn pin against every wanted row, because a
-    /// place can change its glyph, its heading and its name without moving.
+    /// Rebuilds one source's pins wholesale: a few dozen, a few times a
+    /// session. The guard compares whole rows, because a place can change its
+    /// glyph, its heading and its name without moving.
     private func applyPlaceAnnotations(
         _ rows: [TrailPlaceRow],
         belongsToDraft: Bool,
@@ -380,9 +310,7 @@ extension MapView.Coordinator {
         if !drawn.isEmpty {
             mapView.removeAnnotations(drawn)
             self[keyPath: storage] = []
-            // The tidy-up every removal of annotations makes — see
-            // ``refreshOpenCallout(on:)`` — though a place pin draws no
-            // callout of its own.
+            // The tidy-up every removal of annotations makes.
             refreshOpenCallout(on: mapView)
         }
         guard !rows.isEmpty else { return }

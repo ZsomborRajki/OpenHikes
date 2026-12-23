@@ -2,25 +2,14 @@
 //  HikePlacesNearbyView.swift
 //  OpenHikes
 //
-//  *Places Nearby*: what OpenStreetMap has mapped around a walk being
-//  recorded, on the map and in a list, to add to it one at a time.
+//  *Places Nearby*: what OpenStreetMap has mapped around a walk being recorded,
+//  to add to it one place at a time.
 //
-//  *Places Around Trail*'s screen for a line that does not exist yet. A saved
-//  hike is asked about along its whole length, as far off it as the *Within*
-//  segment says — see ``HikePlacesAroundView``. A recording has no line to ask
-//  along until it stops, and the question a hiker has halfway round is *what
-//  is around me*, so there is no segment: the screen frames the walk so far
-//  and the hiker's position (``PlacesNearbyFrame``), asks about what that
-//  frame shows, and after that *Search This Area* on the map asks about
-//  wherever the hiker has moved it. Never a search per pan — see
-//  ``TrailPointFinder`` on what Overpass allows.
-//
-//  Everything else is *Places Around Trail*'s, and drawn by the one screen
-//  both are — see ``PlacesAroundScreen``: the kind chips, the pale pins
-//  beside the walk's own, the card over the sheet that adds a place and then
-//  photographs it, and a press on the map for a place of the hiker's own. A
-//  place added here is on the recording at once, exactly as *Add Place* in the
-//  recording screen's bar puts one there — through ``HikePlaceChange``.
+//  *Places Around Trail* for a line that does not exist until Stop. So there is
+//  no *Within* segment: the screen frames the walk so far and the hiker
+//  (``PlacesNearbyFrame``) and asks about that once, and *Search This Area*
+//  asks about wherever the hiker moves the map. Never a search for each pan.
+//  The rest is ``PlacesAroundScreen``'s.
 //
 
 import CoreLocation
@@ -34,27 +23,23 @@ struct HikePlacesNearbyView: View {
     let mapController: MapController
     var placePins: TrailPlacePinController?
     var photoPins: PhotoMapPinController?
-    /// What the screen has found and asked, kept for it so a turn of the
-    /// phone keeps them — see ``HikePlacesNearbySession``.
+    /// What the screen has found and asked: see ``HikePlacesNearbySession``.
     let session: HikePlacesNearbySession
     /// The walk recorded so far, read once as the screen opens.
     var line: () -> [CLLocationCoordinate2D] = { [] }
-    /// Where the hiker is, read once as the screen opens. What every row's
+    /// Where the hiker is, read once as the screen opens: what every row's
     /// distance is measured from.
     var position: () -> CLLocationCoordinate2D? = { nil }
     /// Brings the sheet down to its middle, so the map is in view.
     var onShowMap: () -> Void = { /* no-op default */ }
-    /// Opens one of the walk's photographs, from a place's card.
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
-    /// Opens *Add Place* at a spot the hiker pressed on the map.
     var onAddPlace: (HikePlaceSpot) -> Void = { _ in /* no-op default */ }
 
     private var filter: TrailPlaceFilter { around.finder.filter }
 
     var body: some View {
-        // Measured against the walk's places, and then from the hiker and
-        // sorted, only when a place or the origin has changed since the last
-        // pass — see ``HikePlacesNearbySession``.
+        // Measured again only when a place or the origin has changed: see
+        // ``HikePlacesNearbySession``.
         let candidates = session.candidates(showing: filter.shown, held: hike.places)
         let entries = session.entries(
             held: hike.orderedPlaces(preparedBy: placePins?.placeRows),
@@ -91,12 +76,9 @@ struct HikePlacesNearbyView: View {
         .accessibilityIdentifier("places-nearby-screen")
     }
 
-    /// Every row built whenever the list is: a plain `VStack` rather than a
-    /// lazy one, because the side panel stands as tall as what the screen's
-    /// scroll view scrolls — see ``SidePanelFit`` — and a lazy stack's
-    /// height is an estimate until its rows have been built. The list is
-    /// built when what it shows changes, and not on the sheet's own passes —
-    /// see `HikePlacesNearbyView+Equatable.swift`.
+    /// A plain `VStack` and not a lazy one: the side panel stands as tall as
+    /// what the scroll view scrolls (``SidePanelFit``), and a lazy stack's
+    /// height is an estimate until its rows are built.
     @ViewBuilder
     private func list(_ entries: [PlacesNearbyEntry], rows: PlacesAroundRows) -> some View {
         if !entries.isEmpty {
@@ -124,12 +106,10 @@ struct HikePlacesNearbyView: View {
 
     // MARK: - What the screen does
 
-    /// The frame around the walk and the hiker, asked about once. Back from
-    /// a screen pushed over this one — *Add Place*, or a photograph — which
-    /// took the claim and with it cancelled anything out, the map stays where
-    /// the hiker left it, and only a search that never answered is asked
-    /// again. A turn of the phone, which builds this screen again in the other
-    /// host on the same session, comes back the same way.
+    /// The frame around the walk and the hiker, asked about once. When the
+    /// screen comes back, from a push over it or a turn of the phone, the map
+    /// stays where the hiker left it, and only a search that never answered is
+    /// asked again.
     private func askFirst() {
         if session.asked.hasAsked {
             if let area = session.asked.interrupted { ask(area) }
@@ -144,7 +124,7 @@ struct HikePlacesNearbyView: View {
 
     private func receive(_ places: [TrailPlace]) {
         // No line to measure along: the rows are ordered by distance from the
-        // hiker instead — see ``PlacesNearbyEntry``.
+        // hiker.
         session.search.receiveArea(places, along: [])
         session.asked.answer(keeping: filter.shown)
         // A kind switched on while this was out was refused then.
@@ -163,8 +143,7 @@ struct HikePlacesNearbyView: View {
     }
 
     /// Asks the last area again when a kind it left out has been switched on,
-    /// or when it never answered. Switching a kind off only filters what was
-    /// already found.
+    /// or when it never answered.
     private func askAgainIfOwed() {
         let isSearching = around.finder.isSearching
         if let area = session.asked.owed(showing: filter.shown, isSearching: isSearching) { ask(area) }
@@ -173,46 +152,41 @@ struct HikePlacesNearbyView: View {
 
 /// What *Places Nearby* has asked the finder, and whether it has answered.
 ///
-/// The kinds are the ones of the last request the finder *took*, not the last
-/// one tried: the first search goes out the moment the screen opens, and a
-/// kind switched on while it is out is refused. Recording that refusal as
-/// asked would never ask for the kind at all.
+/// The kinds are those of the last request the finder *took*. One switched on
+/// while a search is out is refused, and recorded as asked it would never be
+/// asked for.
 struct PlacesNearbySearch: Equatable {
-    /// The area last asked about — the frame, the pill or *Try Again* —
-    /// whether or not the finder took it.
+    /// The area last asked about, whether or not the finder took it.
     private(set) var area: CommunitySearchArea?
-    /// The kinds of the last request the finder took. Empty until it takes
-    /// one, so the first kind switched on asks.
+    /// The kinds of the last request the finder took. Empty until it takes one,
+    /// so the first kind switched on asks.
     private(set) var symbols: Set<TrailPlaceSymbol> = []
-    /// Whether that request has answered.
     private(set) var isAnswered = false
 
-    /// Whether the screen has asked anything yet — framed the map and asked
-    /// about it, which it does once.
+    /// Whether the screen has framed the map and asked about it, which it does
+    /// once.
     var hasAsked: Bool { area != nil }
 
     /// The area to ask again as the screen comes back, if the last request
     /// never answered: a screen pushed over this one takes the map's claim,
-    /// and giving it up cancels the search that is out.
+    /// which cancels the search that is out.
     var interrupted: CommunitySearchArea? { isAnswered ? nil : area }
 
-    /// The area to ask again when `shown` holds a kind the last request the
-    /// finder took left out.
+    /// The area to ask again when `shown` holds a kind the last request left
+    /// out.
     func widened(showing shown: Set<TrailPlaceSymbol>) -> CommunitySearchArea? {
         shown.isSubset(of: symbols) ? nil : area
     }
 
     /// The area to ask again now that `shown` are the kinds switched on: one a
-    /// kind was left out of, or one whose request was cut off. A screen come
-    /// back to with every kind off cannot ask for that one then, so the first
-    /// kind switched on does.
+    /// kind was left out of, or one whose request was cut off.
     func owed(showing shown: Set<TrailPlaceSymbol>, isSearching: Bool) -> CommunitySearchArea? {
         guard !shown.isEmpty else { return nil }
         return widened(showing: shown) ?? (isSearching ? nil : interrupted)
     }
 
     /// Records asking about `area` for `symbols`. Only the area is kept when
-    /// the finder refused — one already out, or every kind switched off.
+    /// the finder refused.
     mutating func ask(_ area: CommunitySearchArea, for symbols: Set<TrailPlaceSymbol>, isTaken: Bool) {
         self.area = area
         guard isTaken else { return }
@@ -220,17 +194,14 @@ struct PlacesNearbySearch: Equatable {
         isAnswered = false
     }
 
-    /// Records that the request out has answered, with the kinds `shown`
-    /// as it landed. The finder drops a kind switched off while it was out —
-    /// see ``TrailPointFinder`` — so switching it back on must ask again.
+    /// Records that the request out has answered. The finder drops a kind
+    /// switched off while it was out, so switching it back on must ask again.
     mutating func answer(keeping shown: Set<TrailPlaceSymbol>) {
         isAnswered = true
         symbols.formIntersection(shown)
     }
 }
 
-/// One row of *Places Nearby*: a place, whether the walk has it, and how far
-/// it is from the hiker.
 struct PlacesNearbyEntry: Identifiable, Equatable {
     let entry: TrailPlaceAroundEntry
     /// `nil` only before anything has been asked, when there is no origin.
@@ -238,13 +209,9 @@ struct PlacesNearbyEntry: Identifiable, Equatable {
 
     var id: UUID { entry.id }
 
-    /// The walk's own places and the found ones not on it, nearest first.
-    ///
-    /// Nearest to the hiker rather than along a line, because there is no
-    /// line yet — and the nearest is what a hiker looking around is asking
-    /// about. Places as far away keep the order they came in, the walk's own
-    /// first, because `sorted(by:)` is stable — and with no origin that is
-    /// every place, so the list is the order it came in.
+    /// The walk's own places and the found ones not on it, nearest the hiker
+    /// first. Places that tie, which with no origin is all of them, keep the
+    /// order they came in, because `sorted(by:)` is stable.
     static func sorted(
         held: [TrailPlaceRow],
         candidates: [TrailPlaceRow],
@@ -252,8 +219,8 @@ struct PlacesNearbyEntry: Identifiable, Equatable {
     ) -> [Self] {
         let entries = held.map { TrailPlaceAroundEntry(row: $0, isAdded: true) }
             + candidates.map { TrailPlaceAroundEntry(row: $0, isAdded: false) }
-        // Measured once each before the sort, rather than in the comparator,
-        // which would measure every place again on every comparison.
+        // Measured before the sort, because the comparator would measure every
+        // place again on every comparison.
         let measured = entries.map { entry in
             Self(
                 entry: entry,
@@ -264,10 +231,9 @@ struct PlacesNearbyEntry: Identifiable, Equatable {
     }
 }
 
-/// What the last search has to say, over the list.
-///
-/// Its own view because it reads the finder, whose area moves every time the
-/// map settles: a pan should redraw this line and not the list under it.
+/// What the last search has to say, over the list. Its own view, because the
+/// finder's area moves every time the map settles, and a pan must not redraw
+/// the list.
 private struct PlacesNearbyStatus: View {
     let finder: TrailPointFinder
     let isEmpty: Bool

@@ -3,82 +3,51 @@
 //  OpenHikes
 //
 //  What this app asks Wikidata and Wikipedia about a place, and how it reads
-//  what comes back.
+//  what comes back: an item's articles and its image (`P18`), and then the
+//  summary of the article in the first of the hiker's languages that has one.
+//  The picture is asked of Commons
+//  (``CommonsPhotoQuery/imageInfo(ofFileTitled:)``).
 //
-//  ## Two questions, and why the second waits for the first
-//
-//  **Which article, and which picture?** `wbgetentities` on Wikidata answers
-//  with the item's links to the Wikipedias asked about and its statements,
-//  of which one is read: the image, `P18`, the file Commons keeps as the
-//  picture of that thing. The links are filtered to the hiker's languages by
-//  the request, so an item linked to two hundred Wikipedias answers with two.
-//
-//  **What does it say?** The article's summary from the Wikipedia the first
-//  of those languages names — its title, its opening paragraph as plain text
-//  and its address. That is Wikipedia's REST summary, the answer its own link
-//  previews are drawn from, rather than the whole page.
-//
-//  The picture is the third question, asked of Commons the way every other
-//  photograph here is — see ``CommonsPhotoQuery/imageInfo(ofFileTitled:)``.
-//
-//  ## Which languages
-//
-//  The device's two preferred languages, then English, as Wikipedia codes:
-//  the app's words follow the device's language, and so does what it reads
-//  out of Wikipedia. A hiker whose phone is in German reads the German
-//  article, and the English one where there is no German; a hiker whose phone
-//  is in a language the app has no words for still reads that language's
-//  article where there is one. Measured on 2026-10-30, the Watzmann's item
-//  links both the German and the English article; a hut's often links only
-//  the German one.
-//
-//  A Wikipedia's code is not always its language's. Cantonese's is at
-//  zh-yue.wikipedia.org, and Wikidata files its articles as `zh_yuewiki`: a
-//  phone in Cantonese that asked for `yuewiki` would be answered about
-//  English alone — Hong Kong's item did exactly that on 2026-10-30 — and read
-//  the English article over its own. So the codes go through the exceptions
-//  Wikimedia lists, and the site id is spelled the way Wikidata spells it.
+//  The languages are the device's two preferred ones and then English, as
+//  Wikipedia codes, which are not always language codes. Cantonese's Wikipedia
+//  is at zh-yue.wikipedia.org, and Wikidata files its articles as `zh_yuewiki`.
+//  Asked for `yuewiki`, it answers about English alone. So the codes go through
+//  the exceptions Wikimedia lists, and a site id is spelled as Wikidata spells
+//  it.
 //
 
 import Foundation
 import OpenHikesData
 
 nonisolated enum WikidataQuery {
-    /// The MediaWiki Action API on Wikidata.
     static let endpoint = URL(string: "https://www.wikidata.org/w/api.php")!
 
-    /// How long the client waits for an answer, in seconds — the patience
-    /// ``CommonsPhotoQuery/timeoutInterval`` gives Commons, for the same kind
-    /// of question on the same servers.
+    /// How long the client waits for an answer, in seconds.
     static let timeoutInterval: TimeInterval = 15
 
     /// The language read when none of the device's has an article.
     static let fallbackLanguage = "en"
 
-    /// How many of the device's preferred languages are asked about, before
-    /// the fallback.
+    /// How many of the device's languages are asked about before the fallback.
     static let preferredLanguageLimit = 2
 
-    /// The error code Wikidata answers an item that no longer exists with.
+    /// What Wikidata answers for an item that no longer exists.
     static let missingItemCode = "no-such-entity"
 
-    /// The longest file name Commons allows, in UTF-8 bytes. A longer one is
-    /// not the name of a file.
+    /// The longest file name Commons allows, in UTF-8 bytes.
     private static let maximumFileNameBytes = 240
 
-    /// The longest page title MediaWiki allows, in UTF-8 bytes. A link to a
-    /// longer one is not a link to a page.
+    /// The longest page title MediaWiki allows, in UTF-8 bytes.
     private static let maximumTitleBytes = 255
 
     private static let successRange = 200..<300
 
-    /// The summary of an article that is one, rather than a disambiguation
-    /// page or a main page.
+    /// An article, and not a disambiguation page or a main page.
     private static let articleType = "standard"
 
-    /// Where a language's Wikipedia is not at its own code: Bokmål is written
-    /// at no.wikipedia.org, and the rest are the ones Wikimedia's *Special
-    /// language codes* lists, as its site matrix had them on 2026-10-30.
+    /// Where a language's Wikipedia is not at its own code: Bokmål, at
+    /// no.wikipedia.org, and the ones Wikimedia's *Special language codes*
+    /// lists, as of 2026-10-30.
     private static let renamedLanguages = [
         "bho": "bh", // Bhojpuri
         "gsw": "als", // Alemannic
@@ -91,18 +60,17 @@ nonisolated enum WikidataQuery {
         "yue": "zh-yue", // Cantonese
     ]
 
-    /// The characters of a title left as they are in a summary's path. A
-    /// slash is a character of some titles and a separator of the path, so it
-    /// is escaped, as is everything a path or a query reads as syntax.
+    /// The characters of a title left as they are in a summary's path. A slash
+    /// can be part of a title, so it is escaped, as is everything a path or a
+    /// query reads as syntax.
     private static let titleCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/;?#%"))
 
     // MARK: - Languages
 
-    /// The Wikipedias asked about, in the order an article is chosen from:
-    /// the device's preferred languages, then English, without repeats.
+    /// The Wikipedias asked about, in the order an article is chosen from.
     ///
-    /// - Parameter preferred: The device's languages, as `Locale` gives them —
-    ///   `de-DE`, `en-GB`.
+    /// - Parameter preferred: The device's languages, as `Locale` gives them,
+    ///   such as `de-DE`.
     static func languages(preferring preferred: [String]) -> [String] {
         var languages: [String] = []
         for identifier in preferred {
@@ -117,17 +85,15 @@ nonisolated enum WikidataQuery {
         return languages
     }
 
-    /// The site id Wikidata files a Wikipedia under: its code, with `_` for
-    /// `-`, and `wiki` — `dewiki`, `zh_yuewiki`. The one Wikipedia the rule
-    /// misses, `be-tarask`, is at a code no device's language becomes.
+    /// The site id Wikidata files a Wikipedia under, such as `dewiki` or
+    /// `zh_yuewiki`. The one Wikipedia the rule misses, `be-tarask`, is at a
+    /// code no device's language becomes.
     static func site(for language: String) -> String {
         "\(language.replacingOccurrences(of: "-", with: "_"))wiki"
     }
 
-    /// Whether `code` can stand as a Wikipedia's host name: two or three
-    /// lowercase letters, or one of the codes ``renamedLanguages`` writes.
-    /// Checked rather than trusted because it becomes part of an address this
-    /// app connects to.
+    /// Whether `code` can stand as a Wikipedia's host name. Checked, because it
+    /// becomes part of an address this app connects to.
     static func isWikipediaLanguage(_ code: String) -> Bool {
         renamedLanguages.values.contains(code)
             || ((2...3).contains(code.count) && code.allSatisfy { $0.isASCII && $0.isLowercase })
@@ -153,15 +119,13 @@ nonisolated enum WikidataQuery {
             URLQueryItem(name: "props", value: "sitelinks|claims"),
             URLQueryItem(name: "sitefilter", value: languages.map(site(for:)).joined(separator: "|")),
         ]
-        // The endpoint is a literal and every value is percent-encoded by
-        // `URLComponents`, so this cannot fail; the fallback keeps the type
-        // honest rather than force-unwrapped.
+        // Every value is percent-encoded by `URLComponents`, so this cannot
+        // fail.
         return identified(URLRequest(url: components?.url ?? endpoint))
     }
 
-    /// The summary of the article titled `title` on the Wikipedia in
-    /// `language`, or `nil` for a language that cannot be a host name or a
-    /// title that cannot be a path.
+    /// The summary of the article titled `title`, or `nil` for a language that
+    /// cannot be a host name or a title that cannot be a path.
     static func summary(of title: String, language: String) -> URLRequest? {
         guard isWikipediaLanguage(language),
               let path = title.replacingOccurrences(of: " ", with: "_")
@@ -176,15 +140,13 @@ nonisolated enum WikidataQuery {
         var request = request
         request.timeoutInterval = timeoutInterval
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        // Wikimedia's User-Agent policy covers every one of its services, so
-        // this is the header Commons is sent too. See ``TileCache/userAgent``.
+        // Wikimedia's User-Agent policy covers every one of its services.
         request.setValue(TileCache.userAgent, forHTTPHeaderField: "User-Agent")
         return request
     }
 
     // MARK: - The answers
 
-    /// The body of a successful response, or the failure its status was.
     static func body(of data: Data, statusCode: Int) throws -> Data {
         guard successRange.contains(statusCode) else {
             throw WikidataPlaceFailure.server(statusCode: statusCode)
@@ -192,11 +154,9 @@ nonisolated enum WikidataQuery {
         return data
     }
 
-    /// The links and the image a `wbgetentities` answer holds.
-    ///
-    /// An item that no longer exists — merged into another, or deleted since
-    /// the map was tagged — is an answer, an entity with nothing in it, rather
-    /// than a failure to ask again.
+    /// The links and the image a `wbgetentities` answer holds. An item merged
+    /// into another or deleted is an answer with nothing in it, and not a
+    /// failure to ask again.
     static func entity(from data: Data) throws -> WikidataEntity {
         let answer = try JSONDecoder().decode(EntityAnswer.self, from: data)
         if let error = answer.error {
@@ -210,16 +170,14 @@ nonisolated enum WikidataQuery {
         )
     }
 
-    /// `title` as a page's name, or `nil` for one no page can have. Whole or
-    /// not at all, because a title cut to a bound names another page — or
-    /// none, which would read as an article that has gone.
+    /// `title` as a page's name, or `nil` for one no page can have. Never cut
+    /// to the bound, because a cut title names another page or none.
     private static func pageTitle(_ title: String) -> String? {
         title.isEmpty || title.utf8.count > maximumTitleBytes ? nil : title
     }
 
     /// The image an item's statements name: a preferred one before a normal
-    /// one, as Wikidata's own ranking says, and never a deprecated one, which
-    /// is a statement somebody has marked as wrong.
+    /// one, and never a deprecated one, which somebody has marked as wrong.
     private static func image(among statements: [Statement]) -> String? {
         let preferred = statements.filter { $0.rank == "preferred" }
         let normal = statements.filter { $0.rank == "normal" }
@@ -229,13 +187,13 @@ nonisolated enum WikidataQuery {
             .first { $0.utf8.count <= maximumFileNameBytes }
     }
 
-    /// The article a summary describes, or `nil` for a summary that is not
-    /// one to show: a disambiguation page, an empty opening, or an address
-    /// that is not a Wikipedia's.
+    /// The article a summary describes, or `nil` for one not to show: a
+    /// disambiguation page, an empty opening, or an address that is not a
+    /// Wikipedia's.
     ///
-    /// - Parameter language: The Wikipedia the summary was asked of, which is
-    ///   what the article is filed under. Not the summary's own `lang`, which
-    ///   for some Wikipedias is not their host name.
+    /// - Parameter language: The Wikipedia the summary was asked of. Not the
+    ///   summary's own `lang`, which for some Wikipedias is not their host
+    ///   name.
     static func article(from data: Data, language: String) throws -> WikipediaArticle? {
         let answer = try JSONDecoder().decode(SummaryAnswer.self, from: data)
         guard answer.type == articleType,
@@ -249,15 +207,12 @@ nonisolated enum WikidataQuery {
     }
 }
 
-/// What a Wikidata item says that a place card reads: its articles and its
-/// image.
 nonisolated struct WikidataEntity: Equatable, Sendable {
-    /// Each article's title, under the site id of its Wikipedia — `dewiki`.
+    /// Each article's title, under the site id of its Wikipedia.
     var articles: [String: String] = [:]
     /// The image's file name on Commons, without the `File:` namespace.
     var image: String?
 
-    /// The first of `languages` with an article, and its title.
     func article(in languages: [String]) -> (language: String, title: String)? {
         languages.lazy.compactMap { language in
             articles[WikidataQuery.site(for: language)].map { (language, $0) }
@@ -287,9 +242,8 @@ nonisolated private struct EntityAnswer: Decodable {
     }
 }
 
-/// One item. Its links and its statements are read leniently: MediaWiki
-/// encodes an empty object as `[]`, and an item with no links is an item with
-/// nothing to show rather than an unreadable answer.
+/// One item, read leniently: MediaWiki encodes an empty object as `[]`, and an
+/// item with no links has nothing to show.
 nonisolated private struct Entity: Decodable {
     let sitelinks: [String: SiteLink]
     let claims: Claims
@@ -310,8 +264,8 @@ nonisolated private struct SiteLink: Decodable {
     let title: String
 }
 
-/// The statements read: the image, and nothing else. Every other property
-/// an item carries is left undecoded, whatever its shape.
+/// The image's statements. Every other property is left undecoded, whatever its
+/// shape.
 nonisolated private struct Claims: Decodable {
     var image: [Statement] = []
 
@@ -332,8 +286,8 @@ nonisolated private struct Statement: Decodable {
     let mainsnak: Snak
 }
 
-/// A statement's value, read as a file name when it is one. A statement
-/// saying *no value* or *unknown value* carries none.
+/// A statement's value, when it is a file name. A statement saying *no value*
+/// or *unknown value* carries none.
 nonisolated private struct Snak: Decodable {
     let file: String?
 

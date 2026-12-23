@@ -2,32 +2,14 @@
 //  HikePlaceAroundCard.swift
 //  OpenHikes
 //
-//  Apple Maps' place card, over *Places Around Trail* and *Places Nearby*, for
-//  any place on their map — one found around the trail, or one the hike
-//  already has.
+//  The place card over *Places Around Trail* and *Places Nearby*, for any place
+//  on their map. A found one offers **Add**, and once it is on the hike the
+//  same card, still open, offers **Take Photo** and **Add Photos**.
 //
-//  One card for both, the way the maker's ``TrailPlaceSheet`` is one card for
-//  whatever a tap lands on, because to the hiker it is one question: *what is
-//  this, and what do I do with it?* A found place offers **Add**; once it is
-//  on the hike the same card, still open, offers **Take Photo** and **Add
-//  Photos** instead, with the place's photographs underneath. So adding a
-//  place and photographing it is two taps on one card, with the map in view
-//  the whole time.
-//
-//  ## Photographs through its own camera and picker
-//
-//  The map's camera pill presents its pickers from the sheet's root, and the
-//  sheet is already presenting this card, so a picker asked for from here
-//  would never appear. The card presents its own, the way ``HikePlaceAdder``
-//  does, and files each picture the moment it arrives through
-//  ``HikePlaceStagedPhoto`` — the one path every photograph of a place takes.
-//
-//  ## A sheet over the sheet
-//
-//  Presented from inside ``PlacesAroundScreen``, like the maker's card, with
-//  the map left live behind its smaller detents: tapping the next pin moves the
-//  card to it. A saved hike's own *Places* section still pushes the place's
-//  full screen — see ``HikePlaceView`` — where it is edited and removed.
+//  It has its own camera and picker: the map's pill presents its pickers from
+//  the sheet's root, and the sheet is already presenting this card, so one
+//  asked for from here would never appear. The map stays live behind its
+//  smaller detents, and tapping the next pin moves the card to it.
 //
 
 import Algorithms
@@ -38,17 +20,13 @@ import SwiftUI
 struct HikePlaceAroundCard: View {
     let search: HikePlacesAroundSearch
     let hike: Hike
-    /// The hike's line as its screens read it — see ``ShownLine``. `nil` on a
-    /// recording's *Places Nearby*.
+    /// The hike's line as its screens read it, or `nil` on a recording's.
     var line: ShownLine?
-    /// Where the hike's own places are read from — see ``HikePlaceRows``.
     var placeRows: HikePlaceRows?
     /// Where the open place's photographs are drawn on the map, so the
     /// gallery's *Show on Map* has a pin to open behind the card.
     var photoPins: PhotoMapPinController?
-    /// Adds a found place to the hike.
     let onAdd: (UUID) -> Void
-    /// Opens one of the place's photographs in the gallery.
     let onOpenPhoto: (HikePhoto) -> Void
 
     @State private var detent: PresentationDetent = .medium
@@ -67,26 +45,24 @@ struct HikePlaceAroundCard: View {
                     onClose: { search.selection = nil }
                 )
             } else {
-                // What the card was about has gone — removed on another
-                // device while it was open.
+                // The place was removed on another device while the card was
+                // open.
                 Color.clear.onAppear { search.selection = nil }
             }
         }
         .presentationDetents([SheetPresentation.compactDetent, .medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-        // A sheet stays a sheet in landscape, for the reason the maker's card
-        // gives: a card over the whole map is a card about a spot nobody can
-        // see.
+        // A sheet in landscape too: a card over the whole map would be about a
+        // spot nobody can see.
         .presentationCompactAdaptation(.none)
-        // The map's own buttons stay live behind the card, and this sheet is
-        // what anything they open has to come up over.
+        // The map's own buttons stay live behind the card, and what they open
+        // has to come up over this sheet.
         .presentsMapControlsOverCard()
         .makesRoomForPhotoOnMap($detent)
     }
 
-    /// What the card is about: a place the hike has, or one found around it.
-    /// The hike is asked first, so a place that was just added is shown as
-    /// the hike's.
+    /// What the card is about. The hike is asked first, so a place just added
+    /// is shown as the hike's.
     struct Content {
         let row: TrailPlaceRow
         let isOnHike: Bool
@@ -117,7 +93,6 @@ private struct HikePlaceAroundCardContent: View {
 
     @AppStorage(.savePhotosToLibrary) private var savePhotosToLibrary: Bool
     @State private var capture = PhotoCaptureState()
-    /// How many photographs are being filed, so the strip can say so.
     @State private var filing = 0
 
     /// Room between the grabber and the title, as the maker's card leaves.
@@ -220,8 +195,8 @@ private struct HikePlaceAroundCardContent: View {
         }
     }
 
-    /// Opens the card's own camera — see the header for why not the pill's.
-    /// The unavailable case is silent: it is a simulator.
+    /// Opens the card's own camera. Where there is none, a simulator, it says
+    /// nothing.
     private func openCamera() async {
         switch await CameraAccess.request() {
         case .granted: capture.showCamera = true
@@ -230,13 +205,12 @@ private struct HikePlaceAroundCardContent: View {
         }
     }
 
-    /// Files a photograph the moment it is taken.
     private func file(_ frame: CapturedFrame) {
         file(HikePlaceStagedPhoto(source: .captured(frame), thumbnail: nil))
     }
 
-    /// Reads what was picked one picture at a time, and files each in a task
-    /// of its own.
+    /// Reads what was picked one picture at a time, and files each in a task of
+    /// its own.
     private func file(_ items: [PhotosPickerItem]) {
         filing += 1
         Task {
