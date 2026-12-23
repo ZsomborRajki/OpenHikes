@@ -645,7 +645,7 @@ extension TrailDraft {
     }
 
     /// Puts the points in the order the list's rows now stand in, by row
-    /// identifier: what a drag in the list commits.
+    /// identifier: what a drag in the list, or one of VoiceOver's steps, commits.
     ///
     /// The open fields can be dragged too, and a field takes its role from
     /// where it lands, so a lone point dragged under its open field becomes the
@@ -660,14 +660,6 @@ extension TrailDraft {
         guard points != waypoints || loneIsDestination != startIsOpen else { return }
         waypoints = points
         startIsOpen = loneIsDestination
-        rebuildLegs()
-    }
-
-    /// Reorders the line by offsets: VoiceOver's *Move Up* and *Move Down*.
-    func moveWaypoints(fromOffsets offsets: IndexSet, toOffset destination: Int) {
-        let reordered = Self.moving(waypoints, from: offsets, to: destination)
-        guard reordered != waypoints else { return }
-        waypoints = reordered
         rebuildLegs()
     }
 
@@ -821,28 +813,6 @@ extension TrailDraft {
         guard drag != nil else { return }
         drag = nil
         dragRevision &+= 1
-    }
-
-    // MARK: - Private
-
-    /// `Array.move(fromOffsets:toOffset:)`, which SwiftUI declares and this
-    /// type does not import.
-    ///
-    /// The destination is an offset **into the list as it stands**, so it
-    /// shifts back by the rows lifted out from before it. Without that a row
-    /// dragged down lands one place off.
-    private static func moving(
-        _ waypoints: [TrailWaypoint],
-        from offsets: IndexSet,
-        to destination: Int
-    ) -> [TrailWaypoint] {
-        let (kept, liftedOffsets) = waypoints.indices.partitioned(by: offsets.contains)
-        let lifted = liftedOffsets.map { waypoints[$0] }
-        guard !lifted.isEmpty else { return waypoints }
-        var remaining = kept.map { waypoints[$0] }
-        let landing = destination - offsets.count { $0 < destination }
-        remaining.insert(contentsOf: lifted, at: min(max(landing, 0), remaining.count))
-        return remaining
     }
 }
 

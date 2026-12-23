@@ -165,15 +165,11 @@ struct TrailDraftEditingTests {
 
     // MARK: Reordering
 
-    /// SwiftUI's own `onMove` semantics: the destination is an offset into the
-    /// list *as it stands*, so a row dragged downwards lands after the rows
-    /// still above it rather than one place short. This is the case that gets
-    /// it wrong when the adjustment is left out.
     @Test("a row dragged downwards lands where it was dropped")
     func reorderingDownwards() {
         let draft = Self.draft(Line.all)
 
-        draft.moveWaypoints(fromOffsets: IndexSet([0]), toOffset: 3)
+        draft.arrangeRows(draft.rows(1, 2, 0, 3))
 
         #expect(Self.latitudes(of: draft) == [Line.second, Line.third, Line.first, Line.fourth])
     }
@@ -182,7 +178,7 @@ struct TrailDraftEditingTests {
     func reorderingUpwards() {
         let draft = Self.draft(Line.all)
 
-        draft.moveWaypoints(fromOffsets: IndexSet([3]), toOffset: 1)
+        draft.arrangeRows(draft.rows(0, 3, 1, 2))
 
         #expect(Self.latitudes(of: draft) == [Line.first, Line.fourth, Line.second, Line.third])
     }
@@ -191,7 +187,7 @@ struct TrailDraftEditingTests {
     func reorderingNowhere() {
         let draft = Self.settledDraft(Line.all)
 
-        draft.moveWaypoints(fromOffsets: IndexSet([1]), toOffset: 1)
+        draft.arrangeRows(draft.rows(0, 1, 2, 3))
 
         #expect(Self.latitudes(of: draft) == Line.all)
     }
@@ -204,7 +200,7 @@ struct TrailDraftEditingTests {
         let draft = Self.draft([Line.first, Line.second, Line.elsewhere])
         let straightThrough = draft.distanceMeters
 
-        draft.moveWaypoints(fromOffsets: IndexSet([2]), toOffset: 1)
+        draft.arrangeRows(draft.rows(0, 2, 1))
 
         #expect(draft.distanceMeters > straightThrough, "the detour is longer than the line")
         #expect(draft.distanceAlongLine(toWaypointAt: 2) == draft.distanceMeters)

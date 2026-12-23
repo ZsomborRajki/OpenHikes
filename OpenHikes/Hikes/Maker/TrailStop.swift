@@ -111,6 +111,11 @@ nonisolated enum TrailStopRole: Hashable, Sendable {
     }
 }
 
+/// One of VoiceOver's *Move Up* and *Move Down*.
+nonisolated enum TrailStopStep: Sendable {
+    case down, up
+}
+
 /// One row of the route list: a point, or a start or destination field still
 /// waiting for one.
 nonisolated enum TrailStopSlot: Hashable, Sendable, Identifiable {
@@ -172,6 +177,21 @@ nonisolated enum TrailStopSlot: Hashable, Sendable, Identifiable {
         let sources = offsets.filter(ids.indices.contains).map { ids[$0] }
         let before = ids.dropFirst(max(destination, 0)).first { !sources.contains($0) }
         return (sources, before)
+    }
+
+    /// The drop that moves one row past its neighbor, or `nil` for a row with
+    /// none that way. An open field is a neighbor too, which is how a lone stop
+    /// changes ends.
+    static func drop(
+        in ids: [String],
+        stepping id: String,
+        _ step: TrailStopStep
+    ) -> (sources: [String], before: String?)? {
+        guard let position = ids.firstIndex(of: id) else { return nil }
+        switch step {
+        case .up: return position == 0 ? nil : ([id], ids[position - 1])
+        case .down: return position == ids.count - 1 ? nil : ([id], ids.dropFirst(position + 2).first)
+        }
     }
 }
 

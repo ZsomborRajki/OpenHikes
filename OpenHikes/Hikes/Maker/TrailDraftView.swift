@@ -250,7 +250,7 @@ struct TrailDraftView: View {
         return TrailStopRowView(
             draft: draft,
             position: position,
-            onStep: id.map { id in { adjustWaypoint(id, direction: $0) } },
+            onStep: id == nil ? nil : { stepRow(slot.id, $0) },
             onSearch: { searchForStop(target(for: slot, at: position)) },
             // Read by the row, in its own body.
             selectedStop: { [maker] in
@@ -266,8 +266,8 @@ struct TrailDraftView: View {
         }
     }
 
-    /// A drop: the rows as the list now stands, handed to the draft. Two open
-    /// fields and no point are the list's own to reorder.
+    /// A drop, or a step: the rows as the list now stands, handed to the draft.
+    /// Two open fields and no point are the list's own to reorder.
     private func moveRows(_ sources: [String], before target: String?) {
         let shown = shownRows.map(\.id)
         let order = TrailStopSlot.rearranged(shown, moving: sources, before: target)
@@ -289,52 +289,10 @@ struct TrailDraftView: View {
         }
     }
 
-    /// VoiceOver's *Move Up* and *Move Down*, one row at a time.
-    private func adjustWaypoint(_ sourceID: UUID, direction: AccessibilityAdjustmentDirection) {
-        let waypoints = draft.waypoints
-        guard let sourceIndex = waypoints.firstIndex(where: { $0.id == sourceID }) else { return }
-
-        switch direction {
-        case .decrement:
-            guard sourceIndex > waypoints.startIndex else { return }
-            reorderWaypoint(sourceID, before: waypoints[sourceIndex - 1].id)
-        case .increment:
-            guard sourceIndex < waypoints.index(before: waypoints.endIndex) else { return }
-            let afterNextIndex = sourceIndex + 2
-            let targetID = waypoints.indices.contains(afterNextIndex) ? waypoints[afterNextIndex].id : nil
-            reorderWaypoint(sourceID, before: targetID)
-        @unknown default:
-            return
-        }
-    }
-
-    /// Moves a stop immediately before `targetID`, or to the end for `nil`.
-    private func reorderWaypoint(_ sourceID: UUID, before targetID: UUID?) {
-        guard
-            let sourceIndex = draft.waypoints.firstIndex(where: { $0.id == sourceID })
-        else { return }
-
-        let destinationIndex: Int
-        if let targetID {
-            guard let index = draft.waypoints.firstIndex(where: { $0.id == targetID }) else {
-                return
-            }
-            destinationIndex = index
-        } else {
-            destinationIndex = draft.waypoints.endIndex
-        }
-
-        // A move offset names the insertion point before the source is removed,
-        // so both of these leave the row in place.
-        guard sourceIndex != destinationIndex, sourceIndex + 1 != destinationIndex else {
-            return
-        }
-
-        HapticMoment.rowMoved.play()
-        maker.reorderWaypoints(
-            fromOffsets: IndexSet(integer: sourceIndex),
-            toOffset: destinationIndex
-        )
+    /// VoiceOver's *Move Up* and *Move Down*: the drag, one row at a time.
+    private func stepRow(_ id: String, _ step: TrailStopStep) {
+        guard let drop = TrailStopSlot.drop(in: shownRows.map(\.id), stepping: id, step) else { return }
+        moveRows(drop.sources, before: drop.before)
     }
 
     /// How close the camera is brought to a picked place: wide enough to show

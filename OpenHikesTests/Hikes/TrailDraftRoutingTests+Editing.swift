@@ -77,7 +77,7 @@ extension TrailDraftRoutingTests {
         #expect(await router.askedCount() == 3)
 
         // A, B, C, D → A, D, B, C. Only B→C survives.
-        maker.reorderWaypoints(fromOffsets: IndexSet([3]), toOffset: 1)
+        maker.arrangeRows(maker.draft.rows(0, 3, 1, 2))
 
         await settleDelegateHop(until: "the two new legs to settle") {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
@@ -168,8 +168,8 @@ extension TrailDraftRoutingTests {
         await router.waitUntilAsked()
 
         // A, B, C → A, C, B and straight back.
-        maker.reorderWaypoints(fromOffsets: IndexSet([2]), toOffset: 1)
-        maker.reorderWaypoints(fromOffsets: IndexSet([2]), toOffset: 1)
+        maker.arrangeRows(maker.draft.rows(0, 2, 1))
+        maker.arrangeRows(maker.draft.rows(0, 2, 1))
         #expect(maker.draft.legs.map(\.ends) == [
             Self.ends(Trail.first, Trail.second),
             Self.ends(Trail.second, Trail.third),

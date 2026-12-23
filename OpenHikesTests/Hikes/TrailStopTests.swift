@@ -89,7 +89,7 @@ struct TrailStopTests {
         let draft = Self.drawn([Ridge.south, Ridge.middle, Ridge.north])
         let wasLast = draft.waypoints[2].id
 
-        draft.moveWaypoints(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+        draft.arrangeRows(draft.rows(2, 0, 1))
 
         #expect(draft.waypoints[0].id == wasLast)
         #expect(draft.role(ofWaypointAt: 0) == .start)
@@ -118,7 +118,7 @@ struct TrailStopTests {
         let draft = Self.drawn([Ridge.south, Ridge.middle, Ridge.north])
         let asked = draft.waypoints[2].id
 
-        draft.moveWaypoints(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+        draft.arrangeRows(draft.rows(2, 0, 1))
         draft.describe(waypointWith: asked, as: "Gellért-hegy")
 
         #expect(draft.name(ofWaypointAt: 0) == "Gellért-hegy")

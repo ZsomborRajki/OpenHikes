@@ -136,7 +136,7 @@ struct TrailDraftLoopTests {
         let draft = Self.triangle()
         draft.setReturnsToStart(true)
 
-        draft.moveWaypoints(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+        draft.arrangeRows(draft.rows(2, 0, 1))
 
         #expect(draft.returnsToStart)
         let back = try #require(draft.returnLeg)

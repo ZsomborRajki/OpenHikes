@@ -256,7 +256,7 @@ struct TrailDraftControllerTraceTests {
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
 
         // The saddle becomes the start while the line is read.
-        maker.reorderWaypoints(fromOffsets: IndexSet(integer: 0), toOffset: 2)
+        maker.arrangeRows(maker.draft.rows(1, 0, 2))
         tracer.release()
         await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
 

@@ -375,16 +375,11 @@ final class TrailDraftController {
         BoundedText.boundedOrEmpty(name, to: .title)
     }
 
-    /// Puts the points in the order the list's rows stand in after a drag.
+    /// Puts the points in the order the list's rows stand in after a drag
+    /// or one of VoiceOver's steps.
     func arrangeRows(_ order: [String]) {
         guard isEditing else { return }
         editLine { draft.arrangeRows(order) }
-    }
-
-    /// Reorders the line: VoiceOver's *Move Up* and *Move Down*.
-    func reorderWaypoints(fromOffsets offsets: IndexSet, toOffset destination: Int) {
-        guard isEditing else { return }
-        editLine { draft.moveWaypoints(fromOffsets: offsets, toOffset: destination) }
     }
 
     // MARK: - The place sheet
