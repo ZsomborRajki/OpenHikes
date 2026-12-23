@@ -7,10 +7,10 @@
 //  Black over a dark map is all but the page's own color. A border its owner
 //  did pick stays as it is, black included.
 //
-//  Resolved against the map's appearance, never the app's: a dark phone over
-//  the OpenHikes map still draws a light page. The map turns over under lines
-//  already drawn, when another map is chosen or the phone turns under Apple's,
-//  and a renderer holds the color it was given. So one observer of that change
+//  Resolved against the map's appearance, never the app's: a map kept light on
+//  a dark phone draws a light page. The map turns over under lines already
+//  drawn, when another map is chosen or the phone turns dark or light, and a
+//  renderer holds the color it was given. So one observer of that change
 //  reaches every such line and draws it again.
 //
 

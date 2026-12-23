@@ -5,12 +5,11 @@
 //  The color the trail being drawn is drawn in, taken from the map and not
 //  from the app.
 //
-//  Over the raster tiles the map is forced light
-//  (`MapView.applyTileSource(to:_:)`), and UIKit's chrome on it follows. A
-//  renderer's stroke and a layer's `CGColor` do not: they resolve against the
-//  app's appearance, which would put a dark-mode phone's bright green over
-//  light tiles. So each is resolved against the map view's own traits here,
-//  and redrawn when those change.
+//  The map view takes the appearance of the map it draws (``MapChrome``), and
+//  UIKit's chrome on it follows. A renderer's stroke and a layer's `CGColor` do
+//  not: they resolve against the app's appearance, which would put a dark
+//  phone's bright green over a map kept light. So each is resolved against the
+//  map view's own traits here, and redrawn when those change.
 //
 
 import MapKit
@@ -21,8 +20,8 @@ import UIKit
 
 extension MapView.Coordinator {
     #if canImport(UIKit)
-    /// The accent color as this map is showing it: deep green over light tiles,
-    /// bright green over Apple's map in dark mode.
+    /// The accent color as this map is showing it: deep green over a map drawn
+    /// light, bright green over one drawn dark.
     ///
     /// **The asset, not `Color.accentColor`.** That one bridges to the view's
     /// tint, and UIKit grays every tint behind a presented sheet. A pin made
@@ -85,9 +84,8 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Keeps the draft's color following the map's appearance: the map's
-    /// override when the hiker changes tiles, and the phone's when Apple's own
-    /// map is drawn.
+    /// Keeps the draft's color following the map's appearance: the map view's
+    /// override over tiles, and the phone's over Apple's own maps.
     func observeTrailDraftTint(on mapView: MKMapView) {
         mapView.registerForTraitChanges(
             [UITraitUserInterfaceStyle.self]

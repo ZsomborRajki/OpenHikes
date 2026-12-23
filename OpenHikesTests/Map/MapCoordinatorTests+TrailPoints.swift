@@ -83,9 +83,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A map built while the maker is already open — which a rotation does —
-    /// has to draw the pill on its first pass rather than waiting for a
-    /// navigation that will not come.
+    /// A map built while the maker is already open has to draw the pill on its
+    /// first pass rather than waiting for a navigation that will not come.
     @Test("a map built while the maker is open offers the pill at once")
     func placeSearchPillVisibleOnFirstBuild() throws {
         #if os(iOS)

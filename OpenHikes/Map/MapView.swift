@@ -2,9 +2,9 @@
 //  MapView.swift
 //  OpenHikes
 //
-//  A full-screen MKMapView that renders raster tiles from the selected
-//  provider — or, when the selection is one of MapKit's own maps, that map
-//  with no overlay at all — and shows the user's location.
+//  A full-screen MKMapView that draws the selected provider's tiles — or, when
+//  the selection is one of MapKit's own maps, that map with no overlay at all —
+//  and shows the user's location.
 //
 
 import MapKit
@@ -232,10 +232,10 @@ struct MapView: MapViewRepresentable, Equatable {
         defer { coordinator.refreshTrailDraftFeatureSelection(on: mapView) }
 
         #if os(iOS)
-        // The chrome follows the map, not the interface: tiles look the same at
-        // every hour, and in dark mode the tracking button's white arrow came
-        // to 2.25:1 over light ones, against 17.5:1 with the light appearance
-        // forced. ``MapChrome`` says which map takes which.
+        // The chrome follows the map, not the phone: tiles are light or dark by
+        // the map they draw, and in dark mode the tracking button's white arrow
+        // came to 2.25:1 over light ones, against 17.5:1 with the light
+        // appearance forced. ``MapChrome`` says which map takes which.
         mapView.overrideUserInterfaceStyle = base.chrome.interfaceStyle
         #endif
 

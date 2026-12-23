@@ -76,8 +76,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A rotation can rebuild the map with nothing pushed, so the first
-    /// visibility pass has to come after the pill exists.
+    /// The sheet may say that nothing is pushed before a launch has built the
+    /// map, so the first visibility pass has to come after the pill exists.
     @Test("a maker pill already on offer when the map is built is visible at once")
     func trailDraftPillVisibleOnFirstBuild() throws {
         #if os(iOS)
