@@ -35,14 +35,15 @@ struct CommunityBrowserPublishedFirstTests {
     /// the curated half held behind the returned gate.
     private func publishedHalfDrawn(
         _ published: [CommunityListing] = [.stub(id: "published")],
-        blockList: CommunityBlockList = .scratch()
+        blockList: CommunityBlockList = .scratch(),
+        areaNames: (any CommunityAreaNaming)? = nil
     ) async -> (browser: CommunityBrowser, transport: StubCommunityTransport, gate: AsyncGate) {
         let transport = StubCommunityTransport()
         let gate = AsyncGate()
         transport.listingsResult = .success(published)
         transport.curatedHalf = (rows: [Self.trail], gate: gate)
         transport.outlinesResult = .success(["published": Self.outline, "trail": Self.outline])
-        let browser = CommunityBrowser(transport: transport, blockList: blockList)
+        let browser = CommunityBrowser(transport: transport, blockList: blockList, areaNames: areaNames)
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleDelegateHop(until: "the published half to be drawn") {
@@ -104,6 +105,38 @@ struct CommunityBrowserPublishedFirstTests {
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(transport.recording.nearbyScopes.last == .withCuratedTrails)
         #expect(browser.nearbyListings.map(\.id) == ["published", "trail"])
+    }
+
+    /// Too far out, the return asks nothing yet, so the rows have only the name
+    /// that landed while the tab was away.
+    @Test("half an answer comes back under its name on a map zoomed too far out to ask")
+    func halfAnAnswerComesBackNamed() async {
+        let blocks = CommunityBlockList.scratch()
+        let nameGate = AsyncGate()
+        let names = StubAreaNames(answer: "Esztergom")
+        names.beforeNameReturns = { await nameGate.wait() }
+        let (browser, transport, gate) = await publishedHalfDrawn(
+            [.stub(id: "theirs", authorID: "author-1")],
+            blockList: blocks,
+            areaNames: names
+        )
+
+        browser.stopBrowsing()
+        await nameGate.open()
+        await gate.open()
+        await settleRequests(of: browser)
+        await settleDelegateHop(until: "the name to land") { browser.areaName != nil }
+        browser.regionDidSettle(communityRegion(spanMeters: 600_000))
+        browser.startBrowsing()
+
+        #expect(browser.isTooFarOut)
+        #expect(browser.nearbyListings.map(\.id) == ["theirs"])
+        #expect(browser.areaName == "Esztergom")
+
+        blocks.block(.stub(authorID: "author-1"))
+        browser.refreshAfterBlock()
+        await settleRequests(of: browser)
+        #expect(transport.recording.nearbyRequests.count == 1, "the search still owed waits for the hiker to zoom in")
     }
 
     /// A refill after a block supersedes the search still fetching the trails,
