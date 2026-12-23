@@ -2,11 +2,11 @@
 //  TrailDraftPhotoCopyAlert.swift
 //  OpenHikes
 //
-//  One answer per trail, presented from inside the map sheet's contents.
-//  Advancing to another failure, or finishing a refused retry, can happen
-//  while the previous alert is still closing. UIKit's dismissal completion
-//  orders the next presentation; replacing a SwiftUI alert in that interval
-//  swallowed it, with the retry files held behind a notice nobody could see.
+//  One answer per trail, presented from inside the map sheet's contents. In
+//  UIKit, because another failure can be up next while the previous alert is
+//  still closing: a SwiftUI alert replaced in that interval is swallowed,
+//  with the retry files held behind it. UIKit's dismissal completion orders
+//  the next one.
 //
 
 import Foundation
@@ -101,7 +101,7 @@ private final class TrailDraftPhotoAlertController: UIViewController {
                 self?.synchronize()
             }
             // Refused after all, and it will not call back: left for the next
-            // update rather than held behind a flag nothing clears.
+            // update.
             if alert.presentingViewController == nil {
                 shown = nil
                 isTransitioning = false
@@ -109,12 +109,10 @@ private final class TrailDraftPhotoAlertController: UIViewController {
         }
     }
 
-    /// The top of whatever this screen already has presented — a picker, a
-    /// sheet, another alert. `present` on a controller that is already
-    /// presenting, or still opening or closing, writes a line to the console
-    /// and never calls back, which left `isTransitioning` set and every later
-    /// notice queued behind one nobody could see. The walk
-    /// ``LimitedLibraryPresenter`` makes, from this screen's own root.
+    /// The top of whatever this screen already has presented. `present` on a
+    /// controller that is already presenting, or still opening or closing,
+    /// never calls back, which would leave `isTransitioning` set and every
+    /// later notice queued.
     private var topController: UIViewController {
         var controller: UIViewController = self
         while let parent = controller.parent { controller = parent }

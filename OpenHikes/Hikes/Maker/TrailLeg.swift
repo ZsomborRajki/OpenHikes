@@ -5,30 +5,14 @@
 //  One stretch of the drawn line, and what happened when it was asked to
 //  follow a real path.
 //
-//  Phase 1 drew a trail as a list of points and the straight lines between
-//  them. A hiker planning a walk does not walk straight lines, so a leg is now
-//  a thing in its own right: it has a shape that is not necessarily its two
-//  endpoints, a length that is not necessarily the distance between them, and
-//  a state that says which of those it is and why.
+//  The state is not a Boolean, because a straight leg can mean four things:
+//  the hiker turned *Follow Paths* off, the answer has not come back, there
+//  is no route, or a provider failed. Only the last is worth a retry, and
+//  only the first is not worth a word.
 //
-//  ## Why the state is not a Boolean
-//
-//  *Snapped or not* is the question the toggle asks, and it is the wrong
-//  question to store. A straight leg can mean the hiker turned snapping off,
-//  an answer has not come back, no route exists, or a provider failed. Only
-//  the last can benefit from retrying. Flattening those states would
-//  put the warning glyph on a hiker's own deliberate choice and put nothing at
-//  all on a leg that is silently waiting. That is the same flattening
-//  ``CuratedTrailNotice`` exists to undo one feature over, which is why the
-//  refusal case carries that feature's ``CuratedTrailOutage`` rather than a
-//  second spelling of the same three answers.
-//
-//  **Nothing here may ever block drawing.** Every case draws a line, has a
-//  length and counts towards the total. A leg that could not be routed is a
-//  leg the hiker can save, export and walk; it simply did not get the extra
-//  the route would have added. Overpass rate limits have been hit in the
-//  field, and an editor that stops working when a volunteer-run API is busy is
-//  an editor that stops working.
+//  **Nothing here may ever block drawing or saving.** Every case draws a
+//  line, has a length and counts towards the total, because Overpass is run
+//  by volunteers and does refuse.
 //
 
 import CoreLocation
@@ -37,16 +21,10 @@ import OpenHikesData
 
 /// The two ends of one leg, which is what a resolved shape is looked up by.
 ///
-/// Coordinates rather than the waypoints' identities, and that is what makes
-/// the cache in ``OverpassTrailLegRouter`` worth having: the answer to *what
-/// path runs between these two places* does not change when the points either
-/// side of them are renumbered. A reorder, an insert and a delete all leave
-/// most legs geometrically untouched, so most legs come back from the cache —
-/// which is the whole of what Phase 3 needs from this phase.
-///
-/// ``RouteCoordinate`` rather than a pair of `CLLocationCoordinate2D`, for the
-/// reason ``TrailWaypoint`` stores its own that way: MapKit's coordinate is
-/// neither `Equatable` nor `Hashable`, and this type is a dictionary key.
+/// Coordinates and not the waypoints' identities: the path between two places
+/// does not change when the points around them are reordered or renumbered, so
+/// most legs survive an edit. ``RouteCoordinate``, because MapKit's coordinate
+/// is not `Hashable`.
 nonisolated struct TrailLegEnds: Hashable, Sendable {
     let start: RouteCoordinate
     let end: RouteCoordinate
@@ -69,7 +47,7 @@ nonisolated struct TrailLegEnds: Hashable, Sendable {
         end.clCoordinate
     }
 
-    /// The straight line between them, which is what every leg falls back to.
+    /// The straight line between them, which every leg falls back to.
     var straightCoordinates: [RouteCoordinate] { [start, end] }
 
     var straightDistanceMeters: Double {
@@ -77,18 +55,18 @@ nonisolated struct TrailLegEnds: Hashable, Sendable {
     }
 }
 
-/// A usable route was not established for the whole leg. The geometry stays
-/// visible and saveable, with the reason shown beside its destination.
+/// Why there is no usable route for the whole leg. The line stays visible and
+/// can be saved.
 nonisolated enum TrailLegGap: Equatable, Sendable {
-    /// Apple Maps ended away from a stop; the connector needs checking.
+    /// Apple Maps ended away from a stop, so the connector needs checking.
     case endpointOffNetwork
     /// No Apple Maps route exists for the chosen travel mode.
     case noDirections
     /// Neither end is near a trail, or the trail graph does not connect them.
     case noPathBetween
-    /// The two points are further apart than one leg may ask about, or the
-    /// line between them runs through more regions of the trail graph than
-    /// one route fetches — see ``OverpassTrailLegRouter/maximumLegMeters``.
+    /// The two points are further apart than one leg may ask about, or the line
+    /// between them runs through more regions than one route fetches
+    /// (``OverpassTrailLegRouter/maximumLegMeters``).
     case tooFarApart
 }
 
@@ -97,8 +75,7 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
     case directionsUnavailable(TrailDirectionsFailure)
     /// A straight line, because the hiker asked for one. The toggle is off.
     case freehand
-    /// Overpass could not be asked. Carries the same three answers the
-    /// curated work already reads out of a failed Overpass call.
+    /// Overpass could not be asked.
     case refused(CuratedTrailOutage)
     /// A route has been asked for and has not come back. Drawn dashed.
     case routing
@@ -107,13 +84,11 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
     /// A route was not established for the whole leg.
     case unmapped(TrailLegGap)
 
-    /// Whether this leg is still waiting for an answer, which is what the map
-    /// draws as a dashed line and what keeps a second request for the same
-    /// leg from being started beside the first.
+    /// Whether this leg is still waiting for an answer: drawn dashed, and not
+    /// asked about again.
     var isRouting: Bool { self == .routing }
 
-    /// Whether asking again could change this. Provider failures can; the
-    /// other states are either the hiker's own choice, pending, or an answer.
+    /// Whether asking again could change this.
     var isRetryable: Bool {
         switch self {
         case .refused, .directionsUnavailable: true
@@ -121,10 +96,8 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
         }
     }
 
-    /// Whether the line is drawn as a settled straight line rather than as a
-    /// path it followed — which the map needs to know because *straight
-    /// because I asked for it* and *straight because nobody could route it*
-    /// are not the same line.
+    /// Whether the line is straight because nobody could route it, not because
+    /// the hiker asked for that. The map draws the two differently.
     var isDegraded: Bool {
         switch self {
         case .freehand, .routing, .snapped: false
@@ -132,13 +105,7 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
         }
     }
 
-    /// One short line about this leg, or `nil` when there is nothing worth
-    /// saying.
-    ///
-    /// `nil` for the two cases that worked: a snapped leg is what the toggle
-    /// promised and a freehand leg is what the toggle says it is, and a label
-    /// on either would be a label on a working screen — the reason
-    /// ``CuratedTrailOutcome/notice`` answers `nil` for trails that arrived.
+    /// One short line about this leg, or `nil` for the two cases that worked.
     var notice: TrailLegNotice? {
         switch self {
         case .freehand, .snapped:
@@ -189,80 +156,56 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
     }
 }
 
-/// What to say about a leg, and how to draw the saying of it.
-///
-/// The same three fields ``CuratedTrailNotice`` publishes, for the same reason
-/// and in the same shape: the glyph is the whole of the difference at a
-/// glance, and whether it is a warning is what decides its colour. A struct
-/// rather than a second enumeration because the cases it would have are
-/// already ``TrailLegSnap``'s.
+/// What to say about a leg, and how to draw it.
 nonisolated struct TrailLegNotice: Equatable, Sendable {
     let text: String
     let symbolName: String
-    /// Orange and a triangle, or neither. See ``CuratedTrailNotice/isWarning``.
+    /// Orange and a triangle, or neither.
     let isWarning: Bool
 }
 
-/// One way of getting from a leg's start to its end: the shape, how long it
-/// is, and how long it takes when a router said.
-///
-/// A leg holds one of these as its drawn line and any others the router found
-/// as ``TrailLeg/alternatives`` — the grey lines a hiker taps to choose between,
-/// as in Apple Maps.
+/// One way of getting from a leg's start to its end. A leg draws one and offers
+/// the others, the grey lines a hiker taps, as ``TrailLeg/alternatives``.
 nonisolated struct TrailLegPath: Equatable, Sendable {
     var coordinates: [RouteCoordinate]
     var distanceMeters: Double
-    /// Apple Maps' own estimate, or `nil` where only a distance is known — the
-    /// trail graph's answers and every straight line. See
-    /// ``TrailDraft/travelTime(of:)`` for what stands in.
+    /// Apple Maps' own estimate, or `nil` where only a distance is known
+    /// (``TrailDraft/travelTime(of:)``).
     var travelTime: TimeInterval?
-    /// What a leg drawn along this way is, where that is not the leg's own:
-    /// the router's ways offered beside a remembered choice it no longer
-    /// gives, whose answer said nothing about the choice — see
-    /// ``TrailLeg/taking(_:)``. `nil` for the ways of one answer, which share
+    /// What a leg drawn along this way is, where that is not the leg's own
+    /// state: the router's ways offered beside a remembered choice
+    /// (``TrailLeg/taking(_:)``). `nil` for the ways of one answer, which share
     /// its state.
     var snap: TrailLegSnap?
 }
 
 /// One stretch of the drawn line, between two consecutive waypoints.
 nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
-    /// The waypoint this leg **arrives at**.
-    ///
-    /// There is one leg per point after the first, so the arriving point names
-    /// it — which is also where a list row draws it, because the row that
-    /// shows how far along point *n* sits is the row the leg into point *n*
-    /// belongs on.
-    ///
-    /// `var` because a leg is reused across a change to the list: the two
-    /// places it runs between are what identify it, so a leg that survives a
-    /// change is retargeted at whichever waypoint now arrives at its end
-    /// rather than rebuilt from scratch. See ``TrailDraft``'s `rebuildLegs`.
+    /// The waypoint this leg **arrives at**, whose row speaks for it. `var`
+    /// because a leg that survives an edit is retargeted at whichever waypoint
+    /// now arrives at its end.
     var id: UUID
-    /// Where it runs between. What a resolved shape is cached by, and what an
-    /// answer arriving late is matched against.
+    /// Where it runs between. What a late answer is matched against.
     let ends: TrailLegEnds
-    /// The shape actually drawn, both endpoints included. Never fewer than
-    /// two: a leg with nothing resolved is its own straight line.
+    /// The shape actually drawn, both endpoints included. Never fewer than two.
     var coordinates: [RouteCoordinate]
-    /// Measured along ``coordinates`` rather than between the ends, so the
-    /// header, the rows and the saved hike are all the length of the line the
-    /// hiker is looking at.
+    /// Measured along ``coordinates``, so every figure is the length of the
+    /// line on screen.
     var distanceMeters: Double
     var snap: TrailLegSnap
     /// See ``TrailLegPath/travelTime``.
     var travelTime: TimeInterval?
-    /// The other ways the router found, each a choice the map offers. Empty for
-    /// anything but a routed leg.
+    /// The other ways the router found. Empty for anything but a routed leg.
     var alternatives: [TrailLegPath] = []
 
     var path: TrailLegPath {
         TrailLegPath(coordinates: coordinates, distanceMeters: distanceMeters, travelTime: travelTime)
     }
 
-    /// The same leg with alternative `index` drawn and the current shape offered
-    /// in its place, or `nil` for an index that is not there. A way with a
-    /// ``TrailLegPath/snap`` of its own brings it, and the shape it displaces
-    /// keeps the leg's.
+    /// The same leg with alternative `index` drawn and the current shape
+    /// offered in its place, or `nil` for an index that is not there. A way
+    /// with a ``TrailLegPath/snap`` of its own brings it, and the shape it
+    /// displaces keeps the leg's.
     func choosing(alternative index: Int) -> Self? {
         guard alternatives.indices.contains(index) else { return nil }
         var chosen = self
@@ -280,12 +223,12 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
     }
 
     /// The same leg with `choice` drawn: the alternative it matches if the
-    /// router offered it again, and otherwise the choice itself with the router's
-    /// answer offered in its place. What a hiker's earlier choice does to a
-    /// fresh answer — see ``TrailLegChoice``. A shape no longer offered keeps
-    /// its own access warning: the new answer describes a different path. The
-    /// router's ways keep the answer's, so tapping one of them back draws what
-    /// the router said about it rather than what was said about the choice.
+    /// router offered it again, and otherwise the choice itself, with the
+    /// router's answer offered in its place.
+    ///
+    /// A shape no longer offered keeps its own access warning, because the new
+    /// answer describes a different path, and the router's ways keep the
+    /// answer's.
     func taking(_ choice: TrailLegChoice) -> Self {
         let way = choice.way
         guard way.coordinates != coordinates else { return self }
@@ -305,9 +248,7 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
         return taken
     }
 
-    /// Legs end to end, each join once: every leg carries both of its ends, so
-    /// the point where two meet is in the list twice before this runs. The
-    /// shape a whole drawn line is saved, ranked against and labelled in.
+    /// Legs end to end, each join once: every leg carries both of its ends.
     static func flattened(_ legs: [Self]) -> [RouteCoordinate] {
         guard let first = legs.first else { return [] }
         var shape = first.coordinates
@@ -315,13 +256,8 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
         return shape
     }
 
-    /// A leg that follows nothing yet.
-    ///
-    /// Every leg starts here, including one about to be routed: the controller
-    /// marks it ``TrailLegSnap/routing`` in the same turn it asks, so there is
-    /// no frame in which a new leg is dashed before anybody has asked
-    /// anything. A draft with no router — a preview, a suite about the pill —
-    /// simply leaves them all like this.
+    /// A leg that follows nothing yet. Every leg starts here, and the
+    /// controller marks it ``TrailLegSnap/routing`` in the turn it asks.
     static func straight(arrivingAt id: UUID, along ends: TrailLegEnds) -> Self {
         Self(
             id: id,
@@ -334,9 +270,8 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
 }
 
 nonisolated extension TrailLeg {
-    /// The leg a way the hiker chose or drew is: along it, in `snap`, or
-    /// settled as the way itself says where none is given. Arriving at no
-    /// point yet, which whoever puts it in a route says.
+    /// The leg a way the hiker chose or drew is, in `snap`, or settled as the
+    /// way itself says. It arrives at no point until it is put in a route.
     init(_ way: TrailLegChoice, snap: TrailLegSnap? = nil) {
         self.init(
             id: UUID(),
@@ -349,23 +284,18 @@ nonisolated extension TrailLeg {
     }
 }
 
-/// A resolved leg: what the router came back with.
-///
-/// Its own type rather than a ``TrailLeg``, because the router knows nothing
-/// about which waypoint a leg arrives at or where it sits in a list — it is
-/// asked a question about two places and answers it. That is also what lets
-/// an answer be applied to whichever leg still has those two ends when it
-/// lands, rather than to the index it was asked about.
+/// What the router came back with. It names no waypoint, because the answer
+/// goes to whichever leg still has these two ends when it lands.
 nonisolated struct TrailLegRoute: Equatable, Sendable {
     var coordinates: [RouteCoordinate]
     var distanceMeters: Double
     var snap: TrailLegSnap
     var travelTime: TimeInterval?
-    /// Other paths between the same ends, best first. See ``TrailLeg/alternatives``.
+    /// Other paths between the same ends, best first.
     var alternatives: [TrailLegPath] = []
 
-    /// The straight line between `ends`, in `snap`. What every refusal and
-    /// every gap answers with, because a leg always draws something.
+    /// The straight line between `ends`, in `snap`: what every refusal and
+    /// every gap answers with.
     static func straight(along ends: TrailLegEnds, _ snap: TrailLegSnap) -> Self {
         Self(
             coordinates: ends.straightCoordinates,

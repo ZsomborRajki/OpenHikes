@@ -2,26 +2,18 @@
 //  MapTrailDraftRouteChoices.swift
 //  OpenHikes
 //
-//  The other routes a leg could take, and how long each one takes — drawn on
-//  the map the way Apple Maps draws them.
+//  The other routes a leg could take, and how long each one takes, drawn as
+//  Apple Maps draws them: wider, paler lines under the accent one, and a tap
+//  on one draws that instead.
 //
-//  A leg's router can answer with more than one way between its two stops —
-//  see ``TrailLeg/alternatives``. The one drawn is the accent line; the others
-//  are wider, paler lines under it, and a tap on one draws that instead.
+//  **One bubble per route, not one per leg.** The route drawn carries the
+//  whole trip's time, halfway along its longest leg
+//  (``MapView/Coordinator/routeTimeAnchor(for:)``). Each alternative carries
+//  the whole trip's time *with that way taken*, so the choice is made on what
+//  the trip costs.
 //
-//  **One bubble per route, as Apple Maps draws them.** The route drawn carries
-//  one, halfway along its longest leg, with the whole trip's time — see
-//  ``MapView/Coordinator/routeTimeAnchor(for:)`` — not one per leg, which
-//  on a twenty-stop trail was twenty bubbles saying what the header already
-//  adds up. Each alternative carries one too, and it says the whole trip's
-//  time *with that way taken*, so the choice is made on what the trip costs
-//  rather than on what one stretch of it does.
-//
-//  **Hidden while a stop is dragged.** The two legs either side of a moving
-//  point are rubber bands until it lands; their alternatives and times are
-//  about the shape it had, and would be wrong for as long as the finger is
-//  down. They come back with the rebuild the drop causes, or as they were if
-//  the point went nowhere.
+//  **Hidden while a stop is dragged**, because the alternatives and times are
+//  about the shape the line had.
 //
 
 import Algorithms
@@ -33,32 +25,29 @@ import UIKit
 #endif
 
 /// Which leg an alternative line belongs to, and which of its alternatives it
-/// is. Kept beside the overlay, keyed by identity, for the reason a leg's style
-/// is: the draft's lines stay plain `MKPolyline`s.
+/// is. Beside the overlay, keyed by identity, so that the draft's lines stay
+/// plain `MKPolyline`s.
 nonisolated struct TrailDraftRouteChoice: Equatable, Sendable {
     let legIndex: Int
     let alternativeIndex: Int
 }
 
-/// What the map has drawn of the route choices, so they can be taken down
-/// again and a tap can find the one under it.
+/// What the map has drawn of the route choices.
 struct TrailDraftRouteChoiceLayer {
     var lines: [MKPolyline] = []
     var choices: [ObjectIdentifier: TrailDraftRouteChoice] = [:]
     var times: [TrailDraftTravelTimeAnnotation] = []
-    /// A spinner on each leg still being routed — see
-    /// `MapTrailDraftRoutingBadge.swift`.
+    /// A spinner on each leg still being routed
+    /// (`MapTrailDraftRoutingBadge.swift`).
     var routing: [TrailDraftRoutingAnnotation] = []
 }
 
-/// How long the trip takes, by the route drawn or by one on offer — the bubble
-/// on the line.
+/// How long the trip takes: the bubble on the line.
 final class TrailDraftTravelTimeAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftTravelTime"
 
     @objc dynamic let coordinate: CLLocationCoordinate2D
-    /// `nil` for the route drawn; the leg and alternative a tap chooses for one
-    /// on offer.
+    /// `nil` for the route drawn; what a tap chooses for one on offer.
     let choice: TrailDraftRouteChoice?
     /// The whole trip's time: by the route drawn, or with this alternative in
     /// place of its leg.
@@ -83,21 +72,18 @@ final class TrailDraftTravelTimeAnnotation: NSObject, MKAnnotation {
 
 #if os(iOS)
 /// The bubble: the time in a capsule, filled for the route drawn and plain for
-/// one on offer — see ``TravelTimeBubbleView``.
+/// one on offer.
 final class TrailDraftTravelTimeView: TravelTimeBubbleView {
     func show(_ annotation: TrailDraftTravelTimeAnnotation) {
         self.annotation = annotation
         let isChosen = annotation.choice == nil
-        // The asset rather than `Color.accentColor`, which bridges to the
-        // tint and is greyed behind a sheet — a leg routed while the stop
-        // search is still over the map would have drawn its time grey beside
-        // a green line. See ``MapView/Coordinator/trailDraftTint(on:)``.
+        // The asset and not `Color.accentColor`:
+        // ``MapView/Coordinator/trailDraftTint(on:)`` has the reason.
         showTime(annotation.title, fill: isChosen ? MapView.Coordinator.accentAsset : nil)
-        // The route's own time never gives way; an alternative's always can.
-        // At `.defaultHigh` the route's lost its collision with whatever
-        // `.required` stood beside it — the start's pin, or the hiker's dot
-        // on it — and the alternative's, drawn on its own, read as the
-        // route's time: "4 hrs, 21 min" over a header saying 4 hrs, 11 min.
+        // The route's own time never gives way. At `.defaultHigh` it lost its
+        // collision with whatever `.required` stood beside it, the start's pin
+        // or the hiker's dot, and the alternative's bubble, left alone, read as
+        // the route's time.
         displayPriority = isChosen ? .required : .defaultLow
         accessibilityLabel = annotation.spokenDescription
         accessibilityTraits = isChosen ? .staticText : .button
@@ -110,21 +96,15 @@ extension MapView.Coordinator {
     private static let alternativeLineWidth: CGFloat = 6
     static let alternativeLineAlpha: CGFloat = 0.4
 
-    /// Draws every leg's alternatives, and the bubbles: one for the route and
-    /// one for each alternative — see the file header.
+    /// Draws every leg's alternatives, and the bubbles. The route's waits until
+    /// no leg is still being routed, because its figure would be a straight
+    /// line's.
     ///
-    /// The route's bubble waits until no leg is still being routed: until then
-    /// its figure is a straight line's estimate that is about to change, and
-    /// the header already carries it. Each leg that is still being routed
-    /// carries a spinner instead — see `MapTrailDraftRoutingBadge.swift`.
+    /// The alternatives go **under** the drawn line, which stays on the map
+    /// across a commit, so they are inserted below the lowest of its legs.
     ///
-    /// The alternatives go **under** the drawn line, which is already on the
-    /// map and stays there across a commit — see `MapTrailDraftOverlay.swift`
-    /// — so they are inserted below the lowest of its legs rather than added
-    /// on top of them.
-    ///
-    /// Every time is scaled by the route's climb factor in hiking mode — see
-    /// ``TrailDraft/climbFactor(_:)`` — so the route's bubble says what the
+    /// Every time is scaled by the route's climb factor
+    /// (``TrailDraft/climbFactor(_:)``), so that the bubble says what the
     /// header says.
     func addTrailDraftRouteChoices(
         for legs: [TrailLeg],
@@ -154,8 +134,7 @@ extension MapView.Coordinator {
                 layer.times.append(TrailDraftTravelTimeAnnotation(
                     coordinate: Self.midpoint(of: path.coordinates),
                     choice: choice,
-                    // What the route's own bubble would read with this way
-                    // taken: the trip, less this leg's time, plus this one's.
+                    // The trip, less this leg's time, plus this one's.
                     travelTime: tripTime - legTimes[legIndex] + draft.travelTime(of: path) * factor
                 ))
             }
@@ -163,7 +142,7 @@ extension MapView.Coordinator {
         layer.routing = Self.trailDraftRoutingBadges(for: legs)
         trailDraftRouteChoices = layer
         // `overlays(in:)` lists a level bottom first, so the first of the
-        // draft's own lines in it is the one everything goes beneath.
+        // draft's own lines is the one everything goes beneath.
         let lowestLeg = mapView.overlays(in: .aboveLabels).first { overlay in
             (overlay as? MKPolyline).map { trailDraftLegStyles[ObjectIdentifier($0)] != nil } == true
         }
@@ -229,19 +208,16 @@ extension MapView.Coordinator {
 
     /// Where the route's own bubble sits: halfway along its longest leg.
     ///
-    /// **Not halfway along the whole route**, which is where a stop so often
-    /// is — the middle of three evenly spaced stops *is* the middle stop — and
-    /// a bubble on a stop collides with the stop's pin, which MapKit settles by
-    /// hiding the bubble. Seen in a probe screenshot: the route's time was in
-    /// the hierarchy and nowhere on screen. The middle of a leg is as far from
-    /// a stop as that leg allows, and the longest leg's is the furthest.
+    /// **Not halfway along the whole route**, where a stop so often is: MapKit
+    /// settles a collision with the stop's pin by hiding the bubble. The middle
+    /// of the longest leg is as far from a stop as the route allows.
     static func routeTimeAnchor(for legs: [TrailLeg]) -> CLLocationCoordinate2D {
         let longest = legs.max { $0.distanceMeters < $1.distanceMeters }
         return midpoint(of: longest?.coordinates ?? [])
     }
 
-    /// Halfway along a shape by distance, which is where a bubble sits: on the
-    /// part of an alternative that differs, rather than at an end it shares.
+    /// Halfway along a shape by distance: on the part of an alternative that
+    /// differs, and not at an end it shares.
     static func midpoint(of shape: [RouteCoordinate]) -> CLLocationCoordinate2D {
         let points = shape.map(\.clCoordinate)
         guard let first = points.first else { return kCLLocationCoordinate2DInvalid }

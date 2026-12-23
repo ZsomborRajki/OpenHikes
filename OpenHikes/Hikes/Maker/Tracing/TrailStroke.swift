@@ -3,23 +3,14 @@
 //  OpenHikes
 //
 //  A line a hiker drew on the maker's map with a finger, and the geometry
-//  every reader of one shares.
+//  every reader of one shares. When the finger lifts, the line is put onto
+//  the paths under it (``TrailStrokeMatcher``) and becomes stops and the ways
+//  between them (``TrailTracePlan``).
 //
-//  The maker's other way in is a point at a time: a press drops a pin, and
-//  *Add Stop* joins it to the route. Drawing is the same route said in one
-//  gesture. The finger goes where the walk should go, and when it lifts, the
-//  line it left is put onto the paths under it (``TrailStrokeMatcher``) and
-//  becomes stops and the ways between them (``TrailTracePlan``).
-//
-//  ## A stroke carries its own reach
-//
-//  How far a finger can be from the path it means is a distance on the
-//  screen, and what that is on the ground depends on the zoom it was drawn
-//  at: a few metres over a village, hundreds over a valley. So the map
-//  measures it once, as the finger lifts, and the stroke carries it in
-//  metres. Everything after that (the candidates a spot is given, how far
-//  apart the stroke is sampled, what a loose stretch is simplified to) is
-//  read off the one figure, and nothing downstream knows there was a screen.
+//  **A stroke carries its own reach.** How far a finger can be from the path
+//  it means is a distance on the screen, and what that is on the ground
+//  depends on the zoom. The map measures it once, as the finger lifts, and
+//  everything after reads the one figure in metres.
 //
 
 import Algorithms
@@ -27,21 +18,19 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// One stroke of the finger: where it went, and how far from it a path may
-/// run and still be the one it was drawn along.
+/// One stroke of the finger: where it went, and how far from it a path may run
+/// and still be the one it was drawn along.
 nonisolated struct TrailStroke: Equatable, Sendable {
-    /// The least a reach is taken as. A stroke drawn zoomed all the way in
-    /// has a thumb a few metres wide, narrower than a mapped path is from
-    /// the ground it describes.
+    /// The least a reach is taken as. Zoomed all the way in, a thumb is
+    /// narrower than a mapped path is from the ground it describes.
     static let minimumReachMeters: Double = 25
-    /// The widest reach a stroke is put onto paths with. Past this the map
-    /// is too wide for a finger to mean one path rather than the next, so
-    /// the stroke is kept as the stops it passes (``followsPaths``), and the
-    /// hiker zooms in to draw along a path.
+    /// The widest reach a stroke is put onto paths with. Past this the map is
+    /// too wide for a finger to mean one path and not the next, so the stroke
+    /// is kept as the stops it passes.
     static let maximumReachMeters: Double = 400
 
-    /// ``RouteCoordinate`` rather than MapKit's coordinate for the reason
-    /// ``TrailLegEnds`` gives: this is compared and sent.
+    /// ``RouteCoordinate`` for the reason ``TrailLegEnds`` gives: this is
+    /// compared and sent.
     var coordinates: [RouteCoordinate]
     private(set) var reachMeters: Double
 
@@ -54,8 +43,8 @@ nonisolated struct TrailStroke: Equatable, Sendable {
         self.init(coordinates: coordinates.map(RouteCoordinate.init), reachMeters: reachMeters)
     }
 
-    /// Whether the stroke was drawn close enough for a path to be told from
-    /// its neighbours — see ``maximumReachMeters``.
+    /// Whether the stroke was drawn close enough for a path to be told from its
+    /// neighbors.
     var followsPaths: Bool { reachMeters <= Self.maximumReachMeters }
 
     /// How long the finger's line is.
@@ -63,12 +52,12 @@ nonisolated struct TrailStroke: Equatable, Sendable {
         RouteGeometry.lengthMeters(of: coordinates.map(\.clCoordinate))
     }
 
-    /// Whether the stroke is long enough to be a line at all: a touch that
-    /// barely moved is a tap that slipped, and adds nothing.
+    /// Whether the stroke is long enough to be a line: a touch that barely
+    /// moved is a tap that slipped.
     var isALine: Bool { coordinates.count > 1 && lengthMeters >= reachMeters }
 }
 
-/// A line measured once, so spots along it are found without walking it
+/// A line measured once, so that spots along it are found without walking it
 /// again for each.
 nonisolated struct TrailStrokeLine: Sendable {
     let coordinates: [RouteCoordinate]
@@ -86,11 +75,9 @@ nonisolated struct TrailStrokeLine: Sendable {
 
     var lengthMeters: Double { distances.last ?? 0 }
 
-    /// The spot `meters` along the line: a coordinate of its own where one
-    /// stands there, and otherwise the point between the two either side.
-    ///
-    /// The same distance always answers the same coordinate, which is what
-    /// lets two stretches cut at one distance share their joint exactly.
+    /// The spot `meters` along the line. The same distance always answers the
+    /// same coordinate, which lets two stretches cut at one distance share
+    /// their joint exactly.
     func coordinate(at meters: Double) -> RouteCoordinate? {
         guard let first = coordinates.first, let last = coordinates.last else { return nil }
         if meters <= 0 { return first }
@@ -112,8 +99,8 @@ nonisolated struct TrailStrokeLine: Sendable {
     /// The line between two distances along it, both ends included.
     func stretch(from start: Double, to end: Double) -> [RouteCoordinate] {
         guard let first = coordinate(at: start), let last = coordinate(at: end), start < end else { return [] }
-        // The distances only grow, so the points strictly between the two
-        // are one run of them.
+        // The distances only grow, so the points strictly between the two are
+        // one run of them.
         let lower = distances.partitioningIndex { $0 > start }
         let upper = distances.partitioningIndex { $0 >= end }
         let inside = lower < upper ? coordinates[lower..<upper] : []
@@ -122,14 +109,13 @@ nonisolated struct TrailStrokeLine: Sendable {
 }
 
 nonisolated enum TrailStrokeGeometry {
-    /// How much wider the tolerance is made each time a line still has too
-    /// many points: half as wide again, so a line many times over its limit
-    /// gets there in a few passes without overshooting by much.
+    /// How much wider the tolerance is made each time a line still has too many
+    /// points.
     static let toleranceStep = 1.5
 
-    /// `line` as spots `spacing` apart along it, its first and its last kept
-    /// as they are, and no more than `limit` of them: a longer line is
-    /// sampled further apart instead.
+    /// `line` as spots `spacing` apart along it, its first and its last kept as
+    /// they are, and no more than `limit` of them: a longer line is sampled
+    /// further apart.
     static func resampled(
         _ line: [CLLocationCoordinate2D],
         every spacing: Double,
@@ -146,11 +132,8 @@ nonisolated enum TrailStrokeGeometry {
         }
     }
 
-    /// `line` with the points it does not need: every point further than
-    /// `tolerance` from the line through the points kept either side of it,
-    /// and its two ends. The reduction a shared hike's outline is made by,
-    /// measured as it is and for its reason — see
-    /// ``CommunityRouteOutline/simplify(_:toleranceMeters:)``.
+    /// `line` with the points it does not need, as a shared hike's outline is
+    /// reduced (``CommunityRouteOutline/simplify(_:toleranceMeters:)``).
     static func simplified(
         _ line: [CLLocationCoordinate2D],
         tolerance: Double
@@ -176,8 +159,8 @@ nonisolated enum TrailStrokeGeometry {
 }
 
 nonisolated extension [RouteCoordinate] {
-    /// The same points with none said twice in a row. A line may come back
-    /// to a point it has been at, so only a run of one point is one.
+    /// The same points with none said twice in a row. A line may still come
+    /// back to a point it has been at.
     func removingRepeats() -> Self {
         chunked(by: ==).compactMap(\.first)
     }

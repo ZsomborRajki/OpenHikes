@@ -2,32 +2,19 @@
 //  TrailStopLine.swift
 //  OpenHikes
 //
-//  What a stop says in words: its heading, and the line under it.
+//  What a stop says in words: its heading, and the line under it. One place,
+//  because its row, its pin and its card must say one thing.
 //
-//  One place, because three things say it — the stop's row, its pin and its
-//  card — and a hiker reading two of them at once must be told one thing.
+//  **The row does not repeat its number**, which its dot carries. The second
+//  line has the height and the distance instead, which tell stops with like
+//  names apart. An end keeps its word, because a number does not say *Start*
+//  or *Destination*. The pin's subtitle and the row's spoken value always say
+//  the role: VoiceOver does not read the digit in a dot, and the card draws
+//  no dot.
 //
-//  ## The number is the dot's, so the row's words do not repeat it
-//
-//  Every pin carries its place in the route, and its row leads with the same
-//  numbered dot. So the row has no need to say "Stop 3" under a name, and what
-//  the second line has room for instead is what differs from one stop to the
-//  next however alike their names are: how high it stands and how far along it
-//  is. An end keeps its word there, because *Start* and *Destination* are
-//  facts about the route that a number does not state.
-//
-//  The pin's subtitle and the row's spoken value do say the role, always:
-//  VoiceOver does not read the digit inside a dot, and the card draws no dot
-//  at all.
-//
-//  ## A heading for a spot nothing names
-//
-//  A stop on a hillside often has no name to be found — see
-//  ``TrailStopNamer`` for the four places one is looked for. What it always
-//  has, once the elevation squares answer, is a height, and "Point at 1,420 m"
-//  tells it from the stop before it where "Stop 3" beside "Stop 2" did not.
-//  Only a stop between the ends reads that way: an unnamed start is *Start*,
-//  which says more than its height does, and carries the height underneath.
+//  **A stop nothing names is headed by its height**: "Point at 1,420 m" tells
+//  it from the stop before, where "Stop 3" beside "Stop 2" does not. Only
+//  between the ends: *Start* says more than its height does.
 //
 
 import Foundation
@@ -44,12 +31,10 @@ nonisolated enum TrailStopLine {
         return role.title
     }
 
-    /// The line under the heading, or `nil` when there is nothing to add to
-    /// it — an unnamed start whose height is not known.
+    /// The line under the heading, or `nil` when there is nothing to add to it.
     ///
     /// - Parameter saysStopNumber: whether a stop along the way is called by
-    ///   its number here. False for a row, which leads with the numbered dot;
-    ///   true for the card, which draws none.
+    ///   its number here. True for the card, which draws no numbered dot.
     static func detail(
         of waypoint: TrailWaypoint,
         as role: TrailStopRole,
@@ -66,7 +51,7 @@ nonisolated enum TrailStopLine {
 
     /// The same line for VoiceOver, on a pin and on a row: the role whenever
     /// the heading is not it, and the height with its unit said in full,
-    /// because "m" is read out as a letter otherwise. Empty when there is
+    /// because "m" is otherwise read out as a letter. Empty when there is
     /// nothing to add.
     static func spokenDetail(
         of waypoint: TrailWaypoint,

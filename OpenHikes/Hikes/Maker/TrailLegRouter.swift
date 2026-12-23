@@ -2,84 +2,26 @@
 //  TrailLegRouter.swift
 //  OpenHikes
 //
-//  Making one leg of a drawn trail follow a real path.
+//  Making one leg of a drawn trail follow a real path, over the graph a
+//  recording is matched against (``OverpassTrailGraphProvider``,
+//  ``TrailMatcherGraphIndex``). `OpenHikesModel.TrailGraphProviders` says why
+//  the maker's provider is one of its own.
 //
-//  The machinery under this is entirely borrowed, and that is the point of the
-//  phase rather than an economy: ``OverpassTrailGraphProvider`` already
-//  downloads the OpenStreetMap walking graph a tile at a time, caches it on
-//  disk for a month, coalesces concurrent requests for the same tile and backs
-//  off when Overpass says to; ``TrailMatcherGraphIndex`` already indexes that
-//  graph spatially and runs Dijkstra over it. A recording uses both to work
-//  out where a hiker *went*. This asks the same two types where a hiker
-//  *could* go, of a provider with a disk cache of its own: see
-//  `OpenHikesModel.TrailGraphProviders`, which says why the two are apart and
-//  what both read.
+//  This router alone builds its index over the roads as well as the trails, a
+//  road costing more. What the graph cannot join, or could not be asked, goes
+//  to Apple Maps' walking directions before it is drawn straight.
 //
-//  ## One request per leg, and they are asked one at a time
+//  **A refusal is never cached**, or *Retry* would have nothing to do. A leg
+//  the graph could not join while a region it crosses could not be fetched is
+//  that region's refusal: the path may run through what is missing.
 //
-//  Each leg names a corridor — its two ends plus a point in every region the
-//  straight line between them runs through, from ``TrailGraphCorridor`` — and
-//  asks the provider for the graph covering it. A hiker putting down twenty
-//  points therefore asks nineteen questions, and most of them are answered from
-//  the tile the previous leg already downloaded.
-//
-//  The legs are routed **sequentially** by ``TrailDraftController`` rather
-//  than concurrently, and that is a manners decision about a volunteer-run
-//  API: nineteen parallel requests from one phone is the shape that earns a
-//  `429`, and the `429` has been hit in the field. Sequential also makes the
-//  provider's in-flight coalescing do its job — the second leg of a walk asks
-//  for a tile the first is already downloading, and joins it instead of
-//  opening a second connection.
-//
-//  ## Roads, and Apple Maps behind them
-//
-//  The graph has the roads that join trails in it as well as the trails —
-//  see ``TrailGraphHighway`` — and this router alone builds its index over
-//  both, costing a road more than a path. A recording still sees trails only.
-//  A leg the graph still cannot join, or that Overpass would not answer for,
-//  is put to Apple Maps' walking directions before it is drawn straight; see
-//  ``OverpassTrailLegRouter/route(_:)``.
-//
-//  ## What is cached here, and what deliberately is not
-//
-//  Settled answers are cached by ``TrailLegEnds``, so toggling snapping off
-//  and on again costs nothing, and so Phase 3's reorder — which moves rows
-//  around without moving anything on the ground — re-resolves only the legs
-//  whose two ends actually changed. **A refusal is never cached**, because
-//  *Retry* would then have nothing to do — and a leg the graph could not join
-//  while a region it crosses could not be fetched is that region's refusal,
-//  not an answer: the path may run through the region that is missing. The
-//  cache is bounded, oldest first, because the router outlives every drawing
-//  — see ``TrailLegAnswerCache``.
-//
-//  **An answer stands only on the ground it was worked out over.** A
-//  download changes what the provider reads of every region it holds — a
-//  region kept from the server or Overpass gives way to the download's
-//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``), and one
-//  that could not be fetched is read off the device — and the router would
-//  otherwise go on answering from before it for as long as the app runs. So
-//  each answer is kept with when an area holding each region of its
-//  corridor came down, read before the provider is asked, and is asked again
-//  once that differs: an area came down over the leg, or was replaced by
-//  another build. Both kinds of settled answer go that way, the one worked
-//  out over every region the leg crosses and the one drawn along half a
-//  graph while a region could not be fetched. Per region, so an area
-//  elsewhere costs a leg nothing; and only a download, which the device
-//  itself can date. The network giving that missing region later, or a
-//  region refreshed after a month, leaves an answer as it was, as before.
-//
-//  An area going changes nothing the provider reads, whether or not the
-//  date moves with it: the provider keeps what it read out of the area as
-//  current, the newest build that held the region, and so a router made
-//  afresh draws the leg as the one that kept it.
-//
-//  One built index is kept beside it, keyed on the graph it was built over.
-//  Consecutive legs of one walk are in one area, so the second leg onwards
-//  usually reuses it; a leg that reaches into a new tile, or meets a region
-//  that has arrived or been fetched again since, pays for a rebuild, which is
-//  the honest price of a different graph. Only one, because a drawn trail is
-//  a walk rather than a tour of the country, and an index over a z12 tile is
-//  not a thing to keep several of.
+//  **An answer stands only on the ground it was worked out over.** A download
+//  changes what the provider reads of every region it holds
+//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``). So each
+//  answer is kept with when an area holding each region of its corridor came
+//  down, and is asked again once that differs. Only a download counts: a
+//  region fetched later leaves an answer as it was, and so does an area being
+//  deleted, because the provider keeps what it read out of it.
 //
 
 import Algorithms
@@ -88,23 +30,16 @@ import Foundation
 import OpenHikesData
 import os
 
-/// Where a leg's shape comes from.
-///
-/// A protocol for the reason ``CuratedTrailSourcing`` is one: the conformance
-/// below reaches a volunteer-run public API, and no suite may. It is also the
-/// seam a preview and a launch with no graph provider go through by simply
-/// not having one — see ``TrailDraftController``, which draws straight legs
-/// when this is absent rather than pretending to route them.
+/// Where a leg's shape comes from. A protocol because the conformances reach
+/// public services, and no suite may. ``TrailDraftController`` draws straight
+/// legs when it has none.
 nonisolated protocol TrailLegRouting: Sendable {
     /// The shape this leg should take, or `nil` when the question was
-    /// cancelled and there is nothing to say about it.
+    /// cancelled, which must not be drawn as a failure.
     ///
-    /// **Never throws, and never answers with nothing to draw.** Every
-    /// failure Overpass can produce comes back as a straight line wearing the
-    /// reason it is straight, because a hiker drawing a trail must not be
-    /// stopped by a busy server. `nil` is reserved for cancellation, which is
-    /// not a failure and must not be drawn as one — the same carve-out
-    /// ``CuratedTrailOutage/init(_:)`` makes for the same two spellings of it.
+    /// **Never throws.** Every failure comes back as a straight line with the
+    /// reason it is straight, because a busy server must not stop a hiker
+    /// drawing.
     @concurrent
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute?
 }
@@ -113,64 +48,42 @@ nonisolated protocol TrailLegRouting: Sendable {
 actor OverpassTrailLegRouter: TrailLegRouting {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
-    /// How far from a mapped path a point may be and still be taken to
-    /// mean that path, in metres.
-    ///
-    /// The number that decides *does this snap at all*, so it is the number
-    /// the phase's "must not snap to something absurd" rests on. A hiker
-    /// drawing at the zoom this is used at is aiming at a line they can see,
-    /// and a hundred metres is about as far as two Alpine paths are from each
-    /// other where it matters — wide enough that a thumb-width miss still
-    /// finds the path that was aimed at, narrow enough that a point put down
-    /// in a trackless corrie finds nothing and stays where it was put.
+    /// How far from a mapped path a point may be and still mean that path. Wide
+    /// enough for a thumb's miss, and narrow enough that a point in a trackless
+    /// corrie finds nothing and stays where it was put.
     static let snapRadiusMeters = 100.0
 
-    /// How much longer than the straight line a routed leg may be.
-    ///
-    /// Generous on purpose, because the case this would wrongly reject is the
-    /// commonest good one: a path switchbacking up a face is several times
-    /// the distance between its ends, and a hiker drawing a climb is drawing
-    /// exactly that. What it is actually for is bounding Dijkstra — the
-    /// budget is handed to ``TrailMatcherGraphIndex/shortestPath(from:to:maximumDistance:bannedNodes:bannedEdges:)``
-    /// as its `maximumDistance`, so a leg between two points on either side
-    /// of an unbridged river explores a bounded neighbourhood and gives up,
-    /// rather than walking the whole tile to find a crossing ten kilometres
-    /// away that no hiker meant.
+    /// How much longer than the straight line a routed leg may be. Generous,
+    /// because a path switchbacking up a face is several times the distance
+    /// between its ends. It is there to bound Dijkstra: a leg across an
+    /// unbridged river must give up, not search for a crossing ten kilometres
+    /// away.
     static let maximumDetourFactor = 8.0
 
-    /// Added to the budget above, so a short leg is not held to a share of
-    /// almost nothing. Two points forty metres apart with a switchback
-    /// between them are a normal thing to draw.
+    /// Added to the budget above, for two points forty metres apart with a
+    /// switchback between them.
     static let minimumDetourAllowanceMeters = 1000.0
 
-    /// The longest leg this will ask about, in metres.
-    ///
-    /// A leg is the stretch between two points, and twenty kilometres of it is
-    /// already a day's walk. Past that the corridor spans enough z12 tiles that
-    /// one leg would spend several Overpass requests to route a line the hiker
-    /// has given no shape to, and the honest answer is that they should put a
-    /// point in the middle. Said out loud in the list rather than silently left
-    /// straight — see ``TrailLegGap/tooFarApart``. Near a pole, where a region
-    /// narrows, a shorter leg is told the same once its line runs through more
-    /// regions than one route fetches — see ``corridorFitsOneFetch(_:)``.
+    /// The longest leg this will ask about. Past it one leg would cost several
+    /// Overpass requests for a line the hiker has given no shape, and the list
+    /// asks for a point in the middle (``TrailLegGap/tooFarApart``). Near a
+    /// pole a shorter leg is told the same: ``corridorFitsOneFetch(_:)``.
     static let maximumLegMeters = 20_000.0
 
-    /// How many other ways a leg offers beside the one it draws — Apple Maps
-    /// shows at most three routes in all.
+    /// How many other ways a leg offers. Apple Maps shows at most three routes
+    /// in all.
     static let maximumAlternatives = 2
 
-    /// How much longer than the best an alternative may be. A route half as
-    /// long again is a real choice on foot; twice as long is a different walk.
+    /// How much longer than the best an alternative may be. Half as long again
+    /// is a real choice on foot; twice as long is a different walk.
     static let maximumAlternativeStretch = 1.5
 
     /// How much of an alternative may run along a route already offered.
     static let maximumSharedFraction = 0.7
 
-    /// Where a coordinate lands on the nearest mapped path.
-    ///
-    /// Not `private`: the routing below is a `private extension`, whose
-    /// members are `fileprivate`, and Swift refuses a `fileprivate` method
-    /// that takes a `private` type.
+    /// Where a coordinate lands on the nearest mapped path. Not `private`: the
+    /// methods of the `private extension` below are `fileprivate`, and may not
+    /// take a `private` type.
     struct SnapPoint {
         let edgeIndex: Int
         let coordinate: CLLocationCoordinate2D
@@ -179,55 +92,38 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         let offsetMeters: Double
     }
 
-    /// A settled answer, and its ground as the downloads held it when the
-    /// answer was asked for — see ``ground(of:)``.
+    /// A settled answer, and its ground when it was asked for. See
+    /// ``ground(of:)``.
     private struct Settled: Sendable {
         let route: TrailLegRoute
         let ground: [TrailGraphRegion: Date]
     }
 
     private let provider: any TrailGraphProviding
-    /// Asked when the graph has no answer — see ``route(_:)``.
+    /// Asked when the graph has no answer.
     private let fallback: (any TrailLegRouting)?
-    /// Bounded, because this router lives as long as the app — see
-    /// ``TrailLegAnswerCache``.
+    /// Bounded, because this router lives as long as the app.
     private var cache = TrailLegAnswerCache<Settled>()
-    /// See ``TrailWalkingIndex``. Readable for the suite that counts its
-    /// builds.
+    /// Readable for the suite that counts its builds.
     private(set) var index = TrailWalkingIndex()
 
-    /// - Parameter fallback: Apple Maps walking directions, asked for a leg
-    ///   the trail graph could not route. `nil` in a suite about the graph.
+    /// - Parameter fallback: Apple Maps' walking directions. `nil` in a suite
+    ///   about the graph.
     init(provider: any TrailGraphProviding, fallback: (any TrailLegRouting)? = nil) {
         self.provider = provider
         self.fallback = fallback
     }
 
-    /// The graph's answer, or Apple Maps' walking route when the graph has
-    /// none and Apple does.
+    /// The graph's answer, or Apple Maps' walking route when the graph has none
+    /// and Apple does. The graph goes first because above the valley Apple has
+    /// nothing a hiker would call a route.
     ///
-    /// The graph goes first because it knows the mountain: Apple's walking
-    /// network is roads and town footpaths, and above the valley it has
-    /// nothing a hiker would call a route. Apple goes second because a
-    /// straight line through a village is worse than its pavement — a
-    /// corner of the graph with a way missing, or an Overpass that is busy,
-    /// should not cost the hiker the route every map app would have drawn.
-    ///
-    /// An Apple answer is timed at the hiking pace like every other hiking
-    /// leg, so one leg of a walk is not quoted at Apple's walking speed and
-    /// the next at ours. It is cached only when both questions were settled:
-    /// a refusal is never cached, see the file header, and neither is an
-    /// Apple failure the leg could be asked about again. What is not cached
-    /// is drawn as a failure too, so the drawing keeps its *Retry*, unless
-    /// Apple drew a way beside a refused graph: that way is drawn, and the
-    /// drawing keeps it as it would any other — see ``combining(_:with:)``.
-    ///
-    /// A cached answer is handed back only while its ground is as it was
-    /// when the answer was asked for — see the file header.
+    /// An answer is cached only when both questions were settled, and is handed
+    /// back only while its ground is as it was. Apple's way beside a refused
+    /// graph is drawn but not cached (``combining(_:with:)``).
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute? {
-        // Read before the provider is asked, so an area that comes down
-        // while it is being asked leaves this answer to be asked again: the
-        // graph it is worked out over may be the one from before.
+        // Before the provider is asked, so that an area which comes down
+        // meanwhile has this answer asked for again.
         let ground = ground(of: ends)
         if let cached = cache[ends] {
             if cached.ground == ground { return cached.route }
@@ -244,13 +140,8 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     }
 
     /// When an area holding each region of the leg's corridor came onto the
-    /// device, for the regions one holds: what a settled answer is kept
-    /// beside, and asked again once it differs.
-    ///
-    /// The corridor's regions are the ones the provider is asked about, so
-    /// a download anywhere else leaves the answer standing. Synchronous and
-    /// cheap, read from the downloads' directories, because it is asked on
-    /// every question, the ones the cache answers included.
+    /// device, for the regions one holds. Asked on every question, the cached
+    /// ones included, so it has to stay synchronous and cheap.
     private func ground(of ends: TrailLegEnds) -> [TrailGraphRegion: Date] {
         let regions = Set(Self.corridor(along: ends).compactMap { provider.region(containing: $0) })
         return regions.reduce(into: [:]) { arrivals, region in
@@ -258,8 +149,8 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         }
     }
 
-    /// What the trail graph says about `ends`, cached by nobody, or `nil`
-    /// when the question was cancelled.
+    /// What the trail graph says about `ends`, uncached, or `nil` when the
+    /// question was cancelled.
     private func graphRoute(_ ends: TrailLegEnds) async -> TrailLegRoute? {
         guard ends.straightDistanceMeters <= Self.maximumLegMeters, Self.corridorFitsOneFetch(ends) else {
             return .straight(along: ends, .unmapped(.tooFarApart))
@@ -272,17 +163,14 @@ actor OverpassTrailLegRouter: TrailLegRouting {
             } else {
                 TrailLegRoute.straight(along: ends, .unmapped(.noPathBetween))
             }
-            // The provider skips a region it could not fetch rather than
-            // abandoning the rest. What the regions that arrived could not
-            // join, the one that did not may: its failure is the answer, so
+            // The provider skips a region it could not fetch. What the others
+            // could not join, that one may, so its failure is the answer and
             // *Retry* can ask again.
             if route.snap != .snapped, let failure = assembled.failure { throw failure }
             return route
         } catch {
-            // A cancelled leg is not a degraded one. The draft changed under
-            // the question — a point went down, or the maker closed — and
-            // drawing *OpenStreetMap unavailable* on a line nobody is waiting
-            // for would be a warning about the hiker's own pan.
+            // Cancelled: the draft changed under the question, and nobody is
+            // waiting for a warning about it.
             guard let outage = CuratedTrailOutage(error) else { return nil }
             Self.logger.info(
                 """
@@ -295,10 +183,7 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     }
 
     /// Remembers a settled answer with the ground it was asked about on, and
-    /// hands it straight back.
-    ///
-    /// Only the settled ones: a refusal never reaches here. See the file
-    /// header.
+    /// hands it back. A refusal never reaches here.
     private func settling(
         _ route: TrailLegRoute,
         for ends: TrailLegEnds,
@@ -308,15 +193,9 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         return route
     }
 
-    /// The points a leg's graph has to cover: its two ends, and a point in
-    /// every region the straight line between them runs through on the way,
-    /// however briefly — a leg of a kilometre that clips a third region at
-    /// its corner may have its path there.
-    ///
-    /// ``TrailGraphCorridor`` walks those regions, for the stretches a
-    /// recording lost its fixes across too — the same geometry problem with a
-    /// different cause. Capped as the provider caps what one route fetches,
-    /// which ``corridorFitsOneFetch(_:)`` has already held the leg to.
+    /// The points a leg's graph has to cover: its two ends, and one in every
+    /// region the straight line between them runs through, however briefly. A
+    /// leg that clips a third region at its corner may have its path there.
     private static func corridor(along ends: TrailLegEnds) -> [CLLocationCoordinate2D] {
         [ends.startCoordinate]
             + TrailGraphCorridor.regionCenters(
@@ -327,14 +206,12 @@ actor OverpassTrailLegRouter: TrailLegRouting {
             + [ends.endCoordinate]
     }
 
-    /// Whether the regions a leg's corridor names, its ends' own counted,
-    /// are no more than the provider fetches for one route.
+    /// Whether a leg's corridor names no more regions than the provider fetches
+    /// for one route.
     ///
-    /// A leg no longer than ``maximumLegMeters`` names more only beyond 82°
-    /// of latitude, where a region is under 1.4 km across, and there it is
-    /// too far apart rather than routed over the regions that fit: the
-    /// provider fetches the first it is handed and skips the rest, the end's
-    /// own among them, and the maker would keep *no mapped path here* about
+    /// A leg within ``maximumLegMeters`` names more only beyond 82° of
+    /// latitude. There it is too far apart: the provider would skip the regions
+    /// past its limit, and the maker would keep *no mapped path here* about
     /// ground nobody fetched.
     private static func corridorFitsOneFetch(_ ends: TrailLegEnds) -> Bool {
         !TrailGraphCorridor.runsThroughMoreRegions(
@@ -347,16 +224,12 @@ actor OverpassTrailLegRouter: TrailLegRouting {
 
 // MARK: - The routing itself
 
-// `nonisolated` on the extension rather than on its members, the rule the
-// repository instructions state: with `SWIFT_DEFAULT_ACTOR_ISOLATION =
-// MainActor` an unannotated extension is a main-actor context, and Dijkstra
-// over a tile's worth of edges is the last thing that belongs on the main
-// thread. Static because none of it touches the actor's state — the index is
-// handed in `inout` so its own shortest-path cache is kept.
+// `nonisolated` on the extension: an unannotated one is a main-actor context,
+// where Dijkstra does not belong. The index is handed in `inout`, so its
+// shortest-path cache is kept.
 nonisolated private extension OverpassTrailLegRouter {
-    /// A graph answer worth a second opinion: no path joined the ends, or
-    /// Overpass could not be asked. Too far apart is not one — Apple would
-    /// route it, but the leg would still be a day's walk with no shape.
+    /// A graph answer worth a second opinion. Too far apart is not one: Apple
+    /// would route it, but the leg would still be a day's walk with no shape.
     static func asksFallback(_ route: TrailLegRoute) -> Bool {
         switch route.snap {
         case .unmapped(.noPathBetween), .refused: true
@@ -364,27 +237,23 @@ nonisolated private extension OverpassTrailLegRouter {
         }
     }
 
-    /// An Apple answer that draws a way rather than a straight line —
-    /// including one that stops short of a stop, which says so beside it.
+    /// An Apple answer that draws a way, one that stops short of a stop
+    /// included.
     static func followsAWay(_ route: TrailLegRoute) -> Bool {
         route.snap == .snapped || route.snap == .unmapped(.endpointOffNetwork)
     }
 
     /// What a leg the graph could not route is drawn as, once Apple has been
-    /// asked about it too.
-    ///
-    /// Apple's way when it found one. Otherwise whichever of the two answers
-    /// could still change, so a leg nobody could fully check keeps its
-    /// *Retry*: the graph's refusal, or Apple's failure beside the graph's
-    /// settled gap. Only when both are settled is the graph's gap the answer —
-    /// the one ``TrailLegMemo`` keeps for the rest of the drawing.
+    /// asked too: Apple's way when it found one, and otherwise whichever answer
+    /// could still change, so the leg keeps its *Retry*. Only when both are
+    /// settled is it the graph's gap, which ``TrailLegMemo`` then keeps.
     static func combining(_ own: TrailLegRoute, with other: TrailLegRoute) -> TrailLegRoute {
         if followsAWay(other) { return atHikingPace(other) }
         return own.snap.isRetryable || !other.snap.isRetryable ? own : other
     }
 
-    /// `route` without Apple's travel times, so ``TrailDraft`` times it at
-    /// ``TrailTravelMode/hiking``'s pace.
+    /// `route` without Apple's travel times, so that ``TrailDraft`` times every
+    /// leg of a hike at one pace.
     static func atHikingPace(_ route: TrailLegRoute) -> TrailLegRoute {
         var paced = route
         paced.travelTime = nil
@@ -404,8 +273,8 @@ nonisolated private extension OverpassTrailLegRouter {
               let end = snapPoint(for: ends.endCoordinate, in: index) else {
             return .straight(along: ends, .unmapped(.noPathBetween))
         }
-        // Both ends on one edge: the edge itself is the way, and there is
-        // nothing to offer beside it.
+        // Both ends on one edge: the edge itself is the way, with nothing to
+        // offer beside it.
         guard start.edgeIndex != end.edgeIndex else {
             return route(along: [shape(through: nil, from: start, to: end, along: ends, in: index)])
         }
@@ -423,9 +292,8 @@ nonisolated private extension OverpassTrailLegRouter {
         let paths = shapes.map { shape in
             TrailLegPath(
                 coordinates: shape.map(RouteCoordinate.init),
-                // Measured along the drawn shape rather than reported by the
-                // router, so the number in the header is the length of the
-                // line on the screen.
+                // Measured along the drawn shape, not the router's own cost, so
+                // the header's number is the length of the line on screen.
                 distanceMeters: RouteGeometry.lengthMeters(of: shape)
             )
         }
@@ -438,14 +306,12 @@ nonisolated private extension OverpassTrailLegRouter {
     }
 
     /// The whole drawn shape of a snapped leg through `path`, or along the one
-    /// edge both ends snapped onto when there is no path.
+    /// edge both ends snapped onto.
     ///
     /// **It starts and ends at the waypoints, not at their projections.** A
-    /// point stays where it was put: moving it onto the path would be the app
-    /// putting down a point the hiker did not, and turning snapping off again
-    /// could not put it back. What that costs is a short connector at either
-    /// end — at most ``snapRadiusMeters`` of it, and nothing at all when the
-    /// point is on the line, which is the usual case.
+    /// point stays where it was put, because turning snapping off could not put
+    /// it back. That leaves a connector of at most ``snapRadiusMeters`` at
+    /// either end.
     static func shape(
         through path: TrailMatcherGraphIndex.NodePath?,
         from start: SnapPoint,
@@ -461,23 +327,17 @@ nonisolated private extension OverpassTrailLegRouter {
         return TrailMatcher.deduplicated(shape)
     }
 
-    /// A way through the graph, and what it costs end to end — the node path
-    /// plus the stretch of snapped edge at either end.
+    /// A way through the graph, and what it costs with the stretch of snapped
+    /// edge at either end.
     struct FoundPath {
         let path: TrailMatcherGraphIndex.NodePath
         let total: Double
     }
 
-    /// The cheapest way through the graph between the two edges the ends
-    /// snapped onto, avoiding `banned` edges and costing no more than
-    /// `ceiling` end to end.
-    ///
-    /// Four combinations, because either end of either edge can be the one
-    /// the route leaves through — the same enumeration
-    /// ``TrailMatcherGraphIndex/transition(from:to:parameters:)`` makes for a
-    /// recording's transitions, and for the same reason: an edge is a segment
-    /// between two nodes, and a point part-way along it can be left in either
-    /// direction.
+    /// The cheapest way between the two edges the ends snapped onto, avoiding
+    /// `banned` edges and costing no more than `ceiling` end to end. Four
+    /// combinations, because a point part-way along an edge can leave it
+    /// through either end.
     static func path(
         from start: SnapPoint,
         to end: SnapPoint,
@@ -503,11 +363,9 @@ nonisolated private extension OverpassTrailLegRouter {
         return best
     }
 
-    /// How far a leg may wander before it is not the leg the hiker drew.
-    ///
-    /// In the walking index's cost rather than in metres, which makes it
-    /// stricter on roads than on paths — a leg that would have to follow a
-    /// main road for most of its length is one Apple Maps answers better.
+    /// How far a leg may wander before it is not the leg the hiker drew. In the
+    /// walking index's cost, not metres, so it is stricter on roads: a leg
+    /// mostly along a main road is one Apple Maps answers better.
     static func budget(along ends: TrailLegEnds) -> Double {
         min(
             maximumLegMeters,
@@ -516,21 +374,14 @@ nonisolated private extension OverpassTrailLegRouter {
     }
 
     /// Up to ``maximumAlternatives`` other ways between the same two snapped
-    /// points, each genuinely different from what is already on offer.
+    /// points.
     ///
-    /// Not Yen's k-shortest paths, which ``TrailMatcherGraphIndex`` also
-    /// offers: on a path network the second- and third-shortest are the
-    /// shortest with one corner cut differently, which is not a choice anyone
-    /// would tap. Each round bans the **middle half** of every path found so
-    /// far and asks again, so what comes back has to leave the others somewhere
-    /// in the middle and rejoin them — a different valley, the other side of a
-    /// lake. What shares more than ``maximumSharedFraction`` of its length with
-    /// one already found, or costs more than ``maximumAlternativeStretch``
-    /// times the best end to end, is not offered.
-    ///
-    /// Asked through the same four combinations the best path is, because the
-    /// best may leave its snapped edge through an interior node an alternative
-    /// has no use for.
+    /// Not Yen's k-shortest paths: on a path network the second-shortest is the
+    /// shortest with one corner cut differently. Each round bans the **middle
+    /// half** of every path found so far, so what comes back has to leave the
+    /// others and rejoin them. It goes through the same four combinations,
+    /// because the best may leave its edge through a node an alternative has no
+    /// use for.
     static func alternatives(
         to best: FoundPath,
         from start: SnapPoint,
@@ -551,9 +402,9 @@ nonisolated private extension OverpassTrailLegRouter {
         return Array(offered.dropFirst())
     }
 
-    /// The edges that reach into the middle half of `path`'s length — every
-    /// one of them, however short the path, so a path of one or two edges
-    /// still has something to be different from.
+    /// Every edge that reaches into the middle half of `path`, however short
+    /// the path, so that one of a single edge still has something to be
+    /// different from.
     static func middleEdges(
         of path: TrailMatcherGraphIndex.NodePath,
         in index: TrailMatcherGraphIndex
@@ -584,8 +435,7 @@ nonisolated private extension OverpassTrailLegRouter {
     }
 
     /// The two nodes a snapped point can leave its edge through, and what
-    /// reaching each of them costs — in the index's own units, so a stretch
-    /// of road costs what it would anywhere else on the route.
+    /// reaching each costs in the index's own units.
     static func endpoints(
         of point: SnapPoint,
         in index: TrailMatcherGraphIndex
@@ -593,12 +443,9 @@ nonisolated private extension OverpassTrailLegRouter {
         index.endpoints(ofEdge: point.edgeIndex, atOffset: point.offsetMeters, weighted: true)
     }
 
-    /// The nearest mapped path to `coordinate`, or `nil` when nothing is
-    /// within ``snapRadiusMeters`` of it.
-    ///
-    /// Goes through the index's own spatial grid rather than scanning every
-    /// edge, which is the whole reason that grid exists: a z12 tile of Alpine
-    /// mapping is thousands of segments, and this runs once per leg end.
+    /// The nearest mapped path to `coordinate` within ``snapRadiusMeters``, or
+    /// `nil`. Through the index's spatial grid: a z12 tile of Alpine mapping is
+    /// thousands of segments.
     static func snapPoint(
         for coordinate: CLLocationCoordinate2D,
         in index: TrailMatcherGraphIndex

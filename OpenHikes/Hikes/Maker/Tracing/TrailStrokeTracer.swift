@@ -3,37 +3,20 @@
 //  OpenHikes
 //
 //  A drawn line's answer: the trail graph under it read, the line put onto
-//  its paths, and the places it passes found.
+//  its paths (``TrailStrokeMatcher``), and the places it passes found.
 //
-//  The pieces are each their own file and their own suite: the match
-//  (``TrailStrokeMatcher``) and the places (``TrailStopGround``) here, and
-//  the stops they come to (``TrailTracePlan``) once the answer is back. This
-//  is the one place they meet the device's data, and so the seam the maker's
-//  controller is handed, for the reason its router and its namer are seams —
-//  see *Deliberate test seams* in the repository instructions.
+//  **It is asked nothing about the route.** Reading a graph can take seconds,
+//  and the hiker can change the route meanwhile. So the answer is the line
+//  (``TrailTrace``), and where it joins the route is worked out when it lands
+//  (``TrailDraft/settle(_:as:)``).
 //
-//  ## It is asked nothing about the route
+//  **The graph may ask Overpass, the places never do.** A stroke is a hiker's
+//  own request, as a leg is, and its graph comes from the provider the legs
+//  are routed over. A place is an extra on a line the hiker drew, and is read
+//  from the place squares alone (``TrailLinePlaceReading``).
 //
-//  Reading a graph can take seconds, and the route is the hiker's to change
-//  meanwhile. So the answer is the line (``TrailTrace``), and where it joins
-//  the route is worked out when it lands, against the route as it is by
-//  then (``TrailDraft/settle(_:as:)``).
-//
-//  ## What it reads, and what it never asks
-//
-//  The trail graph comes from the provider the maker's legs are routed over
-//  (``TrailGraphProviding/assembledGraph(covering:)``), which reads a
-//  downloaded area first, then the squares it keeps, then the tile server.
-//  A stroke is a hiker's own request, as a leg is. The places come from the
-//  place squares alone and never from Overpass (``TrailLinePlaceReading``):
-//  a place is an extra on a line the hiker drew, and no extra is worth a
-//  request to a server that allows a few.
-//
-//  ## Never a failure
-//
-//  Every way this can go wrong ends in a line: with no graph to read, the
-//  stroke's own shape as stops the router is asked about; with no places,
-//  the line with its two ends. See `TrailLeg.swift` for the rule.
+//  **Never a failure**: with no graph, the stroke's own shape as stops; with
+//  no places, the line with its two ends.
 //
 
 import Algorithms
@@ -65,11 +48,10 @@ actor TrailStrokeTracer: TrailStrokeTracing {
     private let places: (any TrailLinePlaceReading)?
     private var index = TrailWalkingIndex()
 
-    /// - Parameters:
-    ///   - graph: the maker's trail graph. `nil` in a launch with none,
-    ///     where every stroke is kept as the stops it passes.
-    ///   - places: the place squares. `nil` adds no stops between a line's
-    ///     ends.
+    /// - Parameter graph: the maker's trail graph. `nil` keeps every stroke as
+    ///   the stops it passes.
+    /// - Parameter places: the place squares. `nil` adds no stops between a
+    ///   line's ends.
     init(graph: (any TrailGraphProviding)?, places: (any TrailLinePlaceReading)?) {
         self.graph = graph
         self.places = places
@@ -78,8 +60,8 @@ actor TrailStrokeTracer: TrailStrokeTracing {
     func trace(_ stroke: TrailStroke, followingPaths: Bool) async -> TrailTrace {
         guard stroke.isALine else { return TrailTrace(pieces: []) }
         let pieces = await pieces(for: stroke, followingPaths: followingPaths)
-        // Only a stretch on a path is cut at a place, so a line with none
-        // has no use for them.
+        // Only a stretch on a path is cut at a place, so a line with none has
+        // no use for them.
         let passed = pieces.contains(where: \.isMatched)
             ? await places?.places(along: TrailTracePlan.line(of: pieces)) ?? []
             : []
@@ -101,8 +83,8 @@ actor TrailStrokeTracer: TrailStrokeTracing {
     }
 
     /// One point in each region the stroke's graph has to cover: those the
-    /// stroke runs through, and those within its reach either side, since
-    /// the path a spot means can lie over a region's edge from it.
+    /// stroke runs through, and those within its reach either side, because the
+    /// path a spot means can lie over a region's edge from it.
     static func corridor(
         for stroke: TrailStroke,
         provider: any TrailGraphProviding
@@ -141,10 +123,8 @@ actor TrailStrokeTracer: TrailStrokeTracing {
 // MARK: - The places along a line
 
 nonisolated extension TrailStopGround: TrailLinePlaceReading {
-    /// Every kind of place, and from the squares alone — see the file
-    /// header of `TrailStopGround.swift` for why nothing here asks Overpass.
-    /// A stretch the squares cannot answer for is passed over: its places
-    /// are simply not stops.
+    /// Every kind of place, from the squares alone. A stretch they cannot
+    /// answer for is passed over: its places are not stops.
     @concurrent
     func places(along line: [RouteCoordinate]) async -> [TrailPlaceRow] {
         guard let places, line.count > 1 else { return [] }

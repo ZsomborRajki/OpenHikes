@@ -2,51 +2,24 @@
 //  TrailDraftView.swift
 //  OpenHikes
 //
-//  The maker: the sheet's half of drawing a trail.
+//  The maker: the sheet's half of drawing a trail. The map behind the sheet
+//  is the canvas, so this is a pushed screen and never a modal over it.
 //
-//  The map above is the canvas and this is everything that is not the canvas:
-//  the travel mode, the route so far, and the two ways out. What the trail is
-//  *called* is not among them: it is asked for once, in an alert, at the
-//  moment Save is tapped, exactly as a stopped recording is named — see
-//  ``RecordingCard``. It draws no map of its own and never could: the map
-//  it is about is the one behind the sheet, which is the whole reason this is a
-//  pushed screen rather than a modal over the map.
+//  The route is a list like the one in Apple Maps' directions. Every row can
+//  be dragged and every stop swiped away, with no Edit mode, the open fields
+//  included: a field is named by where it lands. A tap on a row opens
+//  ``TrailStopSearchSheet`` on it. The map is the other way in, through
+//  ``TrailPlaceSheet``.
 //
-//  ## The route is Apple Maps' directions list
+//  **The body reads ``TrailDraft/slots`` and nothing else that an answer or a
+//  drag changes.** Rows, header and footer are views of their own that read
+//  those.
 //
-//  It opens with two empty fields, *start* and *destination*, and a start, its
-//  numbered stops and a destination joined by a dotted line once they are
-//  filled, with *Add Stop* underneath — see ``TrailStopRowView`` and
-//  ``TrailAddStopRow``. Three things follow from that and each is load-bearing
-//  rather than styling.
+//  Every edit goes through ``TrailDraftController``, which also writes the
+//  draft down.
 //
-//  **Every row can be moved at any time, and every stop deleted, as in Apple
-//  Maps.** A press and hold lifts a row to drag it — iOS 27's `reorderable()`,
-//  see `TrailStopReordering.swift` — and a trailing swipe deletes a stop;
-//  there is no Edit/Done mode to enter first and no leading delete circles.
-//  The open fields drag too, and a field is named by where it lands: the top
-//  row is the start and the bottom one the destination, so a lone point
-//  dragged under its open field becomes the destination.
-//
-//  **A row is a field.** Tapping one opens ``TrailStopSearchSheet`` on it, and
-//  the place picked there fills that row and takes the camera to it. Every
-//  search moves the map; it just leaves a stop where it arrives.
-//
-//  **The map is the other way in.** A press and hold drops a pin and opens
-//  ``TrailPlaceSheet`` — Apple Maps' place card — on it, and a tap opens the
-//  card of a stop, one of the trail's places or one of the map's own labels.
-//  The card's *Add Stop* is what puts a point down. The places themselves live
-//  on the map and on their cards, not in this list.
-//
-//  Every mutation goes through ``TrailDraftController`` rather than through
-//  ``TrailDraft`` directly, because the controller is the one that also writes
-//  the draft down — see its header.
-//
-//  No `@Environment(\.dismiss)` here, and none in the toolbar either. The
-//  native back button changes the sheet's navigation path directly; the
-//  explicit close and save actions are callbacks the sheet supplies because
-//  they also change state beside that path. See ``DismissButton`` for what
-//  declaring the environment value here would have cost.
+//  No `@Environment(\.dismiss)` here: see ``DismissButton`` for what it
+//  costs. Close and save are callbacks from the sheet.
 //
 
 import Foundation
@@ -58,58 +31,44 @@ import SwiftUI
 
 struct TrailDraftView: View {
     let maker: TrailDraftController
-    /// Borrowed for the search sheet a stop row opens. The map feeds it a
-    /// settled region, so suggestions are answered near what the hiker is
-    /// looking at.
+    /// For the search sheet a stop row opens. The map feeds it the region in
+    /// view, so suggestions are near what the hiker is looking at.
     let completer: SearchCompleter
-    /// How a picked place moves the camera.
+    /// Moves the camera to a picked place.
     let mapController: MapController
-    /// The hiker's own position, for the search sheet's *My Location* row.
-    /// `nil` for a launch with no location, which withholds that one row.
+    /// For the search sheet's *My Location* row, which stays disabled when this
+    /// is `nil`.
     var locationManager: LocationManager?
-    /// Whether the camera is still to be taken to the drawing this screen was
-    /// opened on.
-    ///
-    /// Once per push, which is exactly the rule wanted: a hiker who leaves a
-    /// half-drawn trail, opens somebody else's walk and comes back finds the
-    /// map where their points are, while one who opens the search sheet and
-    /// closes it again keeps the camera the sheet moved. Not this screen's
-    /// `@State`, which a rotation drops with the host — see
-    /// ``SheetPresentation/claimsFirstFraming(of:)``.
+    /// Whether the camera is still to be taken to the drawing: once per push,
+    /// so that closing the search sheet keeps the camera it moved. Not this
+    /// screen's `@State`, which a rotation drops
+    /// (``SheetPresentation/claimsFirstFraming(of:)``).
     var claimsFirstFraming: () -> Bool
     var onClose: () -> Void
     var onSaved: (Hike) -> Void
 
     @Environment(\.modelContext) private var modelContext
 
-    /// Why the last save did not go through: the store said no.
+    /// Why the last save did not go through.
     @State private var refusal: TrailDraftRefusal?
-    /// Whether the ✕ is asking what to do with the drawing — see ``close()``.
+    /// Whether the ✕ is asking what to do with the drawing.
     @State private var isConfirmingClose = false
-    /// When the hiker asked to save, and `nil` whenever they have not.
-    ///
-    /// A date rather than a flag because it is also *the* date: the trail is
-    /// written as made at this instant, so the name the placeholder promises
-    /// for a blank field and the name a blank field actually writes are the
-    /// same string rather than two readings of the clock a few keystrokes
-    /// apart.
+    /// When the hiker asked to save, and `nil` when they have not. The trail is
+    /// written as made at this instant, so the name a blank field is promised
+    /// and the one it gets come from one reading of the clock.
     @State private var namingStartedAt: Date?
-    /// What is being typed into that alert. A reference type, so a keystroke
-    /// does not rebuild the list of points underneath it — see
-    /// ``TrailDraftName``.
+    /// What is being typed into that alert. A reference type, so that a
+    /// keystroke does not rebuild this screen.
     @State private var name = TrailDraftName()
-    /// The stop search, held here rather than in the sheet that runs it — see
-    /// ``TrailStopSearchRun``.
+    /// The stop search, held here and not in the sheet that runs it
+    /// (``TrailStopSearchRun``).
     @State private var search = TrailStopSearchRun()
-    /// Whether the search sheet is up.
-    ///
-    /// A flag beside the run above rather than an `item:` presentation off
-    /// ``TrailStopSearchRun/target``: the target is what the sheet is *about*
-    /// and this is whether it is on screen, and a hiker who swipes it away has
-    /// changed the second without changing the first.
+    /// Whether the search sheet is up. Not an `item:` presentation off
+    /// ``TrailStopSearchRun/target``: swiping the sheet away does not change
+    /// what it was about.
     @State private var isSearchingStop = false
     /// Whether an empty draft's two open fields have been dragged past each
-    /// other — see ``shownRows``.
+    /// other. See ``shownRows``.
     @State private var openFieldsSwapped = false
 
     private var draft: TrailDraft { maker.draft }
@@ -121,66 +80,48 @@ struct TrailDraftView: View {
                 // What a finger does on the map while drawing is on.
                 TrailDrawingHint(tracing: maker.tracing)
                 routeSection
-                // The gestures the map answers to, once — see
-                // ``TrailDraftTips``.
+                // The gestures the map answers to, once.
                 TrailDraftTips(draft: draft)
 
                 // Withheld when this launch has no provider for the chosen
-                // mode. A switch that cannot change the line is worse than no
-                // switch.
+                // mode, where it could not change the line.
                 if maker.canSnapToPaths {
                     TrailDraftSnapToggle(maker: maker)
                 }
 
-                // The hike detail's *On the Map* card: the line's colours,
-                // once it has some. Above the places — see
-                // ``TrailDraftMapSection``.
+                // The line's colors, once it has some.
                 TrailDraftMapSection(maker: maker)
 
-                // Withheld with the pill it explains — a launch with no place
-                // source, which is a preview or a UI-test run.
+                // Withheld with the pill it explains, on a launch with no place
+                // source.
                 if maker.finder.isAvailable {
                     TrailPlaceFilterSection(maker: maker)
                 }
             }
-            // The cards the hike detail's are, in the sheet and on the panel
-            // alike. A row that brings its own background, as the mode bar and
-            // the place chips do, keeps it.
+            // A row that brings its own background, as the mode bar and the
+            // place chips do, keeps it.
             .placeCardRows()
         }
-        // The mode bar sits right under the title, as it does in Apple Maps'
-        // directions card. A grouped list's own top margin left a blank row's
-        // height above it — a row the medium detent, which is where the map
-        // and this list share the screen, cannot spare.
+        // The mode bar sits right under the title. A grouped list's own top
+        // margin costs a row's height that the medium detent cannot spare.
         .contentMargins(.top, Self.topMargin, for: .scrollContent)
-        // The sheet's glass shows through, as it does behind the sheet's other
-        // lists. A grouped list otherwise paints its own opaque grey over it;
-        // the rows' cards are ``placeCardRows()``.
+        // A grouped list otherwise paints an opaque grey over the sheet's
+        // glass.
         .scrollContentBackground(.hidden)
-        // What the side panel stands as tall as — see ``SidePanelFit``.
+        // What the side panel stands as tall as.
         .fitsSidePanel()
-        // The container the rows' `reorderable()` hands a drop to on iOS 27.
-        // See `TrailStopReordering.swift`.
+        // The container the rows' `reorderable()` hands a drop to on iOS 27
+        // (`TrailStopReordering.swift`).
         .trailStopReorderContainer { moveRows($0, before: $1) }
-        // **The camera goes to the drawing that is already there.** A draft
-        // outlives the screen it is drawn on — it is on disk between launches —
-        // so a hiker who backs out, looks at another trail and comes back would
-        // otherwise find their points somewhere off the edge of a map showing
-        // wherever they had panned to, with nothing on screen to say the
-        // drawing still exists.
+        // **The camera goes to the drawing that is already there**, or a hiker
+        // who comes back to it finds their points off the edge of the map.
         //
-        // `onAppear` rather than a token raised by
-        // ``TrailDraftController/setEditing(_:)``, and the ordering is what
-        // makes it safe: `MapSheet` drives `setEditing` from its own
-        // `onChange(of:initial:)` on the navigation path, which runs while this
-        // screen is being built — so the restore from disk has already happened
-        // by the time this fires, and there is a line here to frame.
+        // `MapSheet` calls `setEditing` from an `onChange(of:initial:)` that
+        // runs while this screen is being built, so the restore from disk has
+        // happened by the time this does.
         .onAppear(perform: frameTheDrawing)
-        // On the screen's root, and that is the point of it rather than a
-        // placement: a `List` is lazy, so this pair on a `Section` of its own
-        // would run when that section scrolled out of view — and a hiker
-        // scrolling down to their stops is not a hiker who left. See
-        // ``TrailStopSearchRun``.
+        // On the screen's root: on a `Section` of a lazy `List` this would run
+        // when the section scrolled out of view (``TrailStopSearchRun``).
         .onDisappear {
             search.end()
             completer.clear()
@@ -189,13 +130,11 @@ struct TrailDraftView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // The system back button stays on the leading edge. It pops this
-        // screen immediately and leaves the persisted draft untouched, so it
-        // asks no question. The explicit ✕ on the trailing edge is where a
-        // hiker can choose to discard instead — see ``close()``.
+        // The system back button pops this screen and keeps the draft, so it
+        // asks nothing. The ✕ is where a hiker can discard instead.
         .toolbar {
-            // Save and close share one glass pill on the trailing edge, the ✕
-            // outermost, where Apple Maps puts its own.
+            // Save and close share one glass pill, the ✕ outermost, as in Apple
+            // Maps.
             ToolbarItemGroup(placement: .topBarTrailing) {
                 RoleButton(.confirm, title: "Save", action: startNaming)
                     .disabled(!draft.canBeSaved)
@@ -204,10 +143,8 @@ struct TrailDraftView: View {
                     .accessibilityIdentifier("trail-draft-close")
             }
         }
-        // Inside this screen, which is itself inside the sheet's contents —
-        // the rule the repository instructions state under *Present modals
-        // from inside the sheet's contents*, and which ``RecordingView``'s own
-        // alerts already follow.
+        // On this screen, inside the sheet's contents: *Present modals from
+        // inside the sheet's contents* in `AGENTS.md`.
         .confirmationDialog(
             "Close this trail?",
             isPresented: $isConfirmingClose,
@@ -217,8 +154,8 @@ struct TrailDraftView: View {
                 maker.discard()
                 onClose()
             }
-            // The explicit keep choice mirrors Back: the drawing stays on
-            // disk and comes back the next time the maker opens.
+            // What Back does: the drawing comes back the next time the maker
+            // opens.
             Button("Keep for Later", action: onClose)
             Button("Keep Drawing", role: .cancel) { /* stays */ }
         } message: {
@@ -227,22 +164,18 @@ struct TrailDraftView: View {
         .alert(
             "Name Your Trail",
             isPresented: $namingStartedAt.isPresent(),
-            // The date comes through the presentation rather than off the
-            // state above, because dismissing an alert clears its `isPresented`
-            // binding *before* the button's action runs — so a Save that read
-            // `namingStartedAt` would find it already `nil`.
+            // Through the presentation and not the state above, which is
+            // already `nil` when the action runs: an alert clears its
+            // `isPresented` binding first.
             presenting: namingStartedAt
         ) { madeOn in
             TrailDraftNameField(
                 name: name,
                 placeholder: HikeTitle.drawn(name: nil, madeOn: madeOn)
             )
-            // A turn later, deliberately. Everything the save leads to is
-            // itself a presentation — a push onto the sheet's stack, or the
-            // refusal alert below — and asking for one while the alert that
-            // asked the question is still dismissing is how the second one
-            // gets dropped. ``RecordingCard``'s Stop alert saves from a
-            // `Task` too, for the reason its own work is asynchronous.
+            // A turn later, deliberately. A save leads to a presentation, a
+            // push or the refusal alert, and one asked for while this alert is
+            // still dismissing gets dropped.
             Button("Save") { Task { save(madeOn: madeOn) } }
             Button("Cancel", role: .cancel) { /* the drawing stays */ }
         } message: { _ in
@@ -251,9 +184,7 @@ struct TrailDraftView: View {
         .alert(isPresented: $refusal.isPresent(), error: refusal) {
             Button("OK", role: .cancel) { /* dismisses */ }
         }
-        // Inside this screen, like the dialogs and alerts above, and it cannot
-        // be a push: a push would take the canvas down under it, and the camera
-        // this sheet moves is the one behind it.
+        // It cannot be a push, which would take the canvas down under it.
         .sheet(isPresented: $isSearchingStop, onDismiss: search.end) {
             TrailStopSearchSheet(
                 completer: completer,
@@ -264,30 +195,20 @@ struct TrailDraftView: View {
                 onClose: { isSearchingStop = false }
             )
         }
-        // What a tap on the map opens — see ``TrailPlaceSheet``.
+        // What a tap on the map opens.
         .modifier(TrailPlaceSheetPresenter(maker: maker, mapController: mapController))
     }
 
-    /// The route: where it starts, what it passes through, where it ends, and
-    /// the row that adds another.
-    ///
-    /// The header carries the running length, the time and the climb, and it
-    /// is its own `View` for the last of those — see ``TrailDraftLineHeader``.
+    /// The route, and the row that adds a stop to it.
     @ViewBuilder private var routeSection: some View {
         Section {
-            // The rows are handed the draft rather than values read off it, and
-            // the footer and the retry row are their own views for the same
-            // reason: every leg that lands rewrites `legs`, and reading it here
-            // would rebuild this whole screen once per answer. See
-            // ``TrailStopRowView``. The same goes for the points themselves —
-            // a name landing or a stop being dragged rewrites them — which is
-            // why the only thing read here is ``TrailDraft/slots``, which
-            // changes when a row comes or goes and at no other time.
+            // The rows are handed the draft and not values read off it, because
+            // every leg that lands rewrites `legs`. The only thing read here is
+            // ``TrailDraft/slots``, which changes when a row comes or goes.
             //
-            // One `ForEach` for every row, open fields included, and nothing
-            // beside it but the rows after: a second `ForEach` in the same
-            // section — even an empty one — is what made a short drag land in
-            // the wrong place. See `TrailStopReordering.swift`.
+            // One `ForEach` for every row, open fields included: with a second
+            // one in the section, even an empty one, a short drag lands in the
+            // wrong place (`TrailStopReordering.swift`).
             let rows = shownRows
             ForEach(rows) { slot in
                 row(slot, at: rows.firstIndex(of: slot) ?? 0)
@@ -295,9 +216,8 @@ struct TrailDraftView: View {
             .trailStopsReorderable(rows.map(\.id)) { moveRows($0, before: $1) }
             .listRowInsets(TrailStopRowView.rowInsets)
             .listRowSeparator(.hidden)
-            // The way back to the start, offered or taken. Its own view, and
-            // no row of the `ForEach` above: it is a fact about the route,
-            // which nothing reorders — see ``TrailReturnRow``.
+            // The way back to the start. No row of the `ForEach` above, because
+            // nothing reorders it.
             TrailReturnRow(draft: draft) { returns in
                 maker.setReturnsToStart(returns)
                 HapticMoment.targetHit.play()
@@ -313,24 +233,18 @@ struct TrailDraftView: View {
         }
     }
 
-    /// ``TrailDraft/slots``, and the one order the draft cannot hold: its two
-    /// open fields dragged past each other. Both are empty and each is named
-    /// by where it stands, so the draft has nothing to record — but the list
-    /// has to be told, or it would go on drawing the rows where the finger
-    /// left them while its data said otherwise.
+    /// ``TrailDraft/slots``, and the one order the draft cannot hold: two empty
+    /// fields dragged past each other. The list has to be told, or its data
+    /// disagrees with where the finger left the rows.
     private var shownRows: [TrailStopSlot] {
         let slots = draft.slots
         let isEmpty = slots.allSatisfy { $0.waypointIndex == nil }
         return openFieldsSwapped && isEmpty ? slots.reversed() : slots
     }
 
-    /// One row of the route, with the two gestures every row has at all times:
-    /// a press and hold that drags it, and — on a stop — a trailing swipe that
-    /// deletes it.
-    ///
-    /// One view whatever the slot, with no `if` around it: a `ForEach` of
-    /// conditional rows moves a row on screen and never reports the move. See
-    /// `TrailStopReordering.swift`.
+    /// One row of the route. One view whatever the slot, with no `if` around
+    /// it: a `ForEach` of conditional rows moves a row on screen and never
+    /// reports the move (`TrailStopReordering.swift`).
     private func row(_ slot: TrailStopSlot, at position: Int) -> some View {
         let id = slot.stopID
         return TrailStopRowView(
@@ -338,8 +252,7 @@ struct TrailDraftView: View {
             position: position,
             onStep: id.map { id in { adjustWaypoint(id, direction: $0) } },
             onSearch: { searchForStop(target(for: slot, at: position)) },
-            // Read by the row, in its own body — see
-            // ``TrailStopRowView/selectedStop``.
+            // Read by the row, in its own body.
             selectedStop: { [maker] in
                 if case .stop(let id) = maker.selection { id } else { nil }
             }
@@ -353,9 +266,8 @@ struct TrailDraftView: View {
         }
     }
 
-    /// A drop: the rows as the list now stands, handed to the draft — see
-    /// ``TrailDraft/arrangeRows(_:)``. Two open fields and no point are the
-    /// list's own to reorder.
+    /// A drop: the rows as the list now stands, handed to the draft. Two open
+    /// fields and no point are the list's own to reorder.
     private func moveRows(_ sources: [String], before target: String?) {
         let shown = shownRows.map(\.id)
         let order = TrailStopSlot.rearranged(shown, moving: sources, before: target)
@@ -368,8 +280,8 @@ struct TrailDraftView: View {
         }
     }
 
-    /// What a row's search fills: the stop it already holds, or the open field
-    /// at that place in the list — the start at the top, the destination below.
+    /// What a row's search fills: the stop it holds, or the open field at that
+    /// place in the list.
     private func target(for slot: TrailStopSlot, at position: Int) -> TrailStopSearchTarget {
         switch slot {
         case .open: .open(position == 0 ? .start : .end)
@@ -377,8 +289,7 @@ struct TrailDraftView: View {
         }
     }
 
-    /// VoiceOver's *Move Up* and *Move Down* step through the same ordering
-    /// one row at a time: decrement is earlier, increment is later.
+    /// VoiceOver's *Move Up* and *Move Down*, one row at a time.
     private func adjustWaypoint(_ sourceID: UUID, direction: AccessibilityAdjustmentDirection) {
         let waypoints = draft.waypoints
         guard let sourceIndex = waypoints.firstIndex(where: { $0.id == sourceID }) else { return }
@@ -398,7 +309,6 @@ struct TrailDraftView: View {
     }
 
     /// Moves a stop immediately before `targetID`, or to the end for `nil`.
-    /// Where a VoiceOver step lands; a drag is ``moveRows(_:before:)``.
     private func reorderWaypoint(_ sourceID: UUID, before targetID: UUID?) {
         guard
             let sourceIndex = draft.waypoints.firstIndex(where: { $0.id == sourceID })
@@ -414,8 +324,8 @@ struct TrailDraftView: View {
             destinationIndex = draft.waypoints.endIndex
         }
 
-        // A move offset names the insertion point before the source is
-        // removed. Both of these shapes therefore leave the row in place.
+        // A move offset names the insertion point before the source is removed,
+        // so both of these leave the row in place.
         guard sourceIndex != destinationIndex, sourceIndex + 1 != destinationIndex else {
             return
         }
@@ -427,42 +337,32 @@ struct TrailDraftView: View {
         )
     }
 
-    /// How close the camera is brought to a place the hiker picked.
-    ///
-    /// Wide enough to show the ground around it rather than the building on it,
-    /// because what a hiker does next is decide where the line goes from there.
-    /// The same kind of number ``MapController/showPhotoSpot(_:)`` holds, and a
-    /// different one, because the two answer different questions.
+    /// How close the camera is brought to a picked place: wide enough to show
+    /// the ground around it, where the line goes next.
     private static let pickedStopSpanMeters: CLLocationDistance = 1000
 
-    /// Between the title and the mode bar — see the `contentMargins` in the
-    /// body.
+    /// Between the title and the mode bar.
     private static let topMargin: CGFloat = 4
 
-    /// Takes the camera to whatever is already drawn, once per opening.
-    ///
-    /// The **waypoints** rather than ``TrailDraft/routeCoordinates``, and the
-    /// difference is not only cost: a draft has just been restored when this
-    /// runs, so its legs are the straight lines they are rebuilt as and the
-    /// resolved shapes are still being asked for. Framing the points frames
-    /// what is on screen, and a leg that snaps a moment later bends inside a
-    /// frame that already holds both of its ends.
+    /// Takes the camera to whatever is already drawn, once per opening. To the
+    /// **waypoints**, because a restored draft's legs are still straight, and
+    /// bend later inside a frame that holds both their ends.
     private func frameTheDrawing() {
         guard claimsFirstFraming() else { return }
         mapController.showDrawnLine(draft.coordinates)
     }
 
-    /// Opens the search sheet on a row. The place sheet goes first: two
-    /// sheets from one screen is a presentation SwiftUI refuses.
+    /// Opens the search sheet on a row. The place sheet goes first, because
+    /// SwiftUI refuses two sheets from one screen.
     private func searchForStop(_ target: TrailStopSearchTarget) {
         maker.select(nil)
         search.begin(target, prefill: prefill(for: target))
         isSearchingStop = true
     }
 
-    /// What the search field opens holding: the name or address of the stop
-    /// already in the row, and nothing for a row that is waiting to be filled
-    /// or a stop nothing has named — "Stop 2" is not a place to search for.
+    /// What the search field opens holding: the name of the stop already in the
+    /// row. Nothing for a stop nobody has named, because "Stop 2" is no place
+    /// to search for.
     private func prefill(for target: TrailStopSearchTarget) -> String {
         guard case .existing(let id, _) = target,
               let index = draft.waypoints.firstIndex(where: { $0.id == id }) else { return "" }
@@ -470,18 +370,11 @@ struct TrailDraftView: View {
     }
 
     /// Puts the place the sheet found into the row it was opened from, and
-    /// takes the camera there — or, when it put down an end of a line, to the
-    /// whole line.
+    /// takes the camera there, or to the whole line when it put down an end of
+    /// one (``TrailStopSearchTarget/landsOnAnEnd``).
     ///
-    /// A hiker who searches for a valley ends up looking at it, with a stop
-    /// already down they can drag, change by searching again, or delete. A
-    /// hiker who picks the destination is looking at the route it drew, which
-    /// is the thing they picked it to see; see
-    /// ``TrailStopSearchTarget/landsOnAnEnd``.
-    ///
-    /// The target is read off the run rather than captured when the row was
-    /// tapped, so a sheet swiped away and reopened on another row cannot
-    /// deliver into the first one.
+    /// The target is read off the run, not captured when the row was tapped, so
+    /// a sheet reopened on another row cannot deliver into the first.
     private func place(_ pick: TrailStopSearchPick) {
         let target = search.target
         switch target {
@@ -492,19 +385,14 @@ struct TrailDraftView: View {
         case .open(let role):
             maker.fill(role, at: pick.clCoordinate, named: pick.name)
         case nil:
-            // The sheet was already on its way out. Nothing is put down for a
-            // row nobody is looking at.
+            // The sheet was already on its way out.
             return
         }
-        // Remembered only once it has been put down — a pick delivered to a
-        // sheet on its way out is not a place the hiker used. A *My Location*
-        // pick names nothing and is not kept; see ``TrailStopRecents``.
+        // Only once it has been put down.
         maker.recents.record(pick)
         HapticMoment.targetHit.play()
         if target?.landsOnAnEnd == true, draft.coordinates.count > 1 {
-            // The waypoints rather than the resolved shape, for the reason
-            // `frameTheDrawing()` gives: the legs are still being routed, and
-            // they bend inside a frame that already holds both of their ends.
+            // The waypoints, for the reason `frameTheDrawing()` gives.
             mapController.showDrawnLine(draft.coordinates)
         } else {
             mapController.show(
@@ -518,9 +406,7 @@ struct TrailDraftView: View {
         isSearchingStop = false
     }
 
-    /// The ✕: closes the maker, asking first what to do with the drawing —
-    /// but only when there is one. A dialog over an empty draft is a question
-    /// with one answer.
+    /// The ✕: closes the maker, asking first only when there is a drawing.
     private func close() {
         guard !draft.isEmpty else {
             maker.discard()
@@ -530,62 +416,42 @@ struct TrailDraftView: View {
         isConfirmingClose = true
     }
 
-    /// Asks what to call it, with the field blank.
-    ///
-    /// Blank rather than pre-filled with the default, which is the trap
-    /// ``RecordingCard``'s Stop button records: the placeholder is already
-    /// showing what a blank field writes, and filling the field with the same
-    /// string makes *blank* impossible to choose without deleting it first.
+    /// Asks what to call it, with the field blank. The placeholder shows what a
+    /// blank field writes, and the same words typed in would have to be deleted
+    /// first.
     private func startNaming() {
         name.clear()
         namingStartedAt = .now
     }
 
     /// Writes the trail as an ordinary hike and hands it to the sheet, which
-    /// selects it and opens its screen exactly as a saved recording is.
-    ///
-    /// The draft is cleared only on the way through ``TrailDraftSaveOutcome/saved(_:)``:
-    /// a store that refused leaves the drawing exactly where it was, which is
-    /// what makes *save it again* the right next thing to try. The typed name
-    /// goes with it, so the alert that comes back is about the save that is
-    /// about to happen rather than the one that didn't.
+    /// opens its screen.
     private func save(madeOn date: Date) {
         finish(TrailDraftSave.hike(
             from: draft,
             named: name.text,
             into: modelContext,
             madeOn: date,
-            // Whatever the heights were last read for, applied only if they
-            // are still about this line — nothing here waits for an answer
-            // that has not landed. See ``TrailDraftElevation``.
+            // Used only if they are still about this line. Nothing here waits
+            // for heights that have not landed.
             heights: maker.elevation.samples,
             keepingPlaces: maker.finder.filter.placesShown
         ))
     }
 
-    /// What the save comes to: the drawing cleared and the hike shown, or
-    /// the refusal said and the drawing left exactly where it was.
+    /// What the save comes to. A refusal leaves the drawing where it was, so
+    /// that it can be saved again.
     private func finish(_ outcome: TrailDraftSaveOutcome) {
         switch outcome {
         case .saved(let hike):
-            // The one tier of ``HapticMoment`` this screen did not already
-            // speak. A pin dropped, a point picked up and a row dropped are
-            // all *texture* and all already here; this is the outcome the
-            // hiker asked for, waited on, and is about to be shown — the same
-            // moment a published hike and an imported one each play.
-            //
-            // Not the walk tier: a drawn trail has not been walked, and those
-            // seven patterns are for a phone in a pocket.
+            // Not one of the walk's patterns, which are for a phone in a
+            // pocket: a drawn trail has not been walked.
             HapticMoment.outcomeSucceeded.play()
-            // The photographs found, taken before the discard below deletes
-            // their files, and the ones the saved line passes copied into the
-            // hike once it is on screen — a dozen pictures are not worth
-            // holding the button for. None while the switch beside *Search
-            // This Area* has hidden them, for the reason no place is saved
-            // then. The line is read only when there is something to place
-            // along it. Any it misses are said by the map's alert, which
-            // outlives this screen. See ``TrailDraftPhotos`` and
-            // ``TrailDraftPhotoCopy``.
+            // Taken before the discard below deletes their files, and copied
+            // into the hike once it is on screen, because the button must not
+            // wait for pictures. None while the switch beside *Search This
+            // Area* hides them, as with the places. The map's alert says which
+            // it missed, and outlives this screen (``TrailDraftPhotoCopy``).
             let photos = maker.finder.filter.placesShown ? maker.photos.handOff() : nil
             maker.discard()
             if let photos {
