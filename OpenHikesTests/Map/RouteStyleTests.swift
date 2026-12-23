@@ -2,10 +2,6 @@
 //  RouteStyleTests.swift
 //  OpenHikesTests
 //
-//  "Route style", split out of RouteAppearanceIsolationTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
-//
 
 import CoreLocation
 import Foundation

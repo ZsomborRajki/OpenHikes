@@ -2,21 +2,13 @@
 //  StorageStartupTests.swift
 //  OpenHikesTests
 //
-//  The store-open failure path: what the app does when SwiftData will not open
-//  the store the user's hikes live in.
+//  What the app does when SwiftData will not open the store the hikes are in:
+//  it comes up, says so, and leaves what is on disk alone.
 //
-//  This suite starts with an unreadable store. That
-//  failing launch still has to be survivable: the app has to come up, say so,
-//  and leave what is on disk alone. A crash here turns "your saved hikes are
-//  unavailable this launch" into "the app is broken", and a silent fallback
-//  is worse still — a user editing an in-memory store all day and losing it at
-//  the next launch.
-//
-//  This suite and the two split out of it — `StoreFailureAttributionTests`
-//  and `StorageStartupAlertTests` — drive real SwiftData failures, a store
-//  file that is not a store, rather than a synthetic `Error`: the questions
-//  worth asking are what SwiftData actually raises and what survives it. They
-//  share `StartupStoreSandbox` below, which is why it is not `private`.
+//  The failures are real ones, a store file that is not a store, and not a
+//  synthetic `Error`: the question is what SwiftData raises and what survives
+//  it. `StoreFailureAttributionTests` uses ``StartupStoreSandbox`` too, which
+//  is why it is not `private`.
 //
 
 import Foundation

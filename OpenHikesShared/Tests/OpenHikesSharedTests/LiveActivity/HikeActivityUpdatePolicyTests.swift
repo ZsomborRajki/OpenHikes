@@ -2,10 +2,6 @@
 //  HikeActivityUpdatePolicyTests.swift
 //  OpenHikesSharedTests
 //
-//  "Hike activity update policy", split out of HikeActivityTests.swift so
-//  that a file declares one @Suite. That file's header still holds the
-//  context the two share.
-//
 
 import Foundation
 @testable import OpenHikesShared

@@ -21,8 +21,8 @@
 //    not offering a switch it could not honour.
 //
 //  Everything here waits on the effect rather than on a number of scheduler
-//  turns — see `SettleSupport.swift` for what a fixed count of `Task.yield()`
-//  cost this repository on CI.
+//  turns: `SettleSupport.swift` says why a fixed count of `Task.yield()` is not
+//  a wait.
 //
 
 import CoreLocation

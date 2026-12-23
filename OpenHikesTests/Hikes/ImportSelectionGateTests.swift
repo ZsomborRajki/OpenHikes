@@ -2,9 +2,6 @@
 //  ImportSelectionGateTests.swift
 //  OpenHikesTests
 //
-//  "Import selection gate", split out of SheetRouteTests.swift so that a file
-//  declares one @Suite.
-//
 
 import CoreLocation
 import Foundation

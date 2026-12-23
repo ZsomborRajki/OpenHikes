@@ -2,10 +2,6 @@
 //  DormantLocationSourceTests.swift
 //  OpenHikesTests
 //
-//  "Dormant location source", split out of
-//  LocationManagerConfigurationTests.swift so that a file declares one
-//  @Suite.
-//
 
 import CoreLocation
 @testable import OpenHikes

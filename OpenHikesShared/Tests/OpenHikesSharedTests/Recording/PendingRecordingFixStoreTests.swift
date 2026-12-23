@@ -2,9 +2,6 @@
 //  PendingRecordingFixStoreTests.swift
 //  OpenHikesSharedTests
 //
-//  "Pending recording fixes", split out of SharedRecordingSnapshotTests.swift
-//  so that a file declares one @Suite.
-//
 
 import Foundation
 @testable import OpenHikesShared

@@ -12,10 +12,6 @@
 //  way out — the system's own picker for the shared subset — is offered
 //  exactly when it would help and never when it would not.
 //
-//  Split from ``PhotoDiscoveryControllerTests`` as an extension rather than as
-//  a second suite: SwiftLint's `single_test_class` allows one test type per
-//  file, and these share every fixture with the tests next door.
-//
 
 import Foundation
 @testable import OpenHikes

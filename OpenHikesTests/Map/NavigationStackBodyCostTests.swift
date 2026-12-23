@@ -2,10 +2,6 @@
 //  NavigationStackBodyCostTests.swift
 //  OpenHikesTests
 //
-//  "Navigation stack body cost", split out of
-//  SheetPresentationIsolationTests.swift so that a file declares one @Suite.
-//  That file's header still holds the context the two share.
-//
 
 import Foundation
 @testable import OpenHikes

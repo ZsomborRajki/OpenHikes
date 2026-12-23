@@ -2,10 +2,6 @@
 //  AutoSaveLifecycleTests.swift
 //  OpenHikesTests
 //
-//  "Auto-save lifecycle", split out of AutoSaveTileTests.swift so that a file
-//  declares one @Suite. That file's header still holds the context the two
-//  share.
-//
 
 import CoreLocation
 import Foundation
@@ -14,11 +10,8 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-/// The lifecycle states the two suites above don't cross: the suspension
-/// `sceneWillResignActive` enters, and the deletion paths that read a
-/// hike's manifest in order to free tiles by it. Each is covered on its
-/// own; what isn't is what the user-facing operations do *while*
-/// suspension is in effect.
+/// The deletion paths that free tiles by a hike's manifest, run during the
+/// suspension `sceneWillResignActive` enters.
 ///
 /// That matters because suspension defers selection changes rather than
 /// applying them, while every deletion path in the app is specified as

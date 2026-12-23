@@ -2,17 +2,9 @@
 //  MapCoordinatorTests.swift
 //  OpenHikesTests
 //
-//  `MapView.Coordinator` is where this app's central performance idea actually
-//  lands: high-frequency state (a GPS fix, an elevation-chart scrub, a sheet
-//  drag, a colour well) is applied to a real `MKMapView` imperatively, so it
-//  never travels through SwiftUI. `RenderIsolationTests` pins the *observation*
-//  half of that — who gets notified, and how often. This pins the other half:
-//  what the coordinator does to the map when it is.
-//
-//  Driven against a real `MKMapView` rather than a protocol, because the
-//  behaviour worth checking is MapKit's: which overlays are installed and in
-//  what order, whether a redraw rebuilds them or reuses them, what the
-//  renderer for each one is, and where the tracking button ends up.
+//  What the coordinator does to a real `MKMapView`, because the behavior worth
+//  checking is MapKit's: which overlays are installed and in what order,
+//  whether a redraw reuses them, and which renderer each one gets.
 //
 
 import CoreLocation
@@ -28,56 +20,35 @@ import Testing
 struct MapCoordinatorTests {
     private let highlight = RouteHighlight()
     private let walkHighlight = WalkHighlight()
-    /// Never measures anything: no provider. The suite that does hands the
-    /// map its own — see `MapCoordinatorTests+RouteShading.swift`.
+    /// No provider, so it measures nothing.
     private let routeShading = RouteShading(provider: nil)
-    /// Internal so the outline tests get their own file — see
-    /// `MapCoordinatorTests+LineOutlines.swift`.
+    /// Internal, as the properties below are, for the suite's extensions in
+    /// the files beside this one.
     let recordingTrace = RecordingTrace()
-    /// Internal, like `mapController` below, so the tracking-button tests get
-    /// their own file — see `MapCoordinatorTests+SheetInsets.swift`.
     let sheetMetrics: SheetMetrics
-    /// Internal, like the four helpers below it, so the command observers get
-    /// their own file — see `MapCoordinatorTests+Commands.swift`.
     let mapController = MapController()
-    /// Internal so the camera-pill tests can offer it a subject — see
-    /// `MapCoordinatorTests+PhotoControls.swift`.
     let photoCapture = PhotoCaptureController()
-    /// Internal so the photo-pin tests can publish pins to it — see
-    /// `MapCoordinatorTests+PhotoPins.swift`.
     let photoPins = PhotoMapPinController()
     let placePins = TrailPlacePinController()
-    /// Internal so the maker's pill and canvas tests can drive it — see
-    /// `MapCoordinatorTests+TrailDraft.swift`. No store: what those ask about
-    /// is the map, and a draft that is not written down draws the same.
+    /// No store: what is asked about is the map, and a draft that is not
+    /// written down draws the same.
     let trailMaker = TrailDraftController()
-    /// Whether the record button in the maker's pill draws a live recording,
-    /// driven by hand — see `MapCoordinatorTests+RecordButton.swift`. No
-    /// recorder behind it: what those ask about is the button.
+    /// Whether the record button draws a live recording, set by hand.
     let recordingState = RecordingStateStub()
-    /// Where the record button's tap lands, so a test can see it arrive.
+    /// Where the record button's tap lands.
     let openRequests = HikeOpenRequests()
     let recordingEntry: RecordingEntry
-    /// Internal so the line-tap tests can ask what a thumb opened — see
-    /// `MapCoordinatorTests+RouteTap.swift`.
     let drawnRouteTap = DrawnRouteTap()
-    /// What the refused "my location" button raises — see
-    /// `MapCoordinatorTests+LocationAccess.swift`.
     let locationAccessPrompt = LocationAccessPrompt()
     let mapModes = MapModesPresentation()
-    /// The trim *Edit Route* has under way, held here as the app's model
-    /// holds it: the map observes it and keeps no reference of its own — see
-    /// `MapCoordinatorTests+RouteTrim.swift`.
+    /// Held here as the app's model holds it: the map keeps no reference of
+    /// its own.
     let routeTrim = RouteTrimPreview()
-    /// Internal so the outline tests can follow a hike — see
-    /// `MapCoordinatorTests+LineOutlines.swift`.
     let routeStyle = RouteStyle()
-    /// Driven by a clock the test owns: `SheetMetrics` tells a resting sheet
-    /// from a moving one by the gap between reports, so it would otherwise
-    /// depend on how long the preceding assertions took.
+    /// A clock the test owns: `SheetMetrics` tells a resting sheet from a
+    /// moving one by the gap between reports, which would otherwise depend on
+    /// how long the assertions before it took.
     let clock = TestClock()
-    /// Internal, like `clock` above, so the centring tests get their own file
-    /// — see `MapCoordinatorTests+Recentering.swift`.
     let locationManager: LocationManager
 
     init() {
@@ -101,45 +72,28 @@ struct MapCoordinatorTests {
         maximumZ: 17
     )
 
-    /// MapKit round-trips a region through its own projection, so a centre
-    /// comes back close to what was asked for rather than equal to it.
+    /// MapKit puts a region through its own projection, so a center comes back
+    /// close to what was asked for and not equal to it.
     static let centerTolerance = 0.001
 
-    /// `locationManager` is a parameter with a default for the reason
-    /// `community` and `searchCompleter` are: one file's worth of tests needs
-    /// to build a map around a *refused* feed, and the suite's own manager
-    /// wraps a real `CLLocationManager` whose status is whatever the test host
-    /// happens to have. See `MapCoordinatorTests+LocationAccess.swift`.
+    /// A parameter with a default is there for an extension that needs its
+    /// own. The suite's `locationManager` wraps a real `CLLocationManager`,
+    /// whose status is whatever the test host was granted, and its maker,
+    /// places and shading have no source to ask.
     func mapView(
         route: DisplayedRoute? = nil,
         base: MapBase = .tiles(osm),
         tileLayer: TileLayer? = nil,
-        // The layer's squares, which a map with the layer switched on draws
-        // from; a stub's, never the public database's — see
-        // `MapCoordinatorTests+TileLayer.swift`.
+        // A stub's squares, never the server's.
         hikingRouteSquares: HikingRouteSquares? = nil,
         sidePanelInset: CGFloat = 0,
         community: CommunityBrowser = CommunityBrowser(transport: nil, blockList: .scratch()),
         searchCompleter: SearchCompleter = SearchCompleter(),
         locationManager: LocationManager? = nil,
-        // A parameter with a default for the reason `community` is: the
-        // suite's own maker has no place source, so the file that asserts on
-        // the *Search this area* pill has to build one that can answer — see
-        // `MapCoordinatorTests+TrailPoints.swift`.
         trailMaker: TrailDraftController? = nil,
-        // And for the same reason: the suite's own *Places Around Trail* has
-        // no place source either, and its pill is only offered with one — see
-        // `MapCoordinatorTests+PlaceSearchRegion.swift`.
         placePins: TrailPlacePinController? = nil,
-        // And for the reason `trailMaker` is: the suite's own has no trail
-        // graph to measure a route against.
         routeShading: RouteShading? = nil,
-        // And for the reason `community` is: one file's worth of tests needs
-        // the hiker's other hikes on the map — see
-        // `MapCoordinatorTests+LibraryLines.swift`.
         libraryLines: LibraryLines? = nil,
-        // And for that reason again: one file's worth needs a walk under way
-        // — see `MapCoordinatorTests+WalkTimeLeft.swift`.
         walk: TrailWalkSession? = nil
     ) -> MapView {
         MapView(
@@ -179,7 +133,7 @@ struct MapCoordinatorTests {
         DisplayedRoute(id: id, coordinates: Fixture.coordinates(coordinates))
     }
 
-    /// A map with a size, so the constraint maths and the visible rect mean
+    /// With a size, so that the constraints and the visible rect mean
     /// something. Views under test are never in a window.
     func makeMap(_ view: MapView, _ coordinator: MapView.Coordinator) -> MKMapView {
         let map = view.makeMapView(coordinator)
@@ -188,17 +142,13 @@ struct MapCoordinatorTests {
         return map
     }
 
-    /// Hands MapKit's own machinery back before the test ends.
+    /// Called from a `defer` in every test. A map built here is tracking the
+    /// location, has tile loads in flight against the app's real cache, and
+    /// holds its coordinator, about to deallocate, as a weak delegate. Left
+    /// alone, each test would abandon all of that.
     ///
-    /// A map built here is switched on: it is tracking the user's location, it
-    /// has a tile overlay with loads in flight against the app's real cache,
-    /// and `MKMapView.delegate` is a weak reference to a coordinator that is
-    /// about to deallocate. Left alone, each test abandons all of that and the
-    /// next one starts another.
-    ///
-    /// Called from a `defer` in each test rather than from a suite `deinit`:
-    /// a suite instance is not guaranteed to be released on the main actor,
-    /// and every property here is main-actor isolated.
+    /// Not in a suite `deinit`, which is not sure to run on the main actor,
+    /// where every property here lives.
     func detach(_ map: MKMapView) {
         map.delegate = nil
         map.showsUserLocation = false
@@ -206,15 +156,9 @@ struct MapCoordinatorTests {
         map.removeAnnotations(map.annotations)
     }
 
-    /// Lets the `Task { @MainActor in … }` hop each observation re-registers
-    /// through actually run — the same hop the app pays for a scrub or a drag.
-    ///
-    /// Name the effect whenever the test has one. Without a condition this is
-    /// a fixed number of scheduler turns again, which is the thing
-    /// ``settleDelegateHop(until:sourceLocation:condition:)`` exists to
-    /// replace: it buys an amount of progress that depends on how many other
-    /// suites are contending for the one main actor, so it passes in isolation
-    /// and fails in a full run.
+    /// Lets the hop each observation re-registers through run. Name the effect
+    /// whenever the test has one: see
+    /// ``settleDelegateHop(until:sourceLocation:condition:)``.
     func settle(
         until description: Comment? = nil,
         sourceLocation: SourceLocation = #_sourceLocation,
@@ -231,8 +175,6 @@ struct MapCoordinatorTests {
 extension MapCoordinatorTests {
     // MARK: Registration
 
-    /// Everything `makeMapView` is responsible for wiring, checked on the map
-    /// itself rather than on the code that was supposed to wire it.
     @Test("building the map registers the coordinator and installs the tiles")
     func buildingRegistersEverything() throws {
         let coordinator = MapView.Coordinator()
@@ -256,10 +198,8 @@ extension MapCoordinatorTests {
 
     // MARK: Overlay churn
 
-    /// `update` runs on every SwiftUI pass that reaches the map, including the
-    /// many that changed nothing. Rebuilding the tile overlay there would throw
-    /// away MapKit's tile state — and with it every tile on screen — at a rate
-    /// set by the rest of the app.
+    /// A rebuilt overlay would lose every tile on screen, at every SwiftUI
+    /// pass that reaches the map.
     @Test("an update that changes nothing keeps the same tile overlay")
     func repeatedUpdatesReuseTheTileOverlay() {
         let coordinator = MapView.Coordinator()
@@ -275,8 +215,6 @@ extension MapCoordinatorTests {
         #expect(map.overlays.filter { $0 is TileOverlay }.count == 1)
     }
 
-    /// Switching provider in Settings must swap the overlay — and take the old
-    /// one out, or the two draw on top of each other.
     @Test("changing provider replaces the tile overlay rather than stacking it")
     func changingProviderSwapsTheOverlay() throws {
         let coordinator = MapView.Coordinator()
@@ -293,11 +231,8 @@ extension MapCoordinatorTests {
         #expect(!map.overlays.contains { $0 === first })
     }
 
-    /// Picking the system base map has to take the overlay *off*, not install
-    /// an empty one: `canReplaceMapContent` is what hides Apple's cartography,
-    /// so an overlay that stayed would leave a blank map, and — the point of
-    /// the option — an overlay is also what fetches, caches and auto-saves.
-    /// Nothing installed is nothing requested.
+    /// Off, and not an empty one: an overlay that stayed would hide Apple's
+    /// map and go on fetching and caching.
     @Test("selecting the system base map removes the tile overlay entirely")
     func systemBaseMapRemovesTheOverlay() throws {
         let coordinator = MapView.Coordinator()
@@ -312,8 +247,6 @@ extension MapCoordinatorTests {
         #expect(!map.overlays.contains { $0 === installed })
     }
 
-    /// And back again, because a hiker who tries Apple Maps and returns to a
-    /// topographic source must get their tiles back without relaunching.
     @Test("returning to a tile source reinstalls the overlay under the route")
     func returningFromSystemBaseMapReinstallsTheOverlay() throws {
         let coordinator = MapView.Coordinator()
@@ -334,8 +267,6 @@ extension MapCoordinatorTests {
         #expect(map.overlays.first === overlay, "tiles must stay under the route line")
     }
 
-    /// The same guard for the route line, which is the expensive one: an
-    /// `MKPolyline` over a five-hour track is rebuilt from every coordinate.
     @Test("an update that changes nothing keeps the same route overlay")
     func repeatedUpdatesReuseTheRouteOverlay() throws {
         let coordinator = MapView.Coordinator()
@@ -379,8 +310,7 @@ extension MapCoordinatorTests {
         #expect(!map.overlays.contains { $0 is MKPolyline })
     }
 
-    /// A one-point "route" has no line to draw, and `MKPolyline` with a single
-    /// coordinate is a degenerate overlay MapKit still asks for a renderer for.
+    /// MapKit still asks for a renderer for an `MKPolyline` of one coordinate.
     @Test("a hike with fewer than two points draws no line")
     func degenerateRouteDrawsNothing() {
         let coordinator = MapView.Coordinator()
@@ -455,10 +385,6 @@ extension MapCoordinatorTests {
 
     // MARK: Route style
 
-    /// A colour well and a width slider are dragged, so their writes arrive at
-    /// touch frequency. They reach the live renderer without rebuilding the
-    /// overlay — rebuilding one per frame is what this arrangement exists to
-    /// avoid.
     @Test("a style change restyles the line in place")
     func styleChangeReusesTheRenderer() async throws {
         let coordinator = MapView.Coordinator()
@@ -490,10 +416,8 @@ extension MapCoordinatorTests {
         #expect(coordinator.routeOverlay === line, "restyling must not rebuild the line")
     }
 
-    /// The pattern reaches the line the same way the colour does — through the
-    /// live renderer. Dashing is an ordinary stroke property, so it has to be
-    /// on the renderer itself; the chevrons are the renderer's own business, so
-    /// it has to know which pattern it is drawing.
+    /// Dashes are a stroke property of the renderer. The chevrons it draws
+    /// itself, so it has to know its pattern.
     @Test("a line pattern reaches the live renderer as stroke properties")
     func patternChangeRestylesTheLine() async throws {
         let coordinator = MapView.Coordinator()
@@ -522,16 +446,15 @@ extension MapCoordinatorTests {
         #expect(dash == RouteLinePattern.dashed.dashLengths(forWidth: 6))
         #expect(coordinator.routeOverlay === line, "restyling must not rebuild the line")
 
-        // …and back to an unbroken line: a stale dash pattern left on the
-        // renderer would keep drawing gaps the pattern no longer asks for.
+        // Back to an unbroken line, with no dashes left on the renderer.
         hike.routeLinePattern = .solid
         await settle()
         #expect(renderer.lineDashPattern == nil)
         #expect(renderer.pattern == .solid)
     }
 
-    /// The one pattern that draws no line at all. `MKPolylineRenderer` can't
-    /// express that, so it's the subclass that has to skip its own stroke.
+    /// `MKPolylineRenderer` cannot draw no line, so the subclass skips its own
+    /// stroke.
     @Test("the arrowheads pattern tells the renderer to skip the line")
     func arrowheadsPatternSkipsTheLine() async throws {
         let coordinator = MapView.Coordinator()
@@ -552,9 +475,8 @@ extension MapCoordinatorTests {
         #expect(renderer.pattern.drawsChevrons)
     }
 
-    /// A renderer asked for *after* the style changed must be built in it —
-    /// selecting a hike and drawing its line are two separate events, and the
-    /// pattern arrives with the first.
+    /// Selecting a hike and drawing its line are two events, and the pattern
+    /// arrives with the first.
     @Test("a line drawn after the style changed is drawn in it")
     func rendererAdoptsTheCurrentPattern() async throws {
         let coordinator = MapView.Coordinator()
@@ -579,8 +501,6 @@ extension MapCoordinatorTests {
         #expect(dash == RouteLinePattern.dotted.dashLengths(forWidth: 5))
     }
 
-    /// A recording is always the same red dashed trace: what is being recorded
-    /// right now must not depend on a per-hike appearance choice.
     @Test("a per-hike pattern doesn't reach the recording trace")
     func recordingTraceIgnoresThePattern() async throws {
         let coordinator = MapView.Coordinator()
@@ -608,8 +528,6 @@ extension MapCoordinatorTests {
 
     // MARK: Fitting
 
-    /// The Zoom button, and the initial draw, both go through this: fitting
-    /// has to bring the trail's bounding rect into the visible one.
     @Test("fitting the route puts all of it on screen")
     func fitContainsTheWholeRoute() throws {
         let coordinator = MapView.Coordinator()
@@ -621,8 +539,8 @@ extension MapCoordinatorTests {
         coordinator.fitToCurrentRoute(map, animated: false)
 
         let polyline = try #require(coordinator.routeOverlay)
-        // Containment, not intersection: a viewport that merely overlaps the
-        // trail is exactly the failure this test is here to catch.
+        // Containment: a viewport that merely overlaps the trail is the
+        // failure.
         #expect(
             map.visibleMapRect.contains(polyline.boundingMapRect),
             "the trail is what the map was asked to frame, all of it"
@@ -631,8 +549,6 @@ extension MapCoordinatorTests {
 
     // MARK: Highlight
 
-    /// Scrubbing the elevation chart moves one annotation. Adding and removing
-    /// it per sample would churn MapKit's annotation views at drag frequency.
     @Test("scrubbing moves one annotation rather than replacing it")
     func highlightMovesInPlace() async throws {
         let coordinator = MapView.Coordinator()
@@ -668,8 +584,6 @@ extension MapCoordinatorTests {
         #expect(!map.annotations.contains { $0 is MKPointAnnotation })
     }
 
-    /// The dot is drawn in the route's tint, so a colour change has to reach
-    /// the annotation view as well as the line.
     @Test("the highlight dot is drawn in the current route tint")
     func highlightUsesTheRouteTint() async throws {
         let coordinator = MapView.Coordinator()
@@ -689,8 +603,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// MapKit's own callout for the blue dot pulls the "Me" contact's photo out
-    /// of Contacts. Suppressed by deselecting it the moment it's selected.
+    /// MapKit's own callout for the blue dot takes the "Me" contact's photo
+    /// out of Contacts, so the dot is deselected the moment it is selected.
     @Test("the user-location dot gets no annotation view and no callout")
     func userLocationIsLeftToMapKit() {
         let coordinator = MapView.Coordinator()

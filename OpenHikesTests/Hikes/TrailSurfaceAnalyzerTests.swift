@@ -2,10 +2,6 @@
 //  TrailSurfaceAnalyzerTests.swift
 //  OpenHikesTests
 //
-//  "Trail surface analysis", split out of TrailSurfaceTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
-//
 
 import Foundation
 @testable import OpenHikes

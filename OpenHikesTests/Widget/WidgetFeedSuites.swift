@@ -2,9 +2,6 @@
 //  WidgetFeedSuites.swift
 //  OpenHikesTests
 //
-//  "Widget feeds", split out of WidgetFeedTests.swift so that a file declares
-//  one @Suite. That file's header still holds the context the two share.
-//
 
 import CoreLocation
 import Foundation

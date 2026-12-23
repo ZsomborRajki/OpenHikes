@@ -2,33 +2,12 @@
 //  MergedCommunityTransportTests.swift
 //  OpenHikesTests
 //
-//  The three rules that let two sources look like one list.
+//  Both halves are stubs, because the real ones are a public database and a
+//  volunteer-run API. Each records what it was asked: that CloudKit was never
+//  asked shows in no return value.
 //
-//  ``MergedCommunityTransport`` is the only place in the app that knows the
-//  community list has two halves, and that is exactly why it is worth a suite
-//  of its own: everything above it — the browser, the map, the rows, the
-//  import — is written as though there were one source, so a mistake here does
-//  not surface as a wrong answer from this type. It surfaces as somebody's
-//  published hike quietly missing from a list of village loops, or as a
-//  *These are the hikes from the last search that worked* banner drawn over a
-//  perfectly good CloudKit answer because Overpass returned a `429`.
-//
-//  Neither half is real here, and neither may be. The published half writes to
-//  a **public** database with no sandbox behind it, and the curated half reads
-//  a volunteer-run API on a quota shared by everybody using this app. So the
-//  seams both protocols exist for are the ones these tests use — see
-//  *Deliberate test seams* in the repository instructions — and each stub
-//  records what it was asked, because half of what is asserted here is about
-//  the request rather than the answer. "CloudKit was never asked" is not
-//  observable in a return value.
-//
-//  The fixtures are placed by **metres from the search centre** rather than by
-//  coordinates, because the thing being asserted is an order, and an order
-//  written as four latitudes is a claim the next reader has to re-derive.
-//
-//  Values throughout are the measured ones: seven-digit Alpine relation ids,
-//  an `osmc:symbol` in its real five-component form, and boxes small enough to
-//  be day hikes by the same filter that rejected the five long-distance paths.
+//  The fixtures are placed by **meters from the search's center**, because
+//  what is asserted is an order.
 //
 
 import CoreLocation
@@ -38,43 +17,32 @@ import OpenHikesData
 import Synchronization
 import Testing
 
-// The body holds only fixtures; every test is in one of the extensions below,
-// grouped by the rule it pins. A caseless enum is what `convenience_type`
-// normally asks for and is not available here — Swift Testing attaches a suite
-// to a type it can instantiate.
+// Only fixtures here; the tests are in the extensions below. Not the caseless
+// enum `convenience_type` asks for, because Swift Testing has to make an
+// instance of a suite.
 // swiftlint:disable convenience_type
 @Suite("Merged community transport")
 struct MergedCommunityTransportTests {
-    /// The centre every search in this file is about — the Berchtesgaden box
-    /// the whole feature was measured against.
     static let center = CLLocationCoordinate2D(latitude: 47.6300, longitude: 12.9900)
 
-    /// Half of ``CuratedTrailQuery/maximumOverpassRadiusMeters``, so nothing
-    /// here is accidentally testing a search too wide for Overpass, or too
-    /// wide to ask at all, instead of the merge.
+    /// Half of ``CuratedTrailQuery/maximumOverpassRadiusMeters``, so that no
+    /// search here is too wide to ask.
     private static let radiusMeters: Double = 20_000
 
-    /// The question every search in this file asks unless a case says
-    /// otherwise: a circle, the shape every area had before the map started
-    /// handing over the rectangle it shows.
+    /// What every search here asks about unless a case says otherwise: a
+    /// circle, with no rectangle of the map's.
     static let area = CommunitySearchArea(coordinate: center, radiusMeters: radiusMeters)
 
-    /// The page both halves are budgeted from. ``CuratedTrailQuery/geometryBatchLimit``
-    /// and ``CommunityBrowser``'s own page are deliberately the same number,
-    /// and this is it — a limit split that used two different figures would
-    /// pass every test in this file and still be wrong in the app.
+    /// The page both halves are budgeted from:
+    /// ``CuratedTrailQuery/geometryBatchLimit`` and ``CommunityBrowser``'s own
+    /// page are this number too.
     static let page = 25
 
-    /// What a degree of latitude is worth on the ground, so a fixture can be
-    /// placed in metres and asserted on as an order.
     private static let metersPerDegreeLatitude: Double = 111_320
 
-    /// Four distances from ``center``, handed out alternately to the two
-    /// halves so that a correct interleave is one the expected array states
-    /// outright rather than one the reader has to compute.
-    ///
-    /// Internal rather than private, so `MergedCommunityTransportTests+Curated`
-    /// can place its own fixtures by the same four distances.
+    /// Meters from ``center``, handed to the two halves in turn, so that an
+    /// expected array states the interleave outright. Internal for
+    /// `MergedCommunityTransportTests+Curated`.
     enum Offset {
         static let nearest: Double = 1000
         static let near: Double = 2000
@@ -82,11 +50,7 @@ struct MergedCommunityTransportTests {
         static let farthest: Double = 4000
     }
 
-    /// Relation ids with the shape real ones have here: seven digits. Short
-    /// ids would make ``CommunityIdentity/curated(relationID:)`` produce
-    /// something too small to be convincing as the thing
-    /// ``Hike/importedFromListingID`` has to hold beside a CloudKit record
-    /// name.
+    /// Seven digits, as real relation ids have here.
     enum Relation {
         static let wimbach: Int64 = 4_811_001
         static let almbach: Int64 = 4_811_002
@@ -95,26 +59,17 @@ struct MergedCommunityTransportTests {
         static let base: Int64 = 4_812_000
     }
 
-    /// Where a detail would download to, if either half of this were real.
-    /// Both are stubs, nothing is written, and this is only ever passed on.
+    /// Only passed on: nothing is written.
     private static let downloads = FileManager.default.temporaryDirectory
 }
 // swiftlint:enable convenience_type
 
 // MARK: - Fixtures
 
-// Internal for the reason `Offset` is: the curated half's suite is in the file
-// beside this one and builds the same routes.
+// Internal for `MergedCommunityTransportTests+Curated`.
 extension MergedCommunityTransportTests {
-    /// The tags a well-mapped Alpine route carries, spelled as Overpass
-    /// returns them.
-    ///
-    /// `osmc:symbol` is here whole rather than reduced to its colour, because
-    /// what the merge is handed is what the decoder hands it — the first
-    /// colon-separated component is the route colour and the rest describes a
-    /// painted shape; see ``TrailWaymark``. `name` is absent on purpose: it is
-    /// filled in per route below so no fixture can carry a name in its tags
-    /// that disagrees with the name on its row.
+    /// The tags of a well-mapped Alpine route. `name` is absent, so that no
+    /// fixture's tags disagree with the name on its row.
     static let waymarkedTags: [String: String] = [
         "route": "hiking",
         "network": "lwn",
@@ -133,15 +88,10 @@ extension MergedCommunityTransportTests {
 
     /// A curated route whose pin stands `metersNorth` of ``center``.
     ///
-    /// Placed by its **box** and not by its line, because that is where a
-    /// curated pin actually stands — see ``CuratedTrailQuery/center(of:)`` for
-    /// why a relation's first member point is not a trailhead and must not be
-    /// used as one. A fixture placed by its coordinates would make every
-    /// ordering assertion here agree with a rule the feature does not follow.
-    ///
-    /// The box is a few hundred metres across, which is a day hike by
-    /// ``CuratedTrailQuery/isDayHike(box:)`` with a wide margin — nowhere near
-    /// the 20 km diagonal that rejected the five long-distance paths.
+    /// Placed by its **box**, because that is where a curated pin stands
+    /// (``CuratedTrailQuery/center(of:)``): placed by its line, every order
+    /// asserted here would agree with a rule the app does not follow. The box
+    /// is a few hundred meters across, well within a day hike.
     static func trail(
         _ relationID: Int64,
         named name: String,
@@ -160,9 +110,9 @@ extension MergedCommunityTransportTests {
             name: name,
             tags: tags(named: name),
             box: box,
-            // Four points rather than two, so the line survives
-            // ``CommunityRouteOutline/simplified(_:maximumPoints:)`` unchanged
-            // and an outline assertion can compare counts.
+            // Four points, so that
+            // ``CommunityRouteOutline/simplified(_:maximumPoints:)`` leaves
+            // the line alone and an outline can be compared by its count.
             route: [
                 RouteCoordinate(latitude: box.south, longitude: box.west),
                 RouteCoordinate(latitude: latitude, longitude: box.west),
@@ -172,8 +122,8 @@ extension MergedCommunityTransportTests {
         )
     }
 
-    /// A published listing `metersNorth` of ``center``, on the same meridian
-    /// as every curated fixture, so distance is a function of one number.
+    /// A published listing `metersNorth` of ``center``, on the curated
+    /// fixtures' meridian, so that distance is one number.
     static func published(_ id: String, metersNorth: Double) -> CommunityListing {
         .stub(
             id: id,
@@ -183,8 +133,6 @@ extension MergedCommunityTransportTests {
         )
     }
 
-    /// A detail for a published hike, for the forwarding paths that need one
-    /// to come back rather than needing anything to be true of it.
     static func detail(of listing: CommunityListing) -> CommunityHikeDetail {
         let step = 0.001
         return CommunityHikeDetail(
@@ -201,10 +149,6 @@ extension MergedCommunityTransportTests {
     }
 
     /// The composite and both stubs behind it.
-    ///
-    /// All three together because every rule in this file is half about what
-    /// came back and half about what was asked, and the stubs are the only
-    /// place the second half is readable.
     struct Merged {
         let transport: MergedCommunityTransport
         let cloudKit: StubCommunityTransport
@@ -220,9 +164,8 @@ extension MergedCommunityTransportTests {
         cloudKit.listingsResult = .success(rows)
         let overpass = StubCuratedTrailSource(trails: trails)
         return Merged(
-            // The elevation source defaults to the one that answers nothing,
-            // which is also what the composite itself defaults to: a case that
-            // has not asked for heights must not be able to reach a vendor.
+            // Answers nothing unless a case passes another, as the composite's
+            // own default does.
             transport: MergedCommunityTransport(
                 published: cloudKit,
                 curated: overpass,
@@ -233,12 +176,9 @@ extension MergedCommunityTransportTests {
         )
     }
 
-    /// One nearby question, answered. Defaults to the scope a tap on *Search
-    /// this area* asks with, because that is the one both halves take part in
-    /// and every rule in this file is about the merge.
-    ///
-    /// `firstHalf` is where either half goes if it lands before the other —
-    /// see `MergedCommunityTransportTests+PublishedFirst`.
+    /// One nearby question, with the scope a tap on *Search this area* asks
+    /// with. `firstHalf` is handed whichever half lands first: see
+    /// `MergedCommunityTransportTests+PublishedFirst`.
     static func answer(
         _ merged: Merged,
         limit: Int = page,
@@ -263,11 +203,8 @@ extension MergedCommunityTransportTests {
 // MARK: - A published hike never loses its place
 
 extension MergedCommunityTransportTests {
-    /// The failure this rule exists against, at its worst: an area with a full
-    /// page of published hikes *and* waymarked routes closer to the centre
-    /// than any of them. In the Alps that is most areas, and a merge that
-    /// ordered before it spent the limit would push every real person's hike
-    /// off the bottom of the list. Nearness is not a claim on the page.
+    /// The curated routes are nearer than every published hike, so a merge
+    /// that ordered before it spent the limit would fail here.
     @Test("a full page of published hikes leaves no room for a curated one")
     func publishedRowsSpendTheWholeLimit() async throws {
         let step = 50.0
@@ -293,9 +230,6 @@ extension MergedCommunityTransportTests {
         )
     }
 
-    /// The other half of the same rule, and the reason the feature was built:
-    /// three hikes near a village is a list that looks broken, and the
-    /// remainder of the page is what the curated half is for.
     @Test("three published hikes leave the rest of the page to the curated half")
     func curatedRowsTakeOnlyTheRemainder() async throws {
         let publishedCount = 3
@@ -316,10 +250,6 @@ extension MergedCommunityTransportTests {
         #expect(rows.filter { !$0.isCurated }.count == publishedCount)
     }
 
-    /// The cost of the rule, and the reason the source's two passes are two.
-    /// A full page of published hikes leaves the curated half no room at all —
-    /// and the geometry it would have been asked for is 420 KB to 1.4 MB, per
-    /// search, thrown away by the limit before a row is drawn.
     @Test("a full page of published hikes buys no geometry at all")
     func afullPageSkipsTheGeometryPass() async throws {
         let step = 50.0
@@ -341,10 +271,8 @@ extension MergedCommunityTransportTests {
         #expect(merged.overpass.recording.completionSizes.isEmpty)
     }
 
-    /// The general case: geometry is bought for the rows there is room to
-    /// draw, and not one more. Asking for the full page and truncating
-    /// afterwards is the version this replaces, and it is invisible in the
-    /// rows — every assertion about the answer passes either way.
+    /// Asserted on the request, because the rows are the same when a whole
+    /// page is asked for and cut afterwards.
     @Test("geometry is fetched for the rows that fit, not for the page")
     func geometryIsFetchedOnlyForTheRoomLeft() async throws {
         let publishedCount = 20
@@ -366,9 +294,8 @@ extension MergedCommunityTransportTests {
         )
     }
 
-    /// A typed search is where the split is legible, because there is no
-    /// centre to sort by and nothing re-orders the answer afterwards: what
-    /// comes back *is* the order the limit was spent in.
+    /// There is no center to sort by, so what comes back is the order the
+    /// limit was spent in.
     @Test("a typed search spends its limit on the published half first, in order")
     func titleSearchKeepsPublishedRowsInFront() async throws {
         let limit = 4
@@ -397,8 +324,7 @@ extension MergedCommunityTransportTests {
             ]
         )
         #expect(merged.overpass.recording.titleQueries == ["weg"])
-        // Both halves are asked around the same map: CloudKit ignores it, and
-        // the routes from OpenStreetMap are found by name only around it.
+        // CloudKit is handed the area too, and ignores it.
         #expect(merged.overpass.recording.titleAreas == [area])
         #expect(merged.cloudKit.recording.titleAreas == [area])
     }
@@ -407,10 +333,6 @@ extension MergedCommunityTransportTests {
 // MARK: - One source failing is not the answer failing
 
 extension MergedCommunityTransportTests {
-    /// Overpass is a volunteer-run service that rate-limits, and answers an
-    /// overloaded server with an HTML page carrying HTTP 200. None of that is
-    /// something the hiker asked about or can act on, and none of it may cost
-    /// them the list they did ask for.
     @Test("Overpass failing costs the curated rows and nothing else")
     func aCuratedFailureIsNotTheAnswerFailing() async throws {
         let merged = Self.merged(
@@ -424,9 +346,6 @@ extension MergedCommunityTransportTests {
         #expect(rows.map(\.id) == ["listing-a"])
     }
 
-    /// The mirror case, which matters for a different reason: a hiker with no
-    /// Apple Account or no reachable iCloud still gets a browse list, because
-    /// the curated half needs neither.
     @Test("CloudKit failing still answers with the curated rows")
     func aPublishedFailureIsNotTheAnswerFailing() async throws {
         let merged = Self.merged(
@@ -439,10 +358,6 @@ extension MergedCommunityTransportTests {
         #expect(rows.map(\.id) == [CommunityIdentity.curated(relationID: Relation.wimbach)])
     }
 
-    /// Which failure is reported is a decision and not an accident. Both
-    /// halves are down, the hiker is told one sentence, and the one worth
-    /// telling them is about the database their own published hike lives in —
-    /// not about a tag server they have never heard of.
     @Test("both halves failing throws, and reports CloudKit's failure")
     func bothHalvesFailingReportsThePublishedOne() async {
         let merged = Self.merged()
@@ -454,11 +369,6 @@ extension MergedCommunityTransportTests {
         }
     }
 
-    /// A search a newer one superseded is cancelled in both halves, and the
-    /// published half's cancellation is not an outage. Mapped, it became
-    /// `.unavailable`, and with nothing else to show the merge threw that, so
-    /// a browser whose task was still current drew *These are the hikes from
-    /// the last search that worked* over a search nobody failed.
     @Test("a cancelled published half with nothing beside it throws a cancellation, not an outage")
     func aCancelledPublishedHalfStaysACancellation() async {
         let merged = Self.merged()
@@ -472,10 +382,6 @@ extension MergedCommunityTransportTests {
         }
     }
 
-    /// The case an over-eager version of the rule above would break: two
-    /// halves that both succeeded and both had nothing is a real answer
-    /// meaning *nowhere near there*, and drawing a failure over it would tell
-    /// the hiker to check their connection about a working one.
     @Test("nothing near there is an answer rather than a failure")
     func twoEmptyHalvesDoNotThrow() async throws {
         let rows = try await Self.nearby(Self.merged())
@@ -483,9 +389,6 @@ extension MergedCommunityTransportTests {
         #expect(rows.isEmpty)
     }
 
-    /// The question each half is asked has to be the same question, or a
-    /// failure in one half would be indistinguishable from the two halves
-    /// having searched different places.
     @Test("both halves are asked about the same area")
     func bothHalvesAreAskedTheSameQuestion() async throws {
         let merged = Self.merged()
@@ -504,13 +407,7 @@ extension MergedCommunityTransportTests {
 // MARK: - Nearest first across both halves
 
 extension MergedCommunityTransportTests {
-    /// The list has to read as one answer to one question. Two answers
-    /// stacked — every published hike, then every curated route — would be a
-    /// list whose second half is nearer than its first, which is the one thing
-    /// a *nearby* list may not be.
-    ///
-    /// Both sources already sort this way internally; what this pins is the
-    /// interleave *between* them, which nothing but the merge decides.
+    /// Each source sorts its own rows. The interleave is the merge's.
     @Test("the merged list is nearest first across both halves")
     func theTwoHalvesInterleaveByDistance() async throws {
         let merged = Self.merged(
@@ -540,11 +437,8 @@ extension MergedCommunityTransportTests {
 // MARK: - A curated id must never reach CloudKit
 
 extension MergedCommunityTransportTests {
-    /// Routing is on the id's prefix, and the assertion that matters is the
-    /// negative one: CloudKit was not asked. A curated id handed to
-    /// ``CloudKitCommunityTransport`` becomes a `CKRecord.ID` built out of a
-    /// name nobody chose, so "it happened to fail" is not good enough — it has
-    /// to not be attempted.
+    /// That CloudKit was not asked is the assertion: a request that failed
+    /// would look the same.
     @Test("opening a curated route never asks CloudKit about it")
     func curatedDetailNeverReachesCloudKit() async throws {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.nearest)
@@ -557,17 +451,11 @@ extension MergedCommunityTransportTests {
         #expect(merged.overpass.recording.trailRequests == [Relation.wimbach])
         #expect(detail.listing.id == listing.id)
         #expect(detail.route.count == trail.route.count)
-        // OSM's `description` on a route relation is the list of places it
-        // passes, which is what the hike screen's *Details* row is for — and
-        // nothing was downloaded to get it.
         #expect(detail.trackDescription == Self.waymarkedTags["description"])
         #expect(detail.photoFileURLs.isEmpty)
         #expect(detail.photosOnRecord == 0)
     }
 
-    /// The same guard read the other way. A record name that reached Overpass
-    /// would be a query for a relation id that is somebody's UUID, which is
-    /// not a failure anybody could diagnose from the screen it happened on.
     @Test("opening a published hike never asks Overpass about it")
     func publishedDetailNeverReachesOverpass() async throws {
         let listing = Self.published("listing-a", metersNorth: Offset.nearest)
@@ -580,11 +468,6 @@ extension MergedCommunityTransportTests {
         #expect(merged.overpass.recording.trailRequests.isEmpty)
     }
 
-    /// An OSM relation id is stable but not permanent — routes are split,
-    /// merged and deleted — so a hike opened from a list fetched minutes ago
-    /// can simply not be there. That is the same sentence a taken-down
-    /// published hike gets, which is the point: the hiker is told the hike is
-    /// gone, not that something went wrong.
     @Test("a curated route OSM no longer has is gone rather than empty")
     func aMissingRelationIsNoLongerAvailable() async {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.nearest)
@@ -598,12 +481,8 @@ extension MergedCommunityTransportTests {
         #expect(merged.cloudKit.recording.detailRequests.isEmpty)
     }
 
-    /// The write path this rule was written for. ``CloudKitCommunityTransport``
-    /// builds record ids out of a listing's two names and deletes them, so
-    /// forwarding a curated listing is at best a failure and at worst a
-    /// deletion of whatever was named alike. The refusal is asserted together
-    /// with the silence: a throw that had already sent the delete would look
-    /// identical from the caller's side.
+    /// The refusal and the silence together: a throw that had already sent the
+    /// delete would look the same to the caller.
     @Test("a curated route cannot be taken down, and no delete is attempted")
     func takingDownACuratedRouteIsRefused() async {
         let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.nearest)
@@ -616,7 +495,6 @@ extension MergedCommunityTransportTests {
         #expect(merged.cloudKit.recording.takenDown.isEmpty)
     }
 
-    /// The guard must not have cost the reviewer the action it is a guard on.
     @Test("a published hike is still taken down")
     func takingDownAPublishedHikeForwards() async throws {
         let merged = Self.merged()
@@ -631,15 +509,6 @@ extension MergedCommunityTransportTests {
 // MARK: - Everything only a published hike has
 
 extension MergedCommunityTransportTests {
-    /// The reviewer's whole screen goes through the composite now, so a
-    /// forwarding mistake here would not be a wrong answer — it would be a
-    /// review queue that had silently stopped working, on the one account that
-    /// can publish anything.
-    ///
-    /// Asserted as one test rather than six because what is being pinned is a
-    /// single property of the type — that these pass through untouched — and
-    /// six tests that each set up a composite to call one method would say it
-    /// six times and check it once each.
     @Test("the reviewer's methods forward unchanged, and ask Overpass nothing")
     func reviewerMethodsForward() async throws {
         let merged = Self.merged()
@@ -672,10 +541,6 @@ extension MergedCommunityTransportTests {
         #expect(merged.overpass.recording.isQuiet)
     }
 
-    /// Sharing a hike and asking what became of it are CloudKit's alone and
-    /// need no routing: the only id ever passed to a publication check is the
-    /// hiker's own ``Hike/communitySubmissionID``, which is a record name by
-    /// construction because nothing but a submission of theirs writes it.
     @Test("sharing a hike and checking on it are CloudKit's alone")
     func submissionMethodsForward() async throws {
         let merged = Self.merged()

@@ -2,10 +2,6 @@
 //  LiveActivityPreferenceTests.swift
 //  OpenHikesTests
 //
-//  "Hike Live Activity preference reconciliation", split out of
-//  OrphanedActivityTests.swift so that a file declares one @Suite. That
-//  file's header still holds the context the two share.
-//
 
 import Foundation
 @testable import OpenHikes
@@ -15,15 +11,9 @@ import UIKit
 
 /// Turning the feature off, against a panel this process does not own.
 ///
-/// Split from the suite above because the trigger is the subject rather than
-/// the sweep: `endAll()` had exactly one caller — `update(_:)`'s disabled
-/// branch — and nothing in the app observed
-/// `SettingsSwitch.liveActivities` at all. Reading the switch on the next
-/// call is enough while a walk is running, because a walk produces fixes. An
-/// orphaned panel produces nothing, so `update(_:)` was never called and the
-/// switch was unreachable: a hiker relaunching to a stale panel and going
-/// straight to Settings to turn Live Activities off was ignored, and the
-/// panel stayed up: its stale date does not take it down.
+/// The switch has to be observed. Reading it on the next `update(_:)` is
+/// enough while a walk produces fixes, but an orphaned panel produces none,
+/// and its stale date does not take it down.
 @Suite("Hike Live Activity preference reconciliation")
 @MainActor
 struct LiveActivityPreferenceTests {

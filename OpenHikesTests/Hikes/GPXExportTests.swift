@@ -2,12 +2,10 @@
 //  GPXExportTests.swift
 //  OpenHikesTests
 //
-//  Export is import's mirror, and the only check that means anything is
-//  whether a real GPX reader can read what we wrote — so most of this suite
-//  writes a document, hands it to ``GPXImport``, and asks for it back. The
-//  rest guards the things a round trip can't see: the schema's fixed element
-//  order, markup that must survive as text rather than reopen the document,
-//  and a suggested file name a file system will actually accept.
+//  Most of this suite writes a document, hands it to ``GPXImport`` and asks
+//  for it back. The rest guards what a round trip cannot see: the schema's
+//  element order, markup that must survive as text, and a file name a file
+//  system will accept.
 //
 
 import CoreTransferable
@@ -21,15 +19,13 @@ import UniformTypeIdentifiers
 struct GPXExportTests {
     // MARK: Fixtures
 
-    /// Internal rather than private: `GPXExportTests+Photographs.swift`
-    /// measures its waypoint times as offsets from this, and an extension in
-    /// another file cannot reach a `private` member.
+    /// Internal for `GPXExportTests+Photographs.swift`.
     static let date = Date(timeIntervalSince1970: 1_780_000_000)
     private static let gpxIdentifier = "com.topografix.gpx"
 
-    /// ``date`` as the file name spells it, taken from the calendar rather
-    /// than from ``GPXExport``'s own style — which would agree with the
-    /// exporter about a wrong day just as readily as about a right one.
+    /// ``date`` as the file name spells it, from the calendar and not
+    /// ``GPXExport``'s own style, which would agree with the exporter about a
+    /// wrong day.
     static func expectedFileDate() throws -> String {
         let day = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(
@@ -67,9 +63,8 @@ struct GPXExportTests {
         #expect(imported.trackDescription == "A lakeside loop.")
         #expect(imported.author == "Ada Lovelace")
         #expect(imported.keywords == "hiking, bavaria")
-        // A line with a clock comes back dated by its own first stamp, as any
-        // timed file is. The file's `<time>` dates a line without one, such
-        // as a drawn trail's, and so carries that hike's date back.
+        // A line with a clock is dated by its own first stamp. The file's
+        // `<time>` dates a line without one, such as a drawn trail's.
         #expect(imported.startTime == Fixture.ridgeRoute.first?.timestamp)
         let untimed = Fixture.ridgeRoute.map { point in
             RouteCoordinate(latitude: point.latitude, longitude: point.longitude, elevation: point.elevation)
@@ -91,11 +86,8 @@ struct GPXExportTests {
         }
     }
 
-    /// `inf` and `nan` are not `xsd:decimal`. Written out, a strict reader
-    /// rejects the whole document — a hike the hiker asked for and cannot open
-    /// anywhere else — and this app's own importer drops the height silently
-    /// on the way back in. So the height is dropped here instead, which is
-    /// what `GPXImport` and `CommunityRoutePayload` already do at the door.
+    /// `inf` and `nan` are not `xsd:decimal`, and a strict reader rejects the
+    /// whole document.
     @Test("a non-finite height is left out rather than written as inf")
     func nonFiniteElevationIsOmitted() throws {
         let broken = [
@@ -109,16 +101,13 @@ struct GPXExportTests {
         #expect(!document.contains("inf"), "an infinity in an <ele> is not a decimal a reader will take")
         #expect(!document.lowercased().contains("<ele>nan"))
         #expect(document.contains("<ele>612.00</ele>"), "and a real height is still written")
-        // The points themselves are not dropped: a fix without a height is
-        // still where the hiker was.
+        // A fix without a height is still where the hiker was.
         let imported = try GPXImport.track(reimporting: track(route: broken))
         #expect(imported.route.count == broken.count)
         #expect(imported.route.map(\.elevation) == [nil, nil, 612])
     }
 
-    /// Seven decimals is ~1.1 cm, so nothing a GPS produced is lost — but the
-    /// rounding is real, and this is the test that would catch it being
-    /// tightened or loosened by accident.
+    /// Seven decimals is about 1.1 cm.
     @Test("coordinates keep their precision to seven decimal places")
     func keepsCoordinatePrecision() throws {
         let precise = [
@@ -131,10 +120,8 @@ struct GPXExportTests {
         #expect(imported.route.map(\.longitude) == precise.map(\.longitude))
     }
 
-    /// `Double`'s own description reaches for exponent form this close to the
-    /// origin, and `xsd:decimal` has no way to express it — a reader that
-    /// validates would reject the file, and one that doesn't would read the
-    /// point as nowhere.
+    /// `Double`'s own description uses exponent form this close to the origin,
+    /// and `xsd:decimal` has none.
     @Test("coordinates are written as fixed-point decimals, never in exponent form")
     func writesFixedPointCoordinates() throws {
         let nearOrigin = [
@@ -149,8 +136,6 @@ struct GPXExportTests {
         #expect(imported.route.map(\.longitude) == nearOrigin.map(\.longitude))
     }
 
-    /// Recorded fixes don't land on whole seconds. Writing them without
-    /// fractions would round every one of them, silently, on the way out.
     @Test("sub-second fix times survive the round trip")
     func roundTripsFractionalSeconds() throws {
         let stamped = [
@@ -177,10 +162,8 @@ struct GPXExportTests {
         #expect(GPXExport.xml(for: track()).contains(#"creator="OpenHikes""#))
     }
 
-    /// GPX 1.1 fixes the order of `metadata`'s children — name, desc, author,
-    /// time, keywords — and a schema-validating reader rejects the file if
-    /// they arrive in any other. `keywords` after `time` is the one that reads
-    /// wrong and is therefore the one that gets "tidied" back.
+    /// GPX 1.1 fixes the order: name, desc, author, time, keywords. `keywords`
+    /// after `time` reads wrong, so it is the one that gets "tidied" back.
     @Test("metadata children are written in the order the schema fixes")
     func writesSchemaOrderedMetadata() throws {
         let xml = GPXExport.xml(for: track())
@@ -207,8 +190,6 @@ struct GPXExportTests {
         #expect(try GPXImport.track(reimporting: bare).name == "Thumsee Loop")
     }
 
-    /// On a route imported from a planner every point is bare, and the pair of
-    /// tags this saves is most of the file.
     @Test("a point with no elevation or time closes on its own tag")
     func writesBarePointsCompactly() {
         let bare = [
@@ -222,9 +203,7 @@ struct GPXExportTests {
         #expect(!xml.contains("</trkpt>"))
     }
 
-    /// A recording draft has no points until Stop finalizes it. The Share
-    /// button is disabled for one, but the writer must still not emit
-    /// something no parser will open.
+    /// A recording's draft has no points until Stop.
     @Test("an empty route still produces a well-formed document")
     func writesWellFormedEmptyRoute() {
         let xml = GPXExport.xml(for: track(route: []))
@@ -243,9 +222,7 @@ struct GPXExportTests {
         #expect(try GPXImport.track(reimporting: track(name: hostile)).name == hostile)
     }
 
-    /// XML 1.0 can't carry these at all — not even as numeric references — so
-    /// a name that picked one up from someone else's file has to lose it
-    /// rather than produce a document nothing will read back.
+    /// XML 1.0 cannot carry these at all, not even as numeric references.
     @Test("control characters XML can't represent are dropped, not written")
     func dropsUnrepresentableControlCharacters() throws {
         let name = "Ridge\u{0}Loop\u{7}"
@@ -255,8 +232,6 @@ struct GPXExportTests {
 
     // MARK: Sharing
 
-    /// The Share button reads the name the hiker sees, so renaming a hike
-    /// renames the file it shares.
     @MainActor
     @Test("the payload takes the hike's display title, not its imported one")
     func payloadUsesDisplayTitle() throws {
@@ -272,10 +247,8 @@ struct GPXExportTests {
         #expect(GPXExport.fileName(for: payload).hasPrefix("Sunrise Walk-"))
     }
 
-    /// The exporter asserts it isn't on the main thread, so a debug build
-    /// traps here the day the `@concurrent` hop stops happening — which is
-    /// the whole guarantee, since a multi-day route is megabytes of XML with
-    /// a file write behind it.
+    /// The exporter asserts that it is off the main thread, so a debug build
+    /// traps here the day the `@concurrent` hop stops happening.
     @Test("the export runs off the main thread and agrees with the writer")
     func exportsOffTheMainThread() async throws {
         let payload = track()
@@ -286,9 +259,7 @@ struct GPXExportTests {
         #expect(try Data(contentsOf: url) == GPXExport.data(for: payload))
     }
 
-    /// Without the declared type the share sheet hands over an untyped blob,
-    /// and the receiving app has nothing to match against — see
-    /// ``GPXDocumentTypeTests`` for the Info.plist half of this.
+    /// Without the declared type a receiving app has nothing to match against.
     @Test("the shared item is offered as the declared GPX type")
     func sharesAsDeclaredGPXType() async throws {
         let payload = track()
@@ -300,11 +271,10 @@ struct GPXExportTests {
         #expect(try await file.exported(as: .gpx) == GPXExport.data(for: payload))
     }
 
-    /// The one that decides whether a GPX app appears in the share sheet at
-    /// all: the sheet's "Copy to <App>" row matches a *file* against the
-    /// document types installed apps declare, so a payload offered only as
-    /// bytes reaches Files and Mail and nothing else. Everything else in this
-    /// suite passes either way, which is how that shipped.
+    /// The share sheet's "Copy to <App>" row matches a *file* against the
+    /// document types installed apps declare. A payload offered only as bytes
+    /// reaches Files and Mail and nothing else, and every other test here
+    /// still passes.
     @Test("the shared item reaches a receiver as a file, not loose bytes")
     func sharesAFile() async throws {
         let payload = track()
@@ -325,8 +295,6 @@ struct GPXExportTests {
 
     // MARK: Staging
 
-    /// The receiver reads the name off the file's last path component and the
-    /// track out of its bytes, so both have to survive the trip to disk.
     @Test("a staged export is a named GPX file a reader can open")
     func stagesNamedFile() async throws {
         let payload = track()
@@ -339,10 +307,7 @@ struct GPXExportTests {
         #expect(try GPXImport.load(from: url).route.count == payload.route.count)
     }
 
-    /// Staged inside the app's own directory, which is the only place
-    /// ``StagedFiles/purge(in:before:)`` is pointed at — a file written
-    /// anywhere else under `tmp` would outlive every share that could clean
-    /// it up.
+    /// The only directory ``StagedFiles/purge(in:before:)`` is pointed at.
     @Test("a staged export sits in the directory the purge sweeps")
     func stagesInsideTheSweptDirectory() async throws {
         let url = try await GPXExport.writeTemporaryFile(for: track())
@@ -353,9 +318,8 @@ struct GPXExportTests {
         #expect(parent.standardizedFileURL == GPXExport.stagingDirectory.standardizedFileURL)
     }
 
-    /// Two exports of one hike carry the same file name, so each needs a
-    /// directory of its own: sharing one would leave the second either
-    /// overwriting the first or renamed to `…-1.gpx` on the way out.
+    /// In one directory the second would overwrite the first, or be renamed to
+    /// `…-1.gpx`.
     @Test("exporting the same hike twice stages two files under one name")
     func stagesRepeatedExportsSeparately() async throws {
         let payload = track()
@@ -369,8 +333,8 @@ struct GPXExportTests {
 
         #expect(first != second)
         #expect(first.lastPathComponent == second.lastPathComponent)
-        // And the second export's purge must not take the first one's file
-        // with it — a share still copying is exactly the file at risk.
+        // The second export's purge must leave the first one's file, which a
+        // share can still be copying.
         #expect(FileManager.default.fileExists(atPath: first.path))
     }
 
@@ -393,9 +357,7 @@ struct GPXExportTests {
         #expect(FileManager.default.fileExists(atPath: fresh.path))
     }
 
-    /// A missing directory is the state before the first share of the run,
-    /// and every share starts by sweeping — so this is the common case, not
-    /// an edge one, and it must not throw its way out of an export.
+    /// The state before the first share, which begins by sweeping.
     @Test("purging a directory that was never created does nothing")
     func purgesMissingDirectoryQuietly() {
         let missing = FileManager.default.temporaryDirectory
@@ -410,31 +372,25 @@ struct GPXExportTests {
 // MARK: - Delivery
 
 private extension GPXExportTests {
-    /// What a receiving app ends up holding.
     struct DeliveredFile: Sendable {
         var name: String
         var contentType: UTType?
         var contents: Data
-        /// Whether what arrived was a file at all, rather than bytes the
-        /// system spooled to disk to satisfy the request.
+        /// Whether a file arrived, and not bytes the system spooled to disk.
         var isFile: Bool
     }
 
     struct NothingDelivered: Error {}
 
-    /// Takes delivery the way a receiving app does.
+    /// Takes delivery the way a receiving app does. Everything asserted on is
+    /// read inside the callback, because `NSItemProvider` deletes the file
+    /// when it returns.
     ///
-    /// `NSItemProvider` lends the URL only for the duration of the callback
-    /// and deletes the file behind it on return, so everything asserted on is
-    /// read inside. `loadItem` is asked first because it's the half that can
-    /// tell the two representations apart: a file-backed item comes back as a
-    /// `URL`, a data-backed one as `Data`, while `loadFileRepresentation`
-    /// obligingly spools the latter to a temporary file and hides the
-    /// difference.
-    ///
-    /// Deprecated in iOS 27 for `loadObject(ofClass:)`, which answers with an
-    /// object and so cannot tell the two apart either — and telling them apart
-    /// is the test. Ignored here and nowhere else.
+    /// `loadItem` is asked first, because it tells the two apart: a file comes
+    /// back as a `URL` and bytes as `Data`, where `loadFileRepresentation`
+    /// spools the bytes to a file and hides the difference. It is deprecated
+    /// in iOS 27 for `loadObject(ofClass:)`, which cannot tell them apart
+    /// either, so the warning is ignored here and nowhere else.
     @diagnose(DeprecatedDeclaration, as: ignored)
     static func receiveFile(
         ofType identifier: String,
@@ -462,8 +418,8 @@ private extension GPXExportTests {
         }
     }
 
-    /// A staged export as the purge sees one: a directory holding a file,
-    /// dated after it's filled so the write doesn't reset the date.
+    /// A staged export as the purge sees one. Dated after it is filled,
+    /// because the write would reset the date.
     static func stageDirectory(
         named name: String,
         in parent: URL,
@@ -488,7 +444,6 @@ private extension GPXExportTests {
 
 /// Shared with `GPXExportTests+FileName.swift`, which stages files of its own.
 extension GPXExportTests {
-    /// A staged export and the directory it was given to itself.
     static func discardStagedExport(at url: URL) {
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
