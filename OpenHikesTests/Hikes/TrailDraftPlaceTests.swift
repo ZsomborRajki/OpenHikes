@@ -109,7 +109,7 @@ struct TrailDraftPlaceTests {
         }
         #expect(draft.placeRows.map(\.place.name) == ["Near", "Far"])
 
-        draft.moveWaypoints(fromOffsets: IndexSet(integer: 1), toOffset: 0)
+        draft.arrangeRows(draft.rows(1, 0))
         await settleDelegateHop(until: "the places to be ranked the other way round") {
             draft.placeRows.map(\.place.name) == ["Far", "Near"]
         }

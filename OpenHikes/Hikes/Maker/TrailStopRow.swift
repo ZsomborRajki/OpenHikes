@@ -68,7 +68,7 @@ struct TrailStopRowView: View {
     let position: Int
     /// Moves the stop one row earlier or later, for VoiceOver. `nil` for an
     /// open field.
-    var onStep: ((AccessibilityAdjustmentDirection) -> Void)?
+    var onStep: ((TrailStopStep) -> Void)?
     /// Opens the search sheet on this row.
     var onSearch: () -> Void
     /// The stop whose card is up on the map, if one is. A closure, so it is
@@ -134,8 +134,14 @@ struct TrailStopRowView: View {
         .accessibilityHint("Opens a search for somewhere to put this stop")
         .accessibilityActions {
             if let onStep {
-                Button("Move Up") { onStep(.decrement) }
-                Button("Move Down") { onStep(.increment) }
+                // Only where there is a row to move past.
+                let ids = slots.map(\.id)
+                if TrailStopSlot.drop(in: ids, stepping: slot.id, .up) != nil {
+                    Button("Move Up") { onStep(.up) }
+                }
+                if TrailStopSlot.drop(in: ids, stepping: slot.id, .down) != nil {
+                    Button("Move Down") { onStep(.down) }
+                }
             }
         }
     }
