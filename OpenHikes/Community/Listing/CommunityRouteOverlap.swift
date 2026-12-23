@@ -9,16 +9,12 @@
 //  is a duplicate of part of it, and the traverse is no duplicate of the short
 //  walk. Intersection over union would call the two unrelated.
 //
-//  Points of the new route are tested against a grid of the old one, because
-//  point against point is 400 million distances for two routes of 20,000. The
-//  old route is *densified* first, so that a file with a point every 200 m
-//  still covers a walk down the middle of it.
-//
-//  A leg the recording was paused across is never densified, because nobody
-//  walked it (``RouteBoundary``): a drive between two pieces would cover a
-//  different hike along that road.
+//  A leg the recording was paused across is not trail, because nobody walked
+//  it (``RouteBoundary``): a drive between two pieces would cover a different
+//  hike along that road.
 //
 
+import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
@@ -42,29 +38,38 @@ nonisolated enum CommunityRouteOverlap {
     /// through it.
     static let sampleLimit = 400
 
-    /// A ceiling on the densified index, so that a pathological pair cannot
-    /// stall the sheet that asks. Past it the check finds less overlap, which
-    /// is the safe direction.
-    static let indexLimit = 200_000
-
-    /// The share of `route` that lies within ``toleranceMeters`` of `other`.
+    /// The share of `route` that lies within ``toleranceMeters`` of `other`:
+    /// each walked leg of `other` crosses off the samples beside it.
+    ///
+    /// All of it in the flat plane at `other`'s first point, which misreads a
+    /// distance east–west the further north or south of that point it is: the
+    /// tolerance is 0.3 m out after 40 km at 47° north and 1.4 m at 80°.
     static func coverage(of route: [RouteCoordinate], by other: [RouteCoordinate]) -> Double {
-        guard !route.isEmpty, !other.isEmpty else { return 0 }
-        let sampled = sample(route, limit: sampleLimit)
-        guard !sampled.isEmpty else { return 0 }
-
-        // The common case: two walks in different valleys, which would
-        // otherwise pay for an index.
-        guard boxesMeet(sampled, other) else { return 0 }
-
-        let origin = other[0].clCoordinate
-        let index = grid(of: other, origin: origin)
-        guard !index.isEmpty else { return 0 }
-
-        let matched = sampled.reduce(into: 0) { total, point in
-            if isCovered(point.clCoordinate, origin: origin, by: index) { total += 1 }
+        guard !route.isEmpty, let origin = other.first?.clCoordinate else { return 0 }
+        func offset(_ point: RouteCoordinate) -> CGPoint {
+            let meters = RouteGeometry.localOffset(from: origin, to: point.clCoordinate)
+            return CGPoint(x: meters.x, y: meters.y)
         }
-        return Double(matched) / Double(sampled.count)
+
+        let sampled = sample(route, limit: sampleLimit)
+        // West to east, so that a leg finds the few samples beside it by
+        // bisection: another walk in the same hills crosses none of them off,
+        // and would measure all 400 against every leg. A place that is no
+        // number has no order, and is nowhere near anything.
+        var uncovered = sampled.map(offset).filter { !$0.x.isNaN && !$0.y.isNaN }.sorted { $0.x < $1.x }
+        let readable = uncovered.count
+
+        for piece in other.trailRuns.pieces {
+            // From the piece's first point to itself, so that a lone fix
+            // between two pauses is a leg of no length.
+            var start = offset(other[piece.lowerBound])
+            for point in other[piece] {
+                let end = offset(point)
+                crossOff(&uncovered, beside: PlaneSegment(start: start, end: end))
+                start = end
+            }
+        }
+        return Double(readable - uncovered.count) / Double(sampled.count)
     }
 
     /// Whether `route` retraces `other` closely enough to be a second listing
@@ -73,86 +78,6 @@ nonisolated enum CommunityRouteOverlap {
         coverage(of: route, by: other) >= duplicateFraction
     }
 }
-
-// MARK: - The grid
-
-nonisolated private extension CommunityRouteOverlap {
-    /// A cell is one tolerance across, so a point's own cell and the eight
-    /// around it hold everything within the tolerance of it.
-    struct Cell: Hashable {
-        let x: Int
-        let y: Int
-    }
-
-    static func cell(x: Double, y: Double) -> Cell {
-        Cell(
-            x: Int((x / toleranceMeters).rounded(.down)),
-            y: Int((y / toleranceMeters).rounded(.down))
-        )
-    }
-
-    /// Local offsets of `route`, densified along each piece the pauses leave,
-    /// by cell. Every fix is indexed and no paused leg is.
-    static func grid(
-        of route: [RouteCoordinate],
-        origin: CLLocationCoordinate2D
-    ) -> [Cell: [(x: Double, y: Double)]] {
-        var index: [Cell: [(x: Double, y: Double)]] = [:]
-        var count = 0
-
-        func add(_ offset: (x: Double, y: Double)) {
-            index[cell(x: offset.x, y: offset.y), default: []].append(offset)
-            count += 1
-        }
-
-        for piece in route.trailRuns.pieces {
-            var previous: (x: Double, y: Double)?
-            for coordinate in route[piece] {
-                guard count < indexLimit else { return index }
-                let offset = RouteGeometry.localOffset(from: origin, to: coordinate.clCoordinate)
-                if let previous {
-                    // As many points as it takes for no two to be more than
-                    // half a tolerance apart.
-                    let span = hypot(offset.x - previous.x, offset.y - previous.y)
-                    let steps = Int((span / (toleranceMeters / 2)).rounded(.up))
-                    if steps > 1 {
-                        for step in 1..<steps where count < indexLimit {
-                            let fraction = Double(step) / Double(steps)
-                            add((
-                                x: previous.x + (offset.x - previous.x) * fraction,
-                                y: previous.y + (offset.y - previous.y) * fraction
-                            ))
-                        }
-                    }
-                }
-                add(offset)
-                previous = offset
-            }
-        }
-        return index
-    }
-
-    static func isCovered(
-        _ coordinate: CLLocationCoordinate2D,
-        origin: CLLocationCoordinate2D,
-        by index: [Cell: [(x: Double, y: Double)]]
-    ) -> Bool {
-        let offset = RouteGeometry.localOffset(from: origin, to: coordinate)
-        let home = cell(x: offset.x, y: offset.y)
-        for dx in -1...1 {
-            for dy in -1...1 {
-                guard let bucket = index[Cell(x: home.x + dx, y: home.y + dy)] else { continue }
-                for candidate in bucket
-                where hypot(candidate.x - offset.x, candidate.y - offset.y) <= toleranceMeters {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-}
-
-// MARK: - Sampling and bounds
 
 nonisolated private extension CommunityRouteOverlap {
     /// At most `limit` points, evenly spaced through `route`, always with the
@@ -163,85 +88,18 @@ nonisolated private extension CommunityRouteOverlap {
         return (0..<limit).map { route[Int((Double($0) * step).rounded())] }
     }
 
-    /// Whether the two bounding boxes come within a tolerance of each other. It
-    /// may only ever err towards yes: a pair let through costs one pass over
-    /// the grid, and one refused is a duplicate missed.
-    ///
-    /// So it pads by the tolerance as the grid measures it, and east–west at
-    /// the most poleward latitude either box reaches, where a degree of
-    /// longitude is shortest.
-    ///
-    /// Longitude is a circle, so the shorter gap of the two ways round counts.
-    /// A route with a leg across the antimeridian is densified onto ground
-    /// outside its own box, so it meets everything east–west and the grid
-    /// decides.
-    static func boxesMeet(_ route: [RouteCoordinate], _ other: [RouteCoordinate]) -> Bool {
-        let first = box(of: route)
-        let second = box(of: other)
-
-        let latitudePadding = toleranceMeters / gridMetersPerDegree(latitudeAt: 0)
-        guard first.minLatitude - latitudePadding <= second.maxLatitude,
-              second.minLatitude - latitudePadding <= first.maxLatitude
-        else { return false }
-
-        guard !first.crossesAntimeridian, !second.crossesAntimeridian else { return true }
-        let poleward = [first.minLatitude, first.maxLatitude, second.minLatitude, second.maxLatitude]
-            .map { min(abs($0), 90) }
-            .max() ?? 90
-        let longitudePadding = toleranceMeters / gridMetersPerDegree(longitudeAt: poleward)
-        let directGap = max(0, second.minLongitude - first.maxLongitude, first.minLongitude - second.maxLongitude)
-        let wrappedGap = 360 - max(first.maxLongitude - second.minLongitude, second.maxLongitude - first.minLongitude)
-        return min(directGap, wrappedGap) <= longitudePadding
-    }
-
-    /// Meters in a degree of latitude, as the grid counts them.
-    static func gridMetersPerDegree(latitudeAt latitude: Double) -> Double {
-        RouteGeometry.localOffset(
-            from: CLLocationCoordinate2D(latitude: latitude, longitude: 0),
-            to: CLLocationCoordinate2D(latitude: latitude + 1, longitude: 0)
-        ).y
-    }
-
-    /// Meters in a degree of longitude at `latitude`, as the grid counts them.
-    /// Next to nothing at a pole, which pads the box the whole way round.
-    static func gridMetersPerDegree(longitudeAt latitude: Double) -> Double {
-        RouteGeometry.localOffset(
-            from: CLLocationCoordinate2D(latitude: latitude, longitude: 0),
-            to: CLLocationCoordinate2D(latitude: latitude, longitude: 1)
-        ).x
-    }
-
-    struct Box {
-        let minLatitude: Double
-        let maxLatitude: Double
-        let minLongitude: Double
-        let maxLongitude: Double
-        let crossesAntimeridian: Bool
-    }
-
-    static func box(of route: [RouteCoordinate]) -> Box {
-        var minLatitude = Double.greatestFiniteMagnitude
-        var maxLatitude = -Double.greatestFiniteMagnitude
-        var minLongitude = Double.greatestFiniteMagnitude
-        var maxLongitude = -Double.greatestFiniteMagnitude
-        var crossesAntimeridian = false
-        var previousLongitude: Double?
-        for point in route {
-            minLatitude = min(minLatitude, point.latitude)
-            maxLatitude = max(maxLatitude, point.latitude)
-            minLongitude = min(minLongitude, point.longitude)
-            maxLongitude = max(maxLongitude, point.longitude)
-            if let previousLongitude, abs(point.longitude - previousLongitude) > 180 {
-                crossesAntimeridian = true
+    /// Removes every point within ``toleranceMeters`` of `leg` from `points`,
+    /// which are in order of `x`.
+    static func crossOff(_ points: inout [CGPoint], beside leg: PlaneSegment) {
+        let west = min(leg.start.x, leg.end.x) - toleranceMeters
+        let east = max(leg.start.x, leg.end.x) + toleranceMeters
+        var index = points.partitioningIndex { $0.x >= west }
+        while index < points.count, points[index].x <= east {
+            if leg.squaredDistance(to: points[index]) <= toleranceMeters * toleranceMeters {
+                points.remove(at: index)
+            } else {
+                index += 1
             }
-            previousLongitude = point.longitude
         }
-        return Box(
-            minLatitude: minLatitude,
-            maxLatitude: maxLatitude,
-            minLongitude: minLongitude,
-            maxLongitude: maxLongitude,
-            crossesAntimeridian: crossesAntimeridian
-        )
     }
 }

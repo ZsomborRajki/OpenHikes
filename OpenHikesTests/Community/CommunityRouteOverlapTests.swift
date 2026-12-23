@@ -8,8 +8,8 @@
 //  two recordings of a path are ever identical — so what is measured is
 //  coverage, and these fix the three things a coverage measure can get wrong:
 //  the direction it is asymmetric in, whether it survives a route recorded at
-//  a different point density, and whether it says no quickly for two walks
-//  that have nothing to do with each other.
+//  a different point density, and whether it says no to two walks that have
+//  nothing to do with each other.
 //
 
 import CoreLocation
@@ -101,19 +101,54 @@ struct CommunityRouteOverlapTests {
         #expect(!CommunityRouteOverlap.isDuplicate(second, of: first))
     }
 
-    /// **The densifying, which nothing else would catch.**
-    ///
-    /// The test is point-to-point, so a route recorded with a point every
-    /// 250 m would report almost no overlap with a walk straight down the
-    /// middle of it — the points are further apart than the tolerance is wide.
-    /// Interpolating the indexed route is what makes a GPX from another
-    /// provider comparable with a dense recording of the same trail.
+    /// The other route is measured by its legs and not by its points: one with
+    /// a point every 250 m, as a GPX from another provider can have, would
+    /// otherwise report almost no overlap with a walk straight down the middle
+    /// of it.
     @Test("a sparsely recorded route still covers a dense one")
     func sparseAgainstDense() {
         let sparse = Self.line(meters: 5000, count: 21)
         let dense = Self.line(meters: 5000, count: 500)
 
         #expect(CommunityRouteOverlap.isDuplicate(dense, of: sparse))
+    }
+
+    /// A loop of 800 m across, `count` points clockwise from its northern end.
+    private static func loop(count: Int) -> [RouteCoordinate] {
+        (0..<count).map { step in
+            let angle = 2 * Double.pi * Double(step) / Double(count)
+            return RouteCoordinate(
+                latitude: 47.6 + 400 * cos(angle) / RouteGeometry.metersPerDegreeLatitude,
+                longitude: 12.87 + 400 * sin(angle) / RouteGeometry.metersPerDegreeLongitude(atLatitude: 47.6)
+            )
+        }
+    }
+
+    /// Every other route here runs north, where the samples share one easting.
+    /// A loop's go out and come back, and each leg still has to find its own.
+    @Test("a loop is the same walk whichever way round it goes, and half of it is not")
+    func loopEitherWayRound() {
+        let loop = Self.loop(count: 200)
+
+        #expect(CommunityRouteOverlap.coverage(of: loop, by: loop.reversed()) == 1)
+        #expect(!CommunityRouteOverlap.isDuplicate(loop, of: Array(loop.prefix(100))))
+        #expect(CommunityRouteOverlap.isDuplicate(Array(loop.prefix(100)), of: loop))
+    }
+
+    /// Such a point is on nothing and covers nothing, and the rest of its route
+    /// is measured all the same.
+    @Test("a point that is not a number is not covered, and spoils no other")
+    func unreadablePoint() {
+        let loop = Self.loop(count: 200)
+        var broken = loop
+        for index in [50, 51, 120, 190] {
+            broken[index].latitude = .nan
+            broken[index].longitude = .nan
+        }
+
+        #expect(CommunityRouteOverlap.coverage(of: broken, by: loop) == 196.0 / 200)
+        #expect(CommunityRouteOverlap.coverage(of: loop, by: broken) > 0.95)
+        #expect(CommunityRouteOverlap.coverage(of: [broken[50]], by: [broken[50]]) == 0)
     }
 
     @Test("an empty route covers nothing and is covered by nothing")
@@ -124,8 +159,7 @@ struct CommunityRouteOverlapTests {
         #expect(CommunityRouteOverlap.coverage(of: [], by: []) == 0)
     }
 
-    /// The bounding-box rejection, asserted through the answer rather than by
-    /// reaching into it: two walks in different countries share no ground.
+    /// Two walks on different continents share no ground.
     @Test("walks in different places do not overlap")
     func farApart() {
         let alps = Self.line(meters: 3000, count: 120)
@@ -162,12 +196,11 @@ struct CommunityRouteOverlapTests {
         #expect(!CommunityRouteOverlap.isDuplicate(firstHalfThenAway, of: published))
     }
 
-    // MARK: - The bounding-box rejection, away from the equator and the date line
+    // MARK: - Away from the equator and at the date line
 
-    /// The case the issue was found with: two parallel lines at 60° north,
-    /// 0.0005° of longitude apart — about 28 m there, inside the tolerance. A
-    /// box padded by the equator's degree of longitude was too narrow by half
-    /// and refused the pair before the grid could measure it.
+    /// Two parallel lines at 60° north, 0.0005° of longitude apart: about 28 m
+    /// there, inside the tolerance, and 56 m by the equator's degree, outside
+    /// it.
     @Test("parallel lines a few tens of metres apart at 60° north are one path")
     func highLatitudeDegreeApart() {
         let first = (0..<120).map { step in
@@ -180,9 +213,8 @@ struct CommunityRouteOverlapTests {
     }
 
     /// Just inside the tolerance and just outside it, at every latitude from
-    /// the equator to the Arctic: the rejection may only ever pass a pair on
-    /// to the grid, never decide the answer, so a line 38 m off is covered
-    /// wherever it is walked and one 42 m off is not.
+    /// the equator to the Arctic: a line 38 m off is covered wherever it is
+    /// walked and one 42 m off is not.
     @Test(
         "the tolerance is the same number of metres at every latitude",
         arguments: [0.0, 1.0, 47.0, 60.0, 80.0, -60.0]
@@ -199,7 +231,7 @@ struct CommunityRouteOverlapTests {
     }
 
     /// Two lines either side of the antimeridian, neither crossing it: their
-    /// boxes sit at opposite ends of the longitude range and are a few metres
+    /// longitudes are at opposite ends of the range, and they are a few metres
     /// apart on the ground.
     @Test(
         "lines either side of the antimeridian are measured the short way round",
@@ -218,9 +250,8 @@ struct CommunityRouteOverlapTests {
         #expect(CommunityRouteOverlap.coverage(of: farEast, by: west) == 0)
     }
 
-    /// A sparse route whose one leg crosses the antimeridian is densified the
-    /// short way across it, onto ground outside the box its own points make.
-    /// A walk along that stretch has to reach the grid all the same.
+    /// A sparse route whose one leg crosses the antimeridian runs the short way
+    /// across it, over ground outside the range its own longitudes span.
     @Test("a leg across the antimeridian covers the ground between its ends")
     func legAcrossTheAntimeridian() {
         let sparse = [
@@ -260,7 +291,7 @@ struct CommunityRouteOverlapTests {
 
     /// The ground a recording was paused across was never walked, so a hike
     /// along it is a different walk, however neatly it fits between the two
-    /// pieces. Densifying the paused leg indexed it as trail and refused this.
+    /// pieces.
     @Test("a walk through another hike's paused transfer is not a retread of it")
     func pausedTransferIsNotTrail() {
         let between = Self.meridian(from: 47.02, to: 47.04)
@@ -269,8 +300,8 @@ struct CommunityRouteOverlapTests {
         #expect(!CommunityRouteOverlap.isDuplicate(between, of: Self.pausedTransfer))
     }
 
-    /// The control: each walked piece is still trail, densified as before, so
-    /// a walk along either one is a retread.
+    /// The control: each walked piece is still trail, so a walk along either
+    /// one is a retread.
     @Test("a walk along either walked piece is still a retread", arguments: [47.0, 47.05])
     func walkedPieceIsTrail(_ start: Double) {
         let along = Self.meridian(from: start, to: start + 0.01)
@@ -280,8 +311,8 @@ struct CommunityRouteOverlapTests {
     }
 
     /// A fix with a pause on both sides — a GPX `<trkseg>` of one point — is
-    /// still somewhere the hiker was, so it stays in the index; only the legs
-    /// to and from it are left out.
+    /// still somewhere the hiker was, so it covers the ground beside it; only
+    /// the legs to and from it are left out.
     @Test("a lone fix between two pauses is kept, and the legs to it are not")
     func loneFixIsKept() {
         let route = [
