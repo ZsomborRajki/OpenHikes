@@ -2,10 +2,10 @@
 //  TilePreviewFrameTests.swift
 //  OpenHikesTests
 //
-//  The ground a Settings map card is drawn from, and what each catalog entry
-//  draws it with. The block is snapped to the tile grid so a card is a cache
-//  hit the second time — a commercial source bills the first — and it has to
-//  stay a real block at the edges of the projection.
+//  The ground a map card on *Map Modes* is drawn from, and what each catalog
+//  entry draws it with. The block is snapped to the tile grid so a card is a
+//  cache hit the second time, and it has to stay a real block at the edges of
+//  the projection.
 //
 
 import CoreLocation
