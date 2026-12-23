@@ -24,10 +24,6 @@
 import Foundation
 
 enum PlaceSquares {
-    /// How far round an area's outline its squares reach, in kilometres: the
-    /// map's own 3 km and a search's 10 km, and a little over.
-    static let defaultMarginKilometers = 15.0
-
     /// The grid the outline is walked on: squares of a thirty-second of a
     /// degree, whose rows and columns run as `PlaceSquareGrid`'s do, so each
     /// lies in one square of it.
@@ -63,7 +59,6 @@ enum PlaceSquares {
 extension SquareSet {
     static let places = SquareSet(
         archive: .places,
-        defaultMarginKilometers: PlaceSquares.defaultMarginKilometers,
         contents: "with places",
         checkedSquares: nil,
         cover: { rings, margin in

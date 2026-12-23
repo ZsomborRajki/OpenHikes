@@ -188,6 +188,11 @@ tool_sources() {
 # How prepare_tool (Scripts/lib/swift-tool.sh) compiles the tool.
 tool_flags=(-O -swift-version 6 -warnings-as-errors -parse-as-library)
 
+# How far round an area's outline its map reaches unless told otherwise, in
+# kilometres. The tool has no margin of its own, for the map or for the squares
+# below, so every cut names each.
+default_margin=3
+
 # The files of squares an area has beside its map, in the order they are cut
 # and written down: each one's role, which is also its archive's list in the
 # app's manifest, its command and what its options begin with; how far round
@@ -233,6 +238,19 @@ archive_source() {
     printf 'r2:%s.pmtiles\n' "$name"
 }
 
+# `fetch_server_manifest <file> [may-be-missing]`: the server's list of areas,
+# into <file>. A bucket with none stops the script, or with `may-be-missing`
+# leaves no file.
+fetch_server_manifest() {
+    local file="$1" missing="${2:-}" status
+    status="$(r2_curl -o "$file" -w "%{http_code}" "$(r2_url countries/manifest.json)")"
+    case "$status $missing" in
+        "200 "*) ;;
+        "404 may-be-missing") rm -f "$file" ;;
+        *) die "R2 answered $status for countries/manifest.json" ;;
+    esac
+}
+
 # A Natural Earth file, downloaded once and held to its pinned SHA-256.
 natural_earth_file() {
     local url="$1" sha256="$2" file
@@ -256,6 +274,7 @@ read_cut_options() {
     shift
     square_files=()
     for index in "${!square_roles[@]}"; do square_files+=(""); done
+    margin="$default_margin"
     square_margins=("${square_default_margins[@]}")
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -289,7 +308,7 @@ find_square_files() {
 }
 
 build() {
-    local own_value="$repository_root/.build/offline-countries/out" planet_file="" extras_file="" only="" margin=3
+    local own_value="$repository_root/.build/offline-countries/out" planet_file="" extras_file="" only="" margin
     local square_files square_margins square_names index
     read_cut_options --out "$@"
     local out="$own_value"
@@ -426,12 +445,7 @@ upload() {
     done <<< "$listing"
 
     local server_manifest="$dir/.server-manifest.json" merged="$dir/.merged-manifest.json"
-    status="$(r2_curl -o "$server_manifest" -w "%{http_code}" "$base/countries/manifest.json")"
-    case "$status" in
-        200) ;;
-        404) rm -f "$server_manifest" ;;
-        *) die "R2 answered $status when asked for the manifest" ;;
-    esac
+    fetch_server_manifest "$server_manifest" may-be-missing
     "$tool" merge --server "$server_manifest" --build "$dir/manifest.json" --out "$merged"
     if [[ "$dry_run" == true ]]; then
         echo "offline-countries: would write the merged manifest ($merged)"
@@ -454,7 +468,7 @@ source_identity() {
 
 # `publish`: build and upload a batch at a time, as Usage says.
 publish() {
-    local own_value=20 planet_file="" extras_file="" only="" margin=3
+    local own_value=20 planet_file="" extras_file="" only="" margin
     local square_files square_margins square_names index
     read_cut_options --batch "$@"
     local batch_size="$own_value"
@@ -527,9 +541,8 @@ prune() {
     r2_load_keys
     prepare_tool "$tool" "${tool_flags[@]}"
     mkdir -p "$build_dir"
-    local manifest="$build_dir/.server-manifest.json" status
-    status="$(r2_curl -o "$manifest" -w "%{http_code}" "$(r2_url countries/manifest.json)")"
-    [[ "$status" == 200 ]] || die "R2 answered $status for countries/manifest.json; prune nothing without it"
+    local manifest="$build_dir/.server-manifest.json"
+    fetch_server_manifest "$manifest"
     local listed objects keys path
     listed="$("$tool" files "$manifest" | cut -f 1)"
     [[ -n "$listed" ]] || die "countries/manifest.json lists no files; prune nothing without them"
@@ -614,12 +627,11 @@ add_role() {
     done
     r2_load_keys
     prepare_tool "$tool" "${tool_flags[@]}"
-    local name status manifest="$build_dir/.server-manifest.json"
+    local name manifest="$build_dir/.server-manifest.json"
     name="$(archive_name "$role")"
     [[ -n "$file" ]] || file="$(archive_source "$name")"
     mkdir -p "$build_dir"
-    status="$(r2_curl -o "$manifest" -w "%{http_code}" "$(r2_url countries/manifest.json)")"
-    [[ "$status" == 200 ]] || die "R2 answered $status for countries/manifest.json"
+    fetch_server_manifest "$manifest"
     echo "offline-countries: cutting the $contents of the listed areas from $file"
     # The outlines the map was cut along, which the file is cut along too.
     local outline_file region_file

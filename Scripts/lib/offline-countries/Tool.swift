@@ -75,11 +75,11 @@ struct Options {
 
     func optional(_ name: String) -> String? { values[name] }
 
-    /// The margin `--<name>` gives, or `standard` where it is not given. One
-    /// that is no number stops the run: cut at the default instead, an area
-    /// would go up listed with a margin it does not have.
-    func kilometers(_ name: String, default standard: Double) -> Double {
-        guard let text = values[name] else { return standard }
+    /// The margin `--<name>` gives. One left out stops the run, as one that is
+    /// no number does, because an area cut along a margin nobody asked for
+    /// would go up like any other. `Scripts/offline-countries.sh` has them all.
+    func kilometers(_ name: String) -> Double {
+        let text = required(name)
         guard let kilometers = Self.kilometers(text) else { Tool.fail("--\(name) is \(text), not a number of kilometres") }
         return kilometers
     }
@@ -109,20 +109,25 @@ extension Tool {
     /// `areas`: every area `build` would cut, its code and, for a region,
     /// its country's, a line each.
     static func areas(_ options: Options) throws {
+        for area in try areas(from: options) { print([area.id, area.group].compactMap(\.self).joined(separator: "\t")) }
+    }
+
+    /// Every area of the plan `--countries` names, along the Natural Earth
+    /// outlines `--outlines` and `--regions` name.
+    static func areas(from options: Options) throws -> [AreaChoice] {
         let plan = try JSONDecoder().decode(
             AreaPlan.self,
             from: Data(contentsOf: URL(fileURLWithPath: options.required("countries")))
         )
-        let areas = try Areas.all(
+        return try Areas.all(
             plan: plan,
             countries: Outlines.features(at: URL(fileURLWithPath: options.required("outlines"))),
             regions: Outlines.features(at: URL(fileURLWithPath: options.required("regions")))
         )
-        for area in areas { print([area.id, area.group].compactMap(\.self).joined(separator: "\t")) }
     }
 
     static func build(_ options: Options) async throws {
-        let margin = options.kilometers("margin-km", default: 3)
+        let margin = options.kilometers("margin-km")
         let planet = try await Extractor(source: openSource(options.required("planet")))
         let extras = try await Extractor(source: openSource(options.required("extras")))
         var squares: [SquareSource] = []
@@ -143,15 +148,7 @@ extension Tool {
             }
             return generation
         }
-        let plan = try JSONDecoder().decode(
-            AreaPlan.self,
-            from: Data(contentsOf: URL(fileURLWithPath: options.required("countries")))
-        )
-        var choices = try Areas.all(
-            plan: plan,
-            countries: Outlines.features(at: URL(fileURLWithPath: options.required("outlines"))),
-            regions: Outlines.features(at: URL(fileURLWithPath: options.required("regions")))
-        )
+        var choices = try areas(from: options)
         if let only = options.optional("only") {
             // An area by its code, or every region of a split country by its.
             let wanted = Set(only.split(separator: ",").map(String.init))
@@ -195,16 +192,15 @@ extension Tool {
         let squares: [SquareSource]
     }
 
-    /// The four map files of an area: which archive each is cut from, between
-    /// which zooms, and what goes between the area's code and the build in
-    /// its name.
-    static func parts(of cut: Cut) -> [(OfflineCountryManifest.Role, Extractor, ClosedRange<Int>, [UInt8], String)] {
+    /// The four map files of an area: which archive each is cut from, and
+    /// between which zooms.
+    static func parts(of cut: Cut) -> [(OfflineCountryManifest.Role, Extractor, ClosedRange<Int>, [UInt8])] {
         let extrasZoom = Int(cut.extras.header.minimumZoom)
         return [
-            (.basemap, cut.planet, 0...baseZoom, cut.metadata, ""),
-            (.extras, cut.extras, extrasZoom...baseZoom, cut.extrasMetadata, "extras-"),
-            (.detail, cut.planet, detailZoom...detailZoom, cut.metadata, "detail-"),
-            (.detailExtras, cut.extras, detailZoom...detailZoom, cut.extrasMetadata, "detail-extras-"),
+            (.basemap, cut.planet, 0...baseZoom, cut.metadata),
+            (.extras, cut.extras, extrasZoom...baseZoom, cut.extrasMetadata),
+            (.detail, cut.planet, detailZoom...detailZoom, cut.metadata),
+            (.detailExtras, cut.extras, detailZoom...detailZoom, cut.extrasMetadata),
         ]
     }
 
@@ -215,23 +211,16 @@ extension Tool {
         print("\(choice.id): \(tiles.count) tiles, \(coverage.count(atZoom: detailZoom)) at zoom \(detailZoom)")
         let bounds = coverage.bounds
         var files: [OfflineCountryManifest.File] = []
-        for (role, source, zooms, metadata, infix) in parts(of: cut) {
-            let name = "\(choice.id)-\(infix)\(cut.build).pmtiles"
+        for (role, source, zooms, metadata) in parts(of: cut) {
+            let name = OfflineCountryManifest.File.name(area: choice.id, build: cut.build, role: role)
             let url = cut.output.appending(path: name)
             let chosen = tiles.filter { zooms.contains($0.z) }
             let ids = chosen.map { PMTilesTileID.id(z: $0.z, x: $0.x, y: $0.y) }.sorted()
             let located = try await source.locate(ids)
-            var header = PMTilesHeader()
-            header.minimumZoom = UInt8(zooms.lowerBound)
-            header.maximumZoom = UInt8(zooms.upperBound)
-            header.bounds = [bounds.west, bounds.south, bounds.east, bounds.north].map { Int32(($0 * 1e7).rounded()) }
-            header.center = [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2]
-                .map { Int32(($0 * 1e7).rounded()) }
-            header.centerZoom = UInt8(min(7, zooms.upperBound))
             let written = try await source.write(
                 located,
                 to: url,
-                header: header,
+                header: header(zooms: zooms, centerZoom: min(7, zooms.upperBound), bounds: bounds),
                 metadata: labeled(metadata, country: choice.id, build: cut.build)
             )
             print("  \(name): \(written.addressed) tiles, \(written.contents) distinct, \(written.bytes) bytes")
@@ -269,6 +258,22 @@ extension Tool {
             outline: rings.compactMap { Outlines.simplified($0, tolerance: outlineTolerance) },
             files: files
         )
+    }
+
+    /// A cut archive's header, but for what `Extractor.write` fills in.
+    static func header(
+        zooms: ClosedRange<Int>,
+        centerZoom: Int,
+        bounds: (west: Double, south: Double, east: Double, north: Double)
+    ) -> PMTilesHeader {
+        var header = PMTilesHeader()
+        header.minimumZoom = UInt8(zooms.lowerBound)
+        header.maximumZoom = UInt8(zooms.upperBound)
+        header.bounds = [bounds.west, bounds.south, bounds.east, bounds.north].map { Int32(($0 * 1e7).rounded()) }
+        header.center = [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2]
+            .map { Int32(($0 * 1e7).rounded()) }
+        header.centerZoom = UInt8(centerZoom)
+        return header
     }
 
     /// The source's metadata, saying which country and build it was cut for,
@@ -320,23 +325,11 @@ extension Tool {
 
     static let serverAttempts = 3
 
-    /// The tile server's bytes for `url`, from its first answer that is a
-    /// 200: an error, or a 5xx a busy Worker gives now and then, is the
+    /// The tile server's answer for a tile: its bytes for a 200, `.some(nil)`
+    /// for a 204, which is no tile, and `nil` where it gave neither after a few
+    /// tries. An error, or a 5xx a busy Worker gives now and then, is the
     /// network's and is asked again, where different bytes are the cut's.
-    static func served(_ url: URL) async -> [UInt8]? {
-        for attempt in 1...serverAttempts {
-            if let (data, response) = try? await URLSession.shared.data(from: url),
-               (response as? HTTPURLResponse)?.statusCode == 200 {
-                return Array(data)
-            }
-            try? await Task.sleep(for: .seconds(attempt))
-        }
-        return nil
-    }
-
-    /// The tile server's answer for a square: its bytes for a 200, `.some(nil)`
-    /// for a 204, and `nil` where it gave neither after a few tries.
-    static func servedSquare(_ url: URL) async -> [UInt8]?? {
+    static func served(_ url: URL) async -> [UInt8]?? {
         for attempt in 1...serverAttempts {
             if let (data, response) = try? await URLSession.shared.data(from: url),
                let status = (response as? HTTPURLResponse)?.statusCode {
@@ -378,15 +371,7 @@ extension Tool {
             OfflineCountryManifest.self,
             from: Data(contentsOf: URL(fileURLWithPath: options.required("manifest")))
         )
-        let plan = try JSONDecoder().decode(
-            AreaPlan.self,
-            from: Data(contentsOf: URL(fileURLWithPath: options.required("countries")))
-        )
-        let areas = try Areas.all(
-            plan: plan,
-            countries: Outlines.features(at: URL(fileURLWithPath: options.required("outlines"))),
-            regions: Outlines.features(at: URL(fileURLWithPath: options.required("regions")))
-        )
+        let areas = try areas(from: options)
         let outlines = Dictionary(areas.map { ($0.id, $0.rings) }, uniquingKeysWith: { first, _ in first })
         let output = URL(fileURLWithPath: options.required("out"), isDirectory: true)
         var countries = listed.countries

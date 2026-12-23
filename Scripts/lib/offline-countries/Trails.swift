@@ -17,9 +17,6 @@
 import Foundation
 
 enum TrailSquares {
-    /// How far round an area's outline its squares reach, in kilometres.
-    static let defaultMarginKilometers = 50.0
-
     /// `TrailCellGrid`'s squares, whose rows run from the South Pole as the
     /// cover's do.
     static let cover = SquareCover(perDegree: TrailCellGrid.cellsPerDegree)
@@ -41,7 +38,6 @@ enum TrailSquares {
 extension SquareSet {
     static let trails = SquareSet(
         archive: .trails,
-        defaultMarginKilometers: TrailSquares.defaultMarginKilometers,
         contents: "with routes",
         checkedSquares: nil,
         cover: { rings, margin in

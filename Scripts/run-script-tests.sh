@@ -6879,9 +6879,10 @@ if expect_status 0 \
     pass
 fi
 
-# A margin that is no number stops the run before any archive is opened: read
-# as the default, an area would be cut at one margin and written down with
-# another. One that is a number goes on, here to the archive that is not there.
+# A margin that is no number, or is left out, stops the run before any archive
+# is opened: cut along another, an area would be written down with a margin it
+# does not have. One that is a number goes on, here to the archive that is not
+# there.
 offline_tool="$OPENHIKES_OFFLINE_COUNTRIES_BUILD/offline-countries"
 for margin in 5,5 "5 km" ""; do
     run_script "offline-countries refuses a margin of '$margin' for the map" \
@@ -6906,6 +6907,15 @@ for margin_of in trails elevation routing places; do
         "$offline_tool" "$margin_of" "--$margin_of" "$work/no-archive.pmtiles" "--$margin_of-margin-km" 5,5
     if expect_status 1 \
         && expect_contains "$output" "--$margin_of-margin-km is 5,5, not a number of kilometres" "the error"; then
+        pass
+    fi
+done
+for command_margin in build:planet:margin-km trails:trails:trails-margin-km; do
+    IFS=: read -r cut_command cut_archive cut_margin <<< "$command_margin"
+    run_script "offline-countries $cut_command names the margin it was not given" \
+        "$offline_tool" "$cut_command" "--$cut_archive" "$work/no-archive.pmtiles"
+    if expect_status 1 \
+        && expect_contains "$output" "--$cut_margin is required" "the error"; then
         pass
     fi
 done
@@ -8334,6 +8344,17 @@ run_script "offline-countries prune deletes nothing while the manifest lists an 
     "$offline_countries" prune
 if expect_status 1 \
     && expect_contains "$output" "lists countries/SI-20261118.pmtiles, which the bucket does not hold" "the error"; then
+    pass
+fi
+
+# Only an upload goes on without a manifest on the server: it writes the first.
+mv "$STUB_BUCKET/countries/manifest.json" "$bucket_work/countries-manifest.json"
+run_script "offline-countries prune deletes nothing while the server has no manifest" \
+    "$offline_countries" prune
+mv "$bucket_work/countries-manifest.json" "$STUB_BUCKET/countries/manifest.json"
+if expect_status 1 \
+    && expect_contains "$output" "R2 answered 404 for countries/manifest.json" "the error" \
+    && expect_absent "$calls" "DELETE" "the requests"; then
     pass
 fi
 
