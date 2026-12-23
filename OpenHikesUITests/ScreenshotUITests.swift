@@ -162,10 +162,8 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// The frame that names the four maps the rest of the set is drawn on.
     /// They are the first four cards, which is as many as the 6.9" phone's
     /// row shows: OpenHikes, OpenHikes Dark, OpenHikes Terrain and OpenHikes
-    /// Terrain Dark. As a hiker without Pro sees them, the two dark ones
-    /// with their locks, so the frame says which maps are bought rather than
-    /// showing them all as included. See ``showRouteUnderMapModes(in:)`` for
-    /// how the walk is kept in sight.
+    /// Terrain Dark. See ``showRouteUnderMapModes(in:)`` for how the walk is
+    /// kept in sight.
     ///
     /// It is also the one frame with the hiking routes drawn on its map,
     /// under the card that names them: every waymarked route OpenStreetMap
@@ -239,7 +237,7 @@ extension ScreenshotUITests {
     /// because App Store Connect orders screenshots by upload order and the
     /// first three are the ones that appear in search results: the map at its
     /// best, the thing a hiking app is opened for, and where to walk next.
-    /// `Screenshots/README.md` argues the order frame by frame.
+    /// The order is argued in `Screenshots/README.md`.
     enum Frame: String {
         case terrain = "01-the-trail-in-3d"
         case recording = "02-recording-a-hike"
