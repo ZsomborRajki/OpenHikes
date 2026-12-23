@@ -30,11 +30,6 @@ import os
 import SwiftUI
 
 extension CommunityHikeView {
-    /// Where a failed Commons fetch goes instead of onto the screen.
-    static var commonsLogger: Logger {
-        Logger(subsystem: "OpenHikes", category: "Community")
-    }
-
     /// Asks Commons for the photographs taken along `route`, and hangs them on
     /// the detail already on screen as they land.
     ///
@@ -70,7 +65,7 @@ extension CommunityHikeView {
                     receive(progress)
                 }
             } catch {
-                Self.commonsLogger.debug(
+                Self.fetchLogger.debug(
                     "Could not load Commons photos: \(error.publicLogText, privacy: .public)"
                 )
                 return

@@ -332,14 +332,14 @@ nonisolated enum CommonsPhotoQuery {
         named titles: [String],
         from data: Data,
         timeZone: TimeZone = .current
-    ) throws -> [String: CommonsFileAnswer] {
+    ) throws -> [String: CommonsAnswer<CommonsFile>] {
         let answer = try JSONDecoder().decode(ImageInfoAnswer.self, from: data)
         if let error = answer.error { throw failure(for: error) }
         let renamed = Dictionary((answer.query?.normalized ?? []).map { ($0.from, $0.to) }) { first, _ in first }
         let pages = Dictionary(
             (answer.query?.pages ?? []).compactMap { page in page.title.map { ($0, page) } }
         ) { first, _ in first }
-        var answers: [String: CommonsFileAnswer] = [:]
+        var answers: [String: CommonsAnswer<CommonsFile>] = [:]
         for title in titles {
             let asked = fileNamespacePrefix + title
             guard let page = pages[renamed[asked] ?? asked] else { continue }
@@ -348,7 +348,7 @@ nonisolated enum CommonsPhotoQuery {
                 // moment rather than a *no*: the file is still there.
                 guard info.thumberror == nil else { continue }
                 answers[title] = file(pageID: pageID, info: info, timeZone: timeZone)
-                    .map(CommonsFileAnswer.file) ?? .refused
+                    .map(CommonsAnswer.found) ?? .refused
             } else if page.missing || page.invalid {
                 answers[title] = .refused
             }
@@ -362,7 +362,7 @@ nonisolated enum CommonsPhotoQuery {
     /// Refused when the file has gone, or has no revision by that hash any
     /// more — deleted, hidden, or further back than the answer reaches — and
     /// not answered when the answer says nothing usable this time.
-    static func thumbnail(ofRevision sha1: String, from data: Data) throws -> CommonsRevisionAnswer {
+    static func thumbnail(ofRevision sha1: String, from data: Data) throws -> CommonsAnswer<URL> {
         let answer = try JSONDecoder().decode(ImageInfoAnswer.self, from: data)
         if let error = answer.error { throw failure(for: error) }
         guard let page = answer.query?.pages.first else { return .unanswered }
@@ -370,7 +370,7 @@ nonisolated enum CommonsPhotoQuery {
         guard !page.imageinfo.isEmpty else { return .unanswered }
         guard let revision = page.imageinfo.first(where: { $0.sha1 == sha1 }) else { return .refused }
         guard revision.thumberror == nil else { return .unanswered }
-        return shownThumbnail(revision.thumburl).map(CommonsRevisionAnswer.thumbnail) ?? .refused
+        return shownThumbnail(revision.thumburl).map(CommonsAnswer.found) ?? .refused
     }
 
     /// A thumbnail address the API handed back, if it is one this app fetches
@@ -444,30 +444,33 @@ nonisolated struct CommonsImageInfo: Equatable, Sendable {
     var answered: Set<Int>
 }
 
-/// What Commons answered about one file asked for by name — see
-/// ``CommonsPhotoQuery/files(named:from:timeZone:)``.
-nonisolated enum CommonsFileAnswer: Equatable, Sendable {
-    /// A file this app may show, and where its thumbnail is.
-    case file(CommonsFile)
-    /// Commons answered, and it is not one: deleted, never there, or no
-    /// longer a photograph under a licence this app can honour.
+/// What asking Commons for one thing came to.
+///
+/// The last two are never one: a refusal is remembered for the launch, and an
+/// unanswered question is asked again.
+nonisolated enum CommonsAnswer<Value: Equatable & Sendable>: Equatable, Sendable {
+    case found(Value)
+    /// Commons answered, and has none this app may show: the file or its
+    /// revision is gone, is no longer a photograph under a licence this app
+    /// can honour, or is no longer the picture a copy's credit describes.
     case refused
-}
-
-/// What Commons answered about one revision of a file — see
-/// ``CommonsPhotoQuery/thumbnail(ofRevision:from:)``.
-nonisolated enum CommonsRevisionAnswer: Equatable, Sendable {
-    /// The file, or that revision of it, is gone.
-    case refused
-    /// Where that revision's thumbnail is.
-    case thumbnail(URL)
-    /// Nothing usable came back this time.
+    /// Nothing came back to go on: no connection, Low Data Mode, a busy or
+    /// failed answer, a download cut short. Worth asking again later.
     case unanswered
+
+    /// What `next` comes to for the value found, or this answer when none was.
+    func then<Next>(_ next: (Value) async -> CommonsAnswer<Next>) async -> CommonsAnswer<Next> {
+        switch self {
+        case .found(let value): await next(value)
+        case .refused: .refused
+        case .unanswered: .unanswered
+        }
+    }
 }
 
 /// A geotagged file near a stretch of a route, before anything is known about
 /// it but where its camera stood.
-nonisolated struct CommonsPhotoCandidate: Equatable, Sendable {
+nonisolated struct CommonsPhotoCandidate: CommonsPaged, Equatable, Sendable {
     var pageID: Int
     var latitude: Double
     var longitude: Double

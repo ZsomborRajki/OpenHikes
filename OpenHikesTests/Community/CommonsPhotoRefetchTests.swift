@@ -18,7 +18,7 @@ import Testing
 
 @Suite("Commons photo refetch", .timeLimit(.minutes(1)))
 struct CommonsPhotoRefetchTests {
-    private static let picture = CommonsPictureAnswer.picture(CommonsRefetchStub.thumbnail)
+    private static let picture = CommonsAnswer<Data>.found(CommonsRefetchStub.thumbnail)
 
     /// A saved copy of the file `name`, pinned as the stub's copies are.
     private static func copy(
@@ -238,14 +238,14 @@ struct CommonsPhotoRefetchTests {
 
         async let first = refetch.picture(of: Self.copy("First.jpg"))
         await settleDelegateHop(until: "the first question is out") { commons.isHoldingQuestion }
-        let answers = await withTaskGroup(of: CommonsPictureAnswer.self) { group in
+        let answers = await withTaskGroup(of: CommonsAnswer<Data>.self) { group in
             // One at a time, so the order they wait in is the order asked.
             for name in names {
                 group.addTask { await refetch.picture(of: Self.copy(name)) }
                 await Self.waitUntil(refetch, has: 1, waitingOn: name)
             }
             commons.answerHeldQuestion()
-            var answers: [CommonsPictureAnswer] = []
+            var answers: [CommonsAnswer<Data>] = []
             for await answer in group { answers.append(answer) }
             return answers
         }
@@ -290,7 +290,7 @@ struct CommonsPhotoRefetchTests {
 
         async let first = refetch.picture(of: Self.copy("First.jpg"))
         await settleDelegateHop(until: "the first question is out") { commons.isHoldingQuestion }
-        let answers = await withTaskGroup(of: CommonsPictureAnswer.self) { group in
+        let answers = await withTaskGroup(of: CommonsAnswer<Data>.self) { group in
             for copy in copies {
                 group.addTask { await refetch.picture(of: copy) }
             }
@@ -298,7 +298,7 @@ struct CommonsPhotoRefetchTests {
                 await Self.waitUntil(refetch, has: 1, waitingOn: name)
             }
             commons.answerHeldQuestion()
-            var answers: [CommonsPictureAnswer] = []
+            var answers: [CommonsAnswer<Data>] = []
             for await answer in group { answers.append(answer) }
             return answers
         }
@@ -320,7 +320,7 @@ struct CommonsPhotoRefetchTests {
         let names = (0..<(turns + 2)).map { "Photo_\($0).jpg" }
         let copies = names.map { Self.copy($0) }
 
-        let answers = await withTaskGroup(of: CommonsPictureAnswer.self) { group in
+        let answers = await withTaskGroup(of: CommonsAnswer<Data>.self) { group in
             for copy in copies {
                 group.addTask { await refetch.picture(of: copy) }
             }
@@ -330,7 +330,7 @@ struct CommonsPhotoRefetchTests {
             // The two waiting for a turn have not been asked for.
             #expect(commons.downloads.count == turns)
             commons.releaseDownloads()
-            var answers: [CommonsPictureAnswer] = []
+            var answers: [CommonsAnswer<Data>] = []
             for await answer in group { answers.append(answer) }
             return answers
         }

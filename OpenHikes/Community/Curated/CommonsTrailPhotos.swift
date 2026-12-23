@@ -84,7 +84,7 @@ nonisolated enum CommonsTrailPhotos {
     static let perAuthorLimit = 3
 
     /// One file, standing on the line.
-    struct Placed: Equatable, Sendable {
+    struct Placed: CommonsPaged, Equatable, Sendable {
         var pageID: Int
         /// The point on the line nearest where the camera stood — the pin.
         var latitude: Double
@@ -152,19 +152,7 @@ nonisolated enum CommonsTrailPhotos {
     /// Deterministic: ties go to the lower page id, so the same answer always
     /// draws the same strip.
     static func spread(_ placed: [Placed], limit: Int, over length: Double) -> [Placed] {
-        guard limit > 0 else { return [] }
-        guard placed.count > limit else { return placed.sorted(by: walkingOrder) }
-        let byStretch = Dictionary(grouping: placed) { stretch(of: $0, limit: limit, over: length) }
-        var picked = byStretch.values.compactMap { $0.min(by: closerToTheLine) }
-        if picked.count < limit {
-            // `min(count:)` rather than a sort and a `prefix`: the rest can be
-            // most of what every circle along the route found, and only the
-            // room left is kept.
-            let taken = Set(picked.map(\.pageID))
-            let rest = placed.filter { !taken.contains($0.pageID) }
-            picked += rest.min(count: limit - picked.count, sortedBy: closerToTheLine)
-        }
-        return picked.sorted(by: walkingOrder)
+        picker(limit: limit, over: length).spread(placed)
     }
 
     /// At most `limit` of `placed`, spread along the route as
@@ -187,18 +175,17 @@ nonisolated enum CommonsTrailPhotos {
         limit: Int,
         over length: Double
     ) -> [Placed] {
-        let (preferred, heldBack) = CommonsAuthorBudget.partition(placed.sorted(by: closerToTheLine)) { photo in
-            authors[photo.pageID]
-        }
-        let first = spread(preferred, limit: limit, over: length)
-        guard first.count < limit else { return first }
-        let covered = Set(first.map { stretch(of: $0, limit: limit, over: length) })
-        let gaps = Dictionary(grouping: heldBack) { stretch(of: $0, limit: limit, over: length) }
-            .filter { !covered.contains($0.key) }
-            .values
-            .compactMap { $0.min(by: closerToTheLine) }
-            .min(count: limit - first.count, sortedBy: closerToTheLine)
-        return (first + gaps).sorted(by: walkingOrder)
+        picker(limit: limit, over: length).chosen(placed, authors: authors)
+    }
+
+    private static func picker(limit: Int, over length: Double) -> CommonsPhotoPicker<Placed, Int> {
+        CommonsPhotoPicker(
+            limit: limit,
+            bucket: { stretch(of: $0, limit: limit, over: length) },
+            isBetter: closerToTheLine,
+            isBetterInBucket: { lhs, rhs, _ in closerToTheLine(lhs, rhs) },
+            isShownBefore: walkingOrder
+        )
     }
 
     /// Which of `limit` equal lengths of a route `length` metres long a

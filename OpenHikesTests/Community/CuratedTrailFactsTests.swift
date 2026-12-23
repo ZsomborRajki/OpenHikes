@@ -46,7 +46,7 @@ struct CuratedTrailFactsTests {
     /// measures on: its 6_371_008.8 m radius times a degree in radians.
     ///
     /// Spelled out so ``line(endGapMeters:)`` can be asked for a gap in the
-    /// unit ``CuratedTrailFacts/loopToleranceMeters`` is stated in, rather
+    /// unit ``RouteShape/closingToleranceMeters`` is stated in, rather
     /// than leaving a reader to work out what 0.0013° of latitude is meant to
     /// mean.
     private static let metersPerDegreeLatitude = 111_194.9
@@ -311,7 +311,7 @@ struct CuratedTrailFactsTests {
     /// walking it.
     @Test("two ends inside the tolerance are one place")
     func endsInsideToleranceAreALoop() {
-        let gap = CuratedTrailFacts.loopToleranceMeters - Self.toleranceMargin
+        let gap = RouteShape.closingToleranceMeters - Self.toleranceMargin
         let shape = CuratedTrailFacts.trailShape(roundtrip: nil, route: Self.line(endGapMeters: gap))
 
         #expect(shape == .loop)
@@ -323,7 +323,7 @@ struct CuratedTrailFactsTests {
     /// out-and-back that gets called one.
     @Test("two ends beyond the tolerance are two places")
     func endsBeyondToleranceArePointToPoint() {
-        let gap = CuratedTrailFacts.loopToleranceMeters + Self.toleranceMargin
+        let gap = RouteShape.closingToleranceMeters + Self.toleranceMargin
         let shape = CuratedTrailFacts.trailShape(roundtrip: nil, route: Self.line(endGapMeters: gap))
 
         #expect(shape == .pointToPoint)
@@ -353,7 +353,7 @@ struct CuratedTrailFactsTests {
     /// to exclude.
     @Test("a line of two points has a shape, because two ends are all this reads")
     func aTwoPointLineIsAShape() {
-        let gapDegrees = (CuratedTrailFacts.loopToleranceMeters + Self.toleranceMargin)
+        let gapDegrees = (RouteShape.closingToleranceMeters + Self.toleranceMargin)
             / Self.metersPerDegreeLatitude
         let open = [
             RouteCoordinate(latitude: Self.startLatitude, longitude: Self.startLongitude),

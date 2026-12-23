@@ -2,7 +2,7 @@
 //  CommunityFailureSections.swift
 //  OpenHikes
 //
-//  The three ways a community screen says a request failed, each of which was
+//  The four ways a community screen says a request failed, each of which was
 //  written more than once.
 //
 //  ``CommunityRetryableFailureSection`` is what a screen shows when the
@@ -20,9 +20,11 @@
 //  ``SwiftUI/View/communityFailureAlert(_:failure:)`` is the third: an action
 //  somebody tapped and is waiting on — a take-down, a review decision — that
 //  came back refused, with nothing left on screen to hang a notice under.
+//  ``SwiftUI/View/unlistedCleanupAlert(failure:message:)`` is the fourth: a
+//  take-down that happened, and left something behind.
 //
-//  What varies between the two uses of each is the accessibility identifier,
-//  so that is what they take. The automation names every screen separately
+//  What varies between the two uses of each view is the accessibility
+//  identifier, so that is what they take. The automation names every screen separately
 //  and should keep doing so: "the review screen failed" and "the photo review
 //  screen failed" are different facts about a build.
 //
@@ -98,6 +100,27 @@ extension View {
             Button("OK", role: .cancel) { binding.wrappedValue = nil }
         } message: { failure in
             Text(failure.recoverySuggestion ?? failure.localizedDescription)
+        }
+    }
+
+    /// An alert for a take-down that took something off the list and could not
+    /// delete the copy behind it.
+    ///
+    /// Not ``communityFailureAlert(_:failure:)``: that one says what could not
+    /// be done, and this take-down did happen. `message` says what happened,
+    /// what is left, the failure's own suggestion, and where the retry lives.
+    func unlistedCleanupAlert(
+        failure binding: Binding<CommunityFailure?>,
+        message: @escaping (CommunityFailure) -> Text
+    ) -> some View {
+        alert(
+            "Taken down, but not deleted",
+            isPresented: binding.isPresent(),
+            presenting: binding.wrappedValue
+        ) { _ in
+            Button("OK", role: .cancel) { binding.wrappedValue = nil }
+        } message: { failure in
+            message(failure)
         }
     }
 }

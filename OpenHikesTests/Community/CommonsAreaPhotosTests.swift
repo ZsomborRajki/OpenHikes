@@ -141,6 +141,25 @@ struct CommonsAreaPhotosTests {
         #expect(chosen.map(\.pageID) == [0, 1, 2, 4])
     }
 
+    /// Unlike a cell's first pick, which is the photograph nearest the middle
+    /// of the cell.
+    @Test("of two held-back photographs in one open cell, the one nearest the middle of the area fills it")
+    func anOpenCellTakesTheOneNearestTheMiddleOfTheArea() {
+        let run = [
+            Self.candidate(0, north: 100, east: 100),
+            Self.candidate(1, north: 120, east: 100),
+            Self.candidate(2, north: 140, east: 100),
+        ]
+        let atTheCellsMiddle = Self.candidate(3, north: -1000, east: -1000)
+        let nearTheAreasMiddle = Self.candidate(4, north: -200, east: -200)
+        let all = run + [atTheCellsMiddle, nearTheAreasMiddle]
+        let authors = Dictionary(uniqueKeysWithValues: all.map { ($0.pageID, "Uploader") })
+
+        let chosen = CommonsAreaPhotos.chosen(all, authors: authors, limit: 4, in: Self.area)
+
+        #expect(chosen.map(\.pageID) == [0, 1, 2, 4])
+    }
+
     @Test("an area wider than a geosearch may ask about is asked at the ceiling")
     func aWideAreaIsClamped() {
         let wide = CommunitySearchArea(coordinate: Self.middle, radiusMeters: 25_000)

@@ -62,19 +62,6 @@ import Foundation
 import OpenHikesData
 import os
 
-/// What asking Commons again for one saved copy's picture came to.
-nonisolated enum CommonsPictureAnswer: Equatable, Sendable {
-    /// The thumbnail's bytes, an image.
-    case picture(Data)
-    /// Commons answered, and can no longer give this copy's picture: the file
-    /// is gone, is no longer one this app may show, or is no longer the
-    /// picture the copy's credit describes.
-    case refused
-    /// Nothing came back to go on: no connection, Low Data Mode, a busy or
-    /// failed answer, a download cut short. Worth asking again later.
-    case unanswered
-}
-
 /// What a saved copy of a Commons photograph says about the file it came
 /// from: the name it is asked for by, and what Commons has to say back for
 /// the picture to be this copy's.
@@ -138,7 +125,7 @@ actor CommonsPhotoRefetch {
     typealias Transport = WikimediaSession.Transport
 
     /// Who is waiting for what Commons says about one name.
-    private typealias Waiters = [CheckedContinuation<CommonsFileAnswer?, Never>]
+    private typealias Waiters = [CheckedContinuation<CommonsAnswer<CommonsFile>, Never>]
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "HikePhotos")
 
@@ -163,7 +150,7 @@ actor CommonsPhotoRefetch {
     private var isAsking = false
     /// Thumbnails on their way, so two views showing one picture fetch it
     /// once.
-    private var downloading: [URL: Task<CommonsPictureAnswer, Never>] = [:]
+    private var downloading: [URL: Task<CommonsAnswer<Data>, Never>] = [:]
     /// The turns thumbnails take to come down:
     /// ``WikimediaCommonsSource/parallelDownloads`` at a time, the limit a
     /// preview's downloads keep to on the same image servers. A strip flicked
@@ -186,7 +173,7 @@ actor CommonsPhotoRefetch {
     /// Waits for its turn, and is not cut short by a cancellation: the file it
     /// fetches is kept, so a tile scrolled away before it arrived still finds
     /// it there the next time.
-    func picture(of copy: CommonsCopy) async -> CommonsPictureAnswer {
+    func picture(of copy: CommonsCopy) async -> CommonsAnswer<Data> {
         guard !refusedCopies.contains(copy) else { return .refused }
         let answer = await freshPicture(of: copy)
         if answer == .refused { refusedCopies.insert(copy) }
@@ -211,31 +198,22 @@ actor CommonsPhotoRefetch {
 
 private extension CommonsPhotoRefetch {
     /// What Commons gives for `copy`, asked afresh.
-    func freshPicture(of copy: CommonsCopy) async -> CommonsPictureAnswer {
-        switch await details(ofFileTitled: copy.title) {
-        case nil:
-            return .unanswered
-        case .refused:
-            return .refused
-        case .file(let file):
+    func freshPicture(of copy: CommonsCopy) async -> CommonsAnswer<Data> {
+        await details(ofFileTitled: copy.title).then { file in
             switch copy.revision(in: file) {
             case .current:
-                return await download(file.thumbnailURL)
+                await download(file.thumbnailURL)
             case .unlike:
-                return .refused
+                .refused
             case .earlier(let sha1):
-                switch await thumbnail(ofFileTitled: copy.title, revision: sha1) {
-                case .thumbnail(let url): return await download(url)
-                case .refused: return .refused
-                case .unanswered: return .unanswered
-                }
+                await thumbnail(ofFileTitled: copy.title, revision: sha1).then { await download($0) }
             }
         }
     }
 
-    /// What Commons says about the file named `title` — `nil` when it said
-    /// nothing this time — from the next question asked.
-    func details(ofFileTitled title: String) async -> CommonsFileAnswer? {
+    /// What Commons says about the file named `title`, from the next
+    /// question asked.
+    func details(ofFileTitled title: String) async -> CommonsAnswer<CommonsFile> {
         guard !refused.contains(title) else { return .refused }
         return await withCheckedContinuation { continuation in
             if asking[title] != nil {
@@ -269,7 +247,7 @@ private extension CommonsPhotoRefetch {
             for title in titles {
                 if files[title] == .refused { refused.insert(title) }
                 for continuation in asking.removeValue(forKey: title) ?? [] {
-                    continuation.resume(returning: files[title])
+                    continuation.resume(returning: files[title] ?? .unanswered)
                 }
             }
         }
@@ -279,7 +257,7 @@ private extension CommonsPhotoRefetch {
     /// What Commons said about each of `titles` — none of them, when it said
     /// nothing at all: no connection, busy, a failure of its own. A name left
     /// out is one to ask about again.
-    func files(named titles: [String]) async -> [String: CommonsFileAnswer] {
+    func files(named titles: [String]) async -> [String: CommonsAnswer<CommonsFile>] {
         do {
             let data = try await asked(CommonsPhotoQuery.imageInfo(ofFilesTitled: titles))
             return try CommonsPhotoQuery.files(named: titles, from: data)
@@ -293,7 +271,7 @@ private extension CommonsPhotoRefetch {
 
     /// The thumbnail of the revision of `title` whose SHA-1 is `sha1`, for a
     /// copy the file has moved past since it was saved.
-    func thumbnail(ofFileTitled title: String, revision sha1: String) async -> CommonsRevisionAnswer {
+    func thumbnail(ofFileTitled title: String, revision sha1: String) async -> CommonsAnswer<URL> {
         do {
             let data = try await asked(CommonsPhotoQuery.revisions(ofFileTitled: title))
             return try CommonsPhotoQuery.thumbnail(ofRevision: sha1, from: data)
@@ -314,7 +292,7 @@ private extension CommonsPhotoRefetch {
     }
 
     /// The thumbnail at `url`, fetched once however many ask for it at once.
-    func download(_ url: URL) async -> CommonsPictureAnswer {
+    func download(_ url: URL) async -> CommonsAnswer<Data> {
         if let running = downloading[url] { return await running.value }
         let task = Task { await downloadInTurn(url) }
         downloading[url] = task
@@ -324,7 +302,7 @@ private extension CommonsPhotoRefetch {
     }
 
     /// The thumbnail at `url`, once a turn is free — see ``downloadTurns``.
-    func downloadInTurn(_ url: URL) async -> CommonsPictureAnswer {
+    func downloadInTurn(_ url: URL) async -> CommonsAnswer<Data> {
         await downloadTurns.run { [transport] in
             await Self.fetch(url, using: transport)
         }
@@ -332,12 +310,12 @@ private extension CommonsPhotoRefetch {
 
     /// The bytes at `url`, if they are an image.
     @concurrent
-    static func fetch(_ url: URL, using transport: Transport) async -> CommonsPictureAnswer {
+    static func fetch(_ url: URL, using transport: Transport) async -> CommonsAnswer<Data> {
         guard let (data, statusCode) = try? await transport(CommonsPhotoQuery.download(url)),
               let body = try? CommonsPhotoQuery.body(of: data, statusCode: statusCode),
               ImageDataFormat.detect(in: body) != nil
         else { return .unanswered }
-        return .picture(body)
+        return .found(body)
     }
 }
 

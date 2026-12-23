@@ -74,35 +74,7 @@ nonisolated enum CommonsAreaPhotos {
         in area: CommunitySearchArea,
         limit: Int
     ) -> [CommonsPhotoCandidate] {
-        guard limit > 0 else { return [] }
-        let reach = reach(of: area)
-        let inside = candidates.uniqued(on: \.pageID).filter { candidate in
-            let offset = offset(of: candidate, in: area)
-            return offset.distance <= area.radiusMeters
-                && abs(offset.east) <= reach.east
-                && abs(offset.north) <= reach.north
-        }
-        let nearer = { (lhs: CommonsPhotoCandidate, rhs: CommonsPhotoCandidate) in
-            nearerTheMiddle(lhs, rhs, of: area)
-        }
-        guard inside.count > limit else { return inside.sorted(by: nearer) }
-        let side = side(for: limit)
-        let byCell = Dictionary(grouping: inside) { cell(of: $0, in: area, side: side) }
-        // A grid has at least `limit` cells, so there can be more first picks
-        // than room for them; the ones nearest the middle are kept.
-        var picked = Array(
-            byCell.map { key, members in
-                members.min { lhs, rhs in
-                    nearerTheMiddle(lhs, rhs, ofCell: key, in: area, side: side)
-                } ?? members[0]
-            }
-            .min(count: limit, sortedBy: nearer)
-        )
-        if picked.count < limit {
-            let taken = Set(picked.map(\.pageID))
-            picked += inside.filter { !taken.contains($0.pageID) }.min(count: limit - picked.count, sortedBy: nearer)
-        }
-        return picked.sorted(by: nearer)
+        picker(limit: limit, in: area).spread(kept(candidates, in: area))
     }
 
     /// The `limit` photographs to show out of the files that turned out to be
@@ -114,22 +86,41 @@ nonisolated enum CommonsAreaPhotos {
         limit: Int,
         in area: CommunitySearchArea
     ) -> [CommonsPhotoCandidate] {
+        picker(limit: limit, in: area).chosen(kept(candidates, in: area), authors: authors)
+    }
+
+    /// Each file once, by its first answer, where that stands inside the area's
+    /// rectangle and within its radius.
+    private static func kept(
+        _ candidates: [CommonsPhotoCandidate],
+        in area: CommunitySearchArea
+    ) -> [CommonsPhotoCandidate] {
+        let reach = reach(of: area)
+        return candidates.uniqued(on: \.pageID).filter { candidate in
+            let offset = offset(of: candidate, in: area)
+            return offset.distance <= area.radiusMeters
+                && abs(offset.east) <= reach.east
+                && abs(offset.north) <= reach.north
+        }
+    }
+
+    /// A cell offers the photograph nearest its own middle first, and every
+    /// other choice goes to the one nearest the middle of the area.
+    private static func picker(
+        limit: Int,
+        in area: CommunitySearchArea
+    ) -> CommonsPhotoPicker<CommonsPhotoCandidate, Cell> {
+        let side = side(for: limit)
         let nearer = { (lhs: CommonsPhotoCandidate, rhs: CommonsPhotoCandidate) in
             nearerTheMiddle(lhs, rhs, of: area)
         }
-        let (preferred, heldBack) = CommonsAuthorBudget.partition(candidates.sorted(by: nearer)) { photo in
-            authors[photo.pageID]
-        }
-        let first = spread(preferred, in: area, limit: limit)
-        guard first.count < limit else { return first }
-        let side = side(for: limit)
-        let covered = Set(first.map { cell(of: $0, in: area, side: side) })
-        let gaps = Dictionary(grouping: heldBack) { cell(of: $0, in: area, side: side) }
-            .filter { !covered.contains($0.key) }
-            .values
-            .compactMap { $0.min(by: nearer) }
-            .min(count: limit - first.count, sortedBy: nearer)
-        return (first + gaps).sorted(by: nearer)
+        return CommonsPhotoPicker(
+            limit: limit,
+            bucket: { cell(of: $0, in: area, side: side) },
+            isBetter: nearer,
+            isBetterInBucket: { nearerTheMiddle($0, $1, ofCell: $2, in: area, side: side) },
+            isShownBefore: nearer
+        )
     }
 
     // MARK: - The grid

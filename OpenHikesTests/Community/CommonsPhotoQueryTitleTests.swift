@@ -148,7 +148,7 @@ struct CommonsPhotoQueryTitleTests {
     @Test("a photograph is matched to the name it was asked by, through Commons' own spelling of it")
     func photographIsMatchedThroughItsSpelling() throws {
         let answers = try CommonsPhotoQuery.files(named: Self.asked, from: Self.answer)
-        guard case .file(let file) = answers["Lac_glacier.jpg"] else {
+        guard case .found(let file) = answers["Lac_glacier.jpg"] else {
             Issue.record("Expected the photograph, got \(String(describing: answers["Lac_glacier.jpg"]))")
             return
         }
@@ -214,7 +214,7 @@ struct CommonsPhotoQueryTitleTests {
         let archived = try #require(
             URL(string: "https://upload.wikimedia.org/wikipedia/commons/archive/a/ab/2019!Lac.jpg")
         )
-        #expect(found == .thumbnail(archived))
+        #expect(found == .found(archived))
     }
 
     @Test("a revision that is not among them, or is shown from elsewhere, is refused")

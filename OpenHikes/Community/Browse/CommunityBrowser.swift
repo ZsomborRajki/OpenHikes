@@ -75,6 +75,14 @@ enum CommunityBrowseState: Equatable {
     case refreshing
 }
 
+/// A title search: the normalized words, and the area its routes from
+/// OpenStreetMap were looked for in. Two are the same question only when both
+/// agree — see ``CommunityBrowser/search(matching:)``.
+nonisolated private struct CommunityTitleRequest: Equatable, Sendable {
+    var title: String
+    var area: CommunitySearchArea?
+}
+
 @MainActor
 @Observable
 final class CommunityBrowser {
@@ -158,8 +166,8 @@ final class CommunityBrowser {
     /// under it is left drawn in the meantime: a line that vanished on the way
     /// in and came back a second later would read as a glitch.
     private var previewedRoute: CommunityRouteLine?
-    /// Where the open preview's photographs were taken, once they have
-    /// arrived.
+    /// The pins the map stands where the open preview's photographs were
+    /// taken, once they have arrived.
     ///
     /// Separate from ``previewedRoute`` rather than folded into it, because
     /// the two are separate answers to separate questions and only one of
@@ -171,7 +179,11 @@ final class CommunityBrowser {
     /// Retired by the same two calls that retire the line, which is what keeps
     /// a pin from outliving the files behind it — see
     /// ``CommunityPreviewPhoto/fileURL``.
-    private var previewedPhotos: [CommunityPreviewPhoto] = []
+    ///
+    /// Only the open preview's, ever, which is why a ``CommunityListing``
+    /// carries a photo *count*: the pictures of a page of results would not
+    /// scale.
+    private(set) var photoPins: [CommunityPreviewPhoto] = []
     /// Which photo pin the map should open the callout on, or `nil` if nothing
     /// has asked. Observed alongside ``photoPins``.
     private(set) var photoPinSelection: CommunityPhotoPinSelection?
@@ -343,6 +355,9 @@ final class CommunityBrowser {
     /// way round, is how the two used to interfere.
     @ObservationIgnored private var nearbyTask: Task<Void, Never>?
     @ObservationIgnored private var matchTask: Task<Void, Never>?
+    /// The normalized word in the field. Changed only by
+    /// ``prepareTitleSearch(matching:)``, which clears ``requestedTitle`` with
+    /// it: an answer is checked against that one alone.
     @ObservationIgnored private var titleQuery = ""
     /// The title search last asked, and where: a word and the area its routes
     /// were looked for in. Asking it again is reusing an answer, and the area
@@ -954,7 +969,7 @@ extension CommunityBrowser {
         // superseded or abandoned search is refused here as it is there.
         guard !Task.isCancelled else { return }
         guard question == .nearby, let area else {
-            if let title, title == requestedTitle, title.title == titleQuery { matchingResults = rows }
+            if let title, title == requestedTitle { matchingResults = rows }
             return
         }
         nearbyResults = rows
@@ -1002,7 +1017,7 @@ extension CommunityBrowser {
             // asked. `perform` already supersedes the same question, so this
             // is the belt to that braces: matches are keyed to a word rather
             // than to whichever request happened to land last.
-            guard let title, title == requestedTitle, title.title == titleQuery else { return }
+            guard let title, title == requestedTitle else { return }
             matchingResults = results
             // An answer that missed a square is not one to reuse: forgetting
             // the question lets the same text ask again, as a failure does
@@ -1212,17 +1227,6 @@ extension CommunityBrowser {
     /// nothing above them.
     func rowSketch(of listingID: String) -> HikeLineSketch? { nearbyOutlines[listingID]?.sketch }
 
-    /// The pins the map stands where the open preview's photographs were
-    /// taken.
-    ///
-    /// Only the open preview's, ever. This is the one thing on the map that
-    /// needs a whole submission's pins asset to draw, so a page of results
-    /// could not have it — see ``CommunityListing``, which carries a photo
-    /// *count* precisely because carrying the pictures would not scale.
-    var photoPins: [CommunityPreviewPhoto] {
-        previewedPhotos
-    }
-
     /// The dot the map stands where the open preview's chart is pointing, and
     /// the hike whose line it stands on.
     ///
@@ -1260,7 +1264,7 @@ extension CommunityBrowser {
         // Retired here for the reason the line is, and with one more of its
         // own: these pins point at files in the previous screen's download
         // directory, which that screen deletes on its way out.
-        previewedPhotos = []
+        photoPins = []
         previewPhotoOpener = nil
         // And the dot its chart stood on that line, which would otherwise be
         // moved onto the next hike's line by its first scrub.
@@ -1298,7 +1302,7 @@ extension CommunityBrowser {
         onOpen: ((URL) -> Void)?
     ) {
         guard previewedListingID == listing.id else { return }
-        previewedPhotos = photos
+        photoPins = photos
         previewPhotoOpener = onOpen
     }
 
@@ -1357,7 +1361,7 @@ extension CommunityBrowser {
         guard previewedListingID == listing.id else { return }
         previewedListingID = nil
         previewedRoute = nil
-        previewedPhotos = []
+        photoPins = []
         previewPhotoOpener = nil
         previewScrub.move(to: nil)
     }

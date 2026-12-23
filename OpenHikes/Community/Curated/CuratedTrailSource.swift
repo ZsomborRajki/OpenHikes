@@ -775,7 +775,7 @@ extension CuratedTrailSource {
         var found: [Int64: CuratedTrail] = [:]
         // Collected and written once at the end rather than one at a time: a
         // per-route write re-enumerates the cache directory per route — see
-        // ``CuratedTrailStore/save(_:)-([CuratedTrail])``.
+        // ``CuratedTrailStore/save(_:)``.
         var fetched: [CuratedTrail] = []
         for relationID in ids {
             // An id the response did not carry is one Overpass has nothing to
