@@ -354,8 +354,8 @@ extension TrailWidgetMetric {
 public extension TrailWidgetMetric {
     /// The chips a snapshot offers, cut to what the family has room for.
     ///
-    /// A missing figure is left out, never drawn as a dash, and the cut comes after
-    /// that, so a missing first chip promotes the second.
+    /// A chip that is `nil` is left out, never drawn as a dash, and the cut comes
+    /// after that, so a missing first chip promotes the second.
     ///
     /// - Parameter candidates: Most useful first.
     static func band(_ candidates: [TrailWidgetMetric?], limit: Int) -> [TrailWidgetMetric] {

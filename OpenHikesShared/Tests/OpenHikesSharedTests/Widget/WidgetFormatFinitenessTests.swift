@@ -28,7 +28,7 @@ struct WidgetFormatFinitenessTests {
         #expect(WidgetFormat.timeLeft(seconds: value, width: .wide) == "—")
     }
 
-    @Test("Siri and Spotlight read the same dash for a hike's distance")
+    @Test("a hike's subtitle in Spotlight has the same dash for its distance")
     func entitySubtitle() throws {
         let hike = SharedHikeSummary(id: UUID(), name: "Thumsee Loop", date: .now, distanceMeters: .nan)
         let subtitle = try #require(HikeEntity(hike).displayRepresentation.subtitle)
