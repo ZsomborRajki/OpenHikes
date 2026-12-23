@@ -64,13 +64,24 @@ struct HikeWalkHistory: View {
                 .accessibilityHidden(true)
             Text("No hikes yet")
                 .font(.headline)
-            Text("Tap Start Hike, or set off along the trail with Follow on. Finished hikes are kept here.")
+            Text("Tap \(startIcon), or set off along the trail with Follow on. Finished hikes are kept here.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                // The glyph speaks nothing, so the label names the button.
+                .accessibilityLabel(
+                    "Tap Start Hike, or set off along the trail with Follow on. Finished hikes are kept here."
+                )
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
         .accessibilityIdentifier("walk-history-empty")
+    }
+}
+
+private extension HikeWalkHistory {
+    /// In the color of the button in the bar.
+    var startIcon: Text {
+        Text(Image(systemName: WalkToggleButton.startSymbolName)).foregroundStyle(hike.tintOpaque)
     }
 }
