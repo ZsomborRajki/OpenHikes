@@ -5,11 +5,6 @@
 //  The stretches a finished walk covered, drawn over the route it was walked
 //  along when the Walk Summary asks for them.
 //
-//  Split out of `MapCoordinator.swift` for the reason the highlight dot and
-//  the tracking button were: the coordinator's own file is the observation
-//  plumbing, and each thing it drives reads better beside its own argument.
-//  Internal rather than private, which is what a file split costs in Swift.
-//
 
 import MapKit
 import SwiftUI
@@ -18,16 +13,13 @@ import UIKit
 #endif
 
 extension MapView.Coordinator {
-    /// Wider than the route, so a covered stretch reads as sitting on top of
-    /// the line rather than replacing it.
+    /// Wider than the route, so a covered stretch reads as sitting on the line.
     private static let walkLineWidthFactor: CGFloat = 1.6
-    /// Wider still, for the casing that separates the stretch from the route
-    /// underneath: without it a tinted line over a tinted line is one line.
+    /// Wider still, for the casing that keeps a tinted line over a tinted line from
+    /// being one line.
     private static let walkCasingWidthFactor: CGFloat = 2.6
     private static let walkCasingAlpha: CGFloat = 0.9
 
-    /// Observes `highlight.revision` and applies the stretches imperatively,
-    /// then re-registers — the same shape as `observeHighlight(_:on:)`.
     func observeWalkHighlight(_ highlight: WalkHighlight, on mapView: MKMapView) {
         applyWalkHighlight(highlight.segments, on: mapView)
         reobserving(self, mapView, highlight) {
@@ -37,8 +29,7 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Replaces whatever stretches are drawn with `segments`. O(stretches),
-    /// and a walk has as many as it has gaps.
+    /// Replaces whatever stretches are drawn with `segments`.
     func applyWalkHighlight(_ segments: [[CLLocationCoordinate2D]], on mapView: MKMapView) {
         if !walkHighlightOverlays.isEmpty || !walkHighlightCasingOverlays.isEmpty {
             mapView.removeOverlays(walkHighlightCasingOverlays + walkHighlightOverlays)
@@ -50,26 +41,20 @@ extension MapView.Coordinator {
         let lines = segments.map { stretch in MKPolyline(coordinates: stretch, count: stretch.count) }
         walkHighlightCasingOverlays = casings
         walkHighlightOverlays = lines
-        // Casings first, then lines, both at the top of the level the route
-        // is drawn at: the stretch has to sit over the route, and the line
-        // over its own casing.
+        // Casings first, then lines, both at the top of the level the route is
+        // drawn at, over it.
         mapView.addOverlays(casings, level: .aboveLabels)
         mapView.addOverlays(lines, level: .aboveLabels)
-        // Asked for, because adding them did not always get them drawn. On
-        // a map nobody was moving the stretches were on the map, their
-        // renderers made, and nothing appeared until the next pan: two
-        // summaries in three opened that way on an iOS 27.2 simulator, and
-        // none of twelve once this asked. *Show on Map* never showed it,
-        // because it fits the map straight after, and a map that moves is
-        // drawn again. Taking them off needed no asking.
+        // Asked for, because adding them does not always get them drawn: on a
+        // map nobody is moving, two in three stayed off it until the next pan.
+        // Taking them off needs no asking.
         for overlay in casings + lines {
             mapView.renderer(for: overlay)?.setNeedsDisplay()
         }
     }
 
-    /// The renderer for one of the walk's overlays, or `nil` for a polyline
-    /// that is not one — which is what lets `rendererFor` ask this first and
-    /// carry on to the route styles otherwise.
+    /// The renderer for one of the walk's overlays, or `nil` for a polyline that is
+    /// not one.
     func walkHighlightRenderer(for polyline: MKPolyline) -> MKPolylineRenderer? {
         if walkHighlightCasingOverlays.contains(where: { $0 === polyline }) {
             let renderer = MKPolylineRenderer(polyline: polyline)
@@ -85,8 +70,7 @@ extension MapView.Coordinator {
         }
         if walkHighlightOverlays.contains(where: { $0 === polyline }) {
             let renderer = MKPolylineRenderer(polyline: polyline)
-            // The route's own tint, at full strength whatever alpha the
-            // hiker gave the line: this is the part of it they walked.
+            // At full strength whatever alpha the hiker gave the line.
             #if os(macOS)
             renderer.strokeColor = NSColor(routeTint).withAlphaComponent(1)
             #else

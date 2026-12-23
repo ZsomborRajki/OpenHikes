@@ -2,39 +2,17 @@
 //  MapCoordinator+WalkTimeLeft.swift
 //  OpenHikes
 //
-//  How long the walk under way has left, standing on the line it has left to
-//  walk.
+//  How long the walk under way has left, in a bubble halfway along the way
+//  ahead. The figure is the walk's own, ``TrailWalkSession/secondsLeft(at:)``.
 //
-//  The figure is the walk's own — ``TrailWalkSession/secondsLeft(at:)``, the
-//  one the hike's screen, the Live Activity and the after-dark warning read —
-//  at the walk's own pace, over the way to the end it is going for, timed
-//  for what the trail was drawn for. It stands halfway along that way (see
-//  ``WalkTimeLeft``), in the capsule the trail maker puts a drawn route's
-//  time in, filled as the maker fills the route drawn.
+//  Only over the walked hike's own line, because the walk outlives its screen
+//  and the map may be drawing another trail. Moved and not replaced, so a fix
+//  slides the bubble along the line. In the background a change is only noted,
+//  and drawn once on return.
 //
-//  **Only over the walked hike's own line.** The walk outlives its screen,
-//  and browsing another trail draws that trail instead; a time left on a line
-//  the map is not drawing would be a bubble in a field. So it is drawn while
-//  the map's route is the walked hike and taken away when it is not.
-//
-//  **At the rate of the matches.** Observed on the walk's per-fix figure
-//  (``TrailWalkSession/metersLeft``) and its coarse ones — which hike, which
-//  phase — the way the progress row under the chart is, and moved rather
-//  than replaced, so a fix slides the bubble along the line instead of
-//  dropping a new one. Between fixes the clock runs on and the figure stands,
-//  as the row's does.
-//
-//  **Nothing while backgrounded.** A walk is matched in a pocket all
-//  afternoon, and a bubble moved for nobody is the cost the recording trace
-//  refuses too — see ``MapView/Coordinator/isForeground``. The change is
-//  noted and drawn once, on return.
-//
-//  **A tap on it is a tap on the line under it.** The bubble is a view, so
-//  it claims the touch from the route's own recognizer — see
-//  ``MapView/Coordinator/isTapClaimed(at:in:)`` — and stands on the one line
-//  that always has it. Left to MapKit, that stretch of line would open
-//  nothing and the bubble would stay selected, deaf to a second tap. So it
-//  opens the walked hike, as a tap beside it does.
+//  A tap on it opens the walked hike, as a tap on the line beside it does. The
+//  bubble is a view, so it takes the touch from the route's own recognizer
+//  (``MapView/Coordinator/isTapClaimed(at:in:)``).
 //
 
 import MapKit
@@ -44,14 +22,11 @@ import OpenHikesShared
 import UIKit
 #endif
 
-/// What the map has drawn of the walk's time left — see
-/// `MapCoordinator+WalkTimeLeft.swift`.
 struct WalkTimeLeftMapState {
     weak var walk: TrailWalkSession?
     weak var mapView: MKMapView?
     var annotation: WalkTimeLeftAnnotation?
-    /// Whether the walk moved while the app was in the background, and the
-    /// bubble is owed a pass on return.
+    /// Whether the walk moved in the background, and the bubble is owed a pass.
     var isPending = false
 }
 
@@ -59,8 +34,8 @@ struct WalkTimeLeftMapState {
 final class WalkTimeLeftAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "walkTimeLeft"
 
-    /// Moved in place as the walk goes on. `dynamic`, so MapKit hears the
-    /// move through key-value observing and takes the view with it.
+    /// `dynamic`, so MapKit hears the move through key-value observing and takes
+    /// the view with it.
     @objc dynamic var coordinate: CLLocationCoordinate2D
     var seconds: TimeInterval
 
@@ -78,22 +53,17 @@ final class WalkTimeLeftAnnotation: NSObject, MKAnnotation {
 }
 
 #if os(iOS)
-/// The bubble: the time left in the accent colour — see
-/// ``TravelTimeBubbleView``.
 final class WalkTimeLeftView: TravelTimeBubbleView {
     func show(_ annotation: WalkTimeLeftAnnotation) {
         self.annotation = annotation
-        // The asset rather than `Color.accentColor`, which bridges to the
-        // tint and is greyed behind a sheet — see
-        // ``MapView/Coordinator/trailDraftTint(on:)``. A view's background
-        // resolves against the map's own appearance by itself.
+        // The asset and not `Color.accentColor`, which is grayed behind a sheet: see
+        // ``MapView/Coordinator/trailDraftTint(on:)``.
         showTime(annotation.title, fill: MapView.Coordinator.accentAsset)
-        // Never gives way, as the maker's route time does not: MapKit settles
-        // a collision by hiding the lower priority, and a place's pin beside
-        // it would take the walk's one figure off the map.
+        // Never gives way: MapKit settles a collision by hiding the lower priority,
+        // and a place's pin would take the walk's one figure off the map.
         displayPriority = .required
         accessibilityLabel = annotation.spokenDescription
-        // It opens the walked hike — see the file header.
+        // It opens the walked hike.
         accessibilityTraits = .button
         accessibilityIdentifier = "walk-time-left"
     }
@@ -101,8 +71,6 @@ final class WalkTimeLeftView: TravelTimeBubbleView {
 #endif
 
 extension MapView.Coordinator {
-    /// Draws the walk's time left, then re-registers for the next change —
-    /// see the file header.
     func observeWalkTimeLeft(_ walk: TrailWalkSession, on mapView: MKMapView) {
         walkTimeLeft.walk = walk
         walkTimeLeft.mapView = mapView
@@ -116,12 +84,9 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Puts the bubble where the walk now says, moves it there, or takes it
-    /// away — or, in the background, notes that it is owed a pass.
-    ///
-    /// Asked by the observation above, and by the route changing under it:
-    /// the bubble belongs to the walked hike's line, so selecting another
-    /// hike takes it away and selecting the walked one brings it back.
+    /// Puts the bubble where the walk now says, moves it there, or takes it away.
+    /// In the background, notes that it is owed a pass. Asked when the walk moves,
+    /// and when the route under it changes.
     func applyWalkTimeLeft(on mapView: MKMapView) {
         guard isForeground else {
             walkTimeLeft.isPending = true
@@ -150,8 +115,7 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// A tap on the bubble, which opens the walked hike as a tap on its line
-    /// does — see the file header. Answers whether the tap was on it.
+    /// A tap on the bubble. Answers whether the tap was on it.
     func selectWalkTimeLeft(_ view: MKAnnotationView, on mapView: MKMapView) -> Bool {
         guard let timeLeft = view.annotation as? WalkTimeLeftAnnotation else { return false }
         // Let go of, so a second tap is heard after Back.
@@ -161,8 +125,7 @@ extension MapView.Coordinator {
         return true
     }
 
-    /// The pass the bubble is owed for a walk that moved in the background —
-    /// see the file header.
+    /// The pass the bubble is owed for a walk that moved in the background.
     func applyPendingWalkTimeLeft() {
         guard walkTimeLeft.isPending, let mapView = walkTimeLeft.mapView else { return }
         applyWalkTimeLeft(on: mapView)

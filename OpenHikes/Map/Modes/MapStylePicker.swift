@@ -2,29 +2,21 @@
 //  MapStylePicker.swift
 //  OpenHikes
 //
-//  The map choice on *Map Modes*: one card per catalog entry, in a row that
-//  scrolls sideways, each drawn from that source's own tiles over the ground
-//  the hiker is standing on. The selected map's summary sits once under the
-//  row rather than on every card.
-//
-//  Driven entirely by `TileProvider.all`, so a new source is a catalog entry
-//  and nothing here — its card, its preview and its lock all follow from the
-//  entry's own flags.
+//  The map choice on *Map Modes*: one card per entry of `TileProvider.all`, in
+//  a row that scrolls sideways, each drawn from that source's own tiles over
+//  the ground the hiker is standing on.
 //
 
 import SwiftUI
 import UIKit
 
 struct MapStylePicker: View {
-    /// The stored choice, which a tap writes.
     @Binding var tileProviderID: String
-    /// The provider the map is really drawing with — see
-    /// ``TileProvider/renderable(id:entitlement:)``. The ring and the summary
-    /// follow this, not the stored id, for the reason ``MapModesView`` gives.
+    /// The provider the map is really drawing with, which the ring and the summary
+    /// follow and not the stored id.
     let selected: TileProvider
     let entitlement: MapEntitlementStore
-    /// Read once, in a task, for where to draw the cards — never from a body.
-    /// Its coordinate is the highest-frequency value in the app.
+    /// Read once, in a task, for where to draw the cards, and never from a body.
     let locationManager: LocationManager
     let showPaywall: () -> Void
 
@@ -37,11 +29,8 @@ struct MapStylePicker: View {
     private static let cardSpacing: CGFloat = 10
     private static let horizontalMargin: CGFloat = 16
     private static let summaryLines = 2
-    /// The lines a card gives its map's name: three, because a dark
-    /// terrain map's is three words in Greek, Polish and Russian, each too
-    /// wide to share a line with another under the card at the default text
-    /// size. The cards stand from their tops, so a name that takes the third
-    /// line moves no other card.
+    /// Three lines for a map's name, because a dark terrain map's is three words in
+    /// Greek, Polish and Russian, each too wide to share a line.
     static let nameLines = 3
 
     var body: some View {
@@ -68,8 +57,8 @@ struct MapStylePicker: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                // Room for the longer summaries whichever is showing, so the
-                // sheet around this does not change height at every tap.
+                // Room for the longer summaries whichever is showing, so the sheet
+                // does not change height at every tap.
                 .lineLimit(Self.summaryLines...)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Self.horizontalMargin)
@@ -77,21 +66,18 @@ struct MapStylePicker: View {
         }
         .padding(.vertical, 12)
         .task {
-            // Not followed: a card is a sample of a style, and the block it
-            // shows only changes at a tile boundary anyway.
+            // Not followed: a card is a sample of a style.
             frame = TilePreviewFrame(
                 around: locationManager.coordinate ?? TilePreviewFrame.fallbackCoordinate
             )
         }
     }
 
-    /// A key-gated source whose key did not resolve is shown but not
-    /// selectable: it could only draw a blank map. A locked commercial source
-    /// opens the paywall instead of selecting — it *is* available, just not
-    /// bought. And while StoreKit has not answered, a paid card is disabled,
-    /// because the id is persisted and synced, so a tap taken in that window
-    /// would outlive it on every device — see
-    /// ``MapEntitlementState/tapAction(for:)``.
+    /// A source whose key did not resolve is shown but not selectable, because it
+    /// could only draw a blank map. A locked one opens the paywall. While StoreKit
+    /// has not answered, a paid card is disabled, because the id is synced and a
+    /// tap taken then would outlive the answer on every device.
+    /// See ``MapEntitlementState/tapAction(for:)``.
     private func card(for provider: TileProvider) -> some View {
         let isUsable = Secrets.canLoadTiles(provider)
         let tap = entitlement.state.tapAction(for: provider)
@@ -106,31 +92,26 @@ struct MapStylePicker: View {
             switch tap {
             case .allow: tileProviderID = provider.id
             case .unlock: showPaywall()
-            // Unreachable while the card is disabled, and kept so the rule
-            // survives that `.disabled` ever being loosened.
+            // Unreachable while the card is disabled.
             case .wait: break
             }
         }
         .accessibilityHint(Self.hint(for: tap))
     }
 
-    /// Spoken after the card, because the lock is a glyph and the disabled
-    /// state of a waiting card explains itself to nobody. A `Text` rather
-    /// than a `String`, which `accessibilityHint` read out verbatim and the
-    /// String Catalog never listed (#1028).
+    /// Spoken after the card, because the lock is a glyph. A `Text`, because
+    /// `accessibilityHint` reads a `String` out verbatim and the String Catalog
+    /// never lists it.
     private static func hint(for tap: PaidFeatureTap) -> Text {
         switch tap {
         case .allow: Text(verbatim: "")
-        // "Subscription screen", as the hint on Settings' OpenHikes Pro row
-        // names it: "unlock screen" is a word away from the Lock Screen when
-        // it is heard.
+        // "Unlock screen" is a word away from the Lock Screen when it is heard.
         case .unlock: Text("Requires OpenHikes Pro. Opens the subscription screen.")
         case .wait: Text("Checking your subscription.")
         }
     }
 }
 
-/// One map: its preview, its name, and — when it is not yet bought — a lock.
 private struct MapStyleCard: View {
     let provider: TileProvider
     let frame: TilePreviewFrame?
@@ -153,9 +134,7 @@ private struct MapStyleCard: View {
     private static let lockPadding: CGFloat = 5
     private static let lockBackdropOpacity: Double = 0.55
 
-    /// What the preview depends on: the ground, and — for Apple's map only,
-    /// though it is cheaper to key on it everywhere than to ask — the
-    /// appearance.
+    /// What the preview depends on: the ground and the appearance.
     private struct Request: Hashable {
         let frame: TilePreviewFrame?
         let isDark: Bool
@@ -187,9 +166,8 @@ private struct MapStyleCard: View {
         .buttonStyle(.plain)
         .opacity(isUsable && !isWaiting ? 1 : Self.disabledOpacity)
         .disabled(!isUsable || isWaiting)
-        // The button itself is the element, not a wrapper made round it: a
-        // wrapper reported itself enabled while the button in it was not,
-        // so VoiceOver never said "dimmed" of a card nobody could choose.
+        // On the button itself: a wrapper round it is an element that reports
+        // itself enabled while the button is not.
         .accessibilityLabel(provider.name)
         .accessibilityValue(isUsable ? Text(verbatim: "") : Text("Needs API key"))
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
@@ -222,8 +200,6 @@ private struct MapStyleCard: View {
         }
     }
 
-    /// Small and in the corner: the card is selling the map, and the lock
-    /// only has to say there is a step before it.
     private var lock: some View {
         Image(systemName: "lock.fill")
             .font(.caption2.weight(.semibold))

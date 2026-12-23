@@ -2,17 +2,13 @@
 //  MapActivityCapsuleView.swift
 //  OpenHikes
 //
-//  What the map's activity capsule's status draws: the phase with its dot,
-//  and under it the clock and, for a recording, the distance — see
-//  ``MapActivityCapsule``.
+//  What the activity capsule's status draws: the phase with its dot, and under
+//  it the clock and, for a recording, the distance.
 //
-//  SwiftUI inside the UIKit button that is the status — see
-//  ``MapActivityCapsuleControlsView`` — for the clock: it ticks by itself, as
-//  the Live Activity's does, through `Text(timerInterval:)`, so no body runs
-//  for it and nothing ticks while the map is not drawn. Its own root, so what
-//  it reads — the phase, the distance per fix — re-runs this and nothing on
-//  the map or in the sheet. It says nothing to VoiceOver: MapKit walks only
-//  the map's UIKit views, so the button around it does the saying.
+//  SwiftUI for the clock, which ticks by itself through
+//  `Text(timerInterval:)`, so no body runs for it. A root of its own, so what
+//  it reads per fix re-runs nothing on the map or in the sheet. The UIKit
+//  button around it speaks for it: see ``MapActivityCapsuleControlsView``.
 //
 
 import OpenHikesData
@@ -20,10 +16,8 @@ import SwiftUI
 
 struct MapActivityCapsuleStatus: View {
     let capsule: MapActivityCapsule
-    /// What to draw, handed in by the UIKit view around it rather than read
-    /// off the capsule: the activity the buttons are for, kept while the
-    /// capsule fades out so the fade has something to show, and none once it
-    /// is hidden — see ``MapActivityCapsuleControlsView/statusActivity``.
+    /// Handed in by the UIKit view around it: kept while the capsule fades out, and
+    /// none once it is hidden.
     let activity: MapActivityCapsule.Activity?
 
     var body: some View {
@@ -41,7 +35,6 @@ struct MapActivityCapsuleStatus: View {
     }
 }
 
-/// A recording's phase, clock and distance.
 private struct RecordingCapsuleStatus: View {
     let recorder: HikeRecorder
 
@@ -52,7 +45,6 @@ private struct RecordingCapsuleStatus: View {
     }
 }
 
-/// A walk's phase and clock.
 private struct WalkCapsuleStatus: View {
     let walk: TrailWalkSession
     let hikeID: UUID
@@ -69,7 +61,6 @@ private struct WalkCapsuleStatus: View {
     }
 }
 
-/// The phase over its figures.
 private struct CapsuleStatusText<Figures: View>: View {
     let dot: Color
     let title: String
@@ -93,11 +84,9 @@ private struct CapsuleStatusText<Figures: View>: View {
     }
 }
 
-/// The status's figures, apart from its view, because a generic type stores
-/// no statics.
+/// Apart from its view, because a generic type stores no statics.
 private enum CapsuleStatusMetrics {
     static let dotSize: CGFloat = 8
-    /// How far the status may shrink before it gives up a character, so a
-    /// long figure at a large text size still fits beside the tracking pill.
+    /// How far the status may shrink before it gives up a character.
     static let minimumScale: CGFloat = 0.8
 }

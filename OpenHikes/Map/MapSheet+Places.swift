@@ -2,21 +2,16 @@
 //  MapSheet+Places.swift
 //  OpenHikes
 //
-//  A hike's place, pushed onto the sheet — see ``HikePlaceView`` — and the
-//  form that adds one from the map's pill — see ``HikePlaceAdder``.
-//
-//  Its own file for the reason ``MapSheetHikes`` is one: the sheet's own file
-//  is at the length the linter allows, and this is a destination rather than
-//  more of the sheet.
+//  A hike's place, pushed onto the sheet, and the form that adds one from the
+//  map's pill.
 //
 
 import OpenHikesData
 import SwiftUI
 
 extension MapSheet {
-    /// The four screens about a hike's places: one place, *Add Place*,
-    /// *Places Around Trail* and the recording's *Places Nearby*. A switch of its own so the sheet's list of
-    /// destinations stays one the linter allows.
+    /// The four screens about a hike's places. A switch of its own so the sheet's
+    /// list of destinations stays one the linter allows.
     @ViewBuilder
     func placesDestination(for route: SheetRoute) -> some View {
         switch route {
@@ -34,13 +29,9 @@ extension MapSheet {
         }
     }
 
-    /// *Places Around Trail*. A press on the map opens *Add Place* at that
-    /// spot, over this screen, so back from the new place returns here.
-    ///
-    /// What the screen has found is kept by the presentation rather than by
-    /// the screen, so a rotation neither closes the card open on it nor asks
-    /// again — see ``HikePlacesAroundSearch``. *Places Nearby* is kept the
-    /// same way.
+    /// *Places Around Trail*. A press on the map opens *Add Place* at that spot,
+    /// over this screen. What the screen has found is kept by the presentation, so
+    /// a rotation neither closes the card open on it nor asks again.
     func placesAroundDestination(of hike: Hike, search: HikePlacesAroundSearch) -> some View {
         let line = presentation.hikeInteraction(for: hike).line
         return HikePlacesAroundView(
@@ -63,9 +54,7 @@ extension MapSheet {
         .showing(line, of: hike, in: appModel)
     }
 
-    /// *Places Nearby*, over the recording screen: the walk so far and where
-    /// the hiker is, read as it opens. A press on the map opens *Add Place*,
-    /// as it does on *Places Around Trail*.
+    /// *Places Nearby*, over the recording screen, on the same terms.
     func placesNearbyDestination(of hike: Hike, session: HikePlacesNearbySession) -> some View {
         HikePlacesNearbyView(
             hike: hike,
@@ -87,13 +76,11 @@ extension MapSheet {
                 presentation.path.append(.newPlace(hike, spot))
             }
         )
-        // A pass of the sheet runs this builder again, and the closures
-        // above make every copy a new view — see
+        // The closures above make every copy a new view: see
         // `HikePlacesNearbyView+Equatable.swift`.
         .equatable()
     }
 
-    /// One of a hike's places.
     func placeDestination(_ placeID: UUID, of hike: Hike) -> some View {
         let line = presentation.hikeInteraction(for: hike).line
         return HikePlaceView(
@@ -111,9 +98,8 @@ extension MapSheet {
         .showing(line, of: hike, in: appModel)
     }
 
-    /// Pushes one of a hike's places — or, from another place's screen,
-    /// replaces it, so tapping from pin to pin does not stack a screen per
-    /// tap under the back button.
+    /// Pushes one of a hike's places, or replaces another place's screen, so
+    /// tapping from pin to pin does not stack a screen per tap.
     func openPlace(_ placeID: UUID, of hike: Hike) {
         if case let .place(shown, shownID) = presentation.path.last, shown.id == hike.id {
             guard shownID != placeID else { return }
@@ -123,13 +109,9 @@ extension MapSheet {
         }
     }
 
-    /// *Add Place*, at the spot the pill resolved.
-    ///
-    /// Adding replaces the form with the new place's screen rather than
-    /// stacking it, so back from there is the hike rather than a spent form.
-    /// What the form holds is kept by the presentation rather than by the
-    /// form, so a rotation neither empties it nor leaves its camera closed —
-    /// see ``HikePlaceAdderSession``.
+    /// *Add Place*, at the spot the pill resolved. Adding replaces the form with
+    /// the new place's screen, so back from there is the hike. What the form holds
+    /// is kept by the presentation, so a rotation does not empty it.
     func placeAdderDestination(
         at spot: HikePlaceSpot,
         on hike: Hike,
@@ -156,10 +138,8 @@ extension MapSheet {
 }
 
 extension View {
-    /// Has `line` show `hike` from here on, for a screen pushed over a hike's
-    /// own or with none under it, such as a place opened over the recording
-    /// screen. Over a hike's own the line is on screen already, and asking
-    /// again changes nothing — see ``ShownLine/show(_:selection:followedBy:)``.
+    /// Has `line` show `hike` from here on, for a screen that may have no hike's
+    /// screen under it. Over a hike's own, asking again changes nothing.
     func showing(_ line: ShownLine, of hike: Hike?, in model: OpenHikesModel) -> some View {
         task {
             guard let hike else { return }
@@ -171,9 +151,8 @@ extension View {
 // MARK: - Totals
 
 extension MapSheet {
-    /// One of *Totals*' records, pushed over the totals rather than in place
-    /// of them, so Back goes back to the figures it was chosen from. A second
-    /// tap before the push lands would otherwise stack the hike twice.
+    /// One of *Totals*' records, pushed over the totals. A second tap before the
+    /// push lands would otherwise stack the hike twice.
     func openRecord(_ hike: Hike) {
         guard presentation.path.last != .hike(hike) else { return }
         selectedHike = hike

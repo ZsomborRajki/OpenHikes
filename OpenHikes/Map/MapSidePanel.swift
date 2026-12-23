@@ -2,53 +2,29 @@
 //  MapSidePanel.swift
 //  OpenHikes
 //
-//  The wide half of the map's primary surface: the sheet's own contents, drawn
-//  down the leading edge with the map beside them instead of underneath.
+//  The wide half of the map's primary surface: ``MapSheet`` unchanged, down
+//  the leading edge with the map beside it. ``SheetLayout`` says when.
 //
-//  `.presentationDetents` are not honoured at a compact height by a sheet left
-//  to adapt, as `MapSheet` is; ``SheetLayout`` has the sheets that opt out.
-//  iPhone landscape is compact height, so the system ignores them and presents
-//  the sheet full-screen — and because `OpenHikesView` keeps that sheet up
-//  permanently and puts it back whenever it is dismissed, full-screen there
-//  does not mean "a taller sheet" but "no map, and no way back to one". A phone
-//  taken out of a pocket at a junction rotates on its own; a hiker who cannot
-//  see the map is the whole cost of that.
+//  At a compact height the system ignores a sheet's detents and presents it
+//  full-screen, and this sheet is kept up permanently, so an iPhone on its
+//  side would have no map and no way back to one. In a wide window a sheet
+//  would be a card in the middle of the bottom edge.
 //
-//  So landscape gets a panel rather than a sheet, and so does any window at a
-//  regular height with room for a map beside it — an unfolded iPhone Duo, an
-//  iPad either way up — where the sheet would be a card in the middle of the
-//  bottom edge; ``SheetLayout`` has the rule. It is a plain overlay, not a
-//  presentation: nothing about it is modal, the map keeps taking touches
-//  beside it, and `MapSheet` is handed to it unchanged — the same view, the
-//  same navigation stack, the same screens. What the two shapes disagree
-//  about is carried by ``SheetLayout`` and by ``MapSidePanelLayout``, whose
-//  numbers the map is told as well so its own controls stay clear of the
-//  panel rather than behind it.
-//
-//  How tall it stands depends on what the window has. A compact height is
-//  less than nearly every screen wants, so there the panel is the window's.
-//  Where there is height to spare — an iPad, an unfolded iPhone Duo on its
-//  side — it stands as tall as the screen on top needs, at the top of the
-//  leading edge: a recording's card of figures is a third of an iPad's
-//  height, and the rest was a slab of glass over map. ``SidePanelFit`` has
-//  the measuring. The map's controls keep the panel's width clear either
-//  way, so nothing on the map moves when the panel grows.
+//  It is a plain overlay, so nothing about it is modal and the map keeps
+//  taking touches beside it. The map is told ``MapSidePanelLayout``'s numbers,
+//  so its own controls stay clear. Where the window has height to spare the
+//  panel is only as tall as its screen needs: ``SidePanelFit``.
 //
 
 import SwiftUI
 
-/// The panel's fixed geometry.
-///
-/// A type of its own because ``MapSidePanel`` is generic over its contents, so
-/// it can carry no stored static of its own — and because the map has to spend
-/// these numbers without naming whatever content type the panel was built with.
+/// The panel's fixed geometry. A type of its own because ``MapSidePanel`` is
+/// generic, so it can hold no stored static and the map could not name it.
 enum MapSidePanelLayout {
-    /// Wide enough for a hike row's title, distance and badge — a shade under
-    /// the 375 pt an iPhone SE gives the same rows in portrait — and narrow
-    /// enough to leave the map the larger half on every iPhone this app runs
-    /// on. Fixed rather than a fraction of the screen because the map is told
-    /// the same number and a fraction would need the container's width in the
-    /// root view's body to compute.
+    /// Wide enough for a hike row's title, distance and badge, and narrow enough
+    /// to leave the map the larger half on every iPhone. Fixed, because the map is
+    /// told the same number and a fraction would have the root view's body read the
+    /// window's width.
     static let width: CGFloat = 320
 
     /// The gap between the panel and the edges of the screen.
@@ -56,44 +32,34 @@ enum MapSidePanelLayout {
 
     static let cornerRadius: CGFloat = 24
 
-    /// The least a panel fitted to its screen stands — see ``SidePanelFit``.
-    /// As tall as it is wide: room for the search field and a row or two
-    /// under it, so a library of one hike is still a panel and not a bar.
+    /// The least a panel fitted to its screen stands: room for the search field
+    /// and a row or two under it.
     static let minimumHeight: CGFloat = width
 
-    /// The room a fitted panel leaves under a plain list's last row, which
-    /// would otherwise end in the panel's rounded corners. The panel's own
-    /// margin, so the row stands as far from the glass's edge as the glass
-    /// does from the window's.
+    /// The room a fitted panel leaves under a plain list's last row, which would
+    /// otherwise end in the panel's rounded corners.
     static let listClearance: CGFloat = margin
 
-    /// How far the map's own controls have to be pushed off the leading edge
-    /// to clear the panel. Handed to ``MapView``, which spends it on the
-    /// layout guide those controls hang off — see ``MapView/sidePanelInset``.
+    /// How far the map's own controls are pushed off the leading edge to clear the
+    /// panel: see ``MapView/sidePanelInset``.
     static var mapInset: CGFloat { width + margin * 2 }
 }
 
 struct MapSidePanel<Content: View>: View {
-    /// How tall the panel stands where the window has height to spare. Read
-    /// here and by nothing above, so a screen that grows a row re-runs this
-    /// body and not the root view's — see ``SidePanelFit``.
+    /// How tall the panel stands where the window has height to spare. Read here
+    /// and by nothing above, so a screen that grows a row re-runs only this body.
     var fit: SidePanelFit
     @ViewBuilder var content: Content
 
     var body: some View {
         content
-            // Where the screens inside say how tall they are. Only here, so
-            // the same screens in a sheet report to nobody.
+            // Only here, so the same screens in a sheet report to nobody.
             .environment(\.sidePanelFit, fit)
             .frame(width: MapSidePanelLayout.width)
-            // A ceiling rather than a height, so a screen longer than the
-            // window is given the window and scrolls. The stack this is
-            // inside stands it at the top, and leaves the map what is under it.
+            // A ceiling and not a height, so a screen longer than the window is
+            // given the window and scrolls.
             .frame(maxHeight: fit.height ?? .infinity)
-            // An overlay has no system sheet material of its own. Use
-            // adaptive glass here too, bounded by the panel's four edges —
-            // or, below iOS 26, the material ``glassSurface(_:in:)`` stands
-            // in with.
+            // An overlay has no system sheet material of its own.
             .background {
                 #if os(visionOS)
                 Color.clear

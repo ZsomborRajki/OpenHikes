@@ -2,25 +2,11 @@
 //  MapCoordinator+ActivityCapsule.swift
 //  OpenHikes
 //
-//  Where the activity capsule stands on the map, and when — see
-//  ``MapActivityCapsule`` for what it is.
-//
-//  At the foot of the leading column, directly above the credit line, where
-//  the record button stood: the owner asked for the controls to live where
-//  the red stop button was and grow from there toward the middle of the map.
-//  So its leading edge is the column's, and whichever pill shares the column
-//  — the maker's on the search screen, the camera's on a hike's — stands on
-//  the capsule while it is up, rather than on the line. The record button
-//  itself steps aside while a recording is under way, because the capsule's
-//  Stop is where it was — see ``MapTrailDraftControlsView/setRecording(_:)``.
-//
-//  It grows no further than the tracking pill across the map, and its status
-//  gives way first — see ``MapActivityCapsuleControlsView``.
-//
-//  UIKit, for the reason the column is UIKit at all: its height is a
-//  constraint the sheet drives without a SwiftUI pass — see
-//  ``MapView/Coordinator/applySheetTop(on:)`` — and the capsule rides the same
-//  line. And for VoiceOver's sake — see ``MapActivityCapsuleControlsView``.
+//  Where the activity capsule (``MapActivityCapsule``) stands on the map, and
+//  when: at the foot of the leading column, directly above the credit line, by
+//  the owner's decision. Whichever pill shares the column stands on it while it
+//  is up. It grows no further than the tracking pill across the map, and its
+//  status gives way first.
 //
 
 import MapKit
@@ -30,24 +16,17 @@ import UIKit
 #endif
 
 #if os(iOS)
-/// What the coordinator keeps of the capsule.
 struct ActivityCapsuleParts {
     weak var host: MapActivityCapsuleControlsView?
-    /// The capsule's own pair against the credit line.
     var clearance: CreditLineClearance?
-    /// Whether it is offered, which is what the column stands on.
     var isUp = false
 }
 
 extension MapView {
-    /// The gap between the capsule and the tracking pill across the map,
-    /// which is as near as it may grow.
     private static let activityCapsuleTrailingGap: CGFloat = 8
 
     /// Puts the capsule at the foot of the leading column, withdrawn until its
-    /// first pass says there is something under way.
-    ///
-    /// Built before the two pills, whose constraints name it.
+    /// first pass. Built before the pills, whose constraints name it.
     func addActivityCapsule(
         _ activityCapsule: MapActivityCapsule,
         to mapView: MKMapView,
@@ -75,8 +54,7 @@ extension MapView {
 
 extension MapView.Coordinator {
     /// Observes what the capsule stands for and fades it in or out, then
-    /// re-registers — the arrangement every observation on this map uses, so
-    /// a recording starting or a screen being pushed re-renders nothing here.
+    /// re-registers.
     func observeActivityCapsule(_ capsule: MapActivityCapsule) {
         activityCapsule.host?.apply(capsule.controls)
         applyActivityCapsuleVisibility(capsule, animated: activityCapsule.host?.window != nil)
@@ -90,14 +68,12 @@ extension MapView.Coordinator {
     private func applyActivityCapsuleVisibility(_ capsule: MapActivityCapsule, animated: Bool) {
         guard let host = activityCapsule.host else { return }
         let visible = capsule.activity != nil
-        // Out of VoiceOver's and the tests' way at once rather than once the
-        // fade is over: its Stop and the bar's carry one name, and only one is
-        // ever the one meant.
+        // Out of VoiceOver's and the tests' way at once, not once the fade is
+        // over: its Stop and the bar's carry one name.
         host.accessibilityElementsHidden = !visible
         if visible != activityCapsule.isUp {
             activityCapsule.isUp = visible
-            // The pills step up onto it, or back down onto the line, as it
-            // comes and goes.
+            // The pills step up onto it, or back down onto the line.
             applyCreditLineClearance()
             applyJunctionButtonPlacement()
             if animated, let superview = host.superview {

@@ -2,31 +2,14 @@
 //  DirectionalPolylineRenderer.swift
 //  OpenHikes
 //
-//  Draws the route line and overlays evenly-spaced chevrons pointing in the
-//  direction of travel. The chevrons are drawn in the same pass as the line and
-//  only where the segment intersects the visible map rect — no annotations, no
-//  timers, no per-frame animation — so they add no idle cost and stay glued to
-//  the path under zoom and rotation.
+//  Draws the route line, its border, its colored stretches and the chevrons
+//  that point the way it was walked, all in one pass.
 //
-//  Which of the two halves runs — the stroke, the chevrons, or both — is the
-//  hike's ``RouteLinePattern``. Dashing is left to `MKPolylineRenderer`'s own
-//  stroke properties; only the chevrons are drawn here.
-//
-//  A border colour, when the hike has one, is drawn first and underneath: the
-//  line again, wider, with the line's own stroke cleared out of it, and the
-//  chevrons again, widened, so the outline follows every mark the pattern
-//  makes. See ``RouteBorder``.
-//
-//  Stretches with a colour of their own — difficulty grades or steepness,
-//  see ``RouteShading`` — are drawn over the line in the same pass, each one
-//  clearing the line out from under itself first. Drawn here rather
-//  than as overlays of their own because the line beneath has to be *gone*
-//  there, not covered: a translucent route would otherwise show its own
-//  colour through every graded stretch, and a dashed one its own dashes.
-//
-//  A chevron is offered to ``RouteChevronField`` before it is drawn, which is
-//  what keeps a route that comes home the way it went out from stamping two
-//  opposed chevrons on every metre of it. That file carries the reasoning.
+//  The dashes are `MKPolylineRenderer`'s own. The colored stretches are drawn
+//  here rather than as overlays because the line under them has to be gone,
+//  not covered, or a translucent route shows its own color through them and a
+//  dashed one its own dashes. ``RouteChevronField`` keeps a route that comes
+//  home the way it went out from stamping two opposed chevrons on every metre.
 //
 
 import Algorithms
@@ -42,9 +25,7 @@ private typealias LineColor = NSColor
 #endif
 
 nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
-    /// The hike's chosen line pattern. Set by the map coordinator alongside the
-    /// stroke colour and width, so a pattern change restyles the live renderer
-    /// rather than rebuilding the overlay.
+    /// The hike's chosen line pattern.
     var pattern: RouteLinePattern = .default {
         didSet {
             invalidateBorderLine()
@@ -53,17 +34,12 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         }
     }
 
-    /// The hike's border colour, set alongside ``pattern``. A `CGColor`
-    /// rather than the platform colour because that is all drawing needs; an
-    /// alpha of zero draws nothing.
+    /// The hike's border color. A clear one draws nothing.
     ///
-    /// Behind a lock because it changes on the main thread while MapKit draws
-    /// on its own, when the map turns over under a line whose border the map
-    /// decides (`MapCoordinator+LineOutlines.swift`). Written before the
-    /// copies built from it are dropped, and each of those is built under its
-    /// own lock from the colour read there: so a copy in the old colour was
-    /// begun before the drop, which takes it, and none is left for later
-    /// draws.
+    /// Behind a lock because it changes on the main thread while MapKit draws on
+    /// its own. It is written before the copies built from it are dropped, and
+    /// each copy is built under its own lock from the color read there, so none
+    /// in the old color outlives the change.
     var borderColor: CGColor? {
         get { heldBorderColor.withLockUnchecked { $0 } }
         set {
@@ -89,8 +65,7 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         }
     }
 
-    // The rest of the stroke, which a paused line's runs copy — see
-    // `DirectionalPolylineRenderer+Pauses.swift`.
+    // The rest of the stroke, which a paused line's runs copy.
     #if canImport(UIKit)
     override var strokeColor: UIColor? {
         didSet { invalidateRunLines() }
@@ -119,27 +94,24 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         didSet { invalidateRunLines() }
     }
 
-    /// The walked runs a paused line is stroked as, behind a lock for the
-    /// reason ``shadeState`` is. See `DirectionalPolylineRenderer+Pauses.swift`.
+    /// The walked runs a paused line is stroked as, behind a lock as
+    /// ``shadeState`` is. See `DirectionalPolylineRenderer+Pauses.swift`.
     let runState = OSAllocatedUnfairLock<RunState>(uncheckedState: RunState())
 
-    /// One stretch of the line drawn in a colour of its own.
+    /// One stretch of the line drawn in a color of its own.
     struct Shade {
         let polyline: MKPolyline
         let color: CGColor
     }
 
-    /// Behind a lock rather than a plain property because, unlike the stroke
-    /// properties MapKit reads for itself, these are read by every draw on
-    /// MapKit's tile threads and replaced wholesale from the main thread.
+    /// Behind a lock because every draw reads these on MapKit's tile threads
+    /// while the main thread replaces them.
     private let shadeState = OSAllocatedUnfairLock<ShadeState>(uncheckedState: ShadeState())
 
-    /// The stretches drawn over the line.
     var shades: [Shade] {
         shadeState.withLockUnchecked { $0.shades }
     }
 
-    /// Replaces the stretches drawn over the line.
     func setShades(_ shades: [Shade]) {
         shadeState.withLockUnchecked { state in
             state.shades = shades
@@ -147,45 +119,31 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         }
     }
 
-    /// The border's copy of the line: MapKit's own polyline renderer, wider,
-    /// in the border colour, never added to a map — only drawn from inside
-    /// ``draw(_:zoomScale:in:)``.
+    /// The border's copy of the line, a ``RouteBorderLine``.
     ///
-    /// MapKit's rather than a path stroked here, because MapKit thins a line's
-    /// points to what the zoom can show before stroking it, and nothing
-    /// outside it can. A route seen whole is thousands of points inside a few
-    /// pixels; stroking every one of them at the width of the border cost
-    /// tens of milliseconds a tile where MapKit's own line costs microseconds.
-    ///
-    /// Built by the first draw that needs it and never changed afterwards —
-    /// a draw runs on MapKit's tile threads, several at once, so a copy one
-    /// of them is drawing must not be restyled under it. A change to the
-    /// width, pattern or colour drops it instead, and the next draw builds
-    /// another. Built in a draw rather than when the style is set because it
-    /// is sized by the renderer's `contentScaleFactor`, which MapKit only
-    /// sets once the renderer is on a map; the factor it was built for is
-    /// kept with it, so a change to that rebuilds it too.
+    /// Built by the first draw that needs it and never changed: several tile
+    /// threads draw at once, so a change of style drops the copy and the next
+    /// draw builds another. Not when the style is set, because it is sized by
+    /// `contentScaleFactor`, which MapKit sets only once the renderer is on a
+    /// map.
     private let borderLine = OSAllocatedUnfairLock<(scale: CGFloat, line: MKPolylineRenderer)?>(
         uncheckedState: nil
     )
 
     /// The chevron geometry for one draw pass, in the map points the renderer
-    /// draws in rather than the screen points the pattern states it in. The
-    /// conversion happens once here instead of at every chevron.
+    /// draws in.
     private struct ChevronPlan {
         let spacing: Double
         let halfLength: Double
         let halfWidth: Double
         let strokeWidth: Double
-        /// How far a segment's bounding box grows before it is tested against
-        /// the visible rect, so a chevron reaching over the edge is not
-        /// skipped along with the segment it rides.
+        /// How far a segment's bounding box grows before it is tested against the
+        /// visible rect, for a chevron reaching over the edge.
         let pad: Double
         let retraceClearance: Double
         let overlapClearance: Double
 
-        /// `nil` at a zoom scale that leaves nothing to place — zero, negative
-        /// or large enough to divide the spacing away to nothing.
+        /// `nil` at a zoom scale that leaves nothing to place.
         init?(metrics: RouteChevronMetrics, zoomScale: Double) {
             guard zoomScale > 0 else { return nil }
             spacing = metrics.spacing / zoomScale
@@ -199,13 +157,11 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         }
     }
 
-    /// What one chevron pass carries from segment to segment: how far along
-    /// the next chevron is, and the ground the drawn ones already cover.
     private struct ChevronPass {
         let plan: ChevronPlan
         let mapRect: MKMapRect
-        /// Distance carried across segment boundaries so spacing is uniform
-        /// along the whole path rather than resetting at every vertex.
+        /// Carried across segments, so the spacing is uniform along the whole path
+        /// rather than starting over at every vertex.
         var carry: Double
         var placed: RouteChevronField
         var tint: ChevronTint
@@ -226,16 +182,15 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         if let borderColor, borderColor.alpha > 0 {
             drawBorder(borderColor, in: mapRect, zoomScale: zoomScale, context: context)
         }
-        // The dash pattern (and the cap that makes a dotted line round) are
-        // ordinary stroke properties, so the inherited draw already honours
-        // them; only `arrowheads`, which has no line at all, opts out.
+        // The dashes are ordinary stroke properties, which the inherited draw
+        // honors. Only `arrowheads`, which has no line, opts out.
         var tint = ChevronTint(color: arrowColor(on: strokeColor))
         if let layers {
             strokeLine(mapRect, zoomScale: zoomScale, in: context)
             drawShades(layers, in: mapRect, zoomScale: zoomScale, context: context, isolation: isolation)
-            // Every stretch rather than the ones drawn in this rect: a
-            // chevron reaches past the line's edge, into a tile its stretch
-            // is not in, and must be the same colour on both sides of it.
+            // Every stretch rather than the ones in this rect: a chevron reaches
+            // into a tile its stretch is not in, and must be one color on both
+            // sides.
             tint.stretches = layers.lines
             tint.tolerance = Double(lineWidth * contentScaleFactor / zoomScale) / 2
         }
@@ -243,21 +198,11 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         strokeChevrons(in: mapRect, zoomScale: zoomScale, context: context, tint: tint, widenedBy: 0)
     }
 
-    /// The border, drawn under the marks it outlines: the line again, wider,
-    /// with the line itself cleared back out of it, and each chevron again,
-    /// widened.
+    /// The border, drawn under the marks it outlines: the line again, wider, with
+    /// the line itself cleared back out of it, and each chevron widened.
     ///
-    /// Both the copy and the chevrons are scaled by the renderer's
-    /// `contentScaleFactor` as well as by the zoom, because that is how MapKit
-    /// scales the line they sit under — on a map it is the screen's scale, so
-    /// a border sized by the zoom alone came out a third of the width of the
-    /// line on top of it and was invisible. The copy is never on a map, so its
-    /// own factor stays one and the factor goes into its width and dashes
-    /// instead. Not into its zoom scale, which would size it the same: MapKit
-    /// thins the line's points by the zoom scale, and a copy thinned three
-    /// times as hard cut the corners the line on top of it kept. A unit test
-    /// cannot see any of this: a renderer drawn outside a map has a factor of
-    /// one too.
+    /// Both are scaled by `contentScaleFactor` as well as by the zoom, as MapKit
+    /// scales the line itself: see ``RouteBorderLine``.
     private func drawBorder(
         _ color: CGColor,
         in mapRect: MKMapRect,
@@ -265,14 +210,12 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         context: CGContext
     ) {
         let scale = contentScaleFactor
-        // A paused line is outlined round its walked runs instead, so no
-        // border runs along a pause — see `DirectionalPolylineRenderer+Pauses.swift`.
+        // A paused line is outlined round its walked runs instead.
         if pattern.drawsLine, !strokeRunBorders(mapRect, zoomScale: zoomScale, in: context) {
             borderLine(forScale: scale).draw(mapRect, zoomScale: zoomScale, in: context)
-            // The line's own stroke, clearing what it covers. What is left is
-            // a ring, so a translucent line shows the map through it rather
-            // than the border — and a line with no colour at all, just the
-            // ring. The line is drawn again, in its colour, straight after.
+            // Clears what the line covers and leaves a ring, so a translucent
+            // line shows the map through it rather than the border. The line is
+            // drawn again straight after.
             context.saveGState()
             context.setBlendMode(.clear)
             super.draw(mapRect, zoomScale: zoomScale, in: context)
@@ -288,15 +231,12 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         )
     }
 
-    /// Drops the border's copy of the line, for the next draw to rebuild from
-    /// the style as it is now.
     private func invalidateBorderLine() {
         borderLine.withLockUnchecked { $0 = nil }
     }
 
-    /// The border's copy of the line for a renderer at `scale`: the one built
-    /// already if it still fits, or a new one. See ``borderLine``, and
-    /// ``RouteBorder/dashes(outlining:cap:borderWidth:)`` for the dashes.
+    /// The border's copy of the line at `scale`: the one built already if it
+    /// still fits, or a new one.
     private func borderLine(forScale scale: CGFloat) -> MKPolylineRenderer {
         borderLine.withLockUnchecked { built in
             if let built, built.scale == scale { return built.line }
@@ -306,9 +246,8 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         }
     }
 
-    /// A copy of `polyline` drawn as the border round it, at `scale` — see
-    /// ``borderLine``. Also what outlines each coloured stretch, which is why
-    /// it takes the polyline rather than assuming this renderer's own.
+    /// A copy of `polyline` drawn as the border round it. Also what outlines each
+    /// colored stretch, so it takes the polyline.
     func makeBorderLine(for polyline: MKPolyline, scale: CGFloat) -> MKPolylineRenderer {
         let width = Double(lineWidth)
         return RouteBorderLine.make(
@@ -321,12 +260,9 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         )
     }
 
-    /// One pass of chevrons along the whole line, in `color` — `widenedBy` map
-    /// points wider for the pass that draws their outline. A chevron's caps
-    /// and joins are round, so its wider stroke is exactly its outline.
-    ///
-    /// Both passes place exactly the same chevrons: placement depends only on
-    /// the line and the zoom, never on the colour or the width drawn.
+    /// One pass of chevrons along the whole line, `widenedBy` map points wider
+    /// for the pass that draws their outline. Placement depends only on the line
+    /// and the zoom, so both passes place the same chevrons.
     private func strokeChevrons(
         in mapRect: MKMapRect,
         zoomScale: MKZoomScale,
@@ -345,14 +281,12 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         context.setLineWidth(CGFloat(plan.strokeWidth) + extraWidth)
         context.setLineCap(.round)
         context.setLineJoin(.round)
-        // The stroke above may have left a dash pattern on the context; a
-        // chevron is a solid glyph whatever the line it rides is drawn as.
+        // The stroke above may have left a dash pattern on the context.
         context.setLineDash(phase: 0, lengths: [])
         context.setStrokeColor(tint.color)
 
         var pass = ChevronPass(plan: plan, mapRect: mapRect, tint: tint)
-        // No chevron along a pause: it states a direction of travel along
-        // trail, and a paused leg is neither.
+        // No chevron along a pause, which is not trail.
         let paused = pausedLegs
         for i in 1..<count where !paused.contains(i - 1) {
             drawChevrons(from: points[i - 1], to: points[i], context: context, pass: &pass)
@@ -370,8 +304,8 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         let segLength = (dx * dx + dy * dy).squareRoot()
         if segLength == 0 { return }
 
-        // Skip segments outside the visible rect, but keep the spacing carry
-        // accurate so on-screen chevrons stay evenly placed.
+        // A segment outside the visible rect is skipped, but still advances the
+        // spacing, so chevrons stay evenly placed.
         let segRect = MKMapRect(
             x: min(a.x, b.x) - plan.pad,
             y: min(a.y, b.y) - plan.pad,
@@ -379,11 +313,8 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
             height: abs(dy) + 2 * plan.pad
         )
         guard pass.mapRect.intersects(segRect) else {
-            // Closed-form version of the on-screen loop below (advance `d` by
-            // `spacing` until it passes `segLength`). An off-screen segment
-            // isn't bounded by screen size, so at deep zoom (tiny `spacing`)
-            // a single long segment could otherwise mean millions of
-            // iterations just to keep the chevron spacing carry accurate.
+            // The closed form of the loop below: at deep zoom one long segment
+            // off screen would otherwise mean millions of iterations.
             let steps = max(0, Int(((segLength - pass.carry) / plan.spacing).rounded(.down)) + 1)
             pass.carry = pass.carry + Double(steps) * plan.spacing - segLength
             return
@@ -393,8 +324,7 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         var d = pass.carry
         while d <= segLength {
             let chevron = RouteChevron(x: a.x + ux * d, y: a.y + uy * d, ux: ux, uy: uy)
-            // Ground an earlier chevron already covers: the way home over the
-            // way out, a second lap, a switchback tighter than the spacing.
+            // Ground an earlier chevron already covers.
             if pass.placed.claim(chevron) {
                 if !pass.tint.stretches.isEmpty {
                     context.setStrokeColor(pass.tint.color(at: MKMapPoint(x: chevron.x, y: chevron.y)))
@@ -436,16 +366,9 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         context.strokePath()
     }
 
-    /// A grey shade that contrasts with the line color (near-white on dark lines,
-    /// near-black on light ones), kept opaque so chevrons read even on a
-    /// translucent route.
-    ///
-    /// With no line to contrast against — ``RouteLinePattern/arrowheads`` — the
-    /// chevrons take the route's own colour instead: they are the route, and
-    /// drawing them grey would discard the colour the user picked.
-    ///
-    /// Takes the colour rather than reading ``strokeColor`` because each
-    /// coloured stretch asks it about its own — see ``ChevronTint``.
+    /// A gray that contrasts with the line, opaque so chevrons read on a
+    /// translucent route. With no line to contrast against, the chevrons are the
+    /// route and take its color.
     private func arrowColor(on line: LineColor?) -> CGColor {
         let stroke = line ?? .white
         if pattern.chevronsUseRouteTint { return stroke.cgColor }
@@ -467,38 +390,31 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
 // MARK: - Coloured stretches
 
 nonisolated extension DirectionalPolylineRenderer {
-    /// The stretches, and the renderers built to draw them.
     private struct ShadeState {
         var shades: [Shade] = []
-        /// Built by the first draw that needs them, for the reason
-        /// ``borderLine`` is, and dropped by any change to what they draw.
+        /// Built and dropped as ``borderLine`` is.
         var built: (scale: CGFloat, shading: Shading)?
     }
 
     /// Everything a draw needs to put the stretches down.
     private struct Shading {
-        /// One per stretch.
         let lines: [ShadeLine]
-        /// One per pair of neighbouring stretches, `nil` where they do not
-        /// blend — see ``RouteShadeBlend/pieces(between:)``.
+        /// One per pair of neighboring stretches, `nil` where they do not blend.
         let blends: [RouteShadeBlend.Piece?]
-        /// Whether any stretch is drawn at less than full alpha — see
-        /// ``isolationBounds(for:in:zoomScale:)``.
+        /// Whether any stretch is drawn at less than full alpha.
         let isTranslucent: Bool
     }
 
-    /// A stretch's passes: a solid stroke that clears the line — and its
-    /// border, when it has one — out from under it, the stretch's own border,
-    /// and the stretch itself, in the pattern's own dashes and cap.
+    /// A stretch's passes: a solid stroke that clears the line and its border
+    /// out from under it, the stretch's own border, and the stretch in the
+    /// pattern's dashes and cap.
     private struct ShadeLine {
         let polyline: MKPolyline
         let clear: MKPolylineRenderer
         let border: MKPolylineRenderer?
         let fill: MKPolylineRenderer
-        /// The stretch's own points, for ``ChevronTint`` to find a chevron on.
+        /// The stretch's points, for ``ChevronTint`` to find a chevron on.
         let points: [MKMapPoint]
-        /// The shade that contrasts with the stretch's colour, as
-        /// ``arrowColor(on:)`` picks one for the whole line.
         let chevronColor: CGColor
 
         /// Whether `point` lies within `tolerance` map points of the stretch.
@@ -526,29 +442,22 @@ nonisolated extension DirectionalPolylineRenderer {
         }
     }
 
-    /// What each chevron of a pass is drawn in: one colour along the whole
-    /// line, except on a coloured stretch, where it takes the shade that
-    /// contrasts with *that* colour — the white a dark blue route picks all
-    /// but vanishes on a yellow stretch.
-    ///
-    /// Decided by the chevron's centre, which lies on the line, so one
-    /// straddling the end of a stretch is one colour rather than two.
+    /// What each chevron of a pass is drawn in: one color along the whole line,
+    /// and on a colored stretch the shade that contrasts with that color. Decided
+    /// by the chevron's center, so one across the end of a stretch is one color.
     private struct ChevronTint {
         let color: CGColor
         var stretches: [ShadeLine] = []
-        /// How far off a stretch a centre may be and still be on it: half the
+        /// How far off a stretch a center may be and still be on it: half the
         /// line's width, in map points.
         var tolerance: Double = 0
-        /// The stretch the last chevron was found on. A pass places its
-        /// chevrons along the line in order, so the next is nearly always on
-        /// that stretch or the one after it, and asking those two first
-        /// spares a search of every stretch for every chevron — which, with
-        /// the line coloured by steepness from end to end, is hundreds of
-        /// stretches.
+        /// The stretch the last chevron was found on. Chevrons are placed in order,
+        /// so asking it and the next first spares a search of every stretch, of
+        /// which a line colored by steepness has hundreds.
         private var last = 0
 
-        /// Spelled out because `last` is private: Swift 6.3, which CodeQL
-        /// still builds with, makes the memberwise initialiser private too.
+        /// Spelled out because `last` is private: Swift 6.3, which CodeQL still
+        /// builds with, makes the memberwise initializer private too.
         init(color: CGColor) {
             self.color = color
         }
@@ -563,25 +472,16 @@ nonisolated extension DirectionalPolylineRenderer {
         }
     }
 
-    /// The coloured stretches, each over a hole cleared in the line for it.
+    /// The colored stretches, each over a hole cleared in the line for it.
     ///
-    /// The hole is solid and butt-capped whatever the pattern: solid so a
-    /// dashed line's own dashes, which fall at a different phase from the
-    /// stretch's, are not left showing in its gaps, and butt-capped so it
-    /// ends where the stretch does rather than biting into the next one.
-    /// With a border it is the border's width, and the stretch is outlined
-    /// afresh exactly as ``drawBorder(_:in:zoomScale:context:)`` outlines the
-    /// line — otherwise a dashed line's outlines would stay behind, empty,
-    /// beside the stretch's own dashes.
+    /// The hole is solid whatever the pattern, so the line's dashes do not show
+    /// in the stretch's gaps, and butt-capped, so it does not bite into the next
+    /// stretch. With a border it is the border's width, and the stretch is
+    /// outlined afresh, or a dashed line's empty outlines would stay behind.
     ///
-    /// Scaled by `contentScaleFactor` for the reason the border's copy is.
-    /// A stretch nowhere near the rect being drawn is skipped outright —
-    /// "near" measured by the hole, which a border makes wider than the line.
-    ///
-    /// Each stretch is a polyline of its own, and a renderer draws in map
-    /// points measured from *its* overlay's corner — so the context is moved
-    /// by the distance between the two corners first, or every stretch would
-    /// be drawn as far off the line as its start is from the route's.
+    /// Each stretch is a polyline of its own, and a renderer draws in map points
+    /// from its own overlay's corner, so the context is moved by the distance
+    /// between the two corners first.
     private func drawShades(
         _ shading: Shading,
         in mapRect: MKMapRect,
@@ -591,22 +491,18 @@ nonisolated extension DirectionalPolylineRenderer {
     ) {
         guard let reach = shading.lines.first.map({ Double($0.clear.lineWidth / zoomScale) }) else { return }
         let visible = mapRect.insetBy(dx: -reach, dy: -reach)
-        // Every hole and border before any colour: a stretch's border cuts
-        // its inner hole back out, and done after the stretch beside it was
-        // coloured it would cut into that colour where the two meet.
+        // Every hole and border before any color: a stretch's border cuts its
+        // inner hole back out, and would cut into the color of the stretch
+        // beside it.
         for line in shading.lines where line.polyline.boundingMapRect.intersects(visible) {
             drawInPlace(of: line.polyline, context: context) {
                 context.saveGState()
                 context.setBlendMode(.clear)
-                // The line's own stroke leaves its dashes on the context, and
-                // a renderer with no dashes of its own does not take them off
-                // — so without this the hole is cut in the line's dash pattern
-                // and its dashes stay showing through the stretch.
+                // The line's stroke leaves its dashes on the context, and a
+                // renderer with none of its own does not take them off.
                 context.setLineDash(phase: 0, lengths: [])
                 line.clear.draw(mapRect, zoomScale: zoomScale, in: context)
                 context.restoreGState()
-                // The same for the border, which must draw solid rather than
-                // in the line's leftover dashes.
                 context.setLineDash(phase: 0, lengths: [])
                 guard let border = line.border else { return }
                 border.draw(mapRect, zoomScale: zoomScale, in: context)
@@ -616,19 +512,15 @@ nonisolated extension DirectionalPolylineRenderer {
                 context.restoreGState()
             }
         }
-        // Copied rather than composited: each stretch and blend replaces
-        // what is under it, so a blend laid over the ends of the stretches it
-        // joins, two round caps where stretches meet, or a leg that doubles
-        // back over another do not double a translucent line's alpha. On a
-        // map that replaces the basemap's pixels too, so a translucent line
-        // is drawn inside the layer ``isolationBounds(for:in:zoomScale:)``
-        // asks for, and an opaque one, which a copy and a plain draw paint
-        // alike, is not.
+        // Copied rather than composited, so a blend over the ends it joins, two
+        // round caps where stretches meet, or a leg that doubles back do not
+        // double a translucent line's alpha. On the map a copy replaces the
+        // basemap too, so a translucent line is drawn inside the layer
+        // ``isolationBounds(for:in:zoomScale:)`` asks for.
         //
-        // A line with gaps puts its colours down in a layer of their own as
-        // well, inside that one: its blends recolour the dashes beneath them
-        // — see ``drawBlend(_:zoomScale:context:)`` — and with the borders
-        // in the same layer they would recolour the borders' ends too.
+        // A line with gaps puts its colors down in a second layer inside that
+        // one: its blends recolor the dashes beneath them, and with the borders
+        // in the same layer would recolor those too.
         let gapped = !pattern.dashLengths(forWidth: Double(lineWidth)).isEmpty
         let fillLayer = gapped ? isolation : nil
         if let fillLayer { context.beginTransparencyLayer(in: fillLayer, auxiliaryInfo: nil) }
@@ -636,8 +528,7 @@ nonisolated extension DirectionalPolylineRenderer {
         context.saveGState()
         context.setBlendMode(.copy)
         // In route order, each stretch and then the blend into it: where the
-        // route doubles back over itself the later leg covers the earlier
-        // one, blends included — see ``RouteShadeBlend/pieces(between:)``.
+        // route doubles back, the later leg covers the earlier one.
         for (index, line) in shading.lines.enumerated() {
             if line.polyline.boundingMapRect.intersects(visible) {
                 drawInPlace(of: line.polyline, context: context) {
@@ -645,11 +536,9 @@ nonisolated extension DirectionalPolylineRenderer {
                     line.fill.draw(mapRect, zoomScale: zoomScale, in: context)
                 }
             }
-            // A piece no longer than the line is wide is a blot under the
-            // round caps at this zoom, with no change of colour to show — and
-            // a whole long route seen at once is hundreds of them in a tile.
-            // And never a recolouring outside the layer, where the map is
-            // under it to be recoloured too.
+            // A piece no longer than the line is wide is a blot under the round
+            // caps, and a long route seen whole has hundreds in a tile. And
+            // never a recoloring outside the layer, where it reaches the map.
             if index > 0, !gapped || fillLayer != nil,
                let blend = shading.blends[index - 1], blend.bounds.intersects(visible),
                max(blend.bounds.size.width, blend.bounds.size.height) > blendFloor {
@@ -660,33 +549,20 @@ nonisolated extension DirectionalPolylineRenderer {
         if fillLayer != nil { context.endTransparencyLayer() }
     }
 
-    /// Where to draw the line's own passes into a transparency layer, or
-    /// `nil` where they need none: a layer is needed when they cut holes
-    /// that what is drawn after them does not paint back. The caller ends it
-    /// before the chevrons.
+    /// Where to draw the line's own passes into a transparency layer, or `nil`
+    /// where they need none.
     ///
-    /// The context MapKit hands a renderer is not the renderer's own: every
-    /// overlay at the line's level is drawn into the same tile, and the
-    /// basemap's tiles are an overlay at that level, underneath. So a
-    /// `.clear` here clears the *map*, and a `.copy` replaces it. Where the
-    /// pixels are painted back opaque straight after, nothing shows — a
-    /// solid stretch over its hole, an opaque line over its border's
-    /// middle. Elsewhere the map is gone and the empty grid behind it shows
-    /// through, white: in a dashed or dotted stretch's gaps, whose hole is
-    /// cleared solid so the line's own dashes do not show in them, and
-    /// under any translucent line or stretch drawn over a clear or with
-    /// `.copy`. A bitmap test drawing into an empty canvas cannot see it.
+    /// The context MapKit hands a renderer is the tile every overlay at the
+    /// line's level is drawn into, the basemap underneath. So a `.clear` clears
+    /// the map and a `.copy` replaces it, and the empty grid shows white wherever
+    /// what follows does not paint it back opaque: in a dashed stretch's gaps,
+    /// and under a translucent line or stretch. A bitmap test drawing into an
+    /// empty canvas cannot see it.
     ///
-    /// Inside a layer the clears and copies reach only what the line drew
-    /// there itself, and the layer is laid over the map as one. Only then,
-    /// because the layer is a bitmap the size of what it covers, cleared and
-    /// composited on every draw. A dashed or dotted coloured line, whose
-    /// colours go into a second layer inside this one, pays for two:
-    /// measured on a simulator, a 768-pixel tile crossed by a 2,000-point
-    /// line in a hundred stretches took 11.0 ms dashed against 10.2 ms
-    /// without the layers, and 55.1 against 54.6 dotted. Bounded by the
-    /// line, with room for its border and chevrons, so a tile the line only
-    /// crosses a corner of pays for that corner.
+    /// Only then, because a layer is a bitmap the size of what it covers, made on
+    /// every draw: a 768-pixel tile crossed by 2,000 points in a hundred
+    /// stretches took 11.0 ms dashed against 10.2 without. Bounded by the line,
+    /// so a tile it only crosses a corner of pays for that corner.
     private func isolationBounds(
         for shading: Shading?,
         in mapRect: MKMapRect,
@@ -709,27 +585,19 @@ nonisolated extension DirectionalPolylineRenderer {
         return rect(for: bounds)
     }
 
-    /// How much wider a dashed or dotted stretch's hole is than what it
-    /// clears — and a blend's recolouring, see
-    /// ``drawBlend(_:zoomScale:context:)`` — in the pixels a renderer's
-    /// width is measured in once it is scaled by `contentScaleFactor`: a
-    /// pixel each side. A hole exactly as wide
-    /// clears the anti-aliased rim of the line's edge only as far as it
-    /// covers it, and leaves a quarter of it behind: a hairline of the
-    /// line, or of its border, along both sides of every gap.
-    ///
-    /// Only where there are gaps, because only there is the line always
-    /// drawn inside its own layer. Outside one the extra pixel would be
-    /// cleared out of the map beside the line, and a solid stretch, which
-    /// covers its whole hole again, has no gap for the rim to show in.
+    /// How much wider a dashed or dotted stretch's hole, and a blend's recoloring,
+    /// is than what it covers: a pixel each side, or the anti-aliased rim of the
+    /// line stays as a hairline along every gap. Only where there are gaps: a
+    /// solid stretch covers its hole again, and outside a layer the extra pixel
+    /// would be cleared out of the map.
     static let holeOverreach: CGFloat = 2
 
     private func invalidateShadeLines() {
         shadeState.withLockUnchecked { $0.built = nil }
     }
 
-    /// The stretches' renderers for a renderer at `scale`: the ones built
-    /// already if they still fit, or new ones.
+    /// The stretches' renderers at `scale`: the ones built already if they still
+    /// fit, or new ones.
     private func shadeLayers(forScale scale: CGFloat) -> Shading {
         shadeState.withLockUnchecked { state in
             if let built = state.built, built.scale == scale { return built.shading }

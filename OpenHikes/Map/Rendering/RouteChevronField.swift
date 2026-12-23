@@ -2,35 +2,22 @@
 //  RouteChevronField.swift
 //  OpenHikes
 //
-//  Which of a route's direction chevrons are actually drawn where the route
-//  runs over ground it has already covered.
-//
-//  An out-and-back walks the way home along the way out, so every place on
-//  that stretch carries two chevrons pointing at each other. Drawn, they land
-//  on top of one another — crosses where the phases coincide, blots where they
-//  nearly do, and twice the arrows everywhere else — at every zoom level,
-//  because the spacing is in screen points and so the pile-up never zooms
-//  apart. The line underneath stops being readable, and under
-//  ``RouteLinePattern/arrowheads`` there is no line underneath at all. The
-//  second chevron says nothing the first did not: the ground is the same
-//  ground, and the walk crossed it twice.
+//  Which of a route's direction chevrons are drawn where it runs over ground it
+//  has already covered. An out-and-back would stamp two opposed chevrons on
+//  every stretch, at every zoom, because their spacing is in screen points.
 //
 //  So a chevron is claimed here before it is drawn, against the ones already
-//  placed in the same pass, and one landing on ground an earlier chevron
-//  already covers is dropped. Two chevrons whose headings genuinely differ —
-//  a route crossing itself rather than retracing itself — are both kept, and
-//  asked only not to print on top of each other: a crossing is worth drawing.
+//  placed in the same pass, and dropped on ground an earlier one covers. Where
+//  the headings differ, a route crossing itself, both are kept and only kept
+//  from printing on top of each other.
 //
-//  Everything here is in map points at the pass's own zoom scale, which is
-//  what makes the rule zoom-aware without a zoom level ever being named: two
-//  legs a few metres apart are one stretch while those metres are half a
-//  pixel, and two stretches once they are far enough apart to be told apart.
+//  In map points at the pass's own zoom scale, so two legs a few meters apart
+//  are one stretch until the zoom tells them apart.
 //
 
 import Foundation
 import OpenHikesData
 
-/// One chevron's centre and heading, in map points.
 nonisolated struct RouteChevron: Equatable, Sendable {
     let x: Double
     let y: Double
@@ -40,25 +27,20 @@ nonisolated struct RouteChevron: Equatable, Sendable {
 }
 
 /// The chevrons already placed in one draw pass, bucketed on a grid so a
-/// candidate is compared against its neighbours rather than against all of
-/// them — a screenful at the closest spacing is a few hundred of them, and
-/// every one of those would otherwise be tested against every other.
+/// candidate is compared with its neighbors only.
 nonisolated struct RouteChevronField {
     private struct Cell: Hashable {
         let x: Int
         let y: Int
     }
 
-    /// The clearance demanded of a chevron running along the same ground as an
-    /// earlier one, in either direction — the way home over the way out, or a
-    /// second lap of a loop.
+    /// The clearance from an earlier chevron along the same ground, in either
+    /// direction.
     private let retrace: Double
-    /// The clearance demanded when the two headings genuinely differ, where
-    /// both chevrons carry something worth reading and the only thing to avoid
-    /// is overdraw.
+    /// The clearance when the headings differ, which only has to avoid overdraw.
     private let crossing: Double
-    /// Side of one bucket, in map points: the wider clearance, so whatever a
-    /// candidate conflicts with is in one of the nine cells around it.
+    /// Side of one bucket: the wider clearance, so whatever a candidate conflicts
+    /// with is in one of the nine cells around it.
     private let cell: Double
     private var buckets: [Cell: [RouteChevron]] = [:]
 
@@ -69,10 +51,8 @@ nonisolated struct RouteChevronField {
         cell = widest.isFinite && widest > 0 ? widest : 1
     }
 
-    /// Answers whether `chevron` is clear to draw, and records it when it is.
-    ///
-    /// A dropped chevron is not recorded: it left no ink, so it has no claim on
-    /// the ground it would have covered.
+    /// Answers whether `chevron` is clear to draw, and records it when it is. A
+    /// dropped one left no ink, so it claims nothing.
     mutating func claim(_ chevron: RouteChevron) -> Bool {
         let home = cellIndex(x: chevron.x, y: chevron.y)
         for gx in (home.x - 1)...(home.x + 1) {
@@ -85,8 +65,6 @@ nonisolated struct RouteChevronField {
         return true
     }
 
-    /// Whether the two are close enough to read as one mark, at the clearance
-    /// their headings call for.
     private func conflicts(_ chevron: RouteChevron, with other: RouteChevron) -> Bool {
         let dx = chevron.x - other.x, dy = chevron.y - other.y
         // Unsigned: a heading and its reverse both mean the same ground.
@@ -99,10 +77,8 @@ nonisolated struct RouteChevronField {
         Cell(x: Self.index(x / cell), y: Self.index(y / cell))
     }
 
-    /// Clamped rather than converted outright: `Int(_:)` traps on a value past
-    /// its range or on a non-finite one, and a trap in a draw pass is the map
-    /// taking the app down. Two absurd coordinates sharing a bucket costs a
-    /// distance comparison that answers correctly anyway.
+    /// Clamped, because `Int(_:)` traps on a value past its range or a non-finite
+    /// one, and a trap in a draw pass takes the app down.
     private static func index(_ value: Double) -> Int {
         guard value.isFinite else { return 0 }
         return Int(max(-indexLimit, min(indexLimit, value.rounded(.down))))

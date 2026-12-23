@@ -2,33 +2,22 @@
 //  MapGlass.swift
 //  OpenHikes
 //
-//  What the map's UIKit controls stand on, on every release the app supports.
+//  What the map's UIKit controls stand on: iOS 26's `UIGlassEffect`, and below
+//  26 the thin material iOS 18's own map controls sit on, clipped to the same
+//  shape (``EarlierMapGlassView``). There the container that merges
+//  neighboring capsules is a plain view, so they stand apart.
 //
-//  The glyph capsules, the tracking button, the attribution line and the
-//  *Search this area* pill are UIKit views over the `MKMapView`, drawn with
-//  iOS 26's `UIGlassEffect` and shaped by its `cornerConfiguration`. Below 26
-//  neither exists, so each piece is the thin material iOS 18's own map
-//  controls sit on, clipped to the same shape — ``EarlierMapGlassView``. Its
-//  capsule recomputes its corners from its shorter side on every layout,
-//  because a layer radius is a number where a corner configuration is a shape:
-//  a pill lies on its side or, as the tracking pill does, stands on end. A tint
-//  is a fill under the content rather than colour in the glass. The container
-//  that merges neighbouring capsules into one pill is a plain view there, so
-//  they stand as the separate circles iOS 18's map controls are.
-//
-//  The branches live here and nowhere else, so the controls ask for a shape
-//  and never for a release.
+//  The branches live here and nowhere else, so the controls ask for a shape and
+//  never for a release.
 //
 
 #if os(iOS)
 import UIKit
 
 enum MapGlass {
-    /// The outline a piece of glass is cut to.
     enum Shape: Equatable {
         /// Fully rounded ends, whatever the height.
         case capsule
-        /// Corners of a fixed radius.
         case rounded(CGFloat)
     }
 
@@ -50,11 +39,8 @@ enum MapGlass {
         return glass
     }
 
-    /// Colours `glass` with `tint`, or clears it — the recording red of the
-    /// maker's record button.
-    ///
-    /// The tint is a fill below 26, under the glyph, so a white glyph keeps
-    /// the contrast it has on the tinted glass above it.
+    /// Colors `glass` with `tint`, or clears it. Below 26 the tint is a fill under
+    /// the glyph, so a white glyph keeps its contrast.
     static func tint(_ glass: UIVisualEffectView, with tint: UIColor?) {
         if #available(iOS 26.0, *) {
             let effect = UIGlassEffect(style: .regular)

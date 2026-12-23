@@ -2,29 +2,16 @@
 //  MapCoordinator+TrackingButton.swift
 //  OpenHikes
 //
-//  The "my location" button and the map-modes button over it, in one pill as
-//  Maps has them: what it is made of, where it sits, and when it gets out of
-//  the way.
+//  The "my location" button and the map-modes button over it, in one pill:
+//  what it is made of, where the row of controls it stands in sits, and when
+//  that row gets out of the way.
 //
-//  MapKit gives the button no placement of its own on iOS, and this app puts a
-//  persistent sheet over the bottom of the map, so the pill has to ride above
-//  whatever detent the sheet is resting at. It follows the sheet imperatively —
-//  a drag reaches the constraint without a SwiftUI pass in between, the same
-//  arrangement `observeHighlight` and `observeRouteStyle` use.
-//
-//  The credit line on the opposite edge rides the same arithmetic, from the
-//  same call, and the camera pill rides the credit line: see
-//  ``MapPhotoControlsView`` for why the pill is a UIKit subview rather than a
-//  SwiftUI overlay.
-//
-//  It follows the sheet only as far as the middle detent, and fades out over
-//  the rest of the way up. Two things had to be measured rather than assumed to
-//  get there. Where the middle detent rests, because it is 43% of the way down
-//  an iPhone 17 Pro and 48% down an iPhone 14 Pro Max — a spread wider than the
-//  room the button needs, so any fraction is either useless or puts the button
-//  behind the sheet. And how far the fade runs, which is exactly the climb the
-//  button gives up by stopping, so it is finished by the point it would have
-//  been forced to stop anyway.
+//  The row rides the sheet as far as the middle detent and fades out over the
+//  rest of the way up. Where that detent rests is measured, because it is 43%
+//  of the way down an iPhone 17 Pro and 48% down an iPhone 14 Pro Max, a
+//  spread wider than the room the button needs. The pill is a UIKit subview so
+//  that a drag reaches its constraint with no SwiftUI pass between: see
+//  `MapPhotoControls.swift`.
 //
 
 import Foundation
@@ -36,42 +23,40 @@ import UIKit
 
 extension MapView.Coordinator {
     /// Everything about the map that the row's place is measured from, apart
-    /// from the sheet — see ``lastAppliedGeometry``.
+    /// from the sheet.
     struct RowGeometry: Equatable {
         let height: CGFloat
+        /// What the row stops under when the sheet is carried up past it.
         let topInset: CGFloat
+        /// What the row rests on beside a side panel, where there is no sheet.
         let bottomInset: CGFloat
         let panelInset: CGFloat
+        /// Room for the credit MapKit draws on its own maps.
         let systemCredit: CGFloat
 
         #if os(iOS)
-        /// The column the pill stands in beyond the safe area, where the
-        /// system keeps one — see `MapTrailingBarColumn.swift`.
+        /// The column the pill stands in beyond the safe area, where the system
+        /// keeps one.
         var trailingColumn: TrailingBarColumn?
         #endif
     }
 
     /// Where the sheet's top is assumed to be until it says otherwise: the
-    /// compact detent, plus the room its shadow and grabber want.
+    /// compact detent, with room for its shadow and grabber.
     private static let sheetFallbackOffset: CGFloat = 92
-    /// Gap kept between the button and whatever bounds it — the sheet below it,
-    /// or the top safe area above.
     private static let trackingButtonSpacing: CGFloat = 16
-    /// Used only before the pill has been laid out or measured: the height
-    /// it is built at, see ``MapView/makeTrackingPill(for:_:)``.
+    /// Used only before the pill has been laid out.
     private static let trackingButtonFallbackHeight = MapView.trackingPillHeight
     /// How tall the credit MapKit draws on its own maps stands, logo and
     /// **Legal** link: measured, since MapKit says nothing of it.
     private static let systemCreditHeight: CGFloat = 21
 
-    /// Observes `sheetMetrics.topY` and repositions the tracking button
-    /// imperatively, then re-registers. Keeps sheet drags off SwiftUI's
-    /// render path — the same technique as `observeHighlight`.
+    /// Repositions the row as the sheet moves.
     func observeSheetMetrics(_ metrics: SheetMetrics, on mapView: MKMapView) {
         sheetMetrics = metrics
         applySheetTop(on: mapView)
         // The sheet's measured rest is the bottom of the middle a place being
-        // added stands in — see `MapPlacePlacement.swift`.
+        // added stands in.
         placePlacementSheetDidMove(on: mapView)
         reobserving(self, mapView, metrics) {
             _ = metrics.topY
@@ -80,20 +65,13 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Reapplies the button position only when the map's own geometry has
-    /// changed (first layout, rotation, a resized window, a safe-area change,
-    /// the side panel arriving or leaving, an iPhone Duo folding) — everything
-    /// else `topY`-driven is already handled reactively by
-    /// `observeSheetMetrics`.
+    /// Reapplies the row's place only when the map's own geometry has changed.
     ///
-    /// Asked from two places, because the geometry reaches the map from two:
-    /// its size and safe area from UIKit, through ``MapLayoutObserver``, and
-    /// the panel's inset from SwiftUI, through `MapView.update(_:_:)`. Either
-    /// can land first in a rotation, and each is measured against what the
-    /// other last left.
-    ///
-    /// The pill's place across the map is settled here too, ahead of the
-    /// row's height, which the column it stands in has a say in.
+    /// Asked from two places, because the geometry comes from two: UIKit has the
+    /// size and the safe area, through ``MapLayoutObserver``, and SwiftUI the
+    /// panel's inset, through `MapView.update(_:_:)`. Either can land first in a
+    /// rotation. The pill's column is settled first, because the row's height
+    /// depends on it.
     func applySheetTopIfGeometryChanged(on mapView: MKMapView) {
         var geometry = RowGeometry(
             height: mapView.bounds.height,
@@ -113,30 +91,12 @@ extension MapView.Coordinator {
         applySheetTop(on: mapView)
     }
 
-    /// Positions the "my location" button — and the credit line opposite it,
-    /// with the camera pill stacked on top of that line — just above the
-    /// sheet's top edge, and hands them over to the sheet once the sheet is
-    /// expanding past them.
+    /// Positions the row just above the sheet's top edge, and fades it out once
+    /// the sheet is past the middle detent.
     ///
-    /// The constraint's constant is the control's *bottom* in the map's own
-    /// coordinates, and the map fills the screen, so this is one comparison
-    /// between two Ys in the same space: where the sheet starts, and the
-    /// highest the controls are allowed to sit.
-    ///
-    /// `limit` is a floor on that constant, so the controls stop climbing at
-    /// the middle detent. Past that the sheet rises over the parked controls,
-    /// which is what the fade is for: a control left visible behind the
-    /// sheet's top curve reads as a glitch, the more so once tracking mode
-    /// fills it in.
-    ///
-    /// Everything on this row takes the same constant and the same opacity,
-    /// which is the reason the pill is a UIKit subview at all — see
-    /// ``MapPhotoControlsView``.
-    ///
-    /// Two constraints rather than three. The camera pill has no driven
-    /// constant of its own: it is constrained a fixed gap above the credit
-    /// line, so writing the line's bottom moves both — see
-    /// ``MapView/addPhotoControls(to:_:alignedTo:)``.
+    /// The constant is the controls' bottom in the map's coordinates, and `limit`
+    /// a floor on it. The pill and the credit line take the same constant, and
+    /// the leading pills are constrained to the credit line.
     func applySheetTop(on mapView: MKMapView) {
         guard mapView.bounds.height > 0 else { return }
         let wanted = sheetTop(in: mapView) - Self.trackingButtonSpacing
@@ -150,24 +110,14 @@ extension MapView.Coordinator {
         )
     }
 
-    /// Where the sheet starts, in the map's coordinates.
+    /// Where the sheet starts, in the map's coordinates, which
+    /// ``SheetMetrics``'s global Y already is: the map ignores the safe area. A
+    /// report off the map is a reading in some other space, or none yet, and the
+    /// compact detent is the better guess.
     ///
-    /// ``SheetMetrics`` reports a global Y and the map ignores the safe area,
-    /// so the two already agree. A report outside the map is refused rather
-    /// than followed: the sheet is presented over this map, so a value that
-    /// doesn't land on it isn't the sheet's edge but a reading taken in some
-    /// other space, and the compact detent is a better guess than a button
-    /// parked off screen. That is also the state on the first frames of a
-    /// launch, before the sheet has reported anything.
-    ///
-    /// **Landscape has no sheet at all**, and that is not the same as a sheet
-    /// that has not reported yet. The contents move into ``MapSidePanel``,
-    /// which takes a leading edge and leaves the bottom of the map clear —
-    /// and ``SheetMetrics/withdraw()`` zeroes the reading on the way, so
-    /// without this the fallback above parked the whole leading-edge stack
-    /// 92 points above a sheet that is not there, with nothing underneath it.
-    /// The panel's own inset is what tells the two apart: it is non-zero for
-    /// exactly as long as there is a panel instead of a sheet.
+    /// Beside a panel there is no sheet and the reading is zero, which the
+    /// fallback would take for a sheet not heard from yet. The panel's inset is
+    /// what tells the two apart.
     private func sheetTop(in mapView: MKMapView) -> CGFloat {
         let height = mapView.bounds.height
         guard sidePanelInset == 0 else {
@@ -179,15 +129,9 @@ extension MapView.Coordinator {
     }
 
     /// The room the row leaves under itself, beside a panel, for the credit
-    /// MapKit draws on its own maps.
-    ///
-    /// A sheet covers that credit and a panel does not. MapKit stands its
-    /// logo and its **Legal** link on the map's bottom margin, at the leading
-    /// margin that clears the panel, which is the corner the pill stands in:
-    /// on Apple Maps beside a panel the record button was drawn over the
-    /// logo. So over one of MapKit's own maps the whole row rests that much
-    /// higher, and stays one row. Nothing over raster tiles, which replace
-    /// the map and its logo, and whose credit is the app's own line.
+    /// MapKit draws on its own maps. A sheet covers that credit and a panel does
+    /// not, and it stands in the corner the record button does. Nothing over
+    /// tiles, whose credit is the app's own line.
     private var systemCreditClearance: CGFloat {
         #if os(iOS)
         tileOverlay == nil ? Self.systemCreditHeight + MapView.creditLineSpacing : 0
@@ -196,38 +140,24 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// The highest the button may sit, as the Y of its bottom edge.
-    ///
-    /// It rides the sheet up to the middle detent and stops there. Beyond that
-    /// the sheet is on its way to covering the map, and a control that keeps
-    /// climbing ahead of it — all the way into the status bar — is both
-    /// distracting and pointless, since there is less and less map left to
-    /// recentre. Maps stops its controls at the same place.
-    ///
-    /// Until the sheet has been seen resting at that detent, the only limit is
-    /// the top safe area.
+    /// The highest the row may sit, as the Y of its bottom edge: where it is with
+    /// the sheet at its middle detent, or under the top safe area until the sheet
+    /// has been seen resting there.
     private func trackingButtonLimit(in mapView: MKMapView) -> CGFloat {
         let clearOfStatusBar = clearOfStatusBar(in: mapView)
         guard let middleRestY = sheetMetrics?.middleRestY, middleRestY > 0 else { return clearOfStatusBar }
         return max(clearOfStatusBar, middleRestY - Self.trackingButtonSpacing)
     }
 
-    /// Clear of the status bar and the Dynamic Island, measured from the map's
-    /// own safe area and the controls' own height rather than from a fraction
-    /// of the screen.
-    ///
-    /// Or from the top of the column the pill stands in, where that is the
-    /// lower of the two: a closed iPhone Duo stands its status bar up at the
-    /// top of that column and leaves the map no top inset at all — see
-    /// `MapTrailingBarColumn.swift`. The whole row takes it, the credit line
-    /// across the map included, because the row is one height.
+    /// Clear of the status bar and the Dynamic Island, or of the top of the
+    /// column the pill stands in where that is lower: a closed iPhone Duo stands
+    /// its status bar there and leaves the map no top inset.
     private func clearOfStatusBar(in mapView: MKMapView) -> CGFloat {
         max(mapView.safeAreaInsets.top, trailingColumnTop)
             + trackingButtonHeight
             + Self.trackingButtonSpacing
     }
 
-    /// The top of the column the pill stands in, where the system keeps one.
     private var trailingColumnTop: CGFloat {
         #if os(iOS)
         trackingPillPlacement?.column?.topInset ?? 0
@@ -236,19 +166,13 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// How far the sheet travels between the button being fully visible and
-    /// fully gone: exactly the climb the button gives up by stopping at the
-    /// middle detent, so it has finished fading by the point it would have
-    /// been forced to stop anyway.
-    ///
-    /// Derived rather than chosen, and never shorter than the button itself,
-    /// so there is still a fade rather than a blink before the sheet's resting
-    /// place has been measured.
+    /// How far the sheet travels while the row fades: the climb the row gives up
+    /// by stopping at the middle detent, and never less than its own height, so
+    /// there is a fade before that detent has been measured.
     private func fadeDistance(from limit: CGFloat, in mapView: MKMapView) -> CGFloat {
         max(limit - clearOfStatusBar(in: mapView), trackingButtonHeight)
     }
 
-    /// The pill's own height, measured where possible.
     var trackingButtonHeight: CGFloat {
         #if canImport(UIKit)
         guard let trackingButton else { return Self.trackingButtonFallbackHeight }
@@ -262,20 +186,9 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// Fades the row out as the sheet takes its place, the way Maps does.
-    ///
-    /// `encroachment` is how far past them the sheet has come: at or below
-    /// zero they still have their full spacing and are fully opaque. No
-    /// animation of its own — this is driven by the same continuous `topY`
-    /// reports that move them, which arrive at display rate throughout a drag,
-    /// so the fade tracks the hand directly and an animation would only lag
-    /// behind it.
-    ///
-    /// The credit line fades with them rather than being exempt as a legal
-    /// notice would suggest. It is only ever transparent where the sheet is
-    /// already drawn over that part of the map, and a credit showing through
-    /// the sheet's top curve is not a credit anybody can read — it is the
-    /// glitch the fade exists to prevent.
+    /// Fades the row as the sheet comes past it by `encroachment`. No animation:
+    /// the reports arrive at display rate through a drag, and one would lag the
+    /// hand. The credit line fades too, because the sheet is over it by then.
     private func applyControlAlpha(encroachment: CGFloat, over fadeDistance: CGFloat) {
         #if canImport(UIKit)
         let alpha = Self.trackingButtonAlpha(
@@ -283,8 +196,8 @@ extension MapView.Coordinator {
             over: fadeDistance
         )
         sheetAlpha = alpha
-        // A control that is not up is left out: its own fade has it at zero,
-        // or on the way there.
+        // A control that is not up is left out: its own fade has it at zero, or
+        // on the way there.
         var controls: [(view: UIView?, isUp: Bool)] = [(trackingButton, true), (attributionView, true)]
         #if os(iOS)
         controls += [
@@ -303,41 +216,27 @@ extension MapView.Coordinator {
         #endif
     }
 
-    /// Points the weather badge at the hiker when the map turns to follow
-    /// them — see ``WeatherFocus/focusOnHiker(at:)``.
+    /// Points the weather badge at the hiker when the map turns to follow them,
+    /// at the position MapKit draws its dot at.
     ///
-    /// The map moving to a searched place moves the badge there, and this is
-    /// the same rule for the place the hiker is standing: a map that has just
-    /// been asked to show *here* is a hiker asking about here. Every turn to
-    /// a following mode counts, the second press that adds the heading
-    /// included, and so does a recording's screen asking for the follow: the
-    /// badge is the hiker's by then, and the ask is held to a floor.
-    ///
-    /// The position is MapKit's own, the one its dot is drawn at, so the
-    /// badge is about the place the map shows the hiker standing.
-    ///
-    /// **A map that does not know where the hiker is yet owes the badge
-    /// their position.** A press in the first seconds of a launch lands
-    /// before MapKit has one, and that launch is the one whose badge has
-    /// nothing current to draw. ``settleWeatherFocus(hikerAt:)`` pays it at
-    /// the first position, unless a pan has ended the follow by then.
+    /// In the first seconds of a launch MapKit has no position yet, and the badge
+    /// is owed one: ``settleWeatherFocus(hikerAt:)`` pays it at the first, unless
+    /// a pan has ended the follow.
     func focusWeather(following mode: MKUserTrackingMode, hikerAt coordinate: CLLocationCoordinate2D?) {
         owesWeatherTheHiker = mode != .none && coordinate == nil
         guard mode != .none, let coordinate else { return }
         weatherFocus?.focusOnHiker(at: coordinate)
     }
 
-    /// The hiker's position reached a map that turned to follow them before
-    /// it had one. Asked at every position MapKit reports, and almost always
-    /// owed nothing.
+    /// The hiker's position reached a map that turned to follow them before it
+    /// had one.
     func settleWeatherFocus(hikerAt coordinate: CLLocationCoordinate2D?) {
         guard owesWeatherTheHiker, let coordinate else { return }
         owesWeatherTheHiker = false
         weatherFocus?.focusOnHiker(at: coordinate)
     }
 
-    /// Full opacity until the sheet reaches the button, then linearly to
-    /// nothing across the rest of the sheet's travel.
+    /// Full opacity until the sheet reaches the row, then linearly to nothing.
     static func trackingButtonAlpha(
         encroachment: CGFloat,
         over fadeDistance: CGFloat
@@ -348,22 +247,9 @@ extension MapView.Coordinator {
     }
 
     #if canImport(UIKit)
-    /// Colours the arrow for what tracking is currently doing.
-    ///
-    /// The button used to be accent green at all times, which spent the one
-    /// colour the app reserves for "this is on" on a control that is almost
-    /// always off — and spent it against map tiles, where it could not be read
-    /// (see ``MapView/makeTrackingPill(for:_:)``). Now the capsule carries
-    /// the legibility and the glyph carries the state: label colour at rest,
-    /// accent while the map is following the hiker.
-    ///
-    /// `.label` rather than a fixed grey because it is on glass, not on the
-    /// map: the surface and the glyph turn over together with the appearance,
-    /// so the pair stays legible whatever the tiles underneath are doing.
-    ///
-    /// The accent is the asset's, as the junction button's beside it is, so
-    /// the two glyphs that mean "on" share one source — see
-    /// ``MapView/Coordinator/accentAsset``.
+    /// Colors the arrow for what tracking is doing: the label color at rest, the
+    /// accent while the map follows the hiker. The surface under it carries the
+    /// contrast, and turns over with the glyph.
     func applyTrackingTint(for mode: MKUserTrackingMode) {
         guard let trackingGlyph else { return }
         let tint: UIColor = mode == .none ? .label : Self.accentAsset
@@ -371,28 +257,16 @@ extension MapView.Coordinator {
         trackingGlyph.tintColor = tint
     }
 
-    /// Tracking turning on or off is the only thing that changes the glyph's
-    /// colour, and MapKit reports it here whether the button or the app asked
-    /// for it — a pan that drops out of `.follow` included. It is also the
-    /// one place a press of MapKit's button can be heard: the button is not a
-    /// control, and its tap goes straight to the map.
+    /// The one place a press of MapKit's button can be heard, since it is not a
+    /// control, and where a pan that drops out of `.follow` is reported too.
     func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) {
         applyTrackingTint(for: mode)
         focusWeather(following: mode, hikerAt: mapView.userLocation.location?.coordinate)
     }
 
-    /// Keeps the capsule showing the button that can actually do something.
-    ///
-    /// Observed rather than read at tap time, because the answer changes while
-    /// nobody is tapping: a hiker who goes to Settings and grants access comes
-    /// back to a map that has to have put MapKit's button back before they
-    /// reach for it. ``LocationManager/authorizationStatus`` is written on the
-    /// way back in for exactly this — see ``LocationManager/resume()``.
-    ///
-    /// The same imperative arrangement as ``observeSheetMetrics(_:on:)``: the
-    /// swap reaches two `isHidden`s with no SwiftUI pass in between, which
-    /// matters less here than it does for a drag, but a second way of doing
-    /// the same thing on the same button is its own cost.
+    /// Keeps the capsule showing the button that can do something. Observed,
+    /// because access can be granted in Settings while nobody is tapping: see
+    /// ``LocationManager/resume()``.
     func observeLocationAccess(_ locationManager: LocationManager, on mapView: MKMapView) {
         applyLocationAccess(denied: locationManager.isAccessDenied)
         reobserving(self, mapView, locationManager) {
@@ -403,12 +277,6 @@ extension MapView.Coordinator {
     }
 
     /// Shows exactly one of the two buttons in the capsule.
-    ///
-    /// Private: the swap is only ever reached through
-    /// ``observeLocationAccess(_:on:)``, and the tests drive it from the far
-    /// end — they build a map around a stubbed feed and read the two
-    /// `isHidden`s back, which is the whole behaviour rather than this one
-    /// assignment. See `MapCoordinatorTests+LocationAccess.swift`.
     private func applyLocationAccess(denied: Bool) {
         trackingGlyph?.isHidden = denied
         refusedTrackingButton?.isHidden = !denied
@@ -418,43 +286,26 @@ extension MapView.Coordinator {
 
 #if os(iOS)
 extension MapView {
-    /// The refused glyph's size, matched to the camera pill's rather than to
-    /// `MKUserTrackingButton`'s — the two capsules sit in one column and the
-    /// stand-in has to look like it belongs to the same set.
+    /// The refused glyph's size, matched to the camera pill's.
     private static let refusedSymbolPointSize: CGFloat = 17
 
     /// How tall the pill stands: one control for each of its two buttons.
     static let trackingPillHeight = MapGlassPill.controlSize * 2
 
-    /// The pill on the trailing edge: the map-modes button over the "my
-    /// location" button, in one glass capsule, as Maps has them.
+    /// The pill on the trailing edge: the map-modes button over the "my location"
+    /// button, in one glass capsule.
     ///
-    /// `MKUserTrackingButton` arrives with no chrome: it draws its glyph
-    /// straight onto whatever the map is showing, in the tint it inherits —
-    /// the app's accent green. That reads on a dark surface and not much
-    /// anywhere else, because the accent follows the *interface* appearance
-    /// while these tiles do not follow anything: `openStreetMap`,
-    /// `stadiaOutdoors`, `stamenTerrain` and `thunderforestOutdoors` are
-    /// light-styled at every hour and in either mode, so dark mode put a
-    /// bright green arrow (`#44EE6E`, 1.5:1) on a white map. Reported by the
-    /// user 2026-09-18.
-    ///
-    /// So the contrast is carried by a surface rather than by the glyph, which
-    /// is what the camera pill and *Search this area* already do — same
-    /// effect, same corner, same 44pt. The glyph's own colour is then free to
-    /// say something: see ``MapView/Coordinator/applyTrackingTint(for:)``.
-    ///
-    /// One capsule rather than the two the leading pills merge, because Maps'
-    /// is one: the two buttons are one control about the map itself — which
-    /// map it is, and where on it the hiker stands.
+    /// `MKUserTrackingButton` has no chrome of its own and draws its glyph
+    /// straight onto the map, where the accent came to 1.5:1 in dark mode. So the
+    /// glass carries the contrast, and the glyph's color is free to say whether
+    /// tracking is on.
     func makeTrackingPill(
         for mapView: MKMapView,
         _ coordinator: Coordinator
     ) -> UIVisualEffectView {
         let tracking = MKUserTrackingButton(mapView: mapView)
         tracking.translatesAutoresizingMaskIntoConstraints = false
-        // Belt and braces: the button has no background of its own today, and
-        // one appearing behind a capsule would show as a square inside it.
+        // Nothing today, but a background would show as a square in the capsule.
         tracking.backgroundColor = .clear
 
         // The lower half: MapKit's button, or the one that stands in for it.
@@ -492,12 +343,8 @@ extension MapView {
         return glass
     }
 
-    /// The upper half of the pill: what opens *Map Modes*.
-    ///
-    /// Maps' own glyph for it, in the label colour as the arrow under it is
-    /// at rest: both are on glass, so the pair stays legible whatever the
-    /// tiles underneath are doing. The sheet it opens is not the map's to
-    /// present — see ``MapControlModals``.
+    /// The upper half of the pill: what opens *Map Modes*, through
+    /// ``MapControlModals``.
     private func makeMapModesButton() -> UIButton {
         var configuration = UIButton.Configuration.plain()
         configuration.image = MapGlassPill.symbol("map.fill")
@@ -505,36 +352,18 @@ extension MapView {
 
         let button = UIButton(
             configuration: configuration,
-            // The presentation itself, as the camera pill's closures keep
-            // their controller: it holds nothing of the map's, so no loop.
+            // The presentation itself, which holds nothing of the map's, so
+            // this closes no loop.
             primaryAction: UIAction { [mapModes] _ in mapModes.present() }
         )
-        // A glyph is not a label, and `performAccessibilityAudit` measures
-        // both — the same rule the camera pill's buttons carry.
         button.accessibilityLabel = String(localized: "Map Modes")
         button.accessibilityIdentifier = "map-modes-button"
         return button
     }
 
-    /// The button that stands in the capsule when the hiker has refused
-    /// location, in place of the one MapKit draws.
-    ///
-    /// A second button rather than a mode on the first, because
-    /// `MKUserTrackingButton` has no mode: its glyph is private, its tap goes
-    /// straight to the map view, and what the map view does with a tap it
-    /// cannot answer is spin a small indicator and give up — which is exactly
-    /// what the hiker reported. Nothing on it can be overridden, so the way to
-    /// stop it happening is for that button not to be on screen.
-    ///
-    /// Hidden until the status says otherwise, so the ordinary case builds the
-    /// same view it always did with one hidden sibling behind it.
-    ///
-    /// `location.slash` in the secondary label colour, against the same glass
-    /// that carries the ordinary glyph's legibility — see
-    /// ``makeTrackingPill(for:_:)`` for why that surface exists. Secondary
-    /// rather than the accent or `.label`, because the capsule is now saying
-    /// "not available" and a full-strength glyph reads as a control waiting to
-    /// be used.
+    /// The button that stands in the capsule when the hiker has refused location.
+    /// A second button, because MapKit's cannot be told to do anything else: its
+    /// tap goes to the map view, which spins an indicator and gives up.
     private func makeRefusedTrackingButton(_ coordinator: Coordinator) -> UIButton {
         var configuration = UIButton.Configuration.plain()
         configuration.image = UIImage(
@@ -548,16 +377,14 @@ extension MapView {
 
         let button = UIButton(
             configuration: configuration,
-            // The coordinator is what the map view retains; the button is its
-            // subview's subview. Weak so this does not close the loop.
+            // The map view retains the coordinator, and the button is under the
+            // map view, so this has to be weak.
             primaryAction: UIAction { [weak coordinator] _ in
                 coordinator?.locationAccessPrompt?.show()
             }
         )
         button.translatesAutoresizingMaskIntoConstraints = false
         button.isHidden = true
-        // A glyph is not a label, and `performAccessibilityAudit` measures
-        // both — the same rule the camera pill's buttons carry.
         button.accessibilityLabel = String(localized: "Location access off")
         button.accessibilityHint = String(localized: "Explains why OpenHikes can’t show your location.")
         button.accessibilityIdentifier = "location-access-refused"

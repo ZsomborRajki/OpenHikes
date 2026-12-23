@@ -2,12 +2,8 @@
 //  MapSheet+RouteEdit.swift
 //  OpenHikes
 //
-//  The two screens about a hike's line, pushed onto the sheet: how it is
-//  drawn — see ``RouteStyleView`` — and *Edit Route* — see ``RouteTrimView``.
-//
-//  Its own file for the reason ``MapSheetHikes`` is one: the sheet's own file
-//  is at the length the linter allows, and this is a destination rather than
-//  more of the sheet.
+//  The two screens about a hike's line, pushed onto the sheet: Route Style and
+//  *Edit Route*.
 //
 
 import OpenHikesData
@@ -29,8 +25,8 @@ extension MapSheet {
         }
     }
 
-    /// *Edit Route*. Its cuts are kept by the presentation rather than by
-    /// the screen, so a rotation keeps them — see ``RouteTrimSession``.
+    /// *Edit Route*. Its cuts are kept by the presentation, so a rotation keeps
+    /// them.
     private func routeEditDestination(of hike: Hike, route: SheetRoute) -> some View {
         let line = presentation.hikeInteraction(for: hike).line
         return RouteTrimView(

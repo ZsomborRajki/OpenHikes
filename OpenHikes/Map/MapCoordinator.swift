@@ -17,220 +17,141 @@ import UIKit
 
 extension MapView {
     final class Coordinator: NSObject, MKMapViewDelegate {
-        /// Whether the user's first fix has been dealt with — either by
-        /// centring the map on it, or by deliberately leaving the viewport to
-        /// a selected route. Recorded either way, so a later deselection
-        /// doesn't hand the next fix a recentre the user never asked for.
+        /// Whether the first fix has had its one chance, by centering the map or by
+        /// leaving it to a selected route. Spent either way, so a later deselection
+        /// doesn't hand the next fix a recenter nobody asked for.
         var hasHandledFirstFix = false
-        /// Where a UI-test launch asked the map to start, which is handled as
-        /// the first fix — see ``AppLaunchEnvironment/mapStart``. A property
-        /// rather than a read of the launch so a suite can hand one to a
-        /// coordinator of its own; every other launch leaves it `nil`.
+        /// Where a UI-test launch asked the map to start, handled as the first fix.
+        /// A property so a suite can hand one over; see
+        /// ``AppLaunchEnvironment/mapStart``.
         var launchMapStart = AppLaunchEnvironment.mapStart
-        /// Guards `observeLocation` so `update(_:_:)` — called on every
-        /// SwiftUI-driven pass — only starts the location-tracking loop once.
+        /// `observeLocation` is called on every update pass and must start once.
         private var isObservingLocation = false
         var routeID: UUID?
-        /// Which line of the hike `routeID` names is drawn — see
-        /// ``DisplayedRoute/revision``. Beside the id rather than in place of
-        /// it, because the two changes are answered differently: a new hike
-        /// is fitted to, and a new line for the same hike is not.
+        /// Which line of `routeID`'s hike is drawn, see ``DisplayedRoute/revision``.
+        /// Beside the id, because a new hike is fitted to and a new line for the
+        /// same hike is not.
         var routeRevision: Int?
         var routeOverlay: MKPolyline?
-        /// The stretches of the drawn route that were inferred rather than
-        /// measured. Separate overlays because MapKit styles a polyline as a
-        /// whole, and this is the one part of the line that has to be drawn
-        /// differently from the rest of it — see ``RouteProvenance``.
+        /// The stretches of the drawn route that were inferred. Overlays of their
+        /// own because MapKit styles a polyline as a whole; so are the paused ones.
         var inferredRouteOverlays: [MKPolyline] = []
-        /// The stretches of the drawn route the recording was paused across.
-        /// Separate overlays for the same reason the inferred ones are, and
-        /// styled differently from them because they say a different thing —
-        /// see ``RouteBoundary``.
+        /// The stretches the recording was paused across.
         var pausedRouteOverlays: [MKPolyline] = []
-        /// The drawn route cut at its pauses, which its renderer strokes in
-        /// place of the whole line — see `DirectionalPolylineRenderer+Pauses.swift`.
-        /// Empty, with no paused legs, for a route that was never paused.
+        /// The drawn route cut at its pauses, which its renderer strokes in place
+        /// of the whole line. Empty for a route that was never paused.
         var routeRuns: [MKPolyline] = []
         var routePausedLegs: Set<Int> = []
-        /// The stretches of the drawn route a finished walk covered, drawn
-        /// twice — a casing and a line — so they stand out from the route
-        /// they sit on. See `MapCoordinator+WalkHighlight.swift`.
+        /// The stretches a finished walk covered, each drawn twice, as a casing and
+        /// a line, so they stand out from the route they sit on.
         var walkHighlightCasingOverlays: [MKPolyline] = []
         var walkHighlightOverlays: [MKPolyline] = []
-        /// The walk under way's time left, on its line — see
-        /// `MapCoordinator+WalkTimeLeft.swift`.
         var walkTimeLeft = WalkTimeLeftMapState()
         var recordingChunkOverlays: [MKPolyline] = []
-        /// The tail's walked runs: one, but for while a pause is inside the
-        /// live matcher's window.
+        /// The tail's walked runs: one, but for while a pause is inside the live
+        /// matcher's window.
         var recordingTailOverlays: [MKPolyline] = []
-        /// The stretches the recording was paused across: those between its
-        /// sealed chunks, each added once, and those inside its tail.
+        /// The stretches the recording was paused across: between its sealed
+        /// chunks, each added once, and inside its tail.
         var recordingPausedOverlays: [MKPolyline] = []
         var recordingTailPausedOverlays: [MKPolyline] = []
         /// How many of the trace's chunks are drawn. Not the count of their
         /// overlays: a fix alone between two pauses is a chunk with no line.
         private var appliedChunkCount = 0
         private var recordingTraceGeneration = -1
-        /// What the drawn overlays currently correspond to. `nil` means nothing
-        /// is drawn, which is not the same as "drawn at revision 0".
+        /// What the drawn tail corresponds to. `nil` means nothing is drawn, which
+        /// is not "drawn at revision 0".
         private var appliedTailRevision: Int?
         /// Whether the app is in the foreground.
         ///
-        /// The recording trace is the one thing here that changes at GPS
-        /// frequency, and a backgrounded app draws to nobody: an `MKPolyline`
-        /// allocation and a MapKit overlay swap per fix, for every fix of a
-        /// six-hour walk, produce output no one ever sees. Applying the trace
-        /// is therefore deferred while backgrounded and caught up in one pass
-        /// on return — the trace itself keeps accumulating, so nothing is
-        /// lost, only not drawn. Observed through notifications rather than
-        /// `scenePhase` so this stays entirely off SwiftUI's render path,
-        /// which is the whole point of the coordinator.
-        ///
-        /// The walk's time left moves at the rate of its matches and is held
-        /// back the same way — see `MapCoordinator+WalkTimeLeft.swift`.
+        /// The recording trace changes at GPS frequency, and in the background each
+        /// fix would cost a polyline and an overlay swap nobody sees. So applying it
+        /// waits for the return and is caught up in one pass; the trace itself keeps
+        /// accumulating. The walk's time left waits the same way. Notifications
+        /// rather than `scenePhase`, which would put this on SwiftUI's render path.
         private(set) var isForeground = true
         private var pendingRecordingTrace = false
         private weak var observedRecordingTrace: RecordingTrace?
         private weak var observedRecordingMapView: MKMapView?
-        /// The lifecycle observations, held for exactly as long as the
-        /// coordinator is — which is the whole of the deregistration.
-        /// A ``LifecycleObservation`` ends its observation when it is
-        /// released, so releasing this array along with the coordinator is
-        /// what takes both observers off the centre. That is why there is no
-        /// `deinit` here at all any more, and with it went the
-        /// `nonisolated(unsafe)` that the old untyped tokens needed purely so
-        /// a nonisolated `deinit` could reach them.
-        ///
-        /// Stored rather than discarded for the same reason: an observation
-        /// dropped at the end of `startObservingScenePhaseIfNeeded` would take
-        /// the registration down with it before the first fix ever arrived.
-        /// `LifecycleObservationTests` pins both halves of that, since
-        /// neither is a `removeObserver` call a map test could watch.
+        /// Held because releasing a ``LifecycleObservation`` ends it: dropped here,
+        /// the registration would be gone before the first fix. It is also the whole
+        /// of the deregistration, so there is no `deinit`.
         private var scenePhaseObservers: [LifecycleObservation] = []
 
-        /// The live renderer for the route line, kept so a tint change can recolor
-        /// it in place without rebuilding the overlay.
+        /// The live renderer for the route line, so a tint change recolors it
+        /// without rebuilding the overlay.
         weak var routeRenderer: MKPolylineRenderer?
-        /// The currently installed tile overlay and a key identifying its source.
         var tileOverlay: TileOverlay?
         var tileSourceKey: String?
-        /// Whether the map under ``tileOverlay`` is the satellite terrain
-        /// rather than the flat map — see `MapCoordinator+TerrainUnderTiles.swift`.
+        /// Whether the map under ``tileOverlay`` is the satellite terrain: see
+        /// `MapCoordinator+TerrainUnderTiles.swift`.
         var tilesOnTerrain = false
-        /// The installed hiking-route layer and the id it was built for — see
-        /// `MapCoordinator+TileLayer.swift`.
         var layerOverlay: HikingRoutesOverlay?
         var tileLayerKey: String?
-        /// The style the line is currently drawn in. Seeded and then kept
-        /// current by `observeRouteStyle`, so it is what `rendererFor` reads
-        /// when MapKit asks for a renderer.
+        /// The style the line is drawn in, kept current by `observeRouteStyle` and
+        /// read by `rendererFor`.
         var routeTint: Color = RouteStyle.defaultTint
         var routeWidth: Double = RouteStyle.defaultWidth
         var routePattern: RouteLinePattern = RouteStyle.defaultPattern
-        /// `nil` where the hiker picked none and the map decides — see
-        /// `MapCoordinator+LineOutlines.swift`.
+        /// `nil` where the hiker picked none and the map decides.
         var routeBorder: Color?
-        /// The stretches the line is coloured by, and the hike they were
-        /// measured along — see `MapCoordinator+RouteShading.swift`.
+        /// The stretches the line is colored by, and the hike they were measured
+        /// along.
         var shadedStretches: [(shade: RouteShade, polyline: MKPolyline)] = []
         var shadedHikeID: UUID?
         var highlightAnnotation: MKPointAnnotation?
 
         // MARK: Tracking button
-        // Stored state for `MapCoordinator+TrackingButton.swift`, which owns
-        // everything that reads it.
 
         var trackingBottomConstraint: NSLayoutConstraint?
-        /// The opacity the sheet's position alone calls for, one for the whole
-        /// row of controls: remembered so one that comes up mid-drag arrives at
-        /// it rather than at full opacity.
+        /// The opacity the sheet's position calls for, one for the whole row,
+        /// remembered so a control that comes up mid-drag arrives at it.
         var sheetAlpha: CGFloat = 1
 
         #if canImport(UIKit)
-        /// The pill the "my location" button stands in, under the map-modes
-        /// button, so the clamp that keeps it out of the top safe area can
-        /// measure it rather than assume its size.
-        ///
-        /// The glass capsule, not the `MKUserTrackingButton` inside it — see
-        /// ``MapView/makeTrackingPill(for:_:)``. That is the view with the
-        /// control's real size and the one the sheet moves and fades, and the
-        /// tap-claim walk up the hierarchy reaches it from anything either
-        /// button puts under a finger.
+        /// The glass pill the "my location" button stands in, not the
+        /// `MKUserTrackingButton` inside it: it has the control's real size, which
+        /// the clamp under the safe area measures, and the walk up the hierarchy
+        /// that claims a tap reaches it from either button.
         weak var trackingButton: UIView?
-        /// The button inside that capsule, held only to recolour its glyph as
-        /// tracking turns on and off — see ``applyTrackingTint(for:)``.
+        /// The button inside that pill, held to recolor its glyph.
         weak var trackingGlyph: MKUserTrackingButton?
-        /// The one that takes its place when the hiker has refused location —
-        /// see ``MapView/makeRefusedTrackingButton(_:)``. Exactly one of the
-        /// two is ever on screen.
+        /// The one in its place when the hiker has refused location. Exactly one of
+        /// the two is on screen.
         weak var refusedTrackingButton: UIButton?
         #endif
         #if os(iOS)
-        /// Which edge the pill is held against: the safe area's, or the map's
-        /// own where the system keeps a column for it beyond the safe area.
-        /// See `MapTrailingBarColumn.swift`.
+        /// Which edge the pill is held against: see `MapTrailingBarColumn.swift`.
         var trackingPillPlacement: TrackingPillPlacement?
         #endif
 
         // MARK: 2D button
-        // Stored state for `MapCoordinator+FlattenButton.swift`, which owns
-        // everything that reads it. The button stands on the tracking button
-        // and takes its fade from the same call.
 
         #if os(iOS)
         weak var flattenButton: UIView?
-        /// Whether the button is up, or on its way up: compared on every frame
-        /// the camera moves, so a fade starts only when the answer changes.
+        /// Whether the button is up or on its way up, compared on every frame the
+        /// camera moves so a fade starts only when the answer changes.
         var isFlattenButtonShown = false
-        /// Set by a tap and cleared where the camera it started comes to rest,
-        /// so the frames of the flattening do not bring the button back.
+        /// Set by a tap and cleared where the camera it started comes to rest, so
+        /// the frames of the flattening do not bring the button back.
         var isFlattening = false
-        /// The junction warnings button, kept for
-        /// `MapCoordinator+JunctionButton.swift`, which owns everything that
-        /// reads it.
         var junctionButton = JunctionButtonParts()
-        /// The maker's draw button, the stroke under a finger and the lines
-        /// waiting for their routes, kept for `MapTrailDraftTracing.swift`.
         var traceMap = TrailTraceMapParts()
-        /// The recording's or the walk's capsule at the foot of the leading
-        /// column, kept for `MapCoordinator+ActivityCapsule.swift`.
         var activityCapsule = ActivityCapsuleParts()
         #endif
 
         weak var sheetMetrics: SheetMetrics?
-        /// The map geometry the button was last positioned against, so repeated
-        /// `update(_:_:)` calls and layout passes during a sheet drag (where
-        /// the map's own bounds haven't moved) can skip reapplying — the sheet
-        /// observation already tracks `topY` at full frame rate on its own.
-        ///
-        /// The top inset is part of it because the button's upper limit is
-        /// measured from it: a status bar that appears or disappears moves that
-        /// limit without touching the map's height. The bottom inset and the
-        /// side panel's are part of it because beside a panel the row rests on
-        /// the bottom safe area rather than on a sheet, and the room for
-        /// MapKit's own credit because there it rests on that. And the column
-        /// the system keeps beyond the safe area, because the pill stands in
-        /// it and stops under its top.
+        /// The geometry the row of controls was last placed against, so an update
+        /// or a layout pass that moved none of it is skipped.
         var lastAppliedGeometry: RowGeometry?
 
         // MARK: Side panel
-        // The horizontal edges every control on the map hangs off: the safe
-        // area, less the room ``MapSidePanel`` takes when landscape has swapped
-        // the sheet for one. A guide of its own rather than an inset on the map
-        // — `additionalSafeAreaInsets` belongs to `UIViewController`, and this
-        // map is a `UIView` — so the two constants below are how the panel's
-        // width reaches the tracking button, the camera pill and the credit
-        // line. See `MapView.applySidePanelInset(_:)`.
+        // The width of ``MapSidePanel``, off the guide the map's controls hang off:
+        // see `MapView.applySidePanelInset(_:)`.
 
         var controlsLeadingConstraint: NSLayoutConstraint?
 
         // MARK: Camera pill
-        // Stored state for `MapPhotoControls.swift`. The pill sits on the
-        // map's leading edge directly above the credit line, and rides the
-        // sheet because the line does — see `MapView.addPhotoControls`. The
-        // clearance is the same relationship with and without a credit to
-        // leave room for; exactly one of its two is active at a time.
 
         #if os(iOS)
         var photoControlsClearance: CreditLineClearance?
@@ -238,11 +159,6 @@ extension MapView {
         #endif
 
         // MARK: Attribution
-        // Stored state for `MapAttributionView.swift`. The credit line is the
-        // bottom of that leading-edge stack and rides the sheet with the
-        // tracking button opposite it — see `MapView.addAttribution`. What is
-        // stored is the one constraint that is not a constant: its bottom,
-        // which `applySheetTop(on:)` drives.
 
         var attributionBottomConstraint: NSLayoutConstraint?
 
@@ -253,206 +169,128 @@ extension MapView {
         weak var photoCaptureController: PhotoCaptureController?
 
         // MARK: Trail maker
-        // Stored state for `MapTrailDraftControls.swift` and
-        // `MapTrailDraftOverlay.swift`. The pill takes turns with the camera
-        // one in the same slot above — offered on the inverse signal, so the
-        // two can never both draw — and the line and its numbered pins are
-        // drawn only while the maker's screen is up.
+        // The pill takes turns with the camera's in one slot, on the inverse
+        // signal, so the two can never both draw.
 
         #if os(iOS)
         weak var trailDraftControls: MapTrailDraftControlsView?
-        /// The same pair of constraints the camera pill has, against the same
-        /// two anchors — a constraint belongs to one view, so the slot is
-        /// shared by building it twice rather than by handing one over. See
-        /// ``applyCreditLineClearance()``.
+        /// Its own pair, because a constraint belongs to one view: see
+        /// ``CreditLineClearance``.
         var trailDraftClearance: CreditLineClearance?
         #endif
 
         weak var trailDraftController: TrailDraftController?
-        /// One polyline per leg, since a leg is the thing that has a state —
-        /// see `MapTrailDraftOverlay.swift` for what the three line weights
-        /// mean.
+        /// One polyline a leg, since a leg is the thing that has a state.
         var trailDraftOverlays: [MKPolyline] = []
-        /// Which state each of those should be drawn in, by object identity.
-        ///
-        /// Beside the overlays rather than on a subclass of `MKPolyline`, so
-        /// every other thing that asks MapKit about an overlay keeps exactly
-        /// one kind of answer to handle.
+        /// Which state each of those is drawn in, by object identity rather than
+        /// on a subclass of `MKPolyline`, so MapKit's answers stay of one kind.
         var trailDraftLegStyles: [ObjectIdentifier: TrailLegSnap] = [:]
         var trailDraftAnnotations: [TrailDraftWaypointAnnotation] = []
-        /// What the draft's lines currently correspond to, so a republish of
-        /// the same draft removes and re-adds nothing. The legs rather than
-        /// the points, because an answer landing changes a leg's shape and
-        /// state without any point moving.
+        /// What the draft's lines correspond to, so republishing the same draft
+        /// removes and re-adds nothing. The legs rather than the points, because an
+        /// answer landing changes a leg without moving a point.
         var trailDraftLegs: [TrailLeg] = []
-        /// And the rest of what the pins and bubbles were drawn from —
-        /// including where the pins are, which is what a press is measured
-        /// against to find the waypoint under it. See `MapTrailDraftDrag.swift`.
+        /// The rest of what the pins and bubbles were drawn from, the pins' places
+        /// included, which a press is measured against.
         var trailDraftDrawn = TrailDraftDrawnState()
-        /// The other routes each leg could take, and the time bubbles — see
-        /// `MapTrailDraftRouteChoices.swift`.
         var trailDraftRouteChoices = TrailDraftRouteChoiceLayer()
-        /// The line's colours, by difficulty or steepness — see
-        /// `MapTrailDraftShading.swift`.
         var trailDraftShades = TrailDraftShadeLayer()
-        /// The pin a tap on open ground dropped while the place sheet is up on
-        /// it, or `nil`. See `MapTrailDraftSelection.swift`.
+        /// The pin a tap on open ground dropped, while the place sheet is up on it.
         var trailDraftDroppedPin: TrailDraftDroppedPin?
-        /// The stop whose card is up, drawn larger, and the dashed line of
-        /// what the card's button would add — see
-        /// `MapTrailDraftPreview.swift`.
+        /// The stop whose card is up, drawn larger, and the dashed line of what the
+        /// card's button would add.
         var trailDraftPreview = TrailDraftPreviewLayer()
-        /// The trail's places, as the map has drawn them.
         var trailDraftPlaceAnnotations: [TrailPlaceAnnotation] = []
-        /// The places of the hike whose screen is pushed, as the map has drawn
-        /// them. Read-only, and never on screen at the same time as the pair
-        /// above — the maker and a hike's detail are two different screens, and
-        /// ``TrailPlacePinController`` withdraws these the moment its own is
-        /// not on top.
+        /// The places of the hike whose screen is pushed. Never on screen with the
+        /// maker's: ``TrailPlacePinController`` withdraws these the moment its
+        /// screen is not on top.
         var hikePlaceAnnotations: [TrailPlaceAnnotation] = []
         weak var hikePlaceController: TrailPlacePinController?
-        /// The pin a place about to be added stands under while the map moves
-        /// — see `MapPlacePlacement.swift`.
         var placePlacement = PlacePlacementState()
-        /// *Places Around Trail*'s half of the map: its pale pins and its
-        /// pill. See `TrailPlacesAround.swift`.
         var placesAroundMap = PlacesAroundMapState()
-        /// *Offline Maps*' outlines. See `MapCoordinator+CountryOutlines.swift`.
         var countryOutlineMap = CountryOutlineMapState()
-        /// *Edit Route*'s handles and covers. See `MapRouteTrim.swift`.
         var routeTrimMap = RouteTrimMapState()
-        /// The first-run tips' half: the card a tip about one of this map's
-        /// own buttons is drawn in. See `MapTipCards.swift`.
         var tipCards = MapTipCardState()
 
         #if canImport(UIKit)
-        /// The maker's own *Search this area*. A second instance of the
-        /// Community tab's control, never on screen at the same time as it —
-        /// see `MapTrailPointSearchControl.swift`.
+        /// The maker's own *Search this area*, never on screen at the same time as
+        /// the Community tab's.
         weak var trailPointSearchControl: MapAreaSearchView?
         #endif
 
         #if canImport(UIKit)
-        /// The press that moves a waypoint, or `nil` before the map has one.
-        /// Held so installing it twice cannot take hold of one pin twice —
-        /// see `MapTrailDraftDrag.swift`.
+        /// The press that moves a waypoint, held so it cannot be installed twice.
         var trailDraftDragRecognizer: UILongPressGestureRecognizer?
         #endif
 
-        /// The point currently being dragged, as the map has drawn it. The
-        /// draft's own untracked channel is the source; this is what the last
-        /// pass applied, so a restore knows which pin and which two lines to
-        /// put back.
+        /// The drag the last pass drew, so a restore knows which pin and which two
+        /// lines to put back. The draft's untracked channel is the source.
         var trailDraftDrag: TrailWaypointDrag?
-        /// How far the pin was from the finger when the press was recognized,
-        /// carried for the rest of the gesture so the point does not jump.
+        /// How far the pin was from the finger when the press was recognized, kept
+        /// for the whole gesture so the point does not jump.
         var trailDraftDragOffset: CGSize = .zero
-        /// Whether this drag is the reason the map is not scrolling, so a map
-        /// that was already still is handed back the way it was found.
+        /// Whether this drag is why the map is not scrolling, so a map that was
+        /// already still is left still.
         var trailDraftDragPausedScrolling = false
 
         // MARK: Photo pins
-        // Stored state for `MapPhotoAnnotations.swift`, which owns everything
-        // that reads it: the markers standing where this hike's photos were
-        // taken, and the picture in each one's callout.
 
         var photoAnnotations: [PhotoMapAnnotation] = []
         weak var photoPinController: PhotoMapPinController?
-        /// The last ``PinSelection`` token a pin actually answered, so a
-        /// republish of the same pins does not reopen a callout the hiker has
-        /// since dismissed. See `applyPhotoPinSelection(_:on:)`.
+        /// The last ``PinSelection`` token a pin answered, so republishing the same
+        /// pins does not reopen a callout the hiker has dismissed.
         var appliedPhotoPinSelection: Int?
 
         // MARK: Community
-        // Stored state for `MapCommunityAnnotations.swift` and
-        // `MapCommunitySearchControl.swift`, which own everything that reads
-        // it: the markers standing where the shared hikes in the list are, and
-        // the button that offers to look somewhere else.
+        // The coordinator owns none of the controllers it points at, so each is
+        // weak: a strong one would be the map keeping a model alive.
 
-        /// Told where the map settled, in `regionDidChangeAnimated`, and read
-        /// back for what the map is currently offering to do about it.
-        ///
-        /// `weak` like every other controller the coordinator points at: it is
-        /// owned by ``OpenHikesModel`` and outlives this map, and a strong
-        /// reference here would be the map keeping a model alive rather than
-        /// the other way round.
+        /// Told where the map settled, and read for the shared hikes to draw.
         weak var community: CommunityBrowser?
-        /// Told where the map came to rest so place search is asked about the
-        /// map the hiker is looking at. Weak for the same reason
-        /// ``community`` is: the coordinator outlives nothing and owns
-        /// nothing.
         weak var searchCompleter: SearchCompleter?
-        /// Told when the map turns to follow the hiker, and weak for that
-        /// reason too — see `MapCoordinator+TrackingButton.swift`.
         weak var weatherFocus: WeatherFocus?
-        /// Whether the map turned to follow the hiker before it knew where
-        /// they are, and still owes ``weatherFocus`` their position.
+        /// Whether the map turned to follow the hiker before it knew where they
+        /// are, and still owes ``weatherFocus`` their position.
         var owesWeatherTheHiker = false
 
         var communityAnnotations: [CommunityMapAnnotation] = []
-        /// The markers standing where the *open preview's* photographs were
-        /// taken — see `MapCommunityPhotoAnnotations.swift`, which owns
-        /// everything that reads this. Empty whenever no preview is up, which
-        /// is almost always.
+        /// The markers where the open preview's photographs were taken, empty when
+        /// no preview is up.
         var communityPhotoAnnotations: [CommunityPhotoMapAnnotation] = []
-        /// The last ``CommunityPhotoPinSelection`` token a pin answered — the
-        /// counterpart of ``appliedPhotoPinSelection``, and for the same reason.
+        /// The counterpart of ``appliedPhotoPinSelection``.
         var appliedCommunityPhotoPinSelection: Int?
-        /// The shared hikes' own lines, drawn faded beneath the hiker's route
-        /// — see `MapCommunityRoutes.swift`, which owns everything that reads
-        /// this.
+        /// The shared hikes' lines, drawn faded beneath the hiker's route.
         var communityRoutes: [CommunityRouteDrawing] = []
-        /// Every line drawn with an outline the map decides, held weakly so
-        /// MapKit's letting a renderer go lets it go here too — see
-        /// `MapCoordinator+LineOutlines.swift`, which owns everything that
-        /// reads this. The library's lines are one renderer of their own,
-        /// ``LibraryLinesMapState/renderer``.
+        /// Every line drawn with an outline the map decides, held weakly so a
+        /// renderer MapKit lets go goes here too. The library's lines are one
+        /// renderer of their own, ``LibraryLinesMapState/renderer``.
         let mapOutlinedLines = NSHashTable<BorderedPolylineRenderer>.weakObjects()
-        /// The hiker's own hikes' lines, drawn faded over those and beneath
-        /// the selected route — see `MapLibraryLines.swift`, which owns
-        /// everything that reads this.
         var libraryMap = LibraryLinesMapState()
-        /// The dot on the open preview's line that stands for its elevation
-        /// chart's marker — see `MapCommunityPreviewHighlight.swift`, which
-        /// owns everything that reads this. `nil` whenever no preview is
-        /// showing a chart.
+        /// The dot on the open preview's line that its elevation chart moves.
         var communityPreviewHighlight: CommunityPreviewHighlightAnnotation?
-        /// Whether a callout is open, which the pill has to get out of the way
-        /// of — see `withdrawAreaSearchForCallout(open:)`.
+        /// Whether a callout is open, which the area-search pill gives way to.
         var hasOpenCallout = false
-        /// Whether the trail maker has the strip at the top of the map, which
-        /// is the one exclusion in this feature that does not fall out of an
-        /// existing definition — see `withdrawAreaSearchForDrawing(_:)`. The
-        /// *Community* tab's pins, photographs and lines are off the map while
-        /// it is set, too — see `withdrawCommunityForDrawing(_:on:)`.
+        /// Whether the trail maker has the strip at the top of the map. The
+        /// *Community* tab's pins, photographs and lines are off the map meanwhile.
         var isDrawingTrail = false
-        /// The last preview the camera was moved for, so opening one hike
-        /// fits its route once rather than on every later rebuild.
+        /// The last preview the camera was moved for, so opening one hike fits its
+        /// route once rather than on every rebuild.
         var fittedPreviewListingID: String?
 
-        /// Where a tap on the hiker's own drawn route goes. Weak for the
-        /// reason ``community`` is: the coordinator outlives nothing and owns
-        /// nothing. See ``DrawnRouteTap``.
         weak var drawnRouteTap: DrawnRouteTap?
 
-        /// What the refused "my location" button raises. Weak for the reason
-        /// above, and handed over rather than observed in this direction: the
-        /// map tells it a refused button was tapped and it never tells the map
-        /// anything. See ``LocationAccessPrompt``.
         weak var locationAccessPrompt: LocationAccessPrompt?
 
         #if canImport(UIKit)
-        /// The recognizer that answers a tap on any line drawn here, held so
-        /// the delegate can tell it from the map's others. MapKit hit-tests
-        /// annotations and never overlays, so this is the whole of how a line
-        /// is tappable at all — see `MapCoordinator+RouteTap.swift`.
+        /// The recognizer that answers a tap on any line drawn here, held so the
+        /// delegate can tell it from the map's others.
         var routeTapRecognizer: UITapGestureRecognizer?
 
         weak var areaSearchControl: MapAreaSearchView?
         #endif
 
-        /// Screen-point radius within which the selection dot and the "my location"
-        /// puck are considered overlapping (roughly the size of either dot).
+        /// The distance, in points, within which the highlight dot and the "my
+        /// location" puck overlap, about the size of either.
         static let overlapThresholdPoints: CGFloat = 20
 
         private static let routeInsetStandard: CGFloat = 60
@@ -460,8 +298,6 @@ extension MapView {
         private static let initialCenterMeters: CLLocationDistance = 2000
         private static let recordingAlpha: CGFloat = 0.9
         private static let recordingWidth: CGFloat = 4
-        /// Internal alongside the threshold above, so the dot's own file can
-        /// read them — see `MapCoordinator+Highlight.swift`.
         static let overlapFadedAlpha: CGFloat = 0.25
 
         /// Edge padding used whenever the map is fitted to the route.
@@ -481,12 +317,11 @@ extension MapView {
         )
         #endif
 
-        /// Width occupied beyond the safe leading edge by the landscape panel.
+        /// The room the side panel takes beyond the safe leading edge.
         var sidePanelInset: CGFloat = 0
 
-        /// Observes the detail view / search commands and applies them imperatively.
-        /// Each command re-registers only its own tracking (bumping one must not
-        /// re-arm the others, or they'd multiply).
+        /// Observes the camera commands. Each re-registers only its own tracking,
+        /// or bumping one would re-arm the others and they would multiply.
         func observeMapController(_ controller: MapController, on mapView: MKMapView) {
             observeFitRoute(controller, on: mapView)
             observeShowRegion(controller, on: mapView)
@@ -520,18 +355,14 @@ extension MapView {
             }
         }
 
-        /// Starts observing `locationManager.coordinate` imperatively — the
-        /// same technique `observeHighlight`/`observeSheetMetrics` use to keep
-        /// continuous updates off SwiftUI's render path entirely. Called from
-        /// `update(_:_:)` rather than `makeMapView` (like the others above),
-        /// specifically so the first call lands *after* `updateRoute` has set
-        /// `routeID` — `centerOnUser` needs an accurate "is a route already
-        /// selected" answer on its very first check, not just later ones.
+        /// Started from `update(_:_:)` rather than from `makeMapView`, so that
+        /// `updateRoute` has set `routeID` by the first check: `centerOnUser` has to
+        /// know whether a route is selected.
         func observeLocation(_ locationManager: LocationManager, on mapView: MKMapView) {
             guard !isObservingLocation else { return }
             isObservingLocation = true
-            // Ahead of the feed, so a launch that named its start is framed
-            // there and the real first fix finds its chance already spent.
+            // Ahead of the feed, so a launch that named its start spends the first
+            // fix's one chance on it.
             centerOnUser(launchMapStart, on: mapView)
             trackLocation(locationManager, on: mapView)
         }
@@ -545,23 +376,14 @@ extension MapView {
             }
         }
 
-        /// Centers the map on the user's first fix, once — or on a UI-test
-        /// launch's start, which ``observeLocation(_:on:)`` hands in ahead of
-        /// any fix, so it is the start that spends the fix's one chance. A
-        /// route, once present, owns the viewport — that chance is spent
-        /// rather than saved, so deselecting the route later doesn't let the
-        /// next fix recentre a map the user has since panned somewhere else.
+        /// Centers the map on the user's first fix, once. A route on the map owns
+        /// the viewport, and the chance is spent rather than saved.
         ///
-        /// **The one camera move that does not go through the focus area**, and
-        /// the exception is the sheet rather than this. Every other move is
-        /// asked for by something that also puts the sheet at its middle detent
-        /// — see ``SheetPresentation/makeRoomForTheMap()`` — which is what makes
-        /// framing against that detent right. A first fix is asked for by
-        /// nobody: the app has just launched, the sheet is at its *compact*
-        /// detent and is eighty points tall, and nothing here should raise it.
-        /// Reserving a middle detent's worth of room against a sheet that small
-        /// would squeeze the hiker's surroundings into the top of the screen and
-        /// leave the bottom half empty.
+        /// The one camera move that does not go through the focus area. Every other
+        /// one is asked for by something that also puts the sheet at its middle
+        /// detent, see ``SheetPresentation/makeRoomForTheMap()``; at launch the sheet
+        /// is compact, and framing against the middle detent would leave the bottom
+        /// half of the screen empty.
         private func centerOnUser(_ coordinate: CLLocationCoordinate2D?, on mapView: MKMapView) {
             guard let coordinate, !hasHandledFirstFix else { return }
             hasHandledFirstFix = true
@@ -574,11 +396,8 @@ extension MapView {
             mapView.setRegion(region, animated: true)
         }
 
-        /// Observes the drawn route's tint, width and line pattern and restyles
-        /// the line imperatively, then re-registers — the same technique as
-        /// `observeHighlight`, and for the same reason: both a colour well and a
-        /// width slider are dragged, so their writes arrive at touch frequency
-        /// and must not travel through SwiftUI to reach the map.
+        /// Restyles the line as its style changes. A color well and a width slider
+        /// write at touch frequency, which must not travel through SwiftUI.
         func observeRouteStyle(_ style: RouteStyle, on mapView: MKMapView) {
             applyRouteStyle(
                 tint: style.tint,
@@ -597,12 +416,8 @@ extension MapView {
             }
         }
 
-        /// Restyles the drawn line (colour/alpha, width, border, and the highlight dot)
-        /// without rebuilding the overlay — the route id hasn't changed.
-        ///
-        /// Safe to call before there is a line to restyle: with no renderer yet,
-        /// recording the values is enough, because `rendererFor` styles the
-        /// polyline from them when MapKit does ask for one.
+        /// Restyles the drawn line without rebuilding its overlay. With no renderer
+        /// yet, recording the values is enough: `rendererFor` styles from them.
         private func applyRouteStyle(
             tint: Color,
             width: Double,
@@ -623,35 +438,29 @@ extension MapView {
                 applyStyle(to: renderer, on: mapView)
                 renderer.setNeedsDisplay()
             }
-            // The inferred stretches follow the same tint and width, so a
-            // colour drag has to reach them too — otherwise they keep the
-            // previous hue until the selection changes and rebuilds them.
+            // The inferred and paused stretches take the same tint, or they would
+            // keep the old one until the selection changes.
             for overlay in inferredRouteOverlays {
                 guard let renderer = mapView.renderer(for: overlay)
                     as? MKPolylineRenderer else { continue }
                 applyInferredStyle(to: renderer)
                 renderer.setNeedsDisplay()
             }
-            // And the paused ones, which follow the tint for the same reason.
             for overlay in pausedRouteOverlays {
                 guard let renderer = mapView.renderer(for: overlay)
                     as? MKPolylineRenderer else { continue }
                 applyPausedStyle(to: renderer)
                 renderer.setNeedsDisplay()
             }
-            // The dot and the photo markers mirror the tint (opaque); only
-            // refresh them when the color moves.
+            // The dot and the photo markers mirror the tint.
             if tintChanged {
-                // The stretches take the line's alpha, so a translucent
-                // route stays translucent where it is coloured too.
+                // The stretches take the line's alpha.
                 applyRouteShades()
                 refreshHighlightColor(on: mapView)
                 refreshPhotoPinColor(on: mapView)
             }
         }
 
-        /// Observes `highlight.coordinate` and applies changes imperatively, then
-        /// re-registers. This keeps drag updates entirely off SwiftUI's render path.
         func observeHighlight(_ highlight: RouteHighlight, on mapView: MKMapView) {
             applyHighlight(highlight.coordinate, on: mapView)
             reobserving(self, mapView, highlight) {
@@ -661,8 +470,7 @@ extension MapView {
             }
         }
 
-        /// Applies the live recording's immutable chunks plus its bounded
-        /// tail, then re-registers for the next revision.
+        /// Applies the live recording's immutable chunks and its bounded tail.
         func observeRecordingTrace(_ trace: RecordingTrace, on mapView: MKMapView) {
             observedRecordingTrace = trace
             observedRecordingMapView = mapView
@@ -670,10 +478,7 @@ extension MapView {
             if isForeground {
                 applyRecordingTrace(trace, on: mapView)
             } else {
-                // Deliberately still re-registering below. The revision has to
-                // keep being tracked or the map would never learn about the
-                // fixes that arrived while it was away — the work is deferred,
-                // not dropped.
+                // Still re-registered below: the work is deferred, not dropped.
                 pendingRecordingTrace = true
             }
             reobserving(self, mapView, trace) {
@@ -687,29 +492,12 @@ extension MapView {
 
 // MARK: - Recording trace overlays
 
-/// Split out so the coordinator's own body stays inside its length limit;
-/// this is the one part of the map that changes at GPS frequency, and it
-/// reads better as a unit than buried among the other observers.
 private extension MapView.Coordinator {
-    /// Registers for the app-lifecycle messages that gate the recording
-    /// trace. Lazily, from `observeRecordingTrace`, because a map that never
-    /// shows a recording never needs them.
+    /// Registers for the lifecycle messages that gate the recording trace.
     ///
-    /// ``LifecycleObservation``s rather than named notifications: the
-    /// handler runs synchronously on the main actor on every release, which
-    /// is what removes the `MainActor.assumeIsolated` these two used to open
-    /// with. That the body runs *in* the post rather than a turn later is
-    /// load-bearing rather than tidy — a fix already in flight would otherwise
-    /// be drawn after the app had gone away — so it is pinned rather than
-    /// assumed, by `MapCoordinatorLifecycleTests.lifecycleGateMovesSynchronously`.
-    /// Neither handler may grow a hop of its own.
-    ///
-    /// No subject is passed, so the registration is not scoped to
-    /// `UIApplication.shared`. There is exactly one application object in the
-    /// process, so scoping buys nothing in the app and costs interoperability
-    /// with an untyped post carrying no object — which is how
-    /// `MapCoordinatorLifecycleTests` drives this gate, having no way to
-    /// background a test host.
+    /// The handler runs *in* the post, synchronously, and must not grow a hop of
+    /// its own: a fix already in flight would be drawn after the app had gone
+    /// away. `MapCoordinatorLifecycleTests` pins it.
     func startObservingScenePhaseIfNeeded() {
         #if os(iOS) || os(visionOS)
         guard scenePhaseObservers.isEmpty else { return }
@@ -725,10 +513,8 @@ private extension MapView.Coordinator {
         #endif
     }
 
-    /// One catch-up pass for everything that arrived while the app was away.
-    /// The trace is a snapshot of the whole recording rather than a stream of
-    /// deltas, so an hour of pocket walking is caught up by a single apply
-    /// rather than by one apply per fix.
+    /// One catch-up pass for everything that arrived while the app was away: the
+    /// trace is a snapshot of the whole recording, not a stream of changes.
     func resumeForegroundDrawing() {
         isForeground = true
         applyPendingWalkTimeLeft()
@@ -754,14 +540,13 @@ private extension MapView.Coordinator {
             recordingPausedOverlays = []
             appliedChunkCount = 0
             recordingTraceGeneration = trace.generation
-            // The overlays are gone, so the token describing what was
-            // drawn describes nothing. Invalidate it, or the rebuild
-            // below will decide there is nothing to do.
+            // The overlays are gone, so the token of what was drawn is too, or
+            // the rebuild below would find nothing to do.
             appliedTailRevision = nil
         }
 
         // Every overlay is kept before it is added: MapKit may ask for its
-        // renderer while adding it, and that is told by identity.
+        // renderer while adding it, and the lookup is by identity.
         var added: [MKPolyline] = []
         while appliedChunkCount < trace.committedChunks.count {
             let chunk = trace.committedChunks[appliedChunkCount]
@@ -770,8 +555,8 @@ private extension MapView.Coordinator {
                 recordingChunkOverlays.append(line)
                 added.append(line)
             }
-            // A chunk a pause sealed is always followed by the point the walk
-            // resumed at, so the leg is there to draw with it.
+            // The point the walk resumed at always follows a chunk a pause sealed,
+            // so the leg is there to draw.
             let leg = trace.pausedLeg(afterChunk: appliedChunkCount)
             if !leg.isEmpty {
                 let pause = MKPolyline(coordinates: leg, count: leg.count)
@@ -781,10 +566,9 @@ private extension MapView.Coordinator {
             appliedChunkCount += 1
         }
 
-        // Guarded on the trace's own change token rather than rebuilt
-        // unconditionally. `MKPolyline` is immutable, so "update the tail"
-        // means allocating a new one and making MapKit drop and re-render
-        // the old — the most expensive thing on the per-fix path.
+        // Only when the tail changed: `MKPolyline` is immutable, so updating
+        // one means allocating it anew and having MapKit re-render it, the most
+        // expensive thing on the per-fix path.
         if appliedTailRevision != trace.tailRevision {
             appliedTailRevision = trace.tailRevision
             removeRecordingTail(from: mapView)
@@ -815,8 +599,8 @@ private extension MapView.Coordinator {
 
 extension MapView.Coordinator {
     func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-        // MapKit's own, for a label a tap selected while drawing — it is
-        // deselected at once. See `MapTrailDraftFeatures.swift`.
+        // A map feature is MapKit's own, for a label a tap selected while
+        // drawing, and is deselected at once.
         guard !(annotation is MKUserLocation), !(annotation is MKMapFeatureAnnotation) else { return nil }
         if let photoAnnotation = annotation as? PhotoMapAnnotation {
             return photoAnnotationView(for: photoAnnotation, on: mapView)
@@ -827,66 +611,47 @@ extension MapView.Coordinator {
         if let communityPhoto = annotation as? CommunityPhotoMapAnnotation {
             return communityPhotoAnnotationView(for: communityPhoto, on: mapView)
         }
-        // The maker's kinds and the *Community* tab's photographs in one
-        // question — see ``ownedAnnotationView(for:on:)``.
+        // The maker's kinds and the *Community* tab's photographs.
         if let owned = ownedAnnotationView(for: annotation, on: mapView) { return owned }
-        // The walk's time left — see `MapCoordinator+WalkTimeLeft.swift`.
         if let walkTime = walkTimeLeftView(for: annotation, on: mapView) { return walkTime }
-        // The dot an open preview's chart stands on its line — see
-        // `MapCommunityPreviewHighlight.swift`.
         if let previewDot = communityPreviewHighlightView(for: annotation, on: mapView) { return previewDot }
 
-        // What is left is the selected hike's own dot, in its route tint.
+        // What is left is the selected hike's own dot.
         return highlightDotView(for: annotation, tint: routeTint, reuseIdentifier: "routeHighlight", on: mapView)
     }
 
     func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
-        // Belt-and-suspenders alongside `didSelect` below — MapKit
-        // resets this on its own internal user-location view, so it
-        // alone doesn't reliably suppress the callout.
+        // Beside `didSelect` below: MapKit resets this on its own view, so it
+        // does not suppress the callout by itself.
         mapView.view(for: userLocation)?.canShowCallout = false
         updateHighlightOpacity(on: mapView)
         settleWeatherFocus(hikerAt: userLocation.location?.coordinate)
     }
 
     func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
-        // `canShowCallout = false` doesn't reliably suppress MapKit's own
-        // callout for the blue dot, so deselect immediately to dismiss it.
+        // `canShowCallout = false` does not reliably suppress MapKit's callout
+        // for the blue dot, so it is deselected at once.
         guard view.annotation is MKUserLocation else {
-            // The maker's own pins open its place sheet rather than a callout —
-            // see `MapTrailDraftSelection.swift` — and a saved hike's places
-            // open the place's screen — or, for one found around it, its card
-            // on *Places Around Trail* — and a *Community* photograph opens
-            // its own. See ``selectOwnedAnnotation(_:on:)``.
+            // The app's own places and photographs open a screen or a card rather
+            // than a callout.
             if selectOwnedAnnotation(view, on: mapView) { return }
-            // `canShowCallout` because a selection is not a callout: the route
-            // highlight's own dots are selectable and draw nothing, and a tap
-            // on one that took *Search this area* away would be the pill
-            // getting out of the way of something that is not there.
+            // A selection is not a callout: a highlight dot is selectable and shows
+            // none, so the pill stays for it and nothing is felt.
             withdrawAreaSearchForCallout(open: view.canShowCallout)
-            // The same `canShowCallout` question, for the same reason: a
-            // highlight dot is selectable and draws nothing, and a tap that
-            // opened no callout has nothing to confirm.
             if view.canShowCallout { HapticMoment.targetHit.play() }
             return
         }
         mapView.deselectAnnotation(view.annotation, animated: false)
     }
 
-    /// The other half of the line above: the pill comes back when the callout
-    /// the hiker was reading goes.
     func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) {
         guard !(view.annotation is MKUserLocation) else { return }
         withdrawAreaSearchForCallout(open: false)
     }
 
     #if canImport(UIKit)
-    /// The way in from a shared hike's callout — see
-    /// ``communityAnnotationView(for:on:)``.
-    ///
-    /// The callout is closed before the preview opens, for the reason a photo
-    /// pin's is: it belongs to a map the sheet is about to cover, and one left
-    /// standing is what the hiker comes back to when they pop the screen.
+    /// The way in from a shared hike's callout, which is closed first, or it
+    /// would still stand when the hiker comes back to the map.
     func mapView(
         _ mapView: MKMapView,
         annotationView view: MKAnnotationView,
@@ -899,67 +664,43 @@ extension MapView.Coordinator {
     #endif
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
-        // Tilting the map puts terrain under the tiles, and laying it flat
-        // takes it away — see `MapCoordinator+TerrainUnderTiles.swift`.
         applyTerrainUnderTiles(on: mapView)
         #if os(iOS)
-        // And a flattening the 2D button started ends here — see
-        // `MapCoordinator+FlattenButton.swift`.
         flattenButtonRegionDidSettle(on: mapView)
         #endif
-        // A place being added goes wherever the map came to rest under its
-        // pin — see `MapPlacePlacement.swift`.
+        // A place being added goes wherever the map came to rest under its pin.
         placePlacementRegionDidSettle(on: mapView)
-        // Zooming changes the on-screen distance between two fixed coordinates,
-        // so the overlap fade needs to be re-checked, not just on move/relocate.
+        // Zooming changes the distance on screen between two fixed coordinates.
         updateHighlightOpacity(on: mapView)
-        // The community list follows the map, and this is the only place it
-        // learns the map moved. Deliberately the *settled* region rather than
-        // `mapViewDidChangeVisibleRegion`, which fires continuously through a
-        // pan: a hiker dragging across a county would otherwise be measured
-        // once a frame. What arrives here asks nothing, but for a
-        // tab just opened that is still waiting for a map it can ask about:
-        // see ``CommunityBrowser/regionDidSettle(_:)``. The part of the map the
-        // hiker can see rather than the whole view, which runs on under the
-        // sheet — see `MapCoordinator+AreaSearchRegion.swift`.
+        // The settled region rather than `mapViewDidChangeVisibleRegion`, which
+        // fires once a frame through a pan, and the part of the map the hiker can
+        // see rather than what runs on under the sheet. A pan asks the network
+        // nothing: ``CommunityBrowser/regionDidSettle(_:)`` has the one exception,
+        // a tab just opened.
         let searchable = areaSearchRegion(of: mapView, sheet: .atMiddleDetent)
         community?.regionDidSettle(searchable)
-        // And the trail maker's own area search, which asks OpenStreetMap for
-        // places rather than routes, under a lower ceiling, and is otherwise
-        // the same question about the same map. Nothing reaches the network here
-        // either: it is a comparison, and a tap is what spends a request. See
-        // ``TrailPointFinder/regionDidSettle(_:)``.
         trailDraftController?.finder.regionDidSettle(searchable)
-        // And the one *Places Around Trail* and *Places Nearby* share, on the
-        // same terms.
         placesAroundMap.around?.finder.regionDidSettle(searchable)
-        // And place search, which asked the one location question in the app
-        // that was never told where the hiker was.
         searchCompleter?.regionDidSettle(mapView.region)
     }
 
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-        // The map's tiles and the hiking routes over them, and the countries
-        // *Offline Maps* outlines over both.
+        // The tiles and the hiking routes over them, then the outlined countries.
         if let renderer = groundRenderer(for: overlay) ?? countryOutlineRenderer(for: overlay, on: mapView) {
             return renderer
         }
-        // Every hike in the library but the selected one, in one overlay —
-        // see `LibraryLinesRenderer.swift`.
+        // Every hike in the library but the selected one, in one overlay.
         if let library = overlay as? LibraryLinesOverlay {
             return libraryLinesRenderer(for: library, on: mapView)
         }
         if let polyline = overlay as? MKPolyline {
-            // A walk's stretches and a trim's covers, then — before every
-            // style below, which all describe the hiker's own route — a
-            // shared hike's line, which is not it and must not be drawn in
-            // the colour and width they chose for theirs.
+            // A walk's stretches, a trim's covers and a shared hike's line come
+            // before every style below, which describe the hiker's own route.
             if let renderer = walkHighlightRenderer(for: polyline) ?? routeTrimRenderer(for: polyline)
                 ?? communityRouteRenderer(for: polyline, on: mapView) {
                 return renderer
             }
-            // And the trail being drawn, which is not a hike at all yet, the
-            // routes it could take instead and its colours.
+            // The trail being drawn, its other routes and its colors.
             if let renderer = trailDraftOverlayRenderer(for: polyline, on: mapView) {
                 return renderer
             }
