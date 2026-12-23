@@ -49,16 +49,8 @@ struct OfflineCountriesScreen: View {
         #endif
         .onAppear(perform: attach)
         .onDisappear(perform: detach)
-        .onChange(of: OutlineInputs(countries: countries.listed, installed: Set(countries.installed.keys))) {
-            showOutlines()
-        }
+        .onChange(of: countries.catalogRevision) { showOutlines() }
         .task { await countries.refreshList() }
-    }
-
-    /// What the outlines are drawn from: the list and what is downloaded.
-    private struct OutlineInputs: Equatable {
-        let countries: [OfflineCountryManifest.Country]
-        let installed: Set<String>
     }
 
     private func attach() {
@@ -91,7 +83,7 @@ struct OfflineCountriesScreen: View {
     private func select(_ id: String, framing: Bool) {
         selectedID = id
         showOutlines()
-        guard framing, let country = countries.listed.first(where: { $0.id == id }) else { return }
+        guard framing, let country = countries.listedCountry(id) else { return }
         presentation.makeRoomForTheMap()
         mapController.show(country.framingRegion)
     }
