@@ -145,12 +145,10 @@ nonisolated enum VectorTileContourFigures {
         var best: (along: CGFloat, away: CGFloat)?
         var covered: CGFloat = 0
         for (from, to) in points.adjacentPairs() {
-            let side = CGVector(dx: to.x - from.x, dy: to.y - from.y)
-            let length = hypot(side.dx, side.dy)
+            let length = hypot(to.x - from.x, to.y - from.y)
             defer { covered += length }
             guard length > 0 else { continue }
-            let share = min(max(((mark.x - from.x) * side.dx + (mark.y - from.y) * side.dy) / (length * length), 0), 1)
-            let away = hypot(from.x + side.dx * share - mark.x, from.y + side.dy * share - mark.y)
+            let (share, away) = PlaneSegment(start: from, end: to).nearest(to: mark)
             if away < best?.away ?? .infinity {
                 best = (covered + share * length, away)
             }

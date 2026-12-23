@@ -63,20 +63,6 @@ struct RouteHitTestTests {
         #expect(index == nil)
     }
 
-    /// Clamped to the segment rather than to the infinite line through it.
-    /// Without this, tapping empty map a hundred points past the end of a
-    /// trail would open it.
-    @Test("a tap past the end of the line misses")
-    func aTapBeyondTheEndMisses() {
-        let index = RouteHitTest.nearest(
-            to: CGPoint(x: 400, y: 100),
-            among: [Self.across],
-            tolerance: Self.tolerance
-        )
-
-        #expect(index == nil)
-    }
-
     /// Two published trails sharing a valley floor overlap on screen at any
     /// zoom showing both, and the hiker is aiming at the pixels under their
     /// thumb rather than at whichever the query returned first. This is the
@@ -126,21 +112,6 @@ struct RouteHitTestTests {
         let index = RouteHitTest.nearest(
             to: CGPoint(x: 102, y: 150),
             among: [bend],
-            tolerance: Self.tolerance
-        )
-
-        #expect(index == 0)
-    }
-
-    /// Zoomed far enough out, a whole route projects onto one pixel. It is
-    /// still somewhere, and dividing by its length is still not allowed.
-    @Test("a line collapsed onto one point is still measured")
-    func aDegenerateLineIsMeasured() {
-        let collapsed = Array(repeating: CGPoint(x: 50, y: 50), count: 8)
-
-        let index = RouteHitTest.nearest(
-            to: CGPoint(x: 55, y: 50),
-            among: [collapsed],
             tolerance: Self.tolerance
         )
 

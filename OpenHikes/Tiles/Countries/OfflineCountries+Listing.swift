@@ -8,6 +8,7 @@
 //  crosses are `OfflineCountries+Coverage.swift`'s.
 //
 
+import CoreGraphics
 import CoreLocation
 import Foundation
 import OpenHikesData
@@ -190,10 +191,10 @@ nonisolated extension OfflineCountryManifest.Country {
             var from = Self.wrapped(previous[0] - coordinate.longitude)
             for vertex in vertices {
                 let to = from + vertex[0] - previous[0]
-                nearest = min(nearest, Self.distanceFromOrigin(
-                    (from * shrink, previous[1] - coordinate.latitude),
-                    (to * shrink, vertex[1] - coordinate.latitude)
-                ))
+                nearest = min(nearest, PlaneSegment(
+                    start: CGPoint(x: from * shrink, y: previous[1] - coordinate.latitude),
+                    end: CGPoint(x: to * shrink, y: vertex[1] - coordinate.latitude)
+                ).distance(to: .zero))
                 previous = vertex
                 from = Self.wrapped(vertex[0] - coordinate.longitude)
             }
@@ -207,13 +208,5 @@ nonisolated extension OfflineCountryManifest.Country {
     private static func wrapped(_ longitude: Double) -> Double {
         let turned = (longitude + 180).truncatingRemainder(dividingBy: 360)
         return (turned < 0 ? turned + 360 : turned) - 180
-    }
-
-    /// How far the segment from `start` to `end` passes from the origin.
-    private static func distanceFromOrigin(_ start: (Double, Double), _ end: (Double, Double)) -> Double {
-        let (dx, dy) = (end.0 - start.0, end.1 - start.1)
-        let length = dx * dx + dy * dy
-        let along = length > 0 ? min(max(-(start.0 * dx + start.1 * dy) / length, 0), 1) : 0
-        return hypot(start.0 + along * dx, start.1 + along * dy)
     }
 }

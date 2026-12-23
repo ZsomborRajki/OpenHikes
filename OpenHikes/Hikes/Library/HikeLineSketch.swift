@@ -79,18 +79,7 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
     }
 
     static func simplified(_ points: [CGPoint], tolerance: CGFloat = Self.tolerance) -> [CGPoint] {
-        LineThinning.thinned(points, tolerance: tolerance) { distance(of: $0, from: $1, to: $2) }
-    }
-
-    /// From the nearest point on the segment, clamped to its ends
-    /// (``LineThinning``).
-    private static func distance(of point: CGPoint, from start: CGPoint, to end: CGPoint) -> CGFloat {
-        let across = end.x - start.x
-        let down = end.y - start.y
-        let lengthSquared = across * across + down * down
-        let projection = (point.x - start.x) * across + (point.y - start.y) * down
-        let along = lengthSquared > 0 ? min(max(projection / lengthSquared, 0), 1) : 0
-        return hypot(point.x - (start.x + along * across), point.y - (start.y + along * down))
+        LineThinning.thinned(points, tolerance: tolerance) { PlaneSegment(start: $1, end: $2).distance(to: $0) }
     }
 
     /// The runs laid into `rect`: the square scaled to its shorter side and

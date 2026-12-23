@@ -45,31 +45,8 @@ nonisolated enum RouteHitTest {
         guard line.count > 1 else { return hypot(point.x - first.x, point.y - first.y) }
         var nearest = CGFloat.greatestFiniteMagnitude
         for (start, end) in line.adjacentPairs() {
-            nearest = min(nearest, distance(from: point, toSegmentFrom: start, to: end))
+            nearest = min(nearest, PlaneSegment(start: start, end: end).distance(to: point))
         }
         return nearest
-    }
-
-    /// How far `point` is from the segment between `start` and `end`, and not from
-    /// the infinite line through it: a tap past a trail's end is not on the trail.
-    static func distance(
-        from point: CGPoint,
-        toSegmentFrom start: CGPoint,
-        to end: CGPoint
-    ) -> CGFloat {
-        let run = CGPoint(x: end.x - start.x, y: end.y - start.y)
-        let lengthSquared = run.x * run.x + run.y * run.y
-        // Two projected points on the same pixel, which any zoomed-out route has
-        // plenty of.
-        guard lengthSquared > 0 else {
-            return hypot(point.x - start.x, point.y - start.y)
-        }
-        let offset = CGPoint(x: point.x - start.x, y: point.y - start.y)
-        let alongSegment = min(max((offset.x * run.x + offset.y * run.y) / lengthSquared, 0), 1)
-        let closest = CGPoint(
-            x: start.x + alongSegment * run.x,
-            y: start.y + alongSegment * run.y
-        )
-        return hypot(point.x - closest.x, point.y - closest.y)
     }
 }
