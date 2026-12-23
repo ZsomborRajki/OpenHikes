@@ -4101,6 +4101,8 @@ udid=stub-watch
 map_settle_seconds=12
 settle_seconds=4
 polls=0
+# Unset first, or bash goes on adding the real seconds to the simulated ones.
+unset SECONDS
 SECONDS=0
 xcrun() {
     polls=$((polls + 1))
