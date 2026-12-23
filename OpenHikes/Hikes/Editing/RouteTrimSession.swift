@@ -26,7 +26,7 @@ import OpenHikesData
 import RealModule
 
 @Observable
-final class RouteTrimSession {
+final class RouteTrimSession: SheetSession {
     /// See ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }
 

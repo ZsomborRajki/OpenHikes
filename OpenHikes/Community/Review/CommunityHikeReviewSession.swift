@@ -20,7 +20,7 @@ import Observation
 import OpenHikesData
 
 @Observable
-final class CommunityHikeReviewSession {
+final class CommunityHikeReviewSession: SheetSession {
     /// Non-isolated so releasing the last reference never requires proving
     /// we're on the main actor (see ``LocationManager``'s deinit).
     nonisolated deinit { /* intentionally empty */ }
@@ -40,6 +40,10 @@ final class CommunityHikeReviewSession {
         decisions = CommunityReviewDecisions(listing: pending.prospectiveListing)
         titleDraft = pending.title
         self.placeRows = placeRows
+    }
+
+    func end() {
+        decisions.end()
     }
 
     /// The title this would be published under, bounded here and not on the

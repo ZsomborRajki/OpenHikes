@@ -26,24 +26,40 @@
 //  of path, and that empties the aside first, so the push starts over.
 //
 
-/// One kind of object, kept per key while the path holds the key.
+/// What a pushed screen keeps for as long as its route is on the path. Asked
+/// for with ``SheetPresentation/session(for:making:)``.
+protocol SheetSession: AnyObject {
+    /// The route has left the path: stop what is still running. The screen is
+    /// drawn from this object once more, on its way out.
+    ///
+    /// No default, so that a new object cannot go without saying what stopping
+    /// it means. One with nothing to stop writes an empty body and why.
+    func end()
+}
+
+/// What a session is kept by. The kind is the type asked for, so two kinds on
+/// one route do not take each other's place, and neither do two
+/// specializations of one generic class.
+struct SheetSessionKey: Hashable {
+    let route: SheetRoute
+    let kind: ObjectIdentifier
+}
+
+/// Objects, kept per key while the path holds the key.
 ///
-/// A value rather than a class: ``SheetPresentation`` holds one of these per
-/// kind of object, untracked, so a screen's lookup subscribes nobody to
-/// anything.
-struct SheetRetained<Key: Hashable, Value: AnyObject> {
+/// A value rather than a class, and ``SheetPresentation`` holds it untracked,
+/// so a screen's lookup subscribes nobody to anything.
+struct SheetRetained<Key: Hashable, Value> {
     private var kept: [Key: Value] = [:]
     /// What the last change of path let go of, for the screens it is taking
     /// away. See this file's header.
     private var released: [Key: Value] = [:]
 
-    /// The object kept for `key`, or the one its route has just left with, or
-    /// else a new one, kept from now on.
-    mutating func value(for key: Key, making make: () -> Value) -> Value {
-        if let value = kept[key] ?? released[key] { return value }
-        let value = make()
-        kept[key] = value
-        return value
+    /// The object kept for `key`, or the one its route has just left with.
+    /// One set here is kept from now on.
+    subscript(key: Key) -> Value? {
+        get { kept[key] ?? released[key] }
+        set { kept[key] = newValue }
     }
 
     /// Lets go of every key the path no longer holds, keeping it aside until
@@ -51,7 +67,7 @@ struct SheetRetained<Key: Hashable, Value: AnyObject> {
     ///
     /// - Returns: What was let go of, for the caller to stop whatever it still
     ///   has running.
-    @discardableResult mutating func release(keeping isOnPath: (Key) -> Bool) -> [Value] {
+    mutating func release(keeping isOnPath: (Key) -> Bool) -> [Value] {
         released = kept.filter { !isOnPath($0.key) }
         kept = kept.filter { isOnPath($0.key) }
         return Array(released.values)

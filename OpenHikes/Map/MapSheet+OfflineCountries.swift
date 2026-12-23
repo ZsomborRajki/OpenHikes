@@ -15,7 +15,7 @@ extension MapSheet {
             locationManager: appModel.locationManager,
             mapController: mapController,
             presentation: presentation,
-            list: presentation.offlineCountriesList(for: route)
+            list: presentation.session(for: route) { OfflineCountriesListState() }
         )
     }
 }

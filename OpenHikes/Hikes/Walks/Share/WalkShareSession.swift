@@ -12,7 +12,7 @@ import Observation
 import OpenHikesData
 
 @Observable
-final class WalkShareSession {
+final class WalkShareSession: SheetSession {
     /// Non-isolated for the reason ``LocationManager``'s deinit gives.
     nonisolated deinit { /* intentionally empty */ }
 
@@ -38,6 +38,10 @@ final class WalkShareSession {
         guard !isPresented else { return }
         clear()
     }
+
+    /// Nothing is stopped: the card's picture can still be on its way, and lands
+    /// in the card, which goes with this.
+    func end() { /* intentionally empty */ }
 
     private func clear() {
         generation += 1

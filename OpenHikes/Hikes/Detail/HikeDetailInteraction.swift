@@ -18,6 +18,15 @@ final class HikeDetailInteraction {
     let commonsPhotos = HikeCommonsPhotos()
     /// *Share Picture*: the card of the hike's latest walk.
     let walkShare = WalkShareSession()
+
+    /// The hike's last screen has left the path. Closes *Find Photos of This
+    /// Hike*, sheet and import, whose flag nothing else writes back, and
+    /// withdraws the question to Wikimedia Commons, which would run on for as
+    /// long as this is kept aside for the pop.
+    func end() {
+        photoDiscovery.end()
+        commonsPhotos.end()
+    }
 }
 
 /// The two faces of the hike detail screen.

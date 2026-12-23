@@ -90,7 +90,7 @@ struct TrailPlaceAroundListing: Equatable {
 
 @MainActor
 @Observable
-final class HikePlacesAroundSearch {
+final class HikePlacesAroundSearch: SheetSession {
     enum Phase: Equatable {
         /// Nothing asked, or the request cut off before it found anything.
         case idle
@@ -249,7 +249,8 @@ final class HikePlacesAroundSearch {
         return try HikePlaceChange.add(place, to: hike, in: context, save: save)
     }
 
-    func cancel() {
+    /// Withdraws the request that is out, and leaves what was found.
+    func end() {
         task?.cancel()
         task = nil
         endUnanswered()

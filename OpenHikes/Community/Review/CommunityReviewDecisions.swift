@@ -102,7 +102,7 @@ nonisolated extension CommunityReviewSubject {
 
 @MainActor
 @Observable
-final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
+final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSession {
     enum Phase {
         case loading
         case loaded(Subject)

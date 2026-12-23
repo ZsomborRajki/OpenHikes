@@ -36,13 +36,13 @@ struct SheetPoppedDestinationTests {
         expectKept(pushing: [.hike(hike)]) { $0.hikeInteraction(for: hike) }
 
         let adder = SheetRoute.newPlace(hike, HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)))
-        expectKept(pushing: [.hike(hike), adder], poppingTo: [.hike(hike)]) { $0.placeAdder(for: adder) }
+        expectKept(adder, over: [.hike(hike)]) { HikePlaceAdderSession() }
 
         let around = SheetRoute.placesAround(hike)
-        expectKept(pushing: [.hike(hike), around], poppingTo: [.hike(hike)]) { $0.placesAroundSearch(for: around) }
+        expectKept(around, over: [.hike(hike)]) { HikePlacesAroundSearch() }
 
         let nearby = SheetRoute.placesNearby(hike)
-        expectKept(pushing: [.recording, nearby], poppingTo: [.recording]) { $0.placesNearby(for: nearby) }
+        expectKept(nearby, over: [.recording]) { HikePlacesNearbySession() }
 
         let walk = HikeWalk(
             hikeID: hike.id,
@@ -57,7 +57,11 @@ struct SheetPoppedDestinationTests {
         context.insert(walk)
         walk.hike = hike
         let summary = SheetRoute.walk(walk)
-        expectKept(pushing: [.hike(hike), summary], poppingTo: [.hike(hike)]) { $0.walkShare(for: summary) }
+        expectKept(summary, over: [.hike(hike)]) { WalkShareSession() }
+        expectKept(summary, over: [.hike(hike)]) { PhotoDiscoverySession() }
+
+        let edit = SheetRoute.routeEdit(hike)
+        expectKept(edit, over: [.hike(hike)]) { RouteTrimSession() }
     }
 
     @Test("the shared screens are built on what they had as they go")
@@ -70,6 +74,8 @@ struct SheetPoppedDestinationTests {
 
         let photos = CommunityPendingPhotos.stub()
         expectKept(pushing: [.pendingPhotos(photos)]) { $0.review(of: photos) }
+
+        expectKept(.offlineCountries) { OfflineCountriesListState() }
     }
 
     @Test("what a pop let go of is handed on only until the path changes again")
@@ -79,12 +85,27 @@ struct SheetPoppedDestinationTests {
         let around = SheetRoute.placesAround(hike)
         let presentation = SheetPresentation()
         presentation.path = [.hike(hike), around]
-        let search = presentation.placesAroundSearch(for: around)
+        func kept() -> HikePlacesAroundSearch { presentation.session(for: around) { HikePlacesAroundSearch() } }
+        let search = kept()
 
         presentation.path = [.hike(hike)]
-        #expect(presentation.placesAroundSearch(for: around) === search)
+        #expect(kept() === search)
         presentation.path.append(.place(hike, UUID()))
-        #expect(presentation.placesAroundSearch(for: around) !== search, "nothing is held past the next change")
+        #expect(kept() !== search, "nothing is held past the next change")
+    }
+}
+
+/// ``expectKept(pushing:poppingTo:sourceLocation:_:)`` for the session `route`
+/// keeps, pushed over `path`.
+@MainActor
+private func expectKept<Session: SheetSession>(
+    _ route: SheetRoute,
+    over path: [SheetRoute] = [],
+    sourceLocation: SourceLocation = #_sourceLocation,
+    making make: () -> Session
+) {
+    expectKept(pushing: path + [route], poppingTo: path, sourceLocation: sourceLocation) { presentation in
+        presentation.session(for: route, making: make)
     }
 }
 

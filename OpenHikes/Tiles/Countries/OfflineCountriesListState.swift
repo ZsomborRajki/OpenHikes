@@ -13,7 +13,7 @@ import Foundation
 import Observation
 
 @Observable
-final class OfflineCountriesListState {
+final class OfflineCountriesListState: SheetSession {
     /// Non-isolated so releasing the last reference never requires proving
     /// we're on the main actor — see ``LocationManager``'s deinit for why.
     nonisolated deinit { /* intentionally empty */ }
@@ -51,4 +51,8 @@ final class OfflineCountriesListState {
         else { return }
         query = ""
     }
+
+    /// Nothing: this is only what the hiker chose, and the directory is
+    /// prepared by the screen.
+    func end() { /* intentionally empty */ }
 }

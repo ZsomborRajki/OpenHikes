@@ -18,7 +18,7 @@ import PhotosUI
 import SwiftUI
 
 @Observable
-final class HikePlaceAdderSession {
+final class HikePlaceAdderSession: SheetSession {
     /// See ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }
 
@@ -92,4 +92,7 @@ final class HikePlaceAdderSession {
     func remove(_ id: UUID) {
         photos.removeAll { $0.id == id }
     }
+
+    /// Nothing: a picture still being read in lands here, and goes with this.
+    func end() { /* intentionally empty */ }
 }

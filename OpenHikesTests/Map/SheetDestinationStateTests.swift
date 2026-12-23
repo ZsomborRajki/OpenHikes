@@ -79,12 +79,13 @@ struct SheetDestinationStateTests {
         let route = SheetRoute.walk(walk)
         let presentation = SheetPresentation()
         presentation.path = [.hike(hike), route]
-        let share = presentation.walkShare(for: route)
+        func kept() -> WalkShareSession { presentation.session(for: route) { WalkShareSession() } }
+        let share = kept()
         share.start(walk)
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
-            #expect(presentation.walkShare(for: route) === share)
+            #expect(kept() === share)
             #expect(share.isPresented && share.walk === walk)
         }
 
@@ -113,8 +114,8 @@ struct SheetDestinationStateTests {
 
         presentation.path.removeLast()
         presentation.path.append(route)
-        #expect(presentation.walkShare(for: route) !== share)
-        #expect(!presentation.walkShare(for: route).isPresented)
+        #expect(kept() !== share)
+        #expect(!kept().isPresented)
     }
 
     /// A turn of the phone replaces *Add Place*'s form, which closed the
@@ -128,29 +129,30 @@ struct SheetDestinationStateTests {
         let route = SheetRoute.newPlace(hike, HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)))
         let presentation = SheetPresentation()
         presentation.path = [.recording, route]
-        let form = presentation.placeAdder(for: route)
+        func kept() -> HikePlaceAdderSession { presentation.session(for: route) { HikePlaceAdderSession() } }
+        let form = kept()
         form.draft.name = "Lookout"
         form.draft.setKind(.summit)
         form.capture.showCamera = true
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
-            #expect(presentation.placeAdder(for: route) === form)
+            #expect(kept() === form)
             #expect(form.draft.name == "Lookout" && form.draft.symbol == .summit)
             #expect(form.capture.showCamera, "the camera the form had open is presented again")
         }
 
         presentation.path.removeLast()
         presentation.path.append(route)
-        #expect(presentation.placeAdder(for: route) !== form, "Cancel leaves nothing for the next form")
-        let fresh = presentation.placeAdder(for: route).draft
+        #expect(kept() !== form, "Cancel leaves nothing for the next form")
+        let fresh = kept().draft
         #expect(fresh.name == HikePlaceDraft.defaultKind.label && fresh.symbol == HikePlaceDraft.defaultKind)
-        #expect(!presentation.placeAdder(for: route).capture.showCamera)
+        #expect(!kept().capture.showCamera)
 
-        let added = presentation.placeAdder(for: route)
+        let added = kept()
         presentation.path[presentation.path.count - 1] = .place(hike, UUID())
         presentation.path[presentation.path.count - 1] = route
-        #expect(presentation.placeAdder(for: route) !== added, "nor does Add")
+        #expect(kept() !== added, "nor does Add")
     }
 
     /// #1170: a turn of the phone replaces *Places Around Trail*, which
@@ -164,7 +166,8 @@ struct SheetDestinationStateTests {
         let route = SheetRoute.placesAround(hike)
         let presentation = SheetPresentation()
         presentation.path = [.hike(hike), route]
-        let search = presentation.placesAroundSearch(for: route)
+        func kept() -> HikePlacesAroundSearch { presentation.session(for: route) { HikePlacesAroundSearch() } }
+        let search = kept()
         let card = UUID()
         search.reach = .onTrail
         search.selection = card
@@ -178,7 +181,7 @@ struct SheetDestinationStateTests {
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
-            #expect(presentation.placesAroundSearch(for: route) === search)
+            #expect(kept() === search)
             #expect(search.selection == card, "the card open over the screen is presented again")
             #expect(search.reach == .onTrail)
             #expect(!search.needsSearch(showing: [.water]), "and the request out is waited for")
@@ -186,15 +189,15 @@ struct SheetDestinationStateTests {
 
         let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9))
         presentation.path.append(.newPlace(hike, spot))
-        #expect(presentation.placesAroundSearch(for: route) === search, "a screen pushed over it keeps it")
+        #expect(kept() === search, "a screen pushed over it keeps it")
         #expect(!search.needsSearch(showing: [.water]), "request and all")
         presentation.path = [.hike(hike)]
         #expect(search.needsSearch(showing: [.water]), "Back withdraws the request")
         await out.value
         #expect(search.found.isEmpty, "so its answer lands nowhere")
         presentation.path.append(route)
-        #expect(presentation.placesAroundSearch(for: route) !== search, "Back leaves nothing for the next visit")
-        #expect(presentation.placesAroundSearch(for: route).selection == nil)
+        #expect(kept() !== search, "Back leaves nothing for the next visit")
+        #expect(kept().selection == nil)
     }
 
     /// The same for *Places Nearby*, which also keeps where its rows are
@@ -207,7 +210,8 @@ struct SheetDestinationStateTests {
         let route = SheetRoute.placesNearby(hike)
         let presentation = SheetPresentation()
         presentation.path = [.recording, route]
-        let session = presentation.placesNearby(for: route)
+        func kept() -> HikePlacesNearbySession { presentation.session(for: route) { HikePlacesNearbySession() } }
+        let session = kept()
         let here = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)
         session.origin = here
         session.asked.ask(CommunitySearchArea(coordinate: here, radiusMeters: 1500), for: [.water], isTaken: true)
@@ -215,16 +219,16 @@ struct SheetDestinationStateTests {
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
-            #expect(presentation.placesNearby(for: route) === session)
+            #expect(kept() === session)
             #expect(session.asked.hasAsked, "coming up again asks nothing")
             #expect(session.search.selection != nil)
         }
 
         presentation.path.removeLast()
         presentation.path.append(route)
-        #expect(presentation.placesNearby(for: route) !== session)
-        #expect(presentation.placesNearby(for: route).origin == nil)
-        #expect(!presentation.placesNearby(for: route).asked.hasAsked)
+        #expect(kept() !== session)
+        #expect(kept().origin == nil)
+        #expect(!kept().asked.hasAsked)
     }
 
     /// #1336: a turn of the phone builds a shared hike's preview again in the
