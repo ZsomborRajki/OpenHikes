@@ -1,6 +1,6 @@
 //
 //  HikePhoto.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  A photo attached to a hike, stored inline by SwiftData as part of
 //  ``Hike/photos``.

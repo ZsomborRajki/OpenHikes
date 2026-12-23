@@ -2,9 +2,9 @@
 //  HikeRouteObservationTests.swift
 //  OpenHikesDataTests
 //
-//  The library registers a route dependency without loading its external
-//  value. Exercise the actual @Model registrar and keep unrelated styling
-//  changes from turning that dependency into a route-validation trigger.
+//  A hike's screen (`ShownLine`) registers a route dependency without loading
+//  its external value. Exercise the actual @Model registrar and keep an
+//  unrelated styling change from reaching that dependency.
 //
 
 import Observation

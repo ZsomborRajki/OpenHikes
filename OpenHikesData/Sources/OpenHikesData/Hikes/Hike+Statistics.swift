@@ -1,6 +1,6 @@
 //
 //  Hike+Statistics.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Derived statistics computed from a Hike's route points.
 //

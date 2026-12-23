@@ -1,6 +1,6 @@
 //
 //  PlausibleTimestampTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 
 import Foundation

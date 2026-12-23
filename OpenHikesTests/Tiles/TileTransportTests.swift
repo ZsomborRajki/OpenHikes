@@ -2,20 +2,9 @@
 //  TileTransportTests.swift
 //  OpenHikesTests
 //
-//  Everything `TileCache` does between "the renderer wants this tile" and
-//  "here is an image", with the tile server replaced by a script the test
-//  writes (see `StubTileProtocol`) and the two disk tiers moved into a
-//  temporary directory.
-//
-//  This is the layer the rest of the tile suite has to take on trust:
-//  `TileCacheTierTests` places files by hand, `TileRetryTests` covers the
-//  policy that decides when to ask again, and neither can say what a 500
-//  actually does, whether the identifying User-Agent OSM's usage policy
-//  requires is really sent, or whether a cache hit really avoids a request.
-//
-//  Each test owns its own `TileCache` and auto-save store (see `TileSandbox`),
-//  so nothing here can disturb — or be disturbed by — any other suite. This
-//  one is serialized only because `StubTileProtocol`'s script is process-wide.
+//  `TileCache` from "the renderer wants this tile" to "here is an image", with
+//  the tile server replaced by a script the test writes (`StubTileProtocol`).
+//  Serialized because that script is process-wide.
 //
 
 import Foundation
@@ -36,9 +25,6 @@ struct TileTransportTests {
 
     // MARK: What comes back off the wire
 
-    /// The happy path, and the baseline the failure cases are read against:
-    /// one request, an image returned, and the bytes filed in the browsing
-    /// tier — not the durable one, because nobody asked to keep this.
     @Test("a tile that loads is returned and cached in the browsing tier")
     func successfulFetchIsCachedEphemerally() async {
         let stub = TileSandbox(scripted: true)
@@ -54,9 +40,6 @@ struct TileTransportTests {
         #expect(stub.cache.memoryImage(forKey: key) != nil, "and is in memory for the next draw pass")
     }
 
-    /// A tile server error must not be mistaken for a tile. This is the case
-    /// `TileRetryTests` schedules a retry for — here it's the half that says
-    /// there is something to retry.
     @Test("a server error yields no tile and caches nothing", arguments: [404, 429, 500, 503])
     func serverErrorsAreRefused(status: Int) async {
         let stub = TileSandbox(scripted: true)
@@ -71,9 +54,9 @@ struct TileTransportTests {
         #expect(stub.cache.memoryImage(forKey: key) == nil)
     }
 
-    /// A 200 whose body isn't an image — a captive portal's login page, an
-    /// HTML rate-limit notice, a truncated download. Caching it would put a
-    /// permanently undecodable file under a key that then looks populated.
+    /// Such as a captive portal's login page, an HTML rate-limit notice or a
+    /// truncated download. Cached, it would fill the key with a file that never
+    /// decodes.
     @Test("a 200 that isn't an image is refused")
     func undecodableBodyIsRefused() async {
         let stub = TileSandbox(scripted: true)
@@ -87,8 +70,6 @@ struct TileTransportTests {
         #expect(stub.cache.memoryImage(forKey: key) == nil)
     }
 
-    /// `fetchTile` refuses a response it can't read a status code from before
-    /// it looks at anything else.
     @Test("a response that isn't HTTP is refused")
     func nonHTTPResponseIsRefused() async {
         let stub = TileSandbox(scripted: true)
@@ -99,8 +80,6 @@ struct TileTransportTests {
         #expect(!stub.isBrowsed(key))
     }
 
-    /// A transport-level failure — no route, DNS, TLS, timeout — is a miss,
-    /// not a crash and not an empty tile.
     @Test("a transport failure is a miss")
     func transportFailureIsAMiss() async {
         let stub = TileSandbox(scripted: true)
@@ -111,10 +90,8 @@ struct TileTransportTests {
         #expect(!stub.isBrowsed(key))
     }
 
-    /// OpenStreetMap's tile usage policy requires a User-Agent that identifies
-    /// the application; sending the default one is grounds for being blocked.
-    /// Pinned on the request URLSession actually produced, not on the string
-    /// the configuration was handed.
+    /// Sending the default User-Agent is grounds for being blocked. Read off the
+    /// request URLSession made, not off the string the configuration was handed.
     @Test("every tile request identifies the app, as OSM's policy requires")
     func requestsCarryTheIdentifyingUserAgent() async {
         let stub = TileSandbox(scripted: true)
@@ -131,8 +108,6 @@ struct TileTransportTests {
 
     // MARK: Which tier answers
 
-    /// Memory first. A tile already decoded is never re-read, let alone
-    /// re-fetched — this is the check that runs on the draw path.
     @Test("a tile in memory is served without touching the network")
     func memoryHitMakesNoRequest() async {
         let stub = TileSandbox(scripted: true)
@@ -146,9 +121,6 @@ struct TileTransportTests {
         #expect(StubTileProtocol.requestCount == 1, "the second draw pass must not re-request it")
     }
 
-    /// Then the browsing tier, then the durable one. A hike's saved map has to
-    /// work with no signal at all, so a durable tile must answer without a
-    /// request even on a cold memory cache.
     @Test("a tile on disk is served without a request", arguments: [false, true])
     func diskHitMakesNoRequest(durable: Bool) async throws {
         let stub = TileSandbox(scripted: true)
@@ -162,9 +134,7 @@ struct TileTransportTests {
         #expect(StubTileProtocol.requestCount == 0)
     }
 
-    /// The seven-day TTL OSM's policy asks for, applied on read: an expired
-    /// tile is neither shown nor kept, and the fetch that replaces it is a
-    /// real one.
+    /// Seven days is what OpenStreetMap's tile usage policy asks for.
     @Test("an expired tile is refetched rather than served")
     func expiredTileIsRefetched() async throws {
         let stub = TileSandbox(scripted: true)
@@ -179,8 +149,6 @@ struct TileTransportTests {
         #expect(stub.isBrowsed(key), "and the fresh one takes its place")
     }
 
-    /// A tile just inside the TTL is still good — the boundary the test above
-    /// is only meaningful against.
     @Test("a tile inside its TTL is still served from disk")
     func freshTileIsNotRefetched() async throws {
         let stub = TileSandbox(scripted: true)
@@ -193,8 +161,7 @@ struct TileTransportTests {
 
     // MARK: Offline and reconnect
 
-    /// Offline, a tile that isn't cached fails without a request at all —
-    /// otherwise every visible tile fires a doomed load on every draw pass.
+    /// Otherwise every visible tile fires a doomed load on every draw pass.
     @Test("offline, an uncached tile fails without a request")
     func offlineShortCircuits() async {
         let stub = TileSandbox(reachable: false, scripted: true)
@@ -204,8 +171,6 @@ struct TileTransportTests {
         #expect(StubTileProtocol.requestCount == 0)
     }
 
-    /// …but a tile that *is* cached still works offline. This is the whole
-    /// point of the feature.
     @Test("offline, a saved tile is still served")
     func offlineStillServesSavedTiles() async throws {
         let stub = TileSandbox(reachable: false, scripted: true)
@@ -218,9 +183,7 @@ struct TileTransportTests {
 
     // MARK: Energy and metering
 
-    /// Coming back online tells every registered renderer, which is what
-    /// clears their failure logs and redraws. Without this the map stays full
-    /// of holes until something else forces a draw pass.
+    /// The notification is what clears the renderers' failure logs and redraws.
     @Test("reconnecting notifies renderers so they can retry")
     func reconnectNotifiesObservers() async {
         let stub = TileSandbox(reachable: false, scripted: true)
@@ -236,27 +199,23 @@ struct TileTransportTests {
         stub.cache.addObserver(listener)
 
         stub.cache.setReachable(true)
-        // The notification hops to the main queue before touching renderers,
-        // so wait for it to arrive rather than for a duration.
+        // The notification hops to the main queue before it reaches a renderer.
         await settleDelegateHop(until: "the reconnect to reach the renderer") {
             listener.reconnects == 1
         }
         #expect(listener.reconnects == 1)
 
-        // Only the offline→online edge counts; staying online says nothing.
-        // A second notification would have been enqueued on the main queue
-        // from inside the call below, ahead of the probe that follows it, and
-        // the main queue is serial — so a probe that has run is proof that a
-        // duplicate would already have been delivered.
+        // Only the offline-to-online edge counts. A second notification would
+        // have been on the main queue ahead of the probe that follows, and that
+        // queue is serial, so a probe that has run proves there was none.
         stub.cache.setReachable(true)
         await mainQueueRoundTrip()
         #expect(listener.reconnects == 1)
     }
 
-    /// One trip through the main *dispatch* queue, which is where
-    /// `TileCache.notifyInteractiveFetchUnblocked()` hands its work over.
-    /// Enqueued after anything that call posted, and serviced after it for the
-    /// same reason: the queue is serial.
+    /// One trip through the main *dispatch* queue, where
+    /// `TileCache.notifyInteractiveFetchUnblocked()` posts its work. The queue
+    /// is serial, so this runs after anything posted before it.
     private func mainQueueRoundTrip() async {
         await withCheckedContinuation { continuation in
             DispatchQueue.main.async {
@@ -265,8 +224,6 @@ struct TileTransportTests {
         }
     }
 
-    /// And the requests really do resume, rather than the flag flipping while
-    /// the short-circuit stays in place.
     @Test("reconnecting lets requests through again")
     func reconnectResumesRequests() async {
         let stub = TileSandbox(reachable: false, scripted: true)
@@ -283,15 +240,12 @@ struct TileTransportTests {
 
     // MARK: Deduplication
 
-    /// The map and a card on *Map Modes* can want one tile at the same moment,
-    /// and `TileCache`'s in-flight set is what collapses them onto one request.
     @Test("two callers don't ask for the same tile twice")
     func concurrentFetchesAreDeduplicated() async {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
-        // Held open so the two really do overlap rather than the second
-        // finding the first already finished and filed.
+        // Held open so that the two really do overlap.
         StubTileProtocol.setDelay(.milliseconds(150))
 
         async let map = stub.cache.loadTile(forKey: key, url: url())
@@ -303,13 +257,8 @@ struct TileTransportTests {
         #expect(StubTileProtocol.requestCount == 1, "one tile, one request")
     }
 
-    /// A finished fetch releases its key. If the in-flight entry leaked, every
-    /// later request for that tile would be answered from a task that already
-    /// completed — which for a tile that *failed* would pin the failure
-    /// permanently, with no reconnect or retry able to shift it.
-    ///
-    /// The second request here is the correct count: the point is that the
-    /// cache goes back to the network at all once the first round is over.
+    /// A leaked in-flight entry would answer every later request from a task
+    /// that has already completed, and pin a failed tile for good.
     @Test("a key is fetchable again once its in-flight fetch is done")
     func inFlightEntriesAreReleased() async {
         let stub = TileSandbox(scripted: true)
@@ -379,10 +328,8 @@ struct TileTransportTests {
 
     // MARK: The overlay's contract with the renderer
 
-    /// `CachingTileOverlayRenderer` decides whether to record a failure — and
-    /// so whether to schedule a retry — purely from what `cacheTile` returns.
-    /// These two pin that return value against real responses, which is the
-    /// join `TileRetryTests` takes on trust.
+    /// `CachingTileOverlayRenderer` decides whether to schedule a retry purely
+    /// from what `cacheTile` returns.
     @Test("the overlay reports a loaded tile to the renderer")
     func overlayReportsSuccess() async {
         let stub = TileSandbox(scripted: true)
@@ -430,13 +377,7 @@ private extension StubTileProtocol.Response {
     }
 }
 
-/// Runs an async body off the main thread. The tile pipeline asserts it isn't
-/// on main; `offMain` in `TestSupport` takes a synchronous closure, and
-/// `cacheTile` is `async`.
-///
-/// `@concurrent` rather than `Task.detached`, matching its `TestSupport` twin:
-/// the body stays inside the test's own task, so a cancelled test cancels the
-/// work it is waiting on.
+/// `offMain` in `TestSupport` for an async body, which `cacheTile` needs.
 @concurrent
 private func offMain<T: Sendable>(_ work: @Sendable () async -> T) async -> T {
     await work()

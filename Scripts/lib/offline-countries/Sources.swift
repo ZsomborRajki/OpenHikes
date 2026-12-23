@@ -135,7 +135,6 @@ struct R2Signer: Sendable {
     }
 
     func objectURL(_ key: String) -> URL {
-        // swiftlint:disable:next force_unwrapping
         URL(string: "https://\(account).r2.cloudflarestorage.com/\(bucket)/\(key)")!
     }
 

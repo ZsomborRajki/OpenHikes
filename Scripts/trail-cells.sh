@@ -293,7 +293,7 @@ read_build_arguments() {
 
 # `extract_timestamp <extract>`: when the data was current, off the extract's
 # own header. A planet file and a Geofabrik extract both say; for a file that
-# does not, nothing is printed, and it is built without.
+# does not, or without osmium, it prints an empty line.
 extract_timestamp() {
     local timestamp
     timestamp="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$1" 2>/dev/null || true)"
@@ -308,7 +308,7 @@ extract_timestamp() {
 build() {
     local tool_command="$1" extract="" out="$build_dir/$2" world=false keep_work=false
     shift 2
-    read_build_arguments build "$@"
+    read_build_arguments "$tool_command" "$@"
 
     # Before osmium's passes over the extract rather than after them, as the
     # tool would: BuildManifest.fileNames has the same names.
@@ -629,10 +629,8 @@ it needs $(( (needed + 1048575) / 1048576 )) GB free, and there are $(( availabl
         esac
     done
 
-    local timestamp=""
-    if command -v osmium >/dev/null 2>&1; then
-        timestamp="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$planet" 2>/dev/null || true)"
-    fi
+    local timestamp
+    timestamp="$(extract_timestamp "$planet")"
     echo "$planet is current${timestamp:+ to $timestamp}."
 }
 

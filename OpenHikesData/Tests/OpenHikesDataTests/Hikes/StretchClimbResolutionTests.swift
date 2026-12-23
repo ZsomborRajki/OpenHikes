@@ -1,6 +1,6 @@
 //
 //  StretchClimbResolutionTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  What a stretch of a route climbs is counted over every height the route
 //  has, not over the chart's thinned series. The chart keeps each bucket's

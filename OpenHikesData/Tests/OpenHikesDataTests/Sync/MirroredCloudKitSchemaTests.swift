@@ -1,6 +1,6 @@
 //
 //  MirroredCloudKitSchemaTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  Current mirrored fields and CloudKit model constraints.
 //  See "Schema and migration policy" in the repository instructions.

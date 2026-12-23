@@ -2,9 +2,7 @@
 //  TestSupport.swift
 //  OpenHikesTests
 //
-//  Fixtures shared across the suites: a couple of real-shaped trails, a
-//  minimal in-memory SwiftData stack, and helpers for the tile pipeline
-//  (which is documented as "must not run on main" and asserts as much).
+//  Fixtures, sandboxes and test doubles shared across the suites.
 //
 
 import CoreLocation
@@ -86,9 +84,8 @@ enum Fixture {
         }
     }
 
-    /// A short line due north near Cupertino: six points ~1.1 km apart end to
-    /// end, one per minute, climbing and dipping twice. Small enough to reason
-    /// about by hand, real enough that distances/gradients aren't degenerate.
+    /// Six points over ~1.1 km due north, one a minute, climbing and dipping
+    /// twice.
     nonisolated static let ridgeRoute: [RouteCoordinate] = makeRidgeRoute()
 
     nonisolated private static func makeLoopRoute() -> [RouteCoordinate] {
@@ -106,9 +103,8 @@ enum Fixture {
         return points
     }
 
-    /// A ~500 m-radius loop whose last point repeats its first — the geometry
-    /// that makes route-matching ambiguous, and the reason
-    /// `RouteProfile.nearestPoint` takes a continuity reference.
+    /// A ~500 m-radius loop whose last point repeats its first, so that a fix
+    /// near the start matches both ends of the route.
     nonisolated static let loopRoute: [RouteCoordinate] = makeLoopRoute()
 
     nonisolated private static func makeOutAndBackRoute() -> [RouteCoordinate] {
@@ -130,42 +126,28 @@ enum Fixture {
         return outbound + returning
     }
 
-    /// A trail that walks out to a turning point and comes back along the same
-    /// path — the shape that had auto-follow start a hike at its finish.
+    /// A trail that walks out to a turning point and back along the same path.
     ///
-    /// The return leg is offset by well under a metre, the way a receiver's
-    /// second pass over the same ground really is: near enough that both legs
-    /// are the same trail, unequal enough that the segment *closest* to a fix
-    /// at the trailhead is decided by sampling noise rather than by where the
-    /// hiker is standing. An exactly mirrored fixture would hide the bug —
-    /// with two identical candidates the earlier one wins by iteration order
-    /// alone, which is the coin landing the right way up, not a tie being
-    /// broken.
+    /// The return leg is offset by well under a meter, as a second pass really
+    /// is, so which leg is closest to a fix at the trailhead is sampling noise.
+    /// Mirrored exactly, the earlier leg would win by iteration order alone and
+    /// hide a wrong choice.
     nonisolated static let outAndBackRoute: [RouteCoordinate] = makeOutAndBackRoute()
 
-    /// A ~10 km walk in Fiji that steps across ±180°. Short on the ground, but
-    /// the widest possible span if longitude is read as a plain `min`/`max`
-    /// interval — which is the mistake both the bulk downloader and the
-    /// auto-save corridor have to avoid, so they're both tested against this
-    /// same trail.
+    /// A ~10 km walk in Fiji across ±180°: the widest possible span where
+    /// longitude is read as a plain `min`/`max` interval.
     nonisolated static let antimeridianRoute: [CLLocationCoordinate2D] = [
         CLLocationCoordinate2D(latitude: AntimeridianRoute.latitude1, longitude: AntimeridianRoute.longitude1),
         CLLocationCoordinate2D(latitude: AntimeridianRoute.latitude2, longitude: AntimeridianRoute.longitude2),
     ]
 
-    /// The route as the map sees it.
     nonisolated static func coordinates(_ route: [RouteCoordinate]) -> [CLLocationCoordinate2D] {
         route.map(\.clCoordinate)
     }
 
-    /// A hike backed by an in-memory store, so `@Model` bookkeeping
-    /// (`autoSavedTileKeys`) behaves as it does in the app.
-    ///
-    /// `configure` runs *after* the insert, and has to: those keys live in the
-    /// unmirrored ``HikeLocalState`` store, and ``Hike``'s passthroughs need a
-    /// context to reach it. Configured before the insert they would be
-    /// silently dropped, which is a fixture that lies rather than a test that
-    /// fails.
+    /// `configure` runs after the insert, and has to: ``Hike``'s device-local
+    /// passthroughs (`autoSavedTileKeys`) need a context, and silently drop a
+    /// write without one.
     static func hike(
         in context: ModelContext,
         title: String = "Ridge Loop",
@@ -183,8 +165,7 @@ enum Fixture {
         return hike
     }
 
-    /// The hike `id` as `context` reads it. Fails the test, at the caller's
-    /// line, when there is none.
+    /// Fails the test, at the caller's line, when there is none.
     nonisolated static func hike(
         _ id: UUID,
         in context: ModelContext,
@@ -212,9 +193,8 @@ enum Fixture {
         static let samplesPerPixel: Int = 4
     }
 
-    /// A tile at the size providers actually serve, for the questions where
-    /// 1×1 gives the wrong answer — chiefly what a decoded tile costs in
-    /// memory, where the whole point is that it dwarfs the compressed file.
+    /// A tile at the size providers serve, for a question 1×1 answers wrongly,
+    /// such as what a decoded tile costs in memory.
     static func fullSizeTileImage(scale: CGFloat = 2) -> TileImage? {
         let points = TileImageConstants.tilePoints
         #if canImport(UIKit)
@@ -266,14 +246,10 @@ enum Fixture {
     }
 }
 
-/// The bytes the tile pipeline moves around.
-///
-/// Auto-save no longer takes an image and encodes it, it moves the bytes a
-/// fetch already cached, so a test that wants a tile to be savable has to put
-/// those bytes where a fetch would have — see ``TileSandbox``.
+/// A tile's bytes. Auto-save moves the bytes a fetch cached, so a test that
+/// wants a tile savable puts these where the fetch would have.
 nonisolated enum TileStore {
-    /// A real, decodable tile as bytes — what a fetch actually writes. Tests
-    /// read tiles back through `TileCache`, so filler bytes wouldn't do.
+    /// Decodable, because tests read tiles back through `TileCache`.
     static let tileData: Data = {
         guard let image = Fixture.tileImage() else { return Data() }
         #if canImport(UIKit)
@@ -289,20 +265,12 @@ nonisolated enum TileStore {
     static var tileByteCount: Int64 { Int64(tileData.count) }
 }
 
-/// One test's private copy of the whole tile pipeline: a ``TileCache`` whose
-/// two tiers live under a temporary directory, and an ``AutoSaveTileStore``
-/// wired to it with an active hike of its own.
+/// One test's private copy of the tile pipeline. The `shared` cache writes into
+/// the host app's real directories, and the `shared` store has one active hike
+/// for the whole process.
 ///
-/// This is the seam the suites used to do without. `TileCache.shared` writes
-/// into the host app's real `Caches`/`Application Support` pair and
-/// `AutoSaveTileStore.shared` has exactly one active hike, so every suite that
-/// touched either left state behind for the next suite in the same process
-/// to find. A sandbox per suite makes that impossible to get wrong: there is
-/// nothing shared left to corrupt.
-///
-/// `TileCache` keeps the directory names private, so they're restated here
-/// along with the key→filename mapping; a change to either belongs in this
-/// type too.
+/// `TileCache` keeps its directory names and its key-to-filename mapping
+/// private, so both are restated here and change with it.
 nonisolated final class TileSandbox: Sendable {
     private enum Constants {
         static let secondsPerDay: Double = 86_400
@@ -313,29 +281,22 @@ nonisolated final class TileSandbox: Sendable {
     let store: AutoSaveTileStore
 
     /// - Parameters:
-    ///   - reachable: seeds the cache's connectivity flag. The cache never
-    ///     watches `NWPathMonitor`, so a test isn't at the mercy of the
-    ///     machine's own connection.
+    ///   - reachable: seeds the cache's connectivity flag, which here never
+    ///     follows the machine's own connection.
     ///   - scripted: answers every request through ``StubTileProtocol``, whose
     ///     script is cleared here: write it after making the sandbox, and end
     ///     the test with ``tearDown()``. Off leaves the standard transport,
-    ///     which is enough for the suites that place files by hand.
+    ///     for the suites that place files by hand.
     ///   - mutationKeyLimit: how many per-key deletion versions the cache
-    ///     holds before compacting them into its epoch. Lower it to reach
-    ///     compaction without sixteen thousand deletions.
-    ///   - vectorSource: what the catalog's vector providers are drawn
-    ///     from. None by default, as every suite but the vector tile ones
-    ///     wants: an `osm` key then fetches its raster tile alone.
-    ///   - vectorArchives: the same as a holder of its own, which a suite
-    ///     that reads the tile server's manifest builds; it wins over
-    ///     `vectorSource`.
-    ///   - power: the power state the fetch policy sees. Fixed rather than
-    ///     read from the process, so a suite that publishes Low Power Mode
-    ///     cannot change what a tile suite running beside it decides.
-    ///   - countryArchives: the downloaded countries the vector providers'
-    ///     tiles are drawn from before any server. None by default.
+    ///     holds before compacting them into its epoch.
+    ///   - vectorSource: what the vector providers are drawn from. Without
+    ///     one an `osm` key fetches its raster tile alone.
+    ///   - vectorArchives: the same as a holder of its own, for a suite that
+    ///     reads the tile server's manifest. It wins over `vectorSource`.
+    ///   - power: the power state the fetch policy sees, never the process's.
+    ///   - countryArchives: the downloaded countries, asked before any server.
     ///   - relief: where the heights are read for the providers that shade
-    ///     their relief. None by default, which draws them without it.
+    ///     their relief. Without it they are drawn with none.
     init(
         reachable: Bool = true,
         scripted: Bool = false,
@@ -368,8 +329,7 @@ nonisolated final class TileSandbox: Sendable {
         try? FileManager.default.removeItem(at: root)
     }
 
-    /// Clears the process-wide response script of a `scripted` sandbox. The
-    /// directories go with the sandbox when it falls out of scope.
+    /// Clears a `scripted` sandbox's responses, which are process-wide.
     func tearDown() {
         StubTileProtocol.reset()
     }
@@ -378,14 +338,12 @@ nonisolated final class TileSandbox: Sendable {
         key.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "@", with: "_")
     }
 
-    /// `OSMTiles` — where a tile fetched to draw the map lands, whether or not
-    /// any hike will ever claim it.
+    /// Where a tile fetched to draw the map lands.
     func browsedFile(for key: String) -> URL {
         root.appendingPathComponent("OSMTiles", isDirectory: true).appendingPathComponent(fileName(for: key))
     }
 
-    /// `OSMTilesSaved` — where a tile kept for offline use lands, out of reach
-    /// of the OS reclaiming storage.
+    /// Where a tile kept for offline use lands.
     func savedFile(for key: String) -> URL {
         root.appendingPathComponent("OSMTilesSaved", isDirectory: true).appendingPathComponent(fileName(for: key))
     }
@@ -398,17 +356,14 @@ nonisolated final class TileSandbox: Sendable {
         FileManager.default.fileExists(atPath: savedFile(for: key).path)
     }
 
-    /// Puts a tile in the browsing cache, as drawing it would have.
     func browse(key: String) throws {
         try place(in: browsedFile(for: key))
     }
 
-    /// Puts a tile in durable storage, as a previous session's save would have.
     func save(key: String) throws {
         try place(in: savedFile(for: key))
     }
 
-    /// Puts a tile in a tier directly, optionally backdated.
     func place(in file: URL, agedByDays days: Double = 0) throws {
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true
@@ -422,8 +377,8 @@ nonisolated final class TileSandbox: Sendable {
         }
     }
 
-    /// Ages a tile on disk, so eviction order — which is by modification date,
-    /// i.e. when the tile was last fetched — can be driven without waiting.
+    /// Eviction goes by modification date, which is when a tile was last
+    /// fetched.
     func age(key: String, byDays days: Double) throws {
         for file in [browsedFile(for: key), savedFile(for: key)]
         where FileManager.default.fileExists(atPath: file.path) {
@@ -435,51 +390,36 @@ nonisolated final class TileSandbox: Sendable {
     }
 }
 
-/// Counts the redraws a production call site actually asked the widget-reload
-/// seam for.
+/// Counts the redraws a call site asks the widget-reload seam for.
 ///
-/// `WidgetCenter` neither reports a reload nor replays one, so without a sink
-/// to hand out, the only assertable thing is `TrailWidgetReload` in isolation —
-/// and a call site that went back to calling `WidgetCenter` directly, bypassing
-/// the recording gate, would pass such a test while spending the reload budget
-/// the gate exists to protect. Handing the real `BackgroundTrailTracker` and
-/// `TrailBasemapRenderer` one of these is what makes that failure visible.
+/// `WidgetCenter` reports no reload, and a test of ``TrailWidgetReload`` alone
+/// would pass with a call site that goes around it, and so around the
+/// recording gate.
 nonisolated final class WidgetReloadSpy: Sendable {
     private let granted = Mutex(0)
 
-    /// The seam to hand to a tracker or a renderer.
     var reload: TrailWidgetReload {
         TrailWidgetReload { self.granted.withLock { $0 += 1 } }
     }
 
-    /// How many redraws the gate has granted — refusals are not counted,
-    /// because a refusal is precisely the absence of this call.
+    /// The redraws the gate granted: a refusal never reaches the spy.
     var count: Int { granted.withLock { $0 } }
 }
 
-/// Whether this process can reach the App Group container the widget payload
-/// lives in. Present in the real app (and in a test host that
-/// inherits its entitlements), absent if the capability is ever dropped — in
-/// which case the feed suites skip rather than fail for the wrong reason.
-///
-/// Whether a skip is acceptable is `SuitePrecondition`'s question, not this
-/// one's.
+/// Whether this process can reach the App Group container the widget's payload
+/// lives in. Without it the feed suites skip, and ``SuitePrecondition`` decides
+/// whether that is acceptable.
 nonisolated enum SharedStoreProbe {
     static var isAvailable: Bool {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedStore.appGroupID) != nil
     }
 }
 
-/// Preconditions a suite can't create for itself, and what a run does when one
-/// is missing.
+/// Preconditions a suite can't create for itself.
 ///
-/// A run that skipped a conditional suite prints the same "all tests passed" as
-/// a run that executed it, so a dropped entitlement silently turns coverage off
-/// rather than failing. Strict mode makes the difference visible: a missing
-/// precondition is recorded as a failure. Without it the gap is still named in
-/// the output — just not fatally, because a developer running the suite on a
-/// machine that can't satisfy it is not the same event as coverage
-/// disappearing from a shared build.
+/// A run that skipped a suite prints the same "all tests passed" as one that
+/// ran it. Strict mode records the missing precondition as a failure; without
+/// it the gap is only printed.
 ///
 /// Turn it on with either
 ///
@@ -487,11 +427,9 @@ nonisolated enum SharedStoreProbe {
 /// xcodebuild test … "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) REQUIRE_ALL_SUITES"
 /// ```
 ///
-/// or by setting `OPENHIKES_REQUIRE_ALL_SUITES=1` in the scheme's test
-/// action. Both exist because a simulator-hosted test bundle inherits nothing
-/// from the shell that launched `xcodebuild`: the compilation condition is the
-/// half that works from a command line, the environment variable the half that
-/// works from Xcode.
+/// or `OPENHIKES_REQUIRE_ALL_SUITES=1` in the scheme's test action. The
+/// variable does nothing from a command line, because a simulator-hosted
+/// bundle inherits nothing from the shell that launched `xcodebuild`.
 enum SuitePrecondition {
     static let strictEnvironmentKey = "OPENHIKES_REQUIRE_ALL_SUITES"
 
@@ -503,7 +441,6 @@ enum SuitePrecondition {
         #endif
     }
 
-    /// Reports a precondition this run could not satisfy.
     static func check(_ isSatisfied: Bool, _ description: String) {
         guard !isSatisfied else { return }
         let message = "Precondition not met: \(description)."
@@ -515,8 +452,7 @@ enum SuitePrecondition {
     }
 }
 
-/// Runs unconditionally, and is the only place a conditional suite's absence
-/// is visible at all.
+/// Runs unconditionally: nothing else shows that a conditional suite is absent.
 @Suite("Suite preconditions")
 struct SuitePreconditionTests {
     @Test("the App Group the widget feeds are written to is reachable")
@@ -528,24 +464,17 @@ struct SuitePreconditionTests {
     }
 }
 
-/// Runs `work` off the main thread. The tile pipeline asserts it isn't on
-/// main (see `assertOffMainThread`), and Swift Testing runs these suites
-/// main-actor-isolated by default, so anything touching that pipeline has to
-/// hop first.
+/// Runs `work` off the main thread, where the tile pipeline asserts that it is
+/// (`assertOffMainThread`), and these suites are main-actor isolated.
 ///
-/// `@concurrent` rather than `Task.detached`: this stays inside the test's own
-/// task, so a cancelled test cancels the work it is waiting on, and the
-/// closure's typed throws propagate instead of needing a `Result` box.
+/// `@concurrent` rather than `Task.detached`, so that a cancelled test cancels
+/// the work it is waiting on.
 @concurrent
 func offMain<T: Sendable>(_ work: @Sendable () throws -> T) async rethrows -> T {
     try work()
 }
 
-/// A clock a test moves by hand.
-///
-/// The alternative — sleeping past a real interval — spends the interval on
-/// every run and still only *probably* clears it, which is the definition of a
-/// flaky test that is also a slow one.
+/// A clock a test moves by hand, instead of sleeping past a real interval.
 nonisolated final class TestClock: Sendable {
     private enum Constants {
         static let defaultStartTimestamp: TimeInterval = 1_750_000_000
@@ -571,10 +500,9 @@ nonisolated final class TestClock: Sendable {
     }
 }
 
-/// A deterministic `RandomNumberGenerator` (SplitMix64), so a test that sweeps
-/// thousands of random values can be re-run on exactly the values that failed
-/// it. Override the seed with `OPENHIKES_TEST_SEED` in the environment; the
-/// tests that use it quote the seed in their failure messages.
+/// SplitMix64, so that a test sweeping random values can be run again on the
+/// ones that failed it. `OPENHIKES_TEST_SEED` in the environment overrides the
+/// seed, which the tests quote in their failure messages.
 struct SeededGenerator: RandomNumberGenerator {
     private enum SplitMix64 {
         static let shift1: UInt64 = 30
@@ -606,17 +534,8 @@ struct SeededGenerator: RandomNumberGenerator {
 }
 
 /// A one-shot gate: whoever reaches it waits there until a test opens it.
-///
-/// Here rather than beside one suite's fixtures because two unrelated
-/// subjects need the same thing — a photo authorization callback caught
-/// mid-flight, and a recorder's journal write held open while a permission
-/// refusal overtakes it.
-///
-/// A continuation rather than a sleep or a count of yields, for the reason
-/// ``settleDelegateHop(until:sourceLocation:condition:)`` exists: a yield buys
-/// an amount of progress that depends on how busy the machine is, while this
-/// resumes when the test says so and at no other moment. That is the only
-/// version of "caught mid-flight" that does not depend on load.
+/// Unlike a sleep or a count of yields, it does not depend on how busy the
+/// machine is.
 nonisolated final class TestGate: Sendable {
     private enum State {
         case idle
@@ -626,15 +545,14 @@ nonisolated final class TestGate: Sendable {
 
     private let state = Mutex(State.idle)
 
-    /// Whether something is being held here right now.
     var isHolding: Bool {
         state.withLock { state in
             if case .waiting = state { true } else { false }
         }
     }
 
-    /// Suspends until ``open()``, or returns at once if it has already been
-    /// opened — so a gate can never deadlock a flow that reached it late.
+    /// Returns at once if the gate has been opened, so a flow that reaches it
+    /// late is not held forever.
     func wait() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let passStraightThrough = state.withLock { state -> Bool in
@@ -656,41 +574,29 @@ nonisolated final class TestGate: Sendable {
     }
 }
 
-/// Keeps one operation resident in a ``SerialAsyncQueue``'s buffer, so that
-/// anything submitted afterwards lands *behind* it.
+/// Keeps one operation resident in a ``SerialAsyncQueue``'s buffer, for a
+/// subject that drains the queue repeatedly and has to find it busy each time.
 ///
-/// ``TestGate`` holds a queue open at one known point. This is the sustained
-/// form of the same idea, for a subject that drains the queue repeatedly and
-/// has to find it busy every time. ``SerialAsyncQueue/drain()`` submits its
-/// barrier behind whatever is already buffered, so an operation resident in
-/// that buffer is guaranteed to run before the drain returns — and re-arming
-/// from inside the operation keeps that true for every drain rather than only
-/// the first.
-///
-/// Here rather than beside one suite's fixtures for the reason ``TestGate``
-/// gives, and a resident operation rather than a `Task` spinning
-/// `await Task.yield()` beside the subject for the reason
-/// ``settleDelegateHop(until:sourceLocation:condition:)`` gives: a yield buys
-/// an amount of progress that depends on how busy the machine is, and a spin
-/// has to be *scheduled* into a window it cannot see. The queue is a window
-/// the subject itself opens.
+/// ``SerialAsyncQueue/drain()`` submits its barrier behind whatever is
+/// buffered, so the resident operation runs before every drain returns, and
+/// enqueues itself again. A `Task` spinning on `Task.yield()` would have to be
+/// scheduled into a window it cannot see.
 @MainActor
 final class SerialQueueContention {
     private let queue: SerialAsyncQueue
     private let body: @MainActor () -> Void
     private var isRunning = true
 
-    /// Starts at once. `body` runs on the main actor every time the queue
-    /// reaches the resident operation.
+    /// `body` runs on the main actor every time the queue reaches the resident
+    /// operation.
     init(on queue: SerialAsyncQueue, each body: @escaping @MainActor () -> Void) {
         self.queue = queue
         self.body = body
         rearm()
     }
 
-    /// Stops re-arming. The operation already resident runs once more, does
-    /// nothing, and leaves the queue empty for any uncontended part of the
-    /// test that follows.
+    /// The operation already resident runs once more, does nothing, and leaves
+    /// the queue empty.
     func stop() {
         isRunning = false
     }

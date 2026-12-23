@@ -2,27 +2,10 @@
 //  SeededPhotoFixture.swift
 //  OpenHikes
 //
-//  Photos for a hike that no one photographed.
-//
-//  The gallery, the thumbnail decode and the viewer are the part of the app UI
-//  automation cannot otherwise reach: the Simulator has no camera, and the
-//  library picker is a system process a test is not allowed to drive. So every
-//  scenario of the since-retired performance harness measured a hike with an
-//  empty strip, and the photo pipeline shipped without appearing in a single
-//  number.
-//
-//  This closes that hole from the app side, behind `--ui-test-seed-photos=N`.
-//  What it fakes is the pixels and nothing else: the bytes go through
-//  ``HikePhotoImport``, so they are written by the real ``HikePhotoStore``,
-//  land as real files, and are read back by the real ImageIO decode path the
-//  strip uses. A test that opens the detail screen afterwards is exercising
-//  the shipping code.
-//
-//  The drawing matters more than it looks. A flat fill compresses to a few
-//  kilobytes and decodes almost for free, which would produce a reassuring
-//  measurement of nothing; the gradient and the scattered shapes below exist
-//  to give the encoder something incompressible, so the file lands in the
-//  megabytes a phone camera actually produces.
+//  Photos for a hike nobody photographed, behind `--ui-test-seed-photos=N`: the
+//  Simulator has no camera, and the library picker is a system process a test
+//  cannot drive. Only the pixels are made up. The bytes go through
+//  ``HikePhotoImport`` and the real ``HikePhotoStore``.
 //
 
 import CoreLocation
@@ -35,34 +18,27 @@ import UIKit
 #endif
 
 nonisolated enum SeededPhotoFixture {
-    /// Matches a modern iPhone's 12 MP still, because the cost being measured
-    /// is a decode and a decode is priced per pixel.
+    /// A 12 MP phone still, so that a decode costs what a real photo's does.
     private static let pixelWidth = 4032.0
     private static let pixelHeight = 3024.0
     private static let pixelSize = CGSize(width: pixelWidth, height: pixelHeight)
     private static let quality = 0.9
     private static let shapesPerImage = 60
-    /// Distinct enough that eight tiles are visibly eight photos.
+    /// Enough that eight tiles are visibly eight photos.
     private static let hueCount = 12
     private static let backgroundSaturation = 0.5
     private static let backgroundBrightness = 0.9
     private static let shapeSaturation = 0.8
     private static let shapeBrightness = 0.7
     private static let shapeOpacity = 0.5
-    /// Shapes span up to a third of the frame, which is what gives the encoder
-    /// detail at every scale instead of a few large flat areas.
+    /// Shapes span up to a third of the frame.
     private static let shapeExtent = 3.0
     private static let goldenOffset: UInt64 = 0x9E37_79B9_7F4A_7C15
     private static let randomMultiplier: UInt64 = 6_364_136_223_846_793_005
     private static let randomIncrement: UInt64 = 1_442_695_040_888_963_407
     private static let randomMask: UInt64 = 0xFFFF
 
-    /// Attaches the generated photos a launch asked for to `hike`, spaced
-    /// along its route.
-    ///
-    /// Spaced rather than piled on one coordinate so the anchored/unanchored
-    /// split the strip's footnote describes is exercised too, and so the
-    /// viewer has somewhere different to point for each one.
+    /// Spaced along the route, so that each photo has a pin of its own.
     @MainActor
     static func attach(
         _ request: SeededPhotoRequest,
@@ -90,24 +66,19 @@ nonisolated enum SeededPhotoFixture {
         }
     }
 
-    /// Keeps the actual imported row, then removes only the files. The real
-    /// loader consequently reaches the same state as a synced photo whose
-    /// pixels stayed on the device where it was added.
+    /// As on a device the photo was not added on.
     @concurrent
     private static func removeFiles(for photo: HikePhoto, from store: HikePhotoStore) async {
         store.remove([HikePhotoStore.PhotoFiles(photo)])
     }
 
-    /// Leaves the row and a file that is no picture, which the real loader
-    /// reports as unreadable.
     @concurrent
     private static func spoilFile(for photo: HikePhoto, in store: HikePhotoStore) async {
         store.remove([HikePhotoStore.PhotoFiles(photo)])
         try? Data("not a photograph".utf8).write(to: store.url(for: photo))
     }
 
-    /// Evenly spaced points along the route, or `nil`s when there is no route
-    /// to pin to — which is itself a case the gallery has to draw.
+    /// `nil`s with no route to pin to, which the gallery has to draw too.
     private static func anchors(
         count: Int,
         along route: [RouteCoordinate]
@@ -125,20 +96,8 @@ nonisolated enum SeededPhotoFixture {
         }
     }
 
-    /// JPEG bytes at `size`, drawn off the main thread because a 12 MP render
-    /// and encode is exactly the kind of work the rest of this app refuses to
-    /// do on it.
-    ///
-    /// The size is a parameter and defaults to a phone camera's, which is the
-    /// only thing this fixture was originally for: a decode is priced per
-    /// pixel, so a performance scenario measuring the gallery has to be
-    /// measuring a real one.
-    ///
-    /// ``SeededCommunityTransport`` is the caller that wants a smaller one. It
-    /// encodes these every time a preview opens rather than once per scenario,
-    /// and what a functional test needs from a photograph is that it is a real
-    /// file the real decode path can read — so it pays for a real JPEG and not
-    /// for twelve megapixels of it.
+    /// - Parameter size: Smaller for a caller that encodes these every time a
+    ///   screen opens.
     @concurrent
     static func encodedImage(index: Int, size: CGSize = pixelSize) async -> Data? {
         #if os(iOS)
@@ -169,9 +128,7 @@ nonisolated enum SeededPhotoFixture {
         )
         context.fill(bounds)
 
-        // Pseudo-random but reproducible: two runs of the same scenario should
-        // encode identical bytes, or the file size becomes a variable nobody
-        // can account for when a number moves.
+        // Reproducible: an index always draws the same bytes.
         var seed = UInt64(index &+ 1) &* goldenOffset
         for shape in 0..<shapesPerImage {
             seed = seed &* randomMultiplier &+ randomIncrement

@@ -1,6 +1,6 @@
 //
 //  HikeWalk.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  One finished walk along a hike: when it was walked, for how long, and how
 //  much of the route it covered.

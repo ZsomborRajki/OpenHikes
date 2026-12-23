@@ -2,28 +2,12 @@
 //  MapPhotoAnnotations.swift
 //  OpenHikes
 //
-//  The photo pins themselves: a marker on the trail where a picture was taken,
-//  and the picture inside its callout.
+//  The photo pins: a marker on the trail where a picture was taken, and the
+//  picture inside its callout.
 //
-//  Built out of MapKit's own pieces rather than a custom annotation view.
-//  `MKMarkerAnnotationView` already draws the balloon, the shadow, the drop
-//  animation, the selection growth and the decluttering that keeps two pins a
-//  few metres apart from sitting on top of each other — and its callout
-//  already draws the rounded card, the arrow, the title and the dismissal.
-//  What is actually app-specific is one square of pixels, and that is exactly
-//  what ``detailCalloutAccessoryView`` is for. Redrawing the rest by hand
-//  would be re-implementing MapKit in order to look like MapKit.
-//
-//  The preview is a `UIControl` rather than a plain image view because tapping
-//  the picture is the way into the gallery. It carries its own action instead
-//  of relying on `calloutAccessoryControlTapped(_:)`, which MapKit documents
-//  for the left and right accessories; a control that handles its own touches
-//  is true of every accessory slot.
-//
-//  Nothing here decodes on the main thread. The callout comes up with a
-//  placeholder and the thumbnail arrives when ``HikePhotoLoader`` has it,
-//  keyed on the photo so a recycled view never shows the previous pin's
-//  picture.
+//  The preview is a control with an action of its own, because MapKit
+//  documents `calloutAccessoryControlTapped(_:)` for the left and right
+//  accessories, and this is the detail one.
 //
 
 import MapKit
@@ -33,20 +17,14 @@ import SwiftUI
 import UIKit
 #endif
 
-/// One ``PhotoMapPin``, in the shape MapKit wants it.
 final class PhotoMapAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "photoMapPin"
 
     let pin: PhotoMapPin
     @objc dynamic let coordinate: CLLocationCoordinate2D
-    /// Deliberately absent. The callout's content is the photograph itself,
-    /// and a header reading "Photo" over a photograph says nothing the picture
-    /// has not already said. MapKit draws the callout around the detail
-    /// accessory on its own once there is nothing to head it with.
+    /// Deliberately absent: the callout is the photograph, and MapKit draws it
+    /// around the detail accessory alone.
     @objc let title: String? = nil
-    /// Only set where a point has more than one photo, so the callout admits
-    /// that the picture above it is the first of several rather than the only
-    /// one.
     @objc let subtitle: String?
 
     init(pin: PhotoMapPin) {
@@ -62,15 +40,12 @@ final class PhotoMapAnnotation: NSObject, MKAnnotation {
 #if os(iOS)
 /// The picture inside a photo pin's callout, and the way into the gallery.
 final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
-    /// What the view is currently showing, so a decode that lands after the
-    /// view has been recycled onto another pin is dropped rather than drawn.
+    /// The photo on screen, so a decode that lands after the view was recycled
+    /// onto another pin is dropped.
     private var photoID: UUID?
     /// What the last finished load found, or `nil` while one is in flight and
-    /// for a photo that drew.
-    ///
-    /// Kept because a reselect re-enters ``show(_:store:onTap:)`` for the same
-    /// pin and returns without loading again: the glyph on screen survives
-    /// that, and without this the sentence describing it would not.
+    /// for a photo that drew. Kept for a reselect of the same pin, which does
+    /// not load again and has to be described the same.
     private var unavailability: PhotoUnavailability?
     private var loadTask: Task<Void, Never>?
     private var onTap: ((UUID) -> Void)?
@@ -79,27 +54,21 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
         super.init(accessibilityIdentifier: "photo-pin-preview")
     }
 
-    /// Points the preview at a pin. Cheap to call again with the same one —
-    /// MapKit re-runs `viewFor` whenever a pin is reselected, and re-decoding
-    /// there would flash the picture the user is already looking at.
+    /// Points the preview at a pin. MapKit asks again on every reselect, and
+    /// decoding the same photo again would flash it.
     func show(
         _ pin: PhotoMapPin,
         store: HikePhotoStore,
         onTap: @escaping (UUID) -> Void
     ) {
         self.onTap = onTap
-        // A Commons copy that could not be downloaded is the one answer a
-        // reselect asks for again: the connection may be back, and nothing
-        // is on screen that a reload could flash.
+        // A Commons copy that could not be downloaded is asked for again: the
+        // connection may be back, and there is no picture to flash.
         let loads = photoID != pin.photo.id || unavailability == .notDownloaded
         if loads { unavailability = nil }
-        // Recomputed on every call rather than only for a new photo: a pin's
-        // count changes under a preview that is still showing the same leading
-        // photo. What must *not* be lost with it is what the load found, which
-        // is why that is remembered rather than re-derived — the reselect
-        // below returns without asking the store again. A load forgets it
-        // first, so a preview recycled from another pin does not speak that
-        // pin's answer over this one's picture.
+        // On every call, because a pin's count changes under a preview still
+        // showing the same photo. After the line above, so a recycled view does
+        // not speak the last pin's answer.
         accessibilityLabel = Self.label(for: pin, unavailable: unavailability)
         guard loads else { return }
         photoID = pin.photo.id
@@ -112,16 +81,13 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
             case .ready(let loaded):
                 showPicture(loaded.image, of: .hike(pin.photo.id))
             case .unavailable(let reason):
-                // The callout is the one place a photo is shown without the
-                // user having asked for it, so it says the least it can and
-                // leaves the explanation to the page a tap opens.
+                // The least it can say: the page a tap opens explains.
                 unavailability = reason
                 showPlaceholder(reason.symbolName)
                 accessibilityLabel = Self.label(for: pin, unavailable: reason)
             case .loading:
-                // Cancelled, before its decode ran or while it did — this
-                // preview is being recycled onto another pin, which will set
-                // its own placeholder.
+                // Cancelled: the view is being recycled onto another pin, which
+                // sets its own placeholder.
                 break
             }
         }
@@ -133,9 +99,7 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
         onTap?(photoID)
     }
 
-    /// VoiceOver cannot describe a photograph, so the preview says what the
-    /// gallery's own tiles say about one — when it was taken, and that
-    /// activating it opens it.
+    /// VoiceOver cannot describe a photograph, so it says when it was taken.
     private static func label(for pin: PhotoMapPin) -> String {
         let taken = HikeFormat.timestamp(pin.photo.capturedAt)
         return pin.count > 1
@@ -143,13 +107,8 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
             : String(localized: "Open photo taken \(taken)")
     }
 
-    /// The same, once the decode has come back with nothing: a glyph says as
-    /// much to a sighted user, and this is the sentence that says it to
-    /// everyone else. Still "open", because the page a tap opens is where the
-    /// state is explained.
-    ///
-    /// `nil` is a picture that drew, or one still being decoded — both of
-    /// which the name alone describes.
+    /// The same, with why there is no picture. Still "open", because the page a
+    /// tap opens is where that is explained.
     private static func label(
         for pin: PhotoMapPin,
         unavailable reason: PhotoUnavailability?
@@ -163,15 +122,12 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
 // MARK: - Photo pins on the map
 
 extension MapView.Coordinator {
-    /// Observes the pins a screen has published and applies them imperatively,
-    /// then re-registers — the same arrangement ``observeHighlight(_:on:)``
-    /// uses, so taking a photo redraws MapKit's annotations and no SwiftUI
-    /// view.
+    /// Applies the pins a screen has published imperatively, so that taking a
+    /// photo evaluates no SwiftUI view.
     func observePhotoPins(_ controller: PhotoMapPinController, on mapView: MKMapView) {
         photoPinController = controller
         applyPhotoPins(controller.pins, on: mapView)
-        // After the pins, always: a selection asked for while they were off the
-        // map can only be applied once they are back.
+        // After the pins, always: the selection looks for one of them.
         applyPhotoPinSelection(controller.selection, on: mapView)
         reobserving(self, mapView, controller) {
             _ = controller.pins
@@ -181,19 +137,15 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Rebuilds the pins wholesale rather than diffing them.
-    ///
-    /// A hike has a gallery's worth of photos, not a route's worth of points,
-    /// and this runs when one is taken, imported or deleted — never at drag or
-    /// fix frequency. The guard above it is what keeps a republish of the same
-    /// list from dropping and re-dropping every marker on the map.
+    /// Rebuilds the pins whole: a gallery is small, and this runs when a photo
+    /// is taken, imported or deleted. The guard keeps a republish of the same
+    /// list from dropping every marker again.
     func applyPhotoPins(_ pins: [PhotoMapPin], on mapView: MKMapView) {
         guard photoAnnotations.map(\.pin) != pins else { return }
         if !photoAnnotations.isEmpty {
             mapView.removeAnnotations(photoAnnotations)
             photoAnnotations = []
-            // One of them may have been the open callout — see
-            // ``refreshOpenCallout(on:)``.
+            // One may have been the open callout: ``refreshOpenCallout(on:)``.
             refreshOpenCallout(on: mapView)
         }
         guard !pins.isEmpty else { return }
@@ -202,16 +154,12 @@ extension MapView.Coordinator {
         mapView.addAnnotations(annotations)
     }
 
-    /// Opens a pin's callout because the gallery's *Show on map* asked for it.
+    /// Opens a pin's callout for the gallery's *Show on Map*.
     ///
-    /// A request for a pin that is not on the map is kept rather than dropped:
-    /// the pins are republished when the screen that owns them comes back, and
-    /// this runs again then. Which also means the token is recorded only once
-    /// a pin has actually answered.
-    ///
-    /// Matched on every photo a pin stands for, not only the one it previews:
-    /// the gallery shows the second photograph taken from a bend as readily as
-    /// the first, and that photograph's place is this pin.
+    /// A request for a pin that is not on the map is kept, its token not yet
+    /// recorded, because this runs again when the pins are republished. Matched
+    /// on every photo a pin stands for: the gallery shows the second one taken
+    /// at a point as readily as the first.
     func applyPhotoPinSelection(
         _ selection: PinSelection?,
         on mapView: MKMapView
@@ -224,11 +172,8 @@ extension MapView.Coordinator {
         mapView.selectAnnotation(annotation, animated: true)
     }
 
-    /// Recolours the markers in place when the route's tint moves, so a colour
-    /// drag doesn't leave the pins on the previous hue until something else
-    /// rebuilds them — the same job ``refreshHighlightColor(on:)`` does for the
-    /// selection dot, done without removing an annotation the user may have
-    /// open.
+    /// Recolors the markers in place when the route's tint moves, because
+    /// removing one would close a callout the hiker may have open.
     func refreshPhotoPinColor(on mapView: MKMapView) {
         for annotation in photoAnnotations {
             guard let view = mapView.view(for: annotation) as? MKMarkerAnnotationView else { continue }
@@ -236,8 +181,6 @@ extension MapView.Coordinator {
         }
     }
 
-    /// A marker in the route's tint with a camera glyph, and the photo itself
-    /// in the callout MapKit draws for it.
     func photoAnnotationView(
         for annotation: PhotoMapAnnotation,
         on mapView: MKMapView
@@ -249,12 +192,11 @@ extension MapView.Coordinator {
         )
         view.canShowCallout = true
         view.glyphImage = Self.photoPinGlyph
-        // A photo is a place the user asked to be shown; letting MapKit hide
-        // one to declutter would answer the "show me where this was taken"
-        // button with an empty map.
+        // MapKit would hide a pin to declutter, and *Show on Map* would then
+        // show an empty map.
         view.displayPriority = .required
-        // The pin carries no title now, so without this MapKit would speak the
-        // subtitle alone, or nothing at all where a point holds one photo.
+        // The pin carries no title, so MapKit would speak the subtitle alone,
+        // or nothing.
         view.accessibilityLabel = Self.markerLabel(for: annotation.pin)
         view.accessibilityIdentifier = "photo-pin"
         applyMarkerTint(to: view)
@@ -262,8 +204,6 @@ extension MapView.Coordinator {
         return view
     }
 
-    /// What the marker itself says, as distinct from the preview inside its
-    /// callout: this one is a place on the trail, not the way into the photo.
     private static func markerLabel(for pin: PhotoMapPin) -> String {
         let taken = HikeFormat.timestamp(pin.photo.capturedAt)
         return pin.count > 1
@@ -289,17 +229,14 @@ extension MapView.Coordinator {
         view.detailCalloutAccessoryView = preview
         let store = photoPinController?.store ?? .shared
         preview.galleryAnchor.sources = photoPinController?.gallerySources
-        // Left open under the gallery, which flies the photograph back into
-        // it when the hiker comes back.
+        // Left open under the gallery, which flies the photograph back into it.
         preview.show(annotation.pin, store: store) { [weak self] photoID in
             self?.photoPinController?.open(photoID)
         }
         #endif
     }
 
-    /// A camera rather than a picture: the glyph sits inside a marker at about
-    /// 20pt, where a thumbnail would be a smudge. The picture is what the
-    /// callout is for.
+    /// A camera and not the picture, which would be a smudge at about 20pt.
     private static var photoPinGlyph: PhotoImage? {
         #if os(iOS)
         UIImage(systemName: "camera.fill")

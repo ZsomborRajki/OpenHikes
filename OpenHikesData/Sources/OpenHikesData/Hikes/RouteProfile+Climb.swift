@@ -1,6 +1,6 @@
 //
 //  RouteProfile+Climb.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  What one stretch of a route climbs and drops.
 //

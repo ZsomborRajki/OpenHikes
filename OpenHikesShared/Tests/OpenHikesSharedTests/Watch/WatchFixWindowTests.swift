@@ -1,5 +1,5 @@
 //
-//  RecordingFixWindowTests.swift
+//  WatchFixWindowTests.swift
 //  OpenHikesSharedTests
 //
 //  The window and the accumulator together, the way `WatchRecorder` puts them

@@ -2,10 +2,8 @@
 //  SharedStoreTests.swift
 //  OpenHikesSharedTests
 //
-//  The App Group contract between OpenHikes and OpenWidgetExtension. Nothing
-//  covered this type before, which mattered because every read here answers
-//  `nil` on failure and every write swallows its error: a broken contract
-//  presents as a blank widget, never as a crash or a log line.
+//  The App Group contract between OpenHikes and OpenWidgetExtension. Broken,
+//  it shows as a blank widget and never as a crash.
 //
 
 import Foundation
@@ -65,12 +63,8 @@ struct SharedStoreTests {
         }
     }
 
-    /// Both read paths run their decode through `try?`, so a file that is not
-    /// valid JSON is indistinguishable from one that was never written. That
-    /// is the right *behaviour* — a widget cannot recover from a torn file and
-    /// must draw its placeholder either way — but it costs the diagnostic: a
-    /// container full of unreadable bytes reports exactly as an empty one, and
-    /// nothing on the device says which.
+    /// The widget cannot recover from a torn file, so it reads as one never
+    /// written, and only the diagnostic tells the two apart.
     @Test("a truncated file reads as nothing, rather than throwing")
     func loadingTruncatedBytes() throws {
         try withSharedStoreSandbox { root in

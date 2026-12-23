@@ -2,26 +2,12 @@
 //  TrailDraftElevationTests.swift
 //  OpenHikesTests
 //
-//  What the trail being drawn climbs, and how often it asks to find out.
+//  What the trail being drawn climbs, and how often it asks to find out. A
+//  question reads the squares the line crosses and takes the climb off the
+//  screen until it is answered, so a run of changes has to ask once, and an
+//  edit that moves no line nothing.
 //
-//  Two things are asserted here. The first is ordinary: a settled drawing is
-//  measured, the figures come off the sampled heights, and a refusal leaves a
-//  length and no climb — the same degradation a curated route already has.
-//
-//  The second is **how often anything is asked at all**. A question reads the
-//  squares the line crosses, from the tile server where the device holds none
-//  yet, and a change that asks one takes the climb off the screen until it is
-//  answered. And the drawing changes under the question: a point goes down,
-//  a leg that snaps reshapes the line without the hiker touching anything,
-//  and marking a spring changes no geometry whatsoever. So a run of changes
-//  has to ask once, not once each, and an edit that moves no line has to ask
-//  nothing rather than take a figure that is still right off the screen.
-//
-//  The quiet period is measured on a clock the suite holds, handed in through
-//  ``TrailDraftElevation``'s `clock` seam and moved on by hand, for the reason
-//  the repository instructions give under *Deliberate test seams*. Waiting two
-//  real seconds per assertion would make this the slowest file in the bundle,
-//  to measure nothing the clock does not already expose.
+//  The quiet period is measured on a clock the suite moves by hand.
 //
 
 import CoreLocation
@@ -35,13 +21,9 @@ import Testing
 @MainActor
 @Suite("Trail draft elevation", .timeLimit(.minutes(1)))
 struct TrailDraftElevationTests {
-    /// A source that answers heights without a network, and counts what it was
-    /// asked.
-    ///
-    /// `final class` behind a `Mutex` rather than an actor, for the reason
-    /// ``CuratedElevationTests``' own stub is one: the call arrives off the
-    /// main actor and an actor would turn every read below into a suspension
-    /// point.
+    /// Counts what it was asked. A `Mutex` rather than an actor: the call
+    /// arrives off the main actor, and an actor would make every read below a
+    /// suspension point.
     nonisolated final class StubHeightSource: CuratedElevationSourcing, @unchecked Sendable {
         private struct State {
             var askedCounts: [Int] = []
@@ -51,16 +33,13 @@ struct TrailDraftElevationTests {
 
         private let state: Mutex<State>
 
-        /// - Parameter heights: the answer. An empty one refuses, which is the
-        ///   shape no signal, a launch with no elevation archive and ground
-        ///   with no heights all arrive in.
+        /// - Parameter heights: the answer. An empty one refuses, as no signal,
+        ///   no elevation archive and ground with no heights all do.
         init(heights: [Double]) {
             state = Mutex(State(heights: heights, refuses: heights.isEmpty))
         }
 
-        /// How many points each request asked about, in order. The *count* of
-        /// this array is the interesting half: it says whether a run of edits
-        /// was folded into one question.
+        /// How many points each request asked about, in order.
         var askedCounts: [Int] { state.withLock(\.askedCounts) }
 
         @concurrent
@@ -71,8 +50,7 @@ struct TrailDraftElevationTests {
                     throw CuratedElevationFailure.unreachable
                 }
                 // Cycled to the length that was asked about, because the
-                // source refuses an answer of the wrong length and every case
-                // below is about something else.
+                // source refuses an answer of the wrong length.
                 let heights = current.heights
                 return (0..<coordinates.count).map { index in heights[index % heights.count] }
             }
@@ -93,11 +71,8 @@ struct TrailDraftElevationTests {
         }
     }
 
-    /// A climb, a dip and a summit, and what they add up to.
-    ///
-    /// Every reversal here is far past ``ElevationAccumulator``'s three-metre
-    /// deadband, so the figures are plain arithmetic: up a hundred, down
-    /// fifty, up two hundred and fifty.
+    /// Every reversal is far past ``ElevationAccumulator``'s three-meter
+    /// deadband, so the figures are plain arithmetic.
     enum Heights {
         static let trailhead: Double = 600
         static let shoulder: Double = 700
@@ -108,11 +83,10 @@ struct TrailDraftElevationTests {
         static let dropped: Double = 50
     }
 
-    /// The quiet period, written out rather than read off the type, so that a
-    /// change to it is a change to this suite too.
+    /// Written out rather than read off the type, so that a change to it is a
+    /// change to this suite too.
     static let quietPeriod: Duration = .seconds(2)
 
-    /// What every elevation and maker here measures its quiet period on.
     let clock = CommunitySearchClock()
 
     static func draft(_ latitudes: [Double] = Line.all) -> TrailDraft {
@@ -121,8 +95,6 @@ struct TrailDraftElevationTests {
         return draft
     }
 
-    /// An elevation holder whose quiet period is measured on ``clock``, so a
-    /// case can move it on by hand.
     func elevationHolder(
         of draft: TrailDraft,
         source: (any CuratedElevationSourcing)?
@@ -136,8 +108,8 @@ struct TrailDraftElevationTests {
         return maker
     }
 
-    /// Lets the drawing settle until `source` has answered `questions`
-    /// questions and the spinner is down.
+    /// Until `source` has answered `questions` questions and the spinner is
+    /// down.
     private func measured(
         _ elevation: TrailDraftElevation,
         by source: StubHeightSource,
@@ -148,8 +120,8 @@ struct TrailDraftElevationTests {
         }
     }
 
-    /// Lets the drawing settle until the newest change has come through the
-    /// quiet period — the effect that follows a settle which asks nothing.
+    /// Until the newest change has come through the quiet period, which is the
+    /// effect that follows a settle that asks nothing.
     private func settled(_ elevation: TrailDraftElevation) async {
         await settleTrailDraft(on: clock, until: "the newest change to settle") {
             elevation.settledRevision == elevation.revision
@@ -158,8 +130,6 @@ struct TrailDraftElevationTests {
 
     // MARK: - What a settled drawing is told
 
-    /// The ordinary case: a drawing settles, one question is asked about the
-    /// line's own points, and the climb and the descent come back off it.
     @Test("a settled drawing is measured once, and the figures come off the heights")
     func aSettledDrawingIsMeasured() async throws {
         let draft = Self.draft()
@@ -177,8 +147,6 @@ struct TrailDraftElevationTests {
         #expect(summary.lowMeters == Heights.trailhead)
     }
 
-    /// And the heights themselves are kept, on the points they were read at,
-    /// so a save can put them on the line.
     @Test("the heights are kept for the line they were read for")
     func theHeightsAreKept() async {
         let draft = Self.draft()
@@ -192,8 +160,6 @@ struct TrailDraftElevationTests {
         #expect(filled.compactMap(\.elevation) == Heights.all)
     }
 
-    /// The same heights colour the line by steepness in the maker, which is
-    /// the controller handing them on — see ``TrailDraftShading``.
     @Test("heights that land colour the drawn line by steepness")
     func heightsReachTheShading() async {
         let source = StubHeightSource(heights: Heights.all)
@@ -208,8 +174,6 @@ struct TrailDraftElevationTests {
         #expect(maker.shading.offered.contains(.elevation))
     }
 
-    /// A line with one point on it is a place rather than a trail and has no
-    /// climb to ask about — the same floor ``TrailDraftSave`` refuses below.
     @Test("a single point is not worth a question")
     func aSinglePointIsNotMeasured() async {
         let draft = Self.draft([Line.first])
@@ -227,17 +191,14 @@ struct TrailDraftElevationTests {
 
     // MARK: - What it costs
 
-    /// **The whole point of the debounce.** A hiker putting four points down
-    /// asks one question, not four — and the one that is asked is about the
-    /// line as it finally stood.
     @Test("a run of changes asks one question")
     func aRunOfChangesAsksOnce() async {
         let draft = Self.draft()
         let source = StubHeightSource(heights: Heights.all)
         let elevation = elevationHolder(of: draft, source: source)
 
-        // Four changes with no turn of the main actor between them, which is
-        // what a hiker drawing faster than the settle looks like.
+        // No turn of the main actor between them, as when a hiker draws faster
+        // than the settle.
         for _ in 0..<Line.all.count { elevation.drawingDidChange() }
         await measured(elevation, by: source)
 
@@ -247,8 +208,6 @@ struct TrailDraftElevationTests {
         )
     }
 
-    /// Two seconds of standing still, on the clock the holder was handed, and
-    /// not a moment less.
     @Test("the question waits out the quiet period on the clock it was handed")
     func theQuestionWaitsOutTheQuietPeriod() async {
         let draft = Self.draft()
@@ -272,9 +231,6 @@ struct TrailDraftElevationTests {
         #expect(elevation.summary != nil)
     }
 
-    /// A launch with no source asks nothing at all and says so, rather than
-    /// asking and failing — the shape ``TrailPointFinder/isAvailable`` and
-    /// ``TrailDraftController/canSnapToPaths`` both take.
     @Test("a launch with no source never schedules anything")
     func aLaunchWithNoSourceAsksNothing() {
         let elevation = elevationHolder(of: Self.draft(), source: nil)
@@ -291,8 +247,6 @@ struct TrailDraftElevationTests {
 
     // MARK: - What a change and a refusal do
 
-    /// The figure goes the instant the line does, rather than sitting beside a
-    /// length that describes a different trail.
     @Test("a change to the line takes the figure away at once")
     func aChangeForgetsTheFigure() async {
         let draft = Self.draft()
@@ -310,8 +264,6 @@ struct TrailDraftElevationTests {
         #expect(elevation.samples == nil)
     }
 
-    /// Closing the maker forgets everything, so a figure never outlives the
-    /// screen it was drawn on.
     @Test("clearing forgets the figure and the heights")
     func clearingForgetsEverything() async {
         let draft = Self.draft()
@@ -330,9 +282,7 @@ struct TrailDraftElevationTests {
         )
     }
 
-    /// A drawing saved or discarded while its last change was waiting out
-    /// the quiet period: that change still comes through, and asks nothing.
-    /// The next drawing is asked about once, for its own line.
+    /// The change still comes through the quiet period, and asks nothing.
     @Test("a change waiting when the drawing is cleared asks nothing about the next")
     func aClearedChangeAsksNothing() async {
         let draft = Self.draft()
@@ -358,8 +308,6 @@ struct TrailDraftElevationTests {
         #expect(source.askedCounts == [Line.all.count + 1], "one question, about the next line")
     }
 
-    /// A refusal is a length and no climb, which is what a curated route with
-    /// no heights already looks like. Nothing is drawn as broken.
     @Test("a refused answer leaves a length and no climb")
     func aRefusalLeavesNoFigure() async {
         let draft = Self.draft()
@@ -376,7 +324,6 @@ struct TrailDraftElevationTests {
 
     // MARK: - What the controller asks about, and what it does not
 
-    /// A point going down moves the line, so the climb is asked about again.
     @Test("a point going down asks about the climb")
     func aPointGoingDownAsks() async {
         let source = StubHeightSource(heights: Heights.all)
@@ -389,9 +336,8 @@ struct TrailDraftElevationTests {
         #expect(source.askedCounts == [2])
     }
 
-    /// An edit that changes nothing is not an edit. Picking the place a stop
-    /// is already at — the search opens prefilled with it — used to throw the
-    /// figure away and pay for the same number again.
+    /// The search opens prefilled with the place a stop is already at, so
+    /// picking that place again is one tap.
     @Test("an edit that changes nothing asks nothing")
     func anEditThatChangesNothingAsksNothing() async throws {
         let source = StubHeightSource(heights: Heights.all)
@@ -410,10 +356,8 @@ struct TrailDraftElevationTests {
         #expect(maker.elevation.summary != nil, "the figure is still the line's")
     }
 
-    /// A leg still waiting for its path is a straight placeholder, and
-    /// measuring it reads the squares for a line that is about to change.
-    /// Overpass is often slower than the settle, so a long route used to ask
-    /// one of these per gap between two legs.
+    /// A leg still waiting for its path is a straight placeholder, and Overpass
+    /// is often slower than the settle.
     @Test("a line with a leg still routing is not measured until it lands")
     func aRoutingLineWaitsForItsLegs() async {
         let source = StubHeightSource(heights: Heights.all)
@@ -433,10 +377,8 @@ struct TrailDraftElevationTests {
         #expect(source.askedCounts.count == 1, "the leg landing asks once")
     }
 
-    /// **Adding places asks nothing**, and that is the split
-    /// ``TrailDraftController/commitLine()`` exists for: a place is a spot
-    /// beside the trail, the line is the number it already was, and a search
-    /// adding forty springs would otherwise ask again to be told so.
+    /// A place moves no line, which is the split
+    /// ``TrailDraftController/commitLine()`` exists for.
     @Test("adding and removing places ask nothing")
     func placesAskNothing() async throws {
         let source = StubHeightSource(heights: Heights.all)

@@ -2,16 +2,10 @@
 //  HikeIntentCoordinatorTests.swift
 //  OpenHikesTests
 //
-//  The recording half of the intents, driven through a real `HikeRecorder`
-//  with a stub location source behind it.
-//
-//  A real recorder rather than a fake coordinator on purpose: what these
-//  intents can get wrong is not arithmetic, it is believing a recording
-//  started when the recorder went to `.failed` instead, or reporting a hike
-//  saved when trail matching is still waiting for the hiker. Only the
-//  recorder can produce those states, and it produces them here with no
-//  ActivityKit, no App Group and no Core Location — its `liveActivityController`
-//  and `sharedStateStore` are left `nil` and its `source` is a stub.
+//  The recording half of the intents, through a real `HikeRecorder`: what they can
+//  get wrong is believing a recording started when the recorder went to `.failed`,
+//  and only the recorder gets into that state. It runs here on a stub location
+//  source, and reaches neither ActivityKit nor the App Group.
 //
 
 import CoreLocation
@@ -27,9 +21,8 @@ final class HikeIntentCoordinatorTests {
     let source = StubRecordingLocationSource()
     let clock = TestClock()
     private let directory: URL
-    /// The recorder behind the last coordinator made, held so it lives for
-    /// the length of the test, and read where a test needs its phase or
-    /// draft.
+    /// The recorder behind the last coordinator made, held so that it lives for the
+    /// length of the test.
     var recorder: HikeRecorder?
 
     init() throws {
@@ -58,13 +51,9 @@ final class HikeIntentCoordinatorTests {
         await #expect(throws: HikeIntentFailure.alreadyRecording) {
             try await coordinator.startRecording()
         }
-        // The recording that was already running is the one that matters: a
-        // second start must not have reconfigured the GPS underneath it.
         #expect(source.startCount == 1)
     }
 
-    /// Siri and Control Center cannot ask whether to end the walk, so they say
-    /// why nothing started instead of ending it or recording beside it.
     @Test("starting while a walk is under way is refused, naming the trail")
     func startingMidWalkIsRefused() async throws {
         let coordinator = makeCoordinator(walkUnderWay: "Ridge Loop")
@@ -73,8 +62,8 @@ final class HikeIntentCoordinatorTests {
             try await coordinator.startRecording()
         }
         #expect(source.startCount == 0)
-        // There is no recovery suggestion, so the description has to carry
-        // the instruction as well as the reason.
+        // There is no recovery suggestion, so the description has to carry the
+        // instruction as well as the reason.
         #expect(
             HikeIntentFailure.walking(trail: "Ridge Loop").errorDescription
                 == "You’re hiking Ridge Loop. End the hike in OpenHikes to start recording."
@@ -86,9 +75,6 @@ final class HikeIntentCoordinatorTests {
         source.authorization = .denied
         let coordinator = makeCoordinator()
 
-        // The recorder answers a refusal by moving to `.failed` rather than by
-        // throwing, so an intent that only awaited `start()` would tell the
-        // hiker their hike was being recorded.
         await #expect(throws: HikeIntentFailure.recording(.locationDenied)) {
             try await coordinator.startRecording()
         }
@@ -102,9 +88,7 @@ final class HikeIntentCoordinatorTests {
             try await coordinator.startRecording()
         }
 
-        // Permission granted in Settings between the two asks. The recorder is
-        // left in `.failed`, which `isActive` calls true — so a start gated on
-        // that would answer "already recording" to somebody who has no hike.
+        // Granted in Settings between the two asks.
         source.authorization = .authorized
         let report = try await coordinator.startRecording()
 
@@ -119,11 +103,8 @@ final class HikeIntentCoordinatorTests {
         #expect(makeCoordinator().authorization == .undecided)
     }
 
-    /// Reduced accuracy is authorized as far as `CLAuthorizationStatus` is
-    /// concerned, and starting on it still meets a prompt — the recorder asks
-    /// for temporary full accuracy and fails with `.preciseLocationRequired`
-    /// when it does not land. That prompt is as foreground-only as the first,
-    /// so it cannot be reported as `.granted`.
+    /// `CLAuthorizationStatus` calls this authorized, and starting on it still
+    /// meets a prompt that only the foreground can show.
     @Test("reduced accuracy is not reported as a grant to record on")
     func reducedAccuracyIsItsOwnAnswer() {
         source.hasFullAccuracy = false
@@ -134,12 +115,8 @@ final class HikeIntentCoordinatorTests {
         #expect(coordinator.authorization.needsForeground)
     }
 
-    /// A launch that recovers automatically is in `.recovering` from the
-    /// instant the recorder is built, whether or not there is anything to
-    /// recover — and the launch these intents exist for is the one the system
-    /// makes to perform one. Reading the phase without waiting answers about
-    /// the launch: "still finishing your last recording" to a hiker with
-    /// nothing to finish.
+    /// The system can launch the app only to perform an intent, and that launch is
+    /// in `.recovering` from the start, with something to recover or not.
     @Test("a recovering launch is waited out rather than reported as busy")
     func aRecoveringLaunchIsWaitedOut() async throws {
         let coordinator = makeCoordinator(automaticallyRecovers: true)
@@ -234,9 +211,6 @@ final class HikeIntentCoordinatorTests {
         #expect(source.startCount == 0)
     }
 
-    /// The same hand-off the recording intents make, for the same reason: the
-    /// accuracy prompt the recorder walks into is as foreground-only as the
-    /// first one, and a control has no dialog of its own to fall back on.
     @Test("the control opens the app for a reduced-accuracy grant too")
     func controlDefersReducedAccuracy() async throws {
         source.hasFullAccuracy = false
@@ -250,12 +224,8 @@ final class HikeIntentCoordinatorTests {
         #expect(source.startCount == 0)
     }
 
-    /// Once the intent has brought the app forward there is nothing left to
-    /// defer to: `recorder.start()` is the call that asks Core Location, and
-    /// refusing a second time would be a control that can never start a hike.
-    ///
-    /// The prompt is put up, and the toggle reports only once the hiker has
-    /// answered it — here with Allow, as the stub's callback delivers it.
+    /// The toggle reports only once the hiker has answered the prompt, here with
+    /// Allow, as the stub's callback delivers it.
     @Test("a foregrounded control action asks rather than deferring again", .timeLimit(.minutes(1)))
     func controlStartsOnceForegrounded() async throws {
         source.authorization = .notDetermined
@@ -275,10 +245,8 @@ final class HikeIntentCoordinatorTests {
         #expect(recorder?.sessionID != nil)
     }
 
-    /// A Control Center tap is the likeliest of all to launch this process
-    /// purely to perform an intent, and the toggle reads the phase itself
-    /// before delegating. Unsettled, it finds `.recovering` and refuses with
-    /// `busyFinishing` on a device with no interrupted hike at all.
+    /// The toggle reads the phase before it delegates to a start, so it has to
+    /// wait out the recovery itself.
     @Test("a recovering launch is waited out by the control too")
     func controlWaitsOutARecoveringLaunch() async throws {
         let coordinator = makeCoordinator(automaticallyRecovers: true)
@@ -307,9 +275,6 @@ final class HikeIntentCoordinatorTests {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
 
-        // The hiker started it and the GPS is on. "Nothing is being recorded"
-        // would be a lie told during exactly the seconds they are most likely
-        // to ask.
         let report = try await coordinator.currentRecording()
         #expect(report.distance.value == 0)
     }
@@ -346,8 +311,8 @@ final class HikeIntentCoordinatorTests {
         )
     }
 
-    /// Two fixes a minute and 200-odd metres apart, which is enough for the
-    /// distance accumulator to call it walking rather than standing still.
+    /// Two fixes a minute and 200-odd meters apart, which the distance accumulator
+    /// takes for walking and not for standing still.
     func walk() {
         source.deliver(fix(latitude: 47.6300))
         clock.advance(by: 60)
@@ -367,9 +332,8 @@ final class HikeIntentCoordinatorTests {
         )
     }
 
-    /// Pausing hands the journal write to a serial queue, and resuming reopens
-    /// the same file. Waiting on the effect — the recorder having actually
-    /// stopped the sensors — rather than on a duration.
+    /// The GPS stops only once the pause is in the journal, and a resume reopens
+    /// the same file.
     private func settleJournal() async {
         await settleDelegateHop(until: "the pause to stop the GPS") { self.source.stopCount > 0 }
     }

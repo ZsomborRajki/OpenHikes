@@ -2,14 +2,9 @@
 //  WidgetFeedTests.swift
 //  OpenHikesTests
 //
-//  The Home Screen widget never computes anything: it draws a precomputed
-//  snapshot the app writes into the App Group. So everything the user sees
-//  there is decided here — which trail, how far along
-//  it, and whether that reading is fresh enough to show at all.
-//
-//  The throttle is part of the contract, not an implementation detail: the
-//  live-fix feed is fed on every published fix, and a widget that asks to be
-//  reloaded that often gets its reload budget cut by the system.
+//  What the app writes into the App Group for the widget, which computes nothing
+//  itself. The live feed's throttle is part of that contract: WidgetKit cuts the
+//  reload budget of a widget that asks to be reloaded at every fix.
 //
 
 import CoreLocation
@@ -27,12 +22,8 @@ final class WidgetFeedTests {
     /// Internal, with the tracker, for `WidgetFeedTests+Pauses.swift`.
     let context: ModelContext
     let tracker: BackgroundTrailTracker
-    /// The tracker's own suite rather than the host app's, which is what
-    /// ``BackgroundTrailTracker/init(container:monitor:defaults:)`` asks for:
-    /// running against `UserDefaults.standard` reads and writes the simulator
-    /// app's real preferences, and leaves cross-suite isolation resting on
-    /// this suite's `.serialized` trait rather than on the state being
-    /// separate.
+    /// The tracker's own suite: `UserDefaults.standard` is the host app's real
+    /// preferences.
     private let defaults: UserDefaults
 
     init() throws {
@@ -53,9 +44,6 @@ final class WidgetFeedTests {
 
     // MARK: Selection
 
-    /// Selecting a trail publishes its shape immediately, before any fix
-    /// arrives — otherwise the widget would sit on the previous trail (or
-    /// empty) until the user next moved.
     @Test("selecting a hike publishes everything the widget draws")
     func selectionPublishesSnapshot() async throws {
         let hike = hike()
@@ -69,7 +57,6 @@ final class WidgetFeedTests {
         #expect(snapshot.totalDistanceMeters == hike.distanceMeters)
         #expect(snapshot.liveFix == nil, "a fresh selection has no position yet")
 
-        // The drawn line has to be the trail: same endpoints, same order.
         let first = try #require(snapshot.polyline.first)
         let last = try #require(snapshot.polyline.last)
         #expect(first.latitude.isApproximatelyEqual(to: Fixture.ridgeRoute[0].latitude, absoluteTolerance: 1e-9))
@@ -80,11 +67,8 @@ final class WidgetFeedTests {
         #expect(snapshot.elevationHighMeters == 260)
     }
 
-    /// The widget's ascent chip is what a hiker reads to decide whether a
-    /// trail is a stroll or a climb, and it is the one figure the drawn map
-    /// cannot show. It is also not `high - low`: the ridge fixture climbs
-    /// 100→150→220→180→260→240, so it gains 200 m over a 160 m span, and
-    /// publishing the span would understate every rolling trail there is.
+    /// The ridge fixture climbs 100→150→220→180→260→240, which is 200 m of ascent
+    /// over a 160 m span.
     @Test("the published climb is cumulative, not the height of the summit")
     func selectionPublishesCumulativeClimb() async throws {
         tracker.hikeSelectionChanged(to: hike())
@@ -100,9 +84,6 @@ final class WidgetFeedTests {
         #expect(snapshot.metrics(limit: 4).map(\.kind) == [.ascent, .length])
     }
 
-    /// A GPX with no heights must publish no heights. The height chips are
-    /// dropped rather than drawn as zeroes — see the widget's metric builder.
-    /// The length is measured from the line and survives.
     @Test("a route without elevations publishes none")
     func selectionWithoutElevationsPublishesNone() async throws {
         let flat = Fixture.hike(
@@ -131,7 +112,6 @@ final class WidgetFeedTests {
         #expect(SharedStore.load() == nil)
     }
 
-    /// A hike with a single point has no shape to draw.
     @Test("a hike with nothing to draw clears the widget")
     func degenerateHikeClears() async {
         tracker.hikeSelectionChanged(to: hike())
@@ -140,40 +120,26 @@ final class WidgetFeedTests {
         tracker.hikeSelectionChanged(to: stub)
         await tracker.waitForSelectionPublish()
         #expect(SharedStore.load() == nil)
-        // The clear has to *finish*, not merely write. A one-point hike is
-        // still a selection, so a publication that checked "is nothing
-        // selected?" returned early here: the store was erased but the widget
-        // was never reloaded onto the erasure, the previous trail's rendered
-        // basemaps were never invalidated, and the in-flight handle below —
-        // which `publishLiveFix` reads as "don't race the snapshot" — was left
-        // set, switching the live feed off for as long as the stub stayed
-        // selected.
+        // A one-point hike is still a selection, so its publication has to finish
+        // too: `publishLiveFix` writes nothing while one is in flight.
         #expect(!tracker.isPublishingSelection)
     }
 
-    /// The wait exists so the detail view's first fix cannot be overwritten by
-    /// the trail snapshot still being written. A selection that lands *during*
-    /// that wait has to extend it: the task being awaited is cancelled, and a
-    /// cancelled task returns through its guards immediately, so awaiting it
-    /// once would resolve sooner than an undisturbed wait and hand the caller
-    /// a store holding the trail that was just replaced.
     @Test("waiting spans a selection that arrives mid-wait")
     func waitSpansASelectionArrivingMidWait() async throws {
         let first = hike()
         let second = Fixture.hike(in: context, title: "Second", route: Fixture.loopRoute)
 
         tracker.hikeSelectionChanged(to: first)
-        // Asked from inside the waiter, because asked from outside the answer
-        // would depend on whether the race below actually happened on this run.
+        // Asked from inside the waiter: from outside, the answer would depend on
+        // whether the race below happened on this run.
         let waiter = Task { @MainActor in
             await tracker.waitForSelectionPublish()
             return tracker.isPublishingSelection
         }
-        // Not a settle: nothing is being waited *for*. It only offers the
-        // waiter the executor so it can reach its suspension point before the
-        // second selection replaces the task it is holding. The assertion
-        // below holds either way — this just makes the interesting ordering
-        // the likely one.
+        // Not a settle. It lets the waiter reach its suspension before the second
+        // selection, which makes that order the likely one, and the assertion
+        // holds in either.
         await Task.yield()
         tracker.hikeSelectionChanged(to: second)
 
@@ -209,10 +175,9 @@ final class WidgetFeedTests {
         )
     }
 
-    /// The hike's screen hands each fix the line it read off the main actor,
-    /// and the length read with it, so the fix never reads the hike's line on
-    /// the main actor (#1252). Here that line is not the hike's own, and the
-    /// widget, holding nothing for the trail, draws the one it was handed.
+    /// A fix carries the line the screen read, because reading the hike's own would
+    /// decode it on the main actor. The one handed in is another trail's, and the
+    /// store is cleared first, because a stored trail keeps the line it has.
     @Test("a live fix from the hike's screen is published with the screen's line")
     func liveFixCarriesTheScreensLine() async throws {
         let hike = hike()
@@ -237,10 +202,8 @@ final class WidgetFeedTests {
         #expect(snapshot.totalDistanceMeters == profile.totalDistanceMeters)
     }
 
-    /// The hiker's height comes off the same profile the match came from, so
-    /// the widget and the app's elevation chart cannot disagree about the
-    /// ground underfoot — and it is a trail elevation rather than the
-    /// receiver's own altitude, which is the noisiest thing a phone reports.
+    /// The trail's height, not the receiver's altitude, which is the noisiest
+    /// figure a phone reports.
     @Test("an on-route fix carries the trail's height at that point")
     func liveFixCarriesItsElevation() async throws {
         let hike = hike()
@@ -255,15 +218,9 @@ final class WidgetFeedTests {
         let snapshot = try #require(SharedStore.load())
         let elevation = try #require(snapshot.liveFix?.elevationMeters)
         #expect(elevation.isApproximatelyEqual(to: Fixture.ridgeRoute[3].elevation ?? 0, absoluteTolerance: 1))
-        // And the hiker's own height then takes the third chip, behind the
-        // climb and the length the corner always draws.
         #expect(snapshot.metrics(limit: 3).map(\.kind) == [.ascent, .length, .currentElevation])
     }
 
-    /// A fix too far from the trail isn't progress — the widget shows the
-    /// trail's length instead of a made-up position.
-    /// The walk's figures ride beside the fix, and the status line reads
-    /// coverage — the widget never computes it.
     @Test("a live fix during a walk publishes its coverage")
     func liveFixDuringAWalkPublishesCoverage() async throws {
         let hike = hike()
@@ -285,7 +242,6 @@ final class WidgetFeedTests {
         #expect(walk.coveredFraction == session.coveredFraction)
         #expect(walk.furthestDistanceMeters.isApproximatelyEqual(to: profile.distances[2], absoluteTolerance: 1))
         #expect(snapshot.progressFraction == walk.coveredFraction)
-        // The widget’s localized wording is exercised by SharedTrailSnapshotTests in OpenWidgetTests.
     }
 
     @Test("a fix off the trail publishes no position")
@@ -308,7 +264,6 @@ final class WidgetFeedTests {
         #expect(snapshot.progressFraction == nil)
     }
 
-    /// Fixes can arrive seconds apart; the feed must not publish that often.
     @Test("a second fix moments later doesn't republish")
     func publishesAreThrottled() async throws {
         let hike = hike()
@@ -328,8 +283,6 @@ final class WidgetFeedTests {
         #expect(stillPublished.distanceAlongRouteMeters == published.distanceAlongRouteMeters)
     }
 
-    /// …except when the answer to "are you on the trail?" changes, which is
-    /// the one update worth spending a reload on immediately.
     @Test("losing the trail is published immediately, throttle or not")
     func statusFlipBypassesTheThrottle() async throws {
         let hike = hike()
@@ -347,8 +300,7 @@ final class WidgetFeedTests {
         #expect(SharedStore.load()?.liveFix == nil, "walking off the trail should show right away")
     }
 
-    /// The detail view of a hike that isn't the selected one can still be
-    /// polling; its fixes must not overwrite the tracked trail.
+    /// The screen of a hike that is not the selected one can still be publishing.
     @Test("a fix for a hike that isn't the tracked one is ignored")
     func ignoresUntrackedHikes() async throws {
         let tracked = hike()
@@ -366,8 +318,6 @@ final class WidgetFeedTests {
         #expect(snapshot.liveFix == nil)
     }
 
-    /// Changing trails has to reset the throttle and the position, or the
-    /// new trail inherits the old one's progress.
     @Test("switching trails starts the new one from scratch")
     func switchingTrailsResets() async throws {
         let first = hike()

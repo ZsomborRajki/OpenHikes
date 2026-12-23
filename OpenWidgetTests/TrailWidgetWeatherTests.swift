@@ -2,21 +2,9 @@
 //  TrailWidgetWeatherTests.swift
 //  OpenWidgetTests
 //
-//  The temperature in the widget's top-left corner is the one figure it draws
-//  that the app does not compute per trail: it belongs to whatever the weather
-//  badge is pointed at, and arrives through a file of its own that every
-//  placed widget reads. So each widget draws it only beside what it is about —
-//  the trail the reading was taken for, or the hiker a recording is following
-//  — and a widget pinned to another trail draws none.
-//
-//  Three things about it can only be asked here rather than of the payload.
-//  Whether the entry drops a reading about something it does not draw — two
-//  pinned trails read one file. Whether it drops a reading that has gone off —
-//  the entry is built for a date, and the drop has to be measured against
-//  *that* date rather than against whenever the store happened to be read. And
-//  whether the timeline wakes up to do the dropping, which is the difference
-//  between a corner that empties on time and one that carries a breakfast
-//  reading into the evening.
+//  The temperature in the widget's corner. There is one reading, in a file every
+//  placed widget reads, so whether to draw it is asked of the entry, against the
+//  entry's own date (`TrailWidgetEntry.weather`).
 //
 
 import Foundation
@@ -29,10 +17,8 @@ extension TrailWidgetStoreSuites {
 struct TrailWidgetWeatherTests {
     static let now = Date(timeIntervalSince1970: 1_750_000_000)
 
-    /// Optional because the initializer is — it refuses a non-finite
-    /// temperature, which `12` is not. Unwrapped at each call site rather than
-    /// forced here, so a change that made it refuse this too would fail one
-    /// test with a name rather than crash the bundle.
+    /// Optional because the initializer is, and unwrapped at each call: a change
+    /// that refused `12` too would fail a test by name and not crash the bundle.
     static func reading(
         ageMinutes: Double,
         about subject: SharedWeatherReading.Subject,
@@ -45,9 +31,6 @@ struct TrailWidgetWeatherTests {
         )
     }
 
-    /// The selected trail, with a reading taken for it — the arrangement the
-    /// tests about age and timing need, and the one the badge is in whenever
-    /// a hiker has just opened a trail.
     @discardableResult private static func selectTrailWithReading(ageMinutes: Double) throws -> SharedWeatherReading {
         let trail = TrailWidgetTests.snapshot()
         SharedStore.save(trail)
@@ -73,8 +56,6 @@ struct TrailWidgetWeatherTests {
         #expect(try #require(entry.weather).temperatureCelsius == 12)
     }
 
-    /// Past ``SharedWeatherReading/maximumAge`` the widget says nothing rather
-    /// than something stale — a temperature is safety information on a hike.
     @Test("a reading past its age is dropped rather than drawn")
     func staleReadingIsDropped() throws {
         try Self.selectTrailWithReading(ageMinutes: 3 * 60 + 1)
@@ -82,8 +63,6 @@ struct TrailWidgetWeatherTests {
         #expect(TrailWidgetProvider.currentEntry(date: Self.now).weather == nil)
     }
 
-    /// Against the entry's own date, not the clock. A timeline entry built for
-    /// an hour from now has to know what the corner will say then.
     @Test("the age is measured against the entry's date")
     func ageIsMeasuredAgainstTheEntryDate() throws {
         try Self.selectTrailWithReading(ageMinutes: 170)
@@ -96,9 +75,7 @@ struct TrailWidgetWeatherTests {
         )
     }
 
-    /// A reading about the hiker is the recording's own, so the recording
-    /// taking the widget keeps it — unlike the trail snapshot and its
-    /// basemaps, which it discards outright.
+    /// A reading about the hiker is the recording's own.
     @Test("a recording keeps the temperature about the hiker")
     func recordingKeepsTheTemperature() throws {
         SharedStore.save(TrailWidgetTests.snapshot())
@@ -130,9 +107,6 @@ struct TrailWidgetWeatherTests {
         #expect(next == expiry)
     }
 
-    /// It may only ever bring the date forward. A reading that expires next
-    /// week does not buy the widget a week of silence, and one that expired
-    /// before this entry was built is not a date to schedule into the past.
     @Test("a distant or past expiry leaves the schedule alone")
     func expiryOnlyMovesTheDateEarlier() {
         let scheduled = TrailWidgetProvider.nextReload(after: Self.now)
@@ -151,9 +125,6 @@ struct TrailWidgetWeatherTests {
         )
     }
 
-    /// A recording is on a twenty-minute timeline of its own, which is already
-    /// sooner than most expiries — but not all of them, and the shorter of the
-    /// two is what keeps both figures honest.
     @Test("the recording cadence and the expiry take whichever is sooner")
     func recordingTakesTheSooner() {
         let soon = Self.now.addingTimeInterval(5 * 60)
@@ -174,10 +145,9 @@ struct TrailWidgetWeatherTests {
         )
     }
 
-    /// The refresh date is a *request*: WidgetKit defers a reload for a widget
-    /// that has overrun its budget or a device in Low Power Mode, and a
-    /// one-entry timeline would keep drawing the expired number for as long as
-    /// that lasts. The second entry needs no permission to be shown.
+    /// A reload is only a request, which WidgetKit defers for a widget over its
+    /// budget or a phone in Low Power Mode, so the entry with an empty corner is in
+    /// the timeline already.
     @Test("the timeline carries the entry that draws no temperature")
     func timelineCarriesTheEmptiedEntry() throws {
         let reading = try Self.selectTrailWithReading(ageMinutes: 20)
@@ -191,8 +161,6 @@ struct TrailWidgetWeatherTests {
         #expect(dropped.snapshot?.hikeID == timeline.entries.first?.snapshot?.hikeID)
     }
 
-    /// A reading already past its age is dropped by the entry itself, so there
-    /// is nothing to schedule an emptying for.
     @Test("an expired reading adds no second entry")
     func expiredReadingAddsNoEntry() throws {
         try Self.selectTrailWithReading(ageMinutes: SharedWeatherReading.maximumAge / 60 + 10)
@@ -204,10 +172,6 @@ struct TrailWidgetWeatherTests {
 
     // MARK: What VoiceOver gets
 
-    /// Nothing on a Home Screen family is drawn *and* spoken any more: the
-    /// status line is gone from the screen, the chips are hidden, and the
-    /// temperature has no words of its own. This sentence is the whole widget
-    /// for a reader who cannot take the glance.
     @Test("the spoken value carries the status, the chips and the temperature")
     func spokenValueCarriesEverything() throws {
         let reading = try #require(Self.reading(ageMinutes: 5, about: .hiker))
@@ -222,11 +186,8 @@ struct TrailWidgetWeatherTests {
         #expect(spoken.contains(reading.spoken()))
     }
 
-    /// The figures the chips carry are not said twice. The trail's length is a
-    /// chip now, and it is also what `statusText` falls back to when there is
-    /// no live fix — the state a placed widget is in most of the time — so the
-    /// spoken value is built from the progress half of that line rather than
-    /// from the line.
+    /// The trail's length is a chip, and `statusText` falls back to it when there
+    /// is no live fix, so the spoken value is built from `progressStatusText`.
     @Test("a figure that is already a chip is not spoken twice")
     func nothingIsSaidTwice() {
         let snapshot = TrailWidgetTests.snapshot()
@@ -245,8 +206,6 @@ struct TrailWidgetWeatherTests {
         )
     }
 
-    /// The same rule for a recording, whose status line is a distance and a
-    /// point count and whose chips now carry that distance.
     @Test("a recording's distance is spoken once, and its point count survives")
     func recordingSaysItsDistanceOnce() {
         let recording = SharedRecordingSnapshot(
@@ -269,8 +228,6 @@ struct TrailWidgetWeatherTests {
         #expect(spoken.components(separatedBy: walked).count == 2)
     }
 
-    /// A missing part is omitted rather than announced, which is the rule the
-    /// chips already follow — "no temperature" is not something to say.
     @Test("nothing is announced for a figure that is missing")
     func missingFiguresAreOmitted() {
         #expect(

@@ -2,12 +2,10 @@
 //  PhotoCaptureSubject.swift
 //  OpenHikes
 //
-//  How a screen offers itself to the map's camera pill: claim on appear, hand
-//  the claim back on disappear, and claim again when the hike underneath it
-//  changes. Once here, because a copy that drifted would file photos under the
-//  previous screen's hike.
-//  ``PhotoCaptureController/attach(to:place:placeAnchor:placeRequest:depth:anchor:)``
-//  says why a release is checked against a token.
+//  How a screen offers itself to the map's camera pill: it claims the pill on
+//  appear, hands the claim back on disappear, and claims again when its hike or
+//  its place changes, or photos would be filed under the last one. See
+//  ``PhotoCaptureController`` for the claims.
 //
 
 import CoreLocation
@@ -15,25 +13,15 @@ import OpenHikesData
 import SwiftUI
 
 extension View {
-    /// Offers this screen as the subject of a photo taken from the map.
-    ///
     /// - Parameters:
-    ///   - controller: `nil` disables the pill entirely, which is what a
-    ///     preview or a test that doesn't care about photos passes.
-    ///   - hike: `nil` while there is nothing to attach to yet — a recording
-    ///     has no draft until it starts.
-    ///   - anchor: Evaluated when the photo is handed over, never before, and
-    ///     given the camera's shutter time. See ``PhotoCaptureController`` for
-    ///     why this is a closure, and ``PhotoCaptureController/Anchor`` for
-    ///     which screens use the time.
-    ///   - place: The place on the trail this screen is about, which files
-    ///     a photo under it — see ``HikePhoto/placeID``.
-    ///   - placeAnchor: Where the pill's *Add Place* would put a place,
-    ///     evaluated at the tap. `nil` offers no *Add Place* — see
-    ///     ``PhotoCaptureController/Subject/placeAnchor``.
-    ///   - placeRequest: What the pill's *Add Place* does instead, for a
-    ///     screen that adds a place its own way — see
-    ///     ``PhotoCaptureController/Subject/placeRequest``.
+    ///   - controller: `nil` claims nothing, for a preview or a test.
+    ///   - hike: `nil` while there is nothing to attach to: a recording has no
+    ///     draft until it starts.
+    ///   - place: The place this screen is about, which files a photo under it
+    ///     — see ``HikePhoto/placeID``.
+    ///   - placeAnchor: See ``PhotoCaptureController/Subject/placeAnchor``.
+    ///   - placeRequest: See ``PhotoCaptureController/Subject/placeRequest``.
+    ///   - anchor: Evaluated when the photo is handed over, never before.
     func photoCaptureSubject(
         _ controller: PhotoCaptureController?,
         for hike: Hike?,
@@ -56,17 +44,13 @@ extension View {
 }
 
 extension View {
-    /// A saved hike's claim on the pill: a photo taken now is pinned where
-    /// the elevation graph says — see ``PhotoTrailAnchor`` — and the pill
-    /// offers *Add Place* at the same position, the trailhead included — see
-    /// ``PhotoTrailAnchor/placeCoordinate(profile:live:scrubbed:)``.
+    /// A saved hike's claim on the pill: a photo and a place both go where the
+    /// elevation graph says — see ``PhotoTrailAnchor``.
     ///
-    /// Both anchors run at the tap, not as the chart moves: `tracker` is
-    /// handed in as the reference it is and dereferenced only inside them,
-    /// because reading it from the detail screen's body is the one thing
-    /// ``TrackerState`` exists to prevent. `profile` is a closure for the
-    /// same timing: the claim is made on appear, before the profile has been
-    /// built, and a value captured then would be `nil` for good.
+    /// `tracker` is read only inside the anchors, at the tap: reading it in the
+    /// detail screen's body would run that body on every scrub. `profile` is a
+    /// closure because the claim is made on appear, before the profile has been
+    /// built.
     func trailPhotoCaptureSubject(
         _ controller: PhotoCaptureController?,
         for hike: Hike,
@@ -83,10 +67,7 @@ extension View {
                     scrubbed: tracker.trackerDistance
                 )
             },
-            // The shutter time is not consulted. A scrubbed position is the
-            // hiker's own choice of where the picture belongs, and a live
-            // match is only ever the latest one, with no history to look the
-            // shutter up in.
+            // Without the shutter time: see ``PhotoCaptureController/Anchor``.
             anchor: { _ in
                 PhotoTrailAnchor.coordinate(
                     profile: profile(),
@@ -111,13 +92,11 @@ private struct PhotoCaptureSubject: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // `onAppear` rather than a `.task`: coming back from the photo
-            // viewer re-appears without re-running a task keyed on the hike,
-            // and the pill has to be there again when it does.
+            // On every appearance: a screen pushed over this one makes it
+            // disappear, and the pill has to be back when that one pops.
             .onAppear { claim() }
             .onDisappear { release() }
-            // A place's screen replaced by another place's, on the same hike,
-            // files photographs somewhere else from here on.
+            // A place's screen can be replaced by another's on the same hike.
             .onChange(of: place) { _, _ in
                 release()
                 claim()
@@ -130,8 +109,8 @@ private struct PhotoCaptureSubject: ViewModifier {
 
     private func claim() {
         guard let controller, let hike else { return }
-        // A screen SwiftUI appears twice without a disappear between holds
-        // one claim, not two — see ``ScreenClaims``.
+        // A screen SwiftUI appears twice without a disappear between holds one
+        // claim, not two.
         if let token { controller.detach(token: token) }
         token = controller.attach(
             to: hike,

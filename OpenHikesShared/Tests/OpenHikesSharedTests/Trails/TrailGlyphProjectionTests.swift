@@ -2,16 +2,8 @@
 //  TrailGlyphProjectionTests.swift
 //  OpenHikesSharedTests
 //
-//  `TrailGlyphView.project` is the whole of the widget's fallback drawing:
-//  when no basemap has rendered yet, the shape a hiker recognises as their
-//  trail comes from this function and nothing else. It divides by three
-//  separately-floored quantities — a bounding box width, a height, and a
-//  cosine — and a `Canvas` cannot be asked afterwards where it put the line,
-//  so the arithmetic is asserted here rather than looked at.
-//
-//  The fit is the claim: the route fills the frame it is given, centred, the
-//  right way up, at its own aspect ratio. Everything below is one of those
-//  four, or one of the degenerate inputs the floors exist for.
+//  `TrailGlyphView.project` is the widget's whole drawing where no basemap has
+//  rendered, and a `Canvas` cannot be asked afterwards where it put the line.
 //
 
 import Foundation
@@ -25,8 +17,7 @@ import Testing
 struct TrailGlyphProjectionTests {
     typealias Coordinate = SharedTrailSnapshot.CodableCoordinate
 
-    /// Bigger than any rounding this arithmetic does, far smaller than any
-    /// placement error a reader would call a bug.
+    /// Bigger than any rounding this arithmetic does.
     private static let tolerance = 1e-6
 
     private static let size = CGSize(width: 100, height: 100)
@@ -56,10 +47,8 @@ struct TrailGlyphProjectionTests {
         #expect(project([]) == nil)
     }
 
-    /// The floors exist to stop a division by zero, and a NaN would propagate
-    /// silently into `Path.addLines` — a blank glyph with no diagnostic. Every
-    /// degenerate shape the floors were written for is checked for finiteness
-    /// in one place, so a fourth one added later has somewhere obvious to go.
+    /// The degenerate shapes the floors exist for. A NaN would propagate
+    /// silently into `Path.addLines` and leave a blank glyph.
     @Test(
         "no degenerate route can produce a coordinate that isn't a number",
         arguments: [
@@ -80,10 +69,7 @@ struct TrailGlyphProjectionTests {
         #expect(liveFixPoint.x.isFinite && liveFixPoint.y.isFinite)
     }
 
-    /// A hiker standing still publishes a snapshot whose every fix is the
-    /// same coordinate. There is no extent to fit, so the only sensible answer
-    /// is the middle of the glyph — the corner it used to land in read as a
-    /// route that had gone off the edge of the frame.
+    /// A hiker standing still: every fix is the same coordinate.
     @Test("a route with no extent is drawn in the middle, not in a corner")
     func stationaryRouteIsCentered() throws {
         let stationary = Array(repeating: Coordinate(latitude: 47.6, longitude: 12.8), count: 4)
@@ -96,9 +82,6 @@ struct TrailGlyphProjectionTests {
         }
     }
 
-    /// One point is below `TrailGlyphView`'s own `count > 1` guard, so it only
-    /// reaches here through a live fix — but it takes the same path, and a
-    /// single point that landed off-frame would take the fix dot with it.
     @Test("a single point is treated as a route with no extent")
     func singlePointIsCentered() throws {
         let projected = try #require(project([Coordinate(latitude: 0, longitude: 0)]))
@@ -110,10 +93,8 @@ struct TrailGlyphProjectionTests {
 
     // MARK: - The fit
 
-    /// A route wider than it is tall is limited by the width, and must use all
-    /// of it: an inset on each side and nothing more. The height it is *not*
-    /// limited by stays centred, which is the half of "fitted" that a test
-    /// asserting only the constraining axis would miss.
+    /// The height it is *not* limited by has to stay centred, which a test of
+    /// the constraining axis alone would miss.
     @Test("a wide route fills the width and stays centred in the height")
     func wideRouteIsWidthLimited() throws {
         let wide = [
@@ -150,10 +131,8 @@ struct TrailGlyphProjectionTests {
         #expect(box.minY.isApproximatelyEqual(to: Self.inset, absoluteTolerance: Self.tolerance))
     }
 
-    /// Uniform scale, both axes: the point of a fit-to-bounds projection is
-    /// that the trail keeps its shape. Two different scales would still fill
-    /// the frame and still pass every bound above, while drawing a stretched
-    /// route that no longer matches the one on the map.
+    /// Two different scales would still fill the frame and pass every bound
+    /// above, while drawing a stretched route.
     @Test("the projection scales both axes by the same factor")
     func aspectRatioIsPreserved() throws {
         let route = [
@@ -165,8 +144,7 @@ struct TrailGlyphProjectionTests {
         let projected = try #require(project(route, into: CGSize(width: 200, height: 100)))
         let box = bounds(of: projected.points)
 
-        // The flat projection the fit is derived from, recomputed here rather
-        // than taken from the function under test.
+        // Recomputed here rather than taken from the function under test.
         let centerLat = 0.125
         let cosLat = cos(centerLat * .pi / 180)
         let flatWidth = 1 * cosLat
@@ -178,9 +156,7 @@ struct TrailGlyphProjectionTests {
     }
 
     /// Screen y grows downward and latitude grows north, so the northernmost
-    /// fix has to come out with the *smallest* y. Getting this backwards would
-    /// draw every trail mirrored, which is exactly the sort of thing that
-    /// looks plausible in a 60-point glyph.
+    /// fix has the *smallest* y.
     @Test("north is up and east is right")
     func orientationMatchesTheWorld() throws {
         let southWest = Coordinate(latitude: 47.5, longitude: 12.7)
@@ -208,8 +184,8 @@ struct TrailGlyphProjectionTests {
         #expect(box.maxY.isApproximatelyEqual(to: Self.size.height, absoluteTolerance: Self.tolerance))
     }
 
-    /// `availableWidth`/`availableHeight` floor at 1, so an inset larger than
-    /// the frame cannot invert the scale and turn the route inside out.
+    /// The available width and height floor at 1, or a large inset would invert
+    /// the scale and turn the route inside out.
     @Test("an inset wider than the frame still projects a forward route")
     func oversizedInsetDoesNotInvert() throws {
         let route = [
@@ -227,10 +203,8 @@ struct TrailGlyphProjectionTests {
 
     // MARK: - The near-polar floor
 
-    /// `minCosLat` stops a near-polar route from being stretched east-west by
-    /// a cosine approaching zero. Two routes with identical spans either side
-    /// of the floor must therefore come out congruent — which is a claim about
-    /// the floor being applied, not merely about the result being finite.
+    /// Two routes of one span come out congruent only if both are held to the
+    /// floor.
     @Test("two routes past the cosine floor are projected identically")
     func nearPolarRoutesShareTheFlooredCosine() throws {
         let flooredLatitudes = [89.9, 89.0]
@@ -256,9 +230,8 @@ struct TrailGlyphProjectionTests {
         }
     }
 
-    /// And below the floor the cosine is still live, so the same longitude
-    /// span is genuinely narrower further north. Without this, the test above
-    /// would pass just as well against a cosine hard-coded to the floor.
+    /// Without this, the test above would pass against a cosine hard-coded to
+    /// the floor.
     @Test("below the floor the centre latitude still narrows the route")
     func temperateRoutesKeepTheirOwnCosine() throws {
         func aspect(centeredAt center: Double) throws -> Double {
@@ -274,18 +247,17 @@ struct TrailGlyphProjectionTests {
 
         #expect(cos(60 * Double.pi / 180) > TrailGlyphView.minCosLat, "precondition: both are below the floor")
 
-        // cos(60°) is exactly half cos(0°), so the same longitude span has to
-        // come out exactly half as wide relative to the latitude span.
+        // cos(60°) is exactly half cos(0°), so the same longitude span comes
+        // out half as wide.
         let ratio = try aspect(centeredAt: 0) / aspect(centeredAt: 60)
         #expect(ratio.isApproximatelyEqual(to: 2, absoluteTolerance: 1e-3))
     }
 
     // MARK: - The live fix
 
-    /// The dot and the line come from one transform, so a fix that repeats a
-    /// route coordinate has to land exactly on it. A second transform, or the
-    /// same one recomputed from a bounding box that included the fix, would
-    /// put the hiker a few points off their own trail.
+    /// The dot and the line come from one transform. One recomputed from a
+    /// bounding box that included the fix would put the hiker a few points off
+    /// their own trail.
     @Test("a live fix on the route lands on the route")
     func liveFixSharesTheRouteTransform() throws {
         let route = [
@@ -301,10 +273,8 @@ struct TrailGlyphProjectionTests {
         #expect(fixPoint.y.isApproximatelyEqual(to: projected.points[1].y, absoluteTolerance: Self.tolerance))
     }
 
-    /// The fit is computed from the route alone, so a fix off the end of it
-    /// projects outside the frame rather than rescaling the trail to include
-    /// it. That is the intended behaviour — the trail's shape must not change
-    /// because a hiker wandered — and it is only safe because `Canvas` clips.
+    /// The trail's shape must not change because a hiker wandered, and `Canvas`
+    /// clips the dot.
     @Test("a live fix beyond the route projects outside the frame")
     func liveFixOutsideTheRouteIsNotFittedIn() throws {
         let route = [
@@ -335,9 +305,8 @@ struct TrailGlyphProjectionTests {
 
     // MARK: - The antimeridian
 
-    /// Two short routes near Greenwich, one heading east and one west, that
-    /// are each turned into a crossing of ±180° by ``acrossTheAntimeridian(_:)``.
-    /// The second point is the one on the far side of the line from the first.
+    /// Two short routes near Greenwich, one heading east and one west. The
+    /// second point is on the far side of the meridian from the first.
     nonisolated private static let greenwichRoutes: [[Coordinate]] = [
         [
             Coordinate(latitude: 0, longitude: -0.01),
@@ -351,9 +320,9 @@ struct TrailGlyphProjectionTests {
         ],
     ]
 
-    /// The same route turned half a world, written the way a fix reports it:
-    /// every longitude back inside `-180...180`, so the points either side of
-    /// the line are numbered almost 360° apart.
+    /// The same route turned half a world, every longitude back inside
+    /// `-180...180` as a fix reports it, so the points either side of the line
+    /// are numbered almost 360° apart.
     private static func acrossTheAntimeridian(_ route: [Coordinate]) -> [Coordinate] {
         route.map { coordinate in
             let turned = coordinate.longitude + 180
@@ -361,12 +330,8 @@ struct TrailGlyphProjectionTests {
         }
     }
 
-    /// The fit is centred on the route itself, so moving a route east or west
-    /// changes nothing it draws — and that has to hold for a move that carries
-    /// it over ±180°, too. Plain min/max on longitude reads 179.99° and
-    /// -179.99° as opposite ends of the world, and fits a nearly 360° line
-    /// whose north-south shape is flattened to nothing and whose direction is
-    /// reversed.
+    /// Plain min/max on longitude reads 179.99° and -179.99° as opposite ends
+    /// of the world, and fits a nearly 360° line, flattened and reversed.
     @Test("a route across the antimeridian is drawn as the same route anywhere else", arguments: greenwichRoutes)
     func antimeridianCrossingKeepsItsShape(greenwich: [Coordinate]) throws {
         let crossing = Self.acrossTheAntimeridian(greenwich)
@@ -385,12 +350,9 @@ struct TrailGlyphProjectionTests {
         }
     }
 
-    /// The dot has to be measured along the same unwrapped longitudes as the
-    /// line. A fix that repeats a route coordinate would pass however the line
-    /// was unwrapped, since it would share the line's mistake; one halfway
-    /// along the crossing segment, standing on the line itself, does not.
-    /// Both spellings of that meridian name the same place, so both have to
-    /// land in the middle of the segment rather than at one edge of the glyph.
+    /// Halfway along the crossing segment, because a fix that repeats a route
+    /// coordinate would share whatever mistake the line was unwrapped with.
+    /// Both spellings of that meridian name the same place.
     @Test(
         "a live fix on the antimeridian lands on the route",
         arguments: greenwichRoutes, [180.0, -180.0]
@@ -422,8 +384,7 @@ struct TrailGlyphProjectionTests {
         let projected = try #require(project(route))
 
         #expect(projected.points.count == route.count)
-        // Monotonic in both axes, because the route is: the order the hiker
-        // walked it is the order the line is drawn in.
+        // Monotonic in both axes, because the route is.
         #expect(zip(projected.points, projected.points.dropFirst()).allSatisfy { $0.x < $1.x })
         #expect(zip(projected.points, projected.points.dropFirst()).allSatisfy { $0.y > $1.y })
     }

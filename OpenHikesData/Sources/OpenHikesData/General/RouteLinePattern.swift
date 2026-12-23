@@ -1,6 +1,6 @@
 //
 //  RouteLinePattern.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  How a finished route's line is drawn, chosen per hike alongside the tint and
 //  the width. The raw values are stored on ``Hike/routeLinePatternID``, so they

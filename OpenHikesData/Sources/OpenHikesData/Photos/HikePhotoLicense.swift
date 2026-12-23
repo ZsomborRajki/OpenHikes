@@ -1,52 +1,34 @@
 //
 //  HikePhotoLicense.swift
-//  OpenHikes
+//  OpenHikesData
 //
-//  The licence a photograph copied out of Wikimedia Commons was shared under,
-//  kept with the copy.
+//  The open license a copy of a Wikimedia Commons photograph was shared under.
+//  Every license Commons accepts asks anybody showing the picture to name who
+//  took it, to name the license and link to it, and to link to where the
+//  picture came from.
 //
-//  A photograph a hiker took is theirs, and one another hiker shared is
-//  credited by name — see ``HikePhoto/importedAuthorName``. A photograph from
-//  Wikimedia Commons is a third thing: somebody's work that the app may show
-//  and keep because its author chose an open licence, and only on that
-//  licence's terms. Every licence Commons accepts asks the same three things
-//  of anybody showing the picture — name who took it, name the licence and
-//  link to it, link to where the picture came from — so the two links and the
-//  licence's name travel with the copy for as long as the hiker keeps it.
-//
-//  The author is not here. ``HikePhoto/importedAuthorName`` already says who
-//  took a photograph that somebody else did, and two fields for one name
-//  would be two answers to one question.
+//  The author is not here: ``HikePhoto/importedAuthorName`` already says who.
 //
 
 import Foundation
 
-/// The open licence a photograph was shared under, and the page that says so.
-///
-/// Present on exactly one kind of ``HikePhoto``: a copy of a Wikimedia Commons
-/// photograph, whatever put it on the hike. Its presence is also what makes
-/// ``HikePhoto/isOwn`` false whatever else the row says — a picture under
-/// somebody else's licence is never this hiker's to publish.
+/// Only a copy of a Commons photograph has one, and having one makes
+/// ``HikePhoto/isOwn`` false: a picture under somebody else's license is never
+/// this hiker's to publish.
 nonisolated public struct HikePhotoLicense: Codable, Hashable, Sendable {
-    /// The licence's short name as Commons spells it — "CC BY-SA 4.0",
-    /// "Public domain". Shown beside the credit.
+    /// As Commons spells it: "CC BY-SA 4.0", "Public domain".
     public var name: String
-    /// The licence's own text, when Commons links one. A public-domain mark
-    /// usually carries none, and the credit then links only the source.
+    /// The license's own text. A public-domain mark usually links none.
     public var url: URL?
-    /// The photograph's page on Commons: the full picture, who took it, its
-    /// licence and its history — and where a problem with any of them is
-    /// raised.
+    /// The photograph's page on Commons.
     public var sourceURL: URL
-    /// The SHA-1 Commons gives the revision of the file this copy was made
-    /// from, so the picture downloaded again for it is that revision and no
-    /// other: a file on Commons can be overwritten under the same name, and
-    /// the credit kept here describes the one the hiker saw.
+    /// The SHA-1 of the revision this copy was made from, so that a download
+    /// made again is that one: a file on Commons can be overwritten under the
+    /// same name, and the credit kept here describes the one the hiker saw.
     ///
-    /// `nil` for a copy saved before it was kept, which is downloaded again
-    /// only while Commons still credits the file as this copy does. A new key
-    /// in the `CD_photos` blob, and optional for the reason
-    /// ``HikePhoto/sentToCommunityAt`` is.
+    /// Optional, because a copy saved before it was kept has none in the
+    /// `CD_photos` blob. That one is downloaded again only while Commons still
+    /// credits the file as it does.
     public var fileSHA1: String?
 
     public init(name: String, url: URL?, sourceURL: URL, fileSHA1: String? = nil) {

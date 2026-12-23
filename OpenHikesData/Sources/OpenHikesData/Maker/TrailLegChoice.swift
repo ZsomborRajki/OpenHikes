@@ -1,6 +1,6 @@
 //
 //  TrailLegChoice.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The way a hiker picked for one leg of a drawn trail, kept with the
 //  drawing.

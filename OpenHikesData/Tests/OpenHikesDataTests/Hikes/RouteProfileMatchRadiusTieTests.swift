@@ -2,28 +2,11 @@
 //  RouteProfileMatchRadiusTieTests.swift
 //  OpenHikesDataTests
 //
-//  The tie-break never trades a projection on the trail for one off it
-//  (#1971). Every projection within `tieBreakToleranceMeters` of the closest
-//  used to compete on course and continuity, so a fix whose closest
-//  projection was 69 m off, on the trail, could be answered by one 83 m off
-//  that lay nearer the last match, and read as off the trail. While the
-//  closest is inside `followMatchThresholdMeters`, only projections inside
-//  it compete; off the trail, the tie keeps its whole tolerance.
-//
-//  The bar must not carry the follow off to a twin. When the continuity
-//  window holds nothing on the trail, the whole route is searched, and on an
-//  out-and-back the other leg's twin, kilometres along, can be on the trail
-//  while the window's own leg is just off it; tied within the tolerance, the
-//  window's reading stands, and only a twin clearly nearer moves it.
-//
-//  A caller that counts more of the ground as on the route says so, and the
-//  bar stops at its radius instead: the photo matcher's is 100 m, and held
-//  to the follow's 75 m it refused a photograph of the leg a walk covered
-//  because the leg it did not was nearer.
-//
-//  The watch's tracker keeps the same rule, in
-//  `WatchRouteTrackerMatchRadiusTieTests`, and `WatchFixPolicyParityTests`
-//  holds the two bars to one number.
+//  The tie-break never trades a projection on the trail for one off it, by the
+//  radius the caller judges by: the follow's 75 m, the photo matcher's 100 m.
+//  The rules are argued on `RouteProfile.tieBreakBar` and
+//  `RouteProfile.keepsWindowReading`, and the watch's tracker is held to them
+//  in `WatchRouteTrackerMatchRadiusTieTests`.
 //
 
 import CoreLocation
@@ -44,24 +27,22 @@ struct RouteProfileMatchRadiusTieTests {
         )
     }
 
-    /// Due north for two hundred metres, a point every hundred: the shape the
-    /// Android port's review found the flaw on. A fix beside the second leg
-    /// and a little past the middle point projects square onto that leg, and
-    /// onto the first leg only at its end, which lies nearer the start.
+    /// Due north for two hundred metres, a point every hundred. A fix beside
+    /// the second leg and a little past the middle point projects square onto
+    /// that leg, and onto the first leg only at its end, which lies nearer the
+    /// start.
     private static let straight = RouteProfile(route: [0.0, 100, 200].map { RouteCoordinate(Self.point(north: $0)) })
 
     /// 69 m beside the second leg, 46 m past the middle point: 83 m from the
     /// first leg's end, inside the tolerance of the 69 m projection.
     private static let besideSecondLeg = Self.point(north: 146, east: 69)
 
-    /// How far off the route the photo matcher counts a camera as on it,
-    /// `LibraryPhotoMatcher.maximumOffRouteMeters`, which this package
-    /// cannot see.
+    /// `LibraryPhotoMatcher.maximumOffRouteMeters`, in the app.
     private static let photoRadius = 100.0
 
     /// With no reference the tie goes toward the start, and with one at the
-    /// start or at the middle point it goes there by continuity: each time
-    /// to the first leg's end, past the match radius.
+    /// start or at the middle point it goes there by continuity: each time to
+    /// the first leg's end, past the match radius.
     @Test(
         "a fix with a projection on the trail is not answered off it by continuity",
         arguments: [nil, 0, 100] as [Double?]
@@ -76,8 +57,8 @@ struct RouteProfileMatchRadiusTieTests {
     }
 
     /// West for a hundred metres, then south for a hundred. A hiker heading
-    /// south-south-east is going the second leg's way and not the first's,
-    /// and stands 85 m from the second and 70 m from the first.
+    /// south-south-east is going the second leg's way and not the first's, and
+    /// stands 85 m from the second and 70 m from the first.
     @Test("a fix with a projection on the trail is not answered off it by the course")
     func courseKeepsToTheRadius() throws {
         let profile = RouteProfile(route: [
@@ -94,9 +75,8 @@ struct RouteProfileMatchRadiusTieTests {
         #expect(match.distanceAlongRoute.isApproximatelyEqual(to: 15, absoluteTolerance: 1))
     }
 
-    /// The first leg's end is the stretch preferred, and it is past the
-    /// radius while the second leg's projection is inside it, so it is not
-    /// tied, and the answer is the plain search's.
+    /// The first leg's end is the stretch preferred, and it is past the radius
+    /// while the second leg's projection is inside it, so the two are not tied.
     @Test("a preferred stretch off the trail does not win over a projection on it")
     func preferenceKeepsToTheRadius() throws {
         let profile = Self.straight
@@ -110,10 +90,8 @@ struct RouteProfileMatchRadiusTieTests {
         #expect(match.offRouteMeters.isApproximatelyEqual(to: 69, absoluteTolerance: 1))
     }
 
-    /// The same fix and the same preference, for a caller that counts 100 m
-    /// off the route as on it, as the photo matcher does: the first leg's
-    /// end, 83 m off, is inside that radius, so it is tied with the 69 m
-    /// projection and the preference takes it.
+    /// The first leg's end, 83 m off, is inside this caller's radius, so it is
+    /// tied with the 69 m projection and the preference takes it.
     @Test("a preferred stretch inside the caller's wider radius still wins the tie")
     func preferenceKeepsToTheCallersRadius() throws {
         let profile = Self.straight
@@ -129,8 +107,7 @@ struct RouteProfileMatchRadiusTieTests {
 
     /// 85 m beside the second leg, inside the caller's 100 m, and 102 m from
     /// the first leg's end, which lies nearer the start and within the
-    /// tolerance of 85. Let it compete and it wins on the start, and the
-    /// caller then refuses a point it counts as on the route.
+    /// tolerance of 85.
     @Test("with nothing preferred the tie still keeps to the caller's radius")
     func plainTieKeepsToTheCallersRadius() throws {
         let profile = Self.straight
@@ -145,7 +122,7 @@ struct RouteProfileMatchRadiusTieTests {
     }
 
     /// 60 m beside the second leg puts the first leg's end 73 m away, inside
-    /// the radius too, so the two still tie, and continuity still decides.
+    /// the radius too.
     @Test("two projections on the trail still tie")
     func projectionsOnTheTrailStillTie() throws {
         let profile = Self.straight
@@ -157,8 +134,7 @@ struct RouteProfileMatchRadiusTieTests {
     }
 
     /// 80 m beside the second leg is off the trail, and the first leg's end,
-    /// 92 m away, is still within the tolerance of it: continuity keeps a
-    /// reading off the trail as steady as it keeps one on it.
+    /// 92 m away, is still within the tolerance of it.
     @Test("off the trail the tie keeps its whole tolerance")
     func offTheTrailTheToleranceIsWhole() throws {
         let profile = Self.straight
@@ -203,11 +179,9 @@ struct RouteProfileMatchRadiusTieTests {
     }
 
     /// A viewpoint 78 m east of the way out is 73 m from the way back, 4 km
-    /// along and outside the window, where nothing is on the trail. The two
-    /// are within the tolerance of each other, so they are a tie and the
-    /// window's reading stands: off the trail for the moment, and never the
-    /// way back, which would take the window with it for the rest of the
-    /// walk.
+    /// along and outside the window, where nothing is on the trail. The two are
+    /// a tie, so the window's reading stands: the way back would take the
+    /// window with it for the rest of the walk.
     @Test(
         "a twin outside the window, tied with the window's own leg, does not move the follow",
         arguments: Ask.allCases
@@ -225,8 +199,7 @@ struct RouteProfileMatchRadiusTieTests {
     }
 
     /// The legs 30 m apart: 100 m east of the way out is 70 m from the way
-    /// back, nearer by more than the tolerance, so the hiker is there, as the
-    /// whole-route search has always said.
+    /// back, nearer by more than the tolerance.
     @Test("a twin outside the window, nearer by more than the tolerance, is where the hiker is")
     func clearlyNearerTwinIsTaken() throws {
         let profile = Self.outAndBack(apart: 30)

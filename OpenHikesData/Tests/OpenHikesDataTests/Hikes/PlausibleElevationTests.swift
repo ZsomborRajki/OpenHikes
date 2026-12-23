@@ -1,6 +1,6 @@
 //
 //  PlausibleElevationTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 
 import CoreLocation

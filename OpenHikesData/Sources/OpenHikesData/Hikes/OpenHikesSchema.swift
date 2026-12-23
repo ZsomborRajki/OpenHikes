@@ -1,6 +1,6 @@
 //
 //  OpenHikesSchema.swift
-//  OpenHikes
+//  OpenHikesData
 //
 
 import SwiftData

@@ -2,19 +2,11 @@
 //  OfflineStorageAccountingTests.swift
 //  OpenHikesTests
 //
-//  Two screens report tile bytes: "Offline tiles · N MB" on a hike's detail
-//  sheet, and Settings. They are computed from opposite directions — the hike
-//  sums the tiles its manifest *claims*, Settings sums the tiles actually *on
-//  disk* — so every tile on disk that no manifest claims sits between them.
-//  Every tile MapKit draws is written to disk, claimed or not, so there is
-//  always a lot of it.
-//
-//  Settings therefore reports two numbers, split by whether a manifest claims
-//  the tile: coverage, which has to equal what the hike sheets add up to and
-//  has to survive a cache clear, and residue, which must not be presented as
-//  something the user chose to keep. These pin that split down — plus the
-//  tiles auto-save writes but drops the record of, which land on the wrong
-//  side of it.
+//  A hike's sheet sums the tiles its manifest claims, and Settings the tiles on
+//  disk. Every tile MapKit draws is written to disk, claimed or not, so
+//  Settings reports two numbers: coverage, which has to equal what the hikes'
+//  sheets add up to and to survive a cache clear, and residue, which nobody
+//  chose to keep.
 //
 
 import CoreLocation
@@ -26,8 +18,6 @@ import Testing
 
 @Suite("Storage accounting")
 struct StorageAccountingTests {
-    /// This suite's own tile directories and its own auto-save store, so it
-    /// neither sees nor disturbs any other suite's tiles.
     let sandbox = TileSandbox()
     let context: ModelContext
 
@@ -37,7 +27,6 @@ struct StorageAccountingTests {
         context = try Fixture.modelContext()
     }
 
-    /// A controller wired to this suite's store rather than the app's.
     func makeController() -> AutoSaveController {
         AutoSaveController(store: sandbox.store, drainInterval: nil)
     }
@@ -55,9 +44,8 @@ struct StorageAccountingTests {
         return (z, SlippyTileMath.tileX(anchor.longitude, z: z), SlippyTileMath.tileY(latitude, z: z))
     }
 
-    /// Runs the tile-thread path: the tile has been drawn, so its bytes are in
-    /// the browsing cache, and `considerPersisting` moves them if the hike
-    /// wants them.
+    /// The tile-thread path: a drawn tile's bytes are in the browsing cache, and
+    /// `considerPersisting` moves them if the hike wants them.
     func persist(key: String, tile: (z: Int, x: Int, y: Int)) async throws {
         try sandbox.browse(key: key)
         let autoSaveStore = store
@@ -69,19 +57,18 @@ struct StorageAccountingTests {
         return try await offMain { try cache.bytes(forKeys: keys) }
     }
 
-    /// What the hike sheets add up to: the tiles every hike's manifest claims.
+    /// What the hike sheets add up to.
     func claimedKeys(of hikes: Hike...) throws -> Set<String> {
         try TileOwnership.claims(of: hikes).claimedKeys
     }
 
-    /// The two numbers Settings shows: offline coverage, and browsing residue.
+    /// The two numbers Settings shows.
     func diskUsage(claimedBy keys: Set<String>) async -> TileCache.DiskUsage {
         let cache = sandbox.cache
         return await offMain { cache.diskUsage(claimedBy: keys) }
     }
 
-    /// The Clear Map Cache button, run against this suite's own cache: it
-    /// really does delete everything `keys` doesn't name.
+    /// The Clear Map Cache button.
     func clearMapCache(claimedBy keys: Set<String>) async {
         let cache = sandbox.cache
         await offMain { cache.removeTiles(unclaimedBy: keys) }
@@ -109,11 +96,9 @@ struct StorageAccountingTests {
         return await offMain { cache.promoteCachedTile(forKey: key) }
     }
 
-    /// The tile half of the delete-a-hike path, minus the SwiftUI and minus
-    /// the commit: what this suite measures is which tiles a plan frees, so it
-    /// stands auto-save down and spends the plan by hand. The ordering around
-    /// the save — and putting the stand-down back when the save is refused —
-    /// belongs to ``HikeDeletion`` and is checked in `HikeDeletionTests`.
+    /// Spends the plan by hand, because this suite measures which tiles a plan
+    /// frees. ``HikeDeletion``'s order around the save is checked in
+    /// `HikeDeletionTests`.
     func deleteHike(_ hike: Hike, using controller: AutoSaveController, survivors: [Hike] = []) async throws {
         _ = controller.standDown(for: hike)
         let deletionPlan = try #require(StoredTileDeletionPlan(removing: hike, among: [hike] + survivors))
@@ -121,12 +106,9 @@ struct StorageAccountingTests {
         context.delete(hike)
     }
 
-    /// The Delete button in `HikeDetailView`, minus the SwiftUI: the sequence
-    /// ``StoredTileDeletion`` owns, called rather than restated, so this
-    /// suite's answers about which tiles are freed cannot drift away from the
-    /// order the app really deletes them in. That order — and putting
-    /// everything back when the store refuses it — is checked in
-    /// `StoredTileDeletionTests`.
+    /// The Delete button in `HikeDetailView`. It calls ``StoredTileDeletion``'s
+    /// own sequence, so that this suite cannot drift from the order the app
+    /// deletes in.
     func clearStoredTiles(
         for hike: Hike,
         among hikes: [Hike],
@@ -146,9 +128,6 @@ struct StorageAccountingTests {
 
     // MARK: - Coverage versus cache
 
-    /// The baseline the rest of this suite is measured against: a tile
-    /// auto-saved for the selected hike is offline coverage, and both screens
-    /// say so.
     @Test("a tile saved for a hike is counted as coverage by that hike and by Settings")
     func savedTilesAreCountedByBoth() async throws {
         let controller = makeController()
@@ -170,12 +149,6 @@ struct StorageAccountingTests {
         #expect(usage.claimed == hikeBytes, "and Settings should report the same bytes back")
     }
 
-    /// Why the two numbers are reported apart. Panning past the corridor makes
-    /// MapKit fetch tiles that `TileCache` writes and no manifest ever claims,
-    /// so a single "Downloaded tiles" figure would present browsing residue as
-    /// deliberately saved data and sit permanently ahead of what the hikes can
-    /// account for. Split, the coverage number matches the hike sheet and the
-    /// residue is named for what it is.
     @Test("browsing residue is reported as cache, not as offline coverage")
     func browsedTilesAreReportedAsCache() async throws {
         let controller = makeController()
@@ -207,8 +180,7 @@ struct StorageAccountingTests {
 
     /// The split can't be made on storage tier: a claimed tile whose durable
     /// copy has gone, as after a restore without its files, sits in the
-    /// ephemeral tier once it is browsed again. Bucketing by manifest is what
-    /// keeps a cache clear off it.
+    /// browsing tier once it is drawn again.
     @Test("a claimed tile in the cache tier still counts as coverage")
     func claimedCacheTierTilesAreCoverage() async throws {
         let saved = key(16, 15, 15)
@@ -225,11 +197,9 @@ struct StorageAccountingTests {
 
     // MARK: - Where auto-save puts its tiles
 
-    /// Saving a tile moves the bytes the tile server sent, rather than
-    /// re-encoding them into a second copy. Both tiers are searched under the
-    /// same key, so a copy would cost the same bytes again and bill the hike
-    /// for two of one tile — and a re-encode would either lose detail or, as
-    /// measured on real tiles, take *more* space than the PNG it started from.
+    /// A copy would bill the hike for two of one tile, and a re-encode loses
+    /// detail or, as measured on real tiles, takes *more* space than the PNG it
+    /// started from.
     @Test("auto-saving a tile moves it, byte for byte")
     func autoSaveMovesTheBrowsedCopy() async throws {
         let controller = makeController()
@@ -237,7 +207,7 @@ struct StorageAccountingTests {
         controller.hikeSelectionChanged(to: hike)
         await controller.waitForActivation()
 
-        // Drawn first — which is the only way auto-save ever sees a tile.
+        // Drawn first, which is the only way auto-save ever sees a tile.
         let saved = key(16, 3, 3)
         try sandbox.browse(key: saved)
         #expect(try await bytes([saved]) == TileStore.tileByteCount, "precondition: drawing it cached it")
@@ -257,9 +227,6 @@ struct StorageAccountingTests {
         )
     }
 
-    /// The other side of that trade: the copy left standing has to be the one
-    /// that answers, or dropping the cached copy would have quietly cost the
-    /// hike its offline coverage.
     @Test("a saved tile is still served once its browsed copy is gone")
     func durableCopyServesTheTile() async throws {
         let controller = makeController()
@@ -294,9 +261,6 @@ struct StorageAccountingTests {
         #expect(try await bytes([saved]) == 0)
     }
 
-    /// Deletion is driven off the manifests, so it frees what the hike claimed
-    /// and leaves what browsing put on disk without claiming — but with no
-    /// hikes left, none of that is coverage any more, and Settings says so.
     @Test("deleting the only hike leaves no coverage, only clearable cache")
     func deletingTheOnlyHikeLeavesOnlyCache() async throws {
         let controller = makeController()
@@ -320,8 +284,6 @@ struct StorageAccountingTests {
         #expect(try await bytes([browsed]) == TileStore.tileByteCount, "its browsing residue is cache now")
     }
 
-    /// The residue is reclaimable on its own, without a hike having to be
-    /// deleted and without touching the offline maps of the ones that remain.
     @Test("clearing the map cache frees the residue and keeps the coverage")
     func clearingTheCacheKeepsCoverage() async throws {
         let controller = makeController()

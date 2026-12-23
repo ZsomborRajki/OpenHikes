@@ -9,12 +9,6 @@ import Testing
 
 /// The transition table, which is the half of the haptic work that can
 /// actually be got wrong.
-///
-/// Two of these are the reason the table is written as transitions rather than
-/// destinations, and they went red against the obvious wrong version:
-/// `savingIsWhatSeparatesKeptFromDiscarded`, because on iOS both a kept walk
-/// and a thrown-away one end at `.idle`, and `discardingFromReview`, because
-/// Discard sits on the review screen and reaches `.idle` from there.
 @Suite("Haptic walk transitions")
 struct HapticWalkStateTests {
     @Test("Starting a walk, and then actually recording one")
@@ -101,8 +95,6 @@ struct HapticWalkStateTests {
         }
     }
 
-    /// The table's common answer, and the one worth stating: it has an opinion
-    /// about nine transitions out of eighty-one and is silent everywhere else.
     @Test("The table answers only the transitions a hiker would name")
     func silenceIsTheCommonAnswer() {
         let all = HapticWalkState.allCases

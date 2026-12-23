@@ -6146,11 +6146,15 @@ if expect_status 1 && expect_contains "$output" "brew install osmium-tool" "the 
     pass
 fi
 
-run_script "trail-cells build needs an extract" "$trail_cells" build --out "$cells_work/none"
-if expect_status 2 && expect_contains "$output" "needs an OpenStreetMap extract" "the error" \
-    && expect_absent "$calls" "osmium" "the recorded calls"; then
-    pass
-fi
+for build_command in build build-routes build-places build-graph; do
+    run_script "trail-cells $build_command needs an extract" \
+        "$trail_cells" "$build_command" --out "$cells_work/none"
+    if expect_status 2 \
+        && expect_contains "$output" "$build_command needs an OpenStreetMap extract" "the error" \
+        && expect_absent "$calls" "osmium" "the recorded calls"; then
+        pass
+    fi
+done
 
 run_script "trail-cells build says when the extract is not there" \
     "$trail_cells" build "$cells_work/missing.osm.pbf"

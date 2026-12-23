@@ -1,6 +1,6 @@
 //
 //  RouteCarriedEnds.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The ends of a line the hiker did not walk, such as the drive home of a
 //  recording left running: what *Edit Route* offers to take off in one tap.

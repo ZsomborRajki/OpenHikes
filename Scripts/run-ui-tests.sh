@@ -601,28 +601,21 @@ print_test_outcomes() {
 
     [[ -f "$raw_log" ]] || return 0
 
-    local outcomes
-    outcomes="$(test_verdicts "$raw_log")"
-    [[ -n "$outcomes" ]] || return 0
-
     # Every verdict a test got, gathered under its name: one with no `passed`
     # among them failed, and one with both was retried.
-    local failed retried
-    failed="$(
-        printf '%s\n' "$outcomes" \
-            | awk '{ seen[$1] = seen[$1] " " $2 }
-                   END { for (test in seen) if (seen[test] !~ /passed/) print "  " test }' \
-            | sort
-    )"
-    retried="$(
-        printf '%s\n' "$outcomes" \
+    local outcomes failed retried
+    outcomes="$(
+        test_verdicts "$raw_log" \
             | awk '{ seen[$1] = seen[$1] " " $2 }
                    END {
                        for (test in seen)
-                           if (seen[test] ~ /passed/ && seen[test] ~ /failed/) print "  " test
+                           if (seen[test] !~ /passed/) print "failed", test
+                           else if (seen[test] ~ /failed/) print "retried", test
                    }' \
             | sort
     )"
+    failed="$(printf '%s\n' "$outcomes" | sed -n 's/^failed /  /p')"
+    retried="$(printf '%s\n' "$outcomes" | sed -n 's/^retried /  /p')"
 
     [[ -z "$failed" ]] || printf '\nFailed:\n%s\n' "$failed"
     [[ -z "$retried" ]] || printf '\nPassed on a retry:\n%s\n' "$retried"

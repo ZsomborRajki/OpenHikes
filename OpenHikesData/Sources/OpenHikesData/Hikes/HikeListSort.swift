@@ -1,6 +1,6 @@
 //
 //  HikeListSort.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The orders a library can be put in, and what each one reads.
 //

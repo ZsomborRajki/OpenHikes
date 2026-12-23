@@ -2,28 +2,10 @@
 //  StoredTileDeletionTests.swift
 //  OpenHikesTests
 //
-//  The Delete button on a hike's "Offline tiles" row, and the order it does
-//  its two irreversible things in.
-//
-//  Deleting a saved map is a manifest change and a pile of file removals, and
-//  only one order of the two survives being interrupted. The screen used to
-//  empty the manifests in the model context, never save them, and start
-//  unlinking tiles in the same breath — so a refused save, or a process that
-//  stopped in that window, brought the manifest back claiming files that were
-//  already gone. Nothing detects that state: a claim with no file behind it
-//  looks exactly like a claim that is satisfied, so every sweep reads it as
-//  intentional, the storage row goes on counting bytes that are not there,
-//  and nothing re-downloads the map. The hiker finds out where there is no
-//  signal.
-//
-//  So these ask two things of ``StoredTileDeletion``. What is true at the
-//  moment the commit lands — the manifests already empty, every planned tile
-//  still on disk — and what is true when the store says no: the manifests,
-//  the tiles and the auto-save arming all exactly as the hiker left them.
-//
-//  `HikeDeletionFailureTests` owns the other refusal on this path, the one
-//  where a *claim* cannot be read; `OfflineStorageAccountingTests` owns which
-//  tiles a plan frees. What is here is the ordering around the save.
+//  The Delete button on a hike's "Offline tiles" row. The emptied manifests are
+//  saved before a file is erased: a claim with no file behind it looks
+//  satisfied, so nothing would download that map again, while a tile nothing
+//  claims is reclaimed by the next launch trim.
 //
 
 import Foundation
@@ -32,21 +14,18 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-/// The failure a `ModelContext` cannot be made to produce on demand — a fetch
-/// against a schema it does not know returns an empty result rather than an
-/// error — which is why the library fetch is a closure.
+/// The library fetch is a closure because a `ModelContext` cannot be made to
+/// fail on demand: against a schema it does not know it fetches an empty
+/// result.
 private struct LibraryReadFailure: Error {}
 
 @Suite("Deleting a hike's saved map")
 struct StoredTileDeletionTests {
     /// The tile both hikes claim, and the one only the deleting hike does.
-    /// Both live in the durable directory, which is where the stakes are:
-    /// browsing residue is re-fetched for free, a tile in there was saved on
-    /// purpose for a walk with no signal.
     private static let sharedKey = "osm/14/8723/5685@2.0"
     private static let exclusiveKey = "osm/14/8724/5685@2.0"
-    /// A tile inside the ridge fixture's own corridor, so the auto-save store
-    /// claims it the way it does in the app.
+    /// Inside the ridge fixture's corridor, so that the auto-save store claims
+    /// it.
     nonisolated private static let corridorKey = "osm/14/2638/6357@2.0"
     nonisolated private static let corridorTile = (z: 14, x: 2638, y: 6357)
 
@@ -57,8 +36,7 @@ struct StoredTileDeletionTests {
         context = try Fixture.modelContext()
     }
 
-    /// Two hikes over the same ground, both saved, claiming exactly the two
-    /// tiles on disk.
+    /// Two saved hikes that claim exactly the two tiles on disk.
     private func sandboxWithSharedTile() throws -> (deleting: Hike, survivor: Hike) {
         try sandbox.save(key: Self.sharedKey)
         try sandbox.save(key: Self.exclusiveKey)
@@ -72,12 +50,6 @@ struct StoredTileDeletionTests {
 
     // MARK: What the commit carries
 
-    /// The window the whole ordering argument is about: the app is killed
-    /// between the manifest change and the file removals, and only one way
-    /// round survives it. Emptying the manifests is the change being written,
-    /// and every tile it frees is still on disk as it lands — so a kill there
-    /// leaves durable tiles no hike claims, which the launch trim reclaims,
-    /// rather than a hike claiming tiles that are gone, which nothing can.
     @Test("the emptied manifest is on disk before a single tile file is erased")
     func deletionSavesBeforeErasing() async throws {
         let (deleting, survivor) = try sandboxWithSharedTile()
@@ -116,9 +88,6 @@ struct StoredTileDeletionTests {
 
     // MARK: A store that says no
 
-    /// The refusal, from the hiker's side: they tapped Delete, the store
-    /// would not take it, and what they are left with is the hike exactly as
-    /// it was — every byte of it still counted, still claimed, still on disk.
     @Test("a refused save deletes nothing and leaves the manifest claiming what is there")
     func refusedSaveKeepsEveryTile() throws {
         let (deleting, survivor) = try sandboxWithSharedTile()
@@ -142,13 +111,10 @@ struct StoredTileDeletionTests {
         #expect(sandbox.isSaved(Self.exclusiveKey), "and nothing was deleted for a change that never landed")
     }
 
-    /// The other half of putting it back. Auto-save stands down on the way
-    /// down — a hike whose map was just deleted must not start saving it again
-    /// on the next pan — and that move folds the last drain window's tiles out
-    /// of the store's pending set and into the manifest, which the refusal
-    /// then restores to what it was before them. Left unfinished, a transient
-    /// save failure would cost the hiker those tiles at the next launch trim
-    /// and silently stop auto-saving a hike still on screen.
+    /// Standing auto-save down folds the last drain window's tiles into the
+    /// manifest, which the refusal then restores to what it was before them.
+    /// Left at that, a save that failed for a moment would cost those tiles at
+    /// the next launch trim, and stop auto-saving a hike still on screen.
     @Test("a refused save gives the hike back its auto-save and the tiles it had just folded in")
     func refusedSaveRestoresAutoSave() async throws {
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
@@ -195,12 +161,9 @@ struct StoredTileDeletionTests {
         #expect(sandbox.isSaved(Self.corridorKey))
     }
 
-    /// What a deletion that lands leaves behind. The hike is still selected
-    /// and the switch in Settings still on, so the stand-down is all that
-    /// keeps the next pan from saving the map the hiker just deleted — and a
-    /// tile claimed while the plan is being spent would be claimed and then
-    /// deleted, with the manifest left naming it. The hike is saved for again
-    /// when it is next announced as the selection.
+    /// The hike is still selected and the switch still on, so the stand-down is
+    /// all that keeps the next pan from saving the map again, or from claiming
+    /// a tile the plan is about to delete.
     @Test("a deletion that lands leaves the hike unsaved-for until it is selected again")
     func committedDeletionStandsAutoSaveDown() async throws {
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
@@ -231,25 +194,18 @@ struct StoredTileDeletionTests {
 
     // MARK: The hike that is not the one being deleted
 
-    /// The survivor's own drain window. Auto-save runs for whatever is on
-    /// screen, which when a *map* is deleted from a hike's detail is usually
-    /// that hike — but the list's delete, and a second window, both reach
-    /// this with another hike buffering. Its keys live only in
-    /// ``AutoSaveTileStore``'s pending set for a couple of seconds, and a
-    /// survivor set read from manifests alone does not have them: the plan
-    /// then frees tiles the surviving hike's manifest claims a moment later.
-    /// Nothing detects that — the claim looks satisfied — and the hiker finds
-    /// the hole where there is no signal.
-    ///
-    /// `standDown(for:)` cannot cover it: it stands down the *doomed* hike,
-    /// and here the doomed hike is not the one auto-saving.
+    /// A delete from the list can find another hike buffering. Its keys are only
+    /// in ``AutoSaveTileStore``'s pending set for a couple of seconds, so a
+    /// survivor set read from the manifests alone would free tiles that hike
+    /// claims a moment later. `standDown(for:)` cannot cover it, because it
+    /// stands down the doomed hike.
     @Test("a tile the surviving hike has only just saved is not freed")
     func survivorsPendingKeysAreNotFreed() async throws {
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
         let deleting = Fixture.hike(in: context, title: "Deleting its map")
         let survivor = Fixture.hike(in: context, title: "Being browsed")
-        // The doomed hike claims the tile outright, so it is in the plan
-        // unless the survivor's claim takes it back out.
+        // Claimed outright, so it is in the plan unless the survivor's claim
+        // takes it back out.
         deleting.autoSavedTileKeys = [Self.corridorKey]
         try context.save()
         controller.hikeSelectionChanged(to: survivor)
@@ -295,12 +251,7 @@ struct StoredTileDeletionTests {
 
     // MARK: A library that cannot be read
 
-    /// The fail-closed half, checked here for what it leaves *unwritten*
-    /// rather than for what it frees. A survivor missing from the claim set is
-    /// a hike whose downloaded map would be deleted while its manifest went on
-    /// listing it, so the deletion is refused — and because every read that
-    /// can refuse happens before the first write, the refusal costs the hiker
-    /// nothing at all: not the manifest, not auto-save, not a tile.
+    /// Every read that can refuse happens before the first write.
     @Test("a library that cannot be read refuses before anything is written")
     func unreadableLibraryWritesNothing() async throws {
         let (deleting, _) = try sandboxWithSharedTile()
