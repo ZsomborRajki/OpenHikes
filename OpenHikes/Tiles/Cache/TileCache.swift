@@ -728,8 +728,8 @@ nonisolated extension TileCache {
     /// this write actually changes rather than gated by
     /// ``reserveDurableBytes(forKey:byteCount:)``. Reserving would be the
     /// obvious symmetry with ``storeFetchedTileDurably(_:forKey:token:)`` and
-    /// is the wrong call: a reservation can refuse, and a refusal here returns
-    /// `nil` from a *browse*, so the tile the hiker is looking at goes blank
+    /// is the wrong call: a reservation can refuse, and a refusal here answers
+    /// a *browse* `.failed`, so the tile the hiker is looking at goes blank
     /// and the coverage their hike claims is gone for good, on a key whose
     /// bytes were counted against the ceiling a moment earlier. That trades an
     /// accounting drift for a functional regression. The ceiling still gates
@@ -1137,7 +1137,7 @@ nonisolated extension TileCache {
     /// **At most one of these exists at a time.** The two tiers are where a tile
     /// lives, not two places it lives at once: the same bytes in both would cost
     /// the storage twice and — since both the hike sheet and Settings measure by
-    /// key — be *reported* twice on top of that. Every write path below is
+    /// key — be *reported* twice on top of that. Every write path is
     /// responsible for leaving exactly one behind, and the read paths count a
     /// key once regardless, so a duplicate that ever does appear can't inflate a
     /// number the user sees.

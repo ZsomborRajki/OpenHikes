@@ -132,7 +132,7 @@ nonisolated final class HikingRouteSquares: Sendable {
     }
 
     private let state = Mutex(State())
-    private let database: any TrailCellFetching
+    private let server: any TrailCellFetching
     /// Reads the squares kept on disk, and those an answer brought. What is
     /// asked for, and when, is this type's own.
     private let reader: SquareReader<DrawnRouteSquare>
@@ -153,19 +153,19 @@ nonisolated final class HikingRouteSquares: Sendable {
     ///     whose lock is not reentrant.
     ///   - pause: Waits out a back-off before the renderers draw again.
     init(
-        database: any TrailCellFetching,
+        server: any TrailCellFetching,
         directory: URL? = HikingRouteSquares.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() },
         allowsFetching: @escaping @Sendable () -> Bool = { true },
         pause: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
     ) {
-        self.database = database
+        self.server = server
         self.clock = clock
         self.allowsFetching = allowsFetching
         self.pause = pause
         reader = SquareReader(
             set: .routes,
-            database: database,
+            database: server,
             store: directory.map { directory in
                 TrailCellStore(directory: directory, maximumFiles: Self.maximumStoredSquares, clock: clock)
             },
@@ -187,12 +187,12 @@ nonisolated final class HikingRouteSquares: Sendable {
         let tilesMayBeFetched: @Sendable () -> Bool = {
             TileNetworkPolicy.decide(.interactive, conditions: TileCache.shared.networkConditions).isAllowed
         }
-        return HikingRouteSquares(database: liveDatabase(), allowsFetching: tilesMayBeFetched)
+        return HikingRouteSquares(server: liveServer(), allowsFetching: tilesMayBeFetched)
     }
 
     /// The tile server, as the layer reads it: its own archive, never the
     /// day hikes', on its own timeouts.
-    static func liveDatabase() -> SquareArchiveServer {
+    static func liveServer() -> SquareArchiveServer {
         SquareArchiveServer.live(.routes, requestTimeout: requestTimeout, resourceTimeout: resourceTimeout)
     }
 
@@ -230,7 +230,7 @@ nonisolated extension HikingRouteSquares {
         }
     }
 
-    /// Brings `squares` into memory — from disk, or from the database — and
+    /// Brings `squares` into memory — from disk, or from the server — and
     /// calls `whenDone` once any of them is, or once they cannot be; a tile
     /// still short of a square asks again and is kept waiting. Nothing is
     /// asked about a square that failed a moment ago, or while the layer
@@ -280,7 +280,7 @@ nonisolated extension HikingRouteSquares {
 nonisolated private extension HikingRouteSquares {
     /// What ``sendQueued()`` does next with what is queued.
     enum Turn {
-        /// Asks the database for these, in one request.
+        /// Asks the server for these, in one request.
         case send([RouteSquare])
         /// Lets these go unsent, because the network may not be asked.
         case refuse([RouteSquare])
@@ -406,7 +406,7 @@ nonisolated private extension HikingRouteSquares {
         let started = ContinuousClock.now
         let answer: TrailCellFetch
         do {
-            answer = try await database.fetch(cellsNamed: names)
+            answer = try await server.fetch(cellsNamed: names)
         } catch {
             Self.logger.error(
                 "Hiking route squares could not be reached: \(error.localizedDescription, privacy: .public)"

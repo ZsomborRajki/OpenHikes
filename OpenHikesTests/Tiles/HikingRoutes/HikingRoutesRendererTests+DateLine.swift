@@ -65,7 +65,7 @@ extension HikingRoutesRendererTests {
             let square = RouteSquareGrid.square(at: .detail, latitude: latitude, longitude: longitude)
             return (RouteSquareGrid.recordName(for: square), TrailCellFetch.Cell.found(encoded))
         })
-        let squares = HikingRouteSquares(database: StubTrailCellDatabase(cells: cells), directory: nil)
+        let squares = HikingRouteSquares(server: StubTrailCellDatabase(cells: cells), directory: nil)
         return HikingRoutesRenderer(overlay: HikingRoutesOverlay(squares: squares))
     }
 

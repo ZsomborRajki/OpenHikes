@@ -619,9 +619,9 @@ nonisolated extension TileProvider {
 
     /// The provider the map is currently drawing with, read from `defaults`.
     ///
-    /// The one lookup for callers outside SwiftUI — ``AutoSaveController`` and
-    /// ``OpenHikesModel`` — so "which map is selected" is answered the same way
-    /// there as it is by the screens reading ``StoredSettings``.
+    /// The one lookup for a caller outside SwiftUI — ``OpenHikesModel``, in what
+    /// it hands ``AutoSaveController`` — so "which map is selected" is answered
+    /// the same way there as it is by the screens reading ``StoredSettings``.
     static func selected(
         in defaults: UserDefaults,
         entitlement: MapEntitlementState = MapEntitlement.current

@@ -143,7 +143,7 @@ extension HikingRouteSquaresTests {
         let isAllowed = Mutex(true)
         let backOff = HeldBackPause()
         let library = HikingRouteSquares(
-            database: database,
+            server: database,
             directory: nil,
             clock: clock.read,
             allowsFetching: { isAllowed.withLock { $0 } },
@@ -191,7 +191,7 @@ extension HikingRouteSquaresTests {
         let turns = Mutex(0)
         let backOff = HeldBackPause()
         let library = HikingRouteSquares(
-            database: database,
+            server: database,
             directory: nil,
             clock: clock.read,
             allowsFetching: {
