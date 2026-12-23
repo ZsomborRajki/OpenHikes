@@ -90,7 +90,7 @@ struct SharedStorePruneTests {
     private static let keptImages = [
         "\(kept.uuidString)-square-light.jpg", "\(kept.uuidString.lowercased())-half-written", kept.uuidString,
     ]
-    private static let droppedImages = ["\(dropped.uuidString)-square-light.jpg", "\(dropped.uuidString)-wide.jpg"]
+    private static let droppedImages = ["square-light", "tall", "wide"].map { "\(dropped.uuidString)-\($0).jpg" }
     private static let unownedImages = [
         ".hidden", "stray.png", String(kept.uuidString.dropLast()), "x\(kept.uuidString).jpg",
     ]

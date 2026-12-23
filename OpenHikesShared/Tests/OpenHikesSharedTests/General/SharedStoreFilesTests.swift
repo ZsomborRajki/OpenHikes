@@ -34,14 +34,14 @@ struct SharedStoreFilesTests {
             }
         }
 
-        /// A key the payload cannot be read without.
-        var requiredKey: String {
+        /// Keys the payload cannot be read without.
+        var requiredKeys: [String] {
             switch self {
-            case .selectedTrail, .pinnedTrail: "title"
-            case .recording: "sessionID"
-            case .weather: "temperatureCelsius"
-            case .catalog: "hikes"
-            case .basemapSet: "coverage"
+            case .selectedTrail, .pinnedTrail: ["hikeID", "title", "tintHex", "totalDistanceMeters"]
+            case .recording: ["sessionID"]
+            case .weather: ["temperatureCelsius"]
+            case .catalog: ["hikes"]
+            case .basemapSet: ["hikeID", "coverage"]
             }
         }
 
@@ -110,6 +110,7 @@ struct SharedStoreFilesTests {
     func everyWriteIsAtomic(kind: Kind) throws {
         try withSharedStoreSandbox { root in
             try kind.save()
+            try edit(kind, in: root) { $0["stale"] = true }
             let url = kind.url(in: root)
             // Held open, so the replacement cannot be given the same number.
             let held = try FileHandle(forReadingFrom: url)
@@ -119,6 +120,7 @@ struct SharedStoreFilesTests {
             try kind.save()
 
             #expect(try fileNumber(of: url) != before)
+            #expect(try SharedStoreSandbox.readObject(at: url)["stale"] == nil)
         }
     }
 
@@ -184,17 +186,19 @@ struct SharedStoreFilesTests {
     @Test("a file that cannot be decoded is reported once, by name and key, and kept", arguments: Kind.allCases)
     func undecodableFile(kind: Kind) throws {
         try withSharedStoreSandbox { root in
-            try kind.save()
-            try edit(kind, in: root) { $0.removeValue(forKey: kind.requiredKey) }
-            let before = try Data(contentsOf: kind.url(in: root))
+            for key in kind.requiredKeys {
+                try kind.save()
+                try edit(kind, in: root) { $0.removeValue(forKey: key) }
+                let before = try Data(contentsOf: kind.url(in: root))
 
-            let (loaded, diagnostics) = withSharedStoreDiagnostics { kind.loads() }
+                let (loaded, diagnostics) = withSharedStoreDiagnostics { kind.loads() }
 
-            #expect(!loaded)
-            #expect(diagnostics == [
-                .decodeFailed(file: kind.fileName, detail: "missing key '\(kind.requiredKey)' at root"),
-            ])
-            #expect(try Data(contentsOf: kind.url(in: root)) == before)
+                #expect(!loaded, "\(key)")
+                #expect(diagnostics == [
+                    .decodeFailed(file: kind.fileName, detail: "missing key '\(key)' at root"),
+                ])
+                #expect(try Data(contentsOf: kind.url(in: root)) == before)
+            }
         }
     }
 
@@ -300,12 +304,14 @@ struct SharedStoreFilesTests {
         for (kind, clear) in clears {
             try withSharedStoreSandbox { root in
                 for each in Kind.allCases { try each.save() }
-                SharedStore.writeBasemapImage(Data("png".utf8), named: "a.png")
-                let before = try files(in: root)
+                for image in SharedStoreSandbox.basemapSet().images {
+                    SharedStore.writeBasemapImage(Data("png".utf8), named: image.fileName)
+                }
+                let before = try contents(in: root)
 
                 try clear()
 
-                #expect(try files(in: root) == before.subtracting([kind.path]), "\(kind)")
+                #expect(try contents(in: root) == before.filter { $0.key != kind.path }, "\(kind)")
             }
         }
     }
@@ -319,6 +325,11 @@ struct SharedStoreFilesTests {
             FileManager.default.fileExists(atPath: root.appending(path: path).path, isDirectory: &isDirectory)
             return !isDirectory.boolValue
         })
+    }
+
+    private func contents(in root: URL) throws -> [String: Data] {
+        let paths = try files(in: root)
+        return try Dictionary(uniqueKeysWithValues: paths.map { ($0, try Data(contentsOf: root.appending(path: $0))) })
     }
 
     /// What stands directly in `root`, an empty folder included.
