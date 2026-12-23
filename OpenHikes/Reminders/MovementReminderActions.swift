@@ -2,22 +2,11 @@
 //  MovementReminderActions.swift
 //  OpenHikes
 //
-//  What the button on a reminder does.
+//  What the button on a reminder does. The system may launch the app only to
+//  perform one, with no view behind it, so it goes through
+//  ``HikeIntentCoordinator``, as Siri and the Control Center toggle do.
 //
-//  A notification action runs in this process without a view hierarchy behind
-//  it — the system may launch the app purely to perform one — which is the
-//  same situation an App Intent runs in, and it is answered the same way:
-//  through ``HikeIntentCoordinator``, which owns the whole of what can be done
-//  to a recording without a screen. Nothing here reads or writes recording
-//  state itself, so the recorder stays the single authority and the buttons
-//  cannot drift away from what Siri, the Control Center toggle and the
-//  recording screen do.
-//
-//  The banner's own tap is deliberately left to the system: it brings the app
-//  to the front, and this app's route to a particular screen is view state
-//  that a delegate with no view hierarchy has no way to set. A hiker who
-//  wanted the screen gets the app; one who wanted the recording resumed has a
-//  button that does it without unlocking anything.
+//  A tap on the banner itself is left to the system, which opens the app.
 //
 
 import Foundation
@@ -34,9 +23,7 @@ final class MovementReminderActions: NSObject {
     )
 
     private let recording: HikeIntentCoordinator
-    /// Weak for the reason ``BackgroundTrailTracker/walkSession`` is: the model
-    /// owns both, and a strong reference here would be a cycle through the
-    /// notification centre, which holds this object for the life of the app.
+    /// Weak, because the model owns both.
     private weak var walkSession: TrailWalkSession?
 
     init(recording: HikeIntentCoordinator, walkSession: TrailWalkSession?) {
@@ -44,13 +31,9 @@ final class MovementReminderActions: NSObject {
         self.walkSession = walkSession
     }
 
-    /// Becomes the notification centre's delegate.
-    ///
-    /// Here rather than at the call site so that `UserNotifications` is
-    /// imported in this folder alone, and returning `self`
-    /// so the caller cannot register without also keeping the object: the
-    /// centre's delegate is a weak reference, and a handler nobody retains is
-    /// a Resume button that silently does nothing.
+    /// Becomes the notification centre's delegate. Returns `self` because the
+    /// centre holds its delegate weakly: one that nobody keeps is a Resume
+    /// button that does nothing.
     @discardableResult func registerAsNotificationDelegate() -> Self {
         #if canImport(UserNotifications)
         UNUserNotificationCenter.current().delegate = self
@@ -58,16 +41,13 @@ final class MovementReminderActions: NSObject {
         return self
     }
 
-    /// Performs one button, or does nothing when the button and the reminder
-    /// it came from do not belong together — a banner delivered by a build
-    /// that spelled its categories differently, or one the hiker had sitting
-    /// in Notification Centre across an update.
+    /// Performs one button, or nothing when the button is not its kind's, as on
+    /// a banner an earlier build delivered.
     func perform(_ action: MovementReminderAction, from kind: MovementReminderKind) async {
         guard action == kind.action else { return }
         switch kind {
-        // Unreachable: the guard above refuses every action for a kind whose
-        // own is `nil`. Spelled positively rather than defaulted so that a
-        // new kind fails the build here instead of silently doing nothing.
+        // Never reached, because these have no action. Spelled out so that a
+        // new kind fails the build here.
         case .afterDark, .leftTheTrail, .longAutoPause, .severeWeather: break
         case .pauseRecording: await pauseRecording()
         case .resumeRecording: await resumeRecording()
@@ -79,10 +59,8 @@ final class MovementReminderActions: NSObject {
         do {
             _ = try await recording.resumeRecording()
         } catch {
-            // Spoken failures are for Siri; here there is nobody listening, and
-            // the hiker's next look at the recording screen shows the truth
-            // either way — including a `.preciseLocationRequired` refusal,
-            // which is the one this path can genuinely walk into.
+            // Nobody is listening, and the recording screen shows what is true,
+            // a `.preciseLocationRequired` refusal included.
             Self.logger.error("Reminder could not resume the recording: \(error, privacy: .public)")
         }
     }
@@ -98,9 +76,8 @@ final class MovementReminderActions: NSObject {
 
 #if canImport(UserNotifications)
 extension MovementReminderActions: UNUserNotificationCenterDelegate {
-    /// The strings are read here, on whatever thread the system delivered on,
-    /// and the work is done on the main actor: `UNNotificationResponse` is a
-    /// non-`Sendable` class, and its identifiers are not.
+    /// The strings are read here, because `UNNotificationResponse` is not
+    /// `Sendable`.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
@@ -114,16 +91,11 @@ extension MovementReminderActions: UNUserNotificationCenterDelegate {
         await perform(action, from: kind)
     }
 
-    // `async` with nothing to await, and it has to be: this witnesses an
-    // `@objc` requirement whose Swift spelling is the async one, so a
-    // synchronous function here would not satisfy the protocol at all.
+    // `async` with nothing to await, because it witnesses an `@objc`
+    // requirement whose Swift spelling is async.
     // swiftlint:disable async_without_await
-    /// Shown while the app is in the foreground as well.
-    ///
-    /// A hiker looking at the map with the recording paused is exactly the
-    /// person this feature is for — the screen they are on says "Paused" in
-    /// small print at the top and nothing else knows they have started walking
-    /// again. Sound and banner, no badge: the app has never used one.
+    /// Shown with the app in front as well: a hiker looking at the map can have
+    /// walked on without noticing that the recording is paused.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification

@@ -2,16 +2,8 @@
 //  BackgroundTrailTracker+SelectedLine.swift
 //  OpenHikes
 //
-//  Following the selected hike's line, so a line replaced under the same
-//  hike while it stays selected — heights filled in, an *Edit Route* save, or
-//  a line ``SelectedLine/refresh()`` found new in the store — reaches the
-//  widget without a change of selection.
-//
-//  Its own file, alongside `+RouteDistance` and the others, because
-//  `BackgroundTrailTracker.swift` is at its `file_length` limit, and this piece
-//  opens nothing up but the two members it needs (#1232). So is the line a
-//  live fix from the hike's screen is published with, which is the screen's
-//  own read of it rather than the hike's column (#1252).
+//  Following the selected hike's line, so that a line replaced under the same
+//  selection reaches the widget.
 //
 
 import Foundation
@@ -24,8 +16,8 @@ extension BackgroundTrailTracker {
         weak var hike: Hike?
         let read: SelectedLine.Read
         let write: SelectedLine.Write
-        /// The comparison a write to the line started, if any. Readable so a
-        /// suite can wait on the effect rather than on a duration.
+        /// The comparison a write to the line started, if any. Readable for the
+        /// suites.
         var check: Task<Void, Never>?
     }
 
@@ -36,12 +28,10 @@ extension BackgroundTrailTracker {
         return FollowedLine(hike: hike, read: lines.read(of: hike), write: write)
     }
 
-    /// What a selection publishes once its line is read: `columns`, read
-    /// where the hike lives, with the line and the length stored beside it
-    /// from the one read — of the same save of the row as each other, however
-    /// much later that is than the columns, so the widget never measures a
-    /// new line by an old length. `nil` for no selection, and for a line of
-    /// one point or none: both are nothing to draw.
+    /// What a selection publishes once its line is read. The line and its
+    /// length are of one save, so the widget never measures a new line by an
+    /// old length. `nil` when there is nothing to draw: no selection, or a line
+    /// of one point or none.
     static func selectionInput(_ columns: HikeRouteInput?, reading line: SelectedLine.Read?) async -> HikeRouteInput? {
         guard let columns, let line else { return nil }
         let route = await line.route
@@ -49,21 +39,18 @@ extension BackgroundTrailTracker {
         return columns.replacingRoute(with: route, distanceMeters: await line.distanceMeters)
     }
 
-    /// What a live fix is published with: `hike`'s columns, read where it
-    /// lives, with `line`, the line its screen read off the main actor and
-    /// the length stored beside it, from one save of the row. Without one —
-    /// a suite with no screen — the hike's own, whose line on the main actor
-    /// decodes all of it once a save has refreshed the hike (#1252).
+    /// What a live fix is published with: the line its screen read off the main
+    /// actor. Without one, as in a suite, the hike's own, which decodes the
+    /// whole route here.
     static func liveFixInput(of hike: Hike, line: SelectedLine.Line?) -> HikeRouteInput {
         guard let line else { return HikeRouteInput(hike: hike) }
         return HikeRouteInput(columnsOf: hike).replacingRoute(with: line.route, distanceMeters: line.distanceMeters)
     }
 
-    /// Publishes a line written under the selected hike as the hike selected
-    /// again, which draws it on the widget and registers its region — once it
-    /// has been compared, off the main actor, with the line the widget has. A
-    /// new read is not always a new line: a line can be written back as it
-    /// was, and a publication spends a widget reload.
+    /// Publishes a line written under the selected hike as if the hike were
+    /// selected again, once it has been compared with the line the widget has:
+    /// a line can be written back as it was, and a publication spends a widget
+    /// reload.
     private func lineDidChange(_ write: SelectedLine.Write) {
         guard let followed = followedLine, write === followed.write, let hike = followed.hike,
               hike.id == trackedHikeID else { return }
@@ -75,9 +62,8 @@ extension BackgroundTrailTracker {
             let differs = await SelectedLine.differ(followed.read, next.read)
             guard let self, followedLine?.write === next.write else { return }
             guard differs else {
-                // The widget's line, read again: followed from here on as the
-                // read the other readers now share, so that the copy it was
-                // published from is let go rather than kept beside it.
+                // The same line, read again. The new read is followed, so that
+                // the old copy is let go.
                 followedLine = next
                 return
             }

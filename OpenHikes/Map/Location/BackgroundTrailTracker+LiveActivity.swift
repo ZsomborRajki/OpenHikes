@@ -2,14 +2,8 @@
 //  BackgroundTrailTracker+LiveActivity.swift
 //  OpenHikes
 //
-//  The Lock Screen half of following a trail.
-//
-//  Split out of `BackgroundTrailTracker.swift` because that file is already at
-//  its length limit, and because these two methods answer a different question
-//  from the rest of it: the tracker decides *where the hiker is*, and this
-//  decides *whether that is worth putting in front of them*. The policy behind
-//  both — precedence against a recording, the update throttle, the stale date —
-//  lives in `HikeLiveActivityController`; nothing here talks to ActivityKit.
+//  The Lock Screen half of following a trail. Precedence and rates are
+//  `HikeLiveActivityController`'s.
 //
 
 import Foundation
@@ -18,33 +12,17 @@ import OpenHikesShared
 extension BackgroundTrailTracker {
     // MARK: Live Activity
 
-    /// Puts the same payload the widget just received on the Lock Screen.
+    /// Puts the payload the widget just received on the Lock Screen. Called
+    /// after the one write both feeds pass through, so the activity stays true
+    /// with the phone locked, and keeps to the widget's rate.
     ///
-    /// Hooked here rather than in ``publishLiveFix(hike:profile:match:line:walk:)``
-    /// deliberately: this is the one funnel both feeds pass through, so a
-    /// hiker who locks the phone and keeps walking on significant-change
-    /// updates alone keeps an activity that is still telling the truth.
+    /// A snapshot with no live fix updates a running activity and never starts
+    /// one: opening a trail to look at it is not following it.
     ///
-    /// It also inherits the widget's 45-second throttle by construction, which
-    /// is the right rate for a follow — a matched position moves about fifty
-    /// metres in that time, and re-deriving one costs a whole route profile.
-    ///
-    /// A snapshot with no live fix updates a running activity but never starts
-    /// one. The difference matters: "off the trail" is worth saying to a
-    /// hiker who is following it, and is not a reason to put an activity in
-    /// front of someone who merely opened a trail to look at it.
-    ///
-    /// Neither does a fix along a trail whose walk has just been ended. That
-    /// end left its closing figures on the Lock Screen for
-    /// ``HikeLiveActivityController/finishedDismissAfter``, and every fix
-    /// after it — the hiker still standing on the route, or a background
-    /// match that was already in flight when End landed — carries no walk and
-    /// so reads as an ordinary follow. Starting one would put a second panel
-    /// beside a result that was deliberately left up, or replace it outright.
-    /// Only the *start* is refused: the widget going back to plain following
-    /// is the right thing for it to do, and a running activity keeps taking
-    /// its updates, which is what lets an already-published fix land in front
-    /// of the end that is queued behind it.
+    /// Nor does a fix along a trail whose walk has just ended, which would put
+    /// a second panel beside the walk's closing figures. Only the start is
+    /// refused: a running activity still takes the fix published ahead of a
+    /// queued end.
     func publishFollowActivity(_ snapshot: SharedTrailSnapshot) {
         guard let liveActivityController else { return }
         let subject = HikeActivityAttributes.Subject.following(hikeID: snapshot.hikeID)
@@ -59,14 +37,8 @@ extension BackgroundTrailTracker {
         )
     }
 
-    /// Takes a followed trail off the Lock Screen.
-    ///
-    /// No final panel and no lingering by default: a follow that merely
-    /// stopped has no result to leave behind, and a hiker who has switched
-    /// trails or turned following off has already said what they want to
-    /// see. A walk that *ended* is the exception, and passes its closing
-    /// figures with a dismiss delay, the way a finished recording does; an
-    /// abandoned one still passes `nil`.
+    /// Takes a followed trail off the Lock Screen: at once, unless a walk that
+    /// ended passes its closing figures and how long they stay.
     func endFollowActivity(
         hikeID: UUID?,
         finalState: HikeActivityAttributes.ContentState? = nil,

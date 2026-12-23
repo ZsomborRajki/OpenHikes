@@ -2,54 +2,40 @@
 //  HikeSearch.swift
 //  OpenHikes
 //
-//  Ranking the user's own hikes against the search query, and the memo that
-//  keeps that ranking off the sheet's per-body path.
+//  Ranks the hiker's own hikes against the search query, and keeps the ranking.
 //
 
 import Foundation
 import OpenHikesData
 
-/// Imported/recorded hikes whose name matches the current query, with names
-/// that start with the query ranked above ones that merely contain it —
-/// surfaced above map suggestions so a user's own trails come first.
+/// The hikes whose name matches the query, ranked by ``HikeNameMatch``.
 ///
-/// The name matched is ``Hike/displayTitle``, the one the rows and the detail
-/// view show: a renamed hike stores its new name in `customName` and leaves
-/// `title` at whatever the import called it, so ranking on `title` would make
-/// a trail unfindable by the only name the user has ever seen for it.
+/// The name matched is ``Hike/displayTitle``. A renamed hike keeps the import's
+/// name in `title`, so ranking on that would make it unfindable by the only
+/// name the hiker has seen for it.
 ///
-/// The ranking folds every name and sorts the survivors, so it is the one
-/// real cost in `MapSheetHikes.body` — and that body runs far more often than
-/// the query changes. Every detent change a sheet drag produces re-evaluates
-/// it, as does any unrelated invalidation while the field is focused (a
-/// completer result arriving, a selection changing). So the result is kept
-/// here, across body passes, rather than rebuilt on each one.
-///
-/// The cache is keyed by what the ranking actually reads: the trimmed query,
-/// and each hike's identity *and* display title in order. Names are part of
-/// the key because a rename changes the ranking without changing the list;
-/// identity is part of it because two trails can share a name, and returning
-/// the previous pass's `Hike` objects for a list that has since been replaced
-/// would hand the sheet rows pointing at deleted models.
+/// The ranking is kept across body passes, because `MapSheetHikes.body` runs
+/// far more often than the query changes: on every detent of a drag, for one.
+/// It is kept by the trimmed query and by each hike's identity and display
+/// title in order. A rename changes the ranking and not the list, and two hikes
+/// can share a name, so without the identity the sheet could be handed rows for
+/// deleted models.
 final class HikeSearch {
-    /// The trimmed query ``results`` answers. Empty means nothing is cached.
+    /// The trimmed query ``results`` answers. Empty means nothing is kept.
     private var query = ""
-    /// The `hikes` argument that produced ``results``, reduced to the two
-    /// properties the ranking depends on.
+    /// The `hikes` that produced ``results``, reduced to what the ranking
+    /// reads.
     private var inputs: [(id: UUID, displayTitle: String)] = []
     private var results: [Hike] = []
 
-    /// Full re-ranks performed. The memo is otherwise invisible from outside —
-    /// a cached pass and a recomputed one return the same hikes — so this is
-    /// what pins it in tests.
+    /// Full rankings performed, for the tests: a kept answer and a new one look
+    /// the same from outside.
     private(set) var rankingPasses = 0
 
     func rankedHikes(matching searchText: String, in hikes: [Hike]) -> [Hike] {
         let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        // No query, no results — and no reason to keep holding the last set of
-        // hikes, which clearing the search field is the user's way of saying
-        // they're done with. Retaining them here would keep a deleted trail's
-        // model alive for as long as the sheet is on screen.
+        // Nothing is kept for an empty field, or a deleted hike's model would
+        // live as long as the sheet is on screen.
         guard !trimmedQuery.isEmpty else {
             reset()
             return []
@@ -65,7 +51,7 @@ final class HikeSearch {
         return results
     }
 
-    /// Drops the cached ranking and everything it holds onto.
+    /// Drops the ranking and every hike it holds.
     func clear() { reset() }
 
     private func reset() {
@@ -74,9 +60,8 @@ final class HikeSearch {
         results = []
     }
 
-    /// Cheap enough to run on every body pass — the point of the whole
-    /// exercise — because it compares two values per hike and allocates
-    /// nothing, where the ranking folds a string per hike and then sorts.
+    /// Runs on every body pass, so it compares two values a hike and allocates
+    /// nothing.
     private func isCacheValid(for hikes: [Hike]) -> Bool {
         guard inputs.count == hikes.count else { return false }
         for (cached, hike) in zip(inputs, hikes)
@@ -86,13 +71,8 @@ final class HikeSearch {
         return true
     }
 
-    /// The ranking itself, over indices into the caller's array so the cached
-    /// key and the cached result are built from one pass over the names.
+    /// Indices into the caller's array.
     private static func rank(_ inputs: [(id: UUID, displayTitle: String)], matching query: String) -> [Int] {
-        // The rule itself lives in ``HikeNameMatch``. Siri and the pickers do
-        // not share it: ``HikeEntityQuery`` matches the App Group catalogue's
-        // copy of these names with a weaker rule of its own, as
-        // ``HikeNameMatch``'s header explains.
         HikeNameMatch.rankedIndices(of: inputs.map(\.displayTitle), matching: query)
     }
 }

@@ -2,29 +2,23 @@
 //  MovementWarningState.swift
 //  OpenHikes
 //
-//  The once-only warnings have two decisions: whether the latest observation
-//  warrants a banner, and whether the hiker got it. Keep the watch that would
-//  spend the allowance as a proposal until the notification centre has taken
-//  the banner. A refusal, of permission or of the banner, leaves the original
-//  watch unsaid without losing its dwell time, and the proposal waiting.
+//  The once-only warnings. Whether an observation warrants a banner and whether
+//  the hiker got one are two decisions, so the watch that would spend the
+//  allowance is kept as a proposal until the banner is posted. A refusal leaves
+//  the original watch unsaid, with its dwell.
 //
-//  The proposal's identity belongs to its uninterrupted condition. A rejoin,
-//  movement or an ended subject removes it; another eligible observation
-//  updates its wording while keeping the identity. An answer to a slow
-//  permission prompt can therefore use the latest facts, but cannot post for
-//  a departure or walk that replaced the one that asked, and a banner that
-//  lands after its condition ended counts against nothing newer.
+//  A proposal's identity lasts as long as its condition. So the answer to a
+//  slow prompt can use the latest facts, but cannot post for, or count against,
+//  a departure or a walk that has replaced the one that asked.
 //
-//  A pause, the switch or an earlier finish leaves the departure or the walk
-//  under way, so it cancels the proposal rather than removing it: a banner
-//  already on its way still counts when it lands. Only an observation that
-//  warrants a banner by itself makes a cancelled proposal eligible again.
+//  A pause, the switch or an earlier finish leaves the condition under way, so
+//  it cancels the proposal and does not remove it: a banner already on its way
+//  still counts when it lands. Only an observation that warrants a banner by
+//  itself makes a cancelled one eligible again.
 //
-//  Leaving the trail is also asked about in the app, and that needs nobody's
-//  permission. So a second watch counts the same departures for it, shown
-//  every fix the first is and committed as it observes: the question is asked
-//  on the fix the banner is first tried on, once per departure, whatever
-//  becomes of the banner.
+//  The app's own question about leaving the trail needs no permission, so a
+//  second watch counts the same departures for it, whatever becomes of the
+//  banner.
 //
 
 import Foundation
@@ -41,14 +35,12 @@ struct MovementWarningState {
         let watch: ReportedWatch
         let reminder: MovementReminder
         let expiresAt: Date?
-        /// Set by what withdraws a banner without ending its condition — see
-        /// this file's header.
+        /// Withdrawn, though its condition goes on: see this file's header.
         var isCancelled = false
     }
 
     private var offTrail = OffTrailWatch()
-    /// The departures ``offTrail`` counts, as the app's own question counts
-    /// them — see this file's header.
+    /// For the app's own question: see this file's header.
     private var offTrailQuestion = OffTrailWatch()
     private var dusk = DuskWatch()
     private var stillness = StillnessWatch()
@@ -80,8 +72,7 @@ struct MovementWarningState {
         return true
     }
 
-    /// Whether this fix is the one a departure becomes worth asking the hiker
-    /// about on: once per departure, on the fix
+    /// Whether to ask in the app about this departure: once, on the fix
     /// ``observeOffTrail(offRouteMeters:trailTitle:at:)`` first proposes its
     /// banner on. Shown every fix that one is.
     mutating func observeDeparture(offRouteMeters: Double?, at date: Date) -> Bool {
@@ -89,15 +80,13 @@ struct MovementWarningState {
     }
 
     mutating func observeOffTrail(offRouteMeters: Double?, trailTitle: String, at date: Date) -> Bool {
-        // An unmatched fix says nothing new, including about a warning that
-        // is already waiting for permission. The watch follows the same rule.
+        // An unmatched fix says nothing, about a waiting warning either.
         guard let offRouteMeters, offRouteMeters.isFinite else { return false }
         var reported = offTrail
         guard reported.observed(offRouteMeters: offRouteMeters, at: date) else {
             offTrail = reported
-            // The hysteresis band preserves an established departure. It
-            // cannot mature a new warning or a cancelled one, but it cannot
-            // cancel an already mature one either; only a true rejoin ends it.
+            // Between the two thresholds a departure goes on: that neither
+            // earns a new or a cancelled warning nor ends one that is waiting.
             if !reported.isOffTrail {
                 pendingWarnings[.leftTheTrail] = nil
             } else if let warning = pendingWarnings[.leftTheTrail], !warning.isCancelled {
@@ -142,8 +131,8 @@ struct MovementWarningState {
         return warning.reminder
     }
 
-    /// Counts proposal `id` as said. Its banner is on the hiker's screen, so
-    /// one cancelled while the banner was out counts as well.
+    /// Counts proposal `id` as said, even one cancelled while its banner was
+    /// out.
     mutating func reminderPosted(_ kind: MovementReminderKind, id: UUID) {
         guard let warning = pendingWarnings[kind], warning.id == id else { return }
         pendingWarnings[kind] = nil

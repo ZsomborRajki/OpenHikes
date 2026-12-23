@@ -5,202 +5,110 @@
 //  When a paused walk has stopped looking like a pause, and when a running
 //  recording has stopped looking like walking.
 //
-//  Both questions are the same shape and neither is answerable from a single
-//  fix. A hiker who steps out of a restaurant to find the toilets has moved;
-//  so has one who put the phone down at a viewpoint and had the GPS wander
-//  eighty metres around them. Neither is a hike being recorded with the
-//  recorder paused, and a reminder for either is the app crying wolf at
-//  somebody whose phone is in a pocket.
+//  A departure is measured from where the pause began, by two rules:
 //
-//  So the decision is made against *where the pause began*, over two rules
-//  that answer to different things:
+//  - Distance: how far away the hiker is, not how far they have walked. An
+//    accumulated total adds up every GPS wobble as well, so a phone left on a
+//    table walks half a kilometre in an hour.
+//  - Pace: how much of that came inside one short window, so that somebody who
+//    sets off on a bicycle hears about it within minutes.
 //
-//  * **Distance** — straight-line displacement from the anchor. Straight-line
-//    rather than accumulated, deliberately: an accumulated total is the sum of
-//    every GPS wobble as well as every step, so a phone left on a table for an
-//    hour walks half a kilometre on its own. Displacement cannot, because
-//    noise around one spot has nowhere to go.
-//  * **Pace** — how much of that displacement arrived inside one short
-//    window. This is the bicycle clause. A hiker who genuinely wandered off
-//    trips the distance rule eventually; somebody who set off at cycling pace
-//    covers the same ground in two minutes and should hear about it then,
-//    not half an hour later at the bottom of the valley.
-//
-//  The cost of being wrong is asymmetric and the numbers below are chosen for
-//  it. A missed reminder costs a hiker a kilometre of track. A spurious one
-//  costs them a banner they did not need, in the middle of a hike, having
-//  already told the app they were stopping — which is the worse failure, and
-//  the reason the thresholds are on the conservative side.
+//  The thresholds are on the cautious side. A missed reminder costs a kilometre
+//  of track, and a spurious one costs the hiker's trust in the next.
 //
 
 import Foundation
 import OpenHikesData
 
 /// The thresholds every reminder in this folder is decided by.
-///
-/// One enum rather than constants on the watches that read them, because
-/// together they describe one policy and the settings screen, the tests and the
-/// wording all have to be talking about the same numbers.
 nonisolated enum MovementReminderPolicy {
-    /// How far from the pause anchor is no longer a pause.
-    ///
-    /// Chosen to tell a wander from a departure. A trip from a restaurant
-    /// to the toilets is tens of metres and a large car park is barely more;
-    /// a hiker who has genuinely set off again clears this inside ten
-    /// minutes at hiking pace. Well above any plausible fix error too —
-    /// ``RecordingEnergyProfile/pausedWatch`` is a hundred-metre
-    /// configuration, and significant location changes are coarser still.
+    /// How far from where the pause began is no longer a pause. Past a wander,
+    /// such as a trip to a restaurant's toilets, and past any plausible fix
+    /// error (``RecordingEnergyProfile/pausedWatch`` is a hundred-metre
+    /// configuration), and about ten minutes at hiking pace.
     static let awayMeters = 500.0
 
-    /// The pace rule's distance, and the window it has to arrive in.
-    ///
-    /// 250 m inside two minutes is a shade over 2 m/s — a bicycle, a jog, or
-    /// a bus, and comfortably above a stroll around a car park. It exists to
-    /// shorten the *time* to a reminder for a hiker who is plainly leaving,
-    /// not to lower the bar: they still have to have covered real ground.
+    /// A shade over 2 m/s, which is a bicycle, a jog or a bus and well above a
+    /// stroll. It shortens the wait for a reminder, and still asks for real
+    /// ground covered.
     static let paceMeters = 250.0
     static let paceWindow: TimeInterval = 120
 
-    /// How long after a reminder the next one may be sent, and how many a
-    /// single pause may produce at all.
-    ///
-    /// A reminder the hiker ignored is information: either they meant to
-    /// pause, or their phone is in a pocket and a fourth banner will not
-    /// reach them any better than the third did. Both bounds apply — another
-    /// reminder needs another ``awayMeters`` *and* another quarter of an hour.
+    /// Both bounds apply: another reminder needs another ``awayMeters`` and
+    /// another quarter of an hour. A fourth banner would reach the hiker no
+    /// better than the third.
     static let quietFor: TimeInterval = 15 * 60
     static let maximumReminders = 3
 
-    /// How long a *running* recording has to see no movement before the app
-    /// suggests pausing it.
-    ///
-    /// Deliberately longer than most stops. A lunch, a summit photo and a
-    /// boot re-lace are all normal parts of a walk and none of them wants a
-    /// notification; a quarter of an hour without moving is a rest the hiker
-    /// might genuinely rather have out of their moving average.
+    /// How long a running recording sees no movement before the app suggests
+    /// pausing it. Longer than most stops, which want no notification.
     static let stillFor: TimeInterval = 15 * 60
 
-    /// How long an auto-pause lasts before the hiker is asked whether the
-    /// hike is over.
-    ///
-    /// Twice ``stillFor``, because an auto-pause has already taken the stop
-    /// out of every figure: the one question left is a recording forgotten
-    /// after the walk, still spending location at a recording's accuracy,
-    /// and a lunch is not that. Half an hour is past a summit and a coffee,
-    /// and short of the hours a drive home with the recording forgotten
-    /// would otherwise spend.
+    /// How long an auto-pause lasts before the hiker is asked whether the hike
+    /// is over. Twice ``stillFor``, because the stop is already out of every
+    /// figure: what is left to catch is a recording forgotten after the walk,
+    /// still spending location.
     static let autoPausedFor: TimeInterval = 30 * 60
 
-    /// How far off the line counts as having left the trail, for the purpose
-    /// of *telling* the hiker.
+    /// How far off the line counts as having left the trail, for telling the
+    /// hiker.
     ///
-    /// **Its own number rather than `BackgroundTrailTracker`'s, and the
-    /// difference is what the two are for.** `offRouteExitMeters` is 112 m —
-    /// the follow threshold plus hysteresis — and it is tuned for a *display*
-    /// status, where being wrong costs a word on a Lock Screen flickering.
-    /// Being wrong here costs a banner in somebody's pocket, and a hiker who
-    /// stops trusting those stops reading the one that mattered.
-    ///
-    /// 150 m because that is past what the terrain explains. A switchback
-    /// stacks legs 20–60 m apart, a forest road running parallel to a path
-    /// sits within about a hundred, and a GPS fix under tree cover or against
-    /// a rock face is routinely off by fifty. At 150 m none of those is the
-    /// explanation any more.
+    /// Past what the terrain explains: a switchback's legs are 20–60 m apart, a
+    /// forest road can run within a hundred metres of the path, and a fix under
+    /// trees or against a rock face is routinely off by fifty. Wider than
+    /// `BackgroundTrailTracker`'s `offRouteExitMeters`, where being wrong costs
+    /// only a word on a Lock Screen.
     static let offTrailMeters = 150.0
 
-    /// How long that has to hold before the hiker is told.
-    ///
-    /// The other half, and the half a distance alone cannot do: a single fix
-    /// at 200 m is as likely to be a bad fix as a wrong turn. Two minutes is
-    /// long enough that a walker covers 150–200 m of *committed* movement
-    /// away from the line, and short enough to still be useful — a hiker
-    /// three minutes down the wrong path can walk back up it, which is the
-    /// entire point of saying anything.
+    /// How long that has to hold. A single far fix is as likely a bad fix as a
+    /// wrong turn, and two minutes down the wrong path can still be walked
+    /// back.
     static let offTrailDwell: TimeInterval = 120
 
-    /// How far back onto the line counts as having rejoined it, which is what
-    /// re-arms the reminder.
-    ///
-    /// The plain follow threshold rather than ``offTrailMeters``, so coming
-    /// back is judged as promptly as the rest of the app judges it — the same
-    /// asymmetry `BackgroundTrailTracker` applies for the display, and for
-    /// the same reason. Between the two is a band where the hiker is neither
-    /// told again nor considered to have returned, which is exactly the
-    /// state a walker picking their way back along a faint path is in.
+    /// How far back onto the line counts as having rejoined it, which re-arms
+    /// the reminder. Between the two thresholds the hiker is neither told again
+    /// nor considered to have returned.
     static let onTrailAgainMeters = RouteProfile.followMatchThresholdMeters
 
-    /// The loosest fix the watch will measure a displacement with.
-    ///
-    /// A significant-location-change delivery can report accuracy in the
-    /// hundreds of metres, and a displacement measured between two of those is
-    /// not evidence of anything. Sized so a fix can be worse than the coarse
-    /// watch asks for and still be usable, while one that cannot tell
-    /// ``awayMeters`` from standing still is dropped.
+    /// The loosest fix a displacement is measured with: looser than the paused
+    /// watch asks for, and still able to tell ``awayMeters`` from standing
+    /// still.
     static let maximumFixAccuracy = 200.0
 }
 
-/// One paused subject's movement since it was paused.
+/// One paused subject's movement since it was paused, fed a distance from the
+/// anchor and not a position, so that a recording and a followed trail share
+/// one state machine.
 ///
-/// Fed a distance from the anchor rather than a position, which is what lets
-/// a recording (straight-line metres from the pause coordinate) and a followed
-/// trail (metres along the route from where the walk was paused) share one
-/// state machine and one set of thresholds.
+/// Earning a reminder and spending one are two steps, because permission stands
+/// between them: ``observe(awayMeters:at:)`` says when to try, and only
+/// ``spendReminder(at:)`` counts anything. A refused attempt leaves the
+/// allowance, which is for reminders the hiker could have heard, and the
+/// baseline, because the ground since is still unreported. The quiet period
+/// runs all the same, or every fix after the refusal would ask again.
 ///
-/// A value type with no clock of its own: every decision is a function of what
-/// it has been told, which is what makes the whole policy reachable from a
-/// test without waiting out a quarter of an hour.
-///
-/// **Earning a reminder and spending one are two steps, because permission
-/// sits between them.** ``observe(awayMeters:at:)`` says when to try, and only
-/// ``spendReminder(at:)``, once the notification centre has said yes, counts
-/// anything. So a refused attempt leaves the watch as it found it, apart from
-/// the moment the quiet period began:
-///
-/// * **The allowance stays.** It is for reminders the hiker could have heard,
-///   and a fourth banner is pointless only after three real ones.
-/// * **The baseline stays.** The ground since is still unreported, and moving
-///   the baseline over it would make the hiker cover it all again before the
-///   app could say anything.
-/// * **The quiet period runs.** A departure that earned a reminder goes on
-///   earning one with every fix until something is spent, so without this a
-///   refusal would be asked about again per fix. With it a refusal is asked
-///   about once a quarter of an hour, which also lets a later fix find a
-///   permission given in Settings by a hiker who never reopened the app.
-///
-/// ``PausedMovement`` is what waits for that answer.
+/// ``PausedMovement`` is what waits for the answer.
 nonisolated struct MovementWatch: Equatable, Sendable {
     private struct Sample: Equatable, Sendable {
         let awayMeters: Double
         let at: Date
     }
 
-    /// The reading the distance rule measures from. Starts at the anchor and
-    /// moves to wherever the hiker was each time a reminder is sent, so a
-    /// second reminder means another ``MovementReminderPolicy/awayMeters``
-    /// rather than the same ones being counted again.
+    /// Where the distance rule measures from: the anchor, and then wherever the
+    /// hiker was at the last reminder.
     private var baselineMeters = 0.0
-    /// The readings still inside the pace window. Never more than a handful:
-    /// a paused recording is watched at a hundred-metre filter at best, and
-    /// anything older than the window is dropped on the next observation.
+    /// The readings still inside the pace window.
     private var samples: [Sample] = []
-    /// The newest observation this watch has taken, which is what makes the
-    /// window a window.
-    ///
-    /// Observations are stamped with the *fix's* own time rather than with
-    /// the moment it was handed over, and those do not arrive in order:
-    /// significant-location-change delivery batches, and the first event
-    /// after monitoring starts is routinely a cached one. An out-of-order
-    /// reading is dropped rather than reordered — it says where the hiker
-    /// was, and the watch has already been told where they were later than
-    /// that.
+    /// The newest reading taken. A reading carries its fix's own time, and
+    /// fixes arrive out of order: significant-change delivery batches, and
+    /// often begins with a cached one. An older reading is dropped.
     private(set) var lastObservedAt: Date?
     private(set) var remindersSent = 0
-    /// When the quiet period began: the last attempt, whatever became of it,
-    /// or the reminder itself if that went out later.
+    /// The last attempt, whatever became of it, or the reminder itself if that
+    /// went out later.
     private var quietSince: Date?
-    /// How far from the anchor the hiker is, for as long as that has earned a
-    /// reminder nobody has heard yet. Current rather than frozen, so a
-    /// reminder held back by a refusal says how far they have come by now.
+    /// How far from the anchor the hiker is now, while that has earned a
+    /// reminder nobody has heard.
     private(set) var owedMeters: Double?
     /// Whether this pause has already said everything it is allowed to say.
     var isSpent: Bool {
@@ -209,22 +117,18 @@ nonisolated struct MovementWatch: Equatable, Sendable {
 
     /// Records how far from the anchor the hiker was at `date`.
     ///
-    /// - Parameter date: when the reading was *taken*, not when it arrived.
-    ///   The pace rule is a statement about the hiker's speed, so a batch of
-    ///   fixes handed over together must not read as a burst; a reading older
-    ///   than one already taken is dropped.
-    /// - Returns: whether to try reminding them now. Sending the reminder is
-    ///   the caller's job, and ``spendReminder(at:)`` is how it says one went
-    ///   out. Whatever earned this stands until then, in ``owedMeters``, so a
-    ///   reading that no longer earns anything is what takes it away.
+    /// - Parameter date: when the reading was taken, not when it arrived, so
+    ///   that a batch handed over together does not read as a burst.
+    /// - Returns: whether to try reminding them now. What earned it stands in
+    ///   ``owedMeters`` until it is spent, or until a reading earns nothing.
     mutating func observe(awayMeters: Double, at date: Date) -> Bool {
         if let lastObservedAt, date <= lastObservedAt { return false }
         lastObservedAt = date
         samples.removeAll { sample in
             date.timeIntervalSince(sample.at) > MovementReminderPolicy.paceWindow
         }
-        // Read before the new reading joins them, so the burst below is
-        // measured across the window rather than against itself.
+        // Read before the new reading joins them, or the burst would be
+        // measured against itself.
         let oldest = samples.first
         samples.append(Sample(awayMeters: awayMeters, at: date))
         let traveled = awayMeters - baselineMeters
@@ -237,9 +141,8 @@ nonisolated struct MovementWatch: Equatable, Sendable {
         }
         if let quietSince,
            date.timeIntervalSince(quietSince) < MovementReminderPolicy.quietFor {
-            // Only a reminder already waiting moves with the hiker. After one
-            // that went out nothing is owed, and this is the quiet period
-            // doing its job.
+            // Only a reminder already waiting moves with the hiker: after one
+            // that went out, nothing is owed.
             if owedMeters != nil { owedMeters = awayMeters }
             return false
         }
@@ -250,65 +153,49 @@ nonisolated struct MovementWatch: Equatable, Sendable {
 
     /// Spends the allowance on the reminder that is owed, if one still is.
     ///
-    /// - Parameter date: when it is going out. A reminder held back by a
-    ///   refusal goes out long after the fix that earned it, and the quiet
-    ///   period has to separate banners rather than fixes, or the next fix
-    ///   could post a second one straight after it.
-    /// - Returns: how far from the anchor the reminder is about, or `nil` when
-    ///   nothing is owed any more.
+    /// - Parameter date: when it is going out, which can be long after the fix
+    ///   that earned it. The quiet period separates banners, not fixes.
+    /// - Returns: how far from the anchor the reminder is about.
     mutating func spendReminder(at date: Date) -> Double? {
         guard let owed = owedMeters else { return nil }
         owedMeters = nil
         remindersSent += 1
-        // The later of the two. `date` is the wall clock and this counts in
-        // fix timestamps, so a post must never be able to move it back.
+        // `date` is the wall clock and this counts in fix timestamps, so a post
+        // must never move it back.
         quietSince = max(quietSince ?? date, date)
         baselineMeters = owed
-        // The window belongs to the burst that has just been spent; keeping it
-        // would let the same two hundred and fifty metres argue for the next
-        // reminder as well.
+        // Or the burst just spent would argue for the next reminder as well.
         samples.removeAll()
         return owed
     }
 
-    /// Lets go of the reminder that is owed, if one is, and spends nothing.
-    ///
-    /// For a reading the caller kept from this watch, as a recording keeps a
-    /// paused walk's: what is owed was worked out without it, so it may no
-    /// longer be true. The allowance, the baseline and the quiet period stay,
-    /// and the next reading the watch is shown decides afresh.
+    /// Lets go of the reminder that is owed and spends nothing, for a reading
+    /// the caller kept from this watch: what is owed may no longer be true.
     mutating func dropOwedReminder() {
         owedMeters = nil
     }
 
 }
 
-/// One pause's movement, counting a reminder only once its banner is posted.
-///
-/// A fix can arrive while a banner is with the notification centre, and what
-/// it earns depends on an answer nobody has yet. So for that long the pause is
-/// watched both ways, uncounted and counted, and the answer picks one: a
-/// refused banner then costs the pause nothing, and one that was posted is
-/// measured from the ground it told the hiker about.
+/// One pause's movement, counting a reminder only once its banner is posted. A
+/// fix can arrive while the banner is with the notification centre, so for that
+/// long the pause is watched both ways, uncounted and counted, and the answer
+/// picks one.
 nonisolated struct PausedMovement: Equatable, Sendable {
     private var watch = MovementWatch()
     /// ``watch`` with the banner now out already counted, or `nil` when none
     /// is out.
     private var watchIfPosted: MovementWatch?
 
-    /// How far from the anchor the hiker is, while that is a reminder nobody
-    /// is known to have heard.
     var owedMeters: Double? { watch.owedMeters }
 
-    /// Shows the pause a reading, and answers whether to try reminding the
-    /// hiker now. While a banner is out only what is earned on top of it is
-    /// worth another attempt.
+    /// Answers whether to try reminding the hiker now. While a banner is out,
+    /// only what is earned on top of it is worth another attempt.
     mutating func observe(awayMeters: Double, at date: Date) -> Bool {
         let isEarned = watch.observe(awayMeters: awayMeters, at: date)
         return watchIfPosted?.observe(awayMeters: awayMeters, at: date) ?? isEarned
     }
 
-    /// ``MovementWatch/dropOwedReminder()``, for a banner that is out as well.
     mutating func dropOwedReminder() {
         watch.dropOwedReminder()
         watchIfPosted?.dropOwedReminder()
@@ -329,19 +216,15 @@ nonisolated struct PausedMovement: Equatable, Sendable {
     }
 }
 
-/// A *running* recording's stillness, which is the mirror of ``MovementWatch``.
-///
-/// Fed the accumulator's own answer rather than a second opinion about
-/// displacement: ``RecordingDistanceAccumulator/isStationary`` is already what
-/// the recording screen, the energy policy and the saved distance are decided
-/// by, and a stillness rule of its own here would be a fourth answer to a
-/// question the app has settled three times.
+/// A running recording's stillness, by
+/// ``RecordingDistanceAccumulator/isStationary``, which the recording screen,
+/// the energy policy and the saved distance already go by.
 nonisolated struct StillnessWatch: Equatable, Sendable {
     private var stillSince: Date?
     private var hasReminded = false
 
-    /// - Returns: whether the hiker should be asked whether they meant to
-    ///   stop. Once per stop: moving again rearms it, and nothing else does.
+    /// - Returns: whether to ask the hiker if they meant to stop. Once per
+    ///   stop: only moving again re-arms it.
     mutating func observe(isStationary: Bool, at date: Date) -> Bool {
         guard isStationary else {
             stillSince = nil

@@ -2,78 +2,41 @@
 //  SignificantLocationRegistration.swift
 //  OpenHikes
 //
-//  The one significant-location-change registration this app has, and the
-//  reasons it has for wanting it.
+//  The app's one significant-location-change registration, and the reasons for
+//  wanting it.
 //
-//  `startMonitoringSignificantLocationChanges()` is not a property of the
-//  `CLLocationManager` it is called on. It registers the *app* with the
-//  location daemon — which is what lets the registration outlive the process
-//  and relaunch it — so a second manager calling `stop` cancels what the first
-//  one started, and neither of them can tell. Measured on 2026-09-17 on an
-//  iPhone 18 Pro simulator: one delivery reached the delegates of two
-//  different `CLLocationManager`s in this process, only one of which had
-//  started anything, and a `stop` issued on the other stood the whole thing
-//  down.
-//
-//  Two objects want that registration for unrelated reasons.
-//  ``BackgroundTrailTracker`` wants it while a followed trail is near, so a
-//  suspended app still matches fixes against it.
-//  ``SystemRecordingLocationSource`` wants it while a recording is paused, so
-//  the hiker who walks on can be asked whether to resume. With a manager of
-//  its own to start and stop, each one's `stop` would end what the other
-//  started: the tracker re-syncing would end the pause's watch, and a
-//  recording starting would end the tracker's matching.
-//
-//  So the decision is owned here, once. Delivery is not: each consumer keeps
-//  the manager it always had, because each needs its own delegate and
-//  CoreLocation hands a significant change to every manager in the process
-//  that has one. What changes is that `start` and `stop` now state a
-//  *reason's* wish, and CoreLocation hears one call per genuine transition.
+//  `startMonitoringSignificantLocationChanges()` registers the app with the
+//  location daemon, not the manager it is called on. So the registration
+//  outlives the process and can relaunch it, and one manager's `stop` cancels
+//  what another started, measured on a simulator. That is why start and stop
+//  are decided here, once. Delivery is not: every manager in the process with a
+//  delegate gets each change, so each consumer keeps its own.
 //
 
 import CoreLocation
 import Foundation
 
-/// Arbitrates the app's single significant-change registration between the
-/// reasons this app has for wanting it.
+/// Arbitrates the registration between the reasons for wanting it.
 final class SignificantLocationRegistration {
-    /// Why the app wants significant-change delivery.
     enum Reason: Hashable, CaseIterable, Sendable {
-        /// Background matching against a followed trail — see
-        /// ``BackgroundTrailTracker``. Meant to stay armed after the app
-        /// leaves the foreground.
+        /// Matching against a followed trail: ``BackgroundTrailTracker``.
         case trailMatching
-        /// Noticing that the hiker has walked on from a paused recording — see
-        /// ``SystemRecordingLocationSource/startMovementWatch()``. Also meant
-        /// to stay armed in the background, for as long as the pause lasts.
+        /// Noticing that the hiker has walked on from a paused recording:
+        /// ``SystemRecordingLocationSource/startMovementWatch()``.
         case pausedRecording
     }
 
-    /// The manager whose start and stop calls *are* this app's registration.
-    ///
-    /// Its own, rather than one of the consumers'. Which manager issues the
-    /// call does not matter — the registration is app-scoped, which is exactly
-    /// why two of them issuing calls without knowing about each other was a
-    /// bug — but it has to be *one*, and it has to be one no consumer can also
-    /// reach. Nothing is ever delivered to it: it has no delegate, and the
-    /// consumers are fed through the managers they already hold.
+    /// The one manager that start and stop are called on. No consumer can reach
+    /// it, and nothing is delivered to it, because it has no delegate.
     private let monitor: any SignificantLocationMonitor
 
     private var armedReasons: Set<Reason> = []
 
-    /// What this process has told CoreLocation, which is not the same question
-    /// as what it wants.
+    /// What this process has told CoreLocation.
     ///
-    /// Three states rather than a `Bool`, and the third is load-bearing rather
-    /// than pedantic. Significant-change monitoring outlives the process that
-    /// armed it, so a launch inherits whatever the previous one left and has no
-    /// way to ask what that was. A `Bool` starting at `false` would make the
-    /// first stand-down of a launch look like a no-op transition and skip it,
-    /// leaving that inherited registration standing — the exact leak
-    /// ``BackgroundTrailTracker``'s launch-time `syncMonitoring()` and
-    /// `HikeRecorder+State`'s unconditional `stopMovementWatch()` each exist to
-    /// close. ``unsaid`` differs from *both* answers, so whichever direction
-    /// this process's first call goes, it reaches CoreLocation.
+    /// ``unsaid`` differs from both answers, so the first call always goes out,
+    /// whichever way it goes: a launch inherits whatever the last one left, and
+    /// cannot ask what that was.
     private enum Issued {
         case unsaid
         case armed
@@ -82,20 +45,16 @@ final class SignificantLocationRegistration {
 
     private var issued: Issued = .unsaid
 
-    /// - Parameter monitor: what the start and stop calls reach. `nil`
-    ///   composes a real `CLLocationManager`, matching
-    ///   ``BackgroundTrailTracker/init(container:monitor:regionMonitor:defaults:liveActivityController:clock:widgetReload:lines:)``:
-    ///   a launch that must not have a location stack passes
-    ///   ``DormantLocationSource`` instead, and one that may passes nothing.
+    /// - Parameter monitor: `nil` composes a real `CLLocationManager`. A launch
+    ///   that must not have one passes a ``DormantLocationSource``.
     init(monitor: (any SignificantLocationMonitor)? = nil) {
         self.monitor = monitor ?? CLLocationManager()
     }
 
     /// The monitor to hand the consumer that wants delivery for `reason`.
     ///
-    /// - Parameter monitor: the consumer's own manager, which is what carries
-    ///   its delegate and answers its authorization questions. `nil` composes
-    ///   a real `CLLocationManager`, as everywhere else here.
+    /// - Parameter monitor: the consumer's own manager, which carries its
+    ///   delegate and answers its authorization questions.
     func client(
         for reason: Reason,
         monitor: (any SignificantLocationMonitor)? = nil
@@ -107,17 +66,11 @@ final class SignificantLocationRegistration {
         )
     }
 
-    /// What the app is currently registered for. A test seam, and the only
-    /// way to assert the thing this type exists to get right.
+    /// What the app is registered for. For the suites.
     var armed: Set<Reason> { armedReasons }
 
     /// States one reason's wish and brings CoreLocation in line with all of
-    /// them.
-    ///
-    /// Idempotent per reason, so re-stating a wish costs nothing — which
-    /// matters because ``BackgroundTrailTracker/syncMonitoring(trackingEnabled:)``
-    /// re-states its own on every authorization change, every selection and
-    /// every region crossing.
+    /// them. Stating a wish again costs nothing.
     private func setArmed(_ isArmed: Bool, for reason: Reason) {
         if isArmed {
             armedReasons.insert(reason)
@@ -136,30 +89,17 @@ final class SignificantLocationRegistration {
 }
 
 extension SignificantLocationRegistration {
-    /// One reason's view of the shared registration.
-    ///
-    /// Conforms to ``SignificantLocationMonitor`` so that the consumer which
-    /// used to hold a `CLLocationManager` of its own holds this instead and
-    /// changes nothing else: it answers the same members, and the questions
-    /// are forwarded to that consumer's own manager unchanged. The two
-    /// commands are the point — they state this reason's wish instead of
-    /// reaching CoreLocation, and the registration decides what CoreLocation
-    /// is told.
+    /// One reason's view of the shared registration: start and stop state that
+    /// reason's wish, and everything else is the consumer's own manager's.
     final class Client: SignificantLocationMonitor {
         private let reason: Reason
-        /// Strong, and the direction is deliberate: the registration holds no
-        /// reference back, so the consumers that own their clients are what
-        /// keep the one registration alive for as long as anything wants it.
+        /// Strong, so that the consumers keep the one registration alive. It
+        /// holds no reference back.
         private let registration: SignificantLocationRegistration
-        /// This consumer's own manager. Delivery is still per-manager — every
-        /// `CLLocationManager` in the process with a delegate receives a
-        /// significant change, whichever one armed it — so the consumer is fed
-        /// exactly as it was before this type existed.
         private let monitor: any SignificantLocationMonitor
 
-        /// Not called directly: ``SignificantLocationRegistration/client(for:monitor:)``
-        /// is the way in, because a client that is not one of *that*
-        /// registration's is a decision nobody is arbitrating.
+        /// Made only by
+        /// ``SignificantLocationRegistration/client(for:monitor:)``.
         init(
             reason: Reason,
             registration: SignificantLocationRegistration,
