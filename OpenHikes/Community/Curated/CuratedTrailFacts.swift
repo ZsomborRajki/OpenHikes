@@ -215,22 +215,15 @@ nonisolated extension CuratedTrailFacts {
         website = Self.link(tags["website"])
     }
 
-    /// How far apart a loop's two ends may be and still be one place, in
-    /// metres.
-    ///
-    /// A route relation is a bag of ways whose ends are wherever the mapper
-    /// stopped drawing, so a circuit around a lake routinely begins and ends
-    /// on opposite sides of the same car park. Generous enough to call that a
-    /// loop, tight enough that an out-and-back along a ridge is not one.
-    static let loopToleranceMeters: Double = 150
-
     /// The shape `roundtrip` claims, or the one the geometry shows.
     ///
     /// The tag first, because a mapper who wrote `roundtrip=yes` knows
     /// something the endpoints may not show — a route whose two ends are a
     /// street apart is still a loop to the person who walks it. Geometry
     /// second, because the tag is on 15% of Alpine relations and the question
-    /// is worth answering for the other 85%.
+    /// is worth answering for the other 85%. A line's two ends are wherever the
+    /// mapper stopped drawing, often opposite sides of one car park, so they
+    /// close within ``RouteShape/closingToleranceMeters``.
     ///
     /// `nil` only when there is no tag *and* no route to measure, which is the
     /// listing pass: a row in the list says nothing about shape until its line
@@ -257,7 +250,7 @@ nonisolated extension CuratedTrailFacts {
             from: first.clCoordinate,
             to: last.clCoordinate
         )
-        return gap <= loopToleranceMeters ? .loop : .pointToPoint
+        return gap <= RouteShape.closingToleranceMeters ? .loop : .pointToPoint
     }
 
     /// The web address `raw` names, if it names one this app will open.

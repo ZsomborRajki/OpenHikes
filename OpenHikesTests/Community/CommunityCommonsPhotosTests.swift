@@ -130,8 +130,7 @@ struct CommunityCommonsPhotosTests {
 
         #expect(photos.photos.count == 1)
         #expect(photos.photos.first?.pin.coordinate?.latitude == 47.7)
-        #expect(photos.photo(at: first.fileURL) == nil, "the last area's photograph is gone")
-        #expect(!photos.isSearching)
+        #expect(!photos.photos.contains { $0.fileURL == first.fileURL }, "the last area's photograph is gone")
     }
 
     /// A photograph's screen can be open over the map while the pill is

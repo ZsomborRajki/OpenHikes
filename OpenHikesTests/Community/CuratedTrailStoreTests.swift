@@ -83,7 +83,7 @@ extension CuratedTrailStoreTests {
         let store = CuratedTrailStore(directory: directory, clock: { .now })
         let trail = Self.trail(4_811_001, metersNorth: 0)
 
-        store.save(trail)
+        store.save([trail])
 
         #expect(store.trail(of: trail.relationID) == trail)
     }
@@ -108,7 +108,7 @@ extension CuratedTrailStoreTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let store = CuratedTrailStore(directory: directory, clock: clock.read)
-        store.save(Self.trail(4_811_001, metersNorth: 0))
+        store.save([Self.trail(4_811_001, metersNorth: 0)])
 
         clock.advance(by: OverpassCache.lifetime - Self.day)
         #expect(store.trail(of: 4_811_001) != nil, "inside the horizon it is still trusted")
@@ -134,7 +134,7 @@ extension CuratedTrailStoreTests {
         let overflow = 5
         for index in 0..<(CuratedTrailStore.maximumFiles + overflow) {
             clock.advance(by: 1)
-            store.save(Self.trail(Int64(4_811_001 + index), metersNorth: 0))
+            store.save([Self.trail(Int64(4_811_001 + index), metersNorth: 0)])
         }
 
         let files = try? FileManager.default.contentsOfDirectory(
@@ -160,10 +160,10 @@ extension CuratedTrailStoreTests {
         let clock = TestClock()
         let store = CuratedTrailStore(directory: directory, clock: clock.read)
         let favorite: Int64 = 4_811_001
-        store.save(Self.trail(favorite, metersNorth: 0))
+        store.save([Self.trail(favorite, metersNorth: 0)])
         for index in 1..<CuratedTrailStore.maximumFiles {
             clock.advance(by: 1)
-            store.save(Self.trail(Int64(4_811_001 + index), metersNorth: 0))
+            store.save([Self.trail(Int64(4_811_001 + index), metersNorth: 0)])
         }
 
         // Read it, then fill the directory past its ceiling.
@@ -172,7 +172,7 @@ extension CuratedTrailStoreTests {
         let overflow = 5
         for index in 0..<overflow {
             clock.advance(by: 1)
-            store.save(Self.trail(Int64(4_812_001 + index), metersNorth: 0))
+            store.save([Self.trail(Int64(4_812_001 + index), metersNorth: 0)])
         }
 
         #expect(store.trail(of: favorite) != nil)
@@ -189,9 +189,9 @@ extension CuratedTrailStoreTests {
         let directory = Self.scratch()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = CuratedTrailStore(directory: directory, clock: { .now })
-        store.save(Self.trail(4_811_003, metersNorth: 3000))
-        store.save(Self.trail(4_811_001, metersNorth: 1000))
-        store.save(Self.trail(4_811_002, metersNorth: 2000))
+        store.save([Self.trail(4_811_003, metersNorth: 3000)])
+        store.save([Self.trail(4_811_001, metersNorth: 1000)])
+        store.save([Self.trail(4_811_002, metersNorth: 2000)])
 
         let near = store.trails(near: Self.area(radiusMeters: 20_000), limit: 25)
 
@@ -206,8 +206,8 @@ extension CuratedTrailStoreTests {
         let directory = Self.scratch()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = CuratedTrailStore(directory: directory, clock: { .now })
-        store.save(Self.trail(4_811_001, metersNorth: 1000))
-        store.save(Self.trail(4_811_009, metersNorth: 90_000))
+        store.save([Self.trail(4_811_001, metersNorth: 1000)])
+        store.save([Self.trail(4_811_009, metersNorth: 90_000)])
 
         let near = store.trails(near: Self.area(radiusMeters: 20_000), limit: 25)
 
@@ -225,10 +225,10 @@ extension CuratedTrailStoreTests {
         let directory = Self.scratch()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = CuratedTrailStore(directory: directory, clock: { .now })
-        store.save(Self.trail(4_811_001, metersNorth: 1000))
+        store.save([Self.trail(4_811_001, metersNorth: 1000)])
         // Inside the ten-kilometre circle, and south of a rectangle about
         // five kilometres tall.
-        store.save(Self.trail(4_811_002, metersNorth: -4000))
+        store.save([Self.trail(4_811_002, metersNorth: -4000)])
         let visible = CommunitySearchArea(
             coordinate: Self.center,
             radiusMeters: CommunityQueryPolicy.minimumRadiusMeters,
@@ -248,7 +248,7 @@ extension CuratedTrailStoreTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = CuratedTrailStore(directory: directory, clock: { .now })
         for index in 0..<10 {
-            store.save(Self.trail(Int64(4_811_001 + index), metersNorth: Double(index + 1) * 100))
+            store.save([Self.trail(Int64(4_811_001 + index), metersNorth: Double(index + 1) * 100)])
         }
 
         let near = store.trails(near: Self.area(radiusMeters: 20_000), limit: 3)
@@ -264,7 +264,7 @@ extension CuratedTrailStoreTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let store = CuratedTrailStore(directory: directory, clock: clock.read)
-        store.save(Self.trail(4_811_001, metersNorth: 1000))
+        store.save([Self.trail(4_811_001, metersNorth: 1000)])
 
         clock.advance(by: OverpassCache.lifetime + Self.day)
 
@@ -291,12 +291,12 @@ extension CuratedTrailStoreTests {
         let clock = TestClock()
         let store = CuratedTrailStore(directory: directory, clock: clock.read)
         let favorite: Int64 = 4_811_001
-        store.save(Self.trail(favorite, metersNorth: 0))
+        store.save([Self.trail(favorite, metersNorth: 0)])
         for index in 1..<CuratedTrailStore.maximumFiles {
             clock.advance(by: 1)
             // Far enough out that only the favourite answers the search below,
             // so the re-stamp under test is the one this is about.
-            store.save(Self.trail(Int64(4_811_001 + index), metersNorth: 90_000))
+            store.save([Self.trail(Int64(4_811_001 + index), metersNorth: 90_000)])
         }
 
         clock.advance(by: 1)
@@ -305,7 +305,7 @@ extension CuratedTrailStoreTests {
 
         for index in 0..<5 {
             clock.advance(by: 1)
-            store.save(Self.trail(Int64(4_812_001 + index), metersNorth: 90_000))
+            store.save([Self.trail(Int64(4_812_001 + index), metersNorth: 90_000)])
         }
 
         #expect(store.trail(of: favorite) != nil)
@@ -322,10 +322,10 @@ extension CuratedTrailStoreTests {
         let clock = TestClock()
         let store = CuratedTrailStore(directory: directory, clock: clock.read)
         let distant: Int64 = 4_811_001
-        store.save(Self.trail(distant, metersNorth: 90_000))
+        store.save([Self.trail(distant, metersNorth: 90_000)])
         for index in 1..<CuratedTrailStore.maximumFiles {
             clock.advance(by: 1)
-            store.save(Self.trail(Int64(4_811_001 + index), metersNorth: 0))
+            store.save([Self.trail(Int64(4_811_001 + index), metersNorth: 0)])
         }
 
         clock.advance(by: 1)
@@ -333,7 +333,7 @@ extension CuratedTrailStoreTests {
             .contains { $0.relationID == distant })
 
         clock.advance(by: 1)
-        store.save(Self.trail(4_812_001, metersNorth: 0))
+        store.save([Self.trail(4_812_001, metersNorth: 0)])
 
         #expect(store.trail(of: distant) == nil, "the oldest file is still the oldest")
     }

@@ -289,7 +289,14 @@ struct CommunityHikeView: View {
         // The visit's rather than the screen's — see
         // ``CommunityPreviewSession/isTakingDown``.
         .communityFailureAlert("Couldn’t take it down", failure: Bindable(session).takeDownFailure)
-        .unlistedHikeCleanupAlert(failure: Bindable(session).unlistedCleanupFailure)
+        .unlistedCleanupAlert(failure: Bindable(session).unlistedCleanupFailure) { failure in
+            Text("""
+            The hike no longer appears for anybody, but the copy stored with its \
+            submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
+            To finish, take it down again before leaving this hike — once you leave, \
+            the app can’t reach that copy.
+            """)
+        }
         .onAppear {
             // `try?`, deliberately: this decides which button the screen
             // draws, and a store that cannot answer should offer *Save* and
@@ -1167,36 +1174,6 @@ extension CommunityHikeView {
         Task.detached(priority: .utility) {
             for task in work { await task?.value }
             try? FileManager.default.removeItem(at: directory)
-        }
-    }
-}
-
-// MARK: - The alert for the half-finished take-down
-
-private extension View {
-    /// What a take-down that unlisted the hike and could not delete its
-    /// submission ends in.
-    ///
-    /// Not ``communityFailureAlert(_:failure:)``, for the reason
-    /// ``CommunityPhotoActions``' own alert gives: that one says what could
-    /// not be done, and the take-down did happen. This says what happened and
-    /// what is left, the failure's own suggestion, and where the retry lives —
-    /// this screen's menu, since the listing cannot be opened again once the
-    /// hiker leaves it.
-    func unlistedHikeCleanupAlert(failure binding: Binding<CommunityFailure?>) -> some View {
-        alert(
-            "Taken down, but not deleted",
-            isPresented: binding.isPresent(),
-            presenting: binding.wrappedValue
-        ) { _ in
-            Button("OK", role: .cancel) { binding.wrappedValue = nil }
-        } message: { failure in
-            Text("""
-            The hike no longer appears for anybody, but the copy stored with its \
-            submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
-            To finish, take it down again before leaving this hike — once you leave, \
-            the app can’t reach that copy.
-            """)
         }
     }
 }

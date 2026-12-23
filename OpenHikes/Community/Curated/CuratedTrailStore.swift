@@ -113,11 +113,6 @@ nonisolated extension CuratedTrailStore {
         files.value(named: Self.fileName(for: relationID))
     }
 
-    /// Writes `trail` down, replacing whatever was there.
-    func save(_ trail: CuratedTrail) {
-        save([trail])
-    }
-
     /// Writes a whole geometry pass down, and trims once — a page is
     /// twenty-five routes, and a trim per route would read a directory of two
     /// hundred files twenty-five times for one search.

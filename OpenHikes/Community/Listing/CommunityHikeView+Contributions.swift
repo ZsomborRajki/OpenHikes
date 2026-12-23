@@ -29,8 +29,9 @@ import os
 import SwiftUI
 
 extension CommunityHikeView {
-    /// Where a failed contribution fetch goes instead of onto the screen.
-    static var contributionLogger: Logger {
+    /// Where a failed contribution or Commons fetch goes instead of onto the
+    /// screen.
+    static var fetchLogger: Logger {
         Logger(subsystem: "OpenHikes", category: "Community")
     }
 
@@ -66,7 +67,7 @@ extension CommunityHikeView {
                     downloadingInto: session.downloadDirectory
                 )
             } catch {
-                Self.contributionLogger.debug(
+                Self.fetchLogger.debug(
                     """
                     Could not load contributed photos: \
                     \(error.localizedDescription, privacy: .public)

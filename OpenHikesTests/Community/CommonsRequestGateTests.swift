@@ -162,7 +162,7 @@ struct CommonsRequestGateTests {
         #expect(searches.all.isEmpty, "the area's search waits for the question out before it")
         commons.answerHeldQuestion()
 
-        #expect(await restored == .picture(CommonsRefetchStub.thumbnail))
+        #expect(await restored == .found(CommonsRefetchStub.thumbnail))
         #expect(try await found.isEmpty)
         #expect(searches.all.count == 1)
     }

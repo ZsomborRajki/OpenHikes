@@ -468,7 +468,7 @@ nonisolated extension HikePhotoStore {
         // A page that names no file on Commons is one nothing can ask about.
         guard let copy = CommonsCopy(photo) else { return .refused }
         switch await commons.picture(of: copy) {
-        case .picture(let data):
+        case .found(let data):
             return write(data, restoring: photo)
         case .refused:
             return .refused

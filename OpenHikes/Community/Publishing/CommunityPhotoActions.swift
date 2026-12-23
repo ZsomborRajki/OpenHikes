@@ -164,7 +164,17 @@ struct CommunityPhotoActions: View {
             """)
         }
         .communityFailureAlert("Couldn’t take them down", failure: $takeDownFailure)
-        .unlistedCleanupAlert(failure: $unlistedCleanupFailure)
+        .unlistedCleanupAlert(failure: $unlistedCleanupFailure) { failure in
+            // This menu is the only way back to the submission: the trail
+            // stops drawing these photographs once they are unlisted, so a
+            // reopened gallery has no page for them.
+            Text("""
+            The photos are off the hike for everybody, but the copy stored with their \
+            submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
+            To finish, take them down again before leaving this photo — once you leave, \
+            the app can’t reach that copy.
+            """)
+        }
     }
 }
 
@@ -255,39 +265,6 @@ private extension CommunityPhotoActions {
                 unlistedCleanupFailure = cleanupFailure
                 HapticMoment.outcomeFailed.play()
             }
-        }
-    }
-}
-
-// MARK: - The alert for the half-finished one
-
-private extension View {
-    /// What a take-down that unlisted the photographs and could not delete
-    /// their submission ends in.
-    ///
-    /// Not ``communityFailureAlert(_:failure:)``: that one says what could not
-    /// be done and offers the failure's own suggestion, which for a take-down
-    /// that *did* happen would read as though it had not. This says what
-    /// happened and what is left, then the failure's own suggestion.
-    ///
-    /// And then where the retry lives, because that suggestion cannot say it.
-    /// This menu is the only way back to the submission: the trail behind the
-    /// gallery stops drawing these photographs the moment they are unlisted,
-    /// so a reopened gallery has no page for them and no menu to ask from.
-    func unlistedCleanupAlert(failure binding: Binding<CommunityFailure?>) -> some View {
-        alert(
-            "Taken down, but not deleted",
-            isPresented: binding.isPresent(),
-            presenting: binding.wrappedValue
-        ) { _ in
-            Button("OK", role: .cancel) { binding.wrappedValue = nil }
-        } message: { failure in
-            Text("""
-            The photos are off the hike for everybody, but the copy stored with their \
-            submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
-            To finish, take them down again before leaving this photo — once you leave, \
-            the app can’t reach that copy.
-            """)
         }
     }
 }

@@ -68,9 +68,6 @@ final class CommunityCommonsPhotos {
     /// first.
     private(set) var photos: [CommonsPhoto] = []
 
-    /// Whether a search is out.
-    private(set) var isSearching = false
-
     /// Counts the answers that landed and the clears, each of which can
     /// delete a file an open screen is showing. What ``CommonsPhotoView``
     /// keys its ``usable(_:)`` check on.
@@ -139,11 +136,6 @@ final class CommunityCommonsPhotos {
         filter.photosShown && !isHidden() ? photos : []
     }
 
-    /// The photograph whose downloaded copy is at `fileURL`.
-    func photo(at fileURL: URL) -> CommonsPhoto? {
-        photos.first { $0.fileURL == fileURL }
-    }
-
     /// Asks what was photographed in `area`, superseding a search still out.
     ///
     /// With the *Photos* chip off this asks nothing and forgets what was
@@ -156,7 +148,6 @@ final class CommunityCommonsPhotos {
             return
         }
         task?.cancel()
-        isSearching = true
         // A directory per search, so a superseded one still writing cannot
         // put a file beside the answer that replaced it.
         let target = StagedFiles.freshDirectory(in: launch)
@@ -184,7 +175,6 @@ final class CommunityCommonsPhotos {
     func clear() {
         task?.cancel()
         task = nil
-        if isSearching { isSearching = false }
         if !photos.isEmpty { photos = [] }
         StagedFiles.remove(directory)
         if let retired { StagedFiles.remove(retired) }
@@ -232,7 +222,6 @@ final class CommunityCommonsPhotos {
 
     private func receive(_ found: [CommonsPhoto], in target: URL) {
         task = nil
-        isSearching = false
         // An empty answer still replaces the last one: it is an answer about
         // the new area, and the old pictures are of somewhere else.
         if let retired { StagedFiles.remove(retired) }
