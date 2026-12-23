@@ -22,10 +22,6 @@ struct WatchLibraryPublicationTests {
 
     private static let catalog = SharedHikeCatalog(hikes: [])
 
-    private static func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "watch-library-publication-\(UUID().uuidString)"))
-    }
-
     private static func switches(
         autoPause: Bool = SettingsSwitch.autoPause.initial,
         junctionWarnings: Bool = SettingsSwitch.junctionWarnings.initial
@@ -37,7 +33,7 @@ struct WatchLibraryPublicationTests {
     /// taken: the watch is sent the switch as it stands at that write.
     @Test("a refused context stays pending, and the next write carries the newer switch")
     func refusedThenFlushedWithNewerSwitch() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         var publication = WatchLibraryPublication()
         publication.offer(Self.catalog)
 
@@ -62,7 +58,7 @@ struct WatchLibraryPublicationTests {
     /// notification with the same value finding nothing to send.
     @Test("a refused change of a switch is sent again, not taken as sent")
     func refusedSwitchChangeIsNotSent() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         var publication = WatchLibraryPublication()
         publication.offer(Self.catalog)
         try publication.flush(defaults: defaults) { _ in /* taken */ }
@@ -89,7 +85,7 @@ struct WatchLibraryPublicationTests {
 
     @Test("once taken, only a switch that moved makes the library pending again")
     func takenLibraryWaitsForAChange() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         var publication = WatchLibraryPublication()
         publication.offer(Self.catalog)
         try publication.flush(defaults: defaults) { _ in /* taken */ }
@@ -112,7 +108,7 @@ struct WatchLibraryPublicationTests {
 
     @Test("a switch moved and moved back before the library went leaves it pending")
     func switchMovedBackStaysPending() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         var publication = WatchLibraryPublication()
         publication.offer(Self.catalog)
         try publication.flush(defaults: defaults) { _ in /* taken */ }
@@ -132,7 +128,7 @@ struct WatchLibraryPublicationTests {
 
     @Test("nothing offered has nothing to send, whatever the switches do")
     func nothingOfferedSendsNothing() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         var publication = WatchLibraryPublication()
 
         defaults.set(false, forKey: SettingsSwitch.autoPause.key)

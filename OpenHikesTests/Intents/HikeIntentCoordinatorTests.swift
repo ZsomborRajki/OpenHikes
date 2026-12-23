@@ -26,11 +26,7 @@ final class HikeIntentCoordinatorTests {
     let container: ModelContainer
     let source = StubRecordingLocationSource()
     let clock = TestClock()
-    private let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent(
-            "intent-sandbox-\(UUID().uuidString)",
-            isDirectory: true
-        )
+    private let directory: URL
     /// The recorder behind the last coordinator made, held so it lives for
     /// the length of the test, and read where a test needs its phase or
     /// draft.
@@ -38,14 +34,7 @@ final class HikeIntentCoordinatorTests {
 
     init() throws {
         container = try Fixture.modelContainer()
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: directory)
+        directory = try Scratch.folder()
     }
 
     // MARK: - Starting
@@ -336,9 +325,7 @@ final class HikeIntentCoordinatorTests {
         let instance = HikeRecorder(
             container: container,
             source: source,
-            defaults: UserDefaults(
-                suiteName: "hike-intents-\(UUID().uuidString)"
-            ) ?? .standard,
+            defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(
                 read: { PowerState() },
                 observesNotifications: false

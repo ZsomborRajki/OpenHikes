@@ -137,7 +137,7 @@ struct JunctionGuideTests {
 
     init() throws {
         context = ModelContext(try Fixture.modelContainer())
-        defaults = try #require(UserDefaults(suiteName: "JunctionGuideTests-\(UUID().uuidString)"))
+        defaults = Scratch.defaults()
     }
 
     func walk() -> TrailWalkSession {

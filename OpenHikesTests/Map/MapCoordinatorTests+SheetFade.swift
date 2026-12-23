@@ -68,7 +68,7 @@ extension MapCoordinatorTests {
         view.junctionGuide = JunctionGuide(
             walk: walk,
             graph: nil,
-            defaults: try #require(UserDefaults(suiteName: "SheetFade-\(UUID().uuidString)")),
+            defaults: Scratch.defaults(),
             feed: HeldJunctionFeed(),
             voice: HeardJunctionVoice()
         )

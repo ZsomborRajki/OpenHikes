@@ -72,14 +72,7 @@ final class RouteTrimDestinationTests {
     let container: ModelContainer
 
     init() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "route-trim-destination/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
-        container.mainContext.autosaveEnabled = false
+        container = try Scratch.container()
     }
 
     /// Opens *Edit Route* on a saved recording that asks for a look, or on

@@ -205,7 +205,7 @@ struct HealthWorkoutRetryTests {
         init(store: ScriptedHealthStore) throws {
             container = try Fixture.modelContainer()
             writer = HealthKitWorkoutWriter(store: store)
-            defaults = try #require(UserDefaults(suiteName: "HealthWorkoutRetryTests-\(UUID().uuidString)"))
+            defaults = Scratch.defaults()
             defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
         }
 

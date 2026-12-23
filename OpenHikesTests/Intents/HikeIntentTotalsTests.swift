@@ -202,9 +202,7 @@ final class HikeIntentTotalsTests {
         let instance = HikeRecorder(
             container: container,
             source: StubRecordingLocationSource(),
-            defaults: UserDefaults(
-                suiteName: "hike-intent-totals-\(UUID().uuidString)"
-            ) ?? .standard,
+            defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(
                 read: { PowerState() },
                 observesNotifications: false

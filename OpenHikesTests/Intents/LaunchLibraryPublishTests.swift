@@ -150,9 +150,7 @@ final class LaunchLibraryPublishTests {
         let instance = HikeRecorder(
             container: container,
             source: StubRecordingLocationSource(),
-            defaults: UserDefaults(
-                suiteName: "launch-library-publish-\(UUID().uuidString)"
-            ) ?? .standard,
+            defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(
                 read: { PowerState() },
                 observesNotifications: false

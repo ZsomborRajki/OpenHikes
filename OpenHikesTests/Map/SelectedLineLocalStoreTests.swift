@@ -32,27 +32,12 @@ struct SelectedLineLocalStoreTests {
         let checked: Int
     }
 
-    /// Where the stores go: emptied once per run, never during one — see
-    /// `StoreSandbox` for why.
-    private static let sandbox: URL = {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "selected-line-local-store", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: root)
-        return root
-    }()
-
     /// A saved hike with its device-local row, read and then followed from
     /// the moment that read began, as the app follows a selection. Both
     /// stores are on disk, as the app opens them.
     private func stage() async throws -> Stage {
-        let directory = Self.sandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
+        let container = try Scratch.container()
         let main = container.mainContext
-        main.autosaveEnabled = false
         let hike = Fixture.hike(in: main, title: "Followed", route: SelectedLineStoreWatchTests.original)
         // The device-local row first, so that a walk's writes update it, as
         // every milestone after a walk's first does.

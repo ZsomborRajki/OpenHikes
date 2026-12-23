@@ -105,8 +105,8 @@ struct TrailPlacePinControllerTests {
     }
 
     @Test("the switch starts on and is remembered off")
-    func switchIsRemembered() throws {
-        let defaults = try #require(UserDefaults(suiteName: "TrailPlacePinControllerTests-\(UUID().uuidString)"))
+    func switchIsRemembered() {
+        let defaults = Scratch.defaults()
         #expect(TrailPlacePinController(defaults: defaults).showsPins)
 
         TrailPlacePinController(defaults: defaults).setShowsPins(false)

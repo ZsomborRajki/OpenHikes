@@ -12,10 +12,6 @@ import Testing
 
 @Suite("Settings switches")
 struct SettingsSwitchTests {
-    private func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "SettingsSwitchTests-\(UUID().uuidString)"))
-    }
-
     @Test("each switch keeps its stored key, and what it is until it is changed", arguments: [
         (SettingsSwitch.hikingRoutes, "settings.showsHikingRoutes", true),
         (.backgroundTracking, "settings.backgroundTrackingEnabled", false),
@@ -32,11 +28,11 @@ struct SettingsSwitchTests {
         (.autoSaveTiles, "settings.autoSaveTilesEnabled", false),
         (.saveHikesToHealth, "settings.savesHikesToHealth", false),
     ])
-    func switchContract(setting: SettingsSwitch, key: String, initial: Bool) throws {
+    func switchContract(setting: SettingsSwitch, key: String, initial: Bool) {
         #expect(setting.key == key)
         #expect(setting.initial == initial)
 
-        let defaults = try defaults()
+        let defaults = Scratch.defaults()
         #expect(defaults.isOn(setting) == initial, "nobody has touched it")
         for stored in [true, false] {
             defaults.set(stored, forKey: key)

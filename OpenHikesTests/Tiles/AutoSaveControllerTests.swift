@@ -88,10 +88,8 @@ struct AutoSaveControllerTests {
     /// carried it, on for every hike, when browsing was the only way the
     /// default map could be kept.
     @Test("the switch starts off, and is read from the defaults Settings writes it to")
-    func switchStartsOff() throws {
-        let suite = "AutoSaveControllerTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+    func switchStartsOff() {
+        let defaults = Scratch.defaults()
 
         #expect(!defaults.isOn(.autoSaveTiles), "nothing is saved for until the hiker asks")
         defaults.set(true, forKey: SettingsSwitch.autoSaveTiles.key)

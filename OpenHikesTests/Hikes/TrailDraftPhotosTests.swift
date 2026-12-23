@@ -74,14 +74,6 @@ struct TrailDraftPhotosTests {
         )
     }
 
-    /// A root of the suite's own, so its sweep never reaches another's.
-    private final class Root {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("TrailDraftPhotosTests-\(UUID().uuidString)", isDirectory: true)
-
-        deinit { try? FileManager.default.removeItem(at: url) }
-    }
-
     private static let area = CommunitySearchArea(
         coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: 13.0),
         radiusMeters: 1000
@@ -104,7 +96,7 @@ struct TrailDraftPhotosTests {
 
     @Test("a launch with no source cannot ask")
     func noSourceNoSearch() {
-        let photos = TrailDraftPhotos(source: nil, root: Root().url)
+        let photos = TrailDraftPhotos(source: nil, root: Scratch.path())
 
         #expect(!photos.isAvailable)
         #expect(!photos.search(in: Self.area))
@@ -112,9 +104,9 @@ struct TrailDraftPhotosTests {
 
     @Test("a search adds what it found, and a second leaves out what is already shown")
     func searchesAccumulate() async {
-        let root = Root()
+        let root = Scratch.path()
         let source = StubSource([Self.onTheLine, Self.offTheLine])
-        let photos = TrailDraftPhotos(source: source, root: root.url)
+        let photos = TrailDraftPhotos(source: source, root: root)
 
         await Self.searched(photos)
         #expect(photos.photos.count == 2)
@@ -126,7 +118,7 @@ struct TrailDraftPhotosTests {
 
     @Test("a second search while one is out is refused")
     func oneSearchAtATime() {
-        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: Root().url)
+        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: Scratch.path())
 
         #expect(photos.search(in: Self.area))
         #expect(!photos.search(in: Self.area))
@@ -136,8 +128,8 @@ struct TrailDraftPhotosTests {
 
     @Test("clearing forgets the photographs and deletes their files")
     func clearDeletesTheFiles() async throws {
-        let root = Root()
-        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: root.url)
+        let root = Scratch.path()
+        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: root)
         await Self.searched(photos)
         let file = try #require(photos.photos.first?.fileURL)
         let before = photos.directory
@@ -155,12 +147,12 @@ struct TrailDraftPhotosTests {
     /// into this drawing's directory by the time it lists the root.
     @Test("a launch sweeps what an earlier one left, and keeps this drawing's", .timeLimit(.minutes(1)))
     func launchSweepsEarlierLaunches() async throws {
-        let root = Root()
-        let earlier = root.url.appendingPathComponent("earlier", isDirectory: true)
+        let root = Scratch.path()
+        let earlier = root.appendingPathComponent("earlier", isDirectory: true)
         try FileManager.default.createDirectory(at: earlier, withIntermediateDirectories: true)
         try PhotoDiscoveryFixture.sampleImageData().write(to: earlier.appendingPathComponent("left.jpeg"))
 
-        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: root.url)
+        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: root)
         await Self.searched(photos)
         let file = try #require(photos.photos.first?.fileURL)
 
@@ -187,8 +179,8 @@ struct TrailDraftPhotosTests {
 
     @Test("a hand-off takes the files with it, so a discard after it deletes nothing it needs")
     func handOffKeepsTheFiles() async throws {
-        let root = Root()
-        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine, Self.offTheLine]), root: root.url)
+        let root = Scratch.path()
+        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine, Self.offTheLine]), root: root)
         await Self.searched(photos)
 
         let handOff = try #require(photos.handOff())
@@ -207,14 +199,14 @@ struct TrailDraftPhotosTests {
     /// nothing to place, and the line it saved is never read for it.
     @Test("a drawing with no photographs hands nothing over")
     func nothingFoundNothingHanded() {
-        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: Root().url)
+        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: Scratch.path())
 
         #expect(photos.handOff() == nil)
     }
 
     @Test("a line that passes none places nothing, and the files go")
     func nothingOnTheLine() async throws {
-        let photos = TrailDraftPhotos(source: StubSource([Self.offTheLine]), root: Root().url)
+        let photos = TrailDraftPhotos(source: StubSource([Self.offTheLine]), root: Scratch.path())
         await Self.searched(photos)
         let handOff = try #require(photos.handOff())
 
@@ -226,9 +218,9 @@ struct TrailDraftPhotosTests {
 
     @Test("the copies are credited, licensed, never the hiker's own, and not copied twice")
     func theCopiesAreCredited() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let sandbox = PhotoStoreSandbox()
-        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: root.url)
+        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: root)
         await Self.searched(photos)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)

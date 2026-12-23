@@ -59,22 +59,15 @@ struct TrailDraftPhotoControllerTests {
     nonisolated private static let middle = CLLocationCoordinate2D(latitude: 47.6, longitude: 13.0)
     nonisolated private static let camera = CLLocationCoordinate2D(latitude: 47.603, longitude: 13.0)
 
-    private final class Root {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("TrailDraftPhotoControllerTests-\(UUID().uuidString)", isDirectory: true)
-
-        deinit { try? FileManager.default.removeItem(at: url) }
-    }
-
     /// A maker that is up, over a map narrow enough to search, with every
     /// switch where a fresh install has it.
     private static func maker(
-        root: Root,
+        root: URL,
         filter: TrailPlaceFilter = TrailPlaceFilter(defaults: nil)
     ) -> TrailDraftController {
         let maker = TrailDraftController(
             placeFilter: filter,
-            photos: TrailDraftPhotos(source: OnePhotoSource(), root: root.url)
+            photos: TrailDraftPhotos(source: OnePhotoSource(), root: root)
         )
         maker.setEditing(true)
         maker.finder.regionDidSettle(
@@ -94,7 +87,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("the chip starts on, and the pill asks Commons with it")
     func thePillAsksForPhotographs() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root: root)
 
         #expect(maker.finder.filter.photosShown)
@@ -107,7 +100,7 @@ struct TrailDraftPhotoControllerTests {
     /// still wanted there is something left to ask for.
     @Test("with every kind off, the photos chip alone keeps the pill")
     func photosAloneKeepThePill() {
-        let root = Root()
+        let root = Scratch.path()
         let filter = TrailPlaceFilter(defaults: nil)
         for symbol in TrailPointQuery.searchableSymbols {
             filter.setShows(false, symbol)
@@ -121,7 +114,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("the chip off asks Commons nothing")
     func theChipOffAsksNothing() {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root: root)
         maker.setShowsPhotos(false)
 
@@ -134,7 +127,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("turning the chip off takes the photographs away and closes a card about one")
     func theChipOffTakesThemAway() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root: root)
         let url = try await Self.searched(maker)
         maker.select(.photo(url))
@@ -148,7 +141,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("hiding the places hides the photographs too, and keeps them")
     func thePlacesSwitchHidesThem() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root: root)
         let url = try await Self.searched(maker)
         maker.select(.photo(url))
@@ -163,7 +156,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("throwing the drawing away forgets its photographs")
     func discardForgetsThem() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root: root)
         _ = try await Self.searched(maker)
 
@@ -176,7 +169,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("a photograph's card offers Add Stop where the camera stood, named like a dropped pin")
     func theCardAddsAStopAtTheCamera() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root: root)
         let url = try await Self.searched(maker)
 
@@ -201,7 +194,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("Add Stop from a photograph puts a stop at the camera")
     func addStopFromAPhotograph() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root: root)
         _ = try await Self.searched(maker)
 

@@ -22,26 +22,6 @@ import Testing
 import UIKit
 #endif
 
-/// A store with its own directory, cleaned up when the test that made it ends.
-///
-/// A class rather than a value type so `deinit` can do the cleanup: Swift
-/// Testing gives a suite instance per test, so the sandbox's lifetime is
-/// already exactly the test's.
-nonisolated private final class PhotoSandbox: Sendable {
-    let root: URL
-    let store: HikePhotoStore
-
-    init() {
-        root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photo-sandbox-\(UUID().uuidString)", isDirectory: true)
-        store = HikePhotoStore(storageRoot: root)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: root)
-    }
-}
-
 @Suite("Hike photo store")
 struct HikePhotoStoreTests {
     nonisolated private static let sampleSide = 8
@@ -66,7 +46,7 @@ struct HikePhotoStoreTests {
 
     @Test("storing image bytes writes a file and reports the real format")
     func storeWritesFile() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let data = Self.sampleImageData()
         try #require(!data.isEmpty)
 
@@ -84,7 +64,7 @@ struct HikePhotoStoreTests {
 
     @Test("bytes that are not an image are refused rather than stored")
     func storeRefusesNonImageData() async {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let data = Data("not a picture".utf8)
 
         let photo = await offMain {
@@ -96,7 +76,7 @@ struct HikePhotoStoreTests {
 
     @Test("a coordinate handed in comes back on the photo")
     func storeKeepsCoordinate() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let coordinate = CLLocationCoordinate2D(
             latitude: Self.anchorLatitude,
             longitude: Self.anchorLongitude
@@ -119,7 +99,7 @@ struct HikePhotoStoreTests {
 
     @Test("a thumbnail is rendered once and read back from disk after that")
     func thumbnailIsPersisted() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
@@ -146,7 +126,7 @@ struct HikePhotoStoreTests {
 
     @Test("the viewer's image decodes from the stored file")
     func displayImageDecodes() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
@@ -164,7 +144,7 @@ struct HikePhotoStoreTests {
 
     @Test("removing a photo takes its file and its thumbnail with it")
     func removeDeletesEverything() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
@@ -185,7 +165,7 @@ struct HikePhotoStoreTests {
 
     @Test("removing a photo whose file is already gone is not an error")
     func removeToleratesMissingFiles() async {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         // What a partly-failed import leaves behind: metadata with nothing
         // under it.
         let orphan = HikePhoto()
@@ -197,7 +177,7 @@ struct HikePhotoStoreTests {
 
     @Test("a missing file decodes to nothing rather than crashing the gallery")
     func missingFileDecodesToNil() async {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let orphan = HikePhoto()
 
         #expect(await offMain { sandbox.store.thumbnail(for: orphan) } == nil)
@@ -207,8 +187,8 @@ struct HikePhotoStoreTests {
     /// Two roots stand in for two devices: the row travels, the file does not.
     @Test("two stores with different roots don't see each other's photos")
     func storesAreIsolatedByRoot() async throws {
-        let first = PhotoSandbox()
-        let second = PhotoSandbox()
+        let first = PhotoStoreSandbox()
+        let second = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
                 first.store.store(
@@ -229,7 +209,7 @@ struct HikePhotoStoreTests {
     /// a decode gives back as one `nil`.
     @Test("a photo's pixels are reported present exactly while its file is there")
     func hasImageFollowsTheFile() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
@@ -253,7 +233,7 @@ struct HikePhotoStoreTests {
 
     @Test("a sweep deletes the files no photo claims and keeps the ones it does")
     func reclaimRemovesOnlyUnclaimedFiles() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let kept = try #require(
             await offMain {
                 sandbox.store.store(
@@ -294,7 +274,7 @@ struct HikePhotoStoreTests {
     /// loss it exists to prevent.
     @Test("a file too young to have been attached yet is left alone")
     func reclaimSparesFilesInsideTheGracePeriod() async throws {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
         let inFlight = try #require(
             await offMain {
                 sandbox.store.store(
@@ -315,7 +295,7 @@ struct HikePhotoStoreTests {
 
     @Test("a sweep of a store that has never written anything is not an error")
     func reclaimToleratesAnAbsentDirectory() async {
-        let sandbox = PhotoSandbox()
+        let sandbox = PhotoStoreSandbox()
 
         #expect(await offMain { sandbox.store.reclaimOrphans(claimedBy: []) } == 0)
     }

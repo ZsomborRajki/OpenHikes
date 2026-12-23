@@ -38,9 +38,7 @@ enum LiveActivityHarness {
     /// reads its switch on every call, so a test that wrote to `.standard`
     /// would change the host app's behaviour for every suite after it.
     static func defaults(liveActivities: Bool = true) -> UserDefaults {
-        guard let defaults = UserDefaults(suiteName: "live-activity-\(UUID().uuidString)") else {
-            return .standard
-        }
+        let defaults = Scratch.defaults()
         defaults.set(liveActivities, forKey: SettingsSwitch.liveActivities.key)
         return defaults
     }

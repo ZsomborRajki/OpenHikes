@@ -89,7 +89,7 @@ final class BackgroundTrackingProximityTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         monitor.authorization = .always
         SharedStore.clear()

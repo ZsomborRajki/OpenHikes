@@ -48,14 +48,7 @@ final class HikeElevationRequestTests {
     let container: ModelContainer
 
     init() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "hike-elevation-request/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
-        container.mainContext.autosaveEnabled = false
+        container = try Scratch.container()
     }
 
     /// A line of 500 points heading north along `longitude`, with no heights.

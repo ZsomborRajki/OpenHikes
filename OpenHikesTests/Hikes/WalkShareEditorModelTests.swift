@@ -20,8 +20,8 @@ struct WalkShareEditorModelTests {
     private static let box = WalkShareFixture.box
 
     @Test("a box let go is stored as a share of the card, and remembered")
-    func placingStoresAShare() throws {
-        let (model, defaults) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.place")
+    func placingStoresAShare() {
+        let (model, defaults) = WalkShareFixture.model()
 
         model.place(.route, at: CGPoint(x: 100, y: 200))
 
@@ -30,8 +30,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a box let go against a margin is stored against it")
-    func placingKeepsAMargin() throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.margin")
+    func placingKeepsAMargin() {
+        let (model, _) = WalkShareFixture.model()
         let target = WalkShareLayout.target(
             center: CGPoint(x: 0.5, y: 0.25),
             translation: CGSize(width: -400, height: 0),
@@ -45,8 +45,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a pinch past the limits stops at them")
-    func resizingIsClamped() throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.resize")
+    func resizingIsClamped() {
+        let (model, _) = WalkShareFixture.model()
 
         model.resize(.stats, to: 50)
         #expect(model.layout[.stats].scale == WalkShareWidgetPlacement.scaleRange.upperBound)
@@ -55,8 +55,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("styles, line colour, figures, the date and the shape all reach the layout")
-    func optionsReachTheLayout() throws {
-        let (model, defaults) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.options")
+    func optionsReachTheLayout() {
+        let (model, defaults) = WalkShareFixture.model()
 
         model.setStyle(.card, of: .stats)
         model.setStyle(.card, of: .route)
@@ -77,8 +77,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("the first card opens with its figures selected, and no card after one was arranged")
-    func firstCardSelectsTheFigures() throws {
-        let (first, defaults) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.first")
+    func firstCardSelectsTheFigures() {
+        let (first, defaults) = WalkShareFixture.model()
         #expect(first.selection == .stats)
 
         first.setLineColor(.trail)
@@ -88,8 +88,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a hidden box leaves the card and its options go; Reset Layout brings it back")
-    func hidingAndReset() throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.hide")
+    func hidingAndReset() {
+        let (model, _) = WalkShareFixture.model()
         model.setFormat(.portrait)
         model.selection = .stats
 
@@ -109,9 +109,9 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a trail with no heights has no profile to show, whatever the layout says")
-    func unavailableBoxesAreNotShown() throws {
+    func unavailableBoxesAreNotShown() {
         let card = WalkShareFixture.card(elevation: .empty)
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.unavailable", card: card)
+        let (model, _) = WalkShareFixture.model(card: card)
 
         model.setHidden(false, .elevation)
 
@@ -122,8 +122,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("the other boxes a dragged one lines up with are the ones drawn, where they are drawn")
-    func framesOfTheOtherBoxes() throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.frames")
+    func framesOfTheOtherBoxes() {
+        let (model, _) = WalkShareFixture.model()
         #expect(model.frames(besides: .stats).isEmpty, "nothing has been measured yet")
 
         model.noteSize(Self.box, of: .route)
@@ -138,8 +138,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a pinch on the picture resizes the selected box, and only once the fingers lift")
-    func pinchOnThePictureResizesTheSelection() throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.pinch")
+    func pinchOnThePictureResizesTheSelection() {
+        let (model, _) = WalkShareFixture.model()
         model.selection = .route
         model.noteSize(Self.box, of: .route)
 
@@ -155,8 +155,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("with nothing selected a pinch resizes nothing")
-    func pinchWithNoSelection() throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.nopinch")
+    func pinchWithNoSelection() {
+        let (model, _) = WalkShareFixture.model()
         model.selection = nil
 
         model.pinchSelection(by: 2)
@@ -168,8 +168,8 @@ struct WalkShareEditorModelTests {
     // MARK: The picture
 
     @Test("a card with no picture yet is framed as nothing, and cannot be moved")
-    func noPictureNoFraming() throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.nopicture")
+    func noPictureNoFraming() {
+        let (model, _) = WalkShareFixture.model()
 
         model.setPhotoFrame(WalkSharePhotoFrame(zoom: 3, offset: CGVector(dx: 1, dy: 1)))
         model.framePicture(movedBy: CGSize(width: 50, height: 0), zoomedBy: 2)
@@ -180,8 +180,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("the picture is never framed to show anything but itself")
-    func photoFrameIsClamped() async throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.photo")
+    func photoFrameIsClamped() async {
+        let (model, _) = WalkShareFixture.model()
         await model.show(.library) { WalkShareFixture.photo() }
 
         model.setPhotoFrame(WalkSharePhotoFrame(zoom: 0.1, offset: CGVector(dx: 3, dy: -3)))
@@ -192,8 +192,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a finger moving the picture is drawn as it goes and kept when it lifts")
-    func framingFollowsTheFinger() async throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.framing")
+    func framingFollowsTheFinger() async {
+        let (model, _) = WalkShareFixture.model()
         await model.show(.library) { WalkShareFixture.photo() }
 
         model.framePicture(movedBy: CGSize(width: -40, height: 0), zoomedBy: 1)
@@ -207,7 +207,7 @@ struct WalkShareEditorModelTests {
 
     @Test("a chosen picture lands with its blurred copy, framed afresh")
     func choosingAPicture() async throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.choose")
+        let (model, _) = WalkShareFixture.model()
         let id = UUID()
         await model.show(.library) { WalkShareFixture.photo() }
         model.setPhotoFrame(WalkSharePhotoFrame(zoom: 2, offset: .zero))
@@ -223,8 +223,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a picture that cannot be opened leaves the card as it was, and says so only when asked for")
-    func failedChoice() async throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.failed")
+    func failedChoice() async {
+        let (model, _) = WalkShareFixture.model()
 
         await model.show(.photo(UUID()), reportsFailure: false) { nil }
         #expect(model.picture == nil && !model.loadFailed, "the picture a card opens on fails quietly")
@@ -237,8 +237,8 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a slow picture that lands after a newer choice is dropped")
-    func newerChoiceWins() async throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.newer")
+    func newerChoiceWins() async {
+        let (model, _) = WalkShareFixture.model()
         let slowID = UUID()
         let (gate, open) = AsyncStream<Void>.makeStream()
 
@@ -260,7 +260,7 @@ struct WalkShareEditorModelTests {
 
     @Test("with no map to be had, Map is the trail on the hike's colour, and the route box goes")
     func mapWithoutAMap() async throws {
-        let (model, _) = try WalkShareFixture.model(suite: "WalkShareEditorModelTests.poster")
+        let (model, _) = WalkShareFixture.model()
         model.selection = .route
 
         await model.showMap()
@@ -275,10 +275,9 @@ struct WalkShareEditorModelTests {
     }
 
     @Test("a map is drawn in the card's shape, and again only when the shape changes")
-    func mapFollowsTheShape() async throws {
+    func mapFollowsTheShape() async {
         let asked = WalkShareMapAsks()
-        let (model, _) = try WalkShareFixture.model(
-            suite: "WalkShareEditorModelTests.map",
+        let (model, _) = WalkShareFixture.model(
             mapRenderer: asked.renderer
         )
 
@@ -301,11 +300,10 @@ struct WalkShareEditorModelTests {
     /// and the photo then cannot be opened: the card is left on the story's
     /// map, which a square would cut, its maker's mark with it.
     @Test("a map left on the card in another shape is drawn again, and is not sent until it is")
-    func aMapOfAnotherShapeIsDrawnAgain() async throws {
+    func aMapOfAnotherShapeIsDrawnAgain() async {
         let held = WalkShareHeldMap()
         defer { held.release() }
-        let (model, _) = try WalkShareFixture.model(
-            suite: "WalkShareEditorModelTests.mapShape",
+        let (model, _) = WalkShareFixture.model(
             mapRenderer: held.renderer
         )
         await model.showMap()

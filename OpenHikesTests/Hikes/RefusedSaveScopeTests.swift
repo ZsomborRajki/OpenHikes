@@ -136,7 +136,7 @@ struct RefusedSaveScopeTests {
     func aRefusedDeletionKeepsPendingWork(refusesEverySave: Bool) throws {
         let container = try Fixture.modelContainer()
         let context = Self.mainContext(of: container)
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let doomed = Fixture.hike(in: context, title: "On its way out") { $0.listOrder = 1 }
         let other = Fixture.hike(in: context, title: "Other hike")
         try context.save()
@@ -169,7 +169,7 @@ struct RefusedSaveScopeTests {
     func aRefusedDeletionKeepsTheHikesRows(refusesEverySave: Bool) throws {
         let container = try Fixture.modelContainer()
         let context = Self.mainContext(of: container)
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let doomed = Fixture.hike(in: context, title: "Walked")
         doomed.addPlaces([TrailPlace(latitude: Line.middle, longitude: Line.longitude, name: "Spring")], in: context)
         let walk = HikeWalk(
@@ -222,7 +222,7 @@ struct RefusedSaveScopeTests {
         let container = try Fixture.modelContainer()
         let context = Self.mainContext(of: container)
         let sandbox = TileSandbox()
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
         let doomed = Fixture.hike(in: context, title: "On its way out")
         let survivor = Fixture.hike(in: context, title: "Being browsed")
@@ -274,7 +274,7 @@ struct RefusedSaveScopeTests {
         let container = try Fixture.modelContainer()
         let context = Self.mainContext(of: container)
         let sandbox = TileSandbox()
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
         let hike = Fixture.hike(in: context)
         try context.save()

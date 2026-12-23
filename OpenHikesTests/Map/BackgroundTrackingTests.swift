@@ -89,13 +89,6 @@ final class StubLocationMonitor: SignificantLocationMonitor {
     }
 }
 
-/// A `UserDefaults` nobody else in the process is reading, so a test can seed
-/// a "previous launch" without editing the host app's own settings.
-func makeScratchDefaults() throws -> UserDefaults {
-    let suite = "OpenHikesTests.\(UUID().uuidString)"
-    return try #require(UserDefaults(suiteName: suite))
-}
-
 /// No App Group needed: none of these publish anything. They're about which
 /// CoreLocation calls the tracker makes, and when.
 @Suite("Background tracking authorization")
@@ -111,7 +104,7 @@ final class BackgroundTrackingAuthorizationTests {
 
     init() throws {
         container = try Fixture.modelContainer()
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
     }
 
     @discardableResult private func makeTracker() -> BackgroundTrailTracker {

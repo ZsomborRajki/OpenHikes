@@ -18,8 +18,7 @@ struct GPXInboxTests {
     /// A stand-in for the container's `Documents/Inbox`, so the checks below
     /// never depend on — or write into — the test host's real container.
     private func makeInbox() throws -> URL {
-        let inbox = FileManager.default.temporaryDirectory
-            .appending(path: "Inbox-\(UUID().uuidString)")
+        let inbox = Scratch.path()
             .appending(path: "Inbox", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(
             at: inbox,
@@ -47,9 +46,8 @@ struct GPXInboxTests {
         let inbox = try makeInbox()
         let picked = try writeFile(
             named: "picked-\(UUID().uuidString).gpx",
-            in: FileManager.default.temporaryDirectory
+            in: Scratch.folder()
         )
-        defer { try? FileManager.default.removeItem(at: picked) }
 
         #expect(!GPXInbox.isCopy(picked, inbox: inbox))
     }
@@ -62,13 +60,11 @@ struct GPXInboxTests {
     func resolvesSymlinks() throws {
         let inbox = try makeInbox()
         let copied = try writeFile(named: "route.gpx", in: inbox)
-        let link = FileManager.default.temporaryDirectory
-            .appending(path: "link-\(UUID().uuidString)")
+        let link = try Scratch.folder().appending(path: "link")
         try FileManager.default.createSymbolicLink(
             at: link,
             withDestinationURL: inbox
         )
-        defer { try? FileManager.default.removeItem(at: link) }
 
         #expect(GPXInbox.isCopy(link.appending(path: "route.gpx"), inbox: inbox))
         #expect(GPXInbox.isCopy(copied, inbox: link))
@@ -79,9 +75,8 @@ struct GPXInboxTests {
     func toleratesMissingInbox() throws {
         let picked = try writeFile(
             named: "picked-\(UUID().uuidString).gpx",
-            in: FileManager.default.temporaryDirectory
+            in: Scratch.folder()
         )
-        defer { try? FileManager.default.removeItem(at: picked) }
 
         #expect(!GPXInbox.isCopy(picked, inbox: nil))
     }
@@ -113,9 +108,8 @@ struct GPXInboxTests {
     func keepsPickedFile() async throws {
         let picked = try writeFile(
             named: "picked-\(UUID().uuidString).gpx",
-            in: FileManager.default.temporaryDirectory
+            in: Scratch.folder()
         )
-        defer { try? FileManager.default.removeItem(at: picked) }
 
         await GPXInbox.discardCopy(at: picked)
 

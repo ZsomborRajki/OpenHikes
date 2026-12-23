@@ -65,7 +65,7 @@ final class WalkMoveTests {
         hike = Fixture.hike(in: context, title: "Ridge", route: Self.route)
         try context.save()
         profile = RouteProfile(route: hike.route)
-        let defaults = try makeScratchDefaults()
+        let defaults = Scratch.defaults()
         try #require(!defaults.isOn(.backgroundTracking), "the premise: the switch is off unless turned on")
         tracker = BackgroundTrailTracker(
             container: container,

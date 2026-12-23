@@ -25,7 +25,7 @@ struct WeatherPollHarness {
         notifier: (any MovementReminderNotifying)? = nil,
         locationManager: LocationManager = LocationManager()
     ) throws {
-        let defaults = try #require(UserDefaults(suiteName: "weather-poll-\(UUID().uuidString)"))
+        let defaults = Scratch.defaults()
         store = WeatherReadingStore(defaults: defaults)
         manager = WeatherManager(
             store: store,

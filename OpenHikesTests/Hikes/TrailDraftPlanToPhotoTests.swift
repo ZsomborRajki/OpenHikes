@@ -19,17 +19,10 @@ import Testing
 struct TrailDraftPlanToPhotoTests {
     private static let camera = CLLocationCoordinate2D(latitude: 47.603, longitude: 13.0)
 
-    private final class Root {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("TrailDraftPlanToPhotoTests-\(UUID().uuidString)", isDirectory: true)
-
-        deinit { try? FileManager.default.removeItem(at: url) }
-    }
-
     /// A photograph downloaded into a directory of the *Community* tab's —
     /// one the maker does not own.
-    private static func photo(in root: Root) throws -> CommonsPhoto {
-        let found = root.url.appending(path: "found")
+    private static func photo(in root: URL) throws -> CommonsPhoto {
+        let found = root.appending(path: "found")
         try FileManager.default.createDirectory(at: found, withIntermediateDirectories: true)
         let file = found.appendingPathComponent("commons-1.jpeg")
         try PhotoDiscoveryFixture.sampleImageData().write(to: file)
@@ -47,8 +40,8 @@ struct TrailDraftPlanToPhotoTests {
         )
     }
 
-    private static func maker(_ root: Root) -> TrailDraftController {
-        TrailDraftController(photos: TrailDraftPhotos(root: root.url.appending(path: "maker")))
+    private static func maker(_ root: URL) -> TrailDraftController {
+        TrailDraftController(photos: TrailDraftPhotos(root: root.appending(path: "maker")))
     }
 
     private static func isCamera(_ waypoint: TrailWaypoint?) -> Bool {
@@ -57,7 +50,7 @@ struct TrailDraftPlanToPhotoTests {
 
     @Test("an empty drawing gets the camera as its destination, with the start left open")
     func emptyDrawing() throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root)
 
         maker.plan(to: try Self.photo(in: root))
@@ -70,7 +63,7 @@ struct TrailDraftPlanToPhotoTests {
 
     @Test("a drawing with an end already gets a new one, the old end becoming a stop")
     func drawingWithAnEnd() throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root)
         maker.setEditing(true)
         maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.59, longitude: 12.99))
@@ -85,7 +78,7 @@ struct TrailDraftPlanToPhotoTests {
 
     @Test("a drawing with only a start gets the camera in its open destination")
     func drawingWithOnlyAStart() throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root)
         maker.setEditing(true)
         maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.59, longitude: 12.99))
@@ -100,7 +93,7 @@ struct TrailDraftPlanToPhotoTests {
 
     @Test("the maker is asked to open")
     func asksToOpen() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root)
         let requests = maker.openRequests()
 
@@ -112,7 +105,7 @@ struct TrailDraftPlanToPhotoTests {
 
     @Test("the photograph goes onto the maker's map with a file of its own, once")
     func photographIsAdopted() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root)
         let photo = try Self.photo(in: root)
 
@@ -129,7 +122,7 @@ struct TrailDraftPlanToPhotoTests {
 
     @Test("a photograph adopted while the drawing is thrown away is not kept")
     func adoptionAfterDiscard() async throws {
-        let root = Root()
+        let root = Scratch.path()
         let maker = Self.maker(root)
 
         let copying = maker.photos.adopt(try Self.photo(in: root))

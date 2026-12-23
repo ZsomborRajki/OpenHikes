@@ -61,7 +61,7 @@ extension HikeDeletionTests {
     @Test("a refused deletion gives the hike back its tile claims and its auto-save")
     func refusedDeletionRestoresAutoSave() async throws {
         let sandbox = TileSandbox()
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (hike, controller) = try await Self.autoSavingHike(in: context, sandbox: sandbox)
 
@@ -91,7 +91,7 @@ extension HikeDeletionTests {
     @Test("a committed deletion folds the drain window in before it plans the tiles")
     func committedDeletionFoldsBeforePlanning() async throws {
         let sandbox = TileSandbox()
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (hike, controller) = try await Self.autoSavingHike(in: context, sandbox: sandbox)
 

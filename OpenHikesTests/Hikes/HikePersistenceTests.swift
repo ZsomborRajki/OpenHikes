@@ -17,32 +17,17 @@ import Testing
 
 @Suite("Hike persistence")
 struct HikePersistenceTests {
-    /// A store file of this test's own, deleted with the sandbox directory.
-    private let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("hikestore-\(UUID().uuidString)", isDirectory: true)
+    /// Where this test's own store files go.
+    private let directory: URL
 
-    private var storeURL: URL {
-        directory.appendingPathComponent("OpenHikes.store")
-    }
-
-    /// The sidecar's own file. Separate from ``storeURL`` because the two are
-    /// separate stores — see ``HikeLocalState``.
-    private var localStoreURL: URL {
-        directory.appendingPathComponent("OpenHikesLocal.store")
-    }
-
-    private func makeDirectory() throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    }
-
-    private func removeDirectory() {
-        try? FileManager.default.removeItem(at: directory)
+    init() throws {
+        directory = try Scratch.folder()
     }
 
     /// A container over this test's own files. Deliberately *not*
     /// `isStoredInMemoryOnly` — the point is the disk.
     private func openContainer() throws -> ModelContainer {
-        try ModelContainer.openHikes(url: storeURL, localURL: localStoreURL)
+        try Scratch.container(in: directory)
     }
 
     // MARK: Round trip
@@ -51,9 +36,6 @@ struct HikePersistenceTests {
     /// container being torn down, and the file being opened again.
     @Test("a hike written to disk comes back whole")
     func hikeSurvivesAReopen() throws {
-        try makeDirectory()
-        defer { removeDirectory() }
-
         let id = UUID()
         let date = Date(timeIntervalSince1970: 1_750_000_000)
         do {
@@ -123,9 +105,6 @@ struct HikePersistenceTests {
     /// a point with no elevation and no timestamp is ordinary in a GPX file.
     @Test("the stored route survives point for point")
     func routeSurvivesAReopen() throws {
-        try makeDirectory()
-        defer { removeDirectory() }
-
         let id = UUID()
         let route = Fixture.ridgeRoute + [RouteCoordinate(latitude: 37.34, longitude: -122.03)]
         do {
@@ -147,9 +126,6 @@ struct HikePersistenceTests {
     /// it when the hike goes.
     @Test("a walk written to disk comes back whole and cascades with its hike")
     func walkSurvivesAReopenAndCascades() throws {
-        try makeDirectory()
-        defer { removeDirectory() }
-
         let hikeID = UUID()
         let walkID = UUID()
         let startedAt = Date(timeIntervalSince1970: 1_750_000_000)
@@ -211,9 +187,6 @@ struct HikePersistenceTests {
     /// time on a screen that had said Paused since the tap.
     @Test("a Pause the store refuses does not come back as a paused walk")
     func refusedPauseIsNotDurable() throws {
-        try makeDirectory()
-        defer { removeDirectory() }
-
         let hikeID = UUID()
         let startedAt = Date(timeIntervalSince1970: 1_750_000_000)
         let now = startedAt.addingTimeInterval(600)
@@ -293,9 +266,6 @@ struct HikePersistenceTests {
     /// or a "deleted" hike comes back on the next launch still claiming tiles.
     @Test("a deleted hike stays deleted")
     func deletionSurvivesAReopen() throws {
-        try makeDirectory()
-        defer { removeDirectory() }
-
         let id = UUID()
         do {
             let container = try openContainer()

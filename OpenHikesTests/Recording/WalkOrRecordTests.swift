@@ -57,7 +57,7 @@ final class WalkOrRecordTests {
         let instance = HikeRecorder(
             container: container,
             source: source,
-            defaults: UserDefaults(suiteName: "walk-or-record-\(UUID().uuidString)") ?? .standard,
+            defaults: Scratch.defaults(),
             // Never the process-wide monitor in a test: it would assert
             // against the machine's battery rather than against the policy.
             powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
@@ -311,7 +311,7 @@ final class WalkOrRecordTests {
     /// The suites above hand their session the recorder's answer themselves;
     /// this holds the composition root to handing over the same one.
     @Test("the app's walk session asks the recorder whether a recording is under way")
-    func composedSessionAsksTheRecorder() async throws {
+    func composedSessionAsksTheRecorder() async {
         let hikeRecorder = makeRecorder()
         let session = OpenHikesModel.makeWalkSession(
             container,
@@ -319,7 +319,7 @@ final class WalkOrRecordTests {
                 container: container,
                 monitor: StubLocationMonitor(),
                 regionMonitor: FakeTrailRegionMonitor(),
-                defaults: try makeScratchDefaults()
+                defaults: Scratch.defaults()
             ),
             nil,
             hikeRecorder,
@@ -434,13 +434,13 @@ extension WalkOrRecordTests {
                 container: container,
                 monitor: StubLocationMonitor(),
                 regionMonitor: FakeTrailRegionMonitor(),
-                defaults: try makeScratchDefaults()
+                defaults: Scratch.defaults()
             ),
             autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
             hikeRecorder: hikeRecorder,
             locationManager: LocationManager(),
             weatherManager: WeatherManager(widgetPublisher: .inert),
-            defaults: try makeScratchDefaults()
+            defaults: Scratch.defaults()
         )
         let point = RecordingPoint(
             latitude: 47.63,

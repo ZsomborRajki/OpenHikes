@@ -76,26 +76,9 @@ struct HikePhotoImportTests {
         #endif
     }
 
-    /// A store with its own directory, removed when the test ends.
-    nonisolated final class Sandbox: Sendable {
-        let root: URL
-        let store: HikePhotoStore
-
-        init() {
-            root = FileManager.default.temporaryDirectory
-                .appendingPathComponent(
-                    "photo-import-\(UUID().uuidString)",
-                    isDirectory: true
-                )
-            store = HikePhotoStore(storageRoot: root)
-        }
-
-        deinit { try? FileManager.default.removeItem(at: root) }
-    }
-
     @Test("adding a photo writes the file first and then attaches it")
     func addWritesFileAndAttaches() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
@@ -118,7 +101,7 @@ struct HikePhotoImportTests {
 
     @Test("the anchor handed in is the one the photo keeps")
     func addKeepsTheAnchor() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let coordinate = CLLocationCoordinate2D(
@@ -141,7 +124,7 @@ struct HikePhotoImportTests {
 
     @Test("bytes that are not an image attach nothing")
     func addRefusesNonImageBytes() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
@@ -161,7 +144,7 @@ struct HikePhotoImportTests {
     /// is still working through a ten-asset selection.
     @Test("a hike deleted mid-import is not touched, and leaves no file behind")
     func addAbandonsADeletedHike() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let data = Self.sampleImageData()
@@ -206,7 +189,7 @@ struct HikePhotoImportTests {
     /// import surfaces treat `nil` as something to report as a failure.
     @Test("an asset already in the hike is not imported twice")
     func addRefusesADuplicateAsset() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
@@ -240,7 +223,7 @@ struct HikePhotoImportTests {
     /// still free to be added as many times as the user takes it.
     @Test("photos with no asset behind them are never treated as duplicates")
     func addAllowsRepeatsWithoutAnAsset() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
@@ -263,7 +246,7 @@ struct HikePhotoImportTests {
     /// elevation profile than the place it shows.
     @Test("a capture keeps the shutter time, not the moment it was accepted")
     func addCapturedKeepsTheShutterTime() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let frame = try #require(Self.sampleFrame(capturedAt: Self.shutter))
@@ -286,7 +269,7 @@ struct HikePhotoImportTests {
     /// still worth keeping, dated by the only clock left.
     @Test("a capture the camera didn't date falls back to the import's clock")
     func addCapturedFallsBackWithoutAShutterTime() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let accepted = Self.shutter.addingTimeInterval(Self.reviewInterval)

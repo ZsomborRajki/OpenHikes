@@ -35,23 +35,6 @@ import UIKit
 struct HikePhotoDisplayTests {
     nonisolated private static let sampleSide = 8
 
-    /// A store with its own directory, removed when the test ends.
-    nonisolated private final class Sandbox: Sendable {
-        let root: URL
-        let store: HikePhotoStore
-
-        init() {
-            root = FileManager.default.temporaryDirectory
-                .appendingPathComponent(
-                    "photo-display-\(UUID().uuidString)",
-                    isDirectory: true
-                )
-            store = HikePhotoStore(storageRoot: root)
-        }
-
-        deinit { try? FileManager.default.removeItem(at: root) }
-    }
-
     /// A genuinely decodable PNG — the store asks ImageIO what the bytes are,
     /// so filler wouldn't get past it.
     nonisolated private static func sampleImageData() -> Data {
@@ -101,7 +84,7 @@ struct HikePhotoDisplayTests {
 
     @Test("a photo whose file was never written is missing, not loading")
     func displayReportsMissingFile() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         // What a mirrored row looks like on a second device, and what a hike
         // keeps after its pixels have gone: valid metadata, nothing on disk
         // under the name it claims.
@@ -122,7 +105,7 @@ struct HikePhotoDisplayTests {
     /// don't travel.
     @Test("a file that is there but cannot be decoded is unreadable, not missing")
     func displayReportsUnreadableFile() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = HikePhoto()
         try Self.writeUndecodableFile(for: photo, in: sandbox.store)
 
@@ -138,7 +121,7 @@ struct HikePhotoDisplayTests {
     /// been.
     @Test("a row that was never a picture says so, rather than blaming the device")
     func displayReportsPlaceOnly() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = HikePhoto(isPlaceOnly: true)
         try #require(
             !FileManager.default.fileExists(
@@ -155,7 +138,7 @@ struct HikePhotoDisplayTests {
     /// with the page it opens.
     @Test("the strip's tile says the same about a row that was never a picture")
     func thumbnailReportsPlaceOnly() async {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = HikePhoto(isPlaceOnly: true)
 
         let display = await HikePhotoLoader.thumbnail(for: photo, in: sandbox.store)
@@ -165,7 +148,7 @@ struct HikePhotoDisplayTests {
 
     @Test("a photo whose file is there decodes to an image")
     func displayReturnsTheImage() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let data = Self.sampleImageData()
         try #require(!data.isEmpty)
         let photo = try #require(
@@ -183,7 +166,7 @@ struct HikePhotoDisplayTests {
     /// never looked for.
     @Test("a cancelled load reports loading rather than failure")
     func cancelledDisplayReportsLoading() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
                 sandbox.store.store(Self.sampleImageData(), capturedAt: .now, coordinate: nil)
@@ -206,7 +189,7 @@ struct HikePhotoDisplayTests {
     /// that stays broken with nothing said about it.
     @Test("a thumbnail with no file behind it reports the same missing state")
     func thumbnailReportsMissingFile() async {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
 
         let display = await HikePhotoLoader.thumbnail(for: HikePhoto(), in: sandbox.store)
 
@@ -215,7 +198,7 @@ struct HikePhotoDisplayTests {
 
     @Test("a thumbnail whose file cannot be decoded is unreadable, not missing")
     func thumbnailReportsUnreadableFile() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = HikePhoto()
         try Self.writeUndecodableFile(for: photo, in: sandbox.store)
 
@@ -226,7 +209,7 @@ struct HikePhotoDisplayTests {
 
     @Test("a thumbnail is rendered from the stored photo")
     func thumbnailReturnsTheImage() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
                 sandbox.store.store(Self.sampleImageData(), capturedAt: .now, coordinate: nil)
@@ -243,7 +226,7 @@ struct HikePhotoDisplayTests {
     /// past would be inventing news.
     @Test("a cancelled thumbnail reports loading rather than failure")
     func cancelledThumbnailReportsLoading() async {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
 
         let task = Task {
             await HikePhotoLoader.thumbnail(for: HikePhoto(), in: sandbox.store)

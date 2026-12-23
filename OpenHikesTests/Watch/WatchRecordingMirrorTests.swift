@@ -30,19 +30,14 @@ final class WatchRecordingMirrorTests {
     private let container: ModelContainer
     private let source = StubRecordingLocationSource()
     private let clock = TestClock()
-    private let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("watch-mirror-\(UUID().uuidString)", isDirectory: true)
+    private let directory: URL
     /// The strong reference that keeps the recorder alive for the length of
     /// the test, and how a test reaches it to answer for Core Location.
     private var recorder: HikeRecorder?
 
     init() throws {
         container = try Fixture.modelContainer()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: directory)
+        directory = try Scratch.folder()
     }
 
     @Test("with nothing recording, the watch is told idle")
@@ -379,7 +374,7 @@ final class WatchRecordingMirrorTests {
         let instance = HikeRecorder(
             container: container,
             source: source,
-            defaults: UserDefaults(suiteName: "watch-mirror-\(UUID().uuidString)") ?? .standard,
+            defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
             journalDirectory: directory,
             clock: clock.read,

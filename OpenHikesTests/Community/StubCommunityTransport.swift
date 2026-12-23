@@ -626,10 +626,7 @@ extension CommunityListing {
 /// block list is the one thing whose whole job is to persist.
 extension CommunityBlockList {
     static func scratch() -> CommunityBlockList {
-        guard let defaults = UserDefaults(suiteName: "community-blocks-\(UUID().uuidString)") else {
-            preconditionFailure("Could not open a scratch defaults domain")
-        }
-        return CommunityBlockList(defaults: defaults)
+        CommunityBlockList(defaults: Scratch.defaults())
     }
 }
 

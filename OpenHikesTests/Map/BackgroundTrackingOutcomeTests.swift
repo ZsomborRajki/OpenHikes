@@ -36,7 +36,7 @@ final class BackgroundTrackingOutcomeTests {
 
     init() throws {
         container = try Fixture.modelContainer()
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
     }
 
     private func makeTracker() -> BackgroundTrailTracker {

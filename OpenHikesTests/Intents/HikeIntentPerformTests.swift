@@ -152,9 +152,7 @@ final class HikeIntentPerformTests {
         let instance = HikeRecorder(
             container: container,
             source: source,
-            defaults: UserDefaults(
-                suiteName: "hike-intent-perform-\(UUID().uuidString)"
-            ) ?? .standard,
+            defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(
                 read: { PowerState() },
                 observesNotifications: false

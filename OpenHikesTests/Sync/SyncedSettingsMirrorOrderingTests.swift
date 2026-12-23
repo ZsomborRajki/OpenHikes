@@ -35,9 +35,8 @@ struct SyncedSettingsMirrorOrderingTests {
     }
 
     /// Both stores agreeing on `values`, and the mirror started over them.
-    private static func harness(agreeingOn values: [String: Any]) throws -> Harness {
-        let name = "SyncedSettingsMirrorOrderingTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+    private static func harness(agreeingOn values: [String: Any]) -> Harness {
+        let defaults = Scratch.defaults()
         for (key, value) in values { defaults.set(value, forKey: key) }
         let store = InMemoryCloudSettingsStore(values)
         let mirror = SyncedSettingsMirror(
@@ -59,8 +58,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// defaults. That write must not send this device's untouched choice back
     /// up over the new one.
     @Test("An unrelated local write does not push a stale value over an incoming change")
-    func unrelatedWriteDoesNotEchoStaleValue() throws {
-        let harness = try Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
+    func unrelatedWriteDoesNotEchoStaleValue() {
+        let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
         harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
         harness.defaults.set(UUID().uuidString, forKey: SettingsKey.lastSelectedHikeID)
@@ -79,8 +78,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// another device's change to a *different* key arrives; pulling that key
     /// must leave the flipped one alone, and the push that follows sends it.
     @Test("An incoming change to one key leaves a pending local edit to another")
-    func incomingChangeLeavesOtherPendingEdit() throws {
-        let harness = try Self.harness(agreeingOn: [
+    func incomingChangeLeavesOtherPendingEdit() {
+        let harness = Self.harness(agreeingOn: [
             SettingsKey.tileProviderID: Constants.osm,
             SettingsSwitch.hikingRoutes.key: false,
         ])
@@ -104,8 +103,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// so it is the later write to it, and the store's own last-writer-wins
     /// would keep it. The mirror keeps it too, and sends it.
     @Test("A pending local edit to the same key outlasts an incoming change")
-    func pendingLocalEditWinsSameKey() throws {
-        let harness = try Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
+    func pendingLocalEditWinsSameKey() {
+        let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
         harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
         harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
@@ -122,8 +121,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// The same two edits with the local notification first: pushed at once,
     /// and the late remote notification then pulls what the store holds.
     @Test("A local edit pushed first is not undone by the remote notification after it")
-    func localEditPushedFirstStands() throws {
-        let harness = try Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
+    func localEditPushedFirstStands() {
+        let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
         harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
         harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
@@ -137,8 +136,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// Once a local edit has been sent, a later change from elsewhere is the
     /// newer choice and is taken, and taking it sends nothing back.
     @Test("A remote change after the local edit was sent is adopted")
-    func laterRemoteChangeIsAdopted() throws {
-        let harness = try Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
+    func laterRemoteChangeIsAdopted() {
+        let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
 
         harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
         harness.mirror.defaultsDidChange()
@@ -156,8 +155,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// brings nothing into this device's settings, even if iCloud somehow
     /// holds them.
     @Test("An incoming change to keys outside the allowlist moves nothing")
-    func nonAllowlistedChangeIsIgnored() throws {
-        let harness = try Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
+    func nonAllowlistedChangeIsIgnored() {
+        let harness = Self.harness(agreeingOn: [SettingsKey.tileProviderID: Constants.osm])
         let elsewhere = UUID().uuidString
 
         harness.store.receive(elsewhere, forKey: SettingsKey.lastSelectedHikeID)
@@ -169,8 +168,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// A notification that does not say which keys moved is reconciled over
     /// the whole allowlist, by the same rule.
     @Test("An incoming change without a key list reconciles every synced key")
-    func changeWithoutKeysReconcilesAll() throws {
-        let harness = try Self.harness(agreeingOn: [
+    func changeWithoutKeysReconcilesAll() {
+        let harness = Self.harness(agreeingOn: [
             SettingsKey.tileProviderID: Constants.osm,
             SettingsSwitch.savePhotosToLibrary.key: false,
         ])
@@ -187,8 +186,8 @@ struct SyncedSettingsMirrorOrderingTests {
     /// while sync is off. Sync back on, the opt-out stands and goes up,
     /// rather than iCloud's older `true` turning it back on.
     @Test("An opt-out made while sync was off survives sync resuming, and is sent")
-    func optOutSurvivesResume() throws {
-        let harness = try Self.harness(agreeingOn: [
+    func optOutSurvivesResume() {
+        let harness = Self.harness(agreeingOn: [
             SettingsSwitch.commonsPhotos.key: true,
             SettingsSwitch.savePhotosToLibrary.key: true,
         ])
@@ -213,8 +212,8 @@ struct SyncedSettingsMirrorOrderingTests {
         "An account change or first download adopts iCloud first",
         arguments: [SyncedSettingsCloudChange.Reason.accountChange, .initialSync]
     )
-    func accountChangeAdoptsRemoteFirst(reason: SyncedSettingsCloudChange.Reason) throws {
-        let harness = try Self.harness(agreeingOn: [
+    func accountChangeAdoptsRemoteFirst(reason: SyncedSettingsCloudChange.Reason) {
+        let harness = Self.harness(agreeingOn: [
             SettingsKey.tileProviderID: Constants.osm,
             SettingsSwitch.savePhotosToLibrary.key: true,
         ])
@@ -238,10 +237,9 @@ struct SyncedSettingsMirrorOrderingTests {
     /// the notification, not from the store: iCloud also holds a change the
     /// notification does not name, and that one stays where it is.
     @Test("The store's notification reaches the mirror with its changed keys")
-    func notificationIsWired() async throws {
+    func notificationIsWired() async {
         let center = NotificationCenter()
-        let name = "SyncedSettingsMirrorOrderingTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let defaults = Scratch.defaults()
         let agreed: [String: Any] = [
             SettingsKey.tileProviderID: Constants.osm,
             SettingsSwitch.savePhotosToLibrary.key: false,

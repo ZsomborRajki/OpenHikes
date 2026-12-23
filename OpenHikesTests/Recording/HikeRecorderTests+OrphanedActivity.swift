@@ -37,9 +37,7 @@ extension HikeRecorderTests {
     ) -> (controller: HikeLiveActivityController, presenter: StubHikeActivityPresenter) {
         let presenter = StubHikeActivityPresenter()
         if let subject { presenter.simulatePreviousLaunch(subject) }
-        let defaults = UserDefaults(
-            suiteName: "recorder-orphan-activity-\(UUID().uuidString)"
-        ) ?? .standard
+        let defaults = Scratch.defaults()
         defaults.set(true, forKey: SettingsSwitch.liveActivities.key)
         return (
             HikeLiveActivityController(

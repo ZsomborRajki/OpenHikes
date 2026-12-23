@@ -32,7 +32,7 @@ struct MapSheetHikesOrderTests {
         steepest.tintHex = "#FF0000"
         try stage.container.mainContext.save()
 
-        let hosted = try HostedWindow(try list(selecting: steepest, in: stage.container))
+        let hosted = try HostedWindow(list(selecting: steepest, in: stage.container))
         defer { hosted.dismiss() }
 
         await hosted.settle(until: "the climbs to be measured") {
@@ -44,8 +44,8 @@ struct MapSheetHikesOrderTests {
         #expect(selectedRow(in: hosted.window) == 0)
     }
 
-    private func list(selecting hike: Hike, in container: ModelContainer) throws -> some View {
-        let defaults = try #require(UserDefaults(suiteName: "MapSheetHikesOrderTests-\(UUID().uuidString)"))
+    private func list(selecting hike: Hike, in container: ModelContainer) -> some View {
+        let defaults = Scratch.defaults()
         let settings = StoredSettings(defaults: defaults)
         settings.setHikeListSort(HikeListSort.hilliest.rawValue)
         return MapSheetHikes(

@@ -17,14 +17,6 @@ import Testing
 
 @Suite("Staged files")
 struct StagedFilesTests {
-    /// A parent of the suite's own, so its sweep never reaches another's.
-    private final class Parent {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("StagedFilesTests-\(UUID().uuidString)", isDirectory: true)
-
-        deinit { try? FileManager.default.removeItem(at: url) }
-    }
-
     private static func directory(holdingAFileIn parent: URL) throws -> URL {
         let directory = StagedFiles.freshDirectory(in: parent)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -34,12 +26,12 @@ struct StagedFilesTests {
 
     @Test("a fresh directory is inside its parent, new every time, and not yet made")
     func freshDirectoriesAreNamedOnly() {
-        let parent = Parent()
+        let parent = Scratch.path()
 
-        let first = StagedFiles.freshDirectory(in: parent.url)
-        let second = StagedFiles.freshDirectory(in: parent.url)
+        let first = StagedFiles.freshDirectory(in: parent)
+        let second = StagedFiles.freshDirectory(in: parent)
 
-        #expect(first.deletingLastPathComponent().standardizedFileURL == parent.url.standardizedFileURL)
+        #expect(first.deletingLastPathComponent().standardizedFileURL == parent.standardizedFileURL)
         #expect(first != second)
         #expect(!FileManager.default.fileExists(atPath: first.path))
     }
@@ -49,12 +41,12 @@ struct StagedFilesTests {
     /// the current directory can be the last one it reaches.
     @Test("a sweep removes everything an earlier launch left, and keeps the current directory")
     func sweepKeepsTheCurrentDirectory() async throws {
-        let parent = Parent()
-        let earlier = try Self.directory(holdingAFileIn: parent.url)
-        let alsoEarlier = try Self.directory(holdingAFileIn: parent.url)
-        let current = try Self.directory(holdingAFileIn: parent.url)
+        let parent = Scratch.path()
+        let earlier = try Self.directory(holdingAFileIn: parent)
+        let alsoEarlier = try Self.directory(holdingAFileIn: parent)
+        let current = try Self.directory(holdingAFileIn: parent)
 
-        await StagedFiles.sweep(parent.url, keeping: current).value
+        await StagedFiles.sweep(parent, keeping: current).value
 
         #expect(!FileManager.default.fileExists(atPath: earlier.path))
         #expect(!FileManager.default.fileExists(atPath: alsoEarlier.path))
@@ -63,17 +55,17 @@ struct StagedFilesTests {
 
     @Test("a sweep of a parent no launch has made yet is not an error")
     func sweepOfAMissingParent() async {
-        let parent = Parent()
+        let parent = Scratch.path()
 
-        await StagedFiles.sweep(parent.url, keeping: StagedFiles.freshDirectory(in: parent.url)).value
+        await StagedFiles.sweep(parent, keeping: StagedFiles.freshDirectory(in: parent)).value
 
-        #expect(!FileManager.default.fileExists(atPath: parent.url.path))
+        #expect(!FileManager.default.fileExists(atPath: parent.path))
     }
 
     @Test("removing a directory takes what is in it")
     func removeTakesTheContents() async throws {
-        let parent = Parent()
-        let directory = try Self.directory(holdingAFileIn: parent.url)
+        let parent = Scratch.path()
+        let directory = try Self.directory(holdingAFileIn: parent)
 
         await StagedFiles.remove(directory).value
 

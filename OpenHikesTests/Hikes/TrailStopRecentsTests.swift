@@ -18,10 +18,6 @@ import Testing
 @MainActor
 @Suite("Trail stop recents")
 struct TrailStopRecentsTests {
-    private static func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "TrailStopRecentsTests-\(UUID().uuidString)"))
-    }
-
     private static func pick(_ name: String, _ latitude: Double, subtitle: String = "") -> TrailStopSearchPick {
         TrailStopSearchPick(
             name: name,
@@ -98,8 +94,8 @@ struct TrailStopRecentsTests {
     }
 
     @Test("the list survives a relaunch")
-    func theListSurvivesARelaunch() throws {
-        let defaults = try Self.defaults()
+    func theListSurvivesARelaunch() {
+        let defaults = Scratch.defaults()
         let recents = TrailStopRecents(defaults: defaults)
         recents.record(Self.pick("Wimbachbrücke", 47.60, subtitle: "Ramsau"))
         recents.record(Self.pick("Kärlingerhaus", 47.51))

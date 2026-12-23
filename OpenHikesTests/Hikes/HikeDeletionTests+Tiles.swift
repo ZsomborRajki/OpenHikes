@@ -55,7 +55,7 @@ extension HikeDeletionTests {
     @Test("a deleted hike is on disk before any of its tiles are freed")
     func deletionSavesBeforeFreeingTiles() async throws {
         let sandbox = TileSandbox()
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (doomed, survivor) = try Self.hikesSharingATile(in: context, sandbox: sandbox)
 
@@ -104,7 +104,7 @@ extension HikeDeletionTests {
     @Test("a tile the surviving hike has only just saved survives another hike's deletion")
     func survivorsPendingTilesSurviveADeletion() async throws {
         let sandbox = TileSandbox()
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
         let doomed = Fixture.hike(in: context, title: "On its way out")
@@ -149,7 +149,7 @@ extension HikeDeletionTests {
     @Test("a refused deletion frees no tiles at all")
     func refusedDeletionFreesNoTiles() throws {
         let sandbox = TileSandbox()
-        let photos = HikePhotoImportTests.Sandbox()
+        let photos = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let (doomed, survivor) = try Self.hikesSharingATile(in: context, sandbox: sandbox)
 

@@ -52,10 +52,6 @@ struct HikePhotoPlaceTests {
         #endif
     }
 
-    private static func temporaryRoot() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("place-photos-\(UUID().uuidString)")
-    }
-
     private func hike() throws -> (Hike, ModelContext) {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: Line.route)
@@ -117,7 +113,7 @@ struct HikePhotoPlaceTests {
     @Test("a picture added from a place's screen is filed under the place")
     func addFilesUnderPlace() async throws {
         let (hike, _) = try hike()
-        let store = HikePhotoStore(storageRoot: Self.temporaryRoot())
+        let store = HikePhotoStore(storageRoot: Scratch.path())
 
         let photo = await HikePhotoImport.add(
             Self.jpeg(),
@@ -135,7 +131,7 @@ struct HikePhotoPlaceTests {
     @Test("a picture meant for a place that has gone is filed under the walk")
     func addForGonePlace() async throws {
         let (hike, _) = try hike()
-        let store = HikePhotoStore(storageRoot: Self.temporaryRoot())
+        let store = HikePhotoStore(storageRoot: Scratch.path())
 
         let photo = await HikePhotoImport.add(
             Self.jpeg(),
@@ -153,7 +149,7 @@ struct HikePhotoPlaceTests {
     @Test("picking again a picture the hike holds files it under the place")
     func pickingAgainRefiles() async throws {
         let (hike, _) = try hike()
-        let store = HikePhotoStore(storageRoot: Self.temporaryRoot())
+        let store = HikePhotoStore(storageRoot: Scratch.path())
         let data = Self.jpeg()
         _ = await HikePhotoImport.add(
             data,

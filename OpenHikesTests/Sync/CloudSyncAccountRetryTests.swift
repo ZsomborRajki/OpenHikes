@@ -41,8 +41,8 @@ struct CloudSyncAccountRetryTests {
 
     private let clock = CommunitySearchClock()
 
-    private func coordinator(answering account: ScriptedAccount) throws -> CloudSyncCoordinator {
-        let defaults = try #require(UserDefaults(suiteName: "CloudSyncAccountRetryTests-\(UUID().uuidString)"))
+    private func coordinator(answering account: ScriptedAccount) -> CloudSyncCoordinator {
+        let defaults = Scratch.defaults()
         return CloudSyncCoordinator(
             defaults: defaults,
             isSyncingThisLaunch: true,
@@ -72,9 +72,9 @@ struct CloudSyncAccountRetryTests {
     }
 
     @Test("an account that comes back unknown is asked about again, and the row leaves Checking iCloud…")
-    func unknownThenAvailableSettlesTheRow() async throws {
+    func unknownThenAvailableSettlesTheRow() async {
         let account = ScriptedAccount([.unknown, .available])
-        let coordinator = try coordinator(answering: account)
+        let coordinator = coordinator(answering: account)
 
         coordinator.start()
         await settleIntoRetry(coordinator)
@@ -96,9 +96,9 @@ struct CloudSyncAccountRetryTests {
     }
 
     @Test("an account that never answers is asked about a bounded number of times")
-    func retriesAreBounded() async throws {
+    func retriesAreBounded() async {
         let account = ScriptedAccount([.unknown])
-        let coordinator = try coordinator(answering: account)
+        let coordinator = coordinator(answering: account)
 
         coordinator.start()
         for delay in CloudSyncCoordinator.accountRetryDelays {
@@ -112,9 +112,9 @@ struct CloudSyncAccountRetryTests {
     }
 
     @Test("turning the switch off ends the questions")
-    func switchingOffCancelsTheRetry() async throws {
+    func switchingOffCancelsTheRetry() async {
         let account = ScriptedAccount([.unknown])
-        let coordinator = try coordinator(answering: account)
+        let coordinator = coordinator(answering: account)
         coordinator.start()
         await settleIntoRetry(coordinator)
 
@@ -127,9 +127,9 @@ struct CloudSyncAccountRetryTests {
     }
 
     @Test("a foregrounding asks at once and starts the questions over")
-    func refreshReplacesTheWaitingRetry() async throws {
+    func refreshReplacesTheWaitingRetry() async {
         let account = ScriptedAccount([.unknown, .unknown, .noAccount])
-        let coordinator = try coordinator(answering: account)
+        let coordinator = coordinator(answering: account)
         coordinator.start()
         await settleIntoRetry(coordinator)
 
@@ -144,9 +144,9 @@ struct CloudSyncAccountRetryTests {
     }
 
     @Test("a foregrounding that still cannot tell keeps an export under way")
-    func unknownRefreshKeepsAPassInFlight() async throws {
+    func unknownRefreshKeepsAPassInFlight() async {
         let account = ScriptedAccount([.unknown, .unknown, .available])
-        let coordinator = try coordinator(answering: account)
+        let coordinator = coordinator(answering: account)
         coordinator.start()
         await settleIntoRetry(coordinator)
 
@@ -162,9 +162,9 @@ struct CloudSyncAccountRetryTests {
     }
 
     @Test("a foregrounding that still cannot tell keeps a problem mirroring raised")
-    func unknownRefreshKeepsAFailure() async throws {
+    func unknownRefreshKeepsAFailure() async {
         let account = ScriptedAccount([.unknown, .unknown, .available])
-        let coordinator = try coordinator(answering: account)
+        let coordinator = coordinator(answering: account)
         coordinator.start()
         await settleIntoRetry(coordinator)
 

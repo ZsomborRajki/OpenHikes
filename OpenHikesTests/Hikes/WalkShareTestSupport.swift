@@ -79,12 +79,10 @@ nonisolated enum WalkShareFixture {
     /// An editor on ``canvas``, with nothing remembered.
     @MainActor
     static func model(
-        suite: String,
         card: WalkShareCard = card(),
         mapRenderer: WalkShareMapRendering? = nil
-    ) throws -> (model: WalkShareEditorModel, defaults: UserDefaults) {
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+    ) -> (model: WalkShareEditorModel, defaults: UserDefaults) {
+        let defaults = Scratch.defaults()
         let model = WalkShareEditorModel(card: card, defaults: defaults, mapRenderer: mapRenderer)
         model.setCanvasSize(canvas)
         return (model, defaults)

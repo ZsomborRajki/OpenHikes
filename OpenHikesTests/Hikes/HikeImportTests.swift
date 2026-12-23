@@ -69,20 +69,6 @@ struct HikeImportTests {
         return url
     }
 
-    /// A directory of this test's own, for the store files and the .gpx.
-    private func makeSandbox() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(
-                path: "hikeimport-\(UUID().uuidString)",
-                directoryHint: .isDirectory
-            )
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-        return directory
-    }
-
     /// The hike a file of one track is kept as.
     private func imported(_ url: URL, into context: ModelContext) async throws -> Hike {
         try #require(await HikeImport.hikes(from: url, into: context) { _, _ in [] }.hikes.first)
@@ -107,12 +93,7 @@ struct HikeImportTests {
     /// A container over this sandbox's own files. Deliberately not
     /// in-memory: what is being asked is what a relaunch would find.
     private func openStore(in sandbox: URL) throws -> ModelContext {
-        ModelContext(
-            try ModelContainer.openHikes(
-                url: sandbox.appending(path: "OpenHikes.store"),
-                localURL: sandbox.appending(path: "OpenHikesLocal.store")
-            )
-        )
+        ModelContext(try Scratch.container(in: sandbox))
     }
 
     /// The failure an outcome carries, or `nil` if it produced a hike.
@@ -128,8 +109,7 @@ struct HikeImportTests {
     /// with nothing left in memory to answer from.
     @Test("a hike reported as imported is in a store opened fresh")
     func importedHikeSurvivesAReopen() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.ridgeGPX, in: sandbox)
 
         let id: UUID
@@ -152,8 +132,7 @@ struct HikeImportTests {
     /// it: off the row, in a store opened fresh.
     @Test("a timed file's clock is kept on the row it was imported as")
     func timedFileKeepsItsClock() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.timedGPX, in: sandbox)
 
         let id: UUID
@@ -191,8 +170,7 @@ struct HikeImportTests {
     /// hiker keeps.
     @Test("a photo waypoint becomes a place-only photo on the saved hike")
     func photoWaypointBecomesAPlaceOnlyPhoto() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.photographedGPX, in: sandbox)
 
         let id: UUID
@@ -215,8 +193,7 @@ struct HikeImportTests {
     /// appearing under the row's name would mean something had invented one.
     @Test("a place-only photo has no file written for it")
     func photoWaypointWritesNoFile() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.photographedGPX, in: sandbox)
         let context = try openStore(in: sandbox)
 
@@ -231,8 +208,7 @@ struct HikeImportTests {
     /// imports with an empty gallery rather than a placeholder in it.
     @Test("a file with no photo waypoints imports no photos")
     func plainFileImportsNoPhotos() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.ridgeGPX, in: sandbox)
         let context = try openStore(in: sandbox)
 
@@ -245,8 +221,7 @@ struct HikeImportTests {
 
     @Test("a refused save is reported as a storage failure")
     func refusedSaveIsReportedAsAFailure() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.ridgeGPX, in: sandbox)
         let context = try Fixture.modelContext()
 
@@ -268,8 +243,7 @@ struct HikeImportTests {
     /// whichever save does succeed to put it on the list without a word.
     @Test("a refused save leaves no hike behind to land later")
     func refusedSaveLeavesNothingInserted() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.ridgeGPX, in: sandbox)
 
         do {
@@ -303,8 +277,7 @@ struct HikeImportTests {
     /// one file size.
     @Test("the commit does not run on the main thread")
     func commitStaysOffTheMainThread() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.ridgeGPX, in: sandbox)
         let context = try openStore(in: sandbox)
 
@@ -392,8 +365,7 @@ struct HikeImportTests {
     /// is inserted, so there is nothing to take back out.
     @Test("a one-point file is refused as a file failure")
     func onePointFileIsTooShort() async throws {
-        let sandbox = try makeSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
+        let sandbox = try Scratch.folder()
         let file = try writeGPX(Self.singlePointGPX, in: sandbox)
         let context = try Fixture.modelContext()
 

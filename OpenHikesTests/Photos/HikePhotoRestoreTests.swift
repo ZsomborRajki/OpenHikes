@@ -24,9 +24,8 @@ import UIKit
 
 @Suite("Hike photo restore", .timeLimit(.minutes(1)))
 struct HikePhotoRestoreTests {
-    nonisolated private final class Sandbox: Sendable {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photo-restore-\(UUID().uuidString)", isDirectory: true)
+    nonisolated private struct Sandbox: Sendable {
+        let root = Scratch.path()
 
         func store(asking commons: CommonsRefetchStub?) -> HikePhotoStore {
             HikePhotoStore(
@@ -34,8 +33,6 @@ struct HikePhotoRestoreTests {
                 commons: commons.map { CommonsPhotoRefetch(transport: $0.transport) }
             )
         }
-
-        deinit { try? FileManager.default.removeItem(at: root) }
     }
 
     /// A Commons copy as ``CommunityImport`` saves one: a JPEG row carrying

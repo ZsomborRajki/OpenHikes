@@ -335,8 +335,7 @@ struct HikeHealthExportTests {
             self.pausedSeconds = pausedSeconds
             let container = try Fixture.modelContainer()
             context = container.mainContext
-            let suite = UserDefaults(suiteName: "health-export-\(UUID().uuidString)")
-            defaults = suite ?? .standard
+            defaults = Scratch.defaults()
             switch savesToHealth {
             case .neverSet: break
             case .off: defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)

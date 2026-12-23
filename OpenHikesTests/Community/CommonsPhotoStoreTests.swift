@@ -34,13 +34,6 @@ struct CommonsPhotoStoreTests {
         }
     }
 
-    private final class Scratch {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommonsPhotoStoreTests-\(UUID().uuidString)", isDirectory: true)
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
-    }
-
     private static func page(_ id: Int, metersNorth: Double, shown: Bool = true) throws -> CommonsPage {
         let candidate = CommonsPhotoCandidate(
             pageID: id,
@@ -63,8 +56,8 @@ struct CommonsPhotoStoreTests {
 
     @Test("a page comes back with its details, and one this app may not show without")
     func pagesRoundTrip() throws {
-        let scratch = Scratch()
-        let store = CommonsPhotoStore(directory: scratch.directory)
+        let directory = Scratch.path()
+        let store = CommonsPhotoStore(directory: directory)
         let shown = try Self.page(1, metersNorth: 0)
         let refused = try Self.page(2, metersNorth: 0, shown: false)
 
@@ -77,9 +70,9 @@ struct CommonsPhotoStoreTests {
 
     @Test("a page is trusted for thirty days")
     func pagesExpire() throws {
-        let scratch = Scratch()
+        let directory = Scratch.path()
         let clock = Clock()
-        let store = CommonsPhotoStore(directory: scratch.directory, clock: clock.read)
+        let store = CommonsPhotoStore(directory: directory, clock: clock.read)
         store.save([try Self.page(1, metersNorth: 0)])
 
         clock.advance(by: 29 * Self.day)
@@ -92,8 +85,8 @@ struct CommonsPhotoStoreTests {
 
     @Test("the fallback finds pages by where the camera stood, nearest first")
     func pagesNearAnArea() throws {
-        let scratch = Scratch()
-        let store = CommonsPhotoStore(directory: scratch.directory)
+        let directory = Scratch.path()
+        let store = CommonsPhotoStore(directory: directory)
         store.save([
             try Self.page(1, metersNorth: 800),
             try Self.page(2, metersNorth: 100),

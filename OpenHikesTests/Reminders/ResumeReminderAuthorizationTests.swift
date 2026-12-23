@@ -122,8 +122,7 @@ struct ResumeReminderAuthorizationTests {
         let harness = MovementReminderHarness.harness()
         guard await holdEarnedReminder(subject, in: harness) else { return }
 
-        UserDefaults(suiteName: harness.suiteName)?
-            .set(false, forKey: SettingsSwitch.movementReminders.key)
+        Scratch.defaults(harness.settingsID).set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.notifier.answerPrompt(allowing: true)
         await harness.controller.settle()
 

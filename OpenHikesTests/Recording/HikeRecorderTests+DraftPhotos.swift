@@ -47,7 +47,7 @@ extension HikeRecorderTests {
 
     @Test("sweeping a local orphan preserves a foreign draft's photo files")
     func orphanSweepPreservesForeignPhotoFiles() async throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let foreignID = try await orphanedDraft(in: sandbox.store, owned: false)
         _ = try await orphanedDraft(in: sandbox.store)
         #expect(Photos.fileCount(in: sandbox.store.directory) == 2)
@@ -66,7 +66,7 @@ extension HikeRecorderTests {
 
     @Test("an orphaned draft's deletion is on disk before its photos are erased")
     func orphanSweepSavesBeforeErasing() async throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         _ = try await orphanedDraft(in: sandbox.store)
         #expect(Photos.fileCount(in: sandbox.store.directory) == 1)
 
@@ -91,7 +91,7 @@ extension HikeRecorderTests {
 
     @Test("a sweep whose save is refused keeps the draft and its photos")
     func orphanSweepKeepsEverythingWhenTheSaveFails() async throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let draftID = try await orphanedDraft(in: sandbox.store)
         let hikeRecorder = makeRecorder(
             saveModelContext: { _ in throw InjectedPersistenceError() },
@@ -119,7 +119,7 @@ extension HikeRecorderTests {
 
     @Test("discarding a recording draft erases its photos only after the commit")
     func discardSavesBeforeErasing() async throws {
-        let sandbox = Photos.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let draftID = try await orphanedDraft(in: sandbox.store)
 
         var filesAtSave: Int?

@@ -35,26 +35,21 @@ struct CloudKitCommunityTransportQueueingTests {
     /// A scratch directory for one test, with the two places an upload touches
     /// beneath it: where the transport stages the route and the pins, and where
     /// the photographs a draft names already are.
-    private struct Scratch {
+    private struct UploadFolder {
         let root: URL
 
         var staging: URL { root.appendingPathComponent("staging", isDirectory: true) }
         var photos: URL { root.appendingPathComponent("photos", isDirectory: true) }
 
         init() throws {
-            root = FileManager.default.temporaryDirectory
-                .appendingPathComponent("community-queueing-\(UUID().uuidString)", isDirectory: true)
+            root = Scratch.path()
             for directory in [staging, photos] {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             }
         }
-
-        func remove() {
-            try? FileManager.default.removeItem(at: root)
-        }
     }
 
-    private func routeDraft(in scratch: Scratch) -> CommunitySubmissionDraft {
+    private func routeDraft(in scratch: UploadFolder) -> CommunitySubmissionDraft {
         CommunitySubmissionDraft(
             hikeID: UUID(),
             title: "Ridge Loop",
@@ -69,7 +64,7 @@ struct CloudKitCommunityTransportQueueingTests {
         )
     }
 
-    private func photoDraft(in scratch: Scratch) throws -> CommunityPhotoDraft {
+    private func photoDraft(in scratch: UploadFolder) throws -> CommunityPhotoDraft {
         let photo = scratch.photos.appendingPathComponent("photo-0.jpg")
         try Data([0xFF, 0xD8, 0xFF, 0xD9]).write(to: photo)
         return CommunityPhotoDraft(
@@ -91,8 +86,7 @@ struct CloudKitCommunityTransportQueueingTests {
     /// under a new name and leave the first outside the review queue for good.
     @Test("a hike whose notice fails reports the submission that did land")
     func routeNoticeFailureNamesTheSubmission() async throws {
-        let scratch = try Scratch()
-        defer { scratch.remove() }
+        let scratch = try UploadFolder()
         let draft = routeDraft(in: scratch)
         let writer = ScriptedRecordWriter(script: [nil, CKError(.networkUnavailable)])
         let transport = CloudKitCommunityTransport(writer: writer)
@@ -110,8 +104,7 @@ struct CloudKitCommunityTransportQueueingTests {
 
     @Test("a contribution whose notice fails reports the submission that did land")
     func photoNoticeFailureNamesTheSubmission() async throws {
-        let scratch = try Scratch()
-        defer { scratch.remove() }
+        let scratch = try UploadFolder()
         let draft = try photoDraft(in: scratch)
         let writer = ScriptedRecordWriter(script: [nil, CKError(.serviceUnavailable)])
         let transport = CloudKitCommunityTransport(writer: writer)
@@ -132,8 +125,7 @@ struct CloudKitCommunityTransportQueueingTests {
     /// names the right record, through the right field, and carries no asset.
     @Test("an upload that goes through queues itself in the same call")
     func uploadQueuesItself() async throws {
-        let scratch = try Scratch()
-        defer { scratch.remove() }
+        let scratch = try UploadFolder()
         let writer = ScriptedRecordWriter()
         let transport = CloudKitCommunityTransport(writer: writer)
 
@@ -153,8 +145,7 @@ struct CloudKitCommunityTransportQueueingTests {
     /// a submission that does not exist.
     @Test("a submission that does not upload is an ordinary failure with no notice behind it")
     func failedSubmissionLeavesNothingToQueue() async throws {
-        let scratch = try Scratch()
-        defer { scratch.remove() }
+        let scratch = try UploadFolder()
         let draft = routeDraft(in: scratch)
         let writer = ScriptedRecordWriter(script: [CKError(.networkUnavailable)])
         let transport = CloudKitCommunityTransport(writer: writer)
@@ -173,8 +164,7 @@ struct CloudKitCommunityTransportQueueingTests {
     /// their account can't review submissions.
     @Test("a refused hike submission is an outage, not a claim about who may review")
     func refusedRouteSubmissionIsNotTheReviewerSentence() async throws {
-        let scratch = try Scratch()
-        defer { scratch.remove() }
+        let scratch = try UploadFolder()
         let draft = routeDraft(in: scratch)
         let writer = ScriptedRecordWriter(script: [CKError(.permissionFailure)])
         let transport = CloudKitCommunityTransport(writer: writer)
@@ -192,8 +182,7 @@ struct CloudKitCommunityTransportQueueingTests {
 
     @Test("a refused photo submission is an outage, not a claim about who may review")
     func refusedPhotoSubmissionIsNotTheReviewerSentence() async throws {
-        let scratch = try Scratch()
-        defer { scratch.remove() }
+        let scratch = try UploadFolder()
         let draft = try photoDraft(in: scratch)
         let writer = ScriptedRecordWriter(script: [CKError(.permissionFailure)])
         let transport = CloudKitCommunityTransport(writer: writer)
@@ -211,8 +200,7 @@ struct CloudKitCommunityTransportQueueingTests {
 
     @Test("a signed-out upload saves nothing")
     func signedOutSavesNothing() async throws {
-        let scratch = try Scratch()
-        defer { scratch.remove() }
+        let scratch = try UploadFolder()
         let draft = routeDraft(in: scratch)
         let writer = ScriptedRecordWriter(accountStatus: .noAccount)
         let transport = CloudKitCommunityTransport(writer: writer)

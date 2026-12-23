@@ -59,8 +59,8 @@ struct WeatherUpdateCancellationTests {
     private let store: WeatherReadingStore
     private let manager: WeatherManager
 
-    init() throws {
-        let defaults = try #require(UserDefaults(suiteName: "weather-update-\(UUID().uuidString)"))
+    init() {
+        let defaults = Scratch.defaults()
         store = WeatherReadingStore(defaults: defaults)
         manager = WeatherManager(
             store: store,

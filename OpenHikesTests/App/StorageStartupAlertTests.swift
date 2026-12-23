@@ -36,8 +36,8 @@ private final class StartupModelProbe {
         sandbox = tiles
         // Two suites rather than one, because the tracker and the model both
         // write settings and neither should read the other's.
-        let trackerDefaults = try Self.isolatedDefaults()
-        let modelDefaults = try Self.isolatedDefaults()
+        let trackerDefaults = Scratch.defaults()
+        let modelDefaults = Scratch.defaults()
         model = OpenHikesModel(
             container: container,
             backgroundTracker: BackgroundTrailTracker(
@@ -55,19 +55,6 @@ private final class StartupModelProbe {
             defaults: modelDefaults,
             startupIssue: startupIssue
         )
-    }
-
-    /// A suite of its own, wiped on the way in.
-    ///
-    /// `#require` rather than a fallback: both unit bundles are hosted by the
-    /// app, so `.standard` here is the developer's own settings, and a helper
-    /// that quietly hands them back on a nil suite is worse than one that
-    /// fails. Nothing on this path can reach them.
-    private static func isolatedDefaults() throws -> UserDefaults {
-        let name = "com.openhikes.tests.startup-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defaults.removePersistentDomain(forName: name)
-        return defaults
     }
 }
 

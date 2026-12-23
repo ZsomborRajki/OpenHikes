@@ -51,25 +51,11 @@ struct StoreSavesTests {
         return (container, hike.persistentModelID)
     }
 
-    /// Where a store on disk goes: emptied once per run, never during one —
-    /// see `StoreSandbox` for why.
-    private static let sandbox: URL = {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "store-saves", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: root)
-        return root
-    }()
-
     /// A token, which only a store's history makes: the one a look hands back
     /// once an import has saved a hike, as the app's first token comes. Both
     /// stores are on disk, as the app opens them.
     private static func importToken() async throws -> DefaultHistoryToken {
-        let directory = sandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let container = try ModelContainer.openHikes(
-            url: directory.appending(path: "OpenHikes.store"),
-            localURL: directory.appending(path: "OpenHikesLocal.store")
-        )
+        let container = try Scratch.container()
         let hike = Fixture.hike(in: container.mainContext)
         try container.mainContext.save()
         let row = hike.persistentModelID

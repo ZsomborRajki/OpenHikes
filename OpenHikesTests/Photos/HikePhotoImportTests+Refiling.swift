@@ -40,7 +40,7 @@ extension HikePhotoImportTests {
     @MainActor
     @Test("a picture picked again whose move to a place cannot be saved stays where it was")
     func refileRollsBackWhenTheSaveFails() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Self.hikeWithAPlace(in: context)
         let existing = try #require(
@@ -84,7 +84,7 @@ extension HikePhotoImportTests {
     @MainActor
     @Test("a repeat found after the file write keeps its filing when the move cannot be saved")
     func lateRefileRollsBackWhenTheSaveFails() async throws {
-        let sandbox = Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Self.hikeWithAPlace(in: context)
         let origin = HikePhoto.Origin(assetLocalIdentifier: Refiling.asset)
@@ -139,24 +139,17 @@ extension HikePhotoImportTests {
     ///
     /// The refused context is then saved for real, the way the next autosave
     /// would, so what reaches the disk is whatever the rollback left behind —
-    /// and a move only half taken back would land there. It also leaves no
-    /// unsaved change behind for a later suite's background notification to
-    /// try to commit into a directory this test has removed.
+    /// and a move only half taken back would land there.
     @MainActor
     @Test("a refused move leaves the photograph where a fresh context finds it")
     func refusedRefileMatchesTheStore() async throws {
-        let sandbox = Sandbox()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photo-refile-store-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let storeURL = directory.appendingPathComponent("OpenHikes.store")
-        let localURL = directory.appendingPathComponent("OpenHikesLocal.store")
+        let sandbox = PhotoStoreSandbox()
+        let directory = try Scratch.folder()
 
         let hikeID: UUID
         let photoID: UUID
         do {
-            let container = try ModelContainer.openHikes(url: storeURL, localURL: localURL)
+            let container = try Scratch.container(in: directory)
             let context = ModelContext(container)
             let hike = Self.hikeWithAPlace(in: context)
             let photo = try #require(
@@ -184,7 +177,7 @@ extension HikePhotoImportTests {
             photoID = photo.id
         }
 
-        let container = try ModelContainer.openHikes(url: storeURL, localURL: localURL)
+        let container = try Scratch.container(in: directory)
         let reopened = try Fixture.hike(hikeID, in: ModelContext(container))
 
         #expect(reopened.photos.map(\.id) == [photoID])

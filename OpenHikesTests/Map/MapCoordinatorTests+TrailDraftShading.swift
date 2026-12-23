@@ -46,8 +46,8 @@ extension MapCoordinatorTests {
         return map
     }
 
-    private func scratchShading(_ coloring: RouteColoring) throws -> RouteShading {
-        let defaults = try #require(UserDefaults(suiteName: "TrailDraftShading-\(UUID().uuidString)"))
+    private func scratchShading(_ coloring: RouteColoring) -> RouteShading {
+        let defaults = Scratch.defaults()
         defaults.set(coloring.rawValue, forKey: SettingsKey.routeColoring)
         return RouteShading(provider: nil, defaults: defaults)
     }
@@ -56,7 +56,7 @@ extension MapCoordinatorTests {
     func drawnLineIsColored() async throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let map = await coloredTrail(coordinator, shading: try scratchShading(.elevation))
+        let map = await coloredTrail(coordinator, shading: scratchShading(.elevation))
         defer { detach(map) }
 
         await settle(until: "the colours to reach the map") { coordinator.trailDraftShades.line != nil }
@@ -77,7 +77,7 @@ extension MapCoordinatorTests {
     func noneTakesTheColorsOff() async throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let shading = try scratchShading(.elevation)
+        let shading = scratchShading(.elevation)
         let map = await coloredTrail(coordinator, shading: shading)
         defer { detach(map) }
         await settle(until: "the colours to reach the map") { coordinator.trailDraftShades.line != nil }
@@ -95,10 +95,10 @@ extension MapCoordinatorTests {
     /// The colours are about the line as it was, and a moved line has not
     /// been measured yet.
     @Test("a moved line takes its colours off until it is measured again")
-    func movingTheLineTakesThemOff() async throws {
+    func movingTheLineTakesThemOff() async {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let map = await coloredTrail(coordinator, shading: try scratchShading(.elevation))
+        let map = await coloredTrail(coordinator, shading: scratchShading(.elevation))
         defer { detach(map) }
         await settle(until: "the colours to reach the map") { coordinator.trailDraftShades.line != nil }
 

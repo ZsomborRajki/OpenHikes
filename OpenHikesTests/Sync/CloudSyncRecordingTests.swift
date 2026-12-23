@@ -59,9 +59,7 @@ final class CloudSyncRecordingTests {
     /// is the state a person reads as a broken toggle.
     @Test("the switch moved mid-walk changes the row and nothing else")
     func flippingDuringARecordingLeavesTheWalkAlone() async throws {
-        let defaults = try #require(
-            UserDefaults(suiteName: "CloudSyncRecordingTests-\(UUID().uuidString)")
-        )
+        let defaults = Scratch.defaults()
         let sync = CloudSyncCoordinator(
             defaults: defaults,
             isSyncingThisLaunch: true,
@@ -97,9 +95,7 @@ final class CloudSyncRecordingTests {
     }
 
     private func makeRecorder() -> HikeRecorder {
-        let defaults = UserDefaults(
-            suiteName: "cloud-sync-recording-settings-\(UUID().uuidString)"
-        ) ?? UserDefaults.standard
+        let defaults = Scratch.defaults()
         let instance = HikeRecorder(
             container: container,
             source: source,

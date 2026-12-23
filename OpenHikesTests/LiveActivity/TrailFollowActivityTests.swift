@@ -41,7 +41,7 @@ final class TrailFollowActivityTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
         defaults.set(true, forKey: SettingsSwitch.liveActivities.key)
         presenter = StubHikeActivityPresenter()
         controller = HikeLiveActivityController(
@@ -242,7 +242,7 @@ final class TrailFollowActivityTests {
     func trackerWithoutAControllerIsUnaffected() async throws {
         let plain = BackgroundTrailTracker(
             container: container,
-            defaults: try makeScratchDefaults()
+            defaults: Scratch.defaults()
         )
         let hike = hike()
         let profile = RouteProfile(route: hike.route)

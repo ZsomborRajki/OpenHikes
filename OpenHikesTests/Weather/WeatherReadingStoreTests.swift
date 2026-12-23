@@ -28,10 +28,6 @@ struct WeatherReadingStoreTests {
         )
     )
 
-    func makeDefaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "weather-store-\(UUID().uuidString)"))
-    }
-
     func snapshot(celsius: Double) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "cloud.rain.fill",
@@ -43,13 +39,13 @@ struct WeatherReadingStoreTests {
     }
 
     @Test("nothing stored restores nothing")
-    func emptyStoreRestoresNothing() throws {
-        #expect(WeatherReadingStore(defaults: try makeDefaults()).load() == nil)
+    func emptyStoreRestoresNothing() {
+        #expect(WeatherReadingStore(defaults: Scratch.defaults()).load() == nil)
     }
 
     @Test("a saved reading comes back whole")
     func roundTripsAReading() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let saved = snapshot(celsius: 4)
         store.save(snapshot: saved, subject: .place(budapest, name: "Budapest"))
@@ -61,7 +57,7 @@ struct WeatherReadingStoreTests {
 
     @Test("a selected hike stays a trail across launches")
     func roundTripsATrailSubject() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let saved = snapshot(celsius: 4)
         let subject = WeatherSubject.trail(
@@ -78,7 +74,7 @@ struct WeatherReadingStoreTests {
 
     @Test("a reading without a subject kind is discarded")
     func missingSubjectKindIsRefused() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         store.save(snapshot: snapshot(celsius: 4), subject: .place(budapest, name: "Budapest"))
         let data = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
@@ -95,7 +91,7 @@ struct WeatherReadingStoreTests {
     /// weather as current.
     @Test("a restored reading keeps its original age")
     func keepsCaptureTime() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults).save(
             snapshot: snapshot(celsius: 4),
             subject: .me(budapest)
@@ -110,7 +106,7 @@ struct WeatherReadingStoreTests {
     /// name — the badge draws its "here" form off exactly this.
     @Test("a reading about the hiker restores without a place name")
     func restoresTheHikerWithoutAName() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults).save(
             snapshot: snapshot(celsius: 4),
             subject: .me(budapest)
@@ -124,8 +120,8 @@ struct WeatherReadingStoreTests {
     /// is the whole point: the badge is on screen before the first network
     /// call rather than half a minute after it.
     @Test("a manager restores its badge from the store")
-    func managerRestoresOnRequest() throws {
-        let defaults = try makeDefaults()
+    func managerRestoresOnRequest() {
+        let defaults = Scratch.defaults()
         let saved = snapshot(celsius: 4)
         WeatherReadingStore(defaults: defaults).save(
             snapshot: saved,
@@ -147,8 +143,8 @@ struct WeatherReadingStoreTests {
     /// restore moved back into `init` fails here rather than silently putting
     /// the time back.
     @Test("building a manager does not touch the store")
-    func buildingDoesNotRestore() throws {
-        let defaults = try makeDefaults()
+    func buildingDoesNotRestore() {
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults).save(
             snapshot: snapshot(celsius: 4),
             subject: .place(budapest, name: "Budapest")
@@ -169,8 +165,8 @@ struct WeatherReadingStoreTests {
     /// fixture — can beat it to the badge. Last night's reading must not land
     /// on top of one that arrived since.
     @Test("a restore never displaces a reading already on the badge")
-    func restoreYieldsToWhatIsAlreadyShowing() throws {
-        let defaults = try makeDefaults()
+    func restoreYieldsToWhatIsAlreadyShowing() {
+        let defaults = Scratch.defaults()
         let stored = snapshot(celsius: 4)
         WeatherReadingStore(defaults: defaults).save(
             snapshot: stored,
@@ -195,8 +191,8 @@ struct WeatherReadingStoreTests {
     /// to the restored subject answers from memory rather than from the
     /// network.
     @Test("a restore that yielded still primes the subject it was for")
-    func restoreSeedsTheCacheEvenWhenItYields() throws {
-        let defaults = try makeDefaults()
+    func restoreSeedsTheCacheEvenWhenItYields() {
+        let defaults = Scratch.defaults()
         let stored = snapshot(celsius: 4)
         let budapestSubject = WeatherSubject.place(budapest, name: "Budapest")
         WeatherReadingStore(defaults: defaults).save(
@@ -229,8 +225,8 @@ struct WeatherReadingStoreTests {
     /// A second call after the hiker has moved on must not drag last night's
     /// reading back over a current one.
     @Test("the restore happens once")
-    func restoreHappensOnce() throws {
-        let defaults = try makeDefaults()
+    func restoreHappensOnce() {
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let budapestSubject = WeatherSubject.place(budapest, name: "Budapest")
         store.save(snapshot: snapshot(celsius: 4), subject: budapestSubject)
@@ -257,7 +253,7 @@ struct WeatherReadingStoreTests {
     /// not stored in, so a unit that was lost on the way fails here.
     @Test("the whole reading survives a launch, not just its temperature")
     func roundTripsEveryReading() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults)
             .save(snapshot: snapshot(celsius: 4), subject: .place(budapest, name: "Budapest"))
 
@@ -283,7 +279,7 @@ struct WeatherReadingStoreTests {
     /// a row claiming the wind is gusting to nothing.
     @Test("no gust stays no gust")
     func roundTripsAnAbsentGust() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         var still = conditions
         still.wind.gust = nil
         let saved = WeatherSnapshot(
@@ -313,7 +309,7 @@ struct WeatherReadingStoreTests {
     /// value that dims within the hour.
     @Test("a reading stored before the conditions existed is dropped, not patched")
     func readingWithoutConditionsIsDiscarded() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         WeatherReadingStore(defaults: defaults)
             .save(snapshot: snapshot(celsius: 4), subject: .place(budapest, name: "Budapest"))
         let data = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))

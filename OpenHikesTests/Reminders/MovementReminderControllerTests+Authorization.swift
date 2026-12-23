@@ -164,7 +164,7 @@ extension MovementReminderControllerTests {
     func aReleasedControllerObservesNothing() {
         let notifier = StubMovementReminderNotifier()
         let center = NotificationCenter()
-        let suite = UserDefaults(suiteName: "movement-reminders-\(UUID().uuidString)") ?? .standard
+        let suite = Scratch.defaults()
         suite.set(true, forKey: SettingsSwitch.movementReminders.key)
         weak var released: MovementReminderController?
 

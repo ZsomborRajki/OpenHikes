@@ -23,13 +23,6 @@ import Testing
 @MainActor
 @Suite("Cloud sync coordinator")
 struct CloudSyncCoordinatorTests {
-    /// Its own defaults suite per test: these assert on persisted values, and
-    /// suites run in parallel in one process against one `UserDefaults`.
-    private static func defaults() throws -> UserDefaults {
-        let name = "CloudSyncCoordinatorTests-\(UUID().uuidString)"
-        return try #require(UserDefaults(suiteName: name))
-    }
-
     private static func coordinator(
         defaults: UserDefaults,
         isSyncingThisLaunch: Bool
@@ -45,8 +38,8 @@ struct CloudSyncCoordinatorTests {
     /// restored from backup showing an empty hikes list is the failure this
     /// feature exists to prevent.
     @Test("sync is on unless the user has said otherwise")
-    func enabledByDefault() throws {
-        let defaults = try Self.defaults()
+    func enabledByDefault() {
+        let defaults = Scratch.defaults()
         #expect(SettingsSwitch.cloudSync.initial)
         #expect(CloudSyncCoordinator.isEnabled(in: defaults))
         #expect(Self.coordinator(defaults: defaults, isSyncingThisLaunch: true).isEnabled)
@@ -55,8 +48,8 @@ struct CloudSyncCoordinatorTests {
     /// The switch has to outlive the process, because the process is what
     /// reads it: the container is built from this value on the next launch.
     @Test("turning sync off is remembered for the launch that acts on it")
-    func disablingPersists() throws {
-        let defaults = try Self.defaults()
+    func disablingPersists() {
+        let defaults = Scratch.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
 
         coordinator.isEnabled = false
@@ -72,8 +65,8 @@ struct CloudSyncCoordinatorTests {
     /// The gap the whole type exists to name: switch off, store still
     /// mirroring, until the app is next opened.
     @Test("a switch that this launch's store cannot honour asks for a relaunch")
-    func flippingOffAsksForARelaunch() throws {
-        let defaults = try Self.defaults()
+    func flippingOffAsksForARelaunch() {
+        let defaults = Scratch.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         #expect(!coordinator.pendingRelaunch)
 
@@ -88,8 +81,8 @@ struct CloudSyncCoordinatorTests {
     /// user who turned sync on expects their hikes to start travelling, and
     /// nothing will happen until the store is rebuilt.
     @Test("turning sync back on asks for the same relaunch")
-    func flippingOnAsksForARelaunch() throws {
-        let defaults = try Self.defaults()
+    func flippingOnAsksForARelaunch() {
+        let defaults = Scratch.defaults()
         defaults.set(false, forKey: SettingsSwitch.cloudSync.key)
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: false)
         #expect(!coordinator.pendingRelaunch)
@@ -104,8 +97,8 @@ struct CloudSyncCoordinatorTests {
     /// this, a user who toggled the switch twice would be asked to restart for
     /// nothing.
     @Test("flipping the switch back clears the request")
-    func flippingBackClearsTheRequest() throws {
-        let defaults = try Self.defaults()
+    func flippingBackClearsTheRequest() {
+        let defaults = Scratch.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
 
         coordinator.isEnabled = false
@@ -119,8 +112,8 @@ struct CloudSyncCoordinatorTests {
     /// not mirror whatever the switch says. Reporting it as syncing would be
     /// the one case where the row promises a backup that is not happening.
     @Test("a non-durable store never claims to be syncing")
-    func fallbackStorageIsNeverSyncing() throws {
-        let defaults = try Self.defaults()
+    func fallbackStorageIsNeverSyncing() {
+        let defaults = Scratch.defaults()
         let coordinator = CloudSyncCoordinator(
             defaults: defaults,
             isSyncingThisLaunch: true,
@@ -146,8 +139,8 @@ struct CloudSyncCoordinatorTests {
         "the test host never mirrors settings to a real iCloud account",
         arguments: [true, false]
     )
-    func settingsMirrorStaysOffUnderTests(enabled: Bool) throws {
-        let defaults = try Self.defaults()
+    func settingsMirrorStaysOffUnderTests(enabled: Bool) {
+        let defaults = Scratch.defaults()
         defaults.set(enabled, forKey: SettingsSwitch.cloudSync.key)
         let mirror = SyncedSettingsMirror(defaults: defaults)
         let coordinator = CloudSyncCoordinator(
@@ -170,7 +163,7 @@ struct CloudSyncCoordinatorTests {
     /// nothing had earned.
     @Test("a transient mirroring failure does not advance the sync time")
     func transientOutcomeKeepsTheSyncTime() throws {
-        let defaults = try Self.defaults()
+        let defaults = Scratch.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
 
@@ -187,8 +180,8 @@ struct CloudSyncCoordinatorTests {
     /// And a device that has never managed a pass does not get a first sync
     /// time out of one that failed transiently.
     @Test("a transient mirroring failure never stamps a first sync time")
-    func transientOutcomeStampsNoFirstSyncTime() throws {
-        let defaults = try Self.defaults()
+    func transientOutcomeStampsNoFirstSyncTime() {
+        let defaults = Scratch.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
 
@@ -201,8 +194,8 @@ struct CloudSyncCoordinatorTests {
     /// it finishes before the first import has begun: the row settles, but
     /// "Last synced" waits for the import.
     @Test("a finished setup settles the row without a sync time, and the import that follows stamps one")
-    func setUpThenImportStampsOnlyTheImport() throws {
-        let defaults = try Self.defaults()
+    func setUpThenImportStampsOnlyTheImport() {
+        let defaults = Scratch.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
         let setup = CloudSyncPass(id: UUID(), startDate: .now)
@@ -218,8 +211,8 @@ struct CloudSyncCoordinatorTests {
     }
 
     @Test("a finished setup followed by a failed import stamps nothing and shows the failure")
-    func setUpThenFailedImportStampsNothing() throws {
-        let defaults = try Self.defaults()
+    func setUpThenFailedImportStampsNothing() {
+        let defaults = Scratch.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
 
@@ -235,8 +228,8 @@ struct CloudSyncCoordinatorTests {
     /// so the section read "Checking iCloud…" about a check nobody had
     /// started, for as long as the app stayed open.
     @Test("a launch with sync switched off says so instead of checking iCloud")
-    func disabledLaunchSettlesTheRow() throws {
-        let defaults = try Self.defaults()
+    func disabledLaunchSettlesTheRow() {
+        let defaults = Scratch.defaults()
         defaults.set(false, forKey: SettingsSwitch.cloudSync.key)
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: false)
 
@@ -251,8 +244,8 @@ struct CloudSyncCoordinatorTests {
     /// Foregrounding re-runs the same path, and must not undo the answer it
     /// gave a moment ago.
     @Test("coming back to a switched-off launch keeps saying the same thing")
-    func returningToADisabledLaunchSaysTheSameThing() throws {
-        let defaults = try Self.defaults()
+    func returningToADisabledLaunchSaysTheSameThing() {
+        let defaults = Scratch.defaults()
         defaults.set(false, forKey: SettingsSwitch.cloudSync.key)
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: false)
         coordinator.start()

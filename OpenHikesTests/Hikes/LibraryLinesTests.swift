@@ -245,15 +245,6 @@ struct LibraryLinesTests {
 /// A library on a store of its own, its lines followed while a test runs.
 @MainActor
 final class LibraryLinesStage {
-    /// Where on-disk stores go: emptied once per run, never during one, for
-    /// the reason `HikeListElevationStage` gives.
-    private static let sandbox: URL = {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "library-lines", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: root)
-        return root
-    }()
-
     let container: ModelContainer
     let openRequests = HikeOpenRequests()
     let library: LibraryLines
@@ -264,12 +255,7 @@ final class LibraryLinesStage {
 
     init(onDisk: Bool = false, checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer) throws {
         if onDisk {
-            let directory = Self.sandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            container = try ModelContainer.openHikes(
-                url: directory.appending(path: "OpenHikes.store"),
-                localURL: directory.appending(path: "OpenHikesLocal.store")
-            )
+            container = try Scratch.container()
         } else {
             container = try Fixture.modelContainer()
         }

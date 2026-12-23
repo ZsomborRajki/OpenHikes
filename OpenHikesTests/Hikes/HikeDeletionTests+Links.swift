@@ -16,7 +16,7 @@ import Testing
 extension HikeDeletionTests {
     @Test("every deleted hike leaves a dated note that its links are to be stopped, linked here or not")
     func deletionNotesTheLinksToStop() throws {
-        let sandbox = HikePhotoImportTests.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let linked = Fixture.hike(in: context)
         let unlinked = Fixture.hike(in: context, title: "No Link")
@@ -37,7 +37,7 @@ extension HikeDeletionTests {
 
     @Test("a refused deletion takes its note back with the hike")
     func refusedDeletionKeepsNoNote() throws {
-        let sandbox = HikePhotoImportTests.Sandbox()
+        let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "", createdAt: .now))

@@ -128,7 +128,7 @@ struct SystemMovementReminderNotifierTests {
     @Test("a reminder held back behind a failed request is not spent")
     func aHeldBackReminderIsNotSpent() async {
         let center = StubCenter()
-        let suite = UserDefaults(suiteName: "movement-reminders-\(UUID().uuidString)") ?? .standard
+        let suite = Scratch.defaults()
         suite.set(true, forKey: SettingsSwitch.movementReminders.key)
         let controller = MovementReminderController(
             notifier: SystemMovementReminderNotifier(center: center),

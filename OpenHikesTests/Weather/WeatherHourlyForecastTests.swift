@@ -40,10 +40,6 @@ struct WeatherHourlyForecastTests {
         }
     }
 
-    private func makeDefaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "weather-hourly-\(UUID().uuidString)"))
-    }
-
     private func snapshot(hourly: [WeatherHourSummary]) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "cloud.rain.fill",
@@ -80,7 +76,7 @@ struct WeatherHourlyForecastTests {
 
     @Test("the strip survives the trip through the stored blob")
     func roundTripsThroughTheStore() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let strip = hours(WeatherHourlyPolicy.horizon, from: capturedAt)
         store.save(
@@ -101,7 +97,7 @@ struct WeatherHourlyForecastTests {
     /// once it is read in another.
     @Test("an hour's temperature comes back as the same reading in the reader's units")
     func temperatureSurvivesTheUnitFix() throws {
-        let defaults = try makeDefaults()
+        let defaults = Scratch.defaults()
         let store = WeatherReadingStore(defaults: defaults)
         let fahrenheit = WeatherHourSummary(
             date: capturedAt,

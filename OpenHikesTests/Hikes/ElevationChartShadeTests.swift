@@ -31,8 +31,8 @@ struct ElevationChartShadeTests {
     }
 
     /// A shading at *Elevation*, which needs no trail graph.
-    private func steepnessShading() throws -> RouteShading {
-        let defaults = try #require(UserDefaults(suiteName: "ElevationChartShadeTests-\(UUID().uuidString)"))
+    private func steepnessShading() -> RouteShading {
+        let defaults = Scratch.defaults()
         defaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
         return RouteShading(provider: nil, defaults: defaults)
     }
@@ -112,7 +112,7 @@ struct ElevationChartShadeTests {
         let route = try fixtureRoute()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: route)
-        let shading = try steepnessShading()
+        let shading = steepnessShading()
 
         shading.follow(hike)
         await shading.measurement?.value
@@ -139,7 +139,7 @@ struct ElevationChartShadeTests {
         let context = try Fixture.modelContext()
         let followed = Fixture.hike(in: context, route: try fixtureRoute())
         let other = Fixture.hike(in: context, title: "Another")
-        let shading = try steepnessShading()
+        let shading = steepnessShading()
 
         shading.follow(followed)
         await shading.measurement?.value
@@ -154,7 +154,7 @@ struct ElevationChartShadeTests {
     func askingHearsTheAnswerLand() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: try fixtureRoute())
-        let shading = try steepnessShading()
+        let shading = steepnessShading()
         let asked = ObservationCounter { _ = shading.chartShades(for: hike.id) }
 
         shading.follow(hike)

@@ -41,7 +41,7 @@ final class BackgroundTrackingRegionGateTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        defaults = try makeScratchDefaults()
+        defaults = Scratch.defaults()
         monitor.authorization = .always
         SharedStore.clear()
     }

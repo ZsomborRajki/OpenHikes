@@ -95,10 +95,7 @@ struct HikePlaceStagedPhotoTests {
     }
 
     private static func store() -> HikePhotoStore {
-        HikePhotoStore(
-            storageRoot: FileManager.default.temporaryDirectory
-                .appendingPathComponent("staged-place-photos-\(UUID().uuidString)")
-        )
+        HikePhotoStore(storageRoot: Scratch.path())
     }
 
     /// A hike with one place on it, the way *Add* or the card's **Add** leaves it.

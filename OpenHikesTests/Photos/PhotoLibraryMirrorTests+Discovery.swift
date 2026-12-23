@@ -67,17 +67,12 @@ extension PhotoLibraryMirrorTests {
     @Test("a mirrored capture's asset link survives reopening the store")
     func mirroredLinkSurvivesAReopen() async throws {
         let sandbox = PhotoStoreSandbox()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mirrored-photo-store-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let storeURL = directory.appendingPathComponent("OpenHikes.store")
-        let localURL = directory.appendingPathComponent("OpenHikesLocal.store")
+        let directory = try Scratch.folder()
         let writer = StubPhotoLibraryWriter()
         let hikeID: UUID
         let photoID: UUID
         do {
-            let container = try ModelContainer.openHikes(url: storeURL, localURL: localURL)
+            let container = try Scratch.container(in: directory)
             let context = ModelContext(container)
             context.autosaveEnabled = false
             let hike = Fixture.hike(in: context)
@@ -94,7 +89,7 @@ extension PhotoLibraryMirrorTests {
             photoID = photo.id
         }
 
-        let container = try ModelContainer.openHikes(url: storeURL, localURL: localURL)
+        let container = try Scratch.container(in: directory)
         let context = ModelContext(container)
         let reopened = try Fixture.hike(hikeID, in: context)
         let asset = try #require(writer.saves.last?.createdAsset)

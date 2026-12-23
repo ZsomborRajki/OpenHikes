@@ -340,8 +340,8 @@ struct MapCoordinatorLifecycleTests {
     /// all, until the next change. The map nothing observes says MapKit
     /// itself lets go here.
     @Test("a map taken down is released while the shading it observed lives on")
-    func theShadingObservationLetsItsMapGo() async throws {
-        let defaults = try #require(UserDefaults(suiteName: "MapCoordinatorLifecycleTests-\(UUID().uuidString)"))
+    func theShadingObservationLetsItsMapGo() async {
+        let defaults = Scratch.defaults()
         let shading = RouteShading(provider: nil, defaults: defaults)
         let coordinator = MapView.Coordinator()
         weak var unobservedMap: MKMapView?
