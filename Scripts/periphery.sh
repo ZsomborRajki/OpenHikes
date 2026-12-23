@@ -22,6 +22,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+# shellcheck source=lib/args.sh
+source Scripts/lib/args.sh
 
 usage() {
     cat <<'EOF'
@@ -63,11 +65,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --derived-data)
-            if [[ $# -lt 2 || -z "$2" ]]; then
-                echo "error: --derived-data needs a path." >&2
-                usage >&2
-                exit 2
-            fi
+            require_value "$1" "${2:-}"
             derived_data="$2"
             shift 2
             ;;

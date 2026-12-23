@@ -36,6 +36,9 @@
 
 set -euo pipefail
 
+# shellcheck source=lib/args.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/args.sh"
+
 default_project="OpenHikes.xcodeproj/project.pbxproj"
 
 usage() {
@@ -59,18 +62,9 @@ build=""
 project="$default_project"
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --version|--build|--project)
-            if [[ -z "${2:-}" || "${2:-}" == --* ]]; then
-                echo "error: missing value for $1." >&2
-                exit 2
-            fi
-            case "$1" in
-                --version) version="$2" ;;
-                --build) build="$2" ;;
-                --project) project="$2" ;;
-            esac
-            shift 2
-            ;;
+        --version) require_value "$1" "${2:-}"; version="$2"; shift 2 ;;
+        --build) require_value "$1" "${2:-}"; build="$2"; shift 2 ;;
+        --project) require_value "$1" "${2:-}"; project="$2"; shift 2 ;;
         -h|--help)
             usage
             exit 0
