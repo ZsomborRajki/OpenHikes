@@ -8,7 +8,7 @@
 //  claim, a flat walk, and "not worked out yet" is not one.
 //
 //  Each hike is measured once, by ``key(for:verticalMeters:)``, before the
-//  sort. Reading a key can fault a relationship or fold a name, and in the
+//  sort. Reading a key can fault a relationship or decompose a name, and in the
 //  comparator that would run *n log n* times on the main actor every time the
 //  list is drawn.
 //
@@ -49,7 +49,7 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
     public struct Key {
         /// Bigger is earlier. `nil` for a figure nothing has worked out.
         public let figure: Double?
-        /// Folded for comparison.
+        /// Canonically decomposed.
         public let name: String
         /// What ties fall back to.
         public let date: Date
@@ -71,17 +71,9 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
         case .newest:
             Key(figure: nil, name: "", date: hike.date)
         case .alphabetical:
-            // Case and diacritics are removed so *Écrins* files under E.
-            // `.current`, because how a letter folds depends on the reader's
-            // language.
-            Key(
-                figure: nil,
-                name: hike.displayTitle.folding(
-                    options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-                    locale: .current
-                ),
-                date: hike.date
-            )
+            // Decomposed, because Foundation puts two composed names such as
+            // "Gać" and "Gacówka" each after the other in Polish.
+            Key(figure: nil, name: hike.displayTitle.decomposedStringWithCanonicalMapping, date: hike.date)
         case .longest:
             Key(figure: hike.distanceMeters, name: "", date: hike.date)
         case .mostWalked:
@@ -93,13 +85,22 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
 
     /// Whether `first` comes before `second`, reading nothing but the keys.
     /// Ties fall back to the newest.
-    public func precedes(_ first: Key, _ second: Key) -> Bool {
+    ///
+    /// `locale` is the reader's, whose language says where a letter files: Ł
+    /// between L and M in Polish. Read it once for a sort, because reading
+    /// `.current` costs more than comparing two names.
+    public func precedes(_ first: Key, _ second: Key, locale: Locale) -> Bool {
         if self == .alphabetical {
             // `.numeric` so that numbers in names sort by value: Track 2 before
             // Track 10. "Track 02" and "Track 2" compare equal, so ties go to
             // the date on `.orderedSame` and not on `!=`, or the order is no
             // longer a strict weak one.
-            switch first.name.compare(second.name, options: .numeric) {
+            switch first.name.compare(
+                second.name,
+                options: [.caseInsensitive, .widthInsensitive, .numeric],
+                range: nil,
+                locale: locale
+            ) {
             case .orderedAscending: return true
             case .orderedDescending: return false
             case .orderedSame: return first.date > second.date
