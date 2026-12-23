@@ -205,7 +205,6 @@ jobs:
             -archivePath build/OpenHikes.xcarchive \
             -exportOptionsPlist Scripts/testflight-export-options.plist \
             -exportPath build/export \
-            -skipPackagePluginValidation \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$API_KEY_PATH" \
             -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
