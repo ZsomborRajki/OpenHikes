@@ -241,7 +241,6 @@ struct VectorTileDarkPaletteTests {
     // MARK: On the picture
 
     private let tile = VectorTileAddress(z: 14, x: 8800, y: 5700)
-    private let whole = 0...VectorTileFixture.grid
 
     private var layers: [VectorTileFixture.Layer] {
         [

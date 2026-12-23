@@ -117,6 +117,7 @@ extension WatchWalkHealthExportTests {
     }
 
     private struct UnexpectedOutcome: Error {
+        // periphery:ignore - never read: it is printed when the test throws.
         let outcome: WatchWalkImportOutcome
     }
 }

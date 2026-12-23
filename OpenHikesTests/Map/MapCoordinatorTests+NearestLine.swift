@@ -11,7 +11,6 @@ import CoreLocation
 import MapKit
 @testable import OpenHikes
 import OpenHikesData
-import OpenHikesShared
 import RealModule
 import Testing
 

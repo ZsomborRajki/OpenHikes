@@ -431,7 +431,6 @@ nonisolated private extension GPXImport {
             static let name = "name"
             static let description = "desc"
             static let comment = "cmt"
-            static let keywords = "keywords"
             static let elevation = "ele"
             static let time = "time"
             static let symbol = "sym"

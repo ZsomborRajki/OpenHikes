@@ -14,7 +14,6 @@
 
 import Foundation
 @testable import OpenHikes
-import OpenHikesData
 
 extension CommunityUploadQueueingTests {
     /// Named rather than inline because `no_magic_numbers` skips a `@Test`

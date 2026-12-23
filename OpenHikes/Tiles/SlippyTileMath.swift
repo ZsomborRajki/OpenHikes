@@ -171,11 +171,6 @@ nonisolated struct TileBoundingBox: Sendable {
         return (top, bottom - top + 1)
     }
 
-    /// How many tiles cover the box at zoom `z`, without building any.
-    func tileCount(at z: Int) -> Int {
-        columns(at: z).count * rows(at: z).count
-    }
-
     /// Whether tile `z/x/y` falls inside the box, or merely clips it. Answered
     /// through the ``columns(at:)`` and ``rows(at:)`` the enumeration uses, so
     /// the two cannot drift apart.

@@ -8,7 +8,6 @@
 //
 
 import Foundation
-@testable import OpenHikes
 import Testing
 
 @Suite("Settle support", .timeLimit(.minutes(1)))

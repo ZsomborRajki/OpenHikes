@@ -46,9 +46,9 @@ public extension TrailWidgetMetric {
 }
 
 /// The numbers the figures below are held to.
-public enum TrailStatsFigures {
+enum TrailStatsFigures {
     /// How many figures the large size's grid has room for.
-    public static let gridLimit = 6
+    static let gridLimit = 6
     /// The least time worth stating — see ``TrailWidgetMetric/elapsed(seconds:)``.
     static let shortestElapsedSeconds: TimeInterval = 60
 }

@@ -15,8 +15,6 @@ import Testing
 @MainActor
 @Suite("Offline countries: a file the build gained")
 struct OfflineCountriesGainedFileTests {
-    private typealias Role = OfflineCountryManifest.Role
-
     private let basemap = OfflineCountryFixture.archive(
         [VectorTileAddress(z: 14, x: 8852, y: 5824): Data("z14".utf8)],
         maximumZoom: 14
