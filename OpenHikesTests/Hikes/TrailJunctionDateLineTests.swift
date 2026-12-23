@@ -17,8 +17,6 @@ import OpenHikesShared
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail junctions across the date line")
 struct TrailJunctionDateLineTests {
     /// On the antimeridian, at Taveuni's latitude.
@@ -93,5 +91,3 @@ struct TrailJunctionDateLineTests {
         #expect(TrailJunctionFinder.junctions(along: profile, in: Self.fork).isEmpty)
     }
 }
-
-// swiftlint:enable no_magic_numbers

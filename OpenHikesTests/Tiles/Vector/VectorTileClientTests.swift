@@ -16,7 +16,6 @@ import UIKit
 
 @Suite("Vector tile client", .serialized)
 struct VectorTileClientTests {
-    // swiftlint:disable:next force_unwrapping
     private let source = VectorTileSource(archiveURL: URL(string: "https://tiles.example.invalid/planet")!, maximumZ: 15)
     private let clock = SteppingClock()
 
@@ -25,7 +24,6 @@ struct VectorTileClientTests {
     /// The basemap with extras beside it, from zoom 14.
     private var sourceWithExtras: VectorTileSource {
         var withExtras = source
-        // swiftlint:disable:next force_unwrapping
         withExtras.extras = .init(archiveURL: URL(string: "https://tiles.example.invalid/extras")!, minimumZ: 14)
         return withExtras
     }

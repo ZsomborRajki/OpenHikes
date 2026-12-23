@@ -12,8 +12,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch trail budget")
 struct WatchTrailBudgetTests {
     /// A pause as the package names one, by the point it resumed on, with
@@ -243,5 +241,3 @@ struct WatchTrailBudgetTests {
         #expect(package.pausedLegs.count == WatchTrailPackage.pauseBudget)
     }
 }
-
-// swiftlint:enable no_magic_numbers

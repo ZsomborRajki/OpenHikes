@@ -14,8 +14,6 @@
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail widget kept indices, pinned")
 struct TrailWidgetKeptIndicesPinTests {
     private static func kept(count: Int, maxPoints: Int = 10, legs: [Int] = [], endBudget: Int = 6) -> [Int] {
@@ -64,5 +62,3 @@ struct TrailWidgetKeptIndicesPinTests {
         #expect(Self.kept(count: 5, maxPoints: 1) == [0, 1, 2, 3, 4])
     }
 }
-
-// swiftlint:enable no_magic_numbers

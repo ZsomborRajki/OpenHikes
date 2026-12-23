@@ -16,8 +16,6 @@ import OpenHikesData
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail analysis over the regions a route's legs cross")
 struct HikeTrailAnalysisRegionTests {
     /// A gravel path across the whole width of ``JunctionFixture/region(_:)``
@@ -110,5 +108,3 @@ struct HikeTrailAnalysisRegionTests {
         #expect(await provider.fetchedRegions() == crossed)
     }
 }
-
-// swiftlint:enable no_magic_numbers

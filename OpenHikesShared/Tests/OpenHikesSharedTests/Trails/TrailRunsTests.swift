@@ -16,8 +16,6 @@
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail runs")
 struct TrailRunsTests {
     /// Everything a ``TrailRuns`` says, in one value to compare.
@@ -180,5 +178,3 @@ struct TrailRunsTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

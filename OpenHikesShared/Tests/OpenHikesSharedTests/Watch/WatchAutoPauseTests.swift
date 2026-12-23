@@ -12,8 +12,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch auto-pause")
 struct WatchAutoPauseTests {
     /// Each fix is held as the second it was taken at, so a departure says
@@ -283,5 +281,3 @@ struct WatchAutoPauseTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

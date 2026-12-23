@@ -204,7 +204,6 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
         let options = PHFetchOptions()
         // Narrowed here rather than filtered afterwards, so the library reads a
         // walk's worth of index entries and not a lifetime's.
-        // swiftlint:disable:next legacy_objc_type
         options.predicate = NSPredicate(
             format: "creationDate >= %@ AND creationDate <= %@",
             window.lowerBound as NSDate, // swiftlint:disable:this legacy_objc_type

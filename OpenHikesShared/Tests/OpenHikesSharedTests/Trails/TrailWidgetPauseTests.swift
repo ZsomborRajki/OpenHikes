@@ -17,8 +17,6 @@ import Foundation
 import SwiftUI
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail widget pauses")
 struct TrailWidgetPauseTests {
     /// A route point: where it is, and whether a pause arrives at it.
@@ -239,5 +237,3 @@ struct TrailWidgetPauseTests {
         #expect(close(overlap, alone), "\(overlap) where one run alone drew \(alone)")
     }
 }
-
-// swiftlint:enable no_magic_numbers

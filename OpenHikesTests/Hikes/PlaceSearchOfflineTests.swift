@@ -23,10 +23,6 @@ import MapKit
 import OpenHikesData
 import Testing
 
-// The coordinates are the fixture and have no better names than their own
-// digits.
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Place search in a downloaded area with no signal")
 struct PlaceSearchOfflineTests {
@@ -257,5 +253,3 @@ struct PlaceSearchOfflineTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

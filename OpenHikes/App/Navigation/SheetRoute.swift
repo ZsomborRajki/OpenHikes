@@ -220,7 +220,6 @@ private extension SheetRoute {
         case walk(PersistentIdentifier)
     }
 
-    // swiftlint:disable:next cyclomatic_complexity - one line a screen
     var identity: Identity {
         switch self {
         case let .commonsPhoto(photo): .commonsPhoto(photo.credit.license.sourceURL)

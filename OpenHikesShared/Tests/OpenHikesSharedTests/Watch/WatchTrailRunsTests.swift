@@ -13,8 +13,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch trail runs")
 struct WatchTrailRunsTests {
     /// A trail of `count` points about a hundred metres apart along the
@@ -143,5 +141,3 @@ struct WatchTrailRunsTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

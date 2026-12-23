@@ -15,7 +15,6 @@ import Testing
 
 @Suite("Vector tile client keeping", .serialized)
 struct VectorTileClientKeepingTests {
-    // swiftlint:disable:next force_unwrapping
     private let archive = URL(string: "https://tiles.example.invalid/planet")!
 
     /// Every answer is the archive's that it has nothing at the tile, which

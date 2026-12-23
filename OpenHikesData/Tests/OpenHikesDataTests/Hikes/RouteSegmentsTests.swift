@@ -13,8 +13,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Route segments")
 struct RouteSegmentsTests {
     private static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -188,5 +186,3 @@ struct RouteSegmentsTests {
         #expect(builder.finish(distanceMeters: Self.shopWalk.lengthMeters) == Self.segments(Self.shopWalk))
     }
 }
-
-// swiftlint:enable no_magic_numbers

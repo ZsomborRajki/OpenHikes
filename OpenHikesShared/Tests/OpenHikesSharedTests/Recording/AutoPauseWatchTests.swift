@@ -12,8 +12,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Auto-pause watch")
 struct AutoPauseWatchTests {
     private static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -341,5 +339,3 @@ struct AutoPauseWatchTests {
         #expect(watch.observe(Self.fix(north: 2, at: 6)) == .stopped(since: Self.time(0)))
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -29,7 +29,7 @@ struct SharedStoreFilesTests {
             case .pinnedTrail: "trail-snapshots/\(Self.hikeID.uuidString).json"
             case .recording: "recording-snapshot.json"
             case .weather: "weather-reading.json"
-            case .catalog: "hike-catalogue.json" // swiftlint:disable:this american_spelling_in_copy
+            case .catalog: "hike-catalogue.json"
             case .basemapSet: "basemap-sets/\(Self.hikeID.uuidString).json"
             }
         }

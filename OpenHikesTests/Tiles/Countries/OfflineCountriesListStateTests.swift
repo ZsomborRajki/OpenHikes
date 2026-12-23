@@ -12,8 +12,6 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Offline countries: what the list holds while it is up")
 struct OfflineCountriesListStateTests {
@@ -62,5 +60,3 @@ struct OfflineCountriesListStateTests {
         #expect(state.query == "  ")
     }
 }
-
-// swiftlint:enable no_magic_numbers

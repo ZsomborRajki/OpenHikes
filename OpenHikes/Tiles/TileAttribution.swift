@@ -118,7 +118,7 @@ nonisolated extension TileAttribution.Credit {
     // Force-unwrapped deliberately: these are compile-time constants, and a
     // typo in one should fail the attribution tests immediately rather than
     // silently drop the licence link a provider's terms require.
-    // swiftlint:disable force_unwrapping
+
     // "OpenStreetMap" alone is the shortened form the OSM Foundation's
     // guidelines sanction for space-constrained placements, provided the credit
     // links to the copyright page.
@@ -145,8 +145,6 @@ nonisolated extension TileAttribution.Credit {
         url: ElevationCredit.productPage,
         compactTitle: "Copernicus"
     )
-
-    // swiftlint:enable force_unwrapping
 
     static let apple = Self(title: "Apple", prefix: "Map data ©", url: nil)
 }

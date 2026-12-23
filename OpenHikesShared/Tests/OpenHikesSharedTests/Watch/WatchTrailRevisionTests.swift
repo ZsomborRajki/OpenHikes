@@ -12,8 +12,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch trail revision")
 struct WatchTrailRevisionTests {
     @Test("the same trail packaged twice is the same revision")
@@ -126,5 +124,3 @@ struct WatchTrailRevisionTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

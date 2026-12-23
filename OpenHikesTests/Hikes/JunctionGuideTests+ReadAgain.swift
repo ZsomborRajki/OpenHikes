@@ -15,8 +15,6 @@ import OpenHikesData
 import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 extension JunctionGuideTests {
     /// A hiker driven away with the walk still following parks the feed. An
     /// area comes down meanwhile, and the line is still being read when the
@@ -183,5 +181,3 @@ extension JunctionGuideTests {
         #expect(found.isPartial)
     }
 }
-
-// swiftlint:enable no_magic_numbers

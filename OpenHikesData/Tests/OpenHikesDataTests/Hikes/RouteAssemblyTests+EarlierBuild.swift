@@ -13,8 +13,6 @@ import Foundation
 @testable import OpenHikesData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 extension RouteAssemblyTests {
     /// A line a 1.7 build saved with a stretch kept as its fixes: the fix at
     /// either end of it written twice, on the trail and where it was
@@ -118,5 +116,3 @@ extension RouteAssemblyTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -14,8 +14,6 @@ import Foundation
 @testable import OpenHikesData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 extension RouteAssemblyTests {
     /// Where the walk resumed, in ``savedAcrossAPause`` and ``rawAcrossAPause``.
     static let resumedAt = 3
@@ -99,5 +97,3 @@ extension RouteAssemblyTests {
         #expect(line.route == Array(Self.savedAcrossAPause[0...3]) + Array(Self.rawAcrossAPause[3...6]))
     }
 }
-
-// swiftlint:enable no_magic_numbers

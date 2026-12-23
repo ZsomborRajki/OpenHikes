@@ -14,7 +14,6 @@ import Testing
 
 @Suite("Vector tile archive manifest")
 struct VectorTileArchiveManifestTests {
-    // swiftlint:disable:next force_unwrapping
     private let server = URL(string: "https://tiles.example.invalid/")!
     private let schema = OfflineCountryManifest.readableSchema
     private let generation = VectorTileArchiveManifest.extrasGeneration

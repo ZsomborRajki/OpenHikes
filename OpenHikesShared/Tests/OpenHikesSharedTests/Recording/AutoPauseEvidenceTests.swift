@@ -10,8 +10,6 @@ import Foundation
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Auto-pause evidence")
 struct AutoPauseEvidenceTests {
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -110,5 +108,3 @@ struct AutoPauseEvidenceTests {
         #expect(AutoPauseEvidence.replay(records, policy: patient).isEmpty)
     }
 }
-
-// swiftlint:enable no_magic_numbers

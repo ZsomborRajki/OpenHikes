@@ -19,7 +19,6 @@ struct WikidataPlaceSection: View {
     /// The license of Wikipedia's words, in every language this app reads:
     /// every Wikipedia moved to version 4.0 in June 2023.
     static let textLicenseName = "CC BY-SA 4.0"
-    // swiftlint:disable:next force_unwrapping
     static let textLicenseURL = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!
 
     /// How many lines of the opening are shown before the link takes over.

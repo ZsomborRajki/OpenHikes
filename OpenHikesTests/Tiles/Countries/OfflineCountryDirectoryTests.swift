@@ -16,8 +16,6 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Offline countries: the list's orders")
 struct OfflineCountryDirectoryTests {
@@ -269,5 +267,3 @@ struct OfflineCountryDirectoryTests {
         #expect(after.reveal("US-CO", expanded: []) == .open("US"))
     }
 }
-
-// swiftlint:enable no_magic_numbers

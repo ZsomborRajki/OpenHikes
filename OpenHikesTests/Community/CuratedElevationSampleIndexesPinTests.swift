@@ -17,8 +17,6 @@ import Foundation
 import OpenHikesData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Elevation sample indexes, pinned")
 struct CuratedElevationSampleIndexesPinTests {
     /// A straight line north of `count` points, paused at each of `pausedAt`.
@@ -93,5 +91,3 @@ struct CuratedElevationSampleIndexesPinTests {
             == [0, 4, 9, 13, 17, 22, 26, 29, 30, 31, 33, 38, 42, 47, 51, 55, 60, 64])
     }
 }
-
-// swiftlint:enable no_magic_numbers

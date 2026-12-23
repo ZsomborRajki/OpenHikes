@@ -19,8 +19,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("The paused-leg rule at its edges")
 struct PausedLegEdgeTests {
     /// One thousandth of a degree of longitude on the equator.
@@ -144,5 +142,3 @@ struct PausedLegEdgeTests {
         #expect(PlausibleElevation.despiked(route) == route)
     }
 }
-
-// swiftlint:enable no_magic_numbers

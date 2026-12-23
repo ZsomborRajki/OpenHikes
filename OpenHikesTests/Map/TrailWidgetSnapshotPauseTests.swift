@@ -15,8 +15,6 @@ import OpenHikesData
 import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail widget snapshot pauses")
 struct TrailWidgetSnapshotPauseTests {
     @Test("a paused hike's snapshot names its pause, between the two points the route joins")
@@ -54,5 +52,3 @@ struct TrailWidgetSnapshotPauseTests {
         #expect(snapshot.pauseIndices.isEmpty)
     }
 }
-
-// swiftlint:enable no_magic_numbers

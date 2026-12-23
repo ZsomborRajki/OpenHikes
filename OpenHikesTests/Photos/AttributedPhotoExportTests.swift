@@ -289,7 +289,6 @@ struct AttributedPhotoExportTests {
     nonisolated private static func imageWithExistingMetadata(type: UTType) throws -> Data {
         let source = try #require(CGImageSourceCreateWithData(image(jpeg: false) as CFData, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        // swiftlint:disable:next legacy_objc_type
         let output = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(output, type.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, image, [

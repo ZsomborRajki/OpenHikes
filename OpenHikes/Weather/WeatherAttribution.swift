@@ -66,7 +66,6 @@ nonisolated enum AppleWeatherAttribution {
 
     // A constant, so a typo should fail a test and not take away a link the
     // entitlement depends on.
-    // swiftlint:disable:next force_unwrapping
     static let fallbackLegalPageURL = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
 
     /// The credits as WeatherKit reports them, or `nil` when it could not be

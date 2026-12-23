@@ -17,7 +17,6 @@ import Testing
 
 @Suite("Vector tile archives")
 struct VectorTileArchivesTests {
-    // swiftlint:disable:next force_unwrapping
     let server = URL(string: "https://tiles.example.invalid/")!
     let bundled = VectorTileArchiveManifest.fixture(revision: 1, basemap: "planet-a", extras: "extras-a")
     let newer = VectorTileArchiveManifest.fixture(revision: 2, basemap: "planet-b", extras: "extras-b")

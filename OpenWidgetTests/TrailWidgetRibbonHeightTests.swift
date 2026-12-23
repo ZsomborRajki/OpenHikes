@@ -14,8 +14,6 @@ import CoreGraphics
 import SwiftUI
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail widget ribbon height")
 @MainActor
 struct TrailWidgetRibbonHeightTests {
@@ -105,5 +103,3 @@ struct TrailWidgetRibbonHeightTests {
         #expect(climb.height(under: Self.room { _ in 0 }, within: 9...16, width: 0) == 16)
     }
 }
-
-// swiftlint:enable no_magic_numbers

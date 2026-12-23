@@ -17,8 +17,6 @@ import SwiftData
 import Synchronization
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 /// Fixes the suite hands in, and whether the guide asked for any.
 @MainActor
 final class HeldJunctionFeed: JunctionLocationFeeding {
@@ -380,5 +378,3 @@ struct JunctionGuideTests {
         #expect(feed.isRunning)
     }
 }
-
-// swiftlint:enable no_magic_numbers

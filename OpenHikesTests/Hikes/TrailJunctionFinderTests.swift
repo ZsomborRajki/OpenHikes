@@ -15,8 +15,6 @@ import OpenHikesShared
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail junction finder")
 struct TrailJunctionFinderTests {
     private static let origin = CLLocationCoordinate2D(latitude: 47.0, longitude: 11.0)
@@ -276,5 +274,3 @@ struct TrailJunctionFinderTests {
         #expect(TrailJunctionFinder.relative(180, to: 0).isApproximatelyEqual(to: -180, absoluteTolerance: 1e-9))
     }
 }
-
-// swiftlint:enable no_magic_numbers

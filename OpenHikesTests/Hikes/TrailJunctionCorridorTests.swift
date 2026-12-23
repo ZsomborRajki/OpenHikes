@@ -15,8 +15,6 @@ import OpenHikesShared
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Trail junction corridors across the date line, near the poles and over one ground again")
 struct TrailJunctionCorridorTests {
     private static let zoom = TrailGraphSquareGrid.regionZoom
@@ -102,5 +100,3 @@ struct TrailJunctionCorridorTests {
         #expect(corridor.map(Self.region) == TrailGraphCorridor.regions(from: south, to: north, limit: 100))
     }
 }
-
-// swiftlint:enable no_magic_numbers

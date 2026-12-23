@@ -11,8 +11,6 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Offline countries: what a row says and offers")
 struct OfflineCountryRowStateTests {
@@ -169,5 +167,3 @@ struct OfflineCountryRowStateTests {
         }
     }
 }
-
-// swiftlint:enable no_magic_numbers

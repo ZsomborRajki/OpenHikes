@@ -15,8 +15,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Watch route tracker across a pause")
 struct WatchRouteTrackerPauseTests {
     /// A thousandth of a degree of longitude on the equator.
@@ -92,5 +90,3 @@ struct WatchRouteTrackerPauseTests {
         #expect(crossed.pauseIndices == [2])
     }
 }
-
-// swiftlint:enable no_magic_numbers

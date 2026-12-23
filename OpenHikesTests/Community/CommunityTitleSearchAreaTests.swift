@@ -20,9 +20,6 @@ import OpenHikesData
 import RealModule
 import Testing
 
-// The sizes of four maps, which have no better names than their own digits.
-// swiftlint:disable no_magic_numbers
-
 @MainActor
 @Suite("Community title search area", .timeLimit(.minutes(1)))
 struct CommunityTitleSearchAreaTests {
@@ -186,5 +183,3 @@ struct CommunityTitleSearchAreaTests {
         #expect(transport.recording.titleAreas == [nil])
     }
 }
-
-// swiftlint:enable no_magic_numbers

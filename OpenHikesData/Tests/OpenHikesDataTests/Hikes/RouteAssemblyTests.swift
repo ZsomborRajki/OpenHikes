@@ -12,8 +12,6 @@ import Foundation
 @testable import OpenHikesData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Route assembly")
 struct RouteAssemblyTests {
     private static let start = Date(timeIntervalSince1970: 1_750_000_000)
@@ -246,5 +244,3 @@ struct RouteAssemblyTests {
         #expect(!RouteAssembly.canDraw(.alternative(3), of: measured, raw: Self.raw), "a route it was never offered")
     }
 }
-
-// swiftlint:enable no_magic_numbers

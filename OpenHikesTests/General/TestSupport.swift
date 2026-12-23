@@ -548,9 +548,7 @@ func offMain<T: Sendable>(_ work: @Sendable () throws -> T) async rethrows -> T 
 /// flaky test that is also a slow one.
 nonisolated final class TestClock: Sendable {
     private enum Constants {
-        // swiftlint:disable no_magic_numbers
         static let defaultStartTimestamp: TimeInterval = 1_750_000_000
-        // swiftlint:enable no_magic_numbers
     }
 
     private let instant: Mutex<Date>
@@ -579,11 +577,9 @@ nonisolated final class TestClock: Sendable {
 /// tests that use it quote the seed in their failure messages.
 struct SeededGenerator: RandomNumberGenerator {
     private enum SplitMix64 {
-        // swiftlint:disable no_magic_numbers
         static let shift1: UInt64 = 30
         static let shift2: UInt64 = 27
         static let shift3: UInt64 = 31
-        // swiftlint:enable no_magic_numbers
     }
 
     static let defaultSeed: UInt64 = ProcessInfo.processInfo.environment["OPENHIKES_TEST_SEED"]

@@ -14,8 +14,6 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Offline countries: which transfer a callback is taken from")
 struct OfflineCountryTransfersTests {
     private let basemap = OfflineCountryDownloadKey(country: "SI", build: "20261117", role: .basemap)
@@ -149,5 +147,3 @@ struct OfflineCountryTransfersTests {
         #expect(reports(transfer(basemap, 2), at: start.advanced(by: .milliseconds(700)), in: &transfers))
     }
 }
-
-// swiftlint:enable no_magic_numbers

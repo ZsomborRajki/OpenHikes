@@ -21,8 +21,6 @@ import OpenHikesData
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("The app's readers of the paused-leg rule at its edges")
 struct PausedLegEdgeReadingTests {
     /// About 111 m of latitude.
@@ -201,5 +199,3 @@ struct PausedLegEdgeReadingTests {
         #expect(timeline.fixes.map(\.segment) == [0, 0, 1, 2, 2])
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -16,8 +16,6 @@ import Foundation
 import OpenHikesData
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Offline countries: a trail's legs")
 struct OfflineRouteLegCoverageTests {
     private let concave = OfflineCountryFixture.concaveCountry(bytes: Data())
@@ -194,5 +192,3 @@ struct OfflineRouteLegCoverageTests {
         #expect(throws: CancellationError.self) { try result.get() }
     }
 }
-
-// swiftlint:enable no_magic_numbers

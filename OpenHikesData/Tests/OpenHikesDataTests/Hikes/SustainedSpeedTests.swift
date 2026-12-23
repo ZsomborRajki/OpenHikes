@@ -18,8 +18,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("A route's fastest speed")
 struct SustainedSpeedTests {
     /// An easy walk, in metres per second: 5 km/h.
@@ -348,5 +346,3 @@ struct SustainedSpeedTests {
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -13,8 +13,6 @@ import Foundation
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Route carried ends")
 struct RouteCarriedEndsTests {
     private static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -213,5 +211,3 @@ struct RouteCarriedEndsTests {
         #expect(RouteCarriedEnds.found(in: Line().route, distances: [0]).isEmpty)
     }
 }
-
-// swiftlint:enable no_magic_numbers

@@ -20,7 +20,6 @@ import CoreText
 import Foundation
 
 nonisolated enum VectorTileContourFigures {
-    // swiftlint:disable no_magic_numbers
     static let indexZ = 13
     /// The first zoom every line may carry its height at: gentle ground can
     /// cross a tile with two or three lines and none of them heavy.
@@ -49,7 +48,6 @@ nonisolated enum VectorTileContourFigures {
     /// Narrower than a name's, which would blot out the lines either side of
     /// the figure's own on a steep slope.
     static let haloWidth: CGFloat = 1.2
-    // swiftlint:enable no_magic_numbers
 
     struct Line: Equatable {
         let figure: String
@@ -114,11 +112,9 @@ nonisolated enum VectorTileContourFigures {
         return (share(bits), share(bits >> shareBits))
     }
 
-    // swiftlint:disable no_magic_numbers
     /// Bits for a column or a row: every tile to zoom 29.
     static let coordinateBits = 29
     static let shareBits = 24
-    // swiftlint:enable no_magic_numbers
 
     /// A tile's address in one word: the zoom in the top six bits, then the
     /// column, then the row.

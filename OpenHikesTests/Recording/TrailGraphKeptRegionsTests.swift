@@ -18,8 +18,6 @@ import OpenHikesShared
 import Synchronization
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 /// Overpass with no signal: every request fails, and is counted.
 nonisolated private final class CountedOverpass: Sendable {
     private let count = Mutex(0)
@@ -189,5 +187,3 @@ struct TrailGraphKeptRegionsTests {
         #expect(overpass.requests == 0)
     }
 }
-
-// swiftlint:enable no_magic_numbers

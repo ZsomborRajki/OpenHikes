@@ -22,8 +22,6 @@ import OpenHikesData
 import RealModule
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("A recording's fastest speed")
 struct RecordedMaxSpeedTests {
     /// An easy walk, in metres per second: 5 km/h.
@@ -158,5 +156,3 @@ struct RecordedMaxSpeedTests {
         #expect(speed.shown.isApproximatelyEqual(to: Self.pace, absoluteTolerance: 0.05))
     }
 }
-
-// swiftlint:enable no_magic_numbers

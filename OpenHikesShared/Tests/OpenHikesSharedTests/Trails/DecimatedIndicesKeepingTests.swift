@@ -10,8 +10,6 @@
 @testable import OpenHikesShared
 import Testing
 
-// swiftlint:disable no_magic_numbers
-
 @Suite("Decimated indices keeping required points")
 struct DecimatedIndicesKeepingTests {
     @Test("nothing required is the plain stride", arguments: [0, 1, 9, 10, 11, 62, 2000])
@@ -50,5 +48,3 @@ struct DecimatedIndicesKeepingTests {
         #expect(decimatedIndices(count: 10, maxPoints: maxPoints, keeping: [3, 4]) == Array(0..<10))
     }
 }
-
-// swiftlint:enable no_magic_numbers
