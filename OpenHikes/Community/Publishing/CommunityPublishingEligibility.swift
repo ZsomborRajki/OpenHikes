@@ -189,9 +189,6 @@ nonisolated enum CommunityPublishingEligibility: Equatable, Sendable {
         guard case .photographsOnly(let target, _) = self else { return nil }
         return target
     }
-
-    /// Whether the photographs can go even though the route cannot.
-    var offersPhotographs: Bool { photoTarget != nil }
 }
 
 // MARK: - What the screen says

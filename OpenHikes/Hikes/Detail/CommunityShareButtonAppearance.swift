@@ -2,51 +2,12 @@
 //  CommunityShareButtonAppearance.swift
 //  OpenHikes
 //
-//  What the community button on a hike's toolbar looks like and says, worked
-//  out once.
+//  What the community button on a hike's screen looks like and says, for each
+//  ``CommunityShareState``.
 //
-//  A glyph, a spoken label and a spoken hint are three answers to one question
-//  — where is this hike in the community, and what will a tap do about it —
-//  and they used to be three functions walking the same precedence in
-//  parallel. That precedence is not obvious enough to be safely written three
-//  times: the route's answer outranks the photographs' wherever both apply,
-//  the ineligible case is told apart from the *has somewhere to contribute*
-//  case by ``CommunityPublishingEligibility/offersPhotographs``, and only the
-//  first of the three outer states has a fourth branch under it, and an upload
-//  the review queue was never told about outranks all of it. A change to any
-//  of that had to land in three switches or the button would say one thing and
-//  draw another.
-//
-//  So the walk happens once and produces all three together. Each state names
-//  the whole appearance in one place, which is what makes a glyph that
-//  disagrees with its label something a reader can see rather than something
-//  they have to check.
-//
-//  **Says *waiting for review* and never *rejected*.** The absence of a
-//  listing covers a reviewer who has not looked and one who declined, and this
-//  app cannot tell those apart. See ``Hike/communityListingID``.
-//
-//  **An upload the queue never heard about outranks every other state.** A
-//  hike, or a set of photographs, is two saves — the submission and then the
-//  note that puts it in front of a reviewer — and the second can fail after
-//  the first has landed; see ``CommunityQueueingFailure``. What the hiker holds
-//  then is a submission no person will ever be shown, which *waiting for
-//  review* would describe as the opposite of the truth. It is asked first
-//  because it is the one state in which something is owed, and a button that
-//  said *published* or *waiting* over a debt would hide the only way to clear
-//  it. The photographs' side of it can stand beside a published hike, so it
-//  can win over `person.2.fill`.
-//
-//  **A glyph per state, rather than a badge on one glyph**, which would be
-//  unreadable at the size a toolbar draws this. The slashed one is the state
-//  with nothing to offer at all: a hike that can be neither published nor
-//  contributed to, which reads as *not shared* to every other part of the app
-//  and is not the same thing. The photograph glyphs are a second journey
-//  through the same three states and only their two ends are drawn
-//  differently — *waiting for a person* is the same fact whichever was sent,
-//  so it is the same `hourglass`. The unfinished upload is one glyph for both
-//  for the same reason: *uploaded, and the queue has not heard* is one fact
-//  whichever was sent, and the label and hint say which.
+//  *Waiting for a person* and *uploaded, but the queue has not heard* are each
+//  one fact whether a hike or its photographs were sent, so each is one glyph,
+//  and the label says which was sent.
 //
 
 import Foundation
@@ -61,24 +22,28 @@ struct CommunityShareButtonAppearance {
     /// say what a tap will do. Empty where it does.
     let hint: String
 
-    /// - Parameter unfinished: Which of the hike's uploads is on the server
-    ///   without a review-queue entry, if either is — see
-    ///   ``CommunityUploadKind/unfinished(of:)``. It is asked before anything
-    ///   else.
-    init(
-        publication: CommunityPublicationState,
-        eligibility: CommunityPublishingEligibility,
-        contribution: CommunityContributionState,
-        unfinished: CommunityUploadKind? = nil
-    ) {
-        if let unfinished {
-            self = Self.uploadedNotQueued(unfinished)
-            return
-        }
-        switch publication {
-        case .notShared:
-            self = Self.notShared(eligibility: eligibility, contribution: contribution)
-        case .awaitingReview:
+    init(_ state: CommunityShareState) {
+        switch state {
+        case .unfinished(let kind, _):
+            self = Self.uploadedNotQueued(kind)
+        case .shareable:
+            self.init(
+                symbol: "person.2",
+                label: String(localized: "Share with the community"),
+                // The glyph and the label already say it, and a hint that
+                // repeats the label is a second thing to listen to for no
+                // second fact.
+                hint: ""
+            )
+        case .refused(let reason):
+            self.init(
+                symbol: "person.2.slash",
+                label: reason.shortLabel,
+                hint: String(localized: "Opens an explanation of why this hike can’t be shared.")
+            )
+        case .photographs(_, let contribution):
+            self = Self.photographs(contribution)
+        case .waiting:
             self.init(
                 symbol: "hourglass",
                 label: String(localized: "Waiting for review"),
@@ -89,14 +54,9 @@ struct CommunityShareButtonAppearance {
                     """
                 )
             )
-        case .published:
-            // The route's answer wins over the photographs': a hike that is
-            // live and has pictures in the queue draws `person.2.fill`,
-            // because *published* is the older and larger fact about it. Since
-            // ``CommunityPhotoTarget/published(listingID:title:)`` a hike can
-            // be in both conversations at once, which is why this precedence
-            // is stated rather than assumed. What tells the two apart is the
-            // hint, which names whichever is waiting.
+        case .published(let contribution):
+            // The glyph and the label are the hike's whatever its photographs
+            // are doing, and the hint names those.
             self.init(
                 symbol: "person.2.fill",
                 label: String(localized: "Published to the community"),
@@ -146,30 +106,9 @@ struct CommunityShareButtonAppearance {
         }
     }
 
-    /// The first outer state, which is the one with four answers under it
-    /// rather than one — more than the other two have between them.
-    private static func notShared(
-        eligibility: CommunityPublishingEligibility,
-        contribution: CommunityContributionState
-    ) -> Self {
-        guard !eligibility.isEligible else {
-            return Self(
-                symbol: "person.2",
-                label: String(localized: "Share with the community"),
-                // The glyph and the label already say it, and a hint that
-                // repeats the label is a second thing to listen to for no
-                // second fact.
-                hint: ""
-            )
-        }
-        guard eligibility.offersPhotographs else {
-            return Self(
-                symbol: "person.2.slash",
-                label: eligibility.reason?.shortLabel ?? String(localized: "Can’t be shared"),
-                hint: String(localized: "Opens an explanation of why this hike can’t be shared.")
-            )
-        }
-        return switch contribution {
+    /// A trail the list already has, where only the photographs can go.
+    private static func photographs(_ contribution: CommunityContributionState) -> Self {
+        switch contribution {
         case .notShared:
             Self(
                 symbol: "photo.badge.plus",
