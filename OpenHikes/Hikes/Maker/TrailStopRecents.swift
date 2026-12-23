@@ -14,7 +14,6 @@ import CoreLocation
 import Foundation
 import Observation
 import OpenHikesData
-import os
 
 /// One place the stop search found and the hiker picked.
 nonisolated struct TrailStopRecent: Codable, Hashable, Identifiable, Sendable {
@@ -60,8 +59,6 @@ nonisolated struct TrailStopRecent: Codable, Hashable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class TrailStopRecents {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
-
     /// Few enough that the list still fits above the keyboard.
     static let limit = 10
 
@@ -104,23 +101,11 @@ final class TrailStopRecents {
     // MARK: - Storage
 
     private func save() {
-        guard let defaults else { return }
-        do {
-            defaults.set(try JSONEncoder().encode(entries), forKey: SettingsKey.trailStopRecents)
-        } catch {
-            // The list in memory is right for this launch; the next one starts
-            // from whatever was last written.
-            Self.logger.error("Could not store the recent stops: \(error.localizedDescription, privacy: .public)")
-        }
+        defaults?.setJSON(entries, forKey: SettingsKey.trailStopRecents)
     }
 
     private static func load(from defaults: UserDefaults) -> [TrailStopRecent] {
-        guard let data = defaults.data(forKey: SettingsKey.trailStopRecents) else { return [] }
-        do {
-            return Array(try JSONDecoder().decode([TrailStopRecent].self, from: data).prefix(limit))
-        } catch {
-            logger.error("Could not read the recent stops: \(error.localizedDescription, privacy: .public)")
-            return []
-        }
+        let stored = defaults.json([TrailStopRecent].self, forKey: SettingsKey.trailStopRecents) ?? []
+        return Array(stored.prefix(limit))
     }
 }

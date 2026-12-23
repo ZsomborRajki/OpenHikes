@@ -10,34 +10,17 @@
 import Foundation
 import OpenHikesData
 import OpenHikesShared
-import os
 
 /// `nonisolated` on the extension: the list is read wherever the library is
 /// built, which is not only the main actor.
 nonisolated extension WatchSentHikes {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "WatchLink")
-
     static func stored(in defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: SettingsKey.watchSentHikes) else { return Self() }
-        do {
-            return try JSONDecoder().decode(Self.self, from: data)
-        } catch {
-            logger.error(
-                "The hikes sent to the watch could not be read: \(error.localizedDescription, privacy: .public)"
-            )
-            return Self()
-        }
+        defaults.json(Self.self, forKey: SettingsKey.watchSentHikes) ?? Self()
     }
 
     /// Writes the list to `defaults`.
     func store(in defaults: UserDefaults) {
-        do {
-            defaults.set(try JSONEncoder().encode(self), forKey: SettingsKey.watchSentHikes)
-        } catch {
-            Self.logger.error(
-                "The hikes sent to the watch could not be stored: \(error.localizedDescription, privacy: .public)"
-            )
-        }
+        defaults.setJSON(self, forKey: SettingsKey.watchSentHikes)
     }
 }
 
