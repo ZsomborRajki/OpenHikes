@@ -247,7 +247,7 @@ struct HikePhotoSection: View {
         }
         guard anchored > 0 else {
             return String(
-                localized: "None of these has a place on the trail yet — pick a point on the graph first."
+                localized: "None of these has a place on the trail."
             )
         }
         return String(
