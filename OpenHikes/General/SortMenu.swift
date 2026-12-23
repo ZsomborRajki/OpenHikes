@@ -3,17 +3,12 @@
 //  OpenHikes
 //
 //  The capsule that says what order a list is in, and offers the others: the
-//  hikes list's, and *Offline Maps*'.
+//  hikes list's, and *Offline Maps*'. It states the order, because a bare
+//  glyph would not say why a row is at the top.
 //
-//  It states the order rather than showing a bare glyph, because the first
-//  question a sorted list raises is "why is that one at the top", and the
-//  answer belongs on screen next to it. Apple's sort glyph leads it, in the
-//  glass the controls beside it are drawn in.
-//
-//  A change of order is felt where the list says so, with a
-//  `sensoryFeedback` on this view rather than inside it: a menu's content is
-//  built into a platform menu and torn down the instant a row is tapped, so
-//  feedback declared in there has no view left to fire from.
+//  The `sensoryFeedback` for a change is on this view, not in the menu: a
+//  menu's content is torn down the instant a row is tapped, and feedback
+//  declared in there has no view left to fire from.
 //
 
 import SwiftUI

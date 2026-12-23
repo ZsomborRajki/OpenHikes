@@ -4,17 +4,10 @@
 //
 //  The top of the storage page: the total, a bar divided the way the Settings
 //  app divides a device's storage, and the four amounts the bar is made of.
+//  The bar says nothing a row does not, and is hidden from VoiceOver.
 //
-//  One bar because the four rows were four figures a hiker had to add up to
-//  learn what the app takes. Each row carries the dot of its segment, so the
-//  bar needs no legend, and each still reads its name and its amount as one
-//  element: the bar itself says nothing a row does not, and is hidden from
-//  VoiceOver.
-//
-//  The photographs are read-only here, deliberately: a photo is the one thing
-//  in this app that cannot be re-fetched, so there is no "clear" beside it.
-//  It is listed because it was the only sizeable thing the app wrote to disk
-//  with no number anywhere in the UI.
+//  The photographs have no "clear" beside them, because a photo is the one
+//  thing here that cannot be fetched again.
 //
 
 import SwiftUI
@@ -38,8 +31,8 @@ struct StorageBreakdownSection: View {
         }
     }
 
-    /// Every amount, once every amount is known. A total of three figures
-    /// and a guess would be a number the rows under it do not add up to.
+    /// Every amount, once every amount is known, so that the total is always
+    /// what the rows under it add up to.
     private var breakdown: StorageBreakdown? {
         guard let usage, let photoBytes, let countryBytes else { return nil }
         return StorageBreakdown(
@@ -87,9 +80,8 @@ struct StorageBreakdownSection: View {
         .accessibilityValue(bytes.map(Self.byteText) ?? String(localized: "Measuring"))
     }
 
-    /// `nonisolated`: passed as a bare function reference to `Optional.map`,
-    /// which (unlike a closure literal) doesn't inherit the view's actor
-    /// isolation. Doesn't touch any actor-isolated state, so this is safe.
+    /// `nonisolated`, because it is passed as a bare function reference to
+    /// `Optional.map`, which does not inherit the view's isolation.
     nonisolated private static func byteText(_ bytes: Int64) -> String {
         bytes.formatted(.byteCount(style: .file))
     }
@@ -109,9 +101,6 @@ struct StorageMarker: View {
 
 extension StorageBreakdown.Part {
     /// Keys, so the names reach the String Catalog.
-    ///
-    /// *Maps Saved with Hikes* was *Saved for offline*, in a row directly
-    /// over *Offline Maps*, and the two read as one thing said twice.
     var title: LocalizedStringKey {
         switch self {
         case .offlineMaps: "Offline Maps"
@@ -121,11 +110,9 @@ extension StorageBreakdown.Part {
         }
     }
 
-    /// Told apart by more than hue: the accent is dark, the blue and the
-    /// orange are far from it and from each other for every kind of color
-    /// vision, and the cache is a gray, as what the system may take back.
-    /// The gray is the one that is the same in light and dark: a lighter
-    /// one all but vanished into a dark row.
+    /// Told apart by more than hue, for every kind of color vision. The gray
+    /// is the one that is the same in light and dark, because a lighter one
+    /// all but vanished into a dark row.
     var color: Color {
         switch self {
         case .offlineMaps: .accentColor
@@ -162,8 +149,6 @@ private struct StorageBar: View {
         .frame(height: Self.height)
         .background(Color(uiColor: .systemGray5))
         .clipShape(.capsule)
-        // The rows under it say every amount; the bar is the same four
-        // figures as a picture.
         .accessibilityHidden(true)
     }
 }

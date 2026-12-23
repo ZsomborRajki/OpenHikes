@@ -9,14 +9,11 @@
 import Foundation
 
 extension OpenHikesModel {
-    /// The public database, or `nil` for a launch that is running tests.
-    ///
-    /// The same guard ``makeCommunityTransport(retryDeadline:)`` keeps, and
-    /// for the same reason: there is no sandbox for the public database, and
-    /// a link made from a test is a record anybody holding its name can
-    /// read. `nil` takes *Share Link* off the menu rather than stubbing it.
-    /// The one way past is a scenario named on the command line — see
-    /// ``SeededHikeLinkTransport``.
+    /// The public database, or `nil` for a launch under test, which takes
+    /// *Share Link* off the menu. The guard is
+    /// ``makeCommunityTransport(retryDeadline:)``'s: a link made from a test
+    /// is a record anybody holding its name can read. The one way past is a
+    /// scenario named on the command line: see ``SeededHikeLinkTransport``.
     static func makeHikeLinkPublisher() -> (any HikeLinkPublishing)? {
         #if DEBUG
         if let scenario = SeededHikeLinkTransport.Scenario(argument: AppLaunchEnvironment.hikeLinkScenarioName) {

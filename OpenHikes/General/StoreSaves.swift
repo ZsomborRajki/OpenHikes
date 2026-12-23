@@ -2,46 +2,25 @@
 //  StoreSaves.swift
 //  OpenHikes
 //
-//  What wakes a task that keeps something true to the Hikes store, and which of
-//  its rows the store's history says were saved since the task last looked.
-//  Such a task reads what it shows once, then again only when a row it was read
-//  from may have been saved since.
+//  What wakes a task that keeps something true to the Hikes store, and which
+//  of its rows were saved since the task last looked.
 //
-//  ## Waking
+//  **Waking.** A save is the store's remote-change notification, which
+//  SwiftData posts once for every save of a store, by every context, an
+//  import's included. One of the device-local store is dropped on the thread
+//  that posted it, once the task has named its store. Until then every save
+//  wakes it, so a library that held nothing at first still hears its first
+//  import.
 //
-//  ``StoreSaves/changes`` has one element at once, for the task's first pass,
-//  and one after each save of the store, however many arrive while the task
-//  is busy. A save is the store's remote-change notification, which SwiftData
-//  posts once for every save of a store, by every context, an import's
-//  included (see `SelectedLineStoreWatch.swift`). A save of the other store,
-//  the device-local one, is dropped on the thread that posted it, once the
-//  task has named its store. Until then every store's saves wake it, so a
-//  library that held nothing at first still hears its first import.
+//  **Looking.** A look reads history through ``StoreHistoryCheck``, which says
+//  why it misses the main context's own saves. Those are each caller's to
+//  watch.
 //
-//  ## Looking
-//
-//  ``StoreSaves/savedRows(among:)`` reads the store's history since the last
-//  look, through `StoreHistoryCheck`, which says why a look with no token
-//  reads only CloudKit's imports and why it names rows rather than columns.
-//  The main context's own saves are each caller's to name, because the
-//  callers name different things: the list watches line revisions, which
-//  only a line written here moves, and the library's lines, *Totals*
-//  and *History* watch the main context's saves (`RowsSavedHere`), which name
-//  a new colour or a new walk too.
-//
-//  A look that cannot read history names no row. Naming every row would read
-//  every line again, the pass both tasks exist to avoid, and a failure that
-//  held would ask for one after every look. Nor can it leave the rest to the
-//  next save: it took the wake of the save it was looking for, and another
-//  may never come. So the first look to fail asks for one more at once. That
-//  one reads the imports since the task began, which an expired token cannot
-//  stop, and names any the failed look could not, while history still holds
-//  it. A failure that holds asks for nothing more until a look reads history
-//  again. Nothing in the app prunes history.
-//
-//  `SelectedLineStoreWatch` asks the same history about one row, and is left
-//  apart: it checks on demand rather than from a task, and takes a look it
-//  cannot read as its row saved, since one more look at one line is cheap.
+//  A look that cannot read history names no row, because naming every one
+//  would read every line again. It took the wake of the save it was looking
+//  for, though, and another may never come, so the first look to fail asks for
+//  one more at once, and only that one. A failure that holds asks for nothing
+//  more until a look reads history again.
 //
 
 import CoreData
@@ -57,20 +36,20 @@ final class StoreSaves {
     private let wakeUp: AsyncStream<Void>.Continuation
     private let container: ModelContainer
     private let checking: StoreHistoryCheck.Making
-    /// When the task began: where a look with no token reads imports from, as
-    /// the first does, and any after one that could not read history.
+    /// When the task began, which is where a look with no token reads imports
+    /// from.
     private let since: Date
     private let store = WatchedStore()
     private var token: DefaultHistoryToken?
-    /// Whether the last look could not read history: see the file header.
+    /// Whether the last look could not read history.
     private var lookFailed = false
     // periphery:ignore - held and never read: releasing it is what ends the
     // observation.
     private let observation: NotificationObservation
 
     /// How many times the task has been woken, the first pass included. A
-    /// seam: ``changes`` gathers the wakes that arrive together into one, so
-    /// without this a wake that should never have come would look like none.
+    /// seam, because ``changes`` gathers the wakes that arrive together into
+    /// one.
     var wakes: Int { store.wakes }
 
     /// - Parameters:
@@ -114,10 +93,9 @@ final class StoreSaves {
         wakeUp.yield()
     }
 
-    /// The rows of `rows` that a transaction since the last look saved, by
-    /// the store's history. None when there is nothing to ask about or no
-    /// store named yet, and none when history cannot be read, in which case
-    /// the first such look asks for one more at once: see the file header.
+    /// The rows of `rows` that a transaction since the last look saved. None
+    /// when there is nothing to ask about, no store named yet or no history to
+    /// read.
     func savedRows(among rows: Set<PersistentIdentifier>) async -> Set<PersistentIdentifier> {
         guard !rows.isEmpty, let storeID = store.named else { return [] }
         let answer = await checking(StoreHistoryCheck.Request(

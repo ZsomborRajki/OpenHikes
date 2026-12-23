@@ -5,19 +5,10 @@
 //  A main-actor read of `@Observable` state as an async sequence, on every
 //  release the app supports.
 //
-//  The poll loops that wake on a change rather than on a timer — the weather
-//  loop, the hike detail's auto-follow, the recorder's energy profile — are
-//  written against `Observations`, which is iOS 26's. Below 26 there is only
-//  `withObservationTracking`, and ``EarlierObservations`` builds the same
-//  contract on it: the current value when iteration starts, then the latest
-//  value after each change, with changes that land before the consumer gets
-//  to run arriving as one element, the newest.
-//
-//  Its `onChange` fires *inside* the mutation, before the new value can be
-//  read, so the next read is deferred to the next main-actor turn — the rule
-//  every other `withObservationTracking` in this app follows. That deferral
-//  is also what coalesces a burst: the registration is spent by the first
-//  change, and the read that renews it sees all of them.
+//  `Observations` is iOS 26's. Below it, ``EarlierObservations`` builds the
+//  same contract on `withObservationTracking`: the current value when
+//  iteration starts, then the latest value after each change, with changes
+//  that land before the consumer runs arriving as one element, the newest.
 //
 
 import Observation
@@ -35,10 +26,8 @@ func observedValues<Element: Sendable>(
 }
 
 /// `Observations`, for the releases before it, built on
-/// `withObservationTracking` — see the file header for the contract.
-///
-/// Its own type rather than private to ``observedValues(_:)``, so a suite can
-/// hold it to that contract on a release that would otherwise never run it.
+/// `withObservationTracking`. Its own type, so a suite can hold it to the
+/// contract in the file header on a release that would otherwise never run it.
 nonisolated struct EarlierObservations<Element: Sendable>: AsyncSequence, Sendable {
     typealias Failure = Never
 
@@ -85,7 +74,9 @@ private final class ObservationTracker<Element: Sendable> {
         let value = withObservationTracking {
             read()
         } onChange: { [weak self] in
-            // Mid-mutation: the value can only be read once it has landed.
+            // Mid-mutation: the value can only be read once it has landed. The
+            // wait also gathers a burst, because the first change spends the
+            // registration and the read that renews it sees them all.
             Task { @MainActor in self?.track() }
         }
         continuation.yield(value)

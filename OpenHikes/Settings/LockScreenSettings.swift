@@ -4,18 +4,14 @@
 //
 //  The settings page for what the app shows when it is not open: the Live
 //  Activity on the Lock Screen, and the tracking that keeps it and the Home
-//  Screen widget current while OpenHikes is closed.
-//
-//  The two are on one page because the second is only ever for the first and
-//  the widget: its footer names both. Left out on a Mac, which has neither —
-//  see ``SettingsView``, which decides that.
+//  Screen widget current. ``SettingsView`` leaves it out on a Mac.
 //
 
 import SwiftUI
 
 struct LockScreenSettings: View {
     let tracker: BackgroundTrailTracker
-    /// Only for the authorization it reports — see
+    /// Only for the authorization it reports: see
     /// ``BackgroundTrackingSection``.
     let locationManager: LocationManager
 
@@ -34,17 +30,9 @@ struct LockScreenSettings: View {
         #endif
     }
 
-    /// The one switch the hiker owns over the Lock Screen banner.
-    ///
-    /// On by default — see ``SettingsSwitch/liveActivities``. The
-    /// switch is the app's half of the answer: a hiker who turned Live
-    /// Activities off for OpenHikes in the system's own Settings sees nothing
-    /// however this reads. The support page says so; the footer says only
-    /// what the switch shows.
-    ///
-    /// Named for the thing, as the system's own switch for it is. It was
-    /// *Show on Lock Screen* under a heading that said *Live Activity*; the
-    /// page names the place now, so the row names what is shown there.
+    /// The app's half of the answer: a hiker who turned Live Activities off
+    /// for OpenHikes in the system's own Settings sees nothing however this
+    /// reads. The support page says so.
     private var liveActivitySection: some View {
         Section {
             Toggle("Live Activity", isOn: $liveActivitiesEnabled)

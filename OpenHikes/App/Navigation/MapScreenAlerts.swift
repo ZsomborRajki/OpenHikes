@@ -2,51 +2,14 @@
 //  MapScreenAlerts.swift
 //  OpenHikes
 //
-//  Every alert the map screen raises, attached in one place — and that place
-//  is the sheet's *contents*, not the view that presents the sheet.
+//  Every alert the map screen raises, attached to the sheet's *contents*.
+//  `OpenHikesView` is always presenting the sheet, so an alert attached beside
+//  it either never appears or takes the sheet down for good.
+//  `MapScreenAlertUITests` checks them.
 //
-//  This file exists because the opposite was believed, written down, and
-//  wrong. The repository instructions said modals belong inside the sheet's
-//  contents "but alerts are the exception and stay on the root view, where
-//  they survive the sheet being rebuilt". They do not survive anything there:
-//  `OpenHikesView` keeps ``MapSheet`` presented permanently and puts it back
-//  whenever it is dismissed, so the root view is already presenting something
-//  at the moment any of these fires, and a SwiftUI alert has nowhere to go.
-//  Measured, on `--ui-testing` launches against the real screen:
-//
-//  - An alert raised **while the sheet is settled** — the map's refused "my
-//    location" button — opened, *and took the sheet down with it*. The sheet
-//    never came back: the flag that presents it is still `true`, so the
-//    handler that re-presents it never fires, and the app spends the rest of
-//    the launch as a bare map with no search field and no way back short of
-//    relaunching.
-//    That is the hiker's report this file was written for.
-//  - An alert raised **while the sheet is going up** — a GPX fixture that
-//    could not be read — never appeared at all. No error, no alert, just a
-//    file that vanished.
-//
-//  Two failure modes, one cause, and the second is the reason nobody noticed
-//  the first: a swallowed alert leaves nothing behind to report.
-//
-//  Attaching them here fixes both, and is the same arrangement — for the same
-//  reason — as ``weatherDetailSheet(_:from:weather:)`` and ``MapSheet``'s own
-//  `.fileImporter`. "The sheet's contents" rather than "the sheet" is what
-//  keeps the answer right in landscape, where ``MapSidePanel`` holds the same
-//  contents and there is no sheet to be inside of.
-//
-//  What the alerts say is still owned by whoever raises them — the state they
-//  read lives on ``OpenHikesView`` or on the app model's ``RecordingEntry``,
-//  both of which outlive every rebuild of the sheet, so a rebuild mid-alert
-//  loses the box and not the reason for it. That includes the hikes list's own
-//  refused *Delete*: the list is inside the sheet, and so is rebuilt with it.
-//
-//  Three more are attached beside these rather than through them, for the
-//  same reason and on the same contents. The trail maker's missed photographs
-//  — see ``TrailDraftPhotoCopy``, whose state lives on the app model's maker —
-//  because it carries an object rather than a binding. And the map's refused
-//  "my location" button and a walk's off-trail question, because a place card
-//  can be up over these contents when either is raised, and the card has to
-//  present it then: see ``MapControlModals``.
+//  What an alert reads is on `OpenHikesView` or the app model, so a rebuild of
+//  the sheet does not lose it. The alerts a place card has to present over
+//  itself are in ``MapControlModals``.
 //
 
 import SwiftUI
@@ -82,17 +45,13 @@ extension View {
     }
 }
 
-/// Something the hiker asked for on the map screen that the store refused
-/// and put back, so that nothing changed: one alert each, and each says so.
-///
-/// One argument for the two rather than one each, because they are one
-/// subject.
+/// Something the hiker asked for on the map screen that the store refused and
+/// put back, so that nothing changed.
 struct MapScreenRefusals {
-    /// The record button's End Hike and Record — see
+    /// The record button's End Hike and Record: see
     /// ``RecordingEntry/walkEndRefused``.
     let walkEnd: Binding<Bool>
-    /// The hikes list's *Delete*. The hike is still in the list, its photos
-    /// and its saved map with it — see ``HikeDeletion/Outcome/refused``.
+    /// The hikes list's *Delete*: see ``HikeDeletion/Outcome/refused``.
     let hikeDeletion: Binding<Bool>
 }
 
@@ -117,8 +76,8 @@ private struct MapScreenAlerts: ViewModifier {
                 Button("OK", role: .cancel) { /* dismiss */ }
             }
             // Behind the failure, which one pick of several files can raise
-            // beside it: presented once that one is dismissed, rather than
-            // lost to it. See ``HikeImportReport``.
+            // beside it, so it is presented once that one is dismissed. See
+            // ``HikeImportReport``.
             .alert(
                 "Not Every Place Was Imported",
                 isPresented: placeNoticeShown,
@@ -143,15 +102,13 @@ private struct MapScreenAlerts: ViewModifier {
                 )
             }
             .photoCaptureAlerts($photoCapture)
-            // The detail's End says the same, in the same words — see
-            // ``WalkControls``. Nothing recorded: the walk is still under way.
+            // In the words the detail's End uses: see ``WalkControls``.
             .alert("Could not end this hike", isPresented: $walkEndRefused) {
                 Button("OK", role: .cancel) { /* dismiss */ }
             } message: {
                 Text("Its record could not be saved, so the hike is still under way. Try ending it again.")
             }
-            // The hike is still in the list behind it, so this says only what
-            // to do — in the words a refused place removal uses, see
+            // In the words a refused place removal uses: see
             // ``HikePlaceRefusal``. A refusal is what a full disk does.
             .alert("Couldn’t Delete Hike", isPresented: $hikeDeletionRefused) {
                 Button("OK", role: .cancel) { /* dismiss */ }

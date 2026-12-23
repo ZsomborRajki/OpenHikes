@@ -6,17 +6,12 @@
 //  file it is and how its body is packed, and a body of unsigned LEB128
 //  integers, zigzag steps and numbered strings.
 //
-//  Every set of squares is written in it — ``TrailCellFile``,
-//  ``RouteSquareFile``, ``PlaceSquareFile``, ``TrailGraphSquareFile`` and
-//  ``ElevationSquareFile`` — and all five are compiled into the tool that
-//  writes them as well as into the app that reads them. So this file imports
-//  Foundation and Compression and nothing of the app's, and says
-//  `nonisolated` on every declaration.
+//  The tools that write the squares compile this file too, so it imports
+//  nothing of the app's and says `nonisolated` on every declaration.
 //
-//  Everything a reader takes is checked on the way in — a count against the
-//  bytes that are left, an index against the strings, a coordinate against
-//  the Earth — because what arrives here came over a network and is drawn on
-//  a map.
+//  Everything a reader takes is checked on the way in, because it came over a
+//  network: a count against the bytes that are left, an index against the
+//  strings, a coordinate against the Earth.
 //
 
 import Compression
@@ -41,10 +36,10 @@ nonisolated enum PackedFileError: Error, Equatable {
 nonisolated enum PackedEnvelope {
     /// How the body is packed.
     enum Method: UInt8 {
-        /// Raw DEFLATE, RFC 1951 — what the system's `COMPRESSION_ZLIB` reads
-        /// and writes, and what any zlib does with no header asked for.
+        /// Raw DEFLATE, RFC 1951, which is what the system's
+        /// `COMPRESSION_ZLIB` reads and writes.
         case deflate = 1
-        /// As it is. What a body too small to shrink is written as.
+        /// As it is, for a body too small to shrink.
         case stored = 0
     }
 
@@ -123,11 +118,9 @@ nonisolated enum PackedVarint {
     /// `end`, with `position` moved past it.
     ///
     /// A 64-bit number has one bit left for the tenth group, and the shift
-    /// that puts a group in place drops the rest without a word: a number no
-    /// writer wrote would read as a smaller one, which every later check
-    /// passes. So a group with bits past the top is refused, as is an
-    /// eleventh. Both readers, ``PackedReader`` and the vector tiles'
-    /// protobuf reader, decode through here.
+    /// drops the rest without a word, so a number no writer wrote would read
+    /// as a smaller one. A group with bits past the top is refused, as is an
+    /// eleventh.
     static func decode(_ bytes: [UInt8], at position: inout Int, end: Int) throws(DecodeFailure) -> UInt64 {
         var value: UInt64 = 0
         for index in 0..<maximumBytes {
@@ -225,9 +218,8 @@ nonisolated struct PackedReader {
         PackedVarint.zigZag(try readVarint())
     }
 
-    /// A count of things that follow, each of which is at least one byte —
-    /// so a count past what is left is a lie, told before anything is
-    /// allocated for it.
+    /// A count of things that follow, each at least one byte, so a count past
+    /// what is left is refused before anything is allocated for it.
     mutating func readCount(atMost limit: Int? = nil) throws -> Int {
         let count = try readVarint()
         guard count <= UInt64(limit ?? bytes.count - offset) else { throw PackedFileError.corrupt }
@@ -289,8 +281,8 @@ nonisolated struct PackedPosition {
     }
 
     /// The next point, or an error when it is off the Earth. The steps are
-    /// added with wraparound because one is any 64-bit number a file cares to
-    /// spell; the check after them is what refuses it.
+    /// added with wraparound, because a file can spell any 64-bit number, and
+    /// the check after them refuses it.
     mutating func step(_ reader: inout PackedReader) throws -> (latitude: Int32, longitude: Int32) {
         latitude &+= try reader.readStep()
         longitude &+= try reader.readStep()
@@ -298,11 +290,8 @@ nonisolated struct PackedPosition {
     }
 
     /// The point at `latitude` and `longitude`, or an error when that is off
-    /// the Earth.
-    ///
-    /// Held between two bounds rather than measured with `abs`: the position
-    /// can stand on `Int64.min`, which has no absolute value and would stop
-    /// the app where this is meant to refuse the file.
+    /// the Earth. Held between two bounds rather than measured with `abs`,
+    /// which traps on `Int64.min`.
     func checked(_ latitude: Int64, _ longitude: Int64) throws -> (latitude: Int32, longitude: Int32) {
         guard (-pole...pole).contains(latitude), (-antimeridian...antimeridian).contains(longitude),
               let north = Int32(exactly: latitude), let east = Int32(exactly: longitude)
@@ -315,9 +304,8 @@ nonisolated struct PackedPosition {
 
 /// Raw DEFLATE through the system's Compression framework.
 nonisolated enum PackedDeflate {
-    /// `body` packed, or `nil` when packing does not make it smaller — the
-    /// encoder answers nothing for a result that does not fit a buffer one
-    /// byte shorter than what it was given.
+    /// `body` packed, or `nil` when packing does not make it smaller: the
+    /// encoder answers nothing for a result that does not fit the buffer.
     static func compressed(_ body: Data) -> Data? {
         guard body.count > 1 else { return nil }
         var packed = [UInt8](repeating: 0, count: body.count - 1)
@@ -331,17 +319,14 @@ nonisolated enum PackedDeflate {
         return written > 0 ? Data(packed.prefix(written)) : nil
     }
 
-    /// `packed` unpacked to exactly `count` bytes, which is what the envelope
-    /// said it would be, and to the end of its stream. Anything else is not a
-    /// body this format wrote. A `count` of none takes a stream that ends
-    /// before its first byte, which gzip makes of an empty tile.
+    /// `packed` unpacked to exactly `count` bytes, and to the end of its
+    /// stream. A `count` of none takes a stream that ends before its first
+    /// byte, which gzip makes of an empty tile.
     ///
-    /// A buffer filled to `count` proves neither: a file that understates its
-    /// body leaves the rest unread and passes its first bytes off as the
-    /// whole, and the one-shot decoder answers what it got out of a stream cut
-    /// short as though that were all of it. So the stream is unpacked into one
-    /// byte more than it was said to hold, and taken only when the decoder
-    /// says it ended there, `count` bytes in.
+    /// A buffer filled to `count` proves neither: a file can understate its
+    /// body, and the one-shot decoder answers what it got out of a stream cut
+    /// short. So the stream is unpacked into one byte more than it was said to
+    /// hold, and has to end `count` bytes in.
     static func decompressed(_ packed: [UInt8], count: Int) throws -> [UInt8] {
         guard count >= 0, !packed.isEmpty else { throw PackedFileError.corrupt }
         var body = [UInt8](repeating: 0, count: count + 1)
@@ -356,13 +341,10 @@ nonisolated enum PackedDeflate {
     /// How many bytes the whole of `source` unpacks to, when its stream ends
     /// before `buffer` is full.
     ///
-    /// The decoder can hand a body back over several calls — one that packs
-    /// as tightly as a square of even steps comes 128 KB on the first call
-    /// and 64 KB on each after it, measured on macOS 27 and iOS 18.6 — so it
-    /// is called until it ends, fails, fills the buffer or stops moving. A
-    /// stream cut short fails on the call after its last byte of output; a
-    /// call that moves nothing is taken as the same answer, so that no
-    /// decoder can keep the loop going for ever.
+    /// The decoder can hand a body back over several calls (measured on macOS
+    /// 27 and iOS 18.6), so it is called until it ends, fails, fills the
+    /// buffer or stops moving. A call that moves nothing counts as a failure,
+    /// so that no decoder can keep the loop going for ever.
     private static func unpacked(
         _ source: UnsafeBufferPointer<UInt8>,
         into buffer: UnsafeMutableBufferPointer<UInt8>

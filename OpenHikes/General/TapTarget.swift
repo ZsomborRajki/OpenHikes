@@ -2,13 +2,9 @@
 //  TapTarget.swift
 //  OpenHikes
 //
-//  A glyph-only button is drawn at the size of its symbol, which is smaller
-//  than a finger. Apple's Human Interface Guidelines put the floor at 44pt,
-//  and `performAccessibilityAudit`'s hit-region check enforces it — the same
-//  measurement Switch Control and Voice Control navigate by.
-//
-//  This widens the *target* without widening the glyph, so a control keeps the
-//  size it was designed at and still answers to a touch that lands near it.
+//  Widens a glyph-only control's *target* without widening its glyph. Apple's
+//  Human Interface Guidelines put the floor at 44pt, and
+//  `performAccessibilityAudit`'s hit-region check enforces it.
 //
 
 import SwiftUI

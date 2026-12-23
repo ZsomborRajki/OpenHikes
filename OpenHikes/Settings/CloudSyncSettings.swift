@@ -3,18 +3,10 @@
 //  OpenHikes
 //
 //  iCloud sync in Settings: the row that says what it is doing, and the page
-//  with the switch.
-//
-//  Views of their own rather than properties on ``SettingsView`` because
-//  they have live state — a status that changes while the sheet is open, as
-//  an account check returns or an upload finishes — and the menu must not be
-//  rebuilt by it.
-//
-//  The row carries the status so that a problem is seen without opening
-//  anything: sync is invisible when it works, so the only time anyone looks
-//  is when a hike did not appear on the other device. The page's status line
-//  is deliberately wordy for the same reason. "Sync Off" on its own does not
-//  tell them whether to sign into iCloud, flip a switch, or wait.
+//  with the switch. The row carries the status, so that a problem is seen
+//  without opening anything. The page's status is wordy on purpose, because
+//  "Sync Off" alone does not say whether to sign into iCloud, flip a switch or
+//  wait.
 //
 
 import SwiftUI
@@ -42,8 +34,6 @@ struct CloudSyncSettingsRow: View {
                 }
             }
             .padding(.vertical, 4)
-            // One row, one thing said, as every composite row in the app
-            // reads: what it is, then how it stands.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(CloudSyncSettings.title)
             .accessibilityValue(sync.status.title)
@@ -52,7 +42,6 @@ struct CloudSyncSettingsRow: View {
     }
 }
 
-/// The iCloud page: what sync is doing, and the switch.
 struct CloudSyncSettings: View {
     @Bindable var sync: CloudSyncCoordinator
 
@@ -67,9 +56,9 @@ struct CloudSyncSettings: View {
                 Toggle("Sync with iCloud", isOn: $sync.isEnabled)
                     .accessibilityIdentifier("cloud-sync-toggle")
             } footer: {
-                // "Photos" rather than "photo files" for brevity: where and when
-                // each was taken does sync, and another device shows the picture
-                // as unavailable — see ``PhotoUnavailability``.
+                // "Photos" for brevity: where and when each was taken does
+                // sync, and another device shows the picture as unavailable.
+                // See ``PhotoUnavailability``.
                 Text("""
                 Syncs your hikes to your other devices through your private iCloud storage. \
                 Photos and offline maps stay on the device that saved them.
@@ -95,10 +84,8 @@ struct CloudSyncSettings: View {
             }
         }
         .padding(.vertical, 4)
-        // One row, one thing said: the glyph repeats what the headline already
-        // states, and reading the title and the detail as separate elements
-        // would make the explanation the page exists for sound like an
-        // unrelated second item.
+        // One element, or the explanation would sound like an unrelated second
+        // item.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(sync.status.title)
         .accessibilityValue(sync.status.detail)
@@ -106,8 +93,7 @@ struct CloudSyncSettings: View {
     }
 }
 
-/// The cloud that stands for how sync is: a tick, a slash, arrows or a
-/// warning, in the color that goes with it. Sized by the font it is given.
+/// The cloud that stands for how sync is. Sized by the font it is given.
 private struct CloudSyncStatusSymbol: View {
     let status: CloudSyncStatus
 
@@ -118,9 +104,8 @@ private struct CloudSyncStatusSymbol: View {
     }
 
     private var symbolName: String {
-        // Ahead of the account for the reason ``CloudSyncStatus/title`` gives:
-        // a launch that never mirrors leaves the account unresolved, and an
-        // unasked question is not a warning to raise.
+        // Ahead of the account, because a launch that never mirrors leaves the
+        // account unresolved, which is no warning to raise.
         if status.activity == .disabled { return "icloud.slash.fill" }
         guard status.account.isUsable else { return "exclamationmark.icloud.fill" }
         switch status.activity {
@@ -139,8 +124,8 @@ private struct CloudSyncStatusSymbol: View {
         case .disabled, .paused: return .secondary
         case .failed: return .orange
         case .idle: return .accentColor
-        // Not the accent color: waiting on the network is not the tick of a
-        // finished pass, and not orange either — there is nothing to fix.
+        // Not the accent color of a finished pass, and not orange, because
+        // there is nothing to fix.
         case .retrying: return .secondary
         case .working: return .accentColor
         }

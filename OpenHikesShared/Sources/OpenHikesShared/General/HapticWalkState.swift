@@ -3,32 +3,16 @@
 //  OpenHikesShared
 //
 //  The one table that says what a walk changing state feels like, shared by
-//  the two recorders that have no other code in common.
+//  `HikeRecorder.Phase` and `WatchRecorder.Phase`, which cannot see each
+//  other. Each projects into ``HapticWalkState`` beside its own declaration.
 //
-//  `HikeRecorder.Phase` lives in the app and `WatchRecorder.Phase` lives in
-//  the watch app; neither can see the other, and the watch has no test bundle
-//  at all — see *The watch app* in `AGENTS.md`. Writing the mapping
-//  twice would mean the two drifting silently, on exactly the surface where
-//  agreement is the feature: a hiker records on the wrist one day and in a
-//  pocket the next, and Pause has to feel like Pause both times.
-//
-//  So each phase projects into ``HapticWalkState`` and one transition table
-//  answers both. The projections are a line per case and live beside their own
-//  phase; everything that could be got wrong is here, where `swift test`
-//  reaches it on the macOS host.
-//
-//  The table is driven by the *transition* rather than by the destination, and
-//  that is load-bearing rather than tidy. On iOS a saved walk and a discarded
-//  one both end at `.idle` — ``HikeRecorder/resetSession()`` is the single path
-//  out of a session — so the destination alone cannot tell "kept" from "thrown
-//  away". What separates them is where they came from: a save is the only way
-//  to reach `.idle` through `.saving`.
+//  The table is driven by the transition, not the destination: on iOS a saved
+//  walk and a discarded one both end at `.idle`, and only a save gets there
+//  through `.saving`.
 //
 
-/// A walk's state, in the only terms the haptic table needs.
-///
-/// Coarser than either recorder's own phase and deliberately not a substitute
-/// for it. Nothing here drives what is on screen; the phases keep saying that.
+/// A walk's state, in the only terms the haptic table needs. Nothing here
+/// drives what is on screen.
 public enum HapticWalkState: String, CaseIterable, Equatable, Sendable {
     /// Could not be started, continued or kept.
     case failed = "failed"
@@ -43,8 +27,7 @@ public enum HapticWalkState: String, CaseIterable, Equatable, Sendable {
     /// on the hiker answering a permission prompt.
     case preparing = "preparing"
     /// A walk from a previous launch is being pieced back together. Silent in
-    /// both directions, because the hiker did not ask for it and the recording
-    /// screen says so in words.
+    /// both directions, because the hiker did not ask for it.
     case recovering = "recovering"
     /// Drawing a line.
     case running = "running"
@@ -53,27 +36,18 @@ public enum HapticWalkState: String, CaseIterable, Equatable, Sendable {
 }
 
 public extension HapticMoment {
-    /// What a walk moving from `old` to `new` feels like, or nothing.
-    ///
-    /// Nothing is the common answer, and it is the important half: a table
-    /// with an opinion about every pair would buzz through a recovery, a
-    /// redraw and every internal step of a save. Only the transitions a hiker
-    /// would describe out loud are answered.
+    /// What a walk moving from `old` to `new` feels like, or nothing, which is
+    /// the common answer.
     static func walk(
         from old: HapticWalkState,
         to new: HapticWalkState
     ) -> HapticMoment? {
-        // A state that did not change is not an event, whatever else is true.
-        // SwiftUI will not call a `sensoryFeedback` trigger for an equal value,
-        // but the projections into this type are lossy — `waitingForFix` and
-        // `recovering` are one state here — so two *different* phases can
-        // arrive as one state, and that is a redraw rather than news.
+        // The projections into this type are lossy, so two different phases
+        // can arrive as one state, which is a redraw rather than news.
         guard old != new else { return nil }
         switch (old, new) {
-        // A walk failed. Answered first, so a failure reached from any state at
-        // all is reported as one — including out of a recovery, which is
-        // otherwise silent below. A hiker who did not ask for the recovery
-        // still needs to know their walk is not being recorded.
+        // Answered first, so that a failure out of a recovery, which is
+        // otherwise silent, is reported too.
         case (_, .failed):
             return .walkFailed
 
@@ -81,9 +55,8 @@ public extension HapticMoment {
         case (.recovering, _), (_, .recovering):
             return nil
 
-        // Asked for. `.running` as well as `.preparing`, because a walk that is
-        // already on a trail — ``TrailWalkSession`` — has no fix to wait for
-        // and starts drawing immediately.
+        // `.running` as well as `.preparing`, because a walk along a trail
+        // (``TrailWalkSession``) has no fix to wait for.
         case (.idle, .preparing), (.idle, .running):
             return .walkBegan
         case (.failed, .preparing), (.failed, .running):
@@ -98,8 +71,8 @@ public extension HapticMoment {
         case (.paused, .running):
             return .walkResumed
 
-        // Kept. Two shapes of the same news: the watch stops on a screen
-        // showing the walk, and iOS goes back to an idle recorder.
+        // The watch stops on a screen showing the walk, and iOS goes back to
+        // an idle recorder.
         case (_, .finished), (.saving, .idle):
             return .walkSaved
 

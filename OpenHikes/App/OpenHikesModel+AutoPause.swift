@@ -2,10 +2,8 @@
 //  OpenHikesModel+AutoPause.swift
 //  OpenHikes
 //
-//  The two choices about the environment the composition root makes for
-//  Auto-Pause: where a debug build keeps its evidence, and how long a stop
-//  takes under UI automation. Apart from `OpenHikesModel+Composition.swift`
-//  for that file's length.
+//  What a launch decides about Auto-Pause: where a debug build keeps its
+//  evidence, and how long a stop takes under UI automation.
 //
 
 import Foundation

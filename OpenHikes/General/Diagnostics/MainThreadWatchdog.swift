@@ -3,22 +3,18 @@
 //  OpenHikes
 //
 //  Debug-only safeguard: a background thread repeatedly pings the main run
-//  loop and logs whenever it doesn't answer within a frame budget. Doesn't
-//  know *what* blocked the main thread — pause in Xcode (the debugger's pause
-//  button, or a breakpoint) once a warning fires and check the main thread's
-//  stack, or profile with Instruments' Time Profiler, to find out.
+//  loop and logs whenever it doesn't answer within a frame budget. It cannot
+//  say what blocked the main thread. Pause in the debugger once a warning
+//  fires, or profile with Instruments.
 //
 
 import Foundation
 import os
 import Synchronization
 
-/// Fails a debug build if the calling thread is main — for the top of a
-/// function whose cost (disk I/O, tile-grid enumeration, image encoding, …)
-/// is documented as "must run off the main thread". Catches a future call
-/// site that puts it back on main as an immediate crash in debug/Simulator
-/// runs, instead of a silent hitch that only shows up as a dropped frame.
-/// No-ops in release builds, same as `assert`.
+/// Fails a debug build if the calling thread is main, for the top of a
+/// function whose cost must stay off it. Does nothing in release builds, as
+/// `assert` does.
 @inline(__always)
 nonisolated func assertOffMainThread(
     _ message: @autoclosure () -> String,
@@ -29,18 +25,14 @@ nonisolated func assertOffMainThread(
 }
 
 #if DEBUG
-/// `nonisolated` because the watchdog's whole point is a background thread
-/// that outlives any actor: the ping loop below reads these constants and the
-/// logger from a `Thread`, and inheriting main-actor isolation from the
-/// target's default would make every one of those reads a hop back onto the
-/// thread being measured.
+/// `nonisolated`, because the ping loop reads these constants from a `Thread`,
+/// and main-actor isolation would send every read back to the thread being
+/// measured.
 nonisolated enum MainThreadWatchdog {
     private static let logger = Logger(subsystem: "OpenHikes", category: "MainThreadWatchdog")
 
-    /// Longer than this and a stall is worth knowing about — a dropped frame
-    /// is ~16ms, but SwiftUI/UIKit routinely coalesce several; this is set
-    /// well above that so only genuine hitches (e.g. synchronous disk I/O or
-    /// O(thousands) work slipping onto the main thread) get logged.
+    /// Well above a dropped frame, because SwiftUI and UIKit routinely
+    /// coalesce several, so that only genuine hitches are logged.
     private static let warnThreshold: TimeInterval = 0.15
     private static let pingInterval: TimeInterval = 0.2
     private static let retryInterval: TimeInterval = 0.05
@@ -50,25 +42,15 @@ nonisolated enum MainThreadWatchdog {
     struct Cycle: Sendable {
         /// How long the main thread took to answer, when that was longer than
         /// ``warnThreshold``. `nil` on a healthy cycle.
-        ///
-        /// Carried because a report of "a turn happened" that threw away what
-        /// the turn found would be a strange thing to hand anyone, and this is
-        /// the sole channel through which the stall figure is visible at all —
-        /// the log is write-only from inside the process.
-        /// `MainThreadWatchdogTests` is the one observer today, and it reads
-        /// the figure.
         let stall: Duration?
     }
 
-    /// An extra sink for every cycle, alongside the log.
+    /// An extra sink for every cycle, because the log is write-only from
+    /// inside the process and a watchdog that has stopped turning reports no
+    /// stalls at all.
     ///
-    /// This is measurement infrastructure, and a watchdog that has quietly
-    /// stopped turning reports no stalls at all — so that it is running has to
-    /// be checkable, and `Logger` is write-only from inside the process.
-    ///
-    /// Read from inside the loop on every cycle rather than captured once at
-    /// `start()`, because starting is once-only and the app has already done
-    /// it before any test runs.
+    /// Read on every cycle rather than captured at `start()`, which the app
+    /// has already called before any test runs.
     private static let observer = Mutex<(@Sendable (Cycle) -> Void)?>(nil)
 
     /// Installs `body` as the cycle observer, replacing any previous one.
@@ -77,9 +59,8 @@ nonisolated enum MainThreadWatchdog {
         observer.withLock { $0 = body }
     }
 
-    /// Set on the main queue, polled from the watchdog thread. A reference box
-    /// because the ping closure escapes, and `Atomic` — like `Mutex` — is
-    /// non-copyable and so cannot itself be captured.
+    /// Set on the main queue, polled from the watchdog thread. A reference
+    /// box, because the ping closure escapes and an `Atomic` is non-copyable.
     private final class PingFlag: Sendable {
         private let answered = Atomic<Bool>(false)
 
@@ -88,13 +69,9 @@ nonisolated enum MainThreadWatchdog {
         var isAnswered: Bool { answered.load(ordering: .acquiring) }
     }
 
-    /// Once-only start guard. `compareExchange` states the whole intent in one
-    /// operation — "claim the start if nobody else has" — where a lock had to
-    /// read, test and write as three.
     private static let hasStarted = Atomic<Bool>(false)
 
-    /// Starts the watchdog. Safe to call more than once — only the first call
-    /// takes effect. Call once, early, e.g. from the app's `init`.
+    /// Starts the watchdog. Only the first call takes effect.
     static func start() {
         let (claimed, _) = hasStarted.compareExchange(
             expected: false,
@@ -103,22 +80,17 @@ nonisolated enum MainThreadWatchdog {
         )
         guard claimed else { return }
 
-        // Deliberately a dedicated `Thread` rather than a `Task`: the
-        // cooperative pool is one of the things a stall backs up (see
-        // `CachingTileOverlayRenderer`'s note on tile loads jamming it), so a
-        // watchdog scheduled on that pool would be starved by the very
-        // condition it exists to report, and would time its own delay as the
-        // main thread's. A watchdog has to be scheduled independently of
-        // everything it measures.
+        // A dedicated `Thread` rather than a `Task`: a stall backs the
+        // cooperative pool up too, and a watchdog on it would be starved by
+        // the condition it reports.
         let thread = Thread {
             while true {
                 let sentAt = ContinuousClock.now
                 let ping = PingFlag()
                 var stall: Duration?
 
-                // Also deliberately the main *queue* rather than a `@MainActor`
-                // hop, which would route the ping through the cooperative pool
-                // first and measure that scheduling too.
+                // The main queue rather than a `@MainActor` hop, which would
+                // go through the cooperative pool first and measure that too.
                 DispatchQueue.main.async {
                     ping.markAnswered()
                 }
@@ -149,20 +121,11 @@ nonisolated enum MainThreadWatchdog {
             }
         }
         thread.name = "MainThreadWatchdog"
-        // `.utility` rather than `.background`, and the distinction is not
-        // cosmetic. The requirement is that this thread never competes with
-        // the thread it measures, and `.utility` already satisfies it — main
-        // is `.userInteractive`, two bands above. What `.background`
-        // additionally buys is the one thing a watchdog cannot afford: it is
-        // the band the scheduler is entitled to defer indefinitely, so under
-        // load the loop stops turning, and a watchdog that has stopped
-        // turning reports no stalls at all. Measured by running
-        // `MainThreadWatchdogTests` against a machine held at load average
-        // 124–177: `.utility` finished the suite in 4.1 seconds, `.background`
-        // in 58.4 — a fourteenfold difference, and 1.6 seconds inside the
-        // 60-second deadline the suite gives up at. CI, being slower, saw the
-        // far side of it: a loop that turned three times in sixty seconds, so
-        // a main thread blocked for four seconds was never pinged at all.
+        // `.utility` rather than `.background`, which the scheduler may defer
+        // indefinitely, so that under load the loop stops turning and reports
+        // no stalls. Measured with `MainThreadWatchdogTests` on a machine
+        // under heavy load: 4.1 seconds against 58.4. `.utility` is already
+        // well below the main thread.
         thread.qualityOfService = .utility
         thread.start()
     }

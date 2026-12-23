@@ -3,16 +3,9 @@
 //  OpenHikes
 //
 //  Whether Background App Refresh is there for the app, kept current for
-//  ``BackgroundTrackingSection``.
-//
-//  The section used to read `UIApplication.shared.backgroundRefreshStatus`
-//  in its body, which nothing told it about. A hiker who read that Background
-//  App Refresh was off, turned it on in the Settings app and came back saw the
-//  warning still there, until something unrelated drew the section again. So
-//  the reading is an observable value here, read again whenever UIKit posts
-//  `backgroundRefreshStatusDidChangeNotification`, and the section draws from
-//  it. Built as ``PowerStateMonitor`` is, with the reader and the notification
-//  center injected, so a suite can move the status without the Settings app.
+//  ``BackgroundTrackingSection``: nothing tells a body that reads
+//  `UIApplication.shared.backgroundRefreshStatus` that it changed, and a hiker
+//  back from turning it on in the Settings app would still see the warning.
 //
 
 import Foundation

@@ -34,12 +34,8 @@ struct SettingsProRow: View {
         }
     }
 
-    /// The way out, shown to a subscriber.
-    ///
-    /// Apple already offers this in the system Settings app, but a
-    /// subscription the app will not help you leave is both a support burden
-    /// and a bad-faith one. `manageSubscriptionsSheet` opens the App Store's
-    /// own sheet, so nothing here can misreport what is actually being billed.
+    /// The way out, shown to a subscriber. `manageSubscriptionsSheet` is the
+    /// App Store's own sheet, so nothing here can misreport what is billed.
     private var manageSubscriptionRow: some View {
         Button {
             showManageSubscription = true
@@ -54,9 +50,8 @@ struct SettingsProRow: View {
         #endif
     }
 
-    /// The row as the pages' rows beside it are drawn, chevron included,
-    /// though it opens a sheet: on a menu, one row in the accent color reads
-    /// as a different kind of thing, and it is the same kind.
+    /// Drawn as the rows beside it are, chevron included, though it opens a
+    /// sheet.
     private func label(value: String) -> some View {
         HStack {
             Label {
@@ -72,9 +67,8 @@ struct SettingsProRow: View {
             Image(systemName: "chevron.forward")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
-                // In from the row's edge by what the list's own chevrons
-                // are, measured against the rows above and below it: without
-                // it this one stands two points to their right.
+                // In from the row's edge by what the list's own chevrons are,
+                // measured against the rows above and below it.
                 .padding(.trailing, 2)
                 .accessibilityHidden(true)
         }

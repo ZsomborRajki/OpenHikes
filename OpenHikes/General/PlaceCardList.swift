@@ -3,19 +3,15 @@
 //  OpenHikes
 //
 //  The grouped card an Apple Maps place card files its rows in: an optional
-//  heading over one rounded list with a hairline between rows.
-//
-//  ``StatList`` was the first of these and is now a thin wrapper round this
-//  one, so the hike detail's other groups — *About*, *On the Map* and the
-//  actions at the foot of the card — sit in exactly the box the statistics
-//  sit in, and a change to that box lands on every screen that draws one.
+//  heading over one rounded list with a hairline between rows. ``StatList`` is
+//  a wrapper round it, so a change here lands on every screen that draws one.
 //
 
 import SwiftUI
 
 struct PlaceCardList<Content: View>: View {
     /// Drawn over the card as a heading. `nil` for a group whose rows say what
-    /// they are — Maps' own closing list of actions has no heading.
+    /// they are.
     var title: String?
     @ViewBuilder let content: Content
 
@@ -27,9 +23,8 @@ struct PlaceCardList<Content: View>: View {
                     .accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: 0) {
-                // Each row after the first gets a divider ahead of it. Asked of
-                // the resolved subviews, so a row a caller leaves out behind an
-                // `if` leaves no hairline behind either.
+                // Asked of the resolved subviews, so a row left out behind an
+                // `if` leaves no hairline behind.
                 Group(subviews: content) { rows in
                     ForEach(rows) { row in
                         if row.id != rows.first?.id {
@@ -45,12 +40,8 @@ struct PlaceCardList<Content: View>: View {
 }
 
 extension View {
-    /// The card itself, for content that is not a list of rows — the walk's
-    /// progress, which is one block rather than several.
-    ///
-    /// The ordinary quaternary fill rather than glass: this is content inside
-    /// a glass sheet, and glass drawn on glass reads as neither — see
-    /// `LiquidGlass.swift`.
+    /// The card itself, for content that is not a list of rows. A plain fill,
+    /// because glass drawn on glass reads as neither: see `LiquidGlass.swift`.
     func placeCardGroup() -> some View {
         padding(.horizontal, StatCardMetrics.listPadding)
             .background {
@@ -59,27 +50,20 @@ extension View {
             }
     }
 
-    /// The same fill under a grouped `List`'s rows, which the list rounds
-    /// into its own cards.
+    /// The same fill under a grouped `List`'s rows. The system draws its
+    /// default cards translucent only in a sheet: on ``MapSidePanel``, which
+    /// is no presentation, they are opaque.
     ///
-    /// A grouped list's default cards are the system's, and only a sheet draws
-    /// those translucent: on ``MapSidePanel``, which is no presentation, they
-    /// were opaque white, or near black in dark, beside a glass panel whose
-    /// other cards — this file's — let the map through.
-    ///
-    /// - Parameter isShown: `false` leaves the system's cards, for a list
-    ///   that stands over the map in one place and on an opaque ground in
-    ///   another, as *Offline Maps* does in Settings.
+    /// - Parameter isShown: `false` leaves the system's cards, for a list that
+    ///   stands on an opaque ground, as *Offline Maps* does in Settings.
     func placeCardRows(_ isShown: Bool = true) -> some View {
         listRowBackground(isShown ? Rectangle().fill(.quaternary) : nil)
     }
 }
 
-/// One action row at the foot of a place card — *Rename*, *Edit Route* —
-/// drawn in the accent colour like the rows Maps closes a card with.
-///
-/// The label of a `Button`, `ShareLink` or `Menu` given `.buttonStyle(.plain)`,
-/// which is why it colours itself: a plain style draws no tint of its own.
+/// One action row at the foot of a place card, in the accent colour. It is the
+/// label of a control given `.buttonStyle(.plain)`, which draws no tint of its
+/// own.
 struct PlaceCardActionLabel: View {
     let title: String
     let systemImage: String
@@ -88,8 +72,7 @@ struct PlaceCardActionLabel: View {
         Label(title, systemImage: systemImage)
             .foregroundStyle(Color.accentColor)
             .frame(maxWidth: .infinity, minHeight: StatCardMetrics.rowMinimumHeight, alignment: .leading)
-            // The whole row is the target, not the line of text in it — see
-            // ``StatRow``.
+            // The whole row is the target, not the line of text in it.
             .contentShape(.rect)
     }
 }

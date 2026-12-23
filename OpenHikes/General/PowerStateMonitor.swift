@@ -3,26 +3,10 @@
 //  OpenHikes
 //
 //  The two signals the system gives an app about how much energy it should be
-//  spending, in a form the rest of the app can act on rather than merely
-//  display.
-//
-//  Both were already reachable — `ProcessInfo` has had them for years — and
-//  the app already read one of them, once, to put a sentence on the recording
-//  screen. What was missing is that nothing *changed behaviour* because of
-//  them: a hike started in Low Power Mode ran the GPS exactly as hard as one
-//  started at full charge, and a device throttling itself in the sun kept
-//  being asked for the most expensive positioning mode there is.
-//
-//  Two consumers, with different needs, which is why the state is published
-//  twice:
-//
-//  * The recording screen and ``HikeRecorder`` are on the main actor and want
-//    observation, so ``state`` is `@Observable`. Changes are rare — a handful
-//    per walk — so nothing here is a render-isolation hazard.
-//  * ``TileCache`` decides whether to open a connection from a background
-//    queue, per tile, and cannot hop to the main actor to ask. So every change
-//    is also pushed into ``PowerState/current``, a lock-guarded snapshot any
-//    thread can read without touching `ProcessInfo` on a hot path.
+//  spending, published twice. Views and ``HikeRecorder`` observe
+//  ``PowerStateMonitor/state`` on the main actor. ``TileCache`` decides per
+//  tile on a background queue and cannot hop to ask, so every change is also
+//  pushed into ``PowerState/current``.
 //
 
 import Foundation
@@ -42,8 +26,7 @@ nonisolated struct PowerState: Equatable, Sendable {
     }
 
     /// What the system reports right now. Reading `ProcessInfo` is a real
-    /// call, not a field access, which is why the snapshot below exists rather
-    /// than every caller doing this.
+    /// call, not a field access, so a hot path reads the snapshot below.
     static func reported() -> Self {
         let info = ProcessInfo.processInfo
         return Self(
@@ -53,8 +36,7 @@ nonisolated struct PowerState: Equatable, Sendable {
     }
 
     /// The last state a ``PowerStateMonitor`` observed, readable from any
-    /// thread. Defaults to "nothing is asking for less", so code that runs
-    /// before a monitor exists behaves exactly as it did before this file.
+    /// thread. Until there is one, nothing is asking for less.
     private static let snapshot = Mutex(Self())
 
     static var current: Self { snapshot.withLock { $0 } }
@@ -63,8 +45,6 @@ nonisolated struct PowerState: Equatable, Sendable {
         snapshot.withLock { $0 = state }
     }
 
-    /// True when the device is asking the app to spend less — either because
-    /// the user turned on Low Power Mode or because it is throttling.
     var isConserving: Bool {
         isLowPowerModeEnabled || RecordingEnergyPolicy.conserves(thermalState)
     }
@@ -74,9 +54,8 @@ nonisolated struct PowerState: Equatable, Sendable {
 final class PowerStateMonitor {
     private(set) var state: PowerState
 
-    /// Injectable so a test can drive a thermal escalation without a hot
-    /// device, and a Low Power Mode transition without Settings — neither of
-    /// which a simulator can produce on demand.
+    /// Injectable, because a simulator can produce neither a thermal
+    /// escalation nor Low Power Mode on demand.
     @ObservationIgnored private let read: @Sendable () -> PowerState
     @ObservationIgnored private var observations: [NotificationObservation] = []
 
@@ -94,9 +73,8 @@ final class PowerStateMonitor {
         observe(ProcessInfo.thermalStateDidChangeNotification, on: notificationCenter)
     }
 
-    /// Re-reads the system and republishes if anything moved. Public because
-    /// it is also the whole of the test seam: a test hands in a mutable
-    /// reader and calls this.
+    /// Re-reads the system and republishes if anything moved. A test hands in
+    /// a mutable reader and calls this.
     @discardableResult func refresh() -> Bool {
         let next = read()
         guard next != state else { return false }

@@ -2,18 +2,14 @@
 //  OpenHikesModel+Composition.swift
 //  OpenHikes
 //
-//  How a launch builds the model: which SwiftData store it opens, and which of
-//  the environment's real sensors, policies and save paths the dependencies
-//  are handed.
+//  How a launch builds the model: which SwiftData store it opens, and the
+//  production choice behind each dependency. Every one has a test double
+//  behind the same parameter of the designated initializer.
 //
-//  Apart from ``OpenHikesModel`` itself because it answers a different
-//  question. The class is the list of what the app depends on and what it
-//  coordinates between them; the composition extensions name the *production*
-//  choices behind each dependency — a real pedometer, a real barometer, a
-//  mirrored container, the user's own defaults — and every one has a test
-//  double behind the same parameter of the designated initializer. Keeping
-//  them apart stops that list from reading as though the app could only ever
-//  be assembled one way.
+//  A factory that answers `nil` under test says so, and the flag it asks
+//  decides whether UI automation is left out too.
+//  ``AppLaunchEnvironment/isHostingTests`` says why a launch hosting a suite
+//  must not reach a shared resource.
 //
 
 import Foundation
@@ -55,18 +51,10 @@ extension OpenHikesModel {
             }
         }
 
-        // Built explicitly so background relaunch services and the view
-        // hierarchy share one SwiftData store.
-        //
-        // The switch has to be read here rather than by the coordinator: a
+        // Built here so that background relaunch services and the view
+        // hierarchy share one store. The switch is read here too, because a
         // `ModelConfiguration` decides whether it mirrors when it is created,
-        // and it is created before there is a coordinator to ask.
-        //
-        // Behind the test guard for the reason every other startup writer is,
-        // and more sharply: both unit-test bundles are hosted by the app, so a
-        // mirrored container here would have the host reach for the developer's
-        // real iCloud account and their real hikes underneath suites that own
-        // their own store.
+        // before there is a coordinator to ask.
         let syncsToCloud = !AppLaunchEnvironment.isRunningTests
             && CloudSyncCoordinator.isEnabled(in: launchDefaults)
         let load = Self.loadDefaultContainer(syncsToCloud: syncsToCloud)
@@ -112,25 +100,14 @@ extension OpenHikesModel {
         )
     }
 
-    /// The browser, with a geocoder only for the launches that have a
-    /// transport and are not automation.
+    /// The browser, with a geocoder only for a launch that has a transport and
+    /// is not UI automation. A seeded database is a transport, and a scenario
+    /// that names one still must not reach MapKit's network: its heading then
+    /// reads *Community Hikes* on any machine.
     ///
-    /// Tied to the transport rather than built unconditionally, and for the
-    /// same reason: the launches that must not reach CloudKit must not reach
-    /// MapKit's geocoder either, and a browser that will never ask anything
-    /// has no area to name. See ``CommunityAreaNaming``.
-    ///
-    /// UI testing is now the case where those two came apart. A scenario that
-    /// names a seeded database *has* a transport and still must not reach the
-    /// network, so the geocoder stays behind. What that costs is the area name
-    /// — the header reads "Community Hikes" rather than "Near Bad Reichenhall"
-    /// — and what it buys is a heading that says the same thing on a machine
-    /// with no signal as on one with, which is the only kind a test can assert
-    /// against anyway.
-    ///
-    /// The photographs *Search this area* finds ask through the maker's
-    /// source and answer to the maker's *Photos* chip, so one switch and one
-    /// gate on Wikimedia cover both — see ``CommunityCommonsPhotos``.
+    /// The photographs *Search this area* finds ask through the maker's source
+    /// and answer to the maker's *Photos* chip, so one switch and one gate on
+    /// Wikimedia cover both. See ``CommunityCommonsPhotos``.
     static func makeCommunityBrowser(
         transport: (any CommunityTransporting)?,
         blocks: CommunityBlockList,
@@ -161,9 +138,8 @@ extension OpenHikesModel {
         )
     }
 
-    /// The Pro subscription. A UI test cannot buy anything, and a suite that
-    /// hosts the app must not reach the App Store at all — so both take a
-    /// stubbed answer and only a real launch starts StoreKit.
+    /// The Pro subscription. A launch under test takes a stubbed answer and
+    /// never reaches the App Store.
     static func makeProSubscription() -> ProSubscriptionStore {
         guard !AppLaunchEnvironment.isRunningTests else {
             let stub = ProSubscriptionStore(currentEntitlements: { AppLaunchEnvironment.isSubscribedToPro })
@@ -189,34 +165,15 @@ extension OpenHikesModel {
         return AppIconController(subscription: subscription)
     }
 
-    /// The trail maker, pointed at the unmirrored store a half-drawn trail
-    /// belongs in — see ``TrailDraftRecord`` for why that is the one it
-    /// belongs in and what the choice costs (nothing: no `CD_` type, no
-    /// Console index, no mirrored-schema entry).
+    /// The trail maker, over the unmirrored store (``TrailDraftRecord``), and
+    /// with no test guard, because UI automation needs the maker and gets it
+    /// over an in-memory container.
     ///
-    /// The container's main context, like ``TrailWalkSession``'s: both are
-    /// main-actor SwiftData work driven by a hiker's own gestures rather than
-    /// by a feed, so neither wants a background context of its own.
-    ///
-    /// Unguarded by ``AppLaunchEnvironment/isRunningTests``, unlike
-    /// ``makeWatchLink(container:recorder:defaults:storageIsDurable:)``. A hosted suite gets
-    /// whatever container the host built, which for a test launch is
-    /// in-memory, so there is nothing here that could reach the developer's
-    /// own disk — and UI automation needs the maker to work for the same
-    /// reason it needs the recorder to.
-    ///
-    /// The hiking router is `trailGraphProvider` wrapped in
-    /// ``OverpassTrailLegRouter``: the launch's routing provider rather than
-    /// the recorder's — see ``TrailGraphProviders``. `overpassDeadline` is the
-    /// launch's one, for the maker's *Search this area*.
-    ///
-    /// A launch under UI automation has one fixture provider, and the maker
-    /// reads the recorder's. `nil` when there is no provider — a launch under
-    /// UI automation with no `--ui-test-trail-graph=` fixture — and the maker
-    /// then draws straight lines and does not offer a switch it could not
-    /// honour in Hiking mode. Other modes use Apple Maps directions, and
-    /// Hiking asks the Walking router — the same instance, so the same cache
-    /// — for a leg the graph cannot join.
+    /// `trailGraphProvider` is the launch's routing provider, not the
+    /// recorder's (``TrailGraphProviders``), except under UI automation, which
+    /// has one fixture for both. With none the maker draws straight lines and
+    /// offers no Hiking mode switch. Hiking asks the Walking router, the same
+    /// instance and so the same cache, for a leg the graph cannot join.
     static func makeTrailMaker(
         _ container: ModelContainer,
         _ trailGraphProvider: (any TrailGraphProviding)?,
@@ -224,8 +181,7 @@ extension OpenHikesModel {
         _ defaults: UserDefaults
     ) -> TrailDraftController {
         let directions = Self.makeDirectionsRouters()
-        // One places library for the search and the stops' ground: see
-        // ``makeMakerPlaceSquares()``.
+        // One places library for the search and the stops' ground.
         let placeSquares = Self.makeMakerPlaceSquares()
         let ground = Self.makeTrailStopGround(graph: trailGraphProvider, places: placeSquares)
         return TrailDraftController(
@@ -240,7 +196,7 @@ extension OpenHikesModel {
             ground: ground,
             travelRouters: directions,
             // The model's own defaults, so a UI-testing launch keeps its
-            // recents in the scratch domain rather than the developer's.
+            // recents in the scratch domain.
             recents: TrailStopRecents(defaults: defaults),
             placeFilter: TrailPlaceFilter(defaults: defaults),
             photos: TrailDraftPhotos(source: Self.makeTrailPhotoSource(), photoCopy: Self.makeTrailPhotoCopy()),
@@ -253,10 +209,9 @@ extension OpenHikesModel {
         )
     }
 
-    /// Tests exercise the selector without asking Apple's live service. Unit
-    /// suites inject geometry at the router seam; UI launches get a no-route
-    /// answer unless they asked for the live one by name — see
-    /// ``AppLaunchEnvironment/asksLiveMakerServices``.
+    /// Under test every request answers that there is no route, unless the
+    /// launch asked for the live service by name
+    /// (``AppLaunchEnvironment/asksLiveMakerServices``).
     static func makeDirectionsRouters() -> [TrailTravelMode: any TrailLegRouting] {
         var routers: [TrailTravelMode: any TrailLegRouting] = [:]
         let isStubbed = AppLaunchEnvironment.isRunningTests
@@ -271,41 +226,24 @@ extension OpenHikesModel {
         return routers
     }
 
-    /// What a point put down by a tap on the map is called, or `nil` for a
-    /// launch that must not ask.
+    /// What names a stop put down by a tap, or `nil` for a launch under test.
+    /// MapKit answers with whatever is under the runner's simulated
+    /// coordinate, so a suite would assert on Apple's map data. Without it a
+    /// stop reads its role, which `TrailMakerUITests` finds rows by.
     ///
-    /// The same guard the two sources above make, and here it is about
-    /// determinism rather than money: MapKit's reverse geocoding costs nothing
-    /// but it answers with whatever is on the ground under the runner's
-    /// simulated coordinate, so a suite that fell into it would assert on a row
-    /// whose text is a fact about Apple's map data and the network the machine
-    /// was on. Under tests every stop reads its role — *Start*, *Stop 2*,
-    /// *Destination* — which is what ``TrailMakerUITests`` finds rows by.
-    ///
-    /// `nil` rather than a stub, so nothing is queued at all — see
-    /// ``TrailStopNamer/canAsk``, the same shape
-    /// ``TrailDraftElevation/isAvailable`` takes.
+    /// `nil` rather than a stub, so that nothing is queued: see
+    /// ``TrailStopNamer/canAsk``.
     static func makeTrailStopNaming() -> (any TrailStopNaming)? {
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
         return MapKitTrailStopNaming()
     }
 
-    /// Where the heights of a line with none come from — the maker's climb
-    /// and descent, and a library hike's profile — or `nil` for a launch that
-    /// must not ask.
+    /// Where the heights of a line with none come from: the elevation squares,
+    /// or `nil` for a launch under test that did not ask for them by name
+    /// (``AppLaunchEnvironment/asksLiveMakerServices``).
     ///
-    /// The elevation squares on the tile server (``ElevationSquareLibrary``),
-    /// behind the guard ``makeTrailPointSource(squares:retryDeadline:)`` makes, because no suite
-    /// reaches the tile server (*The trail squares* in the repository
-    /// instructions).
-    ///
-    /// `nil` rather than ``DormantElevationSource`` so nothing is even
-    /// scheduled: see ``TrailDraftElevation/isAvailable``, which is what keeps
-    /// a suite from holding a debounce it will never spend.
-    ///
-    /// The one launch under automation that asks is the one that said so by
-    /// name — ``AppLaunchEnvironment/asksLiveMakerServices``, which only the
-    /// App Store frame of a drawn trail passes.
+    /// `nil` rather than ``DormantElevationSource``, so that no debounce is
+    /// scheduled: see ``TrailDraftElevation/isAvailable``.
     static func makeTrailElevationSource() -> (any CuratedElevationSourcing)? {
         let isStubbed = AppLaunchEnvironment.isRunningTests
             && !AppLaunchEnvironment.asksLiveMakerServices
@@ -317,24 +255,12 @@ extension OpenHikesModel {
 // MARK: - The watch
 
 extension OpenHikesModel {
-    /// The link to a paired Apple Watch, or `nil` for a launch that must not
-    /// open one.
-    ///
-    /// `isRunningTests` rather than `isHostingTests`, and stricter than the
-    /// Live Activity's rule for the reason the Health writer's is: a
-    /// `WCSession` is a *singleton with one delegate slot*, so a hosted suite
-    /// that opened one would take every delivery away from the real install
-    /// running beside it on the same device — and, worse, a walk arriving
-    /// mid-suite would be written into whatever store the host happened to
-    /// build. There is nothing here a UI test can drive either: it would need
-    /// a second device on the other end of the link.
-    ///
-    /// Handed the recorder's own Health writer rather than a second one, so
-    /// a walk from the watch and a walk from this phone reach Health through
-    /// the same object and under the same `nil` — see ``makeWorkoutWriter()``.
+    /// The link to a paired Apple Watch, or `nil` under test, UI automation
+    /// included: `WCSession` has one delegate slot, and a walk that arrived
+    /// mid-suite would be written into the host's store.
     ///
     /// `storageIsDurable` is false for a launch on the in-memory fallback,
-    /// which must not tell the watch its library is empty — see
+    /// which must not tell the watch its library is empty. See
     /// ``WatchLibraryPublication``.
     static func makeWatchLink(
         container: ModelContainer,
@@ -405,13 +331,7 @@ extension OpenHikesModel {
 private extension OpenHikesModel {
 
     /// The app's real recorder, with its system-backed sensors and the live
-    /// tile network policy wired in.
-    ///
-    /// Assembled here rather than inline in `init` because every one of these
-    /// arguments is a *choice about the environment* — a real pedometer, a
-    /// real barometer, the user's actual cellular and Low Power Mode
-    /// settings — and each has a test double behind the same parameter. This
-    /// is the one place the production ones are named.
+    /// tile network policy.
     static func makeRecorder(
         container: ModelContainer,
         source: any RecordingLocationSource,
@@ -429,10 +349,8 @@ private extension OpenHikesModel {
             motionSource: SystemRecordingMotionSource(),
             trailGraphProvider: trailGraphProvider,
             distanceEvidenceSource: SystemPedometerDistanceSource(),
-            // Downloading a walking graph for ground the recording never saw
-            // is a tile-sized fetch on the same connection, so it answers to
-            // the same cellular, Low Power Mode and thermal rules the tiles
-            // do — see ``TileNetworkPolicy``.
+            // A trail graph is fetched over the same connection as a tile, so
+            // it answers to the same rules. See ``TileNetworkPolicy``.
             trailGraphNetworkDecision: { purpose in
                 TileCache.shared.networkDecision(for: purpose)
             },
@@ -442,34 +360,18 @@ private extension OpenHikesModel {
             movementReminders: movementReminders,
             workoutWriter: workoutWriter,
             weatherState: weatherState,
-            // Not under tests, for the reason ``makeTrailStopNaming()`` gives:
-            // MapKit answers with whatever town is under the runner's
-            // simulated coordinate, which no suite should be asserting on. A
-            // recording there is named as it was before the town was asked.
+            // Not under test, for the reason ``makeTrailStopNaming()`` gives.
             placeNames: AppLaunchEnvironment.isRunningTests ? nil : GeocodedRecordingPlaceNames(),
             autoPauseEvidence: makeAutoPauseEvidence()
         )
     }
 
-    /// The one movement-reminder controller the app has, or `nil` when it must
-    /// not have one.
+    /// The app's one movement-reminder controller, or `nil` under test, UI
+    /// automation included: notification authorization is asked for at the
+    /// first pause, and a UI test cannot tap its way past a system alert.
     ///
-    /// `nil` under the app-hosted unit bundles for the reason the Live
-    /// Activity controller is: the host app launches and runs its startup work
-    /// before any test does, and a suite has no business asking the developer
-    /// for notification permission or leaving a banner on their phone.
-    ///
-    /// `nil` under UI testing too, which is where this differs from the Live
-    /// Activity controller — and the reason is the prompt rather than the
-    /// banner. Notification authorization is asked for at the first pause, and
-    /// a *system* alert in front of a UI test is not a thing the run can tap
-    /// its way past: it would fail whichever test happened to pause first,
-    /// which is a pause the walk suites take deliberately. `isRunningTests`
-    /// rather than `isHostingTests` is what says both of those at once.
-    ///
-    /// The hiker's own switch is *not* read here. It is read on every
-    /// decision instead, so turning reminders off mid-hike stops the next one
-    /// rather than the one after the next launch — see
+    /// The hiker's switch is not read here but on every decision, so turning
+    /// reminders off mid-hike stops the next one. See
     /// ``MovementReminderController/isEnabled``.
     static func makeMovementReminderController(
         defaults: UserDefaults
@@ -481,21 +383,13 @@ private extension OpenHikesModel {
         )
     }
 
-    /// The one Live Activity controller the app has, or `nil` when it must not
-    /// have one.
+    /// The app's one Live Activity controller, or `nil` for a launch hosting a
+    /// suite. UI automation keeps it, because an activity is part of what it
+    /// tests.
     ///
-    /// One instance shared by the recorder and the trail tracker rather than
-    /// one each, because the precedence rule between them — a recording
-    /// outranks a followed trail — is only expressible by something that can
-    /// see both. Two controllers would be two activities, and the system shows
-    /// one.
-    ///
-    /// `nil` under the app-hosted unit bundles for the same reason the
-    /// mirrored container is: the host app launches and runs its startup work
-    /// before any test does, and a suite has no business putting a Live
-    /// Activity on the developer's Lock Screen. UI tests keep theirs — they
-    /// drive a real app out of process, and an activity is part of what they
-    /// are testing.
+    /// The recorder and the trail tracker share it, because only something
+    /// that sees both can hold the rule that a recording outranks a followed
+    /// trail.
     static func makeLiveActivityController(
         defaults: UserDefaults
     ) -> HikeLiveActivityController? {
@@ -506,21 +400,9 @@ private extension OpenHikesModel {
         )
     }
 
-    /// The Health writer, or `nil` for a launch that must not reach HealthKit.
-    ///
-    /// `isRunningTests` rather than `isHostingTests`, and stricter than the
-    /// Live Activity's rule for the same reason the community transport is:
-    /// an activity on a Lock Screen is part of what a UI test tests, and a
-    /// workout in the developer's own Health store is not — it is a real
-    /// record in a real store with no sandbox behind it, exactly like a
-    /// submission to the public database.
-    ///
-    /// `nil` is not a stub. The export simply does not happen for that launch,
-    /// and what the export decides sits above ``HikeWorkoutWriting``, which
-    /// is the whole reason that protocol exists — HealthKit is unavailable in
-    /// a hosted unit test the way ActivityKit and `StoreKitTest` are. What the
-    /// writer itself decides sits above ``HealthWorkoutStore``, a second,
-    /// narrower seam under it.
+    /// The Health writer, or `nil` under test, UI automation included: a
+    /// workout is a real record in the developer's own Health store. `nil`
+    /// means the export does not happen.
     static func makeWorkoutWriter() -> (any HikeWorkoutWriting)? {
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
         guard HealthKitWorkoutWriter.isAvailable else { return nil }
@@ -530,49 +412,27 @@ private extension OpenHikesModel {
     /// The location stack for a launch that must not have one, or `nil` when
     /// this launch should build the real `CLLocationManager`.
     ///
-    /// A fresh instance per call: the foreground feed and the background
-    /// tracker deliberately hold separate managers — see the file comment on
-    /// ``BackgroundTrailTracker`` — and sharing one stand-in would quietly make
-    /// that untrue for exactly the launches this is here to protect.
-    ///
-    /// Read through ``AppLaunchEnvironment/usesLiveLocation`` rather than
-    /// through `isHostingTests`, because the question is the same one
-    /// ``OpenHikesView`` asks before calling `start()`: two answers to "does
-    /// this launch use location?" is how one of them ends up wrong.
+    /// A fresh instance per call, because the foreground feed and the
+    /// background tracker hold separate managers: see
+    /// ``BackgroundTrailTracker``. It asks
+    /// ``AppLaunchEnvironment/usesLiveLocation``, as ``OpenHikesView`` does
+    /// before calling `start()`, so that the two cannot disagree.
     static func dormantLocationSource() -> DormantLocationSource? {
         AppLaunchEnvironment.usesLiveLocation ? nil : DormantLocationSource()
     }
 
     /// The one owner of this app's significant-change registration.
-    ///
-    /// Composed here, and only here, because the thing it fixes is only
-    /// visible from here: ``BackgroundTrailTracker`` and the recorder's
-    /// location source each have a manager of their own and neither can see
-    /// the other, but the registration they want is one thing the app holds.
-    /// A launch is where they are put together, so it is where the one
-    /// registration belongs.
-    ///
-    /// Its own dormant stand-in for the same reason each consumer has one: the
-    /// manager it issues the start and stop calls on is never a consumer's,
-    /// and a hosted test run must not have a real one anywhere.
+    /// ``BackgroundTrailTracker`` and the recorder's location source each have
+    /// a manager of their own and cannot see each other, but the registration
+    /// is one thing the app holds. Its manager is never a consumer's.
     static func makeSignificantLocationRegistration() -> SignificantLocationRegistration {
         SignificantLocationRegistration(monitor: Self.dormantLocationSource())
     }
 
-    /// The auto-save controller wired to the hiker's switch and the real
-    /// selected map source: a map drawn from tiles is what there is to save,
-    /// where *Auto-Save Tiles* asks for it. The hiking-route layer is not one
-    /// of them — it draws from squares kept in `Caches` — see
-    /// ``HikingRouteSquares``.
-    ///
-    /// Same argument as
-    /// ``makeRecorder(container:source:trailGraphProvider:defaults:liveActivityController:movementReminders:workoutWriter:weatherState:)``:
-    /// "which map the user picked" is a choice about the environment, and the
-    /// controller takes it as a closure so a suite can decide it outright
-    /// instead of inheriting whatever the host app has stored. Read on each
-    /// call rather than captured once, so a change made on *Map Modes* or in
-    /// Settings takes effect on the next announcement without rebuilding
-    /// anything.
+    /// Auto-save, wired to the hiker's switch and the selected map. Both are
+    /// read on each call, so a change made on *Map Modes* or in Settings
+    /// counts from the next announcement. The hiking-routes layer is drawn
+    /// from squares and saves nothing.
     static func makeAutoSaveController(defaults: UserDefaults, lines: SelectedLine) -> AutoSaveController {
         AutoSaveController(
             lines: lines,
@@ -586,29 +446,15 @@ private extension OpenHikesModel {
 
 // MARK: - UI-test seams
 
-/// The refusals a UI-testing launch can ask for. Held apart from the model's
-/// own body because none of it runs outside a `--ui-testing` launch: the only
-/// caller is ``OpenHikesModel/makeUITestingDependencies(container:defaults:)``,
-/// and it is reached only when ``AppLaunchEnvironment/isUITesting`` is true.
+/// The refusals a UI-testing launch can ask for.
 extension OpenHikesModel {
-    /// The recorder's save, refused once when the launch asked for it.
+    /// The recorder's save, refused once when the launch asked for it, because
+    /// no sequence of taps can make the store say no.
     ///
-    /// The retry path is the only branch of the recording screen no sequence
-    /// of taps can reach: it needs the store to say no. The recorder already
-    /// takes its save as a closure — the seam is what the unit suites drive —
-    /// so a scenario borrows it rather than the app growing a second one, and
-    /// everything the screen does afterwards is the shipping state machine.
-    ///
-    /// Refused once, and only for the save that ends a recording. The recorder
-    /// writes several times before then — the draft hike it inserts when
-    /// recording starts, the orphans it sweeps — and failing one of those
-    /// would put the screen in a state that has nothing to retry
-    /// (``HikeRecorder/canRetrySave`` is false until a prepared save is
-    /// pending). The finalising write is the one that has already flipped
-    /// `isRecording` off, which is what identifies it here.
-    ///
-    /// Once, not always: a retry that could never succeed would prove the
-    /// button exists and nothing about what it does.
+    /// Only the save that ends a recording is refused, the one that has
+    /// flipped `isRecording` off. Failing an earlier one leaves nothing to
+    /// retry (``HikeRecorder/canRetrySave``). And only once, so that the retry
+    /// can succeed.
     static func uiTestingSave() -> (ModelContext) throws -> Void {
         guard AppLaunchEnvironment.failsFirstSave else {
             return { context in try context.save() }
@@ -688,28 +534,21 @@ private extension OpenHikesModel {
         let shared = SharedDependencies(container: container, defaults: defaults)
         let graphs = Self.makeTrailGraphProviders(retryDeadline: shared.overpassDeadline)
         let reminders = Self.makeMovementReminderController(defaults: defaults)
-        // The geocoder is passed here and deliberately *not* on the
-        // UI-testing path below: naming a forecast's place reaches MapKit's
-        // network, and a launch that must not do that heads the detail sheet
-        // with the subject's own name, exactly as it did before
-        // ``WeatherPlaceNaming`` existed.
+        // Not on the UI-testing path below, because naming a forecast's place
+        // reaches MapKit's network. A launch without it heads the detail sheet
+        // with the subject's own name.
         let weatherManager = WeatherManager(
             store: WeatherReadingStore(defaults: defaults),
             placeNames: GeocodedWeatherPlaceNames(),
-            // The same notifier the movement reminders use, and the same
-            // refusal under test: a suite must not post banners. It is a
-            // second instance rather than the controller's, because the two
-            // share only the transport — the policy behind an alert is
-            // ``WeatherAlertWatch``, and the walk or recording it waits for
-            // is handed in by the poll loop rather than wired in here.
+            // An instance of its own, because an alert shares only the
+            // transport with the movement reminders. The policy behind an
+            // alert is ``WeatherAlertWatch``.
             notifier: AppLaunchEnvironment.isRunningTests
                 ? nil
                 : SystemMovementReminderNotifier(),
-            // The same refusal, for the same reason one file down: the app
-            // test bundle runs inside this process against the *real* App
-            // Group, so a composed manager would publish into the file the
-            // widget suites assert on — and ask WidgetKit for a redraw out of
-            // a run's reload budget. See ``WeatherWidgetPublisher/inert``.
+            // A suite would otherwise publish into the App Group file the
+            // widget suites assert on, and spend WidgetKit reloads. See
+            // ``WeatherWidgetPublisher/inert``.
             widgetPublisher: AppLaunchEnvironment.isRunningTests ? .inert : .system
         )
         let recorder = Self.makeRecorder(
@@ -720,8 +559,8 @@ private extension OpenHikesModel {
             liveActivityController: shared.liveActivities,
             movementReminders: reminders,
             workoutWriter: Self.makeWorkoutWriter(),
-            // Read once per saved hike, for the workout Health is handed —
-            // which is why the weather manager is built before the recorder.
+            // Read once per saved hike, for its Health workout, so the weather
+            // manager is built before the recorder.
             weatherState: { [weak weatherManager] in weatherManager?.state ?? .idle }
         )
 
@@ -735,14 +574,9 @@ private extension OpenHikesModel {
         )
     }
 
-    /// The UI-testing path's dependencies.
-    ///
-    /// A second factory rather than a parameter on the first, because the two
-    /// paths genuinely differ: the recorder here is constructed directly with
-    /// a test save seam, no automatic recovery and a journal directory the
-    /// launch argument names, and the trail graph is a bundled fixture or
-    /// nothing at all. A shared function taking six flags would be a worse
-    /// description of a launch than two honest ones.
+    /// The UI-testing path's dependencies: a recorder with a test save seam,
+    /// no automatic recovery and a journal directory the launch names, and a
+    /// bundled trail graph or none.
     static func makeUITestingDependencies(
         container: ModelContainer,
         defaults: UserDefaults
@@ -764,12 +598,9 @@ private extension OpenHikesModel {
             autoPausePolicy: Self.uiTestingAutoPausePolicy(),
             automaticallyRecovers: false
         )
-        // Inert for the reason the geocoder is absent above: a UI-test launch
-        // must leave nothing of itself outside the app. Publishing would write
-        // this run's fixture reading into the real App Group — where the
-        // widget suites and the hiker's own home screen read it — and spend
-        // WidgetKit reloads on it. `applyUITestSnapshot` moves the badge, so
-        // without this every snapshot in every suite would do both.
+        // `applyUITestSnapshot` moves the badge, which would otherwise write
+        // this run's fixture into the real App Group and spend WidgetKit
+        // reloads on it.
         let weatherManager = WeatherManager(
             store: WeatherReadingStore(defaults: defaults),
             widgetPublisher: .inert
@@ -787,11 +618,10 @@ private extension OpenHikesModel {
 // MARK: - Walk composition
 
 extension OpenHikesModel {
-    /// The walk session, asking the recorder which hike is a draft and whether
-    /// a recording is under way, and the weather manager what the light is
-    /// doing — each the single authority on its answer, so the session only
-    /// asks. Under way is `isActive`, the answer the reminder controller is
-    /// given in `init`, so the walk and its reminders agree about a recording.
+    /// The walk session. It asks the recorder which hike is a draft and
+    /// whether a recording is under way, and the weather manager what the
+    /// light is doing. Under way is `isActive`, as it is for the reminder
+    /// controller, so that a walk and its reminders agree.
     static func makeWalkSession(
         _ container: ModelContainer,
         _ tracker: BackgroundTrailTracker,
@@ -810,9 +640,9 @@ extension OpenHikesModel {
         return session
     }
 
-    /// The App Store's rating prompt for this launch, told of every walk the
-    /// session keeps, or `nil` for a launch under test — see
-    /// ``AppReviewPrompt``. Stop's name alert is handed the same one.
+    /// The App Store's rating prompt, told of every walk the session keeps, or
+    /// `nil` under test. Stop's name alert is handed the same one. See
+    /// ``AppReviewPrompt``.
     static func makeReviewPrompt(walks session: TrailWalkSession) -> AppReviewPrompt? {
         let prompt = AppReviewPrompt.forThisLaunch()
         session.walkWasKept = { [weak prompt] in prompt?.walkWasKept($0) }

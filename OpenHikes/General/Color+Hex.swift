@@ -13,11 +13,8 @@ import UIKit
 import AppKit
 #endif
 
-// `nonisolated` because the callers include `Hike`, whose SwiftData-generated
-// members are nonisolated. `Color`, `UIColor` and `NSColor` are all
-// `Sendable`, and nothing here touches a trait environment, so none of this
-// needs the main actor — it only inherited it from the target's default
-// isolation.
+// `nonisolated`, because the callers include `Hike`'s SwiftData-generated
+// members.
 nonisolated extension Color {
     /// The resolved sRGB components (0…1) of this color.
     private struct RGBA {
@@ -38,8 +35,7 @@ nonisolated extension Color {
         #endif
     }
 
-    /// "#RRGGBBAA" for the resolved color — the inverse of `init?(hex:)`, used to
-    /// persist a picked color (with its alpha) back into `Hike.tintHex`.
+    /// "#RRGGBBAA" for the resolved color, the inverse of `init?(hex:)`.
     var hexRGBA: String {
         let c = rgba
         return String(
@@ -57,8 +53,7 @@ nonisolated extension Color {
         return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: 1)
     }
 
-    /// Perceived brightness, 0…1 — how the route line's own colour decides what
-    /// reads on top of it. See ``RouteChevronShade``.
+    /// Perceived brightness, 0…1: see ``RouteChevronShade``.
     var luminance: Double {
         let c = rgba
         return RouteChevronShade.luminance(red: c.r, green: c.g, blue: c.b)

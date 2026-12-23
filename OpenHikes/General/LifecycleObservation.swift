@@ -2,37 +2,25 @@
 //  LifecycleObservation.swift
 //  OpenHikes
 //
-//  One observation of the app's lifecycle, on every release the app supports,
-//  which ends when it is released.
+//  One observation of the app's lifecycle, on every release the app supports.
+//  Two things hold on each: the handler runs in the post, synchronously and on
+//  the main actor, which `MapCoordinatorLifecycleTests` pins, and releasing
+//  the observation ends it.
 //
-//  `MapView.Coordinator` holds these, and ``PreferenceObservation`` holds them
-//  for `HikeLiveActivityController` and `MovementReminderController`. All of
-//  them rest on the same two properties. The handler runs *in* the post,
-//  synchronously and on the main actor — `MapCoordinatorLifecycleTests` pins
-//  why that matters for the map. And the registration lives exactly as long
-//  as its holder keeps it, so releasing the holder is the whole of the
-//  deregistration.
+//  On iOS 26 and later both come from the typed messages. Below 26 this is
+//  built on ``NotificationObservation``, which runs on the posting thread:
+//  UIKit posts these on the main thread, where ``onMainActor(_:)`` runs
+//  synchronously. `LifecycleObservationTests` holds both forms to one
+//  contract.
 //
-//  On iOS 26 and later both come from the typed messages: a
-//  `UIApplication.DidBecomeActiveMessage` observer is main-actor isolated, and
-//  the `NotificationCenter.ObservationToken` it returns ends the observation
-//  when it goes out of scope. Neither exists below 26, so there they are built
-//  on ``NotificationObservation``, which runs on the posting thread — UIKit
-//  posts these on the main thread, where ``onMainActor(_:)`` runs
-//  synchronously — and ends when it is released too.
-//  `LifecycleObservationTests` holds both forms to the same contract on the
-//  current simulator.
-//
-//  Registered with no subject either way, so an untyped post carrying no
-//  object reaches it. That is how every suite driving a lifecycle gate posts,
-//  having no way to background a test host.
+//  Registered with no subject, so that an untyped post carrying no object
+//  reaches it, which is how a suite drives a lifecycle gate.
 //
 
 #if canImport(UIKit)
 import UIKit
 
 final class LifecycleObservation {
-    /// The moments the app watches for.
     enum Moment: CaseIterable {
         case didBecomeActive
         case didEnterBackground
@@ -41,12 +29,10 @@ final class LifecycleObservation {
 
     // periphery:ignore - held and never read: releasing it is what ends the
     // observation.
-    /// The typed message's token, or the ``NotificationObservation`` below
-    /// iOS 26. Either ends its observation by being released.
+    /// The typed message's token, or the ``NotificationObservation`` below iOS
+    /// 26.
     private let token: Any
 
-    /// Observes `moment` on `center` with the typed message where there is
-    /// one, and the block-based observer below iOS 26.
     init(
         _ moment: Moment,
         on center: NotificationCenter,
@@ -59,8 +45,8 @@ final class LifecycleObservation {
         }
     }
 
-    /// The block-based form on any release: what the app observes with below
-    /// iOS 26, and what a suite holds to the same contract above it.
+    /// The form used below iOS 26, on any release, for a suite to hold to the
+    /// same contract.
     init(
         earlier moment: Moment,
         on center: NotificationCenter,

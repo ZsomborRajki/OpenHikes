@@ -2,24 +2,10 @@
 //  OfflineStorageActions.swift
 //  OpenHikes
 //
-//  What Settings' storage page (``StorageSettings``) is allowed to measure
-//  and delete, and what authorises it.
-//
-//  This is the launch sweeps' rule on the other path that spends a tile claim
-//  set — see ``OpenHikesModel/trimTileCache(_:limit:fetchingHikes:)`` — and it
-//  is the same sentence. `TileCache.removeTiles(unclaimedBy:)` walks the
-//  durable directory as well as the browsing one and tells the two kinds of
-//  tile apart by nothing but that set, so a set built from a fetch that failed
-//  is not the cautious answer: it is the maximally destructive one. Every tile
-//  every hike saved for a valley with no signal becomes unclaimed at the
-//  same instant, and Clear Map Cache frees the lot — under a footer promising
-//  that clearing it "costs you nothing offline".
-//
-//  Which is why all of this is `static` and closure-driven rather than three
-//  methods on the view: nothing makes a `ModelContext` throw on demand — a
-//  fetch against a schema it does not know returns an empty result rather than
-//  an error — so without this seam every refusal below could be rewritten as
-//  `?? []` and the whole bundle would stay green.
+//  What Settings' storage page (``StorageSettings``) is allowed to measure and
+//  delete, and what authorises it: a claim set from a fetch that succeeded.
+//  `OpenHikesModel+LaunchSweeps.swift` says why a failed one must delete
+//  nothing, and why each entry point is `static` and is handed its fetch.
 //
 
 import Foundation
@@ -28,30 +14,17 @@ import OpenHikesData
 /// The three storage jobs behind the page's two tile amounts and its two
 /// buttons.
 ///
-/// Each takes its cache and its fetch, and each answers in two phases: the
-/// claims are snapshotted synchronously, on the main actor, where reading
-/// SwiftData is legal, and only the resulting value types cross onto the
-/// concurrent executor. The deletions `stat` and unlink every file they touch,
-/// which may not run on the main thread, and `TileCache` asserts as much.
+/// The claims are snapshotted on the main actor, where reading SwiftData is
+/// legal, and the disk work runs off it, as `TileCache` asserts.
 ///
-/// Every entry point hands its work back as a task rather than running it,
-/// and `nil` *is* the refusal: a claim set that could not be established never
-/// reaches the cache, so there is nothing to return. That gives the caller
-/// something to wait on before re-measuring, and gives a test something to
-/// await before reading the disk — without which the only detector of a
-/// refusal that was not honoured would be whether a `.utility` task happened
-/// to outrun an `#expect`.
+/// Each answers a task, for the page to re-measure after and a test to await,
+/// or `nil`, which is the refusal.
 enum OfflineStorageActions {
-    /// The bytes behind "Maps Saved with Hikes" and "Map Cache", split by
-    /// the claim set, or `nil` if the claims could not be established.
+    /// The bytes behind "Maps Saved with Hikes" and "Map Cache", split by the
+    /// claim set, or `nil` if the claims could not be established, which
+    /// leaves both of the page's buttons disabled.
     ///
-    /// Refusing to measure is not merely honest here, it is the brake: `nil`
-    /// is what the rows already show before the first measurement — "…", with
-    /// both buttons disabled — so a claim set that cannot be built leaves the
-    /// page unable to delete anything, rather than reporting every durable
-    /// tile on the device as reclaimable cache.
-    ///
-    /// The inner task takes no explicit priority so the first measurement
+    /// The inner task takes no explicit priority, so the first measurement
     /// keeps the one the view's `.task` gave it.
     static func measureDiskUsage(
         in cache: TileCache,
@@ -61,9 +34,7 @@ enum OfflineStorageActions {
         return Task { await diskUsage(claimedBy: claims, in: cache) }
     }
 
-    /// "Clear Map Cache": frees every tile no hike claims, and nothing at all
-    /// when the claims could not be established.
-    ///
+    /// "Clear Map Cache": frees every tile no hike claims.
     static func clearMapCache(
         in cache: TileCache,
         fetchingHikes fetch: () throws -> [Hike]
@@ -73,13 +44,8 @@ enum OfflineStorageActions {
     }
 
     /// "Delete All Saved Tiles": empties every hike's manifest and then the
-    /// cache itself — or touches neither.
-    ///
-    /// This one deletes everything by design, so a claim set buys it nothing;
-    /// what it needs the fetch for is the *other* half of the promise, which
-    /// is that no hike is left listing tiles that are gone. A fetch that
-    /// failed would delete the tiles and clear no manifest, so the hike sheets
-    /// would go on reporting offline coverage that no longer exists.
+    /// cache itself, or touches neither. A fetch that failed would clear no
+    /// manifest, and the hikes would go on listing tiles that are gone.
     static func deleteAllTiles(
         in cache: TileCache,
         fetchingHikes fetch: () throws -> [Hike]
@@ -88,29 +54,21 @@ enum OfflineStorageActions {
         return Task(priority: .utility) { await removeAllTiles(from: cache) }
     }
 
-    /// Empties every hike's tile manifest, all of them or none.
-    ///
-    /// Resolved in full before anything is written, for two reasons. A hike
-    /// whose sidecar cannot be read must not be written *through*: the
-    /// passthrough setter materialises a fresh record when the lookup comes
-    /// back empty, which would leave the real row behind — still claiming
-    /// tiles this is about to delete — beside a newly inserted empty one. And
-    /// a failure halfway would leave the hikes it had already reached with
-    /// empty manifests and their tiles still on disk, which is the launch
-    /// trim's problem a moment later.
+    /// Empties every hike's tile manifest, all of them or none, so every
+    /// sidecar is resolved before anything is written. The passthrough setter
+    /// would insert a fresh record beside one that cannot be read, and a
+    /// failure halfway would leave some hikes with empty manifests and their
+    /// tiles on disk.
     private static func clearManifests(fetchingHikes fetch: () throws -> [Hike]) throws {
         let hikes = try fetch()
         let holders = try hikes.filter { try $0.resolveLocalState() != nil }
         for hike in holders where hike.hasStoredTiles {
             hike.autoSavedTileKeys.removeAll()
         }
-        // The *Auto-Save Tiles* switch is deliberately left alone. Reclaiming
-        // disk is not a decision about whether browsing should keep saving
-        // tiles; the caller puts auto-save back for the selected hike.
+        // The *Auto-Save Tiles* switch is left alone: reclaiming disk is not a
+        // decision about whether browsing should keep saving tiles.
     }
 
-    /// The work itself, each `@concurrent` so it runs on the concurrent
-    /// executor while staying in the caller's task.
     @concurrent
     private static func diskUsage(
         claimedBy claims: [TileOwnership],
