@@ -73,7 +73,8 @@ struct AppIconSettings: View {
             Task { await choose(icon) }
         } label: {
             HStack(spacing: 14) {
-                AppIconImage(icon: icon, size: Self.iconSize)
+                AppIconImage(icon: icon)
+                    .frame(width: Self.iconSize)
                 Text(icon.title)
                     .foregroundStyle(.primary)
                 Spacer()

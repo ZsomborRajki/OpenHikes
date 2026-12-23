@@ -9,17 +9,15 @@
 import SwiftUI
 
 struct ProIconGallery: View {
-    private static let iconSize: CGFloat = 60
-    private static let spacing: CGFloat = 14
+    private static let iconSize: CGFloat = 48
+    private static let spacing: CGFloat = 8
 
     var body: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: Self.iconSize), spacing: Self.spacing, alignment: .leading)],
-            alignment: .leading,
-            spacing: Self.spacing
-        ) {
+        // One line at every width: the icons shrink on a narrow phone.
+        HStack(spacing: Self.spacing) {
             ForEach(AppIconChoice.proIcons) { icon in
-                AppIconImage(icon: icon, size: Self.iconSize)
+                AppIconImage(icon: icon)
+                    .frame(maxWidth: Self.iconSize)
             }
         }
         // One element that names them: the pictures say nothing by themselves.
@@ -30,25 +28,30 @@ struct ProIconGallery: View {
     }
 }
 
-/// An icon with the corners the Home Screen gives it.
+/// An icon with the corners the Home Screen gives it, as wide as its frame.
 struct AppIconImage: View {
     let icon: AppIconChoice
-    let size: CGFloat
 
-    /// The system's own proportion of an icon's corner to its side.
-    private static let cornerRatio: CGFloat = 0.2237
     private static let edgeOpacity = 0.15
 
     var body: some View {
-        let corner = RoundedRectangle(cornerRadius: size * Self.cornerRatio, style: .continuous)
         Image(icon.preview)
             .resizable()
-            .frame(width: size, height: size)
-            .clipShape(corner)
+            .aspectRatio(1, contentMode: .fit)
             // The standard icon is near black, and has no edge on a dark row
-            // without one.
-            .overlay(corner.strokeBorder(.primary.opacity(Self.edgeOpacity), lineWidth: 0.5))
+            // without one. The clip leaves the inner half of the line.
+            .overlay(AppIconShape().stroke(.primary.opacity(Self.edgeOpacity), lineWidth: 1))
+            .clipShape(AppIconShape())
             .accessibilityHidden(true)
+    }
+}
+
+nonisolated private struct AppIconShape: Shape {
+    /// The system's own proportion of an icon's corner to its side.
+    private static let cornerRatio: CGFloat = 0.2237
+
+    func path(in rect: CGRect) -> Path {
+        Path(roundedRect: rect, cornerRadius: rect.width * Self.cornerRatio, style: .continuous)
     }
 }
 
