@@ -24,17 +24,10 @@ nonisolated final class WalkUITests: XCTestCase {
     /// fix matches nothing, and walks onto it afterwards.
     @MainActor
     func testWalkStartsOnceTheHikerMovesAndPauses() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-        ])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.offTrailCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(
+            at: UITestFixture.offTrailCoordinate,
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=\(UITestFixture.gpxName)"]
+        )
         openHikeDetail(in: app)
         XCTAssertFalse(
             element("walk-controls", in: app).exists,
@@ -70,17 +63,10 @@ nonisolated final class WalkUITests: XCTestCase {
     /// for.
     @MainActor
     func testStartingAWalkByHandTurnsTheButtonIntoPause() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-        ])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.offTrailCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(
+            at: UITestFixture.offTrailCoordinate,
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=\(UITestFixture.gpxName)"]
+        )
         openHikeDetail(in: app)
         let toggle = app.buttons["walk-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: UITestTimeout.existence))
@@ -136,17 +122,10 @@ nonisolated final class WalkUITests: XCTestCase {
     /// summary is reachable again from the trail's History segment afterwards.
     @MainActor
     func testEndingAWalkShowsItsSummaryAndListsIt() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-        ])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailPoints[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(
+            at: UITestFixture.trailPoints[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=\(UITestFixture.gpxName)"]
+        )
         openHikeDetail(in: app)
         // Started by hand at the trailhead, so every metre of the fixture is
         // left to move the progress row: an automatic start would spend the
@@ -217,17 +196,10 @@ nonisolated final class WalkUITests: XCTestCase {
     /// recording screen.
     @MainActor
     func testRecordingMidWalkEndsTheWalkFirst() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-        ])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailPoints[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(
+            at: UITestFixture.trailPoints[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=\(UITestFixture.gpxName)"]
+        )
         openHikeDetail(in: app)
         _ = walkOntoTheTrail(in: app)
 
@@ -264,16 +236,10 @@ nonisolated final class WalkUITests: XCTestCase {
     /// feed that still returns early when following is off.
     @MainActor
     func testFollowingOffKeepsTheWalkActiveAndTheChartParked() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-        ])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.offTrailCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-        launch(app)
+        let app = launchWithLocation(
+            at: UITestFixture.offTrailCoordinate,
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=\(UITestFixture.gpxName)"]
+        )
         openHikeDetail(in: app)
         // By hand, for the reason the test above gives: the step below needs
         // the fixture's 116 m to move the remaining distance. Started off the
@@ -335,16 +301,10 @@ nonisolated final class WalkUITests: XCTestCase {
     /// an automatic start has always covered more than the threshold.
     @MainActor
     func testFollowingOnRearmsAfterEndingAWalk() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-        ])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailPoints[0])
-        defer { XCUIDevice.shared.location = nil }
-        launch(app)
+        let app = launchWithLocation(
+            at: UITestFixture.trailPoints[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=\(UITestFixture.gpxName)"]
+        )
         openHikeDetail(in: app)
         let phase = startWalkByHand(in: app)
         endWalk(in: app)

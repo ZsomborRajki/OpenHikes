@@ -12,22 +12,11 @@ import XCTest
 extension PlaceUITests {
     @MainActor
     func testRecordingAddsAnOwnPlaceThroughTheMapForm() {
-        let app = makeApp(arguments: ["--ui-test-enable-location"])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation()
         startRecording(in: app)
         // Handed over again until it is taken: the location set before launch
         // is older than the recording, and is refused as such.
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence),
-            "the walk needs a fix before a place can be marked on it"
-        )
-        walkRecordedTrace([UITestFixture.trailheadCoordinate], countedBy: points)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         openRecordingPlaces(in: app)
         scrollToTap(app.buttons["recording-place-add-own"], in: app)

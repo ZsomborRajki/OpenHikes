@@ -20,25 +20,14 @@ extension RecordingUITests {
     /// motion sensors to confirm with.
     @MainActor
     func testARecordingPausesItselfAtAStopAndResumesAsTheNextSegment() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-                "--ui-test-auto-pause-seconds=\(Self.stopSeconds)",
-            ]
+        let app = launchWithLocation(
+            at: Self.stopWalk(step: 0),
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-auto-pause-seconds=\(Self.stopSeconds)"]
         )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(Self.stopWalk(step: 0))
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
         startRecording(in: app)
 
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(points.waitForExistence(timeout: UITestTimeout.existence))
         let walkIn = (0..<Self.walkInFixes).map { Self.stopWalk(step: $0) }
-        walkRecordedTrace(walkIn, countedBy: points, pace: Self.stopWalkPace)
+        walkRecordedTrace(walkIn, in: app, pace: Self.stopWalkPace)
         let phase = element("recording-phase", in: app)
         expectLabel(phase, contains: "Recording")
 

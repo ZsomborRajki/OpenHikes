@@ -19,23 +19,11 @@ import XCTest
 extension RecordingUITests {
     @MainActor
     func testTheMapCapsuleControlsARecordingAwayFromItsScreen() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
         startRecording(in: app)
         // A line, so that Stop asks for its name rather than ending a walk
         // with nothing in it.
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(points.waitForExistence(timeout: UITestTimeout.existence))
-        walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(2)), countedBy: points)
+        walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(2)), in: app)
 
         let status = element("activity-capsule-status", in: app)
         // Waited on: the capsule can come up for the moment between the
@@ -76,19 +64,9 @@ extension RecordingUITests {
     /// hike. One fix and one place: Stop asks before the place goes.
     @MainActor
     func testDiscardingFromTheCapsuleClosesTheWalksOwnScreens() {
-        let app = makeApp(arguments: ["--ui-test-enable-location"])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-        launch(app)
+        let app = launchWithLocation()
         startRecording(in: app)
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence),
-            "the walk needs a fix before a place can be marked on it"
-        )
-        walkRecordedTrace([UITestFixture.trailheadCoordinate], countedBy: points)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         openRecordingPlaces(in: app)
         scrollToTap(app.buttons["recording-place-add-own"], in: app)

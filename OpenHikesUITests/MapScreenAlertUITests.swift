@@ -276,19 +276,14 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
     /// has for the app to come to the front.
     @MainActor
     func testRecordingInsteadBeginsWithWhatTheWalkCovered() {
-        let app = makeApp(
+        let app = launchWithLocation(
+            at: UITestFixture.offTrailCoordinate,
             arguments: [
                 "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
                 "--ui-test-import-gpx=\(UITestFixture.gpxName)",
                 "--ui-test-seed-walks=LeftTrail",
             ]
         )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.offTrailCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-        launch(app)
         XCTAssertTrue(element("map-sheet", in: app).waitForExistence(timeout: UITestTimeout.navigation))
         answerLaunchPrompt(in: app)
 

@@ -19,18 +19,7 @@ extension AccessibilityUITests {
     /// its live numbers have to be readable and its phase has to be announced.
     @MainActor
     func testRecordingScreenIsReadable() throws {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
         startRecording(in: app)
 
         let phase = element("recording-phase", in: app)

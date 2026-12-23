@@ -26,28 +26,14 @@ extension RecordingUITests {
     @MainActor
     private func recordALine() -> XCUIApplication {
         let app = startARecording()
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(points.waitForExistence(timeout: UITestTimeout.existence))
-        walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(Self.lineLength)), countedBy: points)
+        walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(Self.lineLength)), in: app)
         return app
     }
 
     /// Launches and starts a recording at the trailhead.
-    ///
-    /// The caller clears the simulated location: a `defer` here would clear
-    /// it before the walk it is for.
     @MainActor
     private func startARecording() -> XCUIApplication {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
         startRecording(in: app)
         return app
     }
@@ -67,7 +53,6 @@ extension RecordingUITests {
     /// it is selected: the first key replaces it.
     @MainActor
     func testTheStopQuestionOpensWithItsNameSelected() {
-        defer { XCUIDevice.shared.location = nil }
         let app = recordALine()
 
         let (prompt, field) = askToStop(in: app)
@@ -97,7 +82,6 @@ extension RecordingUITests {
     /// field said.
     @MainActor
     func testSavingTheOfferedNameKeepsIt() {
-        defer { XCUIDevice.shared.location = nil }
         let app = recordALine()
 
         let (prompt, field) = askToStop(in: app)
@@ -116,7 +100,6 @@ extension RecordingUITests {
     /// needed to reach it.
     @MainActor
     func testTheStopQuestionCanKeepRecordingOrDiscard() {
-        defer { XCUIDevice.shared.location = nil }
         let app = recordALine()
         let phase = element("recording-phase", in: app)
 
@@ -149,7 +132,6 @@ extension RecordingUITests {
     /// never come back.
     @MainActor
     func testStoppingARecordingWithNoLineEndsItWithoutAsking() {
-        defer { XCUIDevice.shared.location = nil }
         let app = startARecording()
 
         tapWhenReady(app.buttons["Stop"])

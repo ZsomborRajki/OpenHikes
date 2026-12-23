@@ -100,22 +100,11 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
     /// which those still depend on (#1041).
     @MainActor
     func testTheRecordTipLeavesMakeATrailItsTurn() {
-        let app = makeApp(arguments: ["--ui-test-tips", "--ui-test-enable-location"])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.reviewableTrace[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(at: UITestFixture.reviewableTrace[0], arguments: ["--ui-test-tips"])
         let record = mapTip("Record a Hike", in: app)
         awaitTip(record, in: app, "a first launch explains the record button", timeout: UITestTimeout.trace)
         startRecording(in: app)
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence),
-            "the walk needs fixes before it can be saved"
-        )
-        walkRecordedTrace(UITestFixture.reviewableTrace, countedBy: points)
+        walkRecordedTrace(UITestFixture.reviewableTrace, in: app)
         stopRecording(named: Self.firstHikeName, in: app)
         XCTAssertTrue(
             app.navigationBars[Self.firstHikeName].waitForExistence(timeout: Self.saveTimeout),
@@ -133,26 +122,9 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
     /// the screen comes back.
     @MainActor
     func testTheRecordingTipsComeOneAtATime() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-tips",
-                "--ui-test-enable-location",
-                "--ui-test-trail-points=seeded",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-tips", "--ui-test-trail-points=seeded"])
         startRecording(in: app)
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence),
-            "the walk needs a fix before a place can be marked"
-        )
-        walkRecordedTrace([UITestFixture.trailheadCoordinate], countedBy: points)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         let markAPlace = app.staticTexts["Mark a Place"]
         awaitTip(markAPlace, in: app, "a walk with a fix explains Add Place")
