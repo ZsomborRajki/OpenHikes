@@ -2,11 +2,8 @@
 //  OverpassTrailGraphDecoding.swift
 //  OpenHikes
 //
-//  Turns an Overpass JSON response into a `TrailGraph`. Split from
-//  `OverpassTrailGraphProvider.swift` to keep that file under the length
-//  limit; every symbol here is `nonisolated static` and touches no actor
-//  state, which is what makes the split free.
-//
+//  Turns an Overpass JSON response into a `TrailGraph`, touching no actor
+//  state.
 
 import Algorithms
 import CoreLocation
@@ -18,12 +15,9 @@ import OpenHikesShared
 
 extension OverpassTrailGraphProvider {
     nonisolated static func decodeGraph(from data: Data) throws -> TrailGraph {
-        // The remark is read before anything is built out of the elements. An
-        // aborted query answers `200` with valid JSON and an empty `elements`,
-        // and a graph built from that is an empty graph — which this provider
-        // would then write to its cache as *this tile has no trails in it* and
-        // keep for the life of the entry, with nothing anywhere to say the tile
-        // was never really read. See ``OverpassRequest/decode(_:from:)``.
+        // Refuses an aborted query's `200`, which would otherwise be cached as
+        // a region with no trails in it: see
+        // ``OverpassRequest/decode(_:from:)``.
         let response = try OverpassRequest.decode(OverpassResponse.self, from: data)
 
         let elementsByKey = buildElementIndex(from: response.elements)
@@ -38,9 +32,8 @@ extension OverpassTrailGraphProvider {
         return TrailGraph(sorting: graphNodes.values, edges: edges)
     }
 
-    /// The `highway` values kept: trails, and the roads that join them. Which
-    /// of those a question may use is ``TrailMatcherGraphIndex``'s to decide,
-    /// not the decoder's — see ``TrailGraphHighway``.
+    /// Trails, and the roads that join them. Which of those a question may use
+    /// is ``TrailMatcherGraphIndex``'s to decide.
     static let allowedHighways = Set(TrailGraphHighway.all)
 
     nonisolated static func buildElementIndex(
@@ -68,8 +61,8 @@ extension OverpassTrailGraphProvider {
     nonisolated static func extractHikingRouteNames(
         from elementsByKey: [String: OverpassElement]
     ) -> [Int64: String] {
-        // The rule is the trail graph squares' too, written once where the
-        // tool that builds them can compile it — see ``TrailGraphSquareFile``.
+        // The trail graph squares' rule too, written once where the tool that
+        // builds them can compile it: see ``TrailGraphSquareFile``.
         var hikingRouteNames: [Int64: String] = [:]
         for element in elementsByKey.values where element.type == "relation" {
             guard let name = TrailGraphSquareFile.hikingRouteName(element.tags) else { continue }

@@ -2,91 +2,43 @@
 //  OverpassConversation.swift
 //  OpenHikes
 //
-//  One request to Overpass, made politely, by whichever feature is asking.
+//  One request to Overpass, for the Community and place searches:
 //
-//  ``OverpassRequest`` is the *manners* — the identifying `User-Agent`, the
-//  form encoding, the reading of a `429` and of the failure that arrives
-//  dressed as a `200`. This is the **policy** that sits on top of them, and it
-//  is the half that was written twice before there was a third caller to write
-//  it a third time:
+//  - after a `429`, nothing is sent until the time it named has passed. The
+//    launch shares one deadline: ``OverpassRetryDeadline``;
+//  - a refusal that came back quickly is asked again once, because a slot is
+//    usually free by then. One that took the whole budget is not.
 //
-//  - a `429` names the seconds it wants to be left alone, so the *next*
-//    request is refused before it leaves rather than after it is turned away;
-//  - a refusal that came back *quickly* is a dispatcher saying every slot was
-//    taken at the instant we knocked, and one more knock is usually admitted;
-//  - a refusal that arrives after the whole budget is a server that spent the
-//    budget, and asking again buys another minute of the same.
-//
-//  Those three sentences are about the service rather than about trails,
-//  places or graphs, which is why they live here now. ``CuratedTrailSource``
-//  and ``TrailPointSource`` both hold one of these; what stays theirs is what
-//  they ask and what they do with the answer.
-//
-//  **``OverpassTrailGraphProvider`` deliberately keeps its own.** It is not a
-//  third copy of this: it has no busy retry at all, because its unit of work
-//  is a z12 tile shared with every other caller and its answer to a refusal is
-//  to skip the region and assemble what it has. What it shares is the
-//  rate-limit gate, which is four lines, and folding a coalescing tile
-//  downloader into a per-request policy object to save them would be the tail
-//  wagging the dog.
-//
-//  **The deadline is not the conversation's own.** Overpass sees one address
-//  behind every caller, so a `429` the Community search earns has to stop the
-//  place search and the trail graph too. Each conversation reads and writes
-//  the launch's one ``OverpassRetryDeadline``, the providers' as well, and
-//  the rule that the later deadline wins is written there, once.
-//
-//  ## The decode is inside the retry, and has to be
-//
-//  Half of what *busy* looks like arrives as an HTTP 200 carrying a `remark`
-//  — see ``OverpassRequest/abort(_:)`` — so a retry wrapped around the request
-//  alone would miss the half that never reaches a status line. That is why
-//  this takes a decoding closure rather than answering `Data`: the caller's
-//  own parser is what turns that body into the typed failure this retries on.
-//
+//  Decoding is inside the retry, because a busy server can also answer 200:
+//  see ``OverpassRequest/abort(_:)``. ``OverpassTrailGraphProvider`` does not
+//  use this: it skips a refused region instead of asking again.
 
 import Foundation
 import os
 
 /// The rate-limit gate and the one busy retry, in front of one Overpass
-/// endpoint.
-///
-/// A value that holds no mutable state: the deadline a `429` sets is
-/// ``OverpassRetryDeadline``'s, which has a lock of its own. Nothing here
-/// makes one request wait for another, so two callers can be on the wire, or
-/// decoding, at once.
+/// endpoint. Nothing here makes one request wait for another.
 nonisolated struct OverpassConversation: Sendable {
     typealias Transport = @Sendable (URLRequest) async throws -> OverpassHTTPResponse
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "Overpass")
 
     /// How long a busy answer may have taken and still be worth asking again,
-    /// in seconds.
-    ///
-    /// Above a dispatcher refusal, which is immediate — 8 seconds measured
-    /// against `overpass-api.de` on 2026-09-17, and 9 seconds measured again
-    /// on 2026-09-21 — and well below the whole budget a query that ran and
-    /// was abandoned spends. See ``retryingWhenBusy(_:)``.
+    /// in seconds. Above a dispatcher's refusal, measured at 8 and 9 seconds,
+    /// and well below the whole budget of a query that ran and was abandoned.
     private static let busyRetryCeiling: TimeInterval = 20
 
     private let endpoint: URL
     private let transport: Transport
     private let clock: @Sendable () -> Date
-    /// How this waits between a busy answer and asking once more.
-    ///
-    /// A seam beside ``clock`` and for the same reason: the retry below is
-    /// only observable against time somebody else is holding, and a suite that
-    /// waited two real seconds per case would be a suite nobody runs. See
-    /// *Deliberate test seams* in the repository instructions.
+    /// How this waits between a busy answer and asking once more, a seam as
+    /// ``clock`` is.
     private let pause: @Sendable (TimeInterval) async throws -> Void
     /// What this conversation is about, for the log line a rate limit writes.
-    /// Two words, because it is read in Console beside a delay and nothing
-    /// else.
     private let subject: String
 
-    /// When Overpass will accept another request, if it has told us to wait:
-    /// shared with every other caller the launch hands it, because a `429`
-    /// is about the address, not the feature. See ``OverpassRetryDeadline``.
+    /// When Overpass will accept another request, shared with every other
+    /// caller the launch hands it.
     private let retryDeadline: OverpassRetryDeadline
 
     init(
@@ -107,14 +59,8 @@ nonisolated struct OverpassConversation: Sendable {
         self.transport = transport ?? OverpassRequest.liveTransport()
     }
 
-    /// Throws while a `429`'s `Retry-After` is still running.
-    ///
-    /// Checked before a request rather than after, so a rate-limited hiker
-    /// costs nothing at all rather than one refused round trip per tap.
-    ///
-    /// Callable on its own as well as through ``fetch(_:awaiting:decoding:)``,
-    /// because one of the callers has a loop to get out of rather than a
-    /// request to make — see ``CuratedTrailSource``'s `gather`.
+    /// Throws while a `429`'s `Retry-After` is still running. Callable on its
+    /// own, for a caller with a loop to get out of.
     func checkRateLimit() throws {
         guard let delay = retryDeadline.delay(at: clock()) else { return }
         throw TrailGraphProviderError.rateLimited(retryAfter: delay)
@@ -124,16 +70,13 @@ nonisolated struct OverpassConversation: Sendable {
     /// more attempt when the server answered *not this second*.
     ///
     /// `@concurrent` because `decoding` parses a whole answer, which would
-    /// otherwise run on the actor of whoever asked, the main one included.
+    /// otherwise run on the actor of whoever asked.
     ///
     /// - Parameters:
-    ///   - serverTimeout: The `[timeout:]` this query carries, which decides
-    ///     how long the client waits on it — see
-    ///     ``OverpassRequest/idleTimeout(forServerTimeout:)``. Stated by the
-    ///     caller that chose the query rather than parsed back out of it.
-    ///   - decoding: What turns the body into an answer, and what turns a
-    ///     `200` carrying a `remark` into the failure it is. Inside the retry
-    ///     deliberately; see this file's header.
+    ///   - serverTimeout: The `[timeout:]` this query carries: see
+    ///     ``OverpassRequest/idleTimeout(forServerTimeout:)``.
+    ///   - decoding: What turns the body into an answer, or a `200` carrying a
+    ///     `remark` into the failure it is.
     @concurrent
     func fetch<T: Sendable>(
         _ query: String,
@@ -146,22 +89,11 @@ nonisolated struct OverpassConversation: Sendable {
         }
     }
 
-    /// Runs `work`, and runs it once more when the server answered *not this
-    /// second*.
+    /// Runs `work`, and once more when the server refused it quickly: see
+    /// ``busyRetryCeiling``.
     ///
-    /// **One retry, and only for a refusal that came back quickly.** A
-    /// dispatcher refusal means every slot was taken at the instant we
-    /// knocked and the next request is often admitted; a refusal that arrives
-    /// after the whole budget is a different animal — the server spent that
-    /// budget and gave up, so asking again buys another minute of the same,
-    /// and a pill would spin for two minutes to reach the sentence it could
-    /// have drawn after one. ``OverpassRequest/busyRetryDelay`` is the pause
-    /// between them, short because the condition is.
-    ///
-    /// A `429` is not retried and must not be: it names the seconds it wants
-    /// to be left alone, and ``checkRateLimit()`` refuses the second attempt
-    /// anyway — which is also why this re-checks it, since a parallel request
-    /// can be refused during the pause.
+    /// A `429` is never retried. The gate is checked again after the pause,
+    /// because a parallel request can have earned one meanwhile.
     private func retryingWhenBusy<T>(_ work: () async throws -> T) async throws -> T {
         let startedAt = clock()
         do {
@@ -191,9 +123,8 @@ nonisolated struct OverpassConversation: Sendable {
             return try OverpassRequest.body(of: response)
         } catch let error as TrailGraphProviderError {
             if case .rateLimited(let delay) = error {
-                // Kept unless an earlier refusal asked for longer: two
-                // requests can be refused at once, and the later deadline is
-                // the one that holds, so it is also the one reported.
+                // The later of two deadlines holds, so it is also the one
+                // reported.
                 let held = retryDeadline.refuse(for: delay, at: clock())
                 Self.logger.error(
                     """

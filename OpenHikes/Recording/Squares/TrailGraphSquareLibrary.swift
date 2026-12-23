@@ -2,70 +2,25 @@
 //  TrailGraphSquareLibrary.swift
 //  OpenHikes
 //
-//  A region of the trail graph answered from the pre-built graph on the tile
-//  server: the tile the region is, from one request, and the graph of every
-//  way in it that crosses the region.
+//  A region of the trail graph from the pre-built archive on the tile server
+//  (``RoutingGraphArchive``), which both of a launch's trail graph providers
+//  ask before Overpass.
 //
-//  Both of a launch's trail graph providers ask this before they ask
-//  Overpass: the recorder's, which a hike's breakdowns and the route's
-//  colours read too, and the trail maker's. The archive holds every trail
-//  and the roads that join them (``RoutingGraphArchive``), which is what an
-//  Overpass answer for the region holds, so a region reads the same from
-//  either; the readers that want trails alone keep the edges that are
-//  trails (``TrailGraphEdge/isTrail``), as they always did.
+//  An answer is given only from an archive of the whole world, so an empty
+//  graph means there are no trails there. `nil` sends the region to Overpass:
+//  the server lists no archive this build reads, or the tile could not be
+//  read. One that failed is left for a minute, so that a tile too large for
+//  the signal is not begun again on every ask.
 //
-//  An answer is the region's ways, given only when the server's archive is
-//  the whole world, so an empty graph means there are no trails there. No
-//  answer, `nil`, is the server listing no archive this build reads, or a
-//  tile that should be readable and was not. Either sends the region to
-//  Overpass exactly as it went before there were squares.
+//  Nothing is shared or kept here, because ``OverpassTrailGraphProvider`` does
+//  both. A request ends when its caller's task is cancelled.
 //
-//  A tile is one region, and the provider shares one fetch between the
-//  callers of a region and keeps what it read for thirty days
-//  (``OverpassTrailGraphProvider``), so nothing is shared or kept here. A
-//  request runs in its caller's task, and ends when that is cancelled.
+//  A region a downloaded area holds is read off the device before the server
+//  is asked (``DownloadedSquares``), and answers with no signal.
 //
-//  A tile that could not be read is left for a minute, as the hiking-routes
-//  layer leaves one: its region goes to Overpass meanwhile, and a tile too
-//  large for the signal is not downloaded again from the start every time
-//  its region is asked for.
-//
-//  ## A downloaded area's regions first
-//
-//  Where the hiker downloaded an area for the OpenHikes map, its regions are
-//  on the device (``DownloadedSquares``), and a region is read out of the
-//  download before the server is asked, so ground the hiker downloaded asks
-//  nothing of the network and is answered with no signal. A downloaded region
-//  is the server's own, cut out of the archive the server lists, and kept for
-//  as long as the download, so it is as current as the moment it is read: the
-//  provider keeps it the thirty days it keeps a region fetched then.
-//
-//  The provider keeps the regions it read, and asks here only for one it
-//  does not hold. So a region it kept from before a download arrived, from
-//  the server, from Overpass or from an earlier build of the area, is no
-//  longer current once a download holds it
-//  (``downloadSupersedes(_:readOver:)``), and is read again out of the
-//  download. And a route longer than the provider may ask the network
-//  about is still given every region a download holds
-//  (``downloadedGraph(for:)``), which costs no request.
-//
-//  A kept region is dated by the download that held it as it was asked
-//  for, never by when its answer landed. A request out to the server or
-//  Overpass as an area opens lands after the area's arrival, and an area's
-//  arrival is stamped before its archives open, so a copy read in either
-//  gap would be dated later than the download it never read, and kept as
-//  current for a month.
-//
-//  ## The same graph as Overpass's
-//
-//  A region's graph is read from a square as
-//  ``OverpassTrailGraphProvider/decodeGraph(from:)`` reads an Overpass answer
-//  for the region's box: every way that crosses the box, whole, an edge for
-//  each segment between two different nodes, joined at the nodes' ids. The
-//  one difference is a segment with no length, which a square keeps and the
-//  decoder leaves out — see
-//  ``graph(of:crossing:)``.
-//
+//  The graph is the one ``OverpassTrailGraphProvider/decodeGraph(from:)``
+//  reads from Overpass for the region's box, joined at the same node ids,
+//  except that a segment with no length is kept: see ``graph(of:crossing:)``.
 
 import Algorithms
 import CoreLocation
@@ -74,28 +29,22 @@ import OpenHikesData
 import OpenHikesShared
 import os
 
-/// The trail graph's pre-built squares.
-///
-/// An actor for the one thing it holds, the tiles that failed, which both of
-/// a launch's providers go by.
+/// The trail graph's pre-built squares. An actor for the tiles that failed,
+/// which both of a launch's providers go by.
 actor TrailGraphSquareLibrary {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailGraphSquares")
 
-    /// How long a request may go quiet, and take in all, in seconds: the
-    /// hiking-routes layer's, because a tile can be as large as one of its
-    /// squares (the largest, over Paris, is 1.7 MB) and is mostly asked for
-    /// while a recording walks on, with Overpass behind it if it fails.
+    /// How long a request may go quiet, and take in all, in seconds. A tile
+    /// can be 1.7 MB (Paris) and is mostly asked for while a recording walks
+    /// on.
     static let requestTimeout: TimeInterval = 30
     static let resourceTimeout: TimeInterval = 120
-    /// How long a tile that could not be read is left before it is asked
-    /// for again, in seconds: ``HikingRouteSquares/failedRetry``, for the
-    /// same reason.
+    /// How long a tile that could not be read is left before it is asked for
+    /// again, in seconds.
     static let failedRetry: TimeInterval = HikingRouteSquares.failedRetry
 
-    /// The trail graph for this launch, read from the tile server, or `nil`
-    /// for a launch under test, UI tests included: no suite reaches the tile
-    /// server (see ``SquareArchiveServer``). One library serves both of the
-    /// launch's providers, which read the same tiles.
+    /// The trail graph for this launch, or `nil` for a launch under test: no
+    /// suite reaches the tile server. One library serves both providers.
     static func forThisLaunch() -> TrailGraphSquareLibrary? {
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
         return TrailGraphSquareLibrary(
@@ -108,16 +57,15 @@ actor TrailGraphSquareLibrary {
         )
     }
 
-    /// The regions, a tile each. Nothing is kept: see this file's header.
+    /// The regions, a tile each.
     nonisolated private let reader: SquareReader<TrailGraphSquareFile>
     private let clock: @Sendable () -> Date
     /// The tiles that could not be read, and until when they are left.
     private var failedUntil: [String: Date] = [:]
 
-    /// - Parameter downloads: The regions downloaded areas hold, which the
-    ///   launch's library reads out of ``OfflineCountryArchives/shared``: an
-    ///   area's own and those a few kilometres round it. `nil` for a launch
-    ///   with none to read, every suite's unless it passes some.
+    /// - Parameter downloads: The regions downloaded areas hold, an area's own
+    ///   and those a few kilometres round it. `nil` where there are none to
+    ///   read.
     init(
         database: any TrailCellFetching,
         downloads: (any DownloadedSquares)? = nil,
@@ -134,8 +82,8 @@ actor TrailGraphSquareLibrary {
         self.clock = clock
     }
 
-    /// The trails of `region`, out of a download or one request, or `nil`
-    /// where neither can say.
+    /// The graph of `region`, out of a download or one request, or `nil` where
+    /// neither can say.
     func graph(for region: TrailGraphRegion) async -> TrailGraph? {
         guard !Task.isCancelled else { return nil }
         if let downloaded = downloadedGraph(for: region) { return downloaded }
@@ -165,38 +113,31 @@ actor TrailGraphSquareLibrary {
 // MARK: - What a download holds
 
 extension TrailGraphSquareLibrary {
-    /// Whether a download holds `region` that came onto this device after
-    /// the one a kept copy of it was read over: a copy the provider kept
-    /// from the server, from Overpass or from an earlier build of the area,
-    /// which the download now answers for. Synchronous, for the provider to
-    /// ask each time it reads a region it keeps; it reads the archives'
-    /// directories alone.
+    /// Whether a download holds `region` that came onto this device after the
+    /// one a kept copy of it was read over. The provider then reads the region
+    /// again out of the download. Synchronous, and reads the archives'
+    /// directories alone, because it is asked for every kept region.
     ///
-    /// - Parameter arrival: The ``downloadArrival(of:)`` read just before
-    ///   the copy was asked for, `nil` where no download held the region
-    ///   then. Two arrivals are compared, never an arrival and a moment the
-    ///   copy was read: see the file header. A download going supersedes
-    ///   nothing: a copy read out of one is of the newest build that held
-    ///   the region, no older than any build left.
+    /// - Parameter arrival: The ``downloadArrival(of:)`` read just before the
+    ///   copy was asked for, `nil` where no download held the region then.
+    ///   Never the moment the copy landed: a request out as an area opens
+    ///   lands after the area's arrival, and would keep a copy that never read
+    ///   the download. A download going supersedes nothing.
     nonisolated func downloadSupersedes(_ region: TrailGraphRegion, readOver arrival: Date?) -> Bool {
         guard let current = downloadArrival(of: region) else { return false }
         return arrival.map { current > $0 } ?? true
     }
 
     /// When a download that holds `region` came onto this device, or `nil`
-    /// where none does: what ``downloadSupersedes(_:readOver:)`` dates a
-    /// kept copy against, and what a reader keeping answers worked out over
-    /// the region compares (``OverpassTrailLegRouter``).
+    /// where none does.
     nonisolated func downloadArrival(of region: TrailGraphRegion) -> Date? {
         guard let downloads = reader.downloads, let name = Self.squareName(of: region) else { return nil }
         return downloads.trailGraphSquareArrival(named: name)
     }
 
-    /// The ways of `region` where a download holds it, read off the device
-    /// and asking nothing of the server; `nil` where no download holds it,
-    /// or its bytes are not a file this build reads. What a provider
-    /// assembles a route's regions past its network budget from
-    /// (``TrailGraphProviding/assembledGraph(covering:)``).
+    /// The graph of `region` where a download holds it, asking nothing of the
+    /// server; `nil` where none does, or its bytes are not a file this build
+    /// reads.
     func downloadedGraph(for region: TrailGraphRegion) -> TrailGraph? {
         guard let name = Self.squareName(of: region),
               let square = reader.held([name]).files[name]
@@ -228,8 +169,7 @@ nonisolated extension TrailGraphSquareLibrary {
         var east: Double
     }
 
-    /// The box of a region of the graph — the box the provider asks Overpass
-    /// about.
+    /// The box of a region, which is the box the provider asks Overpass about.
     static func bounds(of region: TrailGraphRegion) -> Bounds {
         Bounds(
             south: SlippyTileMath.lat(y: region.y + 1, z: region.zoom),
@@ -239,20 +179,15 @@ nonisolated extension TrailGraphSquareLibrary {
         )
     }
 
-    /// The graph of every way of `square` that crosses `bounds`, whole, read
-    /// as ``OverpassTrailGraphProvider/decodeGraph(from:)`` reads an Overpass
-    /// answer: an edge for each segment between two nodes, numbered by its
-    /// place in the way.
+    /// The graph of every way of `square` that crosses `bounds`, whole: an
+    /// edge for each segment between two nodes, numbered by its place in the
+    /// way.
     ///
-    /// Except that a segment with no length is kept. A square holds positions
-    /// to a millionth of a degree (``TrailGraphSquareFile/standardCoordinateScale``),
-    /// so two of a way's nodes a few centimetres apart can be one point here,
-    /// and leaving out the segment between them, as the decoder leaves out
-    /// one with no length, would cut the trail in two at it: 330 of 75
-    /// million segments, in two samples of the planet's trails. A square
-    /// cannot tell those from the rarer nodes OpenStreetMap itself has on one
-    /// spot, which the decoder leaves out, so it keeps those too; either way
-    /// the trail stays joined where OpenStreetMap joins it.
+    /// A segment with no length is kept, which the Overpass decoder leaves
+    /// out. A square holds positions to a millionth of a degree, so two nodes
+    /// a few centimetres apart can be one point here, and leaving the segment
+    /// out would cut the trail in two: 330 of 75 million segments, in two
+    /// samples of the planet.
     static func graph(of square: TrailGraphSquareFile, crossing bounds: Bounds) -> TrailGraph {
         let scale = Double(square.coordinateScale)
         var nodes: [Int64: TrailGraphNode] = [:]
@@ -296,22 +231,20 @@ nonisolated extension TrailGraphSquareLibrary {
 
     /// Whether the segment from `start` to `end` touches `bounds`, edges
     /// included: Overpass's box finds a way by any segment that crosses it,
-    /// not only by a node inside. The plane of latitude and longitude, which
-    /// is a region's own few kilometres, with the step read the short way
-    /// round, as the tool files a way by it
-    /// (``TrailGraphSquareGrid/turn(fromLongitude:to:)``): a step from 179.9°
-    /// to −179.9° crosses the regions at both edges of the map, whose squares
-    /// hold it, and none at Greenwich.
+    /// not only by a node inside. The step is read the short way round, as the
+    /// tool files a way by it
+    /// (``TrailGraphSquareGrid/turn(fromLongitude:to:)``): one from 179.9° to
+    /// −179.9° crosses the regions at both edges of the map, and none at
+    /// Greenwich.
     static func crosses(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D, _ bounds: Bounds) -> Bool {
         let deltaY = end.latitude - start.latitude
         let turn = TrailGraphSquareGrid.turn(fromLongitude: start.longitude, to: end.longitude)
         guard turn != 0 else {
             return clips(from: start, deltaX: end.longitude - start.longitude, deltaY: deltaY, bounds)
         }
-        // Read the short way, the step runs on past ±180° from either end,
-        // and a region stands on the map once: one on its start's side meets
-        // it running on from the start, and one on its end's side running
-        // back from the end.
+        // Read the short way, the step runs on past ±180° from either end: a
+        // region on its start's side meets it running on from the start, and
+        // one on its end's side running back from the end.
         let deltaX = end.longitude + turn - start.longitude
         return clips(from: start, deltaX: deltaX, deltaY: deltaY, bounds)
             || clips(from: end, deltaX: -deltaX, deltaY: -deltaY, bounds)

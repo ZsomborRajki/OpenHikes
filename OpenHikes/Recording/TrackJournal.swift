@@ -19,9 +19,7 @@ nonisolated enum TrackJournalError: Error, Equatable, Sendable {
 
 actor TrackJournal {
     static let headerByteCount = 64
-    // The documented fields total 44 bytes: three Doubles, four Floats and
-    // one UInt32. Keeping every field is more valuable than pretending this is
-    // 40 bytes and silently dropping reported speed.
+    // Three Doubles, four Floats and one UInt32.
     static let recordByteCount = 44
 
     nonisolated let directory: URL
@@ -47,8 +45,8 @@ actor TrackJournal {
     /// here, because a retry appended after a torn record would put every
     /// fixed-width record behind it at the wrong offset.
     private var committedByteCount: UInt64 = 0
-    /// A failed write whose cut-back failed too. Nothing more is written
-    /// until the cut succeeds.
+    /// A failed write whose cut-back failed too. Nothing more is written until
+    /// the cut succeeds.
     private var hasTornTail = false
     private var pending: [RecordingPoint] = []
     private var metadata: TrackJournalMetadata?
@@ -73,9 +71,8 @@ actor TrackJournal {
     }
 
     /// - Parameter points: what the recording begins with, for one that takes
-    ///   over from a hike already under way — see ``RecordingSeed``. Written
-    ///   here rather than appended afterwards, so that no journal is ever on
-    ///   disk for such a recording without them.
+    ///   over from a hike already under way (``RecordingSeed``). Written here,
+    ///   so that no journal of such a recording is ever on disk without them.
     func start(
         sessionID: UUID,
         startedAt: Date,
@@ -148,10 +145,9 @@ actor TrackJournal {
         // take the mark of a run it opens with it.
         let tolerance = RecordingPreparation.widgetDuplicateSeconds
         var lastAcceptedTimestamp: Date?
-        // A fix taken inside a pause is not part of the track. The widget
-        // samples only while a recording is taking fixes, but an auto-pause
-        // is backdated to when its stop began, and a fix the widget took
-        // since then is one of the stop's.
+        // A fix taken inside a pause is not part of the track. The widget can
+        // have taken one there, because an auto-pause is backdated to when its
+        // stop began.
         let pauses = metadata?.pausedIntervals ?? []
         for var point in points.sorted(by: { $0.timestamp < $1.timestamp }) {
             let duplicatesAccepted = lastAcceptedTimestamp.map { lastTimestamp in
@@ -180,24 +176,17 @@ actor TrackJournal {
         return accepted.count
     }
 
-    /// Whether a widget fix taken at `date`, outside every pause, is the
-    /// first point of the walk after one, and so the point that opens its
-    /// next run.
+    /// Whether a widget fix taken at `date`, outside every pause, is the first
+    /// point of the walk after one, and so the point that opens its next run.
     ///
-    /// The recorder marks its own first fix after a Resume `.resumed`, the
-    /// pause boundary the saved route carries. A fix the widget took before
-    /// that reaches the journal only at the next merge, and arrived
-    /// unmarked, so a fix, a pause and the widget's fix read as a leg walked
-    /// across the pause: drawn straight through it, measured, and offered a
-    /// name at Stop when it was the recording's only leg (#1973). So the
-    /// merge marks it as the recorder would have marked a fix of its own.
+    /// The merge marks such a fix `.resumed`, as the recorder marks its own
+    /// first fix after a Resume. Unmarked, the pause would read as a leg
+    /// walked across it.
     ///
-    /// The phone's next fix then walks on from it, unmarked — see
-    /// ``RecordingResumeMark``. One the journal already holds, taken after
-    /// it but kept before this merge, keeps the mark the recorder gave it,
+    /// The phone's next fix then walks on from it, unmarked: see
+    /// ``RecordingResumeMark``. One the journal already holds keeps its mark,
     /// because the journal is never rewritten: the widget's fix then stands
-    /// alone between the two marks, which draws and measures nothing, where
-    /// unmarked it drew a line across the pause.
+    /// alone between two marks, and draws and measures nothing.
     nonisolated static func opensRunAfterPause(
         at date: Date,
         pauses: [RecordingPauseInterval],
@@ -226,18 +215,15 @@ actor TrackJournal {
     /// Pauses the session from `date`, a moment already behind it, and takes
     /// back every point recorded after it.
     ///
-    /// An auto-pause is decided minutes into a stop and counted from when the
-    /// stop began (``AutoPauseWatch``), so the fixes accepted since are the
-    /// stop's own wander and not the walk. Taking them out here leaves the
-    /// journal exactly as a pause by hand at that moment would have left it:
-    /// a replay after a crash and the preparation at Stop then reach the
-    /// boundaries the live recording showed, with no record of a new kind
-    /// and no new version of this file.
+    /// An auto-pause is decided minutes into a stop (``AutoPauseWatch``), and
+    /// the fixes since are the stop's own wander. Taken out here, they leave
+    /// the journal as a pause by hand at that moment would have, so a replay
+    /// and the preparation at Stop reach the boundaries the live recording
+    /// showed.
     ///
     /// The points go first and the pause is written second. A process that
     /// ends between the two leaves a recording that was never paused and is
-    /// short the stop's wander, which a relaunch recovers as it would any
-    /// other.
+    /// short the stop's wander, which a relaunch recovers as any other.
     func pause(backdatedTo date: Date) throws {
         try flush()
         try discardRecords(after: date)
@@ -356,20 +342,17 @@ actor TrackJournal {
         }
     }
 
-    /// Discards the journal only while it still holds `sessionID`.
-    ///
-    /// For a Start abandoned while its ``start(sessionID:startedAt:carrying:)``
-    /// was in flight: by the time it can clean up, the Discard that abandoned
-    /// it may already have removed these files, and a newer Start may have
-    /// written its own. Only the abandoned session's files are its to remove.
+    /// Discards the journal only while it still holds `sessionID`: for a Start
+    /// abandoned while its ``start(sessionID:startedAt:carrying:)`` was in
+    /// flight, because a newer Start may have written its own files by the
+    /// time it cleans up.
     func discard(ifSessionIs sessionID: UUID) throws {
         guard metadata?.sessionID == sessionID else { return }
         try discard()
     }
 
-    /// Closes the active handle without changing session metadata. Production
-    /// process termination does this implicitly; recovery tests use it to
-    /// model a fresh launch against the same open journal.
+    /// Closes the active handle without changing session metadata, as the end
+    /// of the process does. Recovery tests use it to model a fresh launch.
     func close() throws {
         try flush()
         try closeHandle()
@@ -403,15 +386,13 @@ private extension TrackJournal {
         }
     }
 
-    /// Writes whole records after the last complete one. A write that fails
-    /// is cut back to where the file ended, and a cut that fails too is made
-    /// by the next call before it writes anything.
+    /// Writes whole records after the last complete one. A write that fails is
+    /// cut back to where the file ended, and a cut that fails too is made by
+    /// the next call before it writes anything.
     ///
     /// The points stay pending until this returns, so a retry writes them
-    /// again — and it must write them at `committedByteCount`, not after
-    /// whatever part of the failed attempt reached the disk. A `synchronize()`
-    /// that fails is cut back too: the bytes may be in the file, and leaving
-    /// them would write the same fixes twice.
+    /// again. A `synchronize()` that fails is cut back too: the bytes may be
+    /// in the file, and leaving them would write the same fixes twice.
     func appendRecords(_ bytes: Data, to handle: any TrackJournalHandle) throws {
         if hasTornTail {
             try handle.truncate(atOffset: committedByteCount)
@@ -433,10 +414,9 @@ private extension TrackJournal {
 
     /// Cuts the file back to its last record at or before `cutoff`.
     ///
-    /// The records to go are the file's tail, because points are appended as
-    /// they are accepted. A widget fix merged late is the one record that can
-    /// sit behind a newer one, so any record after the cut that is itself not
-    /// after `cutoff` is written back.
+    /// The records to go are the file's tail, except that a widget fix merged
+    /// late can sit behind a newer one, so any record after the cut that is
+    /// itself not after `cutoff` is written back.
     func discardRecords(after cutoff: Date) throws {
         guard let fileHandle else { throw TrackJournalError.io(String(localized: "The recording journal is closed.")) }
         do {
@@ -465,11 +445,8 @@ private extension TrackJournal {
     }
 
     /// The session's metadata, once the journal's header is found to name the
-    /// same session and start time.
-    ///
-    /// Only the header is read here, through a handle, never the records:
-    /// this runs on every Resume, and twice during recovery around a
-    /// ``loadSession()`` that reads the whole file anyway.
+    /// same session and start time. Only the header is read, never the
+    /// records, because this runs on every Resume.
     func matchedMetadata() throws -> TrackJournalMetadata {
         let metadata = try JSONDecoder().decode(
             TrackJournalMetadata.self,
@@ -601,14 +578,9 @@ private extension TrackJournal {
                     timestamp: Date(timeIntervalSince1970: timestamp),
                     horizontalAccuracy: Double(accuracy),
                     // `isFinite`, not `!isNaN`: NaN is what this file writes
-                    // for *absent*, and an infinity is what a glitched
-                    // barometer, a hand-edited journal or a mirrored
-                    // pre-guard recording can leave here. Both mean the same
-                    // thing to everything downstream — `Hike+Statistics` and
-                    // `GPXImport` already drop a non-finite height — and an
-                    // infinity that gets past this point reaches `Hike.route`,
-                    // where it poisons the elevation chart's buckets and the
-                    // exported `<ele>`.
+                    // for an absent height, and an infinity a glitched
+                    // barometer left would reach `Hike.route` and poison the
+                    // elevation chart and the exported `<ele>`.
                     elevation: elevation.isFinite ? Double(elevation) : nil,
                     course: course.isFinite ? Double(course) : nil,
                     speed: speed.isFinite ? Double(speed) : nil,

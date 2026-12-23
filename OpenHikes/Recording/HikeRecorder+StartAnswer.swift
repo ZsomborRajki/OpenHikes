@@ -3,41 +3,30 @@
 //  OpenHikes
 //
 //  A Start that is still a question. On an install that has never asked for
-//  location, ``HikeRecorder/start(carrying:)`` puts up the system's prompt
-//  and returns in `.waitingForFix`, with no session behind it: the recording
-//  begins when the hiker allows it, from the authorization callback, or
-//  never. A caller that reports what happened — Siri, Control Center — has
-//  to wait for that answer rather than read the phase it left, which already
-//  says the walk is under way.
+//  location, ``HikeRecorder/start(carrying:)`` puts up the system's prompt and
+//  returns in `.waitingForFix` with no session behind it. The recording begins
+//  when the hiker allows it, or never.
 //
-//  The phase is left saying so on purpose. The recording screen and the
-//  watch show the Start as the recording it is about to be, which is what
-//  keeps the watch from starting a second one beside it, and a Stop from
-//  any surface ends it. Only a caller that confirms a start asks the
-//  difference, and a Pause, which has nothing to pause until the session
-//  exists: the session the Allow makes would run under it. So `pause()`
-//  refuses one, which marked a journal that did not exist yet and failed the
-//  Start with a storage error (#1683); the recording bar and the map's
-//  capsule offer no Pause until the session is made; and the intents tell
-//  Siri and the watch that the recording waits on location.
+//  The phase says the walk is under way on purpose: it keeps the watch from
+//  starting a second recording beside it, and any surface's Stop ends it. Two
+//  things ask the difference. Siri and Control Center, which confirm a start,
+//  wait for the answer. And a Pause is refused, because the session the Allow
+//  makes would run under it.
 //
 
 import Foundation
 
 extension HikeRecorder {
-    /// Whether a Start has yet to become a session: asked for, with none
-    /// made. On an install that never asked, that is the location prompt and
-    /// then the activation its Allow begins from the authorization callback:
-    /// the precision sheet, when the answer was approximate, and the journal.
-    /// A Start already allowed makes its session, or fails, inside `start()`.
+    /// Whether a Start has yet to become a session: the location prompt, the
+    /// precision sheet or the journal is still being waited on.
     var isAwaitingStartAnswer: Bool {
         startRequested && sessionID == nil
     }
 
     /// Returns once a Start waiting on the hiker's answer has one: a session
-    /// was made, the start failed, or it was let go of. At once when none is
-    /// waiting, and when the caller's task is cancelled, with the Start still
-    /// waiting: what to do with it is the caller's to decide.
+    /// was made, the start failed, or it was let go of. Returns at once when
+    /// none is waiting, and when the caller's task is cancelled, with the
+    /// Start still waiting.
     func settleStart() async {
         while isAwaitingStartAnswer, !Task.isCancelled {
             await withTaskCancellationHandler {

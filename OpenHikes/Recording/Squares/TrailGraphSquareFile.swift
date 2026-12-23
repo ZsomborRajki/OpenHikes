@@ -2,32 +2,12 @@
 //  TrailGraphSquareFile.swift
 //  OpenHikes
 //
-//  One square of the trail graph, as the bytes a tile of its archive holds
-//  (``RoutingGraphArchive``), and a public database record's asset.
-//  ``TrailGraphSquareGrid`` says which square; this is what is in it.
+//  One square of the trail graph, as the bytes a tile of its archive
+//  (``RoutingGraphArchive``) holds. Node ids are kept because the graph is
+//  joined at them, and has to merge with Overpass's.
 //
-//  ## What a square holds: the ways an Overpass answer would
-//
-//  Each way is written with its id, its `highway`, the six other tags an edge
-//  of ``TrailGraph`` keeps, the name of a hiking route it is part of, and every
-//  one of its nodes, with the node's id and position. Node ids because the
-//  graph is joined at them: two ways that share a node are a junction, and a
-//  graph read from a square has to merge with one read from Overpass, which
-//  names its nodes the same way. Which segments are edges and how long each is
-//  stays the app's to decide — see `TrailGraphSquareLibrary.swift`.
-//
-//  What the tool that writes these decides is what cannot be left for later:
-//  which ways are kept (``TrailGraphHighway``), which of them may be walked
-//  (``permitsWalking(_:)``), and which hiking route names one
-//  (``hikingRouteName(_:)``) — the last two the rules
-//  ``OverpassTrailGraphProvider/decodeGraph(from:)`` applies to an Overpass
-//  answer, written here once for both.
-//
-//  ## The bytes
-//
-//  An envelope — `OHGS`, a version, how the rest is packed and how long it is
-//  unpacked; see ``PackedEnvelope`` — and then the body, which is unsigned
-//  LEB128 integers throughout:
+//  The body, inside a ``PackedEnvelope`` marked `OHGS`, is unsigned LEB128
+//  integers throughout:
 //
 //      scale                          coordinate units in one degree
 //      count, then each string        every tag value, once
@@ -40,14 +20,9 @@
 //              id                     as the step from the node before
 //              point                  as the step from the node before
 //
-//  A node steps from the last node *written*, across ways, so a way that
-//  starts where the one before it ended costs a few bytes for the joint.
-//
-//  ## Compiled twice
-//
-//  By the app and by the tool, for the reason ``TrailGraphSquareGrid`` gives,
-//  so this file imports Foundation and nothing of the app's.
-//
+//  A node steps from the last node written, across ways. Compiled by the app
+//  and by the tools under `Scripts`, so this file imports Foundation and
+//  nothing of the app's.
 
 import Foundation
 
@@ -62,8 +37,8 @@ nonisolated struct TrailGraphSquareFile: Equatable, Sendable {
     }
 
     /// The tags a trail keeps beside its `highway`, in the order their bits
-    /// are numbered. ``hikingRoute`` is not a tag of the way but the name of
-    /// a hiking route it is part of — see ``hikingRouteName(_:)``.
+    /// are numbered. ``hikingRoute`` is not a tag of the way but the name of a
+    /// hiking route it is part of: see ``hikingRouteName(_:)``.
     nonisolated enum Tag: Int, CaseIterable, Sendable {
         case name = 0
         case hikingRoute = 1
@@ -97,12 +72,11 @@ nonisolated struct TrailGraphSquareFile: Equatable, Sendable {
         var nodes: [Node]
     }
 
-    /// The only version this build reads or writes — see
-    /// ``TrailGraphSquareGrid/generation`` for where another would go.
+    /// The only version this build reads or writes. Another would go up as the
+    /// next ``TrailGraphSquareGrid/generation``.
     static let formatVersion: UInt8 = 1
 
-    /// The scale the tool writes: millionths of a degree, about 11 cm, the
-    /// day hikes' squares' own. See ``TrailCellFile/standardCoordinateScale``.
+    /// The scale the tool writes: millionths of a degree, about 11 cm.
     static let standardCoordinateScale: Int32 = 1_000_000
 
     var coordinateScale: Int32
@@ -127,15 +101,14 @@ nonisolated extension TrailGraphSquareFile {
 
     /// The name a hiking route gives the ways it is made of: its `name`, or
     /// its `ref` where it has none, and `nil` for a relation that is not a
-    /// hiking route or has neither. Where several routes name a way, the
-    /// first in sort order is its name — see ``hikingRouteName(of:)``.
+    /// hiking route or has neither.
     static func hikingRouteName(_ tags: [String: String]) -> String? {
         guard tags["route"] == "hiking" else { return nil }
         return tags["name"] ?? tags["ref"]
     }
 
-    /// The name of a way that `names` hiking routes are made of: the first
-    /// in sort order, so the same ways always read the same.
+    /// The name of a way that `names` hiking routes are made of: the first in
+    /// sort order, so the same ways always read the same.
     static func hikingRouteName(of names: some Sequence<String>) -> String? {
         names.min()
     }
@@ -144,15 +117,14 @@ nonisolated extension TrailGraphSquareFile {
 // MARK: - Writing
 
 nonisolated extension TrailGraphSquareFile {
-    /// The file: the envelope and the body, packed when that makes it
-    /// smaller.
+    /// The file: the envelope and the body, packed when that makes it smaller.
     func encoded() -> Data {
         PackedEnvelope.file(magic: Self.magic, version: Self.formatVersion, body: encodedBody())
     }
 
-    /// The body alone, unpacked: what a square's digest is taken over, for
-    /// the reason ``TrailCellFile/encodedBody()`` gives. Ways are written by
-    /// id, so the same ways always give the same bytes.
+    /// The body alone, unpacked: what a square's digest is taken over, for the
+    /// reason ``TrailCellFile/encodedBody()`` gives. Ways are written by id,
+    /// so the same ways always give the same bytes.
     func encodedBody() -> Data {
         var strings = PackedStringTable()
         var written = PackedWriter()

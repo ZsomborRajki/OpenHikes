@@ -73,16 +73,15 @@ extension HikeRecorder {
         recoveryLastUpdatedAt: Date,
         automaticallyResume: Bool
     ) async {
-        // The town this walk started in was held by the launch that asked,
-        // and went with it, so it is asked again, about the same first point.
-        // A finished walk is saved here, as Stop would have saved it, which
-        // can be before the answer is back: it is then named as one the
-        // lookup found nothing for.
+        // The launch that asked for the town took the answer with it, so it is
+        // asked again about the same first point. A finished walk is saved
+        // here, often before the answer is back, and is then named without
+        // one.
         nameStartPlace(at: session.points.first?.coordinate)
         if session.metadata.endedAt != nil {
             phase = .saving
             // Its graph is read once, and this can run ahead of the downloaded
-            // areas' opening — see ``downloadsOpened``.
+            // areas' opening: see ``downloadsOpened``.
             await downloadsOpened?()
             do {
                 _ = try await finishPreparedSession(session, journal: journal)
@@ -112,7 +111,7 @@ extension HikeRecorder {
         if automaticallyResume, isRecent,
            source.authorization == .authorized, source.hasFullAccuracy {
             // A Resume the app ended before its next fix is still owed that
-            // fix's mark — see ``RecordingResumeMark``.
+            // fix's mark: see ``RecordingResumeMark``.
             resumeMark = .afterRecovery(points: session.points, pauses: session.metadata.pausedIntervals)
             startElevationUpdates(anchorElevation: lastAcceptedPoint?.elevation)
             startMotionUpdates()
@@ -123,9 +122,7 @@ extension HikeRecorder {
             phase = .paused
             recoveryState = .needsDecision(summary)
             // Nothing here reclaims the activity session this hike was started
-            // with, so without this the location pill would outlive the
-            // decision not to resume — and stay tappable, pointing at a
-            // recording that is sitting paused rather than running.
+            // with, so without this the location pill would outlive it.
             source.releaseOrphanedBackgroundActivity()
             rearmPausedMovementWatch(at: session.points.last?.coordinate)
         }
@@ -135,12 +132,10 @@ extension HikeRecorder {
     /// Turns a requested Start into a session: precise location, a journal, a
     /// draft, then the sensors.
     ///
-    /// Two of those steps wait — the precision sheet for as long as the hiker
-    /// leaves it up — and the recording controls are independent surfaces, so
-    /// a Discard, a Stop or a failure can land in either wait. Each wait is
-    /// therefore followed by asking whether this activation is still the one
-    /// wanted, and one that is not leaves nothing behind: no failure, no
-    /// draft, no sensors, and no journal of its own (#967).
+    /// Two of those steps wait, and a Discard, a Stop or a failure can land in
+    /// either. So each wait is followed by asking whether this activation is
+    /// still wanted, and one that is not leaves nothing behind: no failure, no
+    /// draft, no sensors, and no journal of its own.
     func activateSessionIfPossible() async {
         guard startRequested, sessionID == nil, activationID == nil else { return }
         let activation = UUID()
@@ -167,8 +162,8 @@ extension HikeRecorder {
             return
         }
         let id = UUID()
-        // A recording that takes over from a hike already under way began
-        // when that hike did — see ``RecordingSeed``.
+        // A recording that takes over from a hike under way began when that
+        // hike did: see ``RecordingSeed``.
         let seed = carriedSeed
         let startedAt = seed?.startedAt ?? clock()
         do {
@@ -199,13 +194,12 @@ extension HikeRecorder {
     }
 
     /// Whether the activation that began as `activation` is still the one a
-    /// Start is waiting for: nothing has cleared it, nothing has given up on
-    /// the Start, and no session has been made in the meantime.
+    /// Start is waiting for.
     private func isActivationWanted(_ activation: UUID) -> Bool {
         activationID == activation && startRequested && sessionID == nil
     }
 
-    /// Removes the journal an activation began, and only that one — a newer
+    /// Removes the journal an activation began, and only that one: a newer
     /// Start may have written its own since. See
     /// ``TrackJournal/discard(ifSessionIs:)``.
     private func discardActivationJournal(_ id: UUID, journal: TrackJournal) async {
@@ -218,9 +212,8 @@ extension HikeRecorder {
         }
     }
 
-    /// Consuming, because the resume mark is a one-shot: it belongs to the
-    /// first point after a resume and to no other — see
-    /// ``RecordingResumeMark``.
+    /// Consuming, because the resume mark belongs to the first point after a
+    /// resume and to no other: see ``RecordingResumeMark``.
     private func consumeFlagsForNextPoint(takenAt timestamp: Date) -> RecordingPointFlags {
         var flags: RecordingPointFlags = []
         if resumeMark.take(forFixAt: timestamp) {
@@ -234,18 +227,14 @@ extension HikeRecorder {
         return flags
     }
 
-    /// - Parameter receivedAt: when the fix was delivered, for one handed
-    ///   over later: the walk away from an auto-pause is kept until it is
-    ///   certain, and a fix's age is judged against the moment it arrived.
-    ///   `nil` for a fix arriving now.
+    /// - Parameter receivedAt: when the fix was delivered, for one handed over
+    ///   later: the walk away from an auto-pause is kept until it is certain,
+    ///   and a fix's age is judged against the moment it arrived. `nil` for a
+    ///   fix arriving now.
     func accept(_ location: CLLocation, receivedAt: Date? = nil) {
         let now = receivedAt ?? clock()
-        // A paused recording writes nothing, matches nothing and draws
-        // nothing — but it may still be watching, and this is the only place
-        // a fix from that watch arrives. Handed on before the phase guard
-        // rather than inside it, because everything below is about a fix that
-        // becomes part of the track and none of it applies to one that is
-        // only evidence the hiker has moved. A pause the app made watches for
+        // A pause's own watch delivers here too, and its fixes are evidence of
+        // moving, never part of the track. A pause the app made watches for
         // the walk away, and one the hiker made for the resume reminder.
         if phase == .paused {
             if autoPause.isPaused {
@@ -257,9 +246,8 @@ extension HikeRecorder {
         }
         guard phase == .waitingForFix || phase == .recording else { return }
         // Before either policy: both judge a fix's age against *now*, and a
-        // cached fix from the walk to the trailhead is fresh by that measure.
-        // Only the window knows the recording had not started when it was
-        // taken (#749).
+        // cached fix from the walk to the trailhead is fresh by that. Only the
+        // window knows the recording had not started when it was taken.
         guard fixWindow?.admits(location.timestamp) ?? false else { return }
         let isCurrent = LocationFixPolicy.accepts(
             location,
@@ -267,7 +255,7 @@ extension HikeRecorder {
             now: now
         )
         if isCurrent {
-            // Keep rejected low-quality fixes visible as "Weak signal" while
+            // Rejected low-quality fixes stay visible as "Weak signal" while
             // the stricter recording policy waits for usable geometry.
             stats.horizontalAccuracy = location.horizontalAccuracy
         }
@@ -278,10 +266,10 @@ extension HikeRecorder {
             now: now
         )
         let elevation = isKept ? elevationFilter.elevation(for: location) : nil
-        // The watch for a stop reads every fix that says where the hiker is
-        // now, kept or not: a fix too loose or too close to keep is still
-        // evidence of a place being stayed at. One that makes a stop of it is
-        // the stop's, and the recording is paused from where the stop began.
+        // The watch for a stop reads every current fix, kept or not: one too
+        // loose or too close to keep still shows a place being stayed at. A
+        // fix that makes a stop is the stop's, and the recording is paused
+        // from where the stop began.
         if isCurrent, observeForAutoPause(location, kept: isKept, elevation: elevation) { return }
         guard isKept else { return }
         var point = RecordingPoint(location: location, flags: consumeFlagsForNextPoint(takenAt: location.timestamp))
@@ -292,8 +280,8 @@ extension HikeRecorder {
     /// Adds a fix the policies accepted to the walk: the totals, the trace,
     /// the live match and the journal.
     private func keep(_ accepted: RecordingPoint) {
-        // Read before the append, so the metres this fix adds can be
-        // attributed to the trail they were walked on — see just below.
+        // Before the append, so that the metres this fix adds can be credited
+        // to a trail.
         let distanceBeforeFix = accumulator.distanceMeters
         accumulator.append(accepted)
         let previous = lastAcceptedPoint
@@ -306,49 +294,31 @@ extension HikeRecorder {
         }
         trace.append(accepted, provisional: liveMatchingEnabled)
         stats.update(from: accumulator)
-        // The metres this fix bought, credited to whatever the live matcher
-        // last called the ground underfoot. Deliberately the *last* answer
-        // rather than a current one: matching a window takes long enough that
-        // a fix routinely lands mid-match, which is why the readout keeps a
-        // stale verdict rather than blanking it — see ``applyCurrentTrail``.
-        // A trail from thirty seconds ago is still very likely the trail, and
-        // the alternative is crediting nothing on a densely-sampled walk.
-        //
-        // Nothing here is a claim about where the hiker was; it is a tally of
-        // what the matcher said while they walked. The measurement of where
-        // the route actually ran is still ``TrailMatcher``'s, made over the
-        // whole track once the recording is finished.
+        // Credited to the matcher's last answer, stale or not: a fix routinely
+        // lands mid-match, and waiting for a current one would credit nothing
+        // on a densely sampled walk (``applyCurrentTrail(_:isCurrent:)``).
         trailNames.add(
             meters: accumulator.distanceMeters - distanceBeforeFix,
             on: stats.currentTrail?.name
         )
-        // The first fix a recording accepts is where the walk started, and
-        // its town names the walk when no trail does. Only that fix asks —
-        // see ``nameStartPlace(at:)``.
+        // Only the first fix asks: see ``nameStartPlace(at:)``.
         nameStartPlace(at: accepted.coordinate)
-        // The accumulator's own answer rather than a second opinion: it is
-        // already what the energy profile, the saved distance and the moving
-        // time are decided by, and a stillness rule of this feature's own
-        // would be a fourth.
+        // The accumulator's answer, which the energy profile and the moving
+        // time go by too, so that there is one rule for standing still.
         movementReminders?.recordingObserved(
             isStationary: accumulator.isStationary,
             at: clock()
         )
         stats.pointCount += 1
         stats.horizontalAccuracy = accepted.horizontalAccuracy
-        // Explicitly conditional, not `phase = .recording`. `@Observable`'s
-        // expansion happens to skip a write that compares equal, so the
-        // unconditional form is quiet *today* — but only because `Phase` is
-        // `Equatable`. Give one case a non-`Equatable` payload and every body
-        // reading `phase` (this view's, and the whole hikes sheet's via
-        // `isActive`) silently starts re-rendering at fix rate, blowing the
-        // one-invalidation-per-phase-change budget. Say it out loud.
+        // Conditional, so that no body reading `phase` runs at fix rate:
+        // `@Observable` skips an equal write only while `Phase` is
+        // `Equatable`.
         if phase != .recording {
             phase = .recording
         }
-        // After the accumulator has seen this point, so a hiker who has just
-        // stopped moving gets the wider distance filter on the strength of the
-        // fix that proved it rather than one fix later.
+        // After the accumulator has seen this point, so that a stop widens the
+        // distance filter on the fix that proved it.
         updateEnergyProfile()
         prefetchTrailGraphIfNeeded(around: accepted.coordinate, after: previous?.coordinate)
         scheduleLiveMatching()
@@ -385,17 +355,14 @@ extension HikeRecorder {
     /// Downloads the region `coordinate` falls in, unless it is being fetched,
     /// is backing off, or was loaded and the hiker has not just arrived in it.
     ///
-    /// `.loaded` means the provider had the region, not that it still does:
-    /// the provider keeps a bounded number of regions and lets go of the
-    /// least recently used. A region the hiker is walking in stays, because
-    /// live matching reads it on every fix; one left behind on an
-    /// out-and-back, or sat in through a pause spent browsing other hikes,
-    /// can be gone when the hiker is back in it. So arriving asks again, and
-    /// a region still in the cache answers that without a request.
+    /// `.loaded` means the provider had the region, not that it still does: it
+    /// lets go of the least recently used. One the hiker is walking in stays,
+    /// because live matching reads it on every fix, but one left behind can be
+    /// gone on the way back. So arriving asks again, which costs no request
+    /// while the region is still kept.
     ///
     /// - Parameter previous: The fix accepted before this one, or `nil` for
-    ///   the first fix of a recording or of a resumed leg. Arriving means
-    ///   coming from another region, or from no fix at all.
+    ///   the first fix of a recording or of a resumed leg, which arrives too.
     func prefetchTrailGraphIfNeeded(
         around coordinate: CLLocationCoordinate2D,
         after previous: CLLocationCoordinate2D?
@@ -447,13 +414,9 @@ extension HikeRecorder {
                 trailGraphPrefetchStates[region] = .loaded
                 prefetchNeighboringTrailGraphRegions(around: coordinate)
             } catch is CancellationError {
-                // `prefetch` now propagates cancellation, so this path is
-                // reachable where it previously was not. A cancelled prefetch
-                // must not leave its region pinned in `.fetching`: that is the
-                // state `prefetchTrailGraphIfNeeded(around:)` reads to
-                // decide the region is already being handled, so a stranded
-                // one is never retried and the region silently never gets a
-                // graph.
+                // A cancelled prefetch must not stay `.fetching`, which
+                // `prefetchTrailGraphIfNeeded(around:after:)` reads as being
+                // handled: the region would never be asked for again.
                 guard let self,
                       sessionID == expectedSessionID,
                       trailGraphPrefetchTasks[region]?.id == taskID,
@@ -513,21 +476,15 @@ extension HikeRecorder {
         neighborPrefetchTask = nil
     }
 
-    /// Downloads the regions around the one that just landed, so the graph is
-    /// on disk before the hiker reaches them — or before the connection that
-    /// would have fetched them is gone.
+    /// Downloads the regions around the one that just landed, before the hiker
+    /// reaches them or loses the connection.
     ///
-    /// Serial, and deliberately so: these are guesses, and Overpass is a
-    /// shared service that rate-limits. Eight parallel queries for regions the
-    /// hiker may never enter is exactly the burst that earns a 429 for the
-    /// region they are standing in. Speculative under
-    /// ``TileNetworkPolicy`` for the same reason it exists there — nobody is
-    /// waiting for these, so they are the first thing to give up on cellular,
-    /// in Low Power Mode, or on a warm device.
+    /// One at a time, because they are guesses, and a burst of them earns the
+    /// `429` that the region underfoot then pays for. Speculative under
+    /// ``TileNetworkPolicy``, because nobody is waiting.
     ///
-    /// Failures are not recorded. A miss here must not put the *arrival* at
-    /// that region into backoff, because by then it will be the one fetch
-    /// somebody is actually waiting for.
+    /// Failures are not recorded: a miss here must not put the arrival at that
+    /// region into backoff.
     func prefetchNeighboringTrailGraphRegions(
         around coordinate: CLLocationCoordinate2D
     ) {
@@ -605,10 +562,9 @@ extension HikeRecorder: CLLocationManagerDelegate {
         didUpdateLocations locations: [CLLocation]
     ) {
         let ordered = locations.sorted { $0.timestamp < $1.timestamp }
-        // Synchronous on the main actor rather than a task per delivery. The
-        // sort above only orders a batch *within itself*; it is `onMainActor`
-        // that keeps two consecutive batches from arriving out of order and
-        // losing the older one to `RecordingFixPolicy`'s `interval > 0` guard.
+        // Synchronous on the main actor: the sort orders a batch only within
+        // itself, and a task per delivery could let a later batch in first,
+        // losing the older one to `RecordingFixPolicy`.
         onMainActor { [weak self] in
             guard let self else { return }
             for location in ordered {
@@ -620,10 +576,7 @@ extension HikeRecorder: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(
         _ manager: CLLocationManager
     ) {
-        // Still a task, and deliberately: the authorized branch awaits, and an
-        // authorization change arrives once per session rather than once per
-        // fix, so the allocation this saves elsewhere is not worth an
-        // `assumeIsolated` on a path that has to suspend anyway.
+        // A task, because the authorized branch awaits.
         Task { @MainActor [weak self] in
             guard let self, startRequested else { return }
             switch source.authorization {

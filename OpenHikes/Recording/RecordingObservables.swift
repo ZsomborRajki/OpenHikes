@@ -19,52 +19,34 @@ final class RecordingStats {
     var pointCount = 0
     var horizontalAccuracy: Double?
     /// The trail under the hiker now, as the live matcher last saw it.
-    ///
-    /// Split from ``dominantTrailName`` because the two were one property
-    /// holding two facts: the live matcher wrote the *current* trail into it
-    /// on every match, and saving overwrote that with the trail the finished
-    /// walk had *mostly* followed. Nothing could tell which meaning was on
-    /// screen, and the screen said "Following:" for both.
     var currentTrail: RecordingTrailContext?
-    /// Whether ``currentTrail`` describes a match that has since been
-    /// overtaken by newer fixes.
-    ///
-    /// It is not cleared when that happens. A live match runs against a
-    /// snapshot of the window, and fixes keep arriving while it runs, so on a
-    /// walk with any density of fixes the "is this still current" answer is
-    /// routinely no — and blanking the trail on it made the name flicker off
-    /// and on for the whole hike. A trail a minute old is still the trail the
-    /// hiker is on; what is honest is to keep saying so quietly.
+    /// Whether newer fixes have overtaken the match behind ``currentTrail``.
+    /// The trail is kept meanwhile, because fixes routinely arrive while a
+    /// match runs, and clearing it would make the name flicker for the whole
+    /// hike.
     var isCurrentTrailStale = false
     /// The trail the finished walk mostly followed, written once when the
     /// recording is persisted. `nil` for a walk still in progress.
     var dominantTrailName: String?
     var averageSpeedMetersPerSecond: Double?
-    /// Speed over the last few minutes — see
-    /// ``RecordingDistanceAccumulator/recentSpeedMetersPerSecond``.
+    /// Speed over the last few minutes.
     var recentSpeedMetersPerSecond: Double?
-    /// Seconds spent walking rather than standing still, by the same rule a
-    /// saved hike's moving time is measured with.
+    /// Seconds spent walking, by the rule a saved hike's moving time is
+    /// measured with.
     var movingSeconds: TimeInterval = 0
-    /// Whether the hiker is currently being treated as stationary, which is
-    /// also what stops distance accumulating.
+    /// Whether the hiker is being treated as stationary, which also stops
+    /// distance accumulating.
     var isStationary = false
     /// Metres climbed so far, `nil` until the recording has two trusted
-    /// altitudes to subtract. Published to the widget alongside distance.
+    /// altitudes to subtract.
     var elevationGainMeters: Double?
     /// The segments the walk's pauses have cut it into, the one in progress
-    /// last, and none until a pause has — see ``RecordingSegmentLedger``.
-    /// Changes with every fix once there are any, so it is read only by
-    /// ``RecordingSegmentSection``.
+    /// last, and none until a pause has. Changes with every fix once there are
+    /// any, so it is read only by ``RecordingSegmentSection``.
     var segments: [RouteSegment] = []
 
-    /// Takes every figure the accumulator owns in one call.
-    ///
-    /// One method rather than a run of assignments at each call site: there
-    /// are two — the live fix path and the replay that rebuilds state from
-    /// the journal — and they have to publish the same set. They were already
-    /// two copies of five assignments, which is the drift this exists to
-    /// prevent, and a sixth was about to be added to both.
+    /// Takes every figure the accumulator owns in one call, because the live
+    /// fix path and the replay from the journal have to publish the same set.
     func update(from accumulator: RecordingDistanceAccumulator) {
         distanceMeters = accumulator.distanceMeters
         averageSpeedMetersPerSecond = accumulator.averageSpeedMetersPerSecond
@@ -75,10 +57,8 @@ final class RecordingStats {
         segments = accumulator.segments.shown
     }
 
-    /// Forgets the live trail, leaving ``dominantTrailName`` alone.
-    ///
-    /// The asymmetry is deliberate: this runs when live matching stops, which
-    /// includes the stop that is about to *write* the dominant name.
+    /// Forgets the live trail, leaving ``dominantTrailName`` alone: this runs
+    /// when live matching stops, the stop that writes that name included.
     func clearCurrentTrail() {
         currentTrail = nil
         isCurrentTrailStale = false
@@ -114,33 +94,27 @@ final class RecordingTrace {
     /// The chunks a pause sealed.
     @ObservationIgnored private var pausedSeams: Set<Int> = []
     @ObservationIgnored private(set) var tail: [CLLocationCoordinate2D] = []
-    /// The indices into ``tail`` of the points a pause arrives at, in order:
-    /// the convention ``TrailRuns`` reads. Only live matching leaves any,
-    /// while a pause is inside its window; one that is settled seals a chunk.
+    /// The indices into ``tail`` of the points a pause arrives at, in order,
+    /// as ``TrailRuns`` reads them. Only live matching leaves any, while a
+    /// pause is inside its window; one that is settled seals a chunk.
     @ObservationIgnored private(set) var tailPauseIndices: [Int] = []
     @ObservationIgnored private(set) var generation = 0
-    /// The change token for the tail, which a consumer draws apart from the
-    /// sealed chunks. `revision` says "something moved"; this says the tail
-    /// did, so `MapCoordinator` rebuilds its one `MKPolyline` only then.
-    /// Bumped only on a real change — a token that moved for an identical
-    /// geometry would defeat its own purpose.
+    /// The change token for the tail alone, so that `MapCoordinator` rebuilds
+    /// its one `MKPolyline` only when the tail really changed.
     @ObservationIgnored private(set) var tailRevision = 0
-    /// Drained from the front every time a chunk is sealed, so it's a `Deque`
-    /// rather than an `Array`: `removeFirst(_:)` on an array shifts every
-    /// surviving element down, and this runs on the main actor once per 255
-    /// fixes for the whole life of a recording. Always one walked run: a
-    /// pause seals it.
+    /// Always one walked run: a pause seals it. Drained from the front on the
+    /// main actor every time a chunk is sealed, so a `Deque`.
     @ObservationIgnored private var stableTail: Deque<CLLocationCoordinate2D> = []
     @ObservationIgnored private var provisionalTail: [ProvisionalPoint] = []
-    /// Bumped whenever `stableTail` or `committedChunks` moves. `rebuildTail()`
-    /// uses it to decide whether the stable prefix of `tail` is still valid,
-    /// which is what lets the common case avoid copying it.
+    /// Bumped whenever `stableTail` or `committedChunks` moves, so that
+    /// `rebuildTail()` knows whether the stable prefix of `tail` is still
+    /// valid.
     @ObservationIgnored private var stableRevision = 0
     @ObservationIgnored private var tailStableRevision = -1
     /// How many leading elements of `tail` came from `stableTail`.
     @ObservationIgnored private var tailStableCount = 0
-    /// Scratch for comparing the provisional remainder across a rebuild.
-    /// Held rather than allocated per call because this runs once per fix.
+    /// Scratch for comparing the provisional remainder, held because the
+    /// comparison runs once per fix.
     @ObservationIgnored private var previousProvisional: [CLLocationCoordinate2D] = []
     private(set) var revision = 0
 
@@ -149,18 +123,16 @@ final class RecordingTrace {
         let arrivesAcrossPause: Bool
     }
 
-    /// The whole line so far, as one array, for a reader that wants its
-    /// extent or its shape once: *Places Nearby* framing the walk as it opens
-    /// (``PlacesNearbyFrame``), and the name offered at Stop, which is handed
-    /// the paused legs beside it. Joined across every pause, so never to be
-    /// drawn, and it copies every coordinate, so never per fix.
+    /// The whole line so far, as one array, for a reader that wants its extent
+    /// or its shape once. Joined across every pause, so never to be drawn, and
+    /// it copies every coordinate, so never per fix.
     var recordedCoordinates: [CLLocationCoordinate2D] {
         committedChunks.flatMap(\.self) + tail
     }
 
     /// The leg the recording was paused across after chunk `index`, from its
-    /// last point to the first of what comes after it, or nothing
-    /// where the line walks on.
+    /// last point to the first of what comes after it, or nothing where the
+    /// line walks on.
     func pausedLeg(afterChunk index: Int) -> [CLLocationCoordinate2D] {
         guard pausedSeams.contains(index),
               let start = committedChunks[index].last,
@@ -210,11 +182,10 @@ final class RecordingTrace {
 
     /// Takes a finished match of the live window.
     ///
-    /// Each half begins on a point the line already has: the window opens on
-    /// the last settled point, and the provisional half on the last one
-    /// `stablePoints` settles. So a pause named on either half's first point
-    /// is one the line is already broken at, and read again it would leave
-    /// that fix, moved a little by the match, standing alone between two.
+    /// Each half begins on a point the line already has, so a pause named on
+    /// either half's first point is one the line is already broken at. Read
+    /// again it would leave that fix, moved a little by the match, standing
+    /// alone between two.
     @discardableResult func applyLiveMatch(
         committing stablePoints: [RecordingPoint],
         provisional provisionalPoints: [RecordingPoint],
@@ -223,9 +194,8 @@ final class RecordingTrace {
         guard generation == expectedGeneration else { return false }
         appendStable(stablePoints, continuingFromFirst: true)
         replaceProvisional(with: provisionalPoints)
-        // A match that lands on the geometry already drawn is not news. Saying
-        // so anyway would cost an overlay rebuild to draw the same line, and a
-        // stationary recorder produces exactly that match repeatedly.
+        // A stationary recorder produces a match that changes nothing
+        // repeatedly, and each revision costs an overlay rebuild.
         if rebuildTail() {
             revision &+= 1
         }
@@ -245,8 +215,7 @@ final class RecordingTrace {
     }
 
     /// Empties both halves of the tail and invalidates the cached stable
-    /// prefix, so the next `rebuildTail()` rebuilds rather than trusting
-    /// bookkeeping that describes a tail which no longer exists.
+    /// prefix.
     private func clearTails() {
         stableRevision &+= 1
         stableTail = []
@@ -286,10 +255,8 @@ final class RecordingTrace {
             stableTail.append(point.coordinate)
             appended = true
         }
-        // A fix too close to the last one is dropped, which leaves the stable
-        // prefix byte-for-byte what it was. Bumping the revision anyway would
-        // invalidate the tail's prefix cache and force a full rebuild to
-        // produce the identical tail.
+        // A fix too close to the last one is dropped, and a new revision for
+        // it would force a full rebuild of the identical tail.
         guard appended else { return }
         stableRevision &+= 1
         sealFullChunks()
@@ -307,15 +274,10 @@ final class RecordingTrace {
     /// Rebuilds `tail` from the stable and provisional halves, and reports
     /// whether the result differs from what was there before.
     ///
-    /// Two things this deliberately avoids. The first is copying the stable
-    /// prefix on every fix: a live match rewrites the provisional tail far more
-    /// often than it moves the stable one, and `stableRevision` is what makes
-    /// "the prefix is still valid" an O(1) question instead of an O(255) copy.
-    /// The second is publishing a revision for a tail that did not actually
-    /// change — every such revision costs an `MKPolyline` rebuild and a MapKit
-    /// overlay swap, which is far more expensive than the comparison that
-    /// prevents it. Only the provisional remainder is compared, because the
-    /// prefix cannot have changed without `stableRevision` saying so.
+    /// `stableRevision` saves copying the stable prefix, which a live match
+    /// seldom moves, on every fix. The provisional remainder is compared,
+    /// because a revision for an unchanged tail costs an `MKPolyline` rebuild
+    /// and an overlay swap.
     private func rebuildTail() -> Bool {
         let changed: Bool
         let previousPauses = tailPauseIndices

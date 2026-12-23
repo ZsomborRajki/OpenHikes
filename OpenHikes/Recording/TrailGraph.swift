@@ -26,8 +26,7 @@ nonisolated struct TrailGraphNode: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// Ordered by way, then by the segment's place along it: the order a
-/// ``TrailGraph`` keeps its edges in.
+/// The order a ``TrailGraph`` keeps its edges in.
 nonisolated struct TrailGraphEdgeID: Codable, Comparable, Hashable, Sendable {
     let wayID: Int64
     let segmentIndex: Int
@@ -48,12 +47,12 @@ nonisolated struct TrailGraphEdge: Codable, Equatable, Hashable, Sendable {
     let trailVisibility: String?
     let access: String?
     let surface: String?
-    /// OSM `tracktype` (`grade1`…`grade5`), the firmness scale tracks carry
-    /// instead of a `surface` tag often enough to be worth keeping.
+    /// OSM `tracktype` (`grade1`…`grade5`), the firmness scale tracks often
+    /// carry instead of a `surface` tag.
     let tracktype: String?
-    /// OSM `highway`, which is what says whether this is a trail or a road
-    /// joining two — see ``TrailGraphHighway``. `nil` on edges decoded before
-    /// roads were downloaded, all of which were trails.
+    /// OSM `highway`, which says whether this is a trail or a road joining
+    /// two: see ``TrailGraphHighway``. `nil` on edges decoded before roads
+    /// were downloaded, all of which were trails.
     let highway: String?
 
     var displayName: String? {
@@ -106,13 +105,10 @@ nonisolated struct TrailGraph: Codable, Equatable, Sendable {
 
 nonisolated extension TrailGraph {
     /// A graph of `nodes` and `edges` in the one order every reader builds it
-    /// in: nodes by id, edges by ``TrailGraphEdgeID``. A region read from a
-    /// square has to be the graph Overpass gives, so that the two merge
-    /// (*The trail graph* in `AGENTS.md`), and `==` on two graphs compares
-    /// that order too, so the square's reader, Overpass's decoder and
-    /// ``init(merging:)`` all build through here rather than each sorting its
-    /// own way. It is in an extension so that the memberwise initializer
-    /// stays, for a graph already in order.
+    /// in. `==` compares that order too, and a region read from a square has
+    /// to be the graph Overpass gives, so every reader builds through here. In
+    /// an extension so that the memberwise initializer stays, for a graph
+    /// already in order.
     init(sorting nodes: some Sequence<TrailGraphNode>, edges: some Sequence<TrailGraphEdge>) {
         self.init(
             nodes: nodes.sorted { $0.id < $1.id },
@@ -121,12 +117,9 @@ nonisolated extension TrailGraph {
     }
 
     /// Every one of `graphs`, each node and edge once: where several hold the
-    /// same id, the copy of the last that holds it, because `keyed(by:)`
-    /// keeps the last value it meets.
-    ///
-    /// One table and one sort for them all. Merging many graphs one after
-    /// another sorts everything gathered so far at every step, which over a
-    /// long route's regions grows with the square of their count.
+    /// same id, the copy of the last that holds it. One table and one sort for
+    /// them all, because merging one after another sorts everything gathered
+    /// so far at every step.
     init(merging graphs: [Self]) {
         self.init(
             sorting: graphs.lazy.flatMap(\.nodes).keyed(by: \.id).values,
@@ -135,8 +128,8 @@ nonisolated extension TrailGraph {
     }
 
     /// ``init(merging:)`` over `graphs`, or `nil` where there are none. One
-    /// graph alone is handed back as it is, not sorted again: live matching
-    /// reads a single region over and over.
+    /// graph alone is handed back as it is, because live matching reads a
+    /// single region over and over.
     static func merged(_ graphs: [Self]) -> Self? {
         graphs.count > 1 ? Self(merging: graphs) : graphs.first
     }

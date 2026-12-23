@@ -38,13 +38,8 @@ final class HikeRecorder: NSObject {
         case needsDecision(RecordingRecoverySummary)
     }
 
-    /// Nothing else here needs unwinding: every other task this recorder owns
-    /// is either tied to a session that has already ended or is cancelled on
-    /// the path that started it. ``powerStateObservation`` is the exception —
-    /// it is deliberately lifetime-scoped rather than session-scoped, so this
-    /// is the only place that ends it. Without this the loop would sit on its
-    /// `PowerStateMonitor` until the next power-state change woke it up to
-    /// discover its recorder was gone.
+    /// ``powerStateObservation`` is the one task that lives as long as the
+    /// recorder instead of a session, so only this ends it.
     nonisolated deinit { powerStateObservation?.cancel() }
 
     var phase: Phase = .idle
@@ -57,9 +52,8 @@ final class HikeRecorder: NSObject {
 
     @ObservationIgnored let container: ModelContainer
     @ObservationIgnored let saveModelContext: (ModelContext) throws -> Void
-    /// Where a discarded draft's photo files are erased from. The one seam a
-    /// suite needs to watch that erase without writing into the host app's
-    /// real photo directory.
+    /// Where a discarded draft's photo files are erased from, so that a suite
+    /// never writes in the host app's photo directory.
     @ObservationIgnored let photoStore: HikePhotoStore
     @ObservationIgnored let source: any RecordingLocationSource
     @ObservationIgnored let elevationSource: (any RecordingElevationSource)?
@@ -69,69 +63,48 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored let trailGraphRetryJitter: @Sendable () -> Double
     @ObservationIgnored let distanceEvidenceSource: (any RecordingDistanceEvidenceSource)?
     /// Whether the radio may be used for a trail graph, and why not when it
-    /// may not.
-    ///
-    /// Injected rather than reached for, so a suite exercising gap recovery
-    /// isn't deciding against the host app's live connection — and so the
-    /// composition root stays the only place that knows the answer comes from
-    /// ``TileCache``. Defaults to allowing, which is what a provider stub
-    /// wants and what a recorder built without an opinion should do.
+    /// may not. The composition root answers from ``TileCache``; a recorder
+    /// built without one allows it.
     @ObservationIgnored let trailGraphNetworkDecision:
         @Sendable (TileFetchPurpose) -> TileNetworkDecision
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let sharedStateStore: (any RecordingSharedStateStoring)?
-    /// The Lock Screen and Dynamic Island, when the app has one. Optional for
-    /// the same reason ``sharedStateStore`` is: a recorder built by a suite
-    /// has no business reaching ActivityKit, and one built without an opinion
-    /// simply doesn't draw an activity.
+    /// The Lock Screen and Dynamic Island. `nil` draws no activity, which is
+    /// what a suite wants.
     @ObservationIgnored let liveActivityController: HikeLiveActivityController?
     /// Where a finished hike goes if the hiker asked for it in Health, or
     /// `nil` for a launch that must not reach HealthKit — see
     /// ``OpenHikesModel/makeWorkoutWriter()``.
     @ObservationIgnored let workoutWriter: (any HikeWorkoutWriting)?
-    /// The order ``workoutWriter`` is asked in, one operation at a time for
-    /// each hike, shared with every other path into Health — see
-    /// ``HikeWorkoutQueue``.
+    /// One operation at a time for each hike, shared with every other path
+    /// into Health: see ``HikeWorkoutQueue``.
     @ObservationIgnored let workoutQueue = HikeWorkoutQueue()
-    /// What the weather badge holds, read once when a finished hike is
-    /// written to Health. A closure rather than the manager, because the
-    /// recorder has no other business with the weather and a suite can hand
-    /// it a state without building one.
+    /// What the weather badge holds, read once when a finished hike is written
+    /// to Health.
     @ObservationIgnored let weatherState: () -> WeatherBadgeState
-    /// The reminders a pause can produce, when the app has any. Optional for
-    /// the reason ``liveActivityController`` is: a recorder built by a suite
-    /// has no business putting a banner on the developer's Lock Screen, and
-    /// one built without an opinion simply never reminds anybody of anything.
-    ///
-    /// The same instance the walk session holds — see
-    /// ``MovementReminderController`` for why a recording and a followed trail
-    /// cannot each have their own.
+    /// The reminders a pause can produce, `nil` for none. The same instance
+    /// the walk session holds: see ``MovementReminderController``.
     @ObservationIgnored let movementReminders: MovementReminderController?
     /// What the town a recording started in is called, or `nil` for a launch
     /// that must not ask — see ``RecordingPlaceNaming``, and
     /// ``nameStartPlace(at:)`` for when it is asked.
     @ObservationIgnored let placeNames: (any RecordingPlaceNaming)?
-    /// Told the id of every recording once it is saved, which is the walk
-    /// session's cue not to start a walk along the line the hiker has just
-    /// finished — see ``TrailWalkSession/recordingDidSave(hikeID:)``. A
-    /// closure the composition root sets, as the reminders'
-    /// `hasActiveRecording` is, because the session is built after this.
+    /// Told the id of every recording once it is saved, so that the walk
+    /// session does not start a walk along the line just finished: see
+    /// ``TrailWalkSession/recordingDidSave(hikeID:)``. The composition root
+    /// sets it, because the session is built after this.
     @ObservationIgnored var recordingDidSave: ((UUID) -> Void)?
-    /// What a Stop the launch's recovery saves waits for before it reads its
-    /// trail graph: the launch's opening of the downloaded areas, for at
-    /// most ``downloadsOpeningBudget``. The recovery starts as this is built,
-    /// ahead of that opening, and a lost stretch read before it is saved
-    /// straight across ground the hiker downloaded. Set by the composition
-    /// root, as ``recordingDidSave`` is, because the areas are built after
-    /// this; `nil` waits for nothing.
+    /// What a Stop the launch's recovery saves waits for, at most
+    /// ``downloadsOpeningBudget``, before it reads its trail graph: the
+    /// downloaded areas. Recovery starts ahead of their opening, and a lost
+    /// stretch read before it would be saved straight across ground the hiker
+    /// downloaded. The composition root sets it, because the areas are built
+    /// after this.
     @ObservationIgnored var downloadsOpened: (() async -> Void)?
     @ObservationIgnored let journal: TrackJournal?
     @ObservationIgnored let powerMonitor: PowerStateMonitor
-    /// The profile the recorder last asked its source for. Kept here rather
-    /// than only in the source so the recording screen can explain the
-    /// trade-off it is making without reaching through to CoreLocation.
-    /// Written only by ``resolvedEnergyProfile()``, which lives in a different
-    /// file and so cannot use `private(set)`.
+    /// The profile last asked of the source, kept so the recording screen can
+    /// explain it. Written only by ``resolvedEnergyProfile()``.
     var energyProfile: RecordingEnergyProfile = .precise
     @ObservationIgnored let clock: @Sendable () -> Date
     @ObservationIgnored let uptime: @Sendable () -> TimeInterval
@@ -141,22 +114,17 @@ final class HikeRecorder: NSObject {
     }
     @ObservationIgnored var sessionUptimeBase: TimeInterval?
     @ObservationIgnored var lastAcceptedPoint: RecordingPoint?
-    /// The stretch of walk behind ``lastAcceptedPoint``, with its timestamps,
-    /// so a photo is placed at its shutter rather than at the Use Photo tap —
-    /// see ``RecentRecordingFixes``. Unobserved for the same reason: it is
-    /// written on every accepted fix.
+    /// The stretch of walk behind ``lastAcceptedPoint``, so that a photo is
+    /// placed at its shutter and not at the Use Photo tap. Unobserved, because
+    /// it is written on every accepted fix.
     @ObservationIgnored var recentFixes = RecentRecordingFixes()
-    /// Whether this pause has reached the point where its sensors were parked
-    /// — see ``parkLocationSensors()``, which runs on the journal queue once
-    /// the pause is durably written, and ``rearmPausedMovementWatch(at:)``,
-    /// which is the launch's version of the same moment.
+    /// Whether this pause has had its sensors parked, by
+    /// ``parkLocationSensors()`` or, at launch,
+    /// ``rearmPausedMovementWatch(at:)``.
     ///
-    /// Read by ``stopWatchingPausedRecording()``, so that a refusal or a
-    /// switch arriving in the milliseconds *before* that is left to the
-    /// parking itself: it asks the controller for a fresh answer and will not
-    /// start a watch nobody wants. Without this both would park the same
-    /// pause, and the second would be telling the location daemon to stop a
-    /// feed the first never started.
+    /// ``stopWatchingPausedRecording()`` leaves a pause not parked yet to the
+    /// parking, which asks the controller afresh. Without this both would park
+    /// it, and the second would stop a feed the first never started.
     @ObservationIgnored var hasParkedPausedSensors = false
     @ObservationIgnored var accumulator = RecordingDistanceAccumulator()
     @ObservationIgnored var elevationFilter = RecordingElevationFilter()
@@ -164,64 +132,53 @@ final class HikeRecorder: NSObject {
     /// Where this recording has stopped, and whether the pause in force is
     /// the app's own — see `HikeRecorder+AutoPause.swift`.
     @ObservationIgnored var autoPause: RecordingAutoPause
-    /// Where every delivered fix and change of motion is written down, in a
-    /// `DEBUG` build that keeps the evidence Auto-Pause's thresholds are to
-    /// be settled by — see ``AutoPauseEvidence``. `nil` everywhere else.
+    /// Where every delivered fix and change of motion is written down in a
+    /// `DEBUG` build, for settling Auto-Pause's thresholds: see
+    /// ``AutoPauseEvidence``.
     @ObservationIgnored let autoPauseEvidence: (@Sendable (AutoPauseEvidence.Record) -> Void)?
     @ObservationIgnored var trailGraphPrefetchStates:
         [TrailGraphRegion: TrailGraphPrefetchState] = [:]
     @ObservationIgnored var trailGraphPrefetchTasks:
         [TrailGraphRegion: (id: UUID, task: Task<Void, Never>)] = [:]
     /// The speculative fetch of the regions around the one just loaded. One at
-    /// a time, and replaced rather than accumulated: entering a new region is
-    /// hours of walking apart, and the neighbours of the region left behind
-    /// are no longer the ones worth having.
+    /// a time, replaced when a new region is entered.
     @ObservationIgnored var neighborPrefetchTask: Task<Void, Never>?
-    /// The live subscription to ``PowerStateMonitor/state``. Held so it can be
-    /// cancelled — see ``observePowerState()``.
+    /// The subscription to ``PowerStateMonitor/state``, held so that `deinit`
+    /// can cancel it.
     @ObservationIgnored var powerStateObservation: Task<Void, Never>?
     @ObservationIgnored var startRequested = false {
         didSet { releaseStartWaiters() }
     }
     /// Whoever is waiting for a Start to be answered — see ``settleStart()``.
     @ObservationIgnored var startWaiters: [CheckedContinuation<Void, Never>] = []
-    /// Whether the failure in ``phase`` is a refused resume's, which left the
-    /// walk as paused as it was — see ``refuseResume(_:)``. Cleared by every
-    /// ``fail(_:endLocationUpdates:endsActivity:)`` and set after one by the
-    /// refusal alone, and read only through ``isResumeRefused``, which asks
-    /// the phase too: so it can only ever describe the failure it came with.
+    /// Whether the failure in ``phase`` is a refused resume's: see
+    /// ``refuseResume(_:)``. Every
+    /// ``fail(_:endLocationUpdates:endsActivity:)`` clears it, and the refusal
+    /// sets it after its own. Read only through ``isResumeRefused``, which
+    /// asks the phase too.
     @ObservationIgnored var failureIsRefusedResume = false
-    /// The Start currently between asking for a session and having one — see
-    /// ``activateSessionIfPossible()``. Cleared by a Discard and by
-    /// ``resetSession()``; a failure clears ``startRequested`` instead, which
-    /// the activation checks as well. Either way, an activation waking from a
-    /// suspension can tell whether it is still the one being waited for.
+    /// The Start between asking for a session and having one: see
+    /// ``activateSessionIfPossible()``. A Discard and ``resetSession()`` clear
+    /// it, and a failure clears ``startRequested``; an activation waking from
+    /// a suspension checks both to tell whether it is still wanted.
     @ObservationIgnored var activationID: UUID?
-    /// The Resume now being waited on, on the precision sheet or the journal.
-    /// What ``activationID`` is to a Start: Stop, Discard and a newer Resume
-    /// let go of it, so the one waiting finds, when it wakes, that it is no
-    /// longer wanted, and leaves the recorder as they left it (#1608).
+    /// The Resume now waiting on the precision sheet or the journal. Stop,
+    /// Discard and a newer Resume let go of it, so that the one waiting finds,
+    /// when it wakes, that it is no longer wanted.
     @ObservationIgnored var resumeID: UUID?
-    /// Whether a ``discard()`` is under way, from before its first wait to its
-    /// end. The phase stays where it was until the end, so a Resume asked for
-    /// in those waits would find a walk still paused, and start the GPS for
-    /// one about to be thrown away, behind an idle recorder. ``resumeID``
-    /// lets go of a Resume already waiting; this refuses one asked for after.
-    /// It refuses a Pause too, which would find the walk still taking fixes
-    /// and mark a journal already thrown away (`pause()`).
+    /// Whether a ``discard()`` is under way. The phase stays where it was
+    /// until its end, so without this a Resume asked for in its waits would
+    /// start the GPS behind an idle recorder, and a Pause would mark a journal
+    /// already thrown away.
     @ObservationIgnored var isDiscarding = false
-    /// What the Start now being waited on begins with, for a recording that
-    /// takes over from a hike already under way — see ``RecordingSeed``.
+    /// What the Start being waited on begins with: see ``RecordingSeed``.
     /// Taken by the activation that makes the session, and let go of by
     /// ``resetSession()``.
     @ObservationIgnored var carriedSeed: RecordingSeed?
-    /// The walk a handoff carried when its start failed before a session
-    /// took it — see ``RecordingSeed``. Kept past the failure, which
-    /// ``resetSession()`` does not touch, for the recording screen's Start to
-    /// try that handoff again. Let go of by every other start asked for,
-    /// from any surface and whether or not it starts, by any session that
-    /// starts, and by ``letGoOfUnclaimedWalk()``: a walk starting, and the
-    /// recording screen opened for something else.
+    /// The walk a handoff carried when its start failed before a session took
+    /// it, kept past the failure for the recording screen's Start to try
+    /// again. Let go of by every other start asked for, whether or not it
+    /// starts, by any session that starts, and by ``letGoOfUnclaimedWalk()``.
     @ObservationIgnored var unclaimedSeed: RecordingSeed?
     /// Whether the next fix kept opens a new run — see ``RecordingResumeMark``.
     @ObservationIgnored var resumeMark = RecordingResumeMark()
@@ -231,40 +188,20 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var acceptedFixRevision: UInt64 = 0
     @ObservationIgnored var liveMatchWindow: [RecordingPoint] = []
     /// How far this walk has gone along each trail the live matcher could
-    /// name — see ``RecordingTrailNames``, and
-    /// ``suggestedTitle(forDistance:shape:startedAt:)`` for what it is read
-    /// for.
-    ///
-    /// `@ObservationIgnored` like the window it is fed alongside, and for the
-    /// same budget: this is written on every accepted fix, and an observed
-    /// write at fix rate would invalidate every body that reads the recorder.
-    /// Nothing draws it. It is read twice — once when the hiker asks to stop,
-    /// and once when the hike is written — both outside a `body`.
+    /// name, for ``suggestedTitle(forDistance:shape:startedAt:)``. Unobserved,
+    /// because it is written on every accepted fix.
     @ObservationIgnored var trailNames = RecordingTrailNames()
-    /// The town this walk started in, once the geocoder has answered, and
-    /// `nil` before that or when there was no town to give. See
-    /// ``nameStartPlace(at:)``, and
-    /// ``suggestedTitle(forDistance:shape:startedAt:)`` for where it stands in
-    /// the walk's name.
-    ///
-    /// `@ObservationIgnored` for the reason ``trailNames`` is: nothing draws
-    /// it, and it is read at Stop and at save, both outside a `body`.
+    /// The town this walk started in, once the geocoder has answered: see
+    /// ``nameStartPlace(at:)``.
     @ObservationIgnored var startPlaceName: String?
-    /// Whether this walk has asked what town it started in, answered or not —
-    /// the once in ``nameStartPlace(at:)``.
+    /// Whether that town has been asked for, answered or not.
     @ObservationIgnored var hasAskedForStartPlace = false
-    /// The name the stop alert opened with when the hiker stopped, and so the
-    /// name the save writes — see ``stop(customName:offeredTitle:)``. `nil`
-    /// before Stop, and after a Stop that offered nothing.
-    ///
-    /// Kept here beside the parts it was made from rather than carried
-    /// with the typed name, because it is read where they are: once, in
-    /// ``persist(_:prepared:customName:)``, whether the save follows Stop
-    /// straight away or a retry.
+    /// The name the stop alert opened with, which the save writes: see
+    /// ``stop(customName:offeredTitle:)``. Kept here so that a retried save
+    /// finds it too.
     @ObservationIgnored var offeredTitle: String?
-    /// Whether a tap on Stop is still counting the walk's fixes — see
-    /// ``settledStopStep()``. A second tap in that moment is not a second
-    /// stop.
+    /// Whether a tap on Stop is still counting the walk's fixes, so that a
+    /// second tap is not a second stop: see ``settledStopStep()``.
     @ObservationIgnored var isSettlingStop = false
     @ObservationIgnored var liveMatchingTask: Task<Void, Never>?
     @ObservationIgnored var liveMatchingTaskID: UUID?
@@ -273,17 +210,11 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored let journalQueue = SerialAsyncQueue()
     @ObservationIgnored var journalFlushTask: Task<Void, Never>?
     @ObservationIgnored var pendingFixMergeTask: Task<Void, Never>?
-    /// The recovery pass ``init`` starts on a launch that recovers
-    /// automatically, held rather than fired and forgotten so a caller that
-    /// has to switch on ``phase`` can wait for it to settle first. `nil` on a
-    /// launch that started none — a suite, or a process with no journal.
-    ///
-    /// It has to be waited on because `.recovering` is entered
-    /// *synchronously*, whether or not there is anything to recover, and is
-    /// left only when this task finishes. Anything reading the phase in
-    /// between — an App Intent performed on a launch the system made in order
-    /// to perform it — sees a recorder that looks busy on a device with no
-    /// interrupted hike at all. See ``settleAutomaticRecovery()``.
+    /// The recovery pass of a launch that recovers automatically, held so that
+    /// a caller that switches on ``phase`` can wait for it. `.recovering` is
+    /// entered at once, whether or not there is anything to recover, so an App
+    /// Intent the system launched the process for would otherwise find a busy
+    /// recorder. See ``settleAutomaticRecovery()``.
     @ObservationIgnored private(set) var automaticRecoveryTask: Task<Void, Never>?
     @ObservationIgnored let sharedStateQueue = SerialAsyncQueue()
     @ObservationIgnored var lastSharedSnapshotAt: Date?
@@ -292,15 +223,13 @@ final class HikeRecorder: NSObject {
     static let sharedSnapshotInterval: TimeInterval = 15 * 60
     nonisolated static let liveMatchingMaximumPoints = 20
     nonisolated static let liveMatchingDuration: TimeInterval = 60
-    /// How long a stop will wait for the trail-graph regions its gaps need.
-    /// Long enough for a handful of Overpass queries on a working connection,
-    /// short enough that a hiker who finished in a valley with no signal
-    /// still gets their hike saved promptly.
+    /// How long a stop waits for the trail-graph regions its gaps need: a
+    /// handful of Overpass queries on a working connection, and not long for a
+    /// hiker who finished with no signal.
     nonisolated static let gapGraphDownloadBudget: Duration = .seconds(20)
     /// How long a Stop the launch's recovery saves waits for the downloaded
     /// areas to open (``downloadsOpened``): what opening them takes, with
-    /// room, and nothing a hiker who opened the app to find the hike would
-    /// wait long on.
+    /// room.
     nonisolated static let downloadsOpeningBudget: Duration = .seconds(5)
 
     var isActive: Bool {
@@ -311,13 +240,9 @@ final class HikeRecorder: NSObject {
         }
     }
 
-    /// Waits out the automatic recovery pass, so ``phase`` answers about the
-    /// hiker's hike rather than about the launch.
-    ///
-    /// Cheap and idempotent: a finished task returns its value immediately,
-    /// and a launch that started no pass has nothing to await. Suspending here
-    /// releases the main actor, which is what lets the pass — also on the main
-    /// actor — run to completion rather than deadlock against this call.
+    /// Waits out the automatic recovery pass, so that ``phase`` answers about
+    /// the hiker's hike and not about the launch. Returns at once when none is
+    /// running.
     func settleAutomaticRecovery() async {
         await automaticRecoveryTask?.value
     }
@@ -327,10 +252,8 @@ final class HikeRecorder: NSObject {
         return pendingPreparedSave != nil
     }
 
-    /// Whether fixes are actually being taken right now, as opposed to a
-    /// session that merely exists. A paused or failed session is still
-    /// `isActive` — that's how the user gets back to it — but it must not be
-    /// described as actively capturing fixes.
+    /// Whether fixes are being taken right now. A paused or failed session is
+    /// still `isActive`, which is how the hiker gets back to it.
     var isCapturingFixes: Bool {
         switch phase {
         case .waitingForFix, .recording: true
@@ -338,26 +261,19 @@ final class HikeRecorder: NSObject {
         }
     }
 
-    /// How long this session has been running, from a monotonic source, so an
-    /// NTP correction or a manual clock change mid-hike can't make the elapsed
-    /// readout jump or run backwards.
-    ///
-    /// A session recovered from a journal has no in-process baseline — the
-    /// uptime it started against belongs to a previous launch — so it falls
-    /// back to wall-clock arithmetic, which is the best available answer once
-    /// the monotonic origin is gone.
+    /// How long this session has been running, from a monotonic source, so
+    /// that a clock change mid-hike cannot make the readout jump. A session
+    /// recovered from a journal has lost its uptime baseline, and falls back
+    /// to the wall clock.
     func elapsedSeconds() -> TimeInterval {
         if let sessionUptimeBase { return max(0, uptime() - sessionUptimeBase) }
         guard let sessionStartedAt else { return 0 }
         return max(0, clock().timeIntervalSince(sessionStartedAt))
     }
 
-    /// Where the journal lives, given what storage this process actually has.
-    ///
-    /// The widget writes its own pending-fix file rather than touching this
-    /// journal, so an unprovisioned App Group must not be the difference
-    /// between recording a hike and refusing to. Falls back to Application
-    /// Support, the same durable tier ``TileCache`` uses.
+    /// Where the journal lives. Falls back to Application Support, because a
+    /// missing App Group must not be the difference between recording a hike
+    /// and refusing to.
     nonisolated static func journalDirectory(
         appGroupContainer: URL?,
         applicationSupport: URL? = FileManager.default.urls(
@@ -443,8 +359,7 @@ final class HikeRecorder: NSObject {
         super.init()
         self.source.sourceDelegate = self
         // The controller sees the hiker's switch move; only the recorder can
-        // stop the feed a pause started for it. See
-        // ``stopWatchingPausedRecording()``.
+        // stop the feed a pause started for it.
         movementReminders?.watchingDidEnd = { [weak self] in
             self?.stopWatchingPausedRecording()
         }
@@ -462,20 +377,16 @@ final class HikeRecorder: NSObject {
 
 extension HikeRecorder {
     /// Starts a recording that begins with `seed`, or an ordinary one when
-    /// there is nothing to carry.
-    ///
-    /// The seed waits on the recorder for as long as the start does — the
-    /// permission prompt and the precision sheet are the hiker's to answer —
-    /// and is taken by the activation that makes the session.
+    /// there is nothing to carry. The seed waits on the recorder through the
+    /// permission prompt and the precision sheet.
     func start(carrying seed: RecordingSeed? = nil) async {
         // Before the seed is kept, because the reset lets go of one.
         if case .failed = phase, sessionID == nil {
             resetSession()
         }
         guard phase == .idle else { return }
-        // Every start asked for, from any surface, lets a failed handoff's
-        // walk go: a retry hands it back in as `seed`, and anything else is a
-        // recording of its own — see ``unclaimedSeed``.
+        // A retry hands a failed handoff's walk back in as `seed`; any other
+        // start lets it go. See ``unclaimedSeed``.
         carriedSeed = seed.flatMap { carried in carried.points.isEmpty ? nil : carried }
         unclaimedSeed = nil
         startRequested = true
@@ -495,14 +406,10 @@ extension HikeRecorder {
             return
         }
         guard phase == .waitingForFix || phase == .recording else { return }
-        // Nothing to pause without a session to mark the Pause in. A Start
-        // still waiting on the location prompt or the precision sheet has
-        // none yet, and the session its answer makes would run under the
-        // Pause anyway (#1683; `HikeRecorder+StartAnswer.swift`). A Discard
-        // lets go of the Start, or throws the session's journal away, before
-        // its last wait, and leaves the phase as it was until its end: a
-        // Pause in those waits would mark a journal that is gone, and fail
-        // the recording being ended.
+        // A Start still waiting on a prompt has no session to pause, and the
+        // one its answer makes would run under the Pause. And a Discard leaves
+        // the phase as it was until its end: a Pause in its waits would mark a
+        // journal that is gone, and fail the recording being ended.
         guard sessionID != nil, !isDiscarding else { return }
         resetAutoPause()
         phase = .paused
@@ -512,12 +419,9 @@ extension HikeRecorder {
         journalFlushTask = nil
         let pausedAt = clock()
         hasParkedPausedSensors = false
-        // Told before the journal write rather than after it: the prompt this
-        // puts up belongs to the tap the hiker has just made, not to a queued
-        // write landing after they have left the trailhead. The answer is not
-        // carried across that wait — `parkLocationSensors()` asks the
-        // controller for a fresh one, which is what lets a refusal answered in
-        // those same seconds be heard.
+        // Told before the journal write, because the prompt this puts up
+        // belongs to the tap just made. `parkLocationSensors()` asks for the
+        // answer afresh, so a refusal given meanwhile is heard.
         movementReminders?.recordingDidPause(
             at: lastAcceptedPoint?.coordinate,
             on: pausedAt
@@ -536,10 +440,9 @@ extension HikeRecorder {
         }
     }
 
-    /// Reopens the journal and marks the resume in it, answering when the
-    /// walk resumed — or `nil` when it did not: the Resume stopped being
-    /// wanted across one of the waits, or the journal failed, which fails
-    /// the walk.
+    /// Reopens the journal and marks the resume in it, answering when the walk
+    /// resumed. `nil` when the Resume stopped being wanted across one of the
+    /// waits, or when the journal failed, which fails the walk.
     private func reopenJournal(resuming attempt: UUID, of session: UUID) async -> Date? {
         do {
             guard let journal else { throw RecordingFailure.storageUnavailable }
@@ -558,8 +461,7 @@ extension HikeRecorder {
     }
 
     /// Whether the Resume `attempt` is still the one wanted, for the session
-    /// it was asked about, which is still paused: nothing has stopped,
-    /// discarded or resumed it meanwhile, or replaced it with another walk.
+    /// it was asked about, which is still paused.
     private func isResumeWanted(_ attempt: UUID, of session: UUID) -> Bool {
         resumeID == attempt && sessionID == session && phase == .paused
     }
@@ -571,15 +473,12 @@ extension HikeRecorder {
         defer {
             if resumeID == attempt { resumeID = nil }
         }
-        // Whoever made the pause, the hiker is ending it: the walk from here
-        // is watched for its next stop afresh.
+        // Whoever made the pause, the walk from here is watched for its next
+        // stop afresh.
         resetAutoPause()
-        // First, before any wait, as `stop()` and `discard()` tell them: the
-        // precision sheet and the journal below take as long as they take,
-        // and a permission answer landing in them would find the pause still
-        // held and post a Resume reminder for a recording being resumed.
-        // Every way out from here resumes or fails, and a failure ends the
-        // reminders anyway.
+        // Before any wait: a permission answer landing in one would find the
+        // pause still held, and post a Resume reminder for a recording being
+        // resumed.
         movementReminders?.recordingDidResume()
         guard source.authorization == .authorized else {
             refuseResume(.locationDenied)
@@ -594,18 +493,17 @@ extension HikeRecorder {
             return
         }
         guard let resumedAt = await reopenJournal(resuming: attempt, of: session) else { return }
-        // Before any of the recording sensors start: the watch owns the same
-        // `CLLocationManager`, and starting a recording feed on top of
+        // Before any recording sensor starts: the watch owns the same
+        // `CLLocationManager`, and a recording feed started on top of
         // significant-change monitoring leaves the monitoring behind.
         source.stopMovementWatch()
         let elevationAnchor = lastAcceptedPoint?.elevation
         resumeMark.resume(at: resumedAt)
-        // `recentFixes` is kept: the pause is marked on the next fix by the
-        // mark above, and a photo taken before it is still placed by the leg
-        // it was taken on.
+        // `recentFixes` is kept, so that a photo taken before the pause is
+        // still placed by the leg it was taken on.
         lastAcceptedPoint = nil
-        // With no accepted point to be newer than, the window is all that
-        // stands between the new leg and a fix taken while it was paused.
+        // With no accepted point to be newer than, only the window refuses a
+        // fix taken while the walk was paused.
         fixWindow?.reopen(at: resumedAt)
         recoveryState = .absent
         startElevationUpdates(anchorElevation: elevationAnchor)
@@ -615,44 +513,30 @@ extension HikeRecorder {
         publishSharedRecordingSnapshot(force: true)
     }
 
-    /// A resume refused before it changed anything: the walk is as it was,
-    /// paused, and only the app can put right what stopped it.
+    /// A resume refused before it changed anything: the walk is still paused,
+    /// and only the app can put right what stopped it.
     ///
-    /// Failed all the same, so the recording screen says why, and dismissing
-    /// that puts the walk back to paused (``dismissFailure()``). But its panel
-    /// stays up, paused as it was: a Resume tapped on the Lock Screen is
-    /// refused there by the intent that asked, after this returns — see
-    /// ``HikeIntentCoordinator/performHikeActivityControl(_:)`` — and a panel
-    /// ended here took the reason down with it, leaving the hiker a locked
-    /// phone with no walk on it (#1606). Paused is what it says, which a walk
-    /// that cannot resume is; nothing publishes to it while the recording is
-    /// failed, and the refusal goes with the panel.
-    ///
-    /// The panel it leaves up still offers Resume and Stop, so both have to
-    /// work on it: see ``reopenRefusedResume()``.
+    /// It fails, so that the recording screen says why, but its panel stays
+    /// up. A Resume tapped on the Lock Screen is refused there by the intent
+    /// that asked, after this returns, and ending the panel here would take
+    /// that reason, and the walk, off a locked phone. The panel still offers
+    /// Resume and Stop, so both have to work: see ``reopenRefusedResume()``.
     private func refuseResume(_ failure: RecordingFailure) {
         fail(failure, endsActivity: false)
         failureIsRefusedResume = true
     }
 
-    /// Whether the recording has failed only because a resume was refused,
-    /// and is still the paused walk it was — see ``refuseResume(_:)``.
+    /// Whether the recording has failed only because a resume was refused: see
+    /// ``refuseResume(_:)``.
     var isResumeRefused: Bool {
         guard case .failed = phase else { return false }
         return failureIsRefusedResume
     }
 
-    /// Puts a walk whose resume was refused back to paused, for a control
-    /// that acts on a paused walk, and does nothing to any other.
-    ///
-    /// For the controls the refusal's panel leaves up. Its Resume, tapped
-    /// again, asks Core Location again, rather than finding a failed recording
-    /// and saying the hike is no longer being recorded: the hiker may well
-    /// have turned Precise Location on in Settings since, and gone straight
-    /// back to the Lock Screen. Its Stop opens the app on Stop's question,
-    /// which a failed recording would leave unasked. What dismissing the
-    /// recording screen's alert does, done for the hiker who asked for
-    /// something past it — see ``dismissFailure()``.
+    /// Puts a walk whose resume was refused back to paused, for the controls
+    /// the refusal's panel leaves up, and does nothing to any other. Its
+    /// Resume then asks Core Location again, because Precise Location may be
+    /// on by now, and its Stop finds a walk it can ask about.
     func reopenRefusedResume() {
         guard isResumeRefused else { return }
         dismissFailure()
@@ -665,11 +549,10 @@ extension HikeRecorder {
     ///   - customName: The name the hiker typed, if any. A name field left as
     ///     it opened is not one — see ``RecordingStopName``.
     ///   - offeredTitle: The name the stop alert opened with, which the hike
-    ///     is then saved under, beneath any name the hiker typed instead. A
-    ///     name shown is a promise, and asking again at the save would break
-    ///     it: the town can answer, and the walk go on, while the alert is
-    ///     up. `nil` for a Stop that offered nothing, such as Siri's, which
-    ///     leaves the name to the save — see
+    ///     is saved under unless the hiker typed another. A name shown is a
+    ///     promise, and one worked out again at the save could differ: the
+    ///     town can answer, and the walk go on, while the alert is up. `nil`
+    ///     for a Stop that offered nothing, such as Siri's: see
     ///     ``suggestedTitle(forDistance:shape:startedAt:)``.
     @discardableResult func stop(
         customName: String? = nil,
@@ -679,8 +562,7 @@ extension HikeRecorder {
             localized: "No active recording is ready to stop."
         )) }
         self.offeredTitle = HikeTitle.bounded(offeredTitle)
-        // A Resume waiting is no longer wanted, and the phase below says so
-        // too, before any wait.
+        // A Resume waiting is no longer wanted. Before any wait.
         resumeID = nil
         guard let journal, sessionStartedAt != nil else {
             let failure = RecordingFailure.storageUnavailable
@@ -689,12 +571,9 @@ extension HikeRecorder {
         }
         phase = .saving
         resetAutoPause()
-        // Told here, before any wait, as `discard()` tells them: a permission
-        // answer landing in the merge, the drain or the finish below would
-        // otherwise find the pause still held, and post a Resume reminder that
-        // the end of the recording takes straight back down. The sensors are
-        // released after the waits, and that tells the reminders again, which
-        // changes nothing.
+        // Before any wait: a permission answer landing in one would find the
+        // pause still held, and post a Resume reminder for a recording that is
+        // ending.
         movementReminders?.recordingDidEnd()
         cancelLiveMatching(clearWindow: false)
         cancelTrailGraphPrefetches()
@@ -703,8 +582,8 @@ extension HikeRecorder {
         publishSharedRecordingSnapshot(force: true)
         await pendingFixMergeTask?.value
         pendingFixMergeTask = nil
-        // The figures a stop's first minutes are taken back out of: the
-        // Health export and the Lock Screen's last panel read them.
+        // The figures a stop's first minutes are taken back out of, which the
+        // Health export and the Lock Screen's last panel read.
         await autoPause.refresh?.value
         autoPause.refresh = nil
         if let sessionID {
@@ -739,16 +618,12 @@ extension HikeRecorder {
     }
 
     func discard() async {
-        // First, and before any wait: a Start still waiting on the precision
-        // sheet or on its journal must find, when it wakes, that it is no
-        // longer wanted — even while this discard is itself still waiting.
-        // The request goes too, not only the activation: clearing the one
-        // without the other would let the authorization callback — which the
-        // precision answer itself fires — begin a fresh activation inside
-        // those waits, and one that finished before `resetSession()` would
-        // record on behind an idle recorder. A Resume waiting is let go of
-        // for the same reason, and one asked for in the waits is refused
-        // (`isDiscarding`): the phase stays paused until the end.
+        // Before any wait, so that a Start or a Resume still waiting finds,
+        // when it wakes, that it is no longer wanted. The request goes with
+        // the activation: clearing only one would let the authorization
+        // callback begin a fresh activation inside these waits, and record on
+        // behind an idle recorder. A Resume asked for in them is refused by
+        // `isDiscarding`.
         activationID = nil
         resumeID = nil
         isDiscarding = true
@@ -799,8 +674,8 @@ extension HikeRecorder {
     func dismissFailure() {
         guard case .failed = phase else { return }
         guard !canRetrySave else { return }
-        // Past that guard there is no prepared save to retry, so the session
-        // goes back to being merely paused.
+        // There is no prepared save to retry, so the session goes back to
+        // being merely paused.
         if sessionID == nil {
             resetSession()
         } else {

@@ -2,27 +2,15 @@
 //  RecordingStopQuestion.swift
 //  OpenHikes
 //
-//  The one question a Stop asks, whichever Stop was tapped.
+//  The one question a Stop asks, whichever Stop was tapped: the recording
+//  screen's bar, the map's capsule (``MapActivityCapsule``) or the Live
+//  Activity, whose Stop opens the app
+//  (``TrailWidgetDeepLink/stopRecordingURL()``). It is on the model, so that
+//  the three cannot come to ask different things.
 //
-//  Stop is in three places: the bar of the recording's own screen, the
-//  capsule on the map that stands in for that bar on every other screen —
-//  see ``MapActivityCapsule`` — and the Live Activity, whose Stop opens the
-//  app and asks here — see ``TrailWidgetDeepLink/stopRecordingURL()``. Each
-//  would need the name alert, the discard alert behind it and the save, and
-//  copies of a question come to ask different things. So the question is this
-//  object's, on the model, and it is put up with what the map's controls
-//  open — see ``MapControlModals`` — from the map sheet's contents or a place
-//  card over them, whichever is in front.
-//
-//  What it asks is ``RecordingStopStep``'s rule: a recording with a line is
-//  asked its name, one with nothing to save is ended, and one with nothing
-//  to save but a photograph or a place is asked before those go. The name
-//  alert offers the other ending too, *Discard Recording*, which asks once
-//  more in an alert of its own: a dialog raised from an alert's button is
-//  never presented — see ``RecordingStopAlerts``.
-//
-//  How it ended goes out as an ``ActivityEnding``, for the view that owns
-//  the sheet's path.
+//  What it asks is ``RecordingStopStep``'s rule, and ``RecordingStopAlerts``
+//  puts it up. How it ended goes out as an ``ActivityEnding``, for the view
+//  that owns the sheet's path.
 //
 
 import Foundation
@@ -40,8 +28,7 @@ final class RecordingStopQuestion {
     private let recorder: HikeRecorder
     private let endings: EventFeed<ActivityEnding>
     /// Asked for the App Store's rating prompt after a save from the name
-    /// alert, or `nil` for a launch that asks for none — see
-    /// ``AppReviewPrompt``.
+    /// alert, or `nil` for a launch that asks for none.
     private let review: AppReviewPrompt?
 
     /// Whether the name alert is up.
@@ -50,20 +37,17 @@ final class RecordingStopQuestion {
     var isConfirmingDiscard = false
     /// What the name alert's field says.
     var nameDraft = ""
-    /// The name the alert's field opened with, taken once when the hiker
-    /// asked to stop: the walk's town, trail and day where it has them, else
-    /// the draft's own name. Handed to the recorder with whatever the field
-    /// says by then — see ``HikeRecorder/stop(customName:offeredTitle:)``.
+    /// The name the alert's field opened with, handed back to
+    /// ``HikeRecorder/stop(customName:offeredTitle:)``.
     ///
-    /// Taken in ``ask()`` rather than read where the alert is drawn, because
+    /// Taken in ``ask()`` and not where the alert is drawn:
     /// ``HikeRecorder/suggestedTitle()`` reads the live distance, and a body
-    /// that read it would run again on every accepted fix.
+    /// that read it would run on every accepted fix.
     private(set) var offeredTitle: String?
     /// The recording the question was asked about, which an answer acts on
-    /// only while it is still the one under way. The capsule's question can
-    /// stay up while the watch or an intent ends that recording and starts
-    /// another, and *Discard Recording* given for the first must not delete
-    /// the second, nor *Save* stop it under the first one's name.
+    /// only while it is still under way. The watch or an intent can end it and
+    /// start another while the question is up, and *Discard Recording* given
+    /// for the first must not delete the second.
     @ObservationIgnored private var askedSession: UUID?
 
     init(recorder: HikeRecorder, endings: EventFeed<ActivityEnding>, review: AppReviewPrompt? = nil) {
@@ -75,21 +59,15 @@ final class RecordingStopQuestion {
     /// What Stop does: asks for a name, asks before throwing away what the
     /// hiker put on a walk with no line, or ends an empty one.
     ///
-    /// Settled first, because a recording the live figures call empty can
-    /// still have fixes on their way to its journal — see
-    /// ``HikeRecorder/settledStopStep()``. A tap while an earlier one is still
-    /// counting does nothing. And a recording being recovered is recovered
-    /// first: the Live Activity's Stop can be what launched the app.
-    ///
-    /// A walk whose resume was refused is asked as the paused walk it still
-    /// is: the panel the refusal left up offers Stop, and a failed recording
-    /// has no Stop step — see ``HikeRecorder/reopenRefusedResume()``.
+    /// An interrupted recording is recovered first, because the Live
+    /// Activity's Stop can be what launched the app. A walk whose resume was
+    /// refused is asked as the paused walk it still is: see
+    /// ``HikeRecorder/reopenRefusedResume()``.
     func ask() async {
         await recorder.settleAutomaticRecovery()
         recorder.reopenRefusedResume()
         let step = await recorder.settledStopStep()
-        // Read with the step's answer, before any suspension, so both are
-        // about one recording.
+        // Read before any suspension, so that both are about one recording.
         askedSession = recorder.sessionID
         switch step {
         case .askName: await askForName()
@@ -107,19 +85,16 @@ final class RecordingStopQuestion {
     }
 
     /// The name alert's *Discard Recording*: asks once more, about the
-    /// recording the name was asked for rather than whichever is under way
-    /// by now — see ``askedSession``.
+    /// recording the name was asked for. See ``askedSession``.
     func discardInstead() {
         isConfirmingDiscard = true
     }
 
-    /// Saves the recording under the name the field holds — or under the one
-    /// it was offered, when the field still says that or says nothing. See
+    /// Saves the recording under the name typed, or the one offered: see
     /// ``RecordingStopName``.
     ///
-    /// A hike saved here has just been named, which is one of the moments
-    /// the rating prompt is asked for after — see ``AppReviewPrompt``. A
-    /// retried save is not: the hiker is past a failure, not a finish.
+    /// Asks for the rating prompt (``AppReviewPrompt``). A retried save does
+    /// not: the hiker is past a failure, not a finish.
     func save() async {
         guard isStillAsked() else { return }
         let customName = RecordingStopName.typed(nameDraft, over: offeredTitle)
@@ -128,17 +103,14 @@ final class RecordingStopQuestion {
             endings.send(.recordingSaved(hikeID: hike.id))
             review?.ask(after: .recordingNamed)
         } catch {
-            // The recording is still there, and its screen says why — see
-            // ``RecordingCard``'s *Retry Save*.
+            // The recording is still there, and its screen says why.
             HikeRecorder.logger.error(
                 "Recording save failed: \(error.localizedDescription, privacy: .public)"
             )
         }
     }
 
-    /// Saves again after a failed save, the card's *Retry Save*, and lands
-    /// where a Stop's save lands, through the same ending, so that a saved
-    /// recording opens one way whichever save wrote it.
+    /// Saves again after a failed save, and lands where a Stop's save lands.
     func retrySave() async {
         do {
             let hike = try await recorder.retrySave()
@@ -163,8 +135,8 @@ final class RecordingStopQuestion {
     }
 
     /// Whether the recording under way is the one the question was asked
-    /// about — see ``askedSession``. An answer for one that has gone is
-    /// dropped: what it was about has ended without it.
+    /// about: see ``askedSession``. An answer for one that has gone is
+    /// dropped.
     private func isStillAsked() -> Bool {
         guard recorder.sessionID == askedSession else {
             HikeRecorder.logger.notice("Stop's answer came after its recording ended; dropped")
@@ -173,13 +145,9 @@ final class RecordingStopQuestion {
         return true
     }
 
-    /// Opens the name alert holding the offered name.
-    ///
-    /// The field was once prefilled and then emptied again, because Save
-    /// without typing sent the default through as a typed name and the hike
-    /// was flagged user-named for good. The text is back, and what keeps that
-    /// from coming back with it is the save reading the field against what it
-    /// opened with — see ``RecordingStopName``.
+    /// Opens the name alert holding the offered name. A save that leaves it as
+    /// it opened must not mark the hike as named by hand: see
+    /// ``RecordingStopName``.
     private func askForName() async {
         let offered = await recorder.suggestedTitle() ?? recorder.currentHike?.title
         offeredTitle = offered

@@ -2,10 +2,8 @@
 //  RecordingNotices.swift
 //  OpenHikes
 //
-//  The two notices the recording card carries under its title row: a
-//  recording recovered after a relaunch, and the system settings that thin a
-//  track out without stopping it.
-//
+//  The recording card's two notices: a recording recovered after a relaunch,
+//  and the system settings that thin a track out without stopping it.
 
 import Foundation
 import OpenHikesData
@@ -42,10 +40,6 @@ struct RecordingRecoveryNotice: View {
                 .accessibilityIdentifier("recording-recovery-dismiss")
             }
             .padding(noticePadding)
-            // Orange-tinted glass rather than a flat 12% orange wash: the
-            // notice keeps the colour that says "recovered" while staying a
-            // card that floats over the screen rather than a block painted
-            // onto it.
             .glassSurface(
                 .regular.tint(.orange),
                 in: .rect(cornerRadius: noticeRadius)
@@ -82,8 +76,7 @@ struct RecordingRecoveryNotice: View {
 }
 
 /// Warns about system settings that quietly degrade a recording without
-/// stopping it. Never blocks: a hike recorded in Low Power Mode is worth far
-/// more than one refused on principle.
+/// stopping it, and never blocks it.
 struct RecordingConditionsNotice: View {
     let recorder: HikeRecorder
 
@@ -105,9 +98,8 @@ struct RecordingConditionsNotice: View {
     #if os(iOS)
     private var warnings: [String] {
         var warnings: [String] = []
-        // The energy profile's own words rather than a separate sentence about
-        // Low Power Mode: the profile is what the app did about it, and two
-        // messages about the same condition would contradict each other.
+        // The energy profile's own words, because a second message about the
+        // same condition would contradict it.
         if let reason = recorder.energyProfile.reason {
             warnings.append(reason)
         }

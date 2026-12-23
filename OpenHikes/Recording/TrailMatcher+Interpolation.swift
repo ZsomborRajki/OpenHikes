@@ -20,32 +20,27 @@ nonisolated extension TrailMatcher {
         let end: RecordingPoint
         let carriesNonPedestrianMotion: Bool
         /// Whether Core Motion called both ends of an observed segment
-        /// stationary, so the points interpolated between them should say so
-        /// too.
+        /// stationary, so the points interpolated between them say so too.
         ///
-        /// ``RecordingDistanceAccumulator`` is the only reader, and it treats
-        /// a *run* of stationary fixes as evidence — one unflagged point ends
-        /// the run. Interpolating a matched leg multiplies two fixes into a
-        /// dozen points, so without this the run never survives matching and
-        /// the saved distance keeps a stationary window the live readout
-        /// retracted. Never set across an inferred segment: nothing was
-        /// observed between those two fixes, so a stationary verdict at each
-        /// end says nothing about the walk between them.
+        /// ``RecordingDistanceAccumulator`` reads a run of stationary fixes,
+        /// and one unflagged point ends it: without this the saved distance
+        /// keeps a stationary window the live readout retracted. Never set
+        /// across an inferred segment, where nothing was observed between the
+        /// two ends.
         let carriesMotionStationary: Bool
         /// Whether this whole segment spans ground the recording never
-        /// observed — see ``RecordingPointFlags/inferred``.
+        /// observed: see ``RecordingPointFlags/inferred``.
         let isInferred: Bool
         /// Whether both ends were carried from a walk the recording took over
-        /// from — see ``RecordingPointFlags/carried`` — so the points matched
-        /// between them are that walk's ground too, and a bend the match adds
-        /// is not read as standing still where the carried line's was not.
+        /// from (``RecordingPointFlags/carried``), so that a bend the match
+        /// adds between them is not read as standing still either.
         let isCarried: Bool
     }
 
-    /// `coordinates` without any point within ``minimumCoordinateDistanceMeters``
-    /// of the one kept before it — the same place listed twice, where a
-    /// snapped end lands on a node, would otherwise be a leg of no length.
-    /// Every line the matcher and the maker's router build is thinned here.
+    /// `coordinates` without any point within
+    /// ``minimumCoordinateDistanceMeters`` of the one kept before it, which
+    /// would be a leg of no length. Every line the matcher and the maker's
+    /// router build is thinned here.
     static func deduplicated(_ coordinates: [CLLocationCoordinate2D]) -> [CLLocationCoordinate2D] {
         var kept: [CLLocationCoordinate2D] = []
         kept.reserveCapacity(coordinates.count)
@@ -69,8 +64,7 @@ nonisolated extension TrailMatcher {
         if coordinates.count < 2 {
             coordinates = [start.coordinate, end.coordinate]
         }
-        // Running total along the route; `distances[i]` is how far along the
-        // route `coordinates[i]` sits.
+        // `distances[i]` is how far along the route `coordinates[i]` sits.
         let distances = coordinates.adjacentPairs().reductions(0.0) { traveled, leg in
             traveled + RouteGeometry.distanceMeters(from: leg.0, to: leg.1)
         }
@@ -118,9 +112,9 @@ nonisolated extension TrailMatcher {
         if context.carriesMotionStationary {
             flags.formUnion(.motionStationary)
         }
-        // From index 1 onward, never on index 0: the flag describes the
-        // stretch arriving at a point, and index 0 is the anchor the *previous*
-        // leg's stretch already arrived at.
+        // Never on index 0: the flag describes the stretch arriving at a
+        // point, and index 0 is the anchor the previous leg's stretch already
+        // arrived at.
         if context.isInferred, index > 0 {
             flags.formUnion(.inferred)
         }

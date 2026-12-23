@@ -3,73 +3,39 @@
 //  OpenHikesShared
 //
 //  When a recording has stopped at a place, and when it has walked away from
-//  it again: the rule Auto-Pause pauses and resumes a recording by (#1470).
+//  it again: the rule Auto-Pause pauses and resumes by, on the phone and on
+//  the watch.
 //
-//  ## A stop is a place, not stillness
+//  - **A stop is a place, not stillness**, because in a shop a hiker keeps
+//    walking. Every position stays inside one small area, with no height
+//    gained, for ``AutoPausePolicy/minimumStopSeconds``. Net displacement
+//    would not do: on switchbacks a hiker can be 20 m from where they stood
+//    five minutes ago, and 40 m higher.
+//  - **Backdated both ways**, so that being slow to decide costs nothing.
+//    ``AutoPauseWatch/Event/stopped(since:)`` names the moment the stop began,
+//    and ``AutoPauseWatch/Event/departed(since:)`` the first fix of the walk
+//    away.
+//  - **Position decides, motion confirms**, because Motion & Fitness can be
+//    refused, and a phone on a pram counts no steps.
 //
-//  In a supermarket a hiker keeps walking. Steps are counted, Core Motion
-//  says walking, and GPS gets worse instead of quieter. What marks the stop is
-//  that for minutes every position stays inside one small area, so that is
-//  the rule: containment around the fix the stop began at, with no height
-//  gained, for ``AutoPausePolicy/minimumStopSeconds``. Net displacement
-//  between the two ends of a window is not it: on tight switchbacks a hiker
-//  can be 20 m from where they stood five minutes ago, and 40 m higher.
-//
-//  ## Backdated both ways
-//
-//  A traffic light or a photograph is not a stop, so the rule is slow to
-//  decide, and being slow costs nothing: ``Event/stopped(since:)`` names the
-//  moment the stop began, and the recorder pauses from there. On the way out
-//  the fixes of the walk away are kept until one is plainly outside the area,
-//  and ``Event/departed(since:)`` names the first of them, where the next
-//  segment starts.
-//
-//  ## Position decides, motion confirms
-//
-//  Motion & Fitness can be refused, and a phone on a pram counts no steps. So
-//  every decision here can be made on positions alone, and motion only ever
-//  answers what a position cannot:
-//
-//  - **A clock of its own.** Standing still widens the recorder's distance
-//    filter, and on a bench under open sky no fix may arrive for the whole
-//    lunch. ``tick(at:motion:)`` decides then, when the silence was still
-//    from its start: by motion, which said so within
-//    ``AutoPausePolicy/motionLagSeconds`` of the last fix, or by the last
-//    fixes before it, which showed the hiker standing by the recorder's own
-//    rule for widening its filter (``AutoPausePolicy/settledMeters``), not
-//    merely staying in the area, which a walk does for half a minute.
-//    Otherwise silence might be a tunnel, and only the fix that ends it can
-//    tell: one back inside the area makes the whole silence a stop, and one
-//    elsewhere is a lost signal. Motion that says on foot or carried at any
-//    time in the silence makes it such a silence, however still the device
-//    is when the clock runs out.
-//  - **On foot, or not.** Leaving on foot ends the stop. A fix that motion or
-//    its own speed says was carried — a bus, a lift, the drive home with the
-//    recording forgotten — moves the place with it, and the stop holds until
-//    the hiker walks away from wherever they were set down.
-//
-//  ## Why it is here
-//
-//  A value type with no clock of its own, as `MovementWatch` is, so each row
-//  of the issue's table is a scripted stream under `swift test`. In this
-//  package, on plain numbers, because the watch's recorder is to take the
-//  same answer from it.
-//
+//  Motion answers two things a position cannot. On a bench no fix may arrive
+//  for a whole lunch, and ``AutoPauseWatch/tick(at:motion:)`` calls that
+//  silence a stop only when it was still from its start. A tunnel is silent
+//  too. And a fix that was carried (a bus, a lift) moves the stop's place with
+//  it, until the hiker walks away from wherever they were set down.
 
 import Foundation
 
-/// The thresholds a stop is decided by.
+/// The thresholds a stop is decided by, a value so that a UI test can ask for
+/// a stop of seconds.
 ///
-/// A value rather than constants so that a UI test can ask for a stop of
-/// seconds; everything that ships uses ``standard``. The radius and the
-/// minutes are the owner's choice and a first guess: no recording so far shows
-/// what the inside of a shop looks like to Core Location, and the `DEBUG`
-/// evidence log (``AutoPauseEvidence``) is how they are to be settled.
+/// The radius and the minutes are the owner's choice and a first guess, to be
+/// settled from recorded stops (``AutoPauseEvidence``).
 public struct AutoPausePolicy: Sendable, Equatable {
     /// How long every position has to stay in one area before it is a stop.
     public var minimumStopSeconds: TimeInterval = 5 * 60
-    /// How far from where the stop began a position may be and still be at
-    /// it, before the fix's own accuracy is allowed for.
+    /// How far from where the stop began a position may be and still be at it,
+    /// before the fix's own accuracy is allowed for.
     public var stopRadiusMeters: Double = 30
     /// How much height a stop may span. Read only from fixes that carry a
     /// barometric height: a GPS altitude wanders further than this by itself.
@@ -78,9 +44,9 @@ public struct AutoPausePolicy: Sendable, Equatable {
     /// figure (`RecordingFixPolicy.maximumHorizontalAccuracy`), so a fix that
     /// may join the track is one that may begin or end a stop.
     public var maximumFixAccuracy: Double = 50
-    /// How long the fixes in the area have to show the hiker standing before
-    /// a silence may be called a stop with no motion answer and no fix to end
-    /// it. The time the recorder's distance takes to call a hiker stationary
+    /// How long the fixes in the area have to show the hiker standing before a
+    /// silence may be called a stop with no motion answer. The time the
+    /// recorder's distance takes to call a hiker stationary
     /// (`MovementThresholds.stationaryInterval`), after which it widens its
     /// filter and the fixes stop.
     public var settledSeconds: TimeInterval = 30
@@ -89,10 +55,9 @@ public struct AutoPausePolicy: Sendable, Equatable {
     /// stationary (`MovementThresholds.stationaryNetDisplacement`). A walk
     /// stays in a stop's area for half a minute, and is plainly further.
     public var settledMeters: Double = 15
-    /// How long after the last fix motion may take to say the device is
-    /// still, for the silence to be still from that fix. Any later, and the
-    /// first minutes of the silence may have been walked: into a tunnel, and
-    /// then a halt inside it.
+    /// How long after the last fix motion may take to say the device is still,
+    /// for the silence to be still from that fix. Any later, and its first
+    /// minutes may have been walked: into a tunnel, and then a halt inside it.
     public var motionLagSeconds: TimeInterval = 60
     /// The longest gap between two fixes of one walk away. A fix older than
     /// this was taken at the stop, not on the way out of it.
@@ -117,8 +82,8 @@ public struct AutoPauseWatch: Sendable, Equatable {
         case carried = "carried"
     }
 
-    /// A position as the rule reads it. Every delivered fix is one, whether
-    /// or not the recorder kept it for the track.
+    /// A position as the rule reads it. Every delivered fix is one, whether or
+    /// not the recorder kept it for the track.
     public struct Fix: Sendable, Equatable {
         public var latitude: Double
         public var longitude: Double
@@ -152,8 +117,8 @@ public struct AutoPauseWatch: Sendable, Equatable {
     public enum Event: Sendable, Equatable {
         /// The hiker has been at one place since `since`: pause from there.
         case stopped(since: Date)
-        /// The hiker has walked away, and the first fix of that walk was
-        /// taken at `since`: resume from there.
+        /// The hiker has walked away, and the first fix of that walk was taken
+        /// at `since`: resume from there.
         case departed(since: Date)
     }
 
@@ -163,10 +128,9 @@ public struct AutoPauseWatch: Sendable, Equatable {
         var anchor: Fix
         /// The fix the newest stretch of standing is measured from.
         var stillSince: Fix
-        /// Whether the fixes in the area last showed the hiker standing, as
-        /// the recorder's distance would call it: no further from
-        /// ``stillSince`` than ``AutoPausePolicy/settledMeters``, at least
-        /// ``AutoPausePolicy/settledSeconds`` after it.
+        /// Whether the fixes in the area last showed the hiker standing: no
+        /// further from ``stillSince`` than ``AutoPausePolicy/settledMeters``,
+        /// at least ``AutoPausePolicy/settledSeconds`` after it.
         var isSettled = false
 
         init(anchor: Fix) {
@@ -187,26 +151,22 @@ public struct AutoPauseWatch: Sendable, Equatable {
         case stopped(Stop)
     }
 
-    /// The most fixes a walk away is remembered by. It is over within a few:
-    /// each has to be further out than the last, and one clear of the area
-    /// ends it.
+    /// The most fixes a walk away is remembered by.
     private static let maximumOutboundFixes = 16
 
     public let policy: AutoPausePolicy
     private var state = State.walking(nil)
-    /// The newest fix this watch has taken. Fixes are stamped with when they
-    /// were taken and do not always arrive in that order; an older one is
-    /// dropped, as `MovementWatch` drops it.
+    /// The newest fix this watch has taken. Fixes do not always arrive in the
+    /// order they were taken; an older one is dropped.
     private var lastObservedAt: Date?
-    /// The newest fix good enough to say where the hiker was: where a
-    /// silence begins.
+    /// The newest fix good enough to say where the hiker was: where a silence
+    /// begins.
     private var lastPlacedAt: Date?
     /// When motion began saying the device is still, with nothing since but
     /// that or no answer, or `nil` while it says otherwise.
     private var stillSince: Date?
     /// Whether motion has said on foot or carried since ``lastPlacedAt``: a
-    /// silence walked or ridden for any part of it, which only the fix that
-    /// ends it can decide.
+    /// silence only the fix that ends it can decide.
     private var movedSinceFix = false
 
     public init(policy: AutoPausePolicy = .standard) {
@@ -236,11 +196,10 @@ public struct AutoPauseWatch: Sendable, Equatable {
     }
 
     /// Takes up a stop called before a relaunch, at `place`: the first fix
-    /// after it, because nothing of the stop's own was kept. What follows is
-    /// read as a walk away from there.
+    /// after it, because nothing of the stop's own was kept.
     ///
-    /// - Returns: whether `fix` could stand for the place. A loose one
-    ///   cannot, and leaves the watch as it was, for the next.
+    /// - Returns: whether `place` could stand for it. A loose fix cannot, and
+    ///   leaves the watch as it was, for the next.
     @discardableResult public mutating func resumeStop(at place: Fix) -> Bool {
         guard place.horizontalAccuracy > 0,
               place.horizontalAccuracy <= policy.maximumFixAccuracy,
@@ -276,7 +235,7 @@ public struct AutoPauseWatch: Sendable, Equatable {
     public mutating func tick(at now: Date, motion: Motion) -> Event? {
         // Heard before the stop could be called as well as after: a silence
         // walked in its first minutes and halted in later is a tunnel, not a
-        // stop, however still the device is when the clock runs out.
+        // stop.
         hear(motion, at: now)
         guard case .walking(let candidate?) = state,
               now.timeIntervalSince(candidate.anchor.timestamp) >= policy.minimumStopSeconds,
@@ -286,7 +245,7 @@ public struct AutoPauseWatch: Sendable, Equatable {
               !movedSinceFix, motion != .onFoot, motion != .carried
         else { return nil }
         // Still from the start of the silence, by motion, or standing before
-        // it, by the fixes, with nothing heard since to say otherwise.
+        // it, by the fixes.
         let stillThroughout = stillSince.flatMap { since in
             lastPlacedAt.map { since.timeIntervalSince($0) <= policy.motionLagSeconds }
         } ?? false
@@ -302,8 +261,8 @@ public struct AutoPauseWatch: Sendable, Equatable {
         case .onFoot, .carried:
             stillSince = nil
             if let lastPlacedAt, date > lastPlacedAt { movedSinceFix = true }
-        // A low-confidence answer ends nothing: Core Motion gives one now
-        // and then in the middle of a sit-down.
+        // A low-confidence answer ends nothing: Core Motion gives one now and
+        // then in the middle of a sit-down.
         case .unknown:
             break
         }
@@ -316,9 +275,8 @@ public struct AutoPauseWatch: Sendable, Equatable {
             return nil
         }
         // Somewhere else, or higher or lower: the place being watched was
-        // walked through, and this fix is where the next one may begin. A
-        // loose fix can say the hiker has left, but is no place to stay
-        // around.
+        // walked through, and the next one may begin here. A loose fix can say
+        // the hiker has left, but is no place to stay around.
         if isOutside(fix, of: candidate.anchor) || (canAnchor && hasClimbed(fix, from: candidate.anchor)) {
             state = .walking(canAnchor ? Candidate(anchor: fix) : nil)
             return nil
@@ -332,10 +290,10 @@ public struct AutoPauseWatch: Sendable, Equatable {
         return stop(at: candidate.anchor)
     }
 
-    /// `candidate` once `fix`, inside its area, has been read for standing,
-    /// as `RecordingDistanceAccumulator` reads a fix: the net displacement
-    /// across at least ``AutoPausePolicy/settledSeconds``, measured again
-    /// from each fix that showed the hiker moving.
+    /// `candidate` once `fix`, inside its area, has been read for standing, as
+    /// `RecordingDistanceAccumulator` reads a fix: the net displacement across
+    /// at least ``AutoPausePolicy/settledSeconds``, measured again from each
+    /// fix that showed the hiker moving.
     private func holding(_ candidate: Candidate, at fix: Fix) -> Candidate {
         guard fix.timestamp.timeIntervalSince(candidate.stillSince.timestamp) >= policy.settledSeconds else {
             return candidate
@@ -396,8 +354,8 @@ public struct AutoPauseWatch: Sendable, Equatable {
     }
 
     /// Motion says so, or the fix's own speed does while motion does not say
-    /// the device is still: a single fix's speed can be a reflection off a
-    /// wall as well as a bus.
+    /// the device is still, because a single fix's speed can be a reflection
+    /// off a wall.
     private func isCarried(_ fix: Fix) -> Bool {
         fix.motion == .carried
             || (fix.motion != .stationary && (fix.speed ?? 0) > policy.maximumOnFootSpeed)

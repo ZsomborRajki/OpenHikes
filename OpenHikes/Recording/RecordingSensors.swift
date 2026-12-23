@@ -2,9 +2,9 @@
 //  RecordingSensors.swift
 //  OpenHikes
 //
-//  Optional motion-sensor inputs used by recording. GPS remains the fallback:
-//  a missing barometer or pedometer must reduce matching quality, never make a
-//  hike impossible to save.
+//  Optional motion-sensor inputs used by recording. A missing barometer or
+//  pedometer must reduce matching quality, never make a hike impossible to
+//  save.
 //
 
 import CoreLocation
@@ -25,10 +25,7 @@ protocol RecordingElevationSource: AnyObject {
 }
 
 final class SystemRecordingElevationSource: RecordingElevationSource {
-    /// `nonisolated` so the CoreMotion callback below can log. Under
-    /// `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` a static stored property is
-    /// main-actor isolated unless it says otherwise, and this one is read from
-    /// CoreMotion's queue.
+    /// `nonisolated` because CoreMotion's queue logs through it.
     nonisolated private static let logger = Logger(
         subsystem: "OpenHikes",
         category: "RecordingElevation"
@@ -59,17 +56,10 @@ final class SystemRecordingElevationSource: RecordingElevationSource {
         #if os(iOS) && canImport(CoreMotion)
         guard isAvailable else { return }
         altimeter.stopRelativeAltitudeUpdates()
-        // `@Sendable` is load-bearing, not decoration. The project builds with
-        // `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` and `CMAltitudeHandler`
-        // is imported without `@Sendable`, so an unannotated closure here
-        // inherits this method's isolation — which is `@MainActor`, inferred
-        // from the `RecordingElevationSource` requirement it witnesses, even
-        // though the enclosing type does no main-actor work. The compiler then
-        // opens the closure with an executor assertion, CoreMotion invokes it
-        // on `queue` rather than the main thread, and the very first delivery
-        // trips `swift_task_checkIsolated`. That first delivery is whatever
-        // follows the Motion & Fitness prompt, so granting *or* refusing it
-        // crashed the moment a recording started.
+        // `@Sendable` is load-bearing. `CMAltitudeHandler` is imported without
+        // it, so the closure would be main-actor isolated, and CoreMotion's
+        // first delivery on `queue` would trap: a crash as the recording
+        // starts, whether Motion & Fitness was granted or refused.
         altimeter.startRelativeAltitudeUpdates(to: queue) { @Sendable data, error in
             if let error {
                 Self.logger.error(
@@ -136,9 +126,7 @@ final class SystemRecordingMotionSource: RecordingMotionSource {
         #if os(iOS) && canImport(CoreMotion)
         guard isAvailable else { return }
         manager.stopActivityUpdates()
-        // `@Sendable` for the same reason as the altimeter above: without it
-        // this closure inherits the witness's `@MainActor` isolation and traps
-        // when CoreMotion delivers on `queue`.
+        // `@Sendable` for the same reason as the altimeter above.
         manager.startActivityUpdates(to: queue) { @Sendable activity in
             guard let activity else {
                 handler(.unknown)
@@ -169,22 +157,15 @@ final class SystemRecordingMotionSource: RecordingMotionSource {
 }
 
 /// Slow GPS anchoring plus fast barometric deltas. The barometer supplies the
-/// profile's shape; valid GPS altitude prevents weather drift from moving the
-/// whole recording indefinitely.
+/// profile's shape, and valid GPS altitude keeps weather drift from moving the
+/// whole recording.
 nonisolated struct RecordingElevationFilter: Sendable {
     static let gpsCorrectionWeight = 0.02
 
     /// The GPS altitude a fix may contribute, or `nil` when its vertical
-    /// accuracy is missing or too loose to trust — or when the altitude
-    /// itself isn't a number.
-    ///
-    /// One function rather than one test per caller: ``RecordingPoint`` builds
-    /// its own elevation straight from a fix when no barometer is running, and
-    /// while that check was written out a second time the two shared a
-    /// threshold by coincidence. Tightening one and not the other would have
-    /// silently changed which recordings get elevation, with nothing to say so.
-    /// The rule itself is ``AltitudePolicy``'s, which the watch and the widget
-    /// apply too.
+    /// accuracy is missing or too loose to trust, or the altitude isn't a
+    /// number. ``RecordingPoint`` takes its elevation by this too when no
+    /// barometer is running.
     static func trustedAltitude(of location: CLLocation) -> CLLocationDistance? {
         AltitudePolicy.trustedAltitude(location.altitude, verticalAccuracy: location.verticalAccuracy)
     }
@@ -194,9 +175,9 @@ nonisolated struct RecordingElevationFilter: Sendable {
     private var elevationAnchor: Double?
 
     /// Whether the heights this gives are the barometer's, which are steady
-    /// from one fix to the next, or GPS altitudes alone, which wander by more
-    /// than a storey while the receiver lies still. Auto-Pause reads a height
-    /// only when it is the first kind (``AutoPausePolicy/stopHeightMeters``).
+    /// from one fix to the next, or GPS altitudes, which wander by more than a
+    /// storey while the receiver lies still. Auto-Pause reads only the first
+    /// kind (``AutoPausePolicy/stopHeightMeters``).
     var isBarometric: Bool { latestRelativeAltitude != nil }
 
     mutating func reset() {

@@ -2,25 +2,16 @@
 //  RecordingAssembly.swift
 //  OpenHikes
 //
-//  What a recording saved at Stop keeps of trail matching: the pieces its
-//  line was put together from, so the stretches the matcher moved, bridged or
-//  could not decide can still be answered for on the saved hike — see
+//  What a recording saved at Stop keeps of trail matching: the pieces its line
+//  was put together from, so that the stretches the matcher moved, bridged or
+//  could not decide can still be answered for on the saved hike. See
 //  ``RouteAssembly``.
-//
-//  A stopped recording used to wait in a review until the hiker had gone
-//  through every such stretch (#1519's part 2). It is now saved at once with
-//  each stretch's own default (``RouteReviewSection/defaultChoice``), which is
-//  the line that review saved when nothing in it was changed, and this is
-//  what makes that reversible afterwards.
 //
 //  Built by walking the matcher's legs the way
 //  ``TrailMatchResult/points(resolving:)`` joins them, a fix two legs share
-//  written once by the same rule (``RouteAssembly/isSameFix(_:_:)``), so a
-//  piece names the very points of the saved line it became. The caller holds
-//  the result to that: an assembly that does not rebuild the line it was made
-//  beside is not kept
-//  (``RecordingPreparation/forSave(points:startedAt:graph:gapDistances:)``).
-//
+//  written once by the same rule (``RouteAssembly/isSameFix(_:_:)``), so that
+//  a piece names the very points of the saved line it became.
+//  ``RecordingPreparation`` keeps no assembly that does not rebuild its line.
 
 import Foundation
 import OpenHikesData
@@ -58,12 +49,11 @@ nonisolated extension RouteReviewSection {
 }
 
 nonisolated extension RouteAssembly {
-    /// The pieces `match` resolves into with every section at its default,
-    /// or `nil` when there is no section to keep.
+    /// The pieces `match` resolves into with every section at its default, or
+    /// `nil` when there is no section to keep.
     ///
     /// - Parameter alternativeBudget: how many points the sections' other
-    ///   routes may carry between them — ``maximumAlternativeCoordinates``,
-    ///   and less only in a suite.
+    ///   routes may carry between them; less than the default only in a suite.
     static func saved(
         from match: TrailMatchResult,
         sections: [RouteReviewSection],
@@ -92,9 +82,8 @@ nonisolated extension RouteAssembly {
                   let lastLeg = section.legIndices.last
             else { continue }
             let alternatives = alternatives(of: section, within: &budget)
-            // Every route offered across it left out: nothing is left to
-            // choose between, and it was saved as its fixes, so it is ground
-            // the line keeps as it is, not a question.
+            // With every route across it left out there is nothing to choose
+            // between, so it is kept ground and not a question.
             if section.kind == .ambiguous, alternatives.isEmpty {
                 pieces = keeping(range, inPlaceOf: section.id, in: pieces)
                 continue
@@ -118,7 +107,7 @@ nonisolated extension RouteAssembly {
 
     /// `pieces` with the check `id` made kept ground, `range` of the saved
     /// line, joined to kept ground either side where they meet: the same
-    /// points, put together the same way, with no question about them.
+    /// points, put together the same way.
     static func keeping(_ range: ClosedRange<Int>, inPlaceOf id: Int, in pieces: [Piece]) -> [Piece] {
         var kept: [Piece] = []
         for piece in pieces {
@@ -133,9 +122,8 @@ nonisolated extension RouteAssembly {
         return kept
     }
 
-    /// The section's other routes, as many as still fit — see
-    /// ``maximumAlternativeCoordinates``. One left out is one the saved hike
-    /// cannot offer, and the stretch keeps its fixes.
+    /// The section's other routes, as many as still fit: see
+    /// ``maximumAlternativeCoordinates``.
     private static func alternatives(
         of section: RouteReviewSection,
         within budget: inout Int
@@ -154,8 +142,8 @@ nonisolated extension RouteAssembly {
     /// The legs joined end to end, keeping count of where each lands.
     private struct Walk {
         private(set) var pieces: [Piece] = []
-        /// Where each section's points are in the joined line, by its place
-        /// in the list of sections.
+        /// Where each section's points are in the joined line, by its place in
+        /// the list of sections.
         private(set) var ranges: [Int: ClosedRange<Int>] = [:]
         private var kept: ClosedRange<Int>?
         private var count = 0
@@ -168,7 +156,7 @@ nonisolated extension RouteAssembly {
         ) {
             guard let first = points.first, let end = points.last else { return }
             // The matcher's own rule for a fix two legs share, which the
-            // line put together again goes by too.
+            // rebuilt line goes by too.
             let joins = last?.isSameFix(as: first) ?? false
             let lower = joins ? count - 1 : count
             count += points.count - (joins ? 1 : 0)

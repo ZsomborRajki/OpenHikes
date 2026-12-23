@@ -2,9 +2,7 @@
 //  RecordingModels.swift
 //  OpenHikes
 //
-//  Pure recording values and the fix-acceptance policy. The observable leaf
-//  models the UI and map coordinator read live in RecordingObservables.swift.
-//
+//  Pure recording values and the fix-acceptance policy.
 
 import CoreLocation
 import Foundation
@@ -19,27 +17,22 @@ nonisolated struct RecordingPointFlags: OptionSet, Codable, Hashable, Sendable {
     static let widgetSourced = Self(rawValue: 1 << 2)
     static let motionStationary = Self(rawValue: 1 << 3)
     static let nonPedestrian = Self(rawValue: 1 << 4)
-    /// The stretch of route *leading to* this point was reasoned about rather
-    /// than walked under observation: the recording crossed it without
-    /// producing a fix, and the geometry is whatever ``TrailMatcher`` could
-    /// justify — a mapped trail it bridged the gap with, or a straight line
-    /// where it could not.
+    /// The stretch of route leading to this point was crossed without a fix,
+    /// and its geometry is whatever ``TrailMatcher`` could justify: a mapped
+    /// trail, or a straight line.
     ///
-    /// A property of the segment, carried on that segment's end point. That is
-    /// what lets a two-coordinate straight line across a gap be marked at all,
-    /// and it survives the `dropFirst()` join between legs because the shared
-    /// anchor is kept from the earlier leg. Never set on a fix as it arrives
-    /// from Core Location or the widget.
+    /// A property of the segment, carried on its end point. That is what lets
+    /// a two-point line across a gap be marked at all, and it survives the
+    /// join between legs. Never set on a fix as it arrives.
     static let inferred = Self(rawValue: 1 << 5)
     /// The stretch of route leading to this point is ground a walk along a
-    /// trail had already covered when a recording took over from it — see
-    /// ``RecordingSeed`` — so its length is known, and counts in full.
+    /// trail had already covered when a recording took over from it
+    /// (``RecordingSeed``), so its length is known, and counts in full.
     ///
-    /// The trail's line bends where the trail does, and is clocked at the
-    /// pace the walk's own time gives it, so a tight bend can stay inside the
-    /// small area ``RecordingDistanceAccumulator`` reads as a hiker standing
-    /// still and would retract. A property of the segment, carried on its
-    /// end point as ``inferred`` is. Never set on a fix as it arrives.
+    /// Without it, a tight bend of the trail's line can stay inside the small
+    /// area ``RecordingDistanceAccumulator`` reads as a hiker standing still
+    /// and would retract. A property of the segment, as ``inferred`` is, and
+    /// never set on a fix as it arrives.
     static let carried = Self(rawValue: 1 << 6)
 }
 
@@ -82,8 +75,7 @@ nonisolated struct RecordingPoint: Equatable, Sendable {
         speed = location.speed >= 0 ? location.speed : nil
         self.flags = flags
 
-        // Same rule as the barometric filter's, and deliberately the same
-        // function: two copies of it drifted apart silently.
+        // The same rule as the barometric filter's.
         elevation = RecordingElevationFilter.trustedAltitude(of: location)
     }
 
@@ -122,16 +114,10 @@ nonisolated struct RecordingPoint: Equatable, Sendable {
 /// The purpose keys the app asks Core Location for temporary full accuracy
 /// with.
 ///
-/// A matched pair of string literals: the value below is passed to
-/// `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)`, and the same
-/// spelling has to exist as a key inside
-/// `NSLocationTemporaryUsageDescriptionDictionary` in `OpenHikes/Info.plist`.
-/// Rename either alone and the code compiles, and a recording quietly never
-/// gets full accuracy.
-///
-/// Declared here so `InfoPlistContractTests` can assert the plist against the
-/// literal the recorder actually passes, rather than restating it and agreeing
-/// with itself.
+/// The same spelling has to be a key of
+/// `NSLocationTemporaryUsageDescriptionDictionary` in `OpenHikes/Info.plist`:
+/// with either renamed alone the code compiles, and a recording quietly never
+/// gets full accuracy. `InfoPlistContractTests` holds the two together.
 nonisolated enum LocationPurposeKey {
     static let recordHike = "RecordHike"
 }
@@ -174,26 +160,15 @@ nonisolated enum RecordingFixPolicy {
             to: location.coordinate
         )
         let impliedSpeed = displacement / interval
-        // The `interval` term is what stops this gate outranking the heartbeat
-        // below. A first fix has no predecessor and so anchors the recording on
-        // its claimed accuracy alone, and a cold start can claim a figure
-        // inside the 50 m filter while sitting materially further out than
-        // that. Every accurate fix afterwards is then measured against a place
-        // the hiker has never stood and implies a speed no walk supports;
-        // their real speed cannot rescue it either, since 1.4 m/s does not
-        // corroborate an implied 16. Without the term the lockout runs until
-        // the anchor's error divided by `maximumSpeed` has elapsed — around
-        // 19 s for 150 m, and longer the worse the anchor was — and that
-        // opening stretch of the walk is simply lost.
+        // The `interval` term keeps a bad first fix from locking the recording
+        // out. A cold start can claim an accuracy inside the filter and sit
+        // much further out, and every good fix after it then implies a speed
+        // no walk supports: around 19 s of the walk lost for an anchor 150 m
+        // out.
         //
-        // Little is given up. A teleport arrives amid a stream whose anchor is
-        // seconds old, and inside `maximumInterval` it is refused exactly as
-        // before; past it this was never a rejection but a delay, being a
-        // distance threshold that grows at `maximumSpeed` and admits the same
-        // bad fix a little later. A live recording would rather re-anchor on a
-        // position that may be wrong than hold one that is certainly stale.
-        // The `interval > 0` guard above still refuses a reordered pair, so
-        // the escape cannot admit one.
+        // Little is given up. A teleport amid a live stream is still refused,
+        // and past `maximumInterval` the speed test only ever delayed one. The
+        // `interval > 0` guard above still refuses a reordered pair.
         if impliedSpeed > maximumSpeed,
            motionState != .nonPedestrian,
            !reportedSpeed(location.speed, corroborates: impliedSpeed),
@@ -216,13 +191,11 @@ nonisolated enum RecordingFixPolicy {
     /// it, whichever is wider, the edge included.
     ///
     /// A negative reported speed is Core Location's *unavailable*, and bears
-    /// out nothing, however close the number sits. An implied speed that is
-    /// not finite is refused before the comparison, which takes only a finite
-    /// tolerance; the `interval > 0` guard in
-    /// ``accepts(_:after:motionState:now:)`` already keeps one from arriving.
+    /// out nothing. An implied speed that is not finite is refused before the
+    /// comparison, which takes only a finite tolerance.
     ///
-    /// Internal rather than private so that its suite can stand on the edge
-    /// exactly, which a fix's measured displacement never lands on.
+    /// Not private, so that its suite can stand on the edge exactly, which a
+    /// fix's measured displacement never lands on.
     static func reportedSpeed(
         _ reported: CLLocationSpeed,
         corroborates implied: CLLocationSpeed

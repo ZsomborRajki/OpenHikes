@@ -3,9 +3,7 @@
 //  OpenHikes
 //
 //  Off-main access to the App Group files a live recording shares with the
-//  widget. HikeRecorder depends on the protocol so its unit tests never touch
-//  process-global widget state.
-//
+//  widget. A protocol, so that suites never touch the widget's state.
 
 import Foundation
 import OpenHikesShared

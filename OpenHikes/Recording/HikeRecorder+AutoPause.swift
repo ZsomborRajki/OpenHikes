@@ -2,36 +2,24 @@
 //  HikeRecorder+AutoPause.swift
 //  OpenHikes
 //
-//  The recorder's half of Auto-Pause (#1470): what it does when
-//  ``AutoPauseWatch`` says the hiker has stopped at a place, and when it says
-//  they have walked on.
+//  The recorder's half of Auto-Pause: what it does when ``AutoPauseWatch``
+//  says the hiker has stopped at a place, or walked on.
 //
-//  The rule is the watch's, in `OpenHikesShared`. What is here is the three
-//  things only the recorder can do with its answers.
+//  **A pause that began minutes ago.** A stop is decided five minutes into it
+//  and counted from when it began. The journal is cut back to the fix it began
+//  at (``TrackJournal/pause(backdatedTo:)``), as a pause by hand at that
+//  moment would have left it, and the live figures are rebuilt from it. So a
+//  replay after a crash, and Stop, reach the boundaries the hiker was shown.
 //
-//  **A pause that began minutes ago.** A stop is decided five minutes into
-//  it and counted from when it began. By then the stop's first minutes are in
-//  the journal, on the map's trace and in the clock. The journal is cut back
-//  to the fix the stop began at (``TrackJournal/pause(backdatedTo:)``),
-//  which leaves it as a pause by hand at that moment would have, and the live
-//  figures are rebuilt from it, the way they are after the widget's fixes
-//  are merged. So a replay after a crash and the preparation at Stop reach
-//  the boundaries the hiker was shown, and the route a save writes carries
-//  the same `RouteBoundary` a pause by hand leaves.
-//
-//  **A pause that keeps its feed.** A pause by hand parks the sensors, and
-//  with Always access leaves significant location changes about 500 m apart.
-//  That suits a reminder and cannot pick a walk up at the shop door. An
-//  auto-pause is the app's guess, so it has to be cheap to undo: the feed
-//  stays as a standing-still recording has it, and the fixes inside the stop
-//  go to the watch and not to the track. That spends what an unpaused stop
-//  spent before this existed; spending less on a long one needs a device
-//  measurement first (*Energy policies in force* in AGENTS.md).
+//  **A pause that keeps its feed.** Significant location changes, about 500 m
+//  apart, cannot pick a walk up at the shop door. So the feed stays as a
+//  standing-still recording has it, and the fixes inside the stop go to the
+//  watch and not to the track (*Energy policies in force* in AGENTS.md).
 //
 //  **A pause that is the app's.** Only a pause the app made ends by itself.
-//  Resume during one resumes at once. Pause during one makes it the hiker's,
-//  with a pause's parking and its reminder, and so does turning the switch
-//  off, or a relaunch that finds the pause in the journal.
+//  Pause during one makes it the hiker's, with a pause's parking and its
+//  reminder, and so does turning the switch off, or a relaunch that finds the
+//  pause in the journal.
 //
 
 import CoreLocation
@@ -41,9 +29,9 @@ import OpenHikesShared
 
 /// What the recorder keeps for Auto-Pause between fixes.
 struct RecordingAutoPause {
-    /// A fix delivered during an auto-pause, with the moment it arrived: the
-    /// walk away is handed to the track afterwards, and a fix's age is judged
-    /// against when it was delivered.
+    /// A fix delivered during an auto-pause, with the moment it arrived: a
+    /// fix's age is judged against that when the walk away is handed to the
+    /// track.
     struct HeldFix {
         let location: CLLocation
         let receivedAt: Date
@@ -56,8 +44,8 @@ struct RecordingAutoPause {
     var watch: AutoPauseWatch
     /// Whether the pause in force is one the app made.
     var isPaused = false
-    /// The newest fixes of the pause in force, oldest first. Let go of from
-    /// the front once there are more than ``maximumHeldFixes``, so a `Deque`.
+    /// The newest ``maximumHeldFixes`` fixes of the pause in force, oldest
+    /// first.
     var heldFixes: Deque<HeldFix> = []
     /// Rings at ``AutoPauseWatch/decisionDate``, so a stop no fix arrives
     /// during is still called.
@@ -107,8 +95,8 @@ extension HikeRecorder {
     /// track or not.
     ///
     /// - Parameter elevation: the height the fix was given, when it was kept.
-    /// - Returns: whether the fix made a stop of the place the hiker is at.
-    ///   It is one of the stop's then, and joins no track.
+    /// - Returns: whether the fix made a stop of the place the hiker is at,
+    ///   and so joins no track.
     func observeForAutoPause(_ location: CLLocation, kept: Bool, elevation: Double?) -> Bool {
         let fix = AutoPauseWatch.Fix(
             location,
@@ -148,13 +136,10 @@ extension HikeRecorder {
 
     /// Sets the one timer a stop is called by when no fix arrives during it.
     ///
-    /// One at a time and never replaced: a hiker on the move names a new
-    /// place to watch with every few fixes, and the timer set for the first
-    /// of them asks about whichever is being watched when it rings, then
-    /// sets the next. So a walk costs a wakeup every few minutes, beside the
-    /// fixes that are already waking the app every few seconds. Once the
-    /// moment has passed undecided, nothing is set: the next fix or change
-    /// of motion asks again.
+    /// Never replaced: it asks about whichever place is being watched when it
+    /// rings, then sets the next, so a walk costs a wakeup every few minutes.
+    /// Once the moment has passed undecided nothing is set, and the next fix
+    /// or change of motion asks again.
     private func scheduleAutoPauseCheck() {
         guard autoPause.timer == nil, phase == .recording,
               let date = autoPause.watch.decisionDate else { return }
@@ -193,9 +178,8 @@ extension HikeRecorder {
         // A recording forgotten after the hike is paused here too, and its
         // feed runs on: the hiker hears of it if the pause lasts.
         movementReminders?.recordingDidAutoPause(since: stoppedAt)
-        // The distance, the clock and the trace still hold the stop's first
-        // minutes. Rebuilt from the journal once the cut above has landed,
-        // and again if the walk away gets there first.
+        // The live figures still hold the stop's first minutes. Rebuilt from
+        // the journal once the cut above has landed.
         autoPause.refresh = Task { [weak self] in
             await self?.refreshLiveStateAfterJournalMerge(expectedSessionID: sessionID, journal: journal)
         }
@@ -224,15 +208,12 @@ extension HikeRecorder {
         endAutoPause(since: since)
     }
 
-    /// Resumes the recording from `resumedAt`, the first fix of the walk
-    /// away, and hands the track the fixes of that walk.
+    /// Resumes the recording from `resumedAt`, the first fix of the walk away,
+    /// and hands the track the fixes of that walk.
     ///
-    /// Not ``resume()``: that one asks for precise location, reopens a
-    /// journal a relaunch may have closed and restarts the sensors, and waits
-    /// on each. None of it applies to a pause that kept its feed, and a wait
-    /// here would let the next fix arrive ahead of the ones held. The resume
-    /// goes on the journal's queue, where the points behind it follow in
-    /// order.
+    /// Not ``resume()``, which waits: a wait here would let the next fix in
+    /// ahead of the ones held. The resume goes on the journal's queue, where
+    /// the points behind it follow in order.
     private func endAutoPause(since resumedAt: Date) {
         let walkedAway = autoPause.heldFixes.filter { $0.location.timestamp >= resumedAt }
         autoPause.isPaused = false
@@ -253,8 +234,8 @@ extension HikeRecorder {
     }
 
     /// Makes the app's pause the hiker's: the sensors are parked and the
-    /// resume reminder armed, as ``pause()`` does for a pause by hand. The
-    /// journal already holds the pause.
+    /// resume reminder armed, as ``pause()`` does. The journal already holds
+    /// the pause.
     func takeOverAutoPause() {
         guard isAutoPaused else { return }
         resetAutoPause()
@@ -271,8 +252,8 @@ extension HikeRecorder {
         }
     }
 
-    /// Forgets the watch and any pause of the app's: a pause or a resume by
-    /// hand, and every way a recording ends.
+    /// Forgets the watch and any pause of the app's: at a pause or a resume by
+    /// hand, and at every way a recording ends.
     func resetAutoPause() {
         autoPause.timer?.cancel()
         autoPause.timer = nil

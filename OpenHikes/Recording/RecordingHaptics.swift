@@ -2,43 +2,25 @@
 //  RecordingHaptics.swift
 //  OpenHikes
 //
-//  What a recording feels like in a pocket.
+//  What a recording feels like in a pocket: one `sensoryFeedback` on
+//  `HikeRecorder.phase`, and none in a button's action, which would fire for
+//  the tap and not for whether the recorder agreed.
 //
-//  Every moment the recording screen has to offer is a phase transition —
-//  started, first fix, paused, resumed, kept, thrown away, failed — so the
-//  whole of the walk tier is one `sensoryFeedback` on `HikeRecorder.phase`,
-//  and no button on the screen is touched. Which is the point: a haptic
-//  written into a button's action fires when the *button* was tapped, and the
-//  news a hiker is waiting for is whether the recorder agreed. Stop opens a
-//  naming alert and saves some seconds later; Start waits on a fix that may
-//  not come. The phase is where those two answers arrive.
+//  At the root, in `OpenHikesView`'s background, because the map's capsule
+//  controls a recording from any screen. A `View` and not a modifier, or
+//  `phase` would become an input of the root's body (*Render isolation, in
+//  practice* in `AGENTS.md`).
 //
-//  It stands at the root, in `OpenHikesView`'s background, rather than on the
-//  recording screen: the map's capsule pauses, resumes and stops a recording
-//  from any screen — see ``MapActivityCapsule`` — and a hiker who tapped
-//  Pause there feels it as they would on the recording's own bar.
-//
-//  It is a `View` and not a modifier for the reason ``HikePhotoPinClaim`` is
-//  one, and `AGENTS.md` states it as a rule under *Render isolation, in
-//  practice*: a `sensoryFeedback` modifier is inlined into the body that
-//  declares it, so writing it on the root would register `phase` as an input
-//  of the root. The boundary costs a zero-sized `Color.clear` and says what
-//  it is.
-//
-//  Nothing here is gated on a setting. See ``HapticMoment`` for why the
-//  system's own Haptics switch is the whole answer.
-//
+//  Gated on no setting: see ``HapticMoment``.
 
 import OpenHikesShared
 import SwiftUI
 
 extension HikeRecorder.Phase {
     /// This recorder's phase in the terms ``HapticMoment/walk(from:to:)``
-    /// speaks — the shared table the watch's recorder answers to as well.
-    ///
-    /// Lossy on purpose. `waitingForFix` is the same news as the watch's
-    /// `preparing`: asked for, not yet drawing. What the table needs to tell
-    /// apart is kept from thrown away, and `saving` is what does that.
+    /// speaks, which the watch's recorder answers to as well. `waitingForFix`
+    /// is the watch's `preparing`, and `saving` is what tells kept from thrown
+    /// away.
     var hapticWalkState: HapticWalkState {
         switch self {
         case .idle: .idle
@@ -52,10 +34,8 @@ extension HikeRecorder.Phase {
     }
 }
 
-/// Plays the walk's moments, and draws nothing.
-///
-/// Sized zero and placed in a `.background`, so it is in the hierarchy — which
-/// is what a `sensoryFeedback` needs to fire — without being on the screen.
+/// Plays the walk's moments, and draws nothing. In a `.background`, because a
+/// `sensoryFeedback` fires only in the hierarchy.
 struct RecordingHaptics: View {
     let recorder: HikeRecorder
 

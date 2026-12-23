@@ -46,9 +46,9 @@ extension HikeRecorder {
         }
     }
 
-    /// This path is reached with a matching device-local journal, which is
-    /// the evidence a draft needs before it can be claimed. Keep the
-    /// claim durable even when the recovered session stays paused.
+    /// Reached with a matching device-local journal, which is the evidence a
+    /// draft needs before it can be claimed. The claim is saved even when the
+    /// recovered session stays paused.
     private func claimRecoveredDraft(_ hike: Hike) throws(RecordingFailure) {
         do {
             let previousState = try hike.resolveLocalState()
@@ -73,12 +73,9 @@ extension HikeRecorder {
         guard let sessionID,
               let hike = try existingHike(sessionID: sessionID),
               hike.isRecording else { return }
-        // A discarded draft is deleted the same way a saved hike is, sidecar
-        // and photo files included — see `HikeDeletion`. A recording draft is
-        // not an empty one on either count: the camera attaches photos to it
-        // while the walk is on, and `AutoSaveController` folds browsing tiles
-        // into whichever hike is active, which for the length of a walk is
-        // this draft.
+        // Deleted as a saved hike is, sidecar and photo files included: the
+        // camera attaches photos to a draft, and `AutoSaveController` files
+        // browsed tiles under it.
         do {
             try HikeDeletion.delete([hike], store: photoStore, save: saveModelContext)
         } catch {
@@ -94,10 +91,10 @@ extension HikeRecorder {
         )
         let orphans: [Hike]
         do {
-            // The journal is device-local; the drafts are mirrored. Neither
-            // a missing journal nor local tiles/photos authorize deleting a
-            // row another phone may still be recording into. Query positive
-            // claims afresh so drafts arriving after launch stay protected.
+            // The journal is device-local and the drafts are mirrored, so a
+            // missing journal does not authorize deleting a row another phone
+            // may still be recording into. Positive claims only, fetched
+            // afresh.
             let owned = try container.mainContext.fetch(FetchDescriptor<HikeLocalState>(
                 predicate: #Predicate { $0.ownsRecordingDraft }
             ))
@@ -114,10 +111,7 @@ extension HikeRecorder {
            orphans.contains(where: { $0.id == currentHike.id }) {
             self.currentHike = nil
         }
-        // One commit for the whole sweep, and — as in
-        // `deleteRecordingHike(sessionID:)` — nothing erased until it lands.
-        // An orphan has had a whole walk to accumulate photos and auto-saved
-        // tile keys before the launch that abandoned it.
+        // One commit for the whole sweep, and nothing erased until it lands.
         do {
             try HikeDeletion.delete(orphans, store: photoStore, save: saveModelContext)
         } catch {
@@ -125,12 +119,9 @@ extension HikeRecorder {
         }
     }
 
-    /// Where a photo the camera says it took at `shutter` stands on this
-    /// walk — see ``PhotoTrailAnchor/recordingCoordinate(atShutter:recent:latest:)``.
-    ///
-    /// Read once, when the camera hands the picture over, and never by a
-    /// body: both stores it reads are unobserved, for the reason
-    /// ``lastAcceptedPoint`` is.
+    /// Where a photo the camera says it took at `shutter` stands on this walk:
+    /// see ``PhotoTrailAnchor/recordingCoordinate(atShutter:recent:latest:)``.
+    /// Never read by a body: both stores it reads are unobserved.
     func photoCoordinate(atShutter shutter: Date?) -> CLLocationCoordinate2D? {
         PhotoTrailAnchor.recordingCoordinate(
             atShutter: shutter,

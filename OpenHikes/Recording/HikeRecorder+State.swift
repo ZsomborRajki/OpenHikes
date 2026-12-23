@@ -57,56 +57,38 @@ protocol RecordingLocationSource: AnyObject {
     func requestWhenInUseAuthorization()
     func requestTemporaryFullAccuracy() async
     func startRecordingUpdates(profile: RecordingEnergyProfile)
-    /// Re-configures an already-running session. Separate from starting one
-    /// because the energy profile changes *during* a hike — a hiker stops, a
-    /// battery drops into Low Power Mode — and tearing down and restarting
-    /// location updates to say so would drop the background activity session
-    /// with them.
+    /// Re-configures a running session, because the profile changes during a
+    /// hike. Restarting updates instead would drop the background activity
+    /// session.
     func apply(_ profile: RecordingEnergyProfile)
     func stopRecordingUpdates()
-    /// Swaps a running recording's delivery for the cheapest one that can
-    /// still notice the hiker has set off again, and back.
-    ///
-    /// Separate from the energy profile above because it is not a
-    /// configuration of the same feed: with Always authorization it is
-    /// significant-location-change monitoring, which needs neither the
-    /// background mode nor the activity session and so takes the status
-    /// indicator off the hiker's screen for the length of the pause. Only
-    /// without it does the watch stay a — deliberately coarse — continuous
-    /// feed, because a when-in-use app that stops updating location is
-    /// suspended and would notice nothing at all.
+    /// Swaps a paused recording's delivery for the cheapest one that still
+    /// notices the hiker has set off again.
     ///
     /// Started only when something will read it: see
-    /// ``MovementReminderController/recordingDidPause(at:on:)``, whose answer
-    /// is what the recorder calls this on. A pause with reminders off stops
-    /// the sensors outright, exactly as it did before either existed.
+    /// ``MovementReminderController/recordingDidPause(at:on:)``. A pause with
+    /// reminders off stops the sensors outright.
     func startMovementWatch()
     func stopMovementWatch()
-    /// Ends a background activity session this app left outstanding when a
-    /// previous launch died without stopping cleanly.
-    ///
-    /// Separate from ``stopRecordingUpdates()`` because the two have nothing
-    /// in common but the word "stop". That one releases a session *this*
-    /// process is holding; this one releases a session that outlived the
-    /// process that made it, which no reference in memory points at any more.
+    /// Ends a background activity session that a previous launch died without
+    /// stopping. ``stopRecordingUpdates()`` releases one this process holds;
+    /// nothing in memory points at this one.
     func releaseOrphanedBackgroundActivity()
 }
 
 extension RecordingLocationSource {
-    /// So a stub that only cares about start/stop is not obliged to model the
-    /// energy profile as well.
+    /// So that a stub need not model the energy profile.
     func apply(_ profile: RecordingEnergyProfile) {
         // Nothing to do: the default is to ignore the profile entirely.
     }
 
-    /// Likewise: a source with no background activity session has none to
-    /// orphan, and nothing to do here.
+    /// A source with no background activity session has none to orphan.
     func releaseOrphanedBackgroundActivity() {
         // Nothing to do: the default source holds no background session.
     }
 
-    /// And likewise: a source that models one feed keeps delivering it, which
-    /// is what a suite driving fixes into a paused recorder wants.
+    /// A source that models one feed keeps delivering it, which is what a
+    /// suite driving fixes into a paused recorder wants.
     func startMovementWatch() {
         // Nothing to do: the default source has one delivery mode.
     }
@@ -127,10 +109,9 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     /// significant-change registration, so `manager` never starts or stops it
     /// itself: see ``SignificantLocationRegistration``.
     private let movementWatch: any SignificantLocationMonitor
-    /// The profile currently pushed at `CLLocationManager`. Held so a
-    /// re-evaluation that reaches the same answer — which is most of them,
-    /// since the conditions are checked on every accepted fix — costs nothing
-    /// rather than two property writes into the location daemon.
+    /// The profile last pushed at `CLLocationManager`. Conditions are checked
+    /// on every accepted fix, and an unchanged answer must cost no call into
+    /// the location daemon.
     private var appliedProfile: RecordingEnergyProfile?
 
     #if os(iOS)
@@ -142,8 +123,8 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     #endif
 
     /// - Parameter movementWatch: the pause's client of the launch's
-    ///   ``SignificantLocationRegistration``. `nil` is for a recorder with no
-    ///   other user of that registration beside it, as in a preview.
+    ///   ``SignificantLocationRegistration``; `nil` where nothing else uses
+    ///   that registration, as in a preview.
     init(
         manager: CLLocationManager = CLLocationManager(),
         movementWatch: (any SignificantLocationMonitor)? = nil
@@ -205,21 +186,15 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     }
 
     func startRecordingUpdates(profile: RecordingEnergyProfile) {
-        // A recording feed and a pause's watch are two answers to the same
-        // question, so starting one ends the other — including a watch armed
-        // by a launch that is no longer running, which is the case
-        // ``stopMovementWatch()`` is unconditional for. The paused-watch
-        // profile is the one caller that arrives *through* this and has
-        // nothing to clear.
+        // Starting a recording feed ends a pause's watch, one armed by an
+        // earlier launch included. The paused watch is itself started through
+        // here.
         if profile != .pausedWatch { stopMovementWatch() }
         manager.activityType = .fitness
-        // Still `false`, and still deliberately. CoreLocation's automatic
-        // pause is keyed on the device looking stationary *and* the app being
-        // in the background, and it does not resume on its own — a hike that
-        // paused at a summit view could stay paused for the descent. The
-        // app's own stationary handling in ``RecordingEnergyPolicy`` raises
-        // the distance filter instead, which stops the wakeups without ever
-        // stopping delivery.
+        // Core Location's own pause does not resume by itself: a hike that
+        // paused at a summit view could stay paused for the descent.
+        // ``RecordingEnergyPolicy`` widens the distance filter instead, which
+        // never stops delivery.
         manager.pausesLocationUpdatesAutomatically = false
         #if os(iOS)
         manager.allowsBackgroundLocationUpdates = true
@@ -248,31 +223,22 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         #endif
     }
 
-    /// The two ways a paused recording can be watched, and which one this
-    /// hiker's authorization allows.
+    /// Watches a pause by what this hiker's authorization allows.
     ///
-    /// Always: significant location changes. They cost nothing — the system is
-    /// already computing them for other apps — they wake or relaunch this
-    /// process, and they arrive roughly every five hundred metres, which is
-    /// the same figure ``MovementReminderPolicy/awayMeters`` is written
-    /// against. The continuous feed, the background mode and the activity
-    /// session all go for the length of the pause, and the status indicator
-    /// goes with them: a paused hike stops showing the hiker a pill that says
-    /// their location is being used.
+    /// Always: significant location changes, which cost nothing, wake or
+    /// relaunch the process, and arrive about every 500 m, the distance
+    /// ``MovementReminderPolicy/awayMeters`` is written against. The feed, the
+    /// background mode, the activity session and the status indicator all go.
     ///
-    /// When in use: the feed has to keep running, because an app that stops
-    /// updating location is suspended and a suspended app notices nothing.
-    /// So the profile drops to ``RecordingEnergyProfile/pausedWatch`` and
-    /// everything else stays exactly where a running recording left it —
-    /// including the indicator, which is honest, since location really is
-    /// still being used.
+    /// When in use: the feed keeps running at
+    /// ``RecordingEnergyProfile/pausedWatch``, because an app that stops
+    /// updating location is suspended and notices nothing.
     func startMovementWatch() {
         #if os(iOS)
         guard movementWatch.isAlwaysAuthorized else {
-            // Started rather than merely reconfigured, because this is also
-            // the path a relaunch takes: a session recovered into a pause has
-            // no feed running to re-point, and `apply` alone would leave a
-            // watch that never delivers.
+            // Started, not merely reconfigured: a session recovered into a
+            // pause has no feed running, and `apply` alone would never
+            // deliver.
             startRecordingUpdates(profile: .pausedWatch)
             return
         }
@@ -285,56 +251,41 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         #endif
     }
 
-    /// Unconditional, and that is the point rather than an oversight.
-    ///
-    /// Significant-change monitoring outlives the process that armed it — that
-    /// is what makes it able to relaunch an app — so a launch that died during
-    /// a pause leaves a hiker's phone waking this app every five hundred
-    /// metres for a watch no object in the new process is holding. A flag
-    /// saying "this process started one" would be false in exactly that
-    /// launch, which is the one that has to clear it. The cost of being wrong
-    /// the other way is nothing: the registration passes its first call on
-    /// whichever way it goes, and drops a wish that changes nothing.
+    /// Unconditional on purpose. Significant-change monitoring outlives the
+    /// process that armed it, so a launch that died during a pause leaves one
+    /// no object here is holding, and a flag for "this process started one"
+    /// would be false exactly when it has to be cleared. The registration
+    /// drops a wish that changes nothing.
     func stopMovementWatch() {
         movementWatch.stopSignificantLocationUpdates()
     }
 
     /// Reclaims the session a previous launch left outstanding, then ends it.
     ///
-    /// The two steps are one gesture, not two. A session outlives the process
-    /// that created it on purpose — that is what lets a relaunch pick a hike
-    /// back up — but it also means a launch that *declines* to resume has no
-    /// reference to invalidate, because the object holding it died with the
-    /// previous process. Constructing one reclaims the outstanding session
-    /// rather than opening a second (the same property
-    /// ``startBackgroundActivitySession()`` relies on), so invalidating that
-    /// fresh handle ends the real thing and takes the status indicator with
-    /// it. Without this the hiker is left with a tappable location pill for
-    /// a recording the app has already decided not to continue.
+    /// A session outlives the process that created it, so a launch that does
+    /// not resume has no reference to invalidate. Constructing one reclaims
+    /// the outstanding session instead of opening a second, and invalidating
+    /// it ends the real one. Without this the location pill stays up for a
+    /// recording the app is not continuing.
     func releaseOrphanedBackgroundActivity() {
         #if os(iOS)
-        // A session this process owns belongs to a live recording. Ending it
-        // here would silently stop that recording, so hand it to the code
-        // that also tears down location updates.
+        // A session this process holds belongs to a live recording, so it ends
+        // with the location updates, never by itself.
         guard backgroundSession == nil else {
             stopRecordingUpdates()
             return
         }
-        // Reclaiming needs the authorization that created it. Without that,
-        // constructing a session would prompt for location on launch to end
-        // something the system has already ended for us.
+        // Without the authorization that created it, constructing a session
+        // would prompt for location at launch.
         guard authorization == .authorized else { return }
         CLBackgroundActivitySession().invalidate()
         #endif
     }
 
     #if os(iOS)
-    /// Ends the session this process is holding, if it is holding one.
-    ///
-    /// Factored out because a *pause* ends one too, and the two paths must not
-    /// disagree about what ending it involves: the diagnostics task is drained
-    /// from the session, so a session invalidated with the task still running
-    /// leaves a loop waiting on something that will never report again.
+    /// Ends the session this process holds, if any, for a stop and a pause
+    /// alike. The diagnostics task goes first: left running, it waits on a
+    /// session that never reports again.
     private func endBackgroundActivitySession() {
         sessionDiagnostics?.cancel()
         sessionDiagnostics = nil
@@ -342,33 +293,22 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         backgroundSession = nil
     }
 
-    /// Starts — or, after a relaunch, reclaims — the session that keeps this
-    /// app in use for as long as it is recording.
+    /// Starts, or after a relaunch reclaims, the session that keeps this app
+    /// in use for as long as it is recording.
     ///
-    /// Additive to `allowsBackgroundLocationUpdates` above, not a replacement
-    /// for it. That flag is still the thing that permits delivery at all, and
-    /// dropping it in favour of this would stop background recording
-    /// *silently* — the one failure a hike recorder cannot afford, and one no
-    /// simulator run would catch.
+    /// It is additive to `allowsBackgroundLocationUpdates`, which still
+    /// permits delivery: dropping that flag would stop background recording
+    /// silently, and no simulator run would catch it. The session keeps
+    /// When-In-Use authorization applying once the screen locks, and makes the
+    /// status indicator lead back to the app.
     ///
-    /// What the session adds is standing. While it is active the app counts as
-    /// in direct use, so the When-In-Use authorization this source asks for
-    /// keeps applying once the screen locks, instead of the recording becoming
-    /// eligible for the `insufficientlyInUse` suspension CoreLocation reports
-    /// below. It also makes the status indicator *tappable*: the hiker who
-    /// notices the blue pill can get back to the recording from it, rather
-    /// than only being told the recording exists.
-    ///
-    /// Creating one is also how an existing session is reclaimed. CoreLocation
-    /// keeps an active session outstanding across a relaunch, but only for an
-    /// app that claims it immediately on the next run — otherwise it ends.
-    /// `HikeRecorder.init` starts journal recovery straight away and the
-    /// resume path there calls `startRecordingUpdates()`, so the claim lands
-    /// on the same launch that recovers the track rather than one interaction
-    /// later.
+    /// Core Location keeps a session across a relaunch only for an app that
+    /// claims it at once. `HikeRecorder.init` starts journal recovery, whose
+    /// resume path calls `startRecordingUpdates(profile:)`, so the claim lands
+    /// on that launch.
     private func startBackgroundActivitySession() {
-        // A second session would be a second claim on the same activity, and
-        // only one can be held here to invalidate when recording stops.
+        // A second session could not be held here to invalidate when recording
+        // stops.
         guard backgroundSession == nil else { return }
         let session = CLBackgroundActivitySession()
         backgroundSession = session
@@ -378,21 +318,13 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         sessionDiagnostics = Task { await Self.logDiagnostics(of: session) }
     }
 
-    /// Logs the reasons CoreLocation gives for a session that has stopped
-    /// counting as in use.
+    /// Logs why Core Location says a session has stopped counting as in use,
+    /// in release builds too: nothing else can explain a hike that stopped
+    /// recording.
     ///
-    /// Nothing reads these but Console, and that is the point: "my hike
-    /// stopped recording" otherwise has no answer at all, and by the time it
-    /// is asked the hiker is off the mountain and the state that would have
-    /// explained it is gone. Deliberately not `#if DEBUG` — a debug build is
-    /// exactly where this never happens.
-    ///
-    /// Never entered on a Mac, whose CoreLocation overlay has none of the
-    /// diagnostics. The app links it weakly so that the launch survives, which
-    /// leaves those symbols bound to nothing. The caller asks, because a guard
-    /// in here would come too late: this function looks up the metadata of
-    /// `Diagnostic` and its iterator as it is entered, before its first line
-    /// runs (*The Mac* in AGENTS.md).
+    /// Never entered on a Mac, whose Core Location overlay lacks the
+    /// diagnostics. The caller asks, because this function looks up the
+    /// metadata of `Diagnostic` as it is entered (*The Mac* in AGENTS.md).
     private static func logDiagnostics(of session: CLBackgroundActivitySession) async {
         do {
             for try await diagnostic in session.diagnostics {

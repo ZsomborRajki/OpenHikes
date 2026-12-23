@@ -3,21 +3,14 @@
 //  OpenHikes
 //
 //  The Stop question, put up: the name alert, and the discard alert that
-//  follows it — see ``RecordingStopQuestion``.
+//  follows it. See ``RecordingStopQuestion``.
 //
-//  Presented with what the map's controls open — see ``MapControlModals`` —
-//  because one of the two Stops is a map control: the capsule standing in
-//  for the recording screen's bar. A place card can be up over the map sheet
-//  when it is tapped, and an alert put up from under the card takes the card
-//  down to come up.
+//  Presented through ``MapControlModals``, because the map's capsule has a
+//  Stop: a place card can be up when it is tapped, and an alert put up from
+//  under the card takes the card down.
 //
-//  The discard question is an alert, never a dialog, even where it is asked
-//  on its own. It also follows the name alert's *Discard Recording*, and a
-//  `confirmationDialog` raised from an alert's button is never presented:
-//  measured on iOS 27.2, the button's action runs while the alert is still on
-//  its way down, the dialog's flag reads true in the pass after it, and
-//  nothing comes up. An alert raised the same way does follow the first.
-//
+//  The discard question is an alert, never a dialog: a `confirmationDialog`
+//  raised from an alert's button is never presented (measured on iOS 27.2).
 
 import SwiftUI
 
@@ -44,12 +37,8 @@ private struct RecordingStopAlerts: ViewModifier {
         content
             .photoGalleryGivesWay(while: question.isAskingName || question.isConfirmingDiscard)
             .alert("Name Your Hike", isPresented: modals.binding($question.isAskingName, for: presenter)) {
-                // The offered name is the field's text, and under it the
-                // field's placeholder: a hiker who clears the field and saves
-                // is still shown what the hike will be called. Either way it
-                // is the name the save writes rather than one asked for again
-                // when the save comes. By then the town may have answered,
-                // and the walk gone on under the alert.
+                // The placeholder too, because a hiker who clears the field
+                // and saves still gets the offered name.
                 TextField(
                     question.offeredTitle ?? String(localized: "Hike name"),
                     text: $question.nameDraft
@@ -57,9 +46,8 @@ private struct RecordingStopAlerts: ViewModifier {
                 Button("Save") {
                     Task { await question.save() }
                 }
-                // The other way a recording ends, beside the one that keeps
-                // it, so that throwing a walk away does not take a pause
-                // first. It still asks.
+                // Beside the ending that keeps the walk, so that throwing one
+                // away does not take a pause first. It still asks.
                 Button("Discard Recording", role: .destructive) {
                     question.discardInstead()
                 }
@@ -78,10 +66,8 @@ private struct RecordingStopAlerts: ViewModifier {
             } message: {
                 Text("The recorded track cannot be recovered after it is discarded.")
             }
-            // The offered name opens selected, so the first key typed
-            // replaces it and a tap in the field keeps it to be edited. Asked
-            // of the field itself, because an alert does not hear a
-            // `selection:` binding — see ``AlertTextSelection``. Only by the
+            // Selected through the field itself, because an alert ignores a
+            // `selection:` binding: see ``AlertTextSelection``. Only by the
             // presenter that put the alert up.
             .selectsAlertText(
                 question.offeredTitle,

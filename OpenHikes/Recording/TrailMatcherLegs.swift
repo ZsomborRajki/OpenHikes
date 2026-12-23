@@ -4,9 +4,7 @@
 //
 //  Turning the Viterbi path into legs: what each stretch between two
 //  consecutive fixes was matched to, what it draws, and what else it could
-//  have drawn. Split from `TrailMatcher.swift`, which owns the model and the
-//  Viterbi pass that produces the input to this.
-//
+//  have drawn.
 
 import CoreLocation
 import Foundation
@@ -36,8 +34,7 @@ nonisolated extension TrailMatcher {
     /// onto the graph if it can be.
     ///
     /// A leg with no usable pair of candidates, or one the router could not
-    /// connect, has no transition: there is nothing to choose between, so the
-    /// hiker is not asked about it.
+    /// connect, has no transition, and the hiker is not asked about it.
     private static func matchLeg(
         points: [RecordingPoint],
         at indexInPoints: Int,
@@ -157,9 +154,7 @@ nonisolated extension TrailMatcher {
         return (output, matchLegs)
     }
 
-    /// The reviewable record of one leg: what it drew, what else it could have
-    /// drawn, and — when nothing was observed across it — how long the
-    /// recording was silent and whether a trail was found to bridge it.
+    /// The reviewable record of one leg.
     static func matchLeg(
         _ leg: MatchLeg,
         at legIndex: Int,
@@ -190,13 +185,11 @@ nonisolated extension TrailMatcher {
     /// The pair of recorded fixes a leg spans, as the review's "use GPS only"
     /// choice would draw them.
     ///
-    /// Choosing GPS across a gap does not make the straight line between two
-    /// distant fixes a measurement — nobody observed that ground either way —
-    /// so the marking follows the leg rather than the choice made about it.
+    /// The marking follows the leg and not the choice, because choosing GPS
+    /// across a gap does not make the straight line a measurement.
     ///
-    /// A confident leg beside it draws the same fix on the trail instead
-    /// (``buildAnchoredPoints(points:legs:selected:)``). Where the two legs
-    /// meet it is still one fix, written once — see
+    /// A confident leg beside it draws the same fix on the trail instead.
+    /// Where the two meet it is still one fix, written once: see
     /// ``RecordingPoint/isSameFix(as:)``.
     static func rawLegPoints(
         from start: RecordingPoint,
@@ -238,13 +231,9 @@ nonisolated extension TrailMatcher {
             }
     }
 
-    /// What a non-confident leg can offer the hiker to choose between.
-    ///
-    /// A sparse leg was routed several ways and keeps its ranked runner-up.
-    /// A dense one was routed once, so the only choice it can put is the trail
-    /// it found against the raw line it drew — and that is worth putting only
-    /// when abstaining actually shortened the walk, which is what
-    /// ``minimumDeclinedDetourMeters`` decides and documents.
+    /// What a non-confident leg can offer the hiker to choose between. A
+    /// sparse leg keeps its ranked runner-up. A dense one was routed once, and
+    /// offers the trail it found only past ``minimumDeclinedDetourMeters``.
     private static func transitionCandidates(
         of transition: TrailMatcherTransition,
         fromAnchor: RecordingPoint,

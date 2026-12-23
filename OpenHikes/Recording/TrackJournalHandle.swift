@@ -2,14 +2,10 @@
 //  TrackJournalHandle.swift
 //  OpenHikes
 //
-//  The calls `TrackJournal` makes on its open file, and nothing else.
-//
-//  A seam for the suites, not an indirection the app needs: a short write
-//  under storage pressure, or a `synchronize()` that fails after the bytes
-//  went out, cannot be produced on demand from a real disk, and those are
-//  the two failures the journal has to roll back from. `FileHandle` is the
-//  only conformance the app ever opens.
-//
+//  The calls `TrackJournal` makes on its open file. A seam for the suites: a
+//  short write, or a `synchronize()` that fails after the bytes went out, are
+//  the two failures the journal has to roll back from, and no real disk gives
+//  either on demand.
 
 import Foundation
 

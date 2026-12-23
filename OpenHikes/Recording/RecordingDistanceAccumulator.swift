@@ -9,23 +9,19 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 
-/// Distance accumulation that can retract a short window of GPS wander when
-/// the hiker has remained within one small area for long enough.
+/// The recording's running figures: distance, which takes back the GPS wander
+/// of a hiker who stood still, and the climb, clocks and segments beside it.
 ///
-/// It also keeps the recording's running elevation totals. Not because climb
-/// and distance belong together, but because this is the one place every
-/// accepted point passes through exactly once — on the live path and on the
-/// replay that rebuilds state from the journal — so a total kept here cannot
-/// be left behind by a reset that only half the paths know about.
+/// They are kept together because every accepted point passes through
+/// ``append(_:)`` exactly once, live and on the replay that rebuilds state
+/// from the journal. A total kept anywhere else is wrong after a recovery.
 nonisolated struct RecordingDistanceAccumulator: Sendable {
     private(set) var distanceMeters = 0.0
-    /// Whether the hiker is standing still, by the rule that takes their GPS
+    /// Whether the hiker is standing still, by the rule that takes their
     /// wander back out of ``distanceMeters``.
     var isStationary: Bool { stationaryAnchor != nil }
-    /// Time actually spent recording: the sum of the gaps between consecutive
-    /// accepted points, minus the gap a pause opened. Averaging distance over
-    /// wall-clock instead would let a long lunch stop drag the average speed
-    /// down for a walk the recorder wasn't even watching.
+    /// Time spent recording: the gaps between consecutive accepted points,
+    /// without the one a pause opened.
     private(set) var recordedDuration = 0.0
 
     private var elevation = ElevationAccumulator()
@@ -36,34 +32,19 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
     /// Where the hiker came to stand still, and `nil` while they are walking.
     private var stationaryAnchor: RecordingPoint?
     private var motionStationaryStartedAt: Date?
-    /// Moving time, by the same rule a *saved* route is measured with.
-    ///
-    /// Deliberately `MovingTimeAccumulator` rather than a second subtraction
-    /// off ``recordedDuration``: a hiker who watched "2h 10m moving" tick
-    /// during the hike and then opens the saved hike to find "1h 58m" has
-    /// been shown two numbers with one name, and neither is checkable. This
-    /// is the same type the detail screen's figure comes from, fed the same
-    /// points, so the live readout is a preview of the saved one rather than
-    /// an independent estimate of it.
+    /// Moving time, by the type a saved route's is measured with and fed the
+    /// same points, so that the live figure is the saved one.
     private var movingTime = MovingTimeAccumulator()
     /// The trailing window the live speed is read off, oldest first: each
-    /// entry is a fix's timestamp against the total distance as it stood
-    /// after that fix. Bounded by ``recentSpeedWindow`` rather than by the
-    /// length of the walk, so a six-hour hike holds a couple of dozen entries
-    /// here rather than thousands.
+    /// fix's timestamp and the total distance after it.
     private var recentWindow: Deque<RecentSample> = []
-    /// The segments the walk's pauses have cut it into so far — see
-    /// ``RecordingSegmentLedger``.
+    /// The segments the walk's pauses have cut it into so far.
     private(set) var segments = RecordingSegmentLedger()
-    /// The legs the walk's pauses have opened so far, each from the last
-    /// point before a pause to the first after it, for the shape the live
-    /// line is read as at Stop — see ``RouteShape/PausedLeg``. The line it is
-    /// read off, ``RecordingTrace/recordedCoordinates``, is joined across
-    /// them, and a pause can carry a hiker a long way. One entry per pause,
-    /// so a few dozen at the most.
+    /// The legs the walk's pauses have opened, for reading the line's shape at
+    /// Stop: ``RecordingTrace/recordedCoordinates`` is joined across them, and
+    /// a pause can carry a hiker a long way.
     private(set) var pausedLegs: [RouteShape.PausedLeg] = []
-    /// Whether the walk so far has a leg the save would keep — see
-    /// ``hasWalkedLeg``.
+    /// What ``hasWalkedLeg`` is read off.
     private var walkedLegs = TrailRuns.WalkedLegReading()
 
     private struct RecentSample {
@@ -71,57 +52,37 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
         let distanceMeters: Double
     }
 
-    /// How long a hiker has to stay inside one small area before the
-    /// recording stops calling it walking, and how small that area is.
-    ///
-    /// Names for ``MovementThresholds``' figures, never figures of their own:
+    /// ``MovementThresholds``' figures, never figures of their own:
     /// ``MovingTimeAccumulator`` reads the same two, and "standing still" has
     /// to mean one thing live and on the saved hike.
     static let stationaryInterval = MovementThresholds.stationaryInterval
     static let stationaryNetDisplacement = MovementThresholds.stationaryNetDisplacement
     private static let resumeDisplacement: CLLocationDistance = 20
 
-    /// How far back ``recentSpeedMetersPerSecond`` looks.
-    ///
-    /// Five minutes is the shortest window that survives the thing it is for.
-    /// A live speed exists because the average stops moving — an hour in, a
-    /// steep half-kilometre barely disturbs it — and the hiker wants to know
-    /// what they are doing *now*. Any shorter and it is reporting GPS noise
-    /// and the gaps between fixes rather than the walk: accepted fixes can be
-    /// ten seconds apart on open ground and a minute apart under trees, so a
-    /// one-minute window is two samples in the woods and thirty in a field,
-    /// and would read as a speed that changes with the tree cover.
+    /// How far back ``recentSpeedMetersPerSecond`` looks. Accepted fixes can
+    /// be ten seconds apart on open ground and a minute apart under trees, so
+    /// a much shorter window would read as a speed that changes with the tree
+    /// cover.
     static let recentSpeedWindow: TimeInterval = 300
-    /// The shortest span that may be divided into a speed. Below it the answer
-    /// is dominated by whichever two fixes happen to be in the window, so
-    /// there is no figure rather than a jumpy one — which is also what the
-    /// first minute of every walk gets.
+    /// The shortest span that may be divided into a speed. Below it the two
+    /// fixes that happen to be in the window decide the answer.
     static let minimumRecentSpeedSpan: TimeInterval = 60
 
-    /// Distance over ``recordedDuration``. The widget's chip and the Live
-    /// Activity show this figure, and the watch and a walk's share card divide
-    /// by the same clock. It is not moving time, on purpose: see *Settled
-    /// decisions* in the repository instructions.
+    /// Distance over ``recordedDuration``, the clock the watch and a walk's
+    /// share card divide by too. Not moving time, on purpose: see *Settled
+    /// decisions* in AGENTS.md.
     var averageSpeedMetersPerSecond: Double? {
         recordedDuration > 0 ? distanceMeters / recordedDuration : nil
     }
 
-    /// Seconds spent actually walking, as opposed to standing about with the
-    /// recording running. Never `nil`: zero is the true answer for a walk that
-    /// has not started moving, where distance-over-time has no answer at all.
+    /// Seconds spent walking. Zero for a walk that has not started moving.
     var movingSeconds: TimeInterval {
         movingTime.seconds
     }
 
     /// Speed over the last ``recentSpeedWindow``, or `nil` until the window
-    /// spans ``minimumRecentSpeedSpan``.
-    ///
-    /// Clamped at zero because ``distanceMeters`` can be *retracted*: a
-    /// stationary window hands back the wander it accumulated, which leaves
-    /// the newest total below one taken minutes earlier. That is the intended
-    /// behaviour of the retraction and reads correctly here as a speed of
-    /// zero — the hiker really has gone nowhere — rather than as the negative
-    /// speed the subtraction literally produces.
+    /// spans ``minimumRecentSpeedSpan``. Clamped at zero, because a retraction
+    /// can leave the newest total below an earlier one.
     var recentSpeedMetersPerSecond: Double? {
         guard let anchor = recentWindow.first,
               let latest = recentWindow.last else { return nil }
@@ -130,53 +91,31 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
         return max(0, latest.distanceMeters - anchor.distanceMeters) / span
     }
 
-    /// Whether a leg of the walk so far was walked rather than paused
-    /// across, by the rule a recording is saved by
-    /// (``RecordingPreparation/hasWalkedLeg(_:)``): what Stop asks of the
-    /// live figures before it offers a name — see ``RecordingStopStep``.
-    ///
-    /// Kept here rather than on `RecordingStats`: every kept point passes
-    /// through here, live and on the replay that rebuilds state from the
-    /// journal, and nothing draws the answer, which the recorder holds out
-    /// of observation with the rest of this accumulator, so its turning
-    /// costs no view a pass.
+    /// Whether a leg of the walk so far was walked and not paused across:
+    /// ``RecordingPreparation/hasWalkedLeg(_:)`` of the live figures, for
+    /// ``RecordingStopStep``.
     var hasWalkedLeg: Bool { walkedLegs.hasWalkedLeg }
 
-    /// Metres climbed so far, or `nil` until two points have carried a
-    /// trusted altitude — see ``ElevationAccumulator/hasChange``.
+    /// Metres climbed so far, or `nil` until two points have carried a trusted
+    /// altitude: see ``ElevationAccumulator/hasChange``.
     ///
-    /// Unlike distance, this is never retracted. A stationary window is GPS
-    /// wandering across the ground, which the altitude filter has already
-    /// smoothed vertically; subtracting a climb that the hiker's own legs
-    /// may well have made would be the larger error.
-    ///
-    /// A resume does end the run being counted, as it does in the watch's
-    /// accumulator: the height either side of a pause is two observations,
-    /// and the lift or the drive between them is not a climb.
+    /// Never retracted: a stationary window is wander across the ground, and
+    /// the climb may well have been made by legs. A resume ends the run being
+    /// counted, because the lift or drive during a pause is no climb.
     var elevationGainMeters: Double? {
         elevation.hasChange ? elevation.gainMeters : nil
     }
 
-    /// Metres descended so far, by the same rule as
-    /// ``elevationGainMeters`` — the same accumulator, the same deadband and
-    /// the same barometric fusion upstream of it — and `nil` in the same
-    /// case. Never retracted, for the same reason the climb is not.
+    /// Metres descended so far, by the rule of ``elevationGainMeters``.
     var elevationLossMeters: Double? {
         elevation.hasChange ? elevation.lossMeters : nil
     }
 
     /// Feeds one accepted fix in.
-    ///
-    /// Every measure is updated here because this is the one place every
-    /// accepted point passes through exactly once — on the live path and on
-    /// the replay that rebuilds state from the journal. A moving clock or a
-    /// speed window fed from either of those call sites alone would be
-    /// silently wrong after a recovery.
     mutating func append(_ point: RecordingPoint) {
-        // The speed window measures across the gap between points, so one kept
-        // over a pause would count the pause as walking. ``movingTime`` is not
-        // reset with it: it drops the paused leg itself, at the point's
-        // ``RouteBoundary``, and holds the seconds walked before the pause.
+        // The speed window measures between points, so one kept over a pause
+        // would count the pause as walking. ``movingTime`` drops the paused
+        // leg itself, at the point's ``RouteBoundary``.
         if point.flags.contains(.resumed) {
             recentWindow.removeAll(keepingCapacity: true)
             if let previous {
@@ -190,22 +129,16 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
         segments.record(point, distanceMeters: distanceMeters)
     }
 
-    /// Trims the trailing window and adds `point` to it.
-    ///
-    /// The window keeps the newest sample that is still a full
-    /// ``recentSpeedWindow`` behind the latest, rather than dropping
-    /// everything older than the cutoff: dropping them all would leave the
-    /// span shorter than the window and the speed measured over whatever was
-    /// left. It is the same shape ``MovingTimeAccumulator/trim(newest:)``
-    /// uses, for the same reason.
+    /// Adds a sample and trims the window, keeping the newest one that is
+    /// still a full ``recentSpeedWindow`` behind the latest: dropping it too
+    /// would leave the span shorter than the window.
     private mutating func appendRecentSample(
         at timestamp: Date,
         distanceMeters: Double
     ) {
-        // A fix that does not advance the clock cannot bound a speed, and
-        // making it the anchor would divide by a span running backwards.
-        // `RecordingFixPolicy` refuses these live; a journal replayed after a
-        // crash is the path that can still carry one.
+        // A journal replayed after a crash can carry a fix that does not
+        // advance the clock, and as the anchor it would give a span running
+        // backwards.
         if let latest = recentWindow.last,
            timestamp <= latest.timestamp { return }
         recentWindow.append(
@@ -220,9 +153,8 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
 
     /// Counts the leg that ends at `point`, and moves ``previous`` on to it.
     private mutating func accumulate(_ point: RecordingPoint) {
-        // Through the route point rather than the flag, so the live climb and
-        // the saved one end their runs at a pause by one rule:
-        // `routeCoordinate` is where `.resumed` becomes the route's boundary.
+        // Through the route point and not the flag, so that the live climb and
+        // the saved one end their runs at a pause by one rule.
         elevation.record(point.routeCoordinate)
         // Before any return: a point that counts no leg still starts or ends
         // the time the motion sensors have called the hiker still.
@@ -235,7 +167,7 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
         recordedDuration += max(0, point.timestamp.timeIntervalSince(previous.timestamp))
 
         // Carried ground is never weighed for stillness, so it ends a stop
-        // too, and counts from the point before it rather than the anchor.
+        // too, and counts from the point before it and not from the anchor.
         let isCarried = point.flags.contains(.carried)
         if let stationaryAnchor, !isCarried {
             let displacement = RouteGeometry.distanceMeters(
