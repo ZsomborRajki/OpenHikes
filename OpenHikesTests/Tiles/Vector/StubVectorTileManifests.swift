@@ -8,36 +8,44 @@
 
 import Foundation
 @testable import OpenHikes
-import Synchronization
+import Testing
 
-/// Answers every read with the manifest it holds, or fails where it holds
-/// none, as a server that cannot be reached does.
-nonisolated final class StubVectorTileManifests: VectorTileManifestServing {
-    private struct State {
-        var answer: VectorTileArchiveManifest?
-        var reads = 0
+nonisolated extension StubTileServer {
+    /// A server that gives the map `manifest` and nothing else, or fails where
+    /// it is `nil`.
+    convenience init(manifest: VectorTileArchiveManifest?) {
+        let answer = Self.manifest(manifest.map { TileServerManifest(map: $0, squares: [:]) })
+        self.init(["manifest.json": [answer]])
     }
 
-    private let state: Mutex<State>
+    /// How often the manifest was asked for.
+    var manifestReads: Int { paths.count { $0 == "manifest.json" } }
 
-    init(_ answer: VectorTileArchiveManifest?) {
-        state = Mutex(State(answer: answer))
+    /// The one reader of a launch that asks this server.
+    func manifests(
+        bundled: TileServerManifest? = nil,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+        holding held: HeldRequest? = nil
+    ) throws -> TileServerManifestReader {
+        TileServerManifestReader(
+            server: try #require(URL(string: "https://tiles.example/")),
+            bundled: bundled,
+            now: now,
+            transport: held.map(transport(holding:)) ?? transport
+        )
     }
+}
 
-    var reads: Int { state.withLock { $0.reads } }
+/// A manifest as the server writes it, which the app never does.
+nonisolated struct ServedManifest: Encodable {
+    let manifest: TileServerManifest
 
-    func answer(with manifest: VectorTileArchiveManifest?) {
-        state.withLock { $0.answer = manifest }
-    }
-
-    @concurrent
-    func manifest() async throws -> VectorTileArchiveManifest {
-        let answer = state.withLock { state in
-            state.reads += 1
-            return state.answer
+    func encode(to encoder: any Encoder) throws {
+        try manifest.map.encode(to: encoder)
+        var lists = encoder.container(keyedBy: SquareArchive.self)
+        for (set, archives) in manifest.squares {
+            try lists.encode(archives, forKey: set)
         }
-        guard let answer else { throw URLError(.cannotConnectToHost) }
-        return answer
     }
 }
 

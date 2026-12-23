@@ -48,9 +48,8 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
         OverpassCache.folder("ElevationSquares")
     }
 
-    /// Shared, so that the server's list of archives is read once an hour and
-    /// not once an answer. Asked for only behind the composition root's
-    /// guards, so no suite reaches it.
+    /// Asked for only behind the composition root's guards, so no suite reaches
+    /// it.
     static let live = Self(
         server: SquareArchiveServer.live(
             .elevation,

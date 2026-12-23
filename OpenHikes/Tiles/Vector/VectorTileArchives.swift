@@ -2,9 +2,9 @@
 //  VectorTileArchives.swift
 //  OpenHikes
 //
-//  The archives the vector providers are drawn from now, and the reading of the
-//  tile server's manifest that moves them. A launch draws from the newer of the
-//  bundled manifest and the newest one this device has read.
+//  The archives the vector providers are drawn from now, which the tile server's
+//  manifest moves (``TileServerManifestReader``). A launch draws from the newer
+//  of the bundled manifest and the newest one the map has kept.
 //
 //  A drawn tile's cache key names neither its archives, its language nor its
 //  style (``VectorTileDrawing``). So the three are kept on disk with the time
@@ -20,46 +20,15 @@ import Foundation
 import os
 import Synchronization
 
-protocol VectorTileManifestServing: Sendable {
-    @concurrent
-    func manifest() async throws -> VectorTileArchiveManifest
-}
-
-/// The OpenHikes tile server's manifest, `manifest.json` at its root.
-nonisolated struct VectorTileManifestServer: VectorTileManifestServing {
-    let root: URL
-
-    enum Failure: Error {
-        case status(Int)
-    }
-
-    @concurrent
-    func manifest() async throws -> VectorTileArchiveManifest {
-        var request = URLRequest(
-            url: root.appending(path: "manifest.json"),
-            cachePolicy: .reloadRevalidatingCacheData,
-            timeoutInterval: VectorTileClient.requestTimeout
-        )
-        request.setValue(TileCache.userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == Self.httpOK else { throw Failure.status(status) }
-        return try JSONDecoder().decode(VectorTileArchiveManifest.self, from: data)
-    }
-
-    private static let httpOK = 200
-}
-
 nonisolated final class VectorTileArchives: Sendable {
     static let server = URL(string: "https://tiles.openhikes.app/")!
-    /// How long after a read the app's coming to the front reads nothing.
-    static let readInterval: Duration = .seconds(3600)
-    /// How long after a read a retired archive does not have it read again: a
-    /// manifest that still names the archive is not mended by asking at once.
-    static let retiredReadInterval: Duration = .seconds(60)
+    /// Whether the map may ask the network now, which the relief asks by too.
+    static let mayAsk: @Sendable () -> Bool = {
+        TileNetworkPolicy.decide(.interactive, conditions: TileCache.shared.networkConditions).isAllowed
+    }
 
-    /// What a device keeps on disk: the newest manifest it has read, and what
-    /// it has drawn from and how, since when.
+    /// What a device keeps on disk: the newest manifest the map has taken, and
+    /// what it has drawn from and how, since when.
     struct Kept: Codable, Equatable, Sendable {
         var manifest: VectorTileArchiveManifest
         /// What this build draws by it.
@@ -102,10 +71,6 @@ nonisolated final class VectorTileArchives: Sendable {
         /// language before would find the old record and take every tile drawn
         /// since for current.
         var written: Kept?
-        var reading: Task<Void, Never>?
-        var lastRead: ContinuousClock.Instant?
-        /// Whether the last read due could not be made, or failed.
-        var lastReadFailed = false
     }
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "VectorTiles")
@@ -119,10 +84,9 @@ nonisolated final class VectorTileArchives: Sendable {
     /// order from the one `State/written` records. Never taken under `state`.
     private let keeping = Mutex(())
     private let server: URL
-    private let manifests: (any VectorTileManifestServing)?
+    private let manifests: TileServerManifestReader?
     private let file: URL?
     private let mayAsk: @Sendable () -> Bool
-    private let now: @Sendable () -> ContinuousClock.Instant
     private let didMove: @Sendable () -> Void
 
     private init(
@@ -134,10 +98,9 @@ nonisolated final class VectorTileArchives: Sendable {
         language: String,
         drawing: String,
         server: URL,
-        manifests: (any VectorTileManifestServing)?,
+        manifests: TileServerManifestReader?,
         file: URL?,
         mayAsk: @escaping @Sendable () -> Bool,
-        now: @escaping @Sendable () -> ContinuousClock.Instant,
         didMove: @escaping @Sendable () -> Void
     ) {
         state = Mutex(State(source: source, manifest: manifest, since: since, written: written))
@@ -148,7 +111,6 @@ nonisolated final class VectorTileArchives: Sendable {
         self.manifests = manifests
         self.file = file
         self.mayAsk = mayAsk
-        self.now = now
         self.didMove = didMove
     }
 
@@ -159,8 +121,7 @@ nonisolated final class VectorTileArchives: Sendable {
         providerIDs: Set<String>,
         language: String = VectorTileLabels.appLanguage,
         server: URL = VectorTileArchives.server,
-        manifests: (any VectorTileManifestServing)? = nil,
-        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+        manifests: TileServerManifestReader? = nil,
         didMove: @escaping @Sendable () -> Void = { /* no-op default */ }
     ) {
         self.init(
@@ -175,7 +136,6 @@ nonisolated final class VectorTileArchives: Sendable {
             manifests: manifests,
             file: nil,
             mayAsk: { true },
-            now: now,
             didMove: didMove
         )
     }
@@ -186,19 +146,17 @@ nonisolated final class VectorTileArchives: Sendable {
     ///
     /// - Parameters:
     ///   - mayAsk: whether the network may be asked now.
-    ///   - now: the clock the read intervals run on.
     ///   - didMove: told after a read moved the source, off the main actor.
     ///   - date: the launch, and the time of the move if it makes one.
     convenience init?(
         providerIDs: Set<String>,
         bundled: VectorTileArchiveManifest,
-        manifests: (any VectorTileManifestServing)?,
+        manifests: TileServerManifestReader?,
         file: URL?,
         language: String = VectorTileLabels.appLanguage,
         drawing: String = VectorTileDrawing.current,
         server: URL = VectorTileArchives.server,
         mayAsk: @escaping @Sendable () -> Bool = { true },
-        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         didMove: @escaping @Sendable () -> Void = { /* no-op default */ },
         launchedAt date: Date = Date()
     ) {
@@ -218,7 +176,6 @@ nonisolated final class VectorTileArchives: Sendable {
             manifests: manifests,
             file: file,
             mayAsk: mayAsk,
-            now: now,
             didMove: didMove
         )
         keep()
@@ -228,16 +185,14 @@ nonisolated final class VectorTileArchives: Sendable {
     /// is the App Store frames' (``AppLaunchEnvironment/asksTileServer``).
     static func forThisLaunch() -> VectorTileArchives? {
         guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.asksTileServer,
-              let bundled = VectorTileArchiveManifest.bundled else { return nil }
+              let bundled = TileServerManifest.bundled else { return nil }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return VectorTileArchives(
             providerIDs: TileProvider.vectorProviderIDs,
-            bundled: bundled,
-            manifests: VectorTileManifestServer(root: server),
+            bundled: bundled.map,
+            manifests: .live,
             file: support.appending(path: "VectorTileArchives.json"),
-            mayAsk: {
-                TileNetworkPolicy.decide(.interactive, conditions: TileCache.shared.networkConditions).isAllowed
-            },
+            mayAsk: mayAsk,
             didMove: { TileCache.shared.notifyInteractiveFetchUnblocked() }
         )
     }
@@ -290,25 +245,23 @@ nonisolated final class VectorTileArchives: Sendable {
         }
     }
 
-    /// Reads the manifest unless it was read within ``readInterval``: for the
-    /// app coming to the front, which does not wait for it.
+    /// Has the manifest read if that is due, for the app coming to the front,
+    /// which does not wait for it.
     @discardableResult func refresh() -> Task<Void, Never>? {
-        read(unlessReadWithin: Self.readInterval)
+        read(unlessReadWithin: TileServerManifestReader.readInterval)
     }
 
     /// Whether the last read of the manifest could not be made, or failed. A
     /// tile whose archive is gone is then the server failing, rather than an
     /// archive with no successor.
-    var lastReadFailed: Bool {
-        state.withLock { $0.lastReadFailed }
-    }
+    var lastReadFailed: Bool { manifests?.lastReadFailed ?? false }
 
     /// Whether `providerID` is drawn from something other than `source`, which
-    /// the server has answered is gone. Reads the manifest again to tell,
-    /// unless it was read within ``retiredReadInterval``.
+    /// the server has answered is gone. Has the manifest read again to tell, if
+    /// that is due.
     func moved(from source: VectorTileSource, for providerID: String) async -> Bool {
         if self.source(for: providerID) != source { return true }
-        await read(unlessReadWithin: Self.retiredReadInterval)?.value
+        await read(unlessReadWithin: TileServerManifestReader.retiredReadInterval)?.value
         return self.source(for: providerID) != source
     }
 
@@ -351,45 +304,17 @@ nonisolated final class VectorTileArchives: Sendable {
         }
     }
 
-    /// The read under way, joined, or one started unless the last ended within
-    /// `interval`.
+    /// Has `manifests` read if that is due, and takes the newest one the server
+    /// has given, whoever had it read. In a task of its own, so that a tile load
+    /// that is cancelled still waits for the answer it goes by.
     private func read(unlessReadWithin interval: Duration) -> Task<Void, Never>? {
-        guard manifests != nil else { return nil }
-        let instant = now()
-        return state.withLock { state in
-            if let reading = state.reading { return reading }
-            if let last = state.lastRead, instant - last < interval { return nil }
-            let task = Task { [weak self] in
-                guard let self else { return }
-                await readManifest()
-            }
-            state.reading = task
-            return task
-        }
-    }
-
-    @concurrent
-    private func readManifest() async {
-        // A write that failed before goes first, whatever the read comes to: a
-        // device offline makes none.
-        keep()
-        // A refused read was not made, so the next reason to read asks again.
-        let asked = mayAsk()
-        var failed = true
-        if asked, let manifests {
-            do {
-                adopt(try await manifests.manifest())
-                failed = false
-            } catch {
-                let reason = String(describing: error)
-                Self.logger.error("Reading the tile server's manifest: \(reason, privacy: .public)")
-            }
-        }
-        let instant = now()
-        state.withLock { state in
-            state.reading = nil
-            state.lastReadFailed = failed
-            if asked { state.lastRead = instant }
+        guard let manifests else { return nil }
+        return Task {
+            // A write that failed before goes first, whatever the read comes
+            // to: a device offline makes none.
+            keep()
+            await manifests.read(unlessReadWithin: interval, mayAsk: mayAsk)
+            if let served = manifests.served { adopt(served.map) }
         }
     }
 }

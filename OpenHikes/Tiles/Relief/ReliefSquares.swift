@@ -65,7 +65,8 @@ nonisolated final class ReliefSquares: Sendable {
             .elevation,
             requestTimeout: requestTimeout,
             resourceTimeout: resourceTimeout,
-            configuration: sessionConfiguration
+            configuration: sessionConfiguration,
+            mayReadManifest: VectorTileArchives.mayAsk
         )
         let squares = ElevationSquareLibrary(server: server, downloads: OfflineCountryArchives.shared)
         return ReliefSquares(library: squares)

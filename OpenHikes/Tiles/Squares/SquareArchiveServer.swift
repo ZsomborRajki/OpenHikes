@@ -6,10 +6,10 @@
 //  it to read, and its squares by name. ``SquareArchive`` says what an archive
 //  is and where a square is in it.
 //
-//  **Which archive.** The first in the set's list that this build reads. The
-//  list is the bundled one until the server's is read: when a square is first
-//  asked for, an hour after each read, and at once, but no more than once a
-//  minute, when the archive answers 410.
+//  **Which archive.** The first in the set's list that this build reads, by the
+//  newest manifest there is (``TileServerManifestReader``). Every call has it
+//  read if that is due, and waits for the read only where there is no archive
+//  to ask yet, or the one asked answers 410.
 //
 //  **What an answer means.** A tile is the square's file. No tile (204) is
 //  ground with nothing on it, because only a build of the whole planet goes up.
@@ -26,86 +26,11 @@
 
 import Foundation
 import os
-import Synchronization
 
 nonisolated final class SquareArchiveServer: TrailCellFetching {
     private static let logger = Logger(subsystem: "OpenHikes", category: "SquareArchives")
 
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
-
-    struct Listing: Codable, Equatable, Sendable {
-        struct Archive: Codable, Equatable, Sendable {
-            /// Its name on the server, without `.pmtiles`.
-            var name: String
-            /// ``SquareArchive/generation``'s, for the files it holds.
-            var generation: Int
-            /// The deepest zoom of its tiles.
-            var zoom: Int
-
-            /// Whether this build reads it as one of `set`'s.
-            func isRead(as set: SquareArchive) -> Bool {
-                generation == set.generation && zoom == set.zoom && set.isArchiveName(name)
-            }
-        }
-
-        var version: Int
-        /// Raised by every publish, so that of two lists the newer is known.
-        var revision: Int
-        /// Each set's archives, newest first.
-        var archives: [SquareArchive: [Archive]]
-
-        init(version: Int, revision: Int, archives: [SquareArchive: [Archive]]) {
-            self.version = version
-            self.revision = revision
-            self.archives = archives
-        }
-
-        func archive(of set: SquareArchive) -> String? {
-            guard version == Self.readVersion else { return nil }
-            return archives[set]?.first { $0.isRead(as: set) }?.name
-        }
-
-        private struct Key: CodingKey {
-            var stringValue: String
-            var intValue: Int? { nil }
-
-            init(_ string: String) { stringValue = string }
-            init?(stringValue: String) { self.init(stringValue) }
-            init?(intValue _: Int) { nil }
-
-            static let version = Self("version")
-            static let revision = Self("revision")
-        }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: Key.self)
-            version = try container.decode(Int.self, forKey: .version)
-            revision = try container.decode(Int.self, forKey: .revision)
-            var lists: [SquareArchive: [Archive]] = [:]
-            for kind in SquareArchive.allCases {
-                lists[kind] = try container.decodeIfPresent([Archive].self, forKey: Key(kind.listName))
-            }
-            archives = lists
-        }
-
-        func encode(to encoder: any Encoder) throws {
-            var container = encoder.container(keyedBy: Key.self)
-            try container.encode(version, forKey: .version)
-            try container.encode(revision, forKey: .revision)
-            for kind in SquareArchive.allCases {
-                try container.encodeIfPresent(archives[kind], forKey: Key(kind.listName))
-            }
-        }
-
-        private static let readVersion = VectorTileArchiveManifest.currentVersion
-
-        static let bundled: Self? = {
-            guard let url = VectorTileArchiveManifest.bundledURL,
-                  let data = try? Data(contentsOf: url)
-            else { return nil }
-            return try? JSONDecoder().decode(Self.self, from: data)
-        }()
-    }
 
     enum Failure: Error, Equatable {
         case status(Int)
@@ -114,21 +39,8 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
         case timedOut
     }
 
-    /// How long the server's list is good for, and how long after a read a
-    /// retired archive has it read again: the map's figures.
-    static let readInterval = TimeInterval(VectorTileArchives.readInterval.components.seconds)
-    static let retiredReadInterval = TimeInterval(VectorTileArchives.retiredReadInterval.components.seconds)
-
     /// How many of a call's squares are asked for at once.
     static let concurrentRequests = 8
-
-    private struct State {
-        var listing: Listing?
-        /// Read or not.
-        var lastRead: Date?
-        /// The read of the list under way, which every other caller waits on.
-        var reading: Task<Void, Never>?
-    }
 
     private enum Answer: Equatable {
         case cell(TrailCellFetch.Cell)
@@ -142,7 +54,8 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
     }
 
     let set: SquareArchive
-    private let server: URL
+    let manifests: TileServerManifestReader
+    private let mayReadManifest: @Sendable () -> Bool
     /// How long one square's request may go quiet, in seconds.
     let requestTimeout: TimeInterval
     /// How long one call may take in all, in seconds, or `nil` for no limit but
@@ -151,14 +64,17 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
     private let transport: Transport
     private let clock: @Sendable () -> Date
     private let waitOut: @Sendable (TimeInterval) async -> Void
-    private let state: Mutex<State>
 
-    /// - Parameter waitOut: Returns once the given seconds have passed, or once
-    ///   the task waiting is cancelled. A suite passes one it ends itself.
+    /// - Parameters:
+    ///   - mayReadManifest: Whether the network may be asked for the manifest. A
+    ///     square a hiker's own search asks for always may, in Low Data Mode
+    ///     too.
+    ///   - waitOut: Returns once the given seconds have passed, or once the task
+    ///     waiting is cancelled. A suite passes one it ends itself.
     init(
         set: SquareArchive,
-        server: URL,
-        bundled: Listing?,
+        manifests: TileServerManifestReader,
+        mayReadManifest: @escaping @Sendable () -> Bool = { true },
         requestTimeout: TimeInterval,
         callTimeout: TimeInterval? = nil,
         clock: @escaping @Sendable () -> Date = { Date() },
@@ -166,28 +82,30 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
         transport: @escaping Transport
     ) {
         self.set = set
-        self.server = server
+        self.manifests = manifests
+        self.mayReadManifest = mayReadManifest
         self.requestTimeout = requestTimeout
         self.callTimeout = callTimeout
         self.transport = transport
         self.clock = clock
         self.waitOut = waitOut
-        state = Mutex(State(listing: bundled))
     }
 
-    var archive: String? {
-        state.withLock { $0.listing?.archive(of: set) }
-    }
+    var archive: String? { manifests.newest?.archive(of: set) }
 
     @concurrent
     func fetch(cellsNamed names: [String]) async throws -> TrailCellFetch {
         let deadline = callTimeout.map { clock().addingTimeInterval($0) }
-        try await readListing(unlessReadWithin: Self.readInterval)
+        if archive == nil {
+            try await readManifest(unlessReadWithin: TileServerManifestReader.readInterval)
+        } else {
+            manifests.startRead(unlessReadWithin: TileServerManifestReader.readInterval, mayAsk: mayReadManifest)
+        }
         guard let asked = archive else { return TrailCellFetch(manifest: .absent, cells: [:]) }
         var found = try await answers(for: names, in: asked, until: deadline)
         if found.values.contains(.retired) {
-            // Retired since the list was read.
-            try await readListing(unlessReadWithin: Self.retiredReadInterval)
+            // Retired since the manifest was read.
+            try await readManifest(unlessReadWithin: TileServerManifestReader.retiredReadInterval)
             guard let next = archive else { return TrailCellFetch(manifest: .absent, cells: [:]) }
             guard next != asked else { return TrailCellFetch(manifest: .unread, cells: [:]) }
             found = try await answers(for: names, in: next, until: deadline)
@@ -321,8 +239,10 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
     }
 
     private func answer(_ tile: SquareArchiveTile, in archive: String) async throws -> Answer {
-        let url = server.appending(path: SquareArchive.path(of: tile, inArchive: archive))
-        let (data, response) = try await transport(request(url))
+        let url = manifests.server.appending(path: SquareArchive.path(of: tile, inArchive: archive))
+        var request = URLRequest(url: url, timeoutInterval: requestTimeout)
+        request.setValue(TileCache.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await transport(request)
         switch response.statusCode {
         // No square the build writes is empty, so an empty 200 is a server or a
         // cache saying there is nothing, as the map reads one.
@@ -334,66 +254,9 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
         }
     }
 
-    /// Reads the server's list unless it was asked for within `interval`, and
-    /// keeps it unless it is older than the one held. A read that fails keeps
-    /// the list held, and waits as long as one that did not.
-    ///
-    /// A read under way is waited on, so a square asked for meanwhile is asked
-    /// of the archive the new list names. It is a task of its own, which no
-    /// square's cancellation reaches: ended with one, it would leave the list
-    /// unread for a whole interval.
-    private func readListing(unlessReadWithin interval: TimeInterval) async throws {
-        let now = clock()
-        let reading = state.withLock { state -> Task<Void, Never>? in
-            if let reading = state.reading { return reading }
-            if let last = state.lastRead, now.timeIntervalSince(last) < interval, now >= last { return nil }
-            state.lastRead = now
-            let reading = Task { await self.fetchListing() }
-            state.reading = reading
-            return reading
-        }
-        if let reading { await Self.wait(for: reading) }
+    private func readManifest(unlessReadWithin interval: Duration) async throws {
+        await manifests.read(unlessReadWithin: interval, mayAsk: mayReadManifest)
         try Task.checkCancellation()
-    }
-
-    /// Returns when `reading` has finished, or as soon as the task waiting is
-    /// cancelled.
-    private static func wait(for reading: Task<Void, Never>) async {
-        let (finished, finish) = AsyncStream.makeStream(of: Void.self)
-        Task {
-            await reading.value
-            finish.finish()
-        }
-        for await _ in finished {
-            // Nothing is ever sent: the loop ends when the stream does, or when
-            // this task is cancelled.
-        }
-    }
-
-    @concurrent
-    private func fetchListing() async {
-        defer { state.withLock { $0.reading = nil } }
-        do {
-            let (data, response) = try await transport(request(server.appending(path: "manifest.json")))
-            guard response.statusCode == Self.ok else { throw Failure.status(response.statusCode) }
-            let read = try JSONDecoder().decode(Listing.self, from: data)
-            state.withLock { state in
-                if let held = state.listing, read.revision < held.revision { return }
-                state.listing = read
-            }
-        } catch {
-            let reason = String(describing: error)
-            let list = set.listName
-            Self.logger.error(
-                "The tile server's list of \(list, privacy: .public) squares was not read: \(reason, privacy: .public)"
-            )
-        }
-    }
-
-    private func request(_ url: URL) -> URLRequest {
-        var request = URLRequest(url: url, timeoutInterval: requestTimeout)
-        request.setValue(TileCache.userAgent, forHTTPHeaderField: "User-Agent")
-        return request
     }
 
     private static let ok = 200
@@ -406,21 +269,24 @@ nonisolated extension SquareArchiveServer {
     /// with the library's timeouts. Only a `…ForThisLaunch()` calls this,
     /// behind ``AppLaunchEnvironment/isRunningTests``.
     ///
-    /// - Parameter configuration: The session its requests are made in, for a
-    ///   library held to more than the timeouts, or `nil` for
-    ///   ``sessionConfiguration(requestTimeout:resourceTimeout:)``'s.
+    /// - Parameters:
+    ///   - configuration: The session its requests are made in, for a library
+    ///     held to more than the timeouts, or `nil` for
+    ///     ``sessionConfiguration(requestTimeout:resourceTimeout:)``'s.
+    ///   - mayReadManifest: See the initializer.
     static func live(
         _ set: SquareArchive,
         requestTimeout: TimeInterval,
         resourceTimeout: TimeInterval,
-        configuration: URLSessionConfiguration? = nil
+        configuration: URLSessionConfiguration? = nil,
+        mayReadManifest: @escaping @Sendable () -> Bool = { true }
     ) -> SquareArchiveServer {
         let session = configuration
             ?? sessionConfiguration(requestTimeout: requestTimeout, resourceTimeout: resourceTimeout)
         return SquareArchiveServer(
             set: set,
-            server: VectorTileArchives.server,
-            bundled: Listing.bundled,
+            manifests: .live,
+            mayReadManifest: mayReadManifest,
             requestTimeout: requestTimeout,
             callTimeout: resourceTimeout,
             transport: liveTransport(session)

@@ -953,8 +953,10 @@ is promoted, and stamps the version at build time: the tags, not
   of the bundled `VectorTileArchiveManifest.json`. A build draws the first
   basemap of the schema it reads and the first extras of a generation it reads,
   so extras an installed app would draw wrong go up as the next generation, and
-  the last of the old one stays listed. The app reads the manifest again when
-  it comes to the front and when an archive answers 410 (`VectorTileArchives`).
+  the last of the old one stays listed. The map and every set of squares read
+  the manifest through one reader (`TileServerManifestReader`): when the app
+  comes to the front, when a square is asked for and when an archive answers
+  410.
 - **The server is not in this repository.** It is a Worker and an R2 bucket.
   Refreshing it, and what it holds now, are *The tile server* in
   `OPERATIONS.md`.
