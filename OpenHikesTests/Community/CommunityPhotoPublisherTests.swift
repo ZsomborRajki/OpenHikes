@@ -224,6 +224,31 @@ struct CommunityPhotoPublisherTests {
         #expect(hike.communityListingID == nil)
     }
 
+    /// The store refusing the commit is not a failed contribution: the
+    /// photographs are in the public database, and a refusal here would have
+    /// the hiker send them again.
+    @Test("a refused local commit is still a successful contribution")
+    func refusedCommitStillContributed() async throws {
+        let context = try Fixture.modelContext()
+        let sandbox = PhotoStoreSandbox()
+        let hike = Fixture.hike(in: context)
+        await addStoredPhotos(2, to: hike, in: sandbox)
+        let transport = StubCommunityTransport()
+        transport.submissionResult = .success("photo-submission-42")
+
+        let outcome = await CommunityPhotoPublisher.contribute(
+            hike,
+            to: Self.target,
+            authorName: "Bern",
+            transport: transport,
+            store: sandbox.store,
+            save: { _ in throw CocoaError(.fileWriteNoPermission) }
+        )
+
+        #expect(outcome == .submitted)
+        #expect(hike.communityPhotoSubmissionID == "photo-submission-42")
+    }
+
     /// The two columns are one answer about one upload. A second send that
     /// left the first one's *published* answer standing would report a
     /// contribution nobody has reviewed as live — and, worse, silently: the

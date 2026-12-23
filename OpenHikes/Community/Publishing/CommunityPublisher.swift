@@ -30,15 +30,14 @@
 //  ended up outside the queue with nothing on the device to say so. What
 //  failed is remembered separately, as a device-local note that the queue
 //  still has to be told — see ``CommunityUploadQueueing`` — and
-//  ``finishQueueing(_:transport:save:)`` sends the one missing write without
-//  uploading anything again.
+//  ``CommunityUploadQueueing/finish(_:hike:transport:save:)`` sends the one
+//  missing write without uploading anything again.
 //
 
 import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
-import os
 import SwiftData
 
 /// Everything about a hike that is read off the `@Model` before any
@@ -66,29 +65,7 @@ nonisolated struct SharedHikeDetails: Sendable {
     var places: [TrailPlace] = []
 }
 
-/// A draft, and which of the hike's photographs actually went into it.
-///
-/// The two are returned together because the second cannot be worked out from
-/// the first. A draft carries files and pins and no identity at all — by
-/// design, since what reaches CloudKit is bytes — while the stamp that stops a
-/// picture being offered twice is keyed on ``HikePhoto/id``. Asking the disk a
-/// second time afterwards would be a different question with a different
-/// answer: the encode is what decides, and it drops a row whose pixels are on
-/// another device or whose file will not read.
-///
-/// ``ContributedPhotoDetails``'s counterpart wraps ``CommunityPhotoDraft`` the
-/// same way, and both stay out of the draft types themselves: those are the
-/// payload, and every field on one is a field
-/// ``CommunityShareDisclosure`` has to account for.
-nonisolated struct StagedSubmission: Sendable {
-    var draft: CommunitySubmissionDraft
-    /// In upload order, and only the pictures a file was written for.
-    var photoIDs: [UUID]
-}
-
 nonisolated enum CommunityPublisher {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
-
     /// Longest edge of a published photograph, in pixels.
     ///
     /// Comfortably sharper than a phone screen and far under a capture. The
@@ -118,9 +95,9 @@ nonisolated enum CommunityPublisher {
     /// second is what fails the answer is
     /// ``CommunitySendOutcome/uploadedNotQueued(_:)`` and not a refusal: the
     /// submission is out, its name is kept on the hike and on this device, and
-    /// ``finishQueueing(_:transport:save:)`` sends the entry that is missing
-    /// without uploading anything again. A refusal therefore means nothing
-    /// was uploaded, which is what makes trying again safe.
+    /// ``CommunityUploadQueueing/finish(_:hike:transport:save:)`` sends the entry
+    /// that is missing without uploading anything again. A refusal therefore
+    /// means nothing was uploaded, which is what makes trying again safe.
     ///
     /// - Parameter authorName: What to publish it under. The hiker's own
     ///   words — see ``SettingsKey/communityAuthorName``.
@@ -208,42 +185,14 @@ nonisolated enum CommunityPublisher {
             store: store
         )
 
-        let submissionID: String
-        let queueingFailure: CommunityFailure?
-        do {
-            submissionID = try await transport.submit(staged.draft)
-            queueingFailure = nil
-        } catch let unqueued as CommunityQueueingFailure {
-            // The submission is in the public database; only the write that
-            // puts it in front of a reviewer did not land. Reporting that as a
-            // failed share is what lost the upload, because a second try
-            // makes a second submission under a second name and leaves this
-            // one outside the queue for good. So it is recorded like a
-            // success and reported as what it is.
-            submissionID = unqueued.submissionID
-            queueingFailure = unqueued.failure
-            logger.error(
-                """
-                Shared a hike but could not queue it for review: \
-                \(unqueued.failure.localizedDescription, privacy: .public)
-                """
-            )
-        } catch {
-            let failure = CommunityFailure(error)
-            logger.error(
-                "Sharing a hike failed: \(failure.localizedDescription, privacy: .public)"
-            )
-            return .refused(failure)
-        }
-
-        return CommunityUploadQueueing.record(
+        return await CommunityUploadQueueing.send(
             .route,
-            submissionID: submissionID,
             photoIDs: staged.photoIDs,
-            queueingFailure: queueingFailure,
-            on: hike,
+            of: hike,
             save: save
-        )
+        ) {
+            try await transport.submit(staged.draft)
+        }
     }
 
     /// Which of `hike`'s photographs a send from this device carries, in
@@ -438,13 +387,16 @@ nonisolated enum CommunityPublisher {
     /// executor, and the caller here is the main actor — which would put as
     /// many as ``maximumPhotos`` JPEG encodes on the thread drawing the
     /// progress view that is reporting them.
+    ///
+    /// The ids come back beside the draft because every field on a draft is
+    /// published, so it names no photograph; see ``StagedPhotos``.
     @concurrent
     private static func prepare(
         _ details: SharedHikeDetails,
         photos: [HikePhoto],
         in directory: URL,
         store: HikePhotoStore
-    ) async -> StagedSubmission {
+    ) async -> (draft: CommunitySubmissionDraft, photoIDs: [UUID]) {
         let places = TrailPlaceOrder.ordered(details.places, along: details.route).map { CommunityPlace($0.place) }
         // A photograph says which place it is of only when that place is in
         // this share — a link to one removed on another device would name
@@ -468,6 +420,6 @@ nonisolated enum CommunityPublisher {
             photoFileURLs: staged.fileURLs,
             stagingDirectory: directory
         )
-        return StagedSubmission(draft: draft, photoIDs: staged.photoIDs)
+        return (draft, staged.photoIDs)
     }
 }

@@ -11,7 +11,7 @@
 //  being a form: its fields were sent, and offering them again is how the first
 //  copy was stranded. It cannot say *sent* either, because nothing will happen
 //  to it. So it says what is true, and offers the one thing that is left,
-//  which uploads nothing — ``CommunityPublisher/finishQueueing(_:transport:save:)``.
+//  which uploads nothing — ``CommunityUploadQueueing/finish(_:hike:transport:save:)``.
 //
 //  Both forms draw it, and only the wording differs: one is about a hike and
 //  the other about photographs going onto somebody else's. It is body code

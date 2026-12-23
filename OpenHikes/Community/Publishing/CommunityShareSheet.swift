@@ -606,7 +606,7 @@ private extension CommunityShareSheet {
     func finishSending() {
         phase = .finishing
         Task {
-            let outcome = await CommunityPublisher.finishQueueing(hike, transport: transport)
+            let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
             phase = CommunitySendPhase(outcome)
         }
     }

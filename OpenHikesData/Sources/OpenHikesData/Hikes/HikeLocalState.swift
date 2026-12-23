@@ -122,7 +122,7 @@ public final class HikeLocalState {
     /// Nothing can amend the submission by then, so the repair is the missing
     /// notice for *the same submission*. Written the moment the upload lands,
     /// cleared when the notice does
-    /// (``CommunityPublisher/finishQueueing(_:transport:save:)``), by a newer
+    /// (``CommunityUploadQueueing/finish(_:hike:transport:save:)``), by a newer
     /// send and by a reset.
     ///
     /// A to-do of this one device and not a fact about the hike, so it does not

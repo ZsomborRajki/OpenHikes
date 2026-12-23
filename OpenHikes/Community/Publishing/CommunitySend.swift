@@ -30,7 +30,7 @@
 //  what stranded the first copy for good: the hiker, told it had failed, sent
 //  it again, and the second upload was queued beside an orphan. So it has a
 //  state of its own, and the only thing the form offers from it is to finish
-//  — see ``CommunityPublisher/finishQueueing(_:transport:save:)``.
+//  — see ``CommunityUploadQueueing/finish(_:hike:transport:save:)``.
 //
 
 import Foundation

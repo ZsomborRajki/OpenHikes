@@ -7,13 +7,11 @@
 //
 //  ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``
 //  and ``CommunityPhotoPublisher/contribute(_:to:authorName:transport:excludingPhotos:store:save:)``
-//  end the same way — the transport accepted a submission and something has to
-//  be remembered — and that used to be written out inline in each. It has two
-//  shapes now, because an upload is two saves (see ``CommunityQueueingFailure``
-//  for why they are not one): the submission is in the reviewer's queue, or it
-//  is uploaded and the queue has not heard. The second needs a repair both
-//  senders share, so the bookkeeping lives here once instead of being written
-//  twice and drifting.
+//  both end in ``CommunityUploadQueueing/send(_:photoIDs:of:save:uploading:)``.
+//  What is remembered has two shapes, because an upload is two saves (see
+//  ``CommunityQueueingFailure`` for why they are not one): the submission is in
+//  the reviewer's queue, or it is uploaded and the queue has not heard. The
+//  second needs a repair, which both senders share.
 //
 //  ## What is written
 //
@@ -117,6 +115,51 @@ enum CommunityUploadKind {
 enum CommunityUploadQueueing {
     private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
 
+    /// Makes an upload and writes down what became of it.
+    ///
+    /// A submission that landed without its queue entry is recorded like a
+    /// success and reported as ``CommunitySendOutcome/uploadedNotQueued(_:)``.
+    /// Reported as a refusal it would be sent again, under a second name, and
+    /// the first copy left outside the queue for good.
+    ///
+    /// - Parameters:
+    ///   - photoIDs: The pictures whose files are in the upload.
+    ///   - upload: The transport's call. Returns the submission's name.
+    /// - Returns: ``CommunitySendOutcome/refused(_:)`` when the upload itself
+    ///   failed, with nothing written on the hike.
+    static func send(
+        _ kind: CommunityUploadKind,
+        photoIDs: [UUID],
+        of hike: Hike,
+        save: (ModelContext) throws -> Void,
+        uploading upload: () async throws -> String
+    ) async -> CommunitySendOutcome {
+        let submissionID: String
+        let queueingFailure: CommunityFailure?
+        do {
+            submissionID = try await upload()
+            queueingFailure = nil
+        } catch let unqueued as CommunityQueueingFailure {
+            submissionID = unqueued.submissionID
+            queueingFailure = unqueued.failure
+            log(unqueued.failure, as: kind == .route
+                ? "Shared a hike but could not queue it for review"
+                : "Contributed photos but could not queue them for review")
+        } catch {
+            let failure = CommunityFailure(error)
+            log(failure, as: kind == .route ? "Sharing a hike failed" : "Contributing photos failed")
+            return .refused(failure)
+        }
+        return record(
+            kind,
+            submissionID: submissionID,
+            photoIDs: photoIDs,
+            queueingFailure: queueingFailure,
+            on: hike,
+            save: save
+        )
+    }
+
     /// Writes down that an upload reached the public database, in one commit.
     ///
     /// - Parameters:
@@ -135,7 +178,7 @@ enum CommunityUploadQueueing {
     /// - Returns: What the sender should report — ``CommunitySendOutcome/submitted``
     ///   when the queue heard about it, and ``CommunitySendOutcome/uploadedNotQueued(_:)``
     ///   when it did not.
-    static func record(
+    private static func record(
         _ kind: CommunityUploadKind,
         submissionID: String,
         photoIDs: [UUID],
@@ -206,7 +249,7 @@ enum CommunityUploadQueueing {
         _ kind: CommunityUploadKind,
         hike: Hike,
         transport: any CommunityTransporting,
-        save: (ModelContext) throws -> Void
+        save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> CommunitySendOutcome {
         guard hike.isAttached else { return .refused(.noLongerAvailable) }
         guard let submissionID = kind.pendingSubmissionID(of: hike) else { return .submitted }
@@ -333,47 +376,11 @@ enum CommunityUploadQueueing {
         do {
             try save(context)
         } catch {
-            logger.error(
-                """
-                \(failureMessage, privacy: .public): \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
+            log(error, as: failureMessage)
         }
     }
-}
 
-extension CommunityPublisher {
-    /// Finishes sending a hike that was uploaded but never reached the review
-    /// queue — only the missing write, and nothing is uploaded again.
-    ///
-    /// What ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``
-    /// leaves behind when it returns ``CommunitySendOutcome/uploadedNotQueued(_:)``
-    /// and what a hike still carries after a relaunch, so the same call serves
-    /// the form that was open and the one opened a week later.
-    ///
-    /// - Parameter save: The commit seam, the same shape every other write in
-    ///   this feature takes one in.
-    @MainActor
-    static func finishQueueing(
-        _ hike: Hike,
-        transport: any CommunityTransporting,
-        save: (ModelContext) throws -> Void = { try $0.save() }
-    ) async -> CommunitySendOutcome {
-        await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport, save: save)
-    }
-}
-
-extension CommunityPhotoPublisher {
-    /// Finishes sending contributed photographs that were uploaded but never
-    /// reached the review queue — ``CommunityPublisher/finishQueueing(_:transport:save:)``
-    /// for the other pair of columns.
-    @MainActor
-    static func finishQueueing(
-        _ hike: Hike,
-        transport: any CommunityTransporting,
-        save: (ModelContext) throws -> Void = { try $0.save() }
-    ) async -> CommunitySendOutcome {
-        await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport, save: save)
+    private static func log(_ error: any Error, as message: String) {
+        logger.error("\(message, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 }
