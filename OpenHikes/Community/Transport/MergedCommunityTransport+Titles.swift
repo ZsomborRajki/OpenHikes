@@ -8,7 +8,6 @@
 //
 
 import Foundation
-import OpenHikesData
 
 nonisolated extension MergedCommunityTransport {
     @concurrent

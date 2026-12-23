@@ -9,7 +9,6 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesShared
 import Testing
 
 /// Overpass answering from a script, one answer a request, with the last one

@@ -27,7 +27,7 @@ import CoreLocation
 import DequeModule
 import Foundation
 
-nonisolated public struct SustainedSpeedAccumulator: Sendable {
+nonisolated struct SustainedSpeedAccumulator: Sendable {
     private struct Sample {
         let timestamp: Date
         let coordinate: CLLocationCoordinate2D
@@ -52,11 +52,11 @@ nonisolated public struct SustainedSpeedAccumulator: Sendable {
     /// walked, so Max Speed can be under the route's own average. Do not use
     /// the average as a floor: it brings back the bridged gap and the
     /// chairlift.
-    public var metersPerSecond: Double? {
+    var metersPerSecond: Double? {
         fastest > 0 ? fastest : nil
     }
 
-    public mutating func record(_ point: RouteCoordinate) {
+    mutating func record(_ point: RouteCoordinate) {
         // No window crosses a paused leg (``RouteBoundary``) or a stretch
         // nobody recorded (``RouteProvenance``), whose points are clocked
         // evenly along a drawn line. The point is then a sample like any other,
@@ -115,7 +115,7 @@ nonisolated public struct SustainedSpeedAccumulator: Sendable {
         return RouteGeometry.distanceMeters(from: anchor.coordinate, to: coordinate) / span
     }
 
-    public init() {
+    init() {
         // Everything starts empty; see the stored defaults above.
     }
 }

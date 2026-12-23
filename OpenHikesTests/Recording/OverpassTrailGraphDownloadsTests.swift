@@ -16,7 +16,6 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesShared
 import Synchronization
 import Testing
 

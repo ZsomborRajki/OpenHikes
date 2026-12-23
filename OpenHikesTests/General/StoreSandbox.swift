@@ -7,7 +7,6 @@
 
 import Foundation
 @testable import OpenHikes
-import OpenHikesData
 import SwiftData
 import Testing
 
@@ -43,15 +42,6 @@ final class StoreSandbox {
         try autoreleasepool {
             let context = ModelContext(try Scratch.container(in: directory))
             return try body(context)
-        }
-    }
-    /// A hike saved in the stores, by the id to find it by again.
-    @MainActor
-    func seedHike() throws -> UUID {
-        try withStore { context in
-            let hike = Fixture.hike(in: context)
-            try context.save()
-            return hike.id
         }
     }
 }

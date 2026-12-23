@@ -207,7 +207,7 @@ extension MapView.Coordinator {
     /// controls exist.
     func observeTrailDraftTracing(_ controller: TrailDraftController, on mapView: MKMapView) {
         installTraceRecognizer(on: mapView)
-        applyTrailDraftTracing(controller, on: mapView, animated: false)
+        applyTrailDraftTracing(controller, animated: false)
         trackTrailDraftTracing(controller, on: mapView)
     }
 
@@ -216,12 +216,12 @@ extension MapView.Coordinator {
             _ = controller.isEditing
             _ = controller.tracing.isOn
         } onChange: { coordinator, map, model in
-            coordinator.applyTrailDraftTracing(model, on: map, animated: true)
+            coordinator.applyTrailDraftTracing(model, animated: true)
             coordinator.trackTrailDraftTracing(model, on: map)
         }
     }
 
-    private func applyTrailDraftTracing(_ controller: TrailDraftController, on mapView: MKMapView, animated: Bool) {
+    private func applyTrailDraftTracing(_ controller: TrailDraftController, animated: Bool) {
         let isOffered = controller.isEditing
         let isDrawing = isOffered && controller.tracing.isOn
         if let glass = traceMap.glass, let button = traceMap.button {

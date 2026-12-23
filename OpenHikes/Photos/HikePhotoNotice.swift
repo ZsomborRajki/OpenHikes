@@ -13,7 +13,6 @@
 //  pressed. See `photoGalleryBars`.
 //
 
-import OpenHikesData
 import SwiftUI
 
 struct HikePhotoNotice: View {

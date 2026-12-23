@@ -9,7 +9,6 @@
 import CoreLocation
 import MapKit
 @testable import OpenHikes
-import OpenHikesData
 import Testing
 
 // swiftlint:disable no_magic_numbers

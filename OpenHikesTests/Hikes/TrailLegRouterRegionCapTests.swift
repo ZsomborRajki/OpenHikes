@@ -21,7 +21,6 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesData
 import Testing
 
 @Suite("Trail leg router at the cap on regions one route fetches")

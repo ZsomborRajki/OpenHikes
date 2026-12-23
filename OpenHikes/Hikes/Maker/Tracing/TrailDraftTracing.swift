@@ -21,7 +21,6 @@
 
 import DequeModule
 import Foundation
-import OpenHikesData
 
 @Observable
 final class TrailDraftTracing {
