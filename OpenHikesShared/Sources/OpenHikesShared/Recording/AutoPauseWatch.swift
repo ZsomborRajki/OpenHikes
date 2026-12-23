@@ -67,72 +67,42 @@ import Foundation
 /// evidence log (``AutoPauseEvidence``) is how they are to be settled.
 public struct AutoPausePolicy: Sendable, Equatable {
     /// How long every position has to stay in one area before it is a stop.
-    public var minimumStopSeconds: TimeInterval
+    public var minimumStopSeconds: TimeInterval = 5 * 60
     /// How far from where the stop began a position may be and still be at
     /// it, before the fix's own accuracy is allowed for.
-    public var stopRadiusMeters: Double
+    public var stopRadiusMeters: Double = 30
     /// How much height a stop may span. Read only from fixes that carry a
     /// barometric height: a GPS altitude wanders further than this by itself.
-    public var stopHeightMeters: Double
+    public var stopHeightMeters: Double = 10
     /// The loosest fix that can say where the hiker is. The recorder's own
     /// figure (`RecordingFixPolicy.maximumHorizontalAccuracy`), so a fix that
     /// may join the track is one that may begin or end a stop.
-    public var maximumFixAccuracy: Double
+    public var maximumFixAccuracy: Double = 50
     /// How long the fixes in the area have to show the hiker standing before
     /// a silence may be called a stop with no motion answer and no fix to end
     /// it. The time the recorder's distance takes to call a hiker stationary
     /// (`MovementThresholds.stationaryInterval`), after which it widens its
     /// filter and the fixes stop.
-    public var settledSeconds: TimeInterval
+    public var settledSeconds: TimeInterval = 30
     /// How far apart two fixes ``settledSeconds`` apart may be and still show
     /// the hiker standing: the net displacement the recorder's distance calls
     /// stationary (`MovementThresholds.stationaryNetDisplacement`). A walk
     /// stays in a stop's area for half a minute, and is plainly further.
-    public var settledMeters: Double
+    public var settledMeters: Double = 15
     /// How long after the last fix motion may take to say the device is
     /// still, for the silence to be still from that fix. Any later, and the
     /// first minutes of the silence may have been walked: into a tunnel, and
     /// then a halt inside it.
-    public var motionLagSeconds: TimeInterval
+    public var motionLagSeconds: TimeInterval = 60
     /// The longest gap between two fixes of one walk away. A fix older than
     /// this was taken at the stop, not on the way out of it.
-    public var departureGapSeconds: TimeInterval
+    public var departureGapSeconds: TimeInterval = 60
     /// Faster than a person moves on foot (`MovementThresholds`).
-    public var maximumOnFootSpeed: Double
+    public var maximumOnFootSpeed: Double = 8
 
-    public init(
-        minimumStopSeconds: TimeInterval,
-        stopRadiusMeters: Double,
-        stopHeightMeters: Double,
-        maximumFixAccuracy: Double,
-        settledSeconds: TimeInterval,
-        settledMeters: Double,
-        motionLagSeconds: TimeInterval,
-        departureGapSeconds: TimeInterval,
-        maximumOnFootSpeed: Double
-    ) {
-        self.minimumStopSeconds = minimumStopSeconds
-        self.stopRadiusMeters = stopRadiusMeters
-        self.stopHeightMeters = stopHeightMeters
-        self.maximumFixAccuracy = maximumFixAccuracy
-        self.settledSeconds = settledSeconds
-        self.settledMeters = settledMeters
-        self.motionLagSeconds = motionLagSeconds
-        self.departureGapSeconds = departureGapSeconds
-        self.maximumOnFootSpeed = maximumOnFootSpeed
-    }
+    public init() { /* every threshold has its value above */ }
 
-    public static let standard = Self(
-        minimumStopSeconds: 5 * 60,
-        stopRadiusMeters: 30,
-        stopHeightMeters: 10,
-        maximumFixAccuracy: 50,
-        settledSeconds: 30,
-        settledMeters: 15,
-        motionLagSeconds: 60,
-        departureGapSeconds: 60,
-        maximumOnFootSpeed: 8
-    )
+    public static let standard = Self()
 }
 
 /// One recording's stops, decided from the fixes it is shown.

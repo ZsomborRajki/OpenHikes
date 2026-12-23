@@ -60,8 +60,7 @@ extension HikeRecorder {
     ///
     /// The trail is the one that covered enough of the walk to be worth
     /// claiming — see ``RecordingTrailNames/coverageFloor`` — and the loop is
-    /// said only beside it, so the line is not read for a walk no trail
-    /// named.
+    /// said only beside it.
     ///
     /// - Parameters:
     ///   - totalMeters: The walk's distance. Passed rather than read off
@@ -77,7 +76,7 @@ extension HikeRecorder {
     ///   - startedAt: When it started, or `nil` for no walk at all.
     func suggestedTitle(
         forDistance totalMeters: Double,
-        shape: @autoclosure () -> RouteShape?,
+        shape: RouteShape?,
         startedAt: Date?
     ) -> String? {
         guard let startedAt else { return nil }
@@ -85,7 +84,7 @@ extension HikeRecorder {
         return RecordingTitle.title(
             city: startPlaceName,
             trail: trail,
-            shape: trail == nil ? nil : shape(),
+            shape: trail == nil ? nil : shape,
             date: startedAt
         )
     }

@@ -468,7 +468,7 @@ nonisolated struct TrailGraphPrefetchRetryPolicy: Sendable {
 }
 
 enum TrailGraphPrefetchState: Equatable {
-    case fetching(previousFailures: Int)
+    case fetching
     case loaded
     case waiting(failures: Int, retryAt: Date)
 }

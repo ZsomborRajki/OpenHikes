@@ -3,12 +3,12 @@
 //  OpenHikes
 //
 //  A Start that is still a question. On an install that has never asked for
-//  location, ``HikeRecorder/start()`` puts up the system's prompt and returns
-//  in `.waitingForFix`, with no session behind it: the recording begins when
-//  the hiker allows it, from the authorization callback, or never. A caller
-//  that reports what happened — Siri, Control Center — has to wait for that
-//  answer rather than read the phase it left, which already says the walk is
-//  under way.
+//  location, ``HikeRecorder/start(carrying:)`` puts up the system's prompt
+//  and returns in `.waitingForFix`, with no session behind it: the recording
+//  begins when the hiker allows it, from the authorization callback, or
+//  never. A caller that reports what happened — Siri, Control Center — has
+//  to wait for that answer rather than read the phase it left, which already
+//  says the walk is under way.
 //
 //  The phase is left saying so on purpose. The recording screen and the
 //  watch show the Start as the recording it is about to be, which is what

@@ -415,9 +415,7 @@ extension HikeRecorder {
             previousFailures = 0
         }
 
-        trailGraphPrefetchStates[region] = .fetching(
-            previousFailures: previousFailures
-        )
+        trailGraphPrefetchStates[region] = .fetching
         startTrailGraphPrefetch(
             trailGraphProvider,
             around: coordinate,

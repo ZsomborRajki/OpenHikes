@@ -65,8 +65,8 @@ nonisolated struct RecordingTrailNames: Equatable, Sendable {
         metersByName[trailName, default: 0] += meters
     }
 
-    /// The trail that covered at least `floor` of `totalMeters`, or `nil` when
-    /// no trail did.
+    /// The trail that covered at least ``coverageFloor`` of `totalMeters`, or
+    /// `nil` when no trail did.
     ///
     /// - Parameter totalMeters: The whole walk's distance, named ground and
     ///   unnamed ground together.
@@ -77,16 +77,13 @@ nonisolated struct RecordingTrailNames: Equatable, Sendable {
     /// A tie here is two trails with identical metres to the millimetre, so
     /// what the rule is matters far less than that it is the same rule twice
     /// and that it is not the dictionary's iteration order.
-    func dominantName(
-        of totalMeters: Double,
-        clearing floor: Double = coverageFloor
-    ) -> String? {
+    func dominantName(of totalMeters: Double) -> String? {
         guard totalMeters > 0, totalMeters.isFinite else { return nil }
         let leader = metersByName.max { lhs, rhs in
             if lhs.value == rhs.value { return lhs.key > rhs.key }
             return lhs.value < rhs.value
         }
-        guard let leader, leader.value / totalMeters >= floor else { return nil }
+        guard let leader, leader.value / totalMeters >= Self.coverageFloor else { return nil }
         return leader.key
     }
 }

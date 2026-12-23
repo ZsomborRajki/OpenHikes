@@ -461,14 +461,22 @@ final class HikeRecorder: NSObject {
 // MARK: - Public API
 
 extension HikeRecorder {
-    func start() async {
+    /// Starts a recording that begins with `seed`, or an ordinary one when
+    /// there is nothing to carry.
+    ///
+    /// The seed waits on the recorder for as long as the start does — the
+    /// permission prompt and the precision sheet are the hiker's to answer —
+    /// and is taken by the activation that makes the session.
+    func start(carrying seed: RecordingSeed? = nil) async {
+        // Before the seed is kept, because the reset lets go of one.
         if case .failed = phase, sessionID == nil {
             resetSession()
         }
         guard phase == .idle else { return }
         // Every start asked for, from any surface, lets a failed handoff's
-        // walk go: a retry hands it back in as the carried seed first, and
-        // anything else is a recording of its own — see ``unclaimedSeed``.
+        // walk go: a retry hands it back in as `seed`, and anything else is a
+        // recording of its own — see ``unclaimedSeed``.
+        carriedSeed = seed.flatMap { carried in carried.points.isEmpty ? nil : carried }
         unclaimedSeed = nil
         startRequested = true
         phase = .waitingForFix
