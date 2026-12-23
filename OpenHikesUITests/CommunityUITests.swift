@@ -119,25 +119,6 @@ nonisolated final class CommunityUITests: XCTestCase {
 
     // MARK: - Opening one
 
-    /// The preview: the page a hiker decides on, off a route this process
-    /// downloaded and validated rather than one a fixture handed it.
-    @MainActor
-    func testOpeningAPublishedHikeShowsItsPageAndPhotographs() {
-        let app = launchCommunity(scenario: .seeded)
-        selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
-
-        XCTAssertTrue(
-            element("community-import-button", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "a loaded preview offers to add the hike"
-        )
-        XCTAssertTrue(
-            communityPhotoStrip(in: app).waitForExistence(timeout: UITestTimeout.existence),
-            "the preview should show the photographs it downloaded"
-        )
-    }
-
     /// Adding somebody else's hike to the library, with its photographs.
     ///
     /// The import is the one gesture here that writes something the hiker
@@ -306,7 +287,7 @@ nonisolated final class CommunityUITests: XCTestCase {
             openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
             XCTAssertTrue(
                 communityPhotoStrip(in: app).waitForExistence(timeout: UITestTimeout.existence),
-                "a reopened preview should still have its photographs"
+                "the preview should show the photographs it downloaded, reopened or not"
             )
             popScreen(in: app)
         }
@@ -341,49 +322,7 @@ nonisolated final class CommunityUITests: XCTestCase {
         )
     }
 
-    /// The report sheet opens and asks its question. Sending is deliberately
-    /// not driven: the handoff is a system mail composer, which is another
-    /// process, and what this screen owes the hiker is that the form is there
-    /// and reachable from the hike it is about.
-    @MainActor
-    func testReportingAHikeOpensTheForm() {
-        let app = launchCommunity(scenario: .seeded)
-        selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
-
-        tapWhenReady(element("community-actions-menu", in: app))
-        tapWhenReady(element("community-report-button", in: app))
-
-        XCTAssertTrue(
-            element("community-report-reason", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "the report form should ask what is wrong with the hike"
-        )
-    }
-
     // MARK: - Publishing
-
-    /// The other direction, and the one that was free but unreachable: a hike
-    /// of the hiker's own, offered to the community and accepted.
-    @MainActor
-    func testSharingAHikePublishesItForReview() {
-        let app = launchCommunity(
-            scenario: .seeded,
-            extraArguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)"]
-        )
-        openHikeDetail(in: app)
-
-        tapWhenReady(element("community-share-button", in: app))
-        element("community-author-field", in: app).tap()
-        element("community-author-field", in: app).typeText("Ada")
-        tapWhenReady(element("community-share-confirm", in: app))
-
-        XCTAssertTrue(
-            element("community-share-sent", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "a submitted hike should say it is waiting for review"
-        )
-    }
 
     /// The one place in this app a hiker can write about a walk.
     ///
@@ -437,8 +376,8 @@ nonisolated final class CommunityUITests: XCTestCase {
     ///
     /// A hike waiting for review was a disabled glyph with nothing to do,
     /// while the privacy policy and the terms both promised the hiker could ask
-    /// for it back. Continues from the share above rather than seeding a
-    /// submitted hike, because the share is what puts one in that state — and
+    /// for it back. Shares the hike first rather than seeding a
+    /// submitted one, because the share is what puts one in that state — and
     /// this way the test asserts the transition and not a fixture.
     @MainActor
     func testAWaitingHikeCanAskToBeWithdrawn() {
@@ -454,7 +393,8 @@ nonisolated final class CommunityUITests: XCTestCase {
         tapWhenReady(element("community-share-confirm", in: app))
         XCTAssertTrue(
             element("community-share-sent", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence)
+                .waitForExistence(timeout: UITestTimeout.existence),
+            "a submitted hike should say it is waiting for review"
         )
         app.buttons["community-send-dismiss"].tap()
 

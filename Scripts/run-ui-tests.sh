@@ -85,7 +85,7 @@ measurement_tests=(OpenHikesUITests/testLaunchPerformance)
 # handled*.
 serial_tests=(
   AccessibilityUITests/testBlockedHikersSectionPassesAccessibilityAudit
-  RecordingUITests/testDiscardingARecordingSavesNothing
+  RecordingUITests/testDiscardingARecordingLeavesTheSheetChromeWhereItWas
   RecordingUITests/testPausingAndResumingARecording
 )
 default_suite="RecordingUITests"

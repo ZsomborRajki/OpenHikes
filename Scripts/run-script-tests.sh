@@ -598,7 +598,7 @@ ui_bundle="OpenHikesUITests"
 # One real test, and deliberately one of the three run-ui-tests.sh pins to its
 # serial pass: the cases below use it for both the selection checks and the
 # second pass, so a rename breaks them together rather than one at a time.
-pinned_test="RecordingUITests/testDiscardingARecordingSavesNothing"
+pinned_test="RecordingUITests/testDiscardingARecordingLeavesTheSheetChromeWhereItWas"
 recording_test="${pinned_test#*/}"
 
 # The cases below include real runs, and a real run claims the simulator it
@@ -814,7 +814,7 @@ if expect_status 0 \
 fi
 
 run_script "run-ui-tests keeps a single test serial" \
-    "$ui_tests" --device "iPhone 17 Pro" --test testShowsTheWeatherBadge --dry-run
+    "$ui_tests" --device "iPhone 17 Pro" --test testTheWeatherBadgeOpensTheWholeReading --dry-run
 if expect_status 0 \
     && expect_absent "$output" "-parallel-testing-enabled" "the printed invocation"; then
     pass
@@ -2485,7 +2485,7 @@ fi
 
 # A real class and a real method, but the method belongs to another class. The
 # pair is checked rather than each half, or `--suite SettingsUITests --test
-# testDiscardingARecordingSavesNothing` would run nothing and say nothing.
+# testDiscardingARecordingLeavesTheSheetChromeWhereItWas` would run nothing and say nothing.
 run_script "run-ui-tests rejects a test that belongs to another class" \
     "$ui_tests" --device "iPhone 17 Pro" --suite SettingsUITests --test "$recording_test" --dry-run
 if expect_status 2 \

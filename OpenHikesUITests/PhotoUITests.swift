@@ -181,64 +181,13 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
     }
 
-    /// Sending a photo's location to the map, from the viewer's toolbar.
+    /// Sending a photo's location to the map from the viewer's toolbar, and
+    /// the way back in from there.
     ///
     /// The gallery goes and the hike it was opened from is there again, at the
     /// middle detent, with the camera framing where the photo was taken and
-    /// its pin open on the map.
-    @MainActor
-    func testShowsAPhotoOnTheMap() {
-        let app = launchApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-                "--ui-test-seed-photos=2",
-            ]
-        )
-
-        openHikeDetail(in: app)
-        XCTAssertTrue(
-            scrollIntoView(element("hike-photo-strip", in: app), in: app)
-        )
-        photoTile(at: 1, of: 2, in: app).tap()
-
-        XCTAssertTrue(
-            photoGallery(in: app).waitForExistence(timeout: UITestTimeout.navigation)
-        )
-        let showOnMap = element("photo-show-on-map-button", in: app)
-        XCTAssertTrue(
-            showOnMap.exists,
-            "a seeded photo is anchored to the route, so it has a place to show"
-        )
-        showOnMap.tap()
-
-        awaitClosedPhotoGallery(in: app)
-        XCTAssertTrue(
-            app.navigationBars[UITestFixture.importedHikeTitle].exists,
-            "the hike the photo was opened from should be there again"
-        )
-        // The camera moved to the photo's coordinate, so the sheet has to be
-        // where that move expected to find it: the middle detent, the height
-        // every camera move frames against — see
-        // `MapCoordinator+RouteFitting.swift`.
-        XCTAssertTrue(
-            waitForSheetAtMiddleDetent(in: app),
-            "showing a photo on the map should rest the sheet at its middle detent"
-        )
-        let preview = element("photo-pin-preview", in: app)
-        XCTAssertTrue(
-            preview.waitForExistence(timeout: UITestTimeout.navigation),
-            "the photograph's pin should be open, not a marker to find"
-        )
-        XCTAssertLessThan(
-            preview.frame.maxY,
-            element("map-sheet", in: app).frame.minY,
-            "and the map should have framed it into the part the sheet is not over"
-        )
-    }
-
-    /// The way back in from the map: a pin's preview opens the gallery at that
-    /// pin's photograph, and *Back* comes back to the map with the pin open.
+    /// its pin open on the map. The pin's preview then opens the gallery at
+    /// that photograph, and *Back* comes back to the map with the pin open.
     ///
     /// Seeded with one photo rather than two so the assertion can name a
     /// page — with a single pin there is no question which photo a tap meant.
@@ -263,16 +212,38 @@ nonisolated final class PhotoUITests: XCTestCase {
         XCTAssertTrue(
             photoGallery(in: app).waitForExistence(timeout: UITestTimeout.navigation)
         )
-        element("photo-show-on-map-button", in: app).tap()
+        let showOnMap = element("photo-show-on-map-button", in: app)
+        XCTAssertTrue(
+            showOnMap.exists,
+            "a seeded photo is anchored to the route, so it has a place to show"
+        )
+        showOnMap.tap()
+
         awaitClosedPhotoGallery(in: app)
-        XCTAssertTrue(waitForSheetAtMiddleDetent(in: app))
+        XCTAssertTrue(
+            app.navigationBars[UITestFixture.importedHikeTitle].exists,
+            "the hike the photo was opened from should be there again"
+        )
+        // The camera moved to the photo's coordinate, so the sheet has to be
+        // where that move expected to find it: the middle detent, the height
+        // every camera move frames against — see
+        // `MapCoordinator+RouteFitting.swift`.
+        XCTAssertTrue(
+            waitForSheetAtMiddleDetent(in: app),
+            "showing a photo on the map should rest the sheet at its middle detent"
+        )
 
         // MapKit's own callout, with the photo in its detail accessory —
         // opened by *Show on map* rather than by a tap on the marker.
         let preview = element("photo-pin-preview", in: app)
         XCTAssertTrue(
             preview.waitForExistence(timeout: UITestTimeout.navigation),
-            "the photo the map was sent to should be standing on it, open"
+            "the photograph's pin should be open, not a marker to find"
+        )
+        XCTAssertLessThan(
+            preview.frame.maxY,
+            element("map-sheet", in: app).frame.minY,
+            "and the map should have framed it into the part the sheet is not over"
         )
         preview.tap()
 

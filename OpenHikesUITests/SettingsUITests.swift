@@ -59,6 +59,9 @@ nonisolated final class SettingsUITests: XCTestCase {
     /// The same for Apple's satellite map, which fetches no tile of ours
     /// either — and which, unlike Apple Maps, cannot be kept offline at all,
     /// so a download button there would be a promise nothing could keep.
+    ///
+    /// The hiking routes are on over it, and they add nothing to save: the
+    /// app draws them from squares the layer keeps for itself, not from tiles.
     @MainActor
     func testSatelliteMapOffersNoTileControls() {
         assertOffersNoTileControls(selecting: "apple_satellite", named: "Apple Satellite")
@@ -73,7 +76,16 @@ nonisolated final class SettingsUITests: XCTestCase {
             ]
         )
 
-        selectMap(providerID, in: app)
+        openMapModes(in: app)
+        let card = element("provider-row-\(providerID)", in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: UITestTimeout.navigation))
+        card.tap()
+        XCTAssertTrue(waitUntilSelected(card), "the tapped map should become the selected one")
+        XCTAssertTrue(
+            element("hiking-routes-on", in: app).isSelected,
+            "the routes should be drawn over it, or what follows says nothing of them"
+        )
+        closeMapModes(in: app)
 
         openHikeDetail(in: app)
         scrollIntoView(element("route-style-row", in: app), in: app)
@@ -87,43 +99,6 @@ nonisolated final class SettingsUITests: XCTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name) uses no downloadable tiles"))
             .firstMatch
         XCTAssertTrue(note.exists, "the note should name \(name)")
-    }
-
-    /// The hiking routes are on from the first launch, and over Apple's
-    /// satellite map they add nothing to save: the app draws them from
-    /// squares the layer keeps for itself, not from tiles, so the hike still
-    /// offers no download and says so. While the layer was somebody's tiles
-    /// the hike offered to auto-save them there.
-    @MainActor
-    func testHikingRoutesOverSatelliteAddNoTileControls() {
-        let app = launchApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-            ]
-        )
-
-        openMapModes(in: app)
-        let satellite = element("provider-row-apple_satellite", in: app)
-        XCTAssertTrue(satellite.waitForExistence(timeout: UITestTimeout.navigation))
-        satellite.tap()
-        XCTAssertTrue(waitUntilSelected(satellite), "the tapped map should become the selected one")
-        XCTAssertTrue(
-            element("hiking-routes-on", in: app).isSelected,
-            "the layer is on until it is switched off"
-        )
-        closeMapModes(in: app)
-
-        openHikeDetail(in: app)
-        scrollIntoView(element("route-style-row", in: app), in: app)
-        XCTAssertFalse(
-            element("offline-download-button", in: app).exists,
-            "the layer has no bulk download path"
-        )
-        let note = app.staticTexts
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Apple Satellite uses no downloadable tiles"))
-            .firstMatch
-        XCTAssertTrue(note.exists, "the routes are drawn from squares, not tiles, so there is nothing to save")
     }
 
     /// *Auto-Save Tiles* is one switch on Settings' storage page, off until

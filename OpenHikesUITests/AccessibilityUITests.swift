@@ -179,9 +179,9 @@ nonisolated final class AccessibilityUITests: XCTestCase {
     /// footer.
     ///
     /// One half of the Guideline 1.2 pair, and the half a reviewer is most
-    /// likely to open. Driven by the functional suite already — which does not
-    /// run in CI, deliberately — so until now it had working automation and
-    /// none that gates a merge.
+    /// likely to open. It is also the only test that opens the form, and
+    /// sending is deliberately not driven: the handoff is a system mail
+    /// composer, which is another process.
     @MainActor
     func testCommunityReportFormPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)
