@@ -2,19 +2,14 @@
 //  SheetPoppedDestinationTests.swift
 //  OpenHikesTests
 //
-//  The last build of a screen being popped (#1352).
+//  The last build of a screen being popped. `MapSheet` builds every pushed
+//  screen in one closure that reads the path, so a pop builds the screen it is
+//  taking away once more, after the path has lost its route. That build has to
+//  draw what the screen had, and a new push has to start over
+//  (``SheetRetained``).
 //
-//  `MapSheet` builds every pushed screen in one closure that reads the path,
-//  so a pop builds the screen it is taking away once more, after the path has
-//  lost its route. Each lookup made a new, empty object there, and the screen
-//  slid out reset — a shared hike's preview showing *Loading route…*, *Places
-//  Around Trail* with nothing found, *Add Place* back to its kind's name. Every
-//  kind of object ``SheetPresentation`` keeps for a screen is held here to the
-//  same rule, which ``SheetRetained`` keeps for all of them: that build draws
-//  what the screen had, and pushing the route again starts over.
-//
-//  ``SheetDestinationStateTests`` holds what each object keeps through a turn
-//  of the phone, and what a pop stops.
+//  What each object keeps through a turn of the phone, and what a pop stops,
+//  is in ``SheetDestinationStateTests``.
 //
 
 import CoreLocation
@@ -31,8 +26,7 @@ struct SheetPoppedDestinationTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         // `HikeDetailView`'s `.equatable()` compares its interaction by
-        // identity, so a new one there ran the screen's body again, on the
-        // first segment and an unread line.
+        // identity, so a new one would run the screen's body again.
         expectKept(pushing: [.hike(hike)]) { $0.hikeInteraction(for: hike) }
 
         let adder = SheetRoute.newPlace(hike, HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)))
@@ -95,8 +89,8 @@ struct SheetPoppedDestinationTests {
     }
 }
 
-/// ``expectKept(pushing:poppingTo:sourceLocation:_:)`` for the session `route`
-/// keeps, pushed over `path`.
+/// As ``expectKept(pushing:poppingTo:sourceLocation:_:)``, for the session
+/// `route` keeps, pushed over `path`.
 @MainActor
 private func expectKept<Session: SheetSession>(
     _ route: SheetRoute,
@@ -109,8 +103,8 @@ private func expectKept<Session: SheetSession>(
     }
 }
 
-/// Pushes `path`, takes what `lookup` hands its screen, pops to `popped`, and
-/// holds the builds on the way out to that object and the next push to a new
+/// Pushes `path`, takes what `lookup` hands its screen and pops to `popped`.
+/// The builds on the way out have to get that object, and the next push a new
 /// one.
 @MainActor
 private func expectKept<Value: AnyObject>(

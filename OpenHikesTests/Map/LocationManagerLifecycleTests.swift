@@ -2,15 +2,12 @@
 //  LocationManagerLifecycleTests.swift
 //  OpenHikesTests
 //
-//  When the foreground feed is running, which is a different question from how
-//  it is configured — `LocationManagerConfigurationTests` owns that one.
+//  When the foreground feed is running. How it is configured is
+//  `LocationManagerConfigurationTests`'s.
 //
-//  Worth its own suite because the answer used to be "from the first time the
-//  map appeared until the process died". A `CLLocationManager` stops when it is
-//  deallocated and this one is never deallocated, so nothing ended the app's
-//  standing request for location: measured on 2026-09-17, MapKit's own manager
-//  issued `stopUpdatingLocation` on the way to the background and this app's
-//  issued none.
+//  A `CLLocationManager` stops by itself only when it is deallocated, and this
+//  one never is, so the app has to end its standing request for location on
+//  the way to the background, as MapKit's own manager does.
 //
 
 import CoreLocation
@@ -135,11 +132,8 @@ struct LocationManagerLifecycleTests {
 
     // MARK: The grant answered somewhere else
 
-    /// The bug this half of the suite exists for: granting access happens in
-    /// the *Settings* app, so the callback that reports it arrives to an app
-    /// that is in the background — and the handler used to start the GPS on
-    /// it. That is the standing request `stop()` exists to end, let back in
-    /// through the one door the foreground cannot see.
+    /// Access is granted in the *Settings* app, so the callback that reports
+    /// it reaches an app in the background, and must not start the GPS there.
     @Test("a grant answered in Settings does not start the feed from the background")
     func authorizationGrantedWhileBackgroundedStartsNothing() {
         source.foregroundAuthorizationStatus = .notDetermined
@@ -152,8 +146,6 @@ struct LocationManagerLifecycleTests {
         #expect(source.startCalls == 0)
     }
 
-    /// …and the other half of it: the hiker comes back to an app that now has
-    /// the grant, and the feed starts on the way in rather than never.
     @Test("coming back from Settings with the grant starts the feed")
     func resumeAfterGrantStartsTheFeed() {
         source.foregroundAuthorizationStatus = .notDetermined
@@ -183,9 +175,6 @@ struct LocationManagerLifecycleTests {
 
     // MARK: What the refusal leaves behind
 
-    /// The status is the app's own state now, because a refusal used to be
-    /// invisible: every branch read it off CoreLocation, returned quietly, and
-    /// kept nothing a screen could show.
     @Test("the status is readable before any callback arrives")
     func statusIsSeededAtInit() {
         let denied = StubLifecycleLocationSource()

@@ -3,7 +3,7 @@
 //  OpenHikesTests
 //
 //  How a recording's line is drawn where it was paused: broken, with the
-//  dotted pause a saved hike's line has laid over the gap (#2224).
+//  dotted pause a saved hike's line has laid over the gap.
 //
 
 import CoreLocation

@@ -2,20 +2,13 @@
 //  TrailBasemapRendererTests+RenderScale.swift
 //  OpenHikesTests
 //
-//  `renderScale` was a claim rather than a behaviour for as long as it
-//  existed: `MKMapSnapshotter` ignores every scale knob it offers and returns
-//  the device's own, so the images that reached the App Group were 960×960 and
-//  1140×540 on a 3× phone while the constant asked for 640×640 and 760×360 —
-//  2.25× the bytes to decode, inside the one process the renderer's header
-//  says cannot recover from running out.
+//  `MKMapSnapshotter` ignores every scale knob it offers and returns the
+//  device's own: 960×960 and 1140×540 on a 3× phone where 640×640 and 760×360
+//  were asked for, 2.25× the bytes for the widget to decode, in a process that
+//  cannot recover from running out. So `encode` resamples.
 //
-//  `encode` resamples now, and these are what stop the next OS release quietly
-//  undoing it. They go at `encode` directly with an image built at a chosen
-//  scale, so unlike the rest of the suite they need no render boundary at all:
-//  the JPEG path is local work, and it is the production one that runs here.
-//
-//  Split from `TrailBasemapRendererTests.swift` for file length. The suite,
-//  its fixtures and its `.timeLimit` live there.
+//  These call `encode` directly with an image built at a chosen scale, so they
+//  need no render boundary.
 //
 
 import CoreGraphics
@@ -62,9 +55,8 @@ extension TrailBasemapRendererTests {
         #expect(TrailBasemapRenderer.intendedPixelSize(for: .tall) == Self.expectedTallPixels)
     }
 
-    /// The fix itself, at both the scale that needed it and the scale that
-    /// didn't. A 2× device already produced the intended size and must come
-    /// through untouched; a 3× device is the case that was silently oversized.
+    /// A 2× device already comes to the intended size and must come through
+    /// untouched. A 3× one does not.
     @Test(
         "an image at the device's own scale is written at the renderer's scale",
         arguments: TrailBasemapVariant.allCases, deviceScales

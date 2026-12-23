@@ -3,18 +3,13 @@
 //  OpenHikesTests
 //
 //  Typing in the map's search field must re-run the field and the hikes list,
-//  and nothing above them (#1795). The field was a computed property on
-//  `MapSheet`, inlined into its body, and the text was read there to hand to
-//  `MapSheetHikes`, so every keystroke re-ran the sheet's `NavigationStack`
-//  with everything attached to it.
+//  and nothing above them.
 //
 //  `typingWakesOnlyTheSearchReaders` in `SheetPresentationIsolationTests`
-//  holds the half that is Observation's: a write reaches the readers of the
-//  text and none of the root's flags. This holds the half that is SwiftUI's,
-//  on a real hosted hierarchy: the real ``MapSearchField`` and
-//  ``MapSearchQuery`` under a parent standing in for the sheet, which counts
+//  holds Observation's half. This holds SwiftUI's, with the real
+//  ``MapSearchField`` and ``MapSearchQuery`` hosted under a parent that counts
 //  its own passes. `MapSheet` itself needs the whole app model in its
-//  environment, so it is the shape that is hosted rather than the sheet.
+//  environment.
 //
 //  The completer is a ``RecordingCompleter``, so nothing here reaches Apple,
 //  and the community browser has no transport.

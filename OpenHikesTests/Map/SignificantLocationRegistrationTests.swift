@@ -74,10 +74,9 @@ struct SignificantLocationRegistrationTests {
         #expect(registration.armed == [.trailMatching, .pausedRecording])
     }
 
-    /// The bug this type exists for: the tracker re-syncs — a selection, an
-    /// authorization change, a region crossing — decides it has nothing to
-    /// do, and calls stop on a registration a paused recording's watch is
-    /// relying on.
+    /// The tracker syncs again at a selection, an authorization change or a
+    /// region crossing, and its stop must not end the registration a paused
+    /// recording's watch relies on.
     @Test("one reason standing down leaves the other's registration alone")
     func standingOneReasonDownKeepsTheOther() {
         pausedRecording.startSignificantLocationUpdates()

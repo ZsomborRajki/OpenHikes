@@ -2,15 +2,10 @@
 //  MapCoordinatorTests+RecordButton.swift
 //  OpenHikesTests
 //
-//  The record button, which moved out of the sheet and into the maker's pill
-//  on the map's leading edge.
-//
-//  Three things are worth pinning and none is visible from the sheet. It is
-//  the *lower* of the two, so it is the one nearest a thumb and the credit
-//  line; a tap on it raises the request the view tree answers rather than
-//  doing anything to the map; and it steps aside with a recording under way,
-//  for the recording's capsule to stand where it was, without anything
-//  re-rendering, including on a map built mid-recording.
+//  The record button in the maker's pill, on the map's leading edge. It is the
+//  *lower* of the two, a tap on it raises the request the view tree answers,
+//  and it steps aside for the recording's capsule without a render, on a map
+//  built mid-recording too.
 //
 
 import Foundation

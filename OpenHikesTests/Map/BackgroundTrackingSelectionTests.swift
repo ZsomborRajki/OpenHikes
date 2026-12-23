@@ -55,9 +55,8 @@ final class BackgroundTrackingSelectionTests {
         return newHike
     }
 
-    /// The reported bug: closing the trail left significant-change monitoring
-    /// armed for good, because the only thing that ever stopped it was the
-    /// settings toggle — which the user has no reason to touch.
+    /// Monitoring left armed by a closed trail would stay armed until the user
+    /// turned the settings switch off.
     @Test("deselecting the trail stops monitoring")
     func deselectingStops() {
         let tracker = makeTracker(selecting: hike())

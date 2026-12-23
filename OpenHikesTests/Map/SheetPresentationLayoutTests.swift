@@ -2,18 +2,13 @@
 //  SheetPresentationLayoutTests.swift
 //  OpenHikesTests
 //
-//  The sheet's contents are drawn in two shapes — a detented sheet in
-//  portrait, ``MapSidePanel`` in landscape — and ``SheetPresentation`` is where
-//  the difference is resolved, so the screens inside never have to ask which
-//  one they are in.
+//  The sheet's contents are drawn in two shapes, and ``SheetPresentation`` is
+//  where the difference is resolved, so that the screens inside never ask.
 //
-//  What that resolution has to get right is a detent it must keep and a set of
-//  answers it must stop giving. A panel is never compact (the hikes list has
-//  the height for itself whatever detent the sheet last rested at), always full
-//  height, and at no detent at all — but the stored detent survives the visit,
-//  because rotating back has to put the sheet where the hiker left it. The
-//  bug all of this exists for is in `OrientationUITests`; these are the rules
-//  underneath it.
+//  A panel is never compact, always full height and at no detent, but the
+//  stored detent survives the visit, because rotating back has to put the
+//  sheet where the hiker left it. `OrientationUITests` has the whole of it in
+//  a running app.
 //
 
 @testable import OpenHikes
@@ -63,10 +58,8 @@ struct SheetPresentationLayoutTests {
         #expect(presentation.isAtMiddleDetent, "and the sheet comes back at the new height")
     }
 
-    /// The launch the sheet used to be presented at for a second: nothing
-    /// knows the window's shape until the layout reader's first report, so
-    /// the sheet waits for it, and a window that takes the panel never asks
-    /// for one at all.
+    /// Nothing knows the window's shape until the layout reader's first
+    /// report.
     @Test("the sheet stays down until the window's shape is known, and down in a panel window")
     func sheetWaitsForTheWindowsShape() {
         let panelWindow = SheetPresentation()

@@ -2,15 +2,10 @@
 //  BackgroundTrackingTests.swift
 //  OpenHikesTests
 //
-//  The background-relaunch path: the app is woken by a significant location
-//  change with no in-memory state at all, and everything it then does is
-//  decided by three things it reads from outside itself — whether Always
-//  authorization is granted, which hike `UserDefaults` says was selected, and
-//  a fix delivered through a `CLLocationManagerDelegate` callback.
-//
-//  All three are now injected (`SignificantLocationMonitor`, a `UserDefaults`
-//  suite, a clock), which is what makes any of this reachable from a test.
-//  Before that, the only way to exercise a relaunch was to go for a walk.
+//  The background relaunch: the app is woken by a significant location change
+//  with nothing in memory. What it then does rests on whether Always is
+//  granted, which hike `UserDefaults` says was selected, and the fix the
+//  delegate is handed.
 //
 
 import CoreLocation
@@ -19,9 +14,8 @@ import Foundation
 import SwiftData
 import Testing
 
-/// Stands in for the app's second `CLLocationManager` — the significant-change
-/// one. Records what the tracker asked it to do, and answers the two
-/// authorization questions however the test says.
+/// Stands in for the app's second `CLLocationManager`, the significant-change
+/// one.
 final class StubLocationMonitor: SignificantLocationMonitor {
     enum Authorization {
         case notDetermined, whenInUse, always, denied
@@ -57,40 +51,34 @@ final class StubLocationMonitor: SignificantLocationMonitor {
         stopCount += 1
     }
 
-    /// Delivers a fix exactly as CoreLocation does — through the delegate the
-    /// tracker registered, not by calling into it directly.
+    /// Delivers a fix as CoreLocation does, through the delegate the tracker
+    /// registered.
     ///
-    /// The tracker's `nonisolated` callbacks reach main-actor state through
-    /// `onMainActor`, which runs the body synchronously when the caller is
-    /// already on the main actor — and a main-actor-isolated test always is.
-    /// So the tracker has *started* handling the fix by the time this returns,
-    /// and anything it decides synchronously (whether the fix is accepted at
-    /// all, which hike it belongs to) is already settled. Matching it against
-    /// the route and writing the App Group snapshot are not: both were moved
-    /// off the main actor, so a test asserting on the store waits through
+    /// `onMainActor` runs its body synchronously for a caller on the main
+    /// actor, so whether the fix is accepted, and for which hike, is settled
+    /// when this returns. Matching it and writing the App Group snapshot are
+    /// off the main actor: a test asserting on the store waits through
     /// ``BackgroundDeliveryTests/deliver(_:)``.
     func deliver(_ location: CLLocation) {
         monitorDelegate?.locationManager?(CLLocationManager(), didUpdateLocations: [location])
     }
 
     /// The user answering the Always prompt, long after it was shown.
-    /// Synchronous: nothing about arming monitoring leaves the main actor.
     func grantAlways() {
         authorization = .always
         monitorDelegate?.locationManagerDidChangeAuthorization?(CLLocationManager())
     }
 
-    /// CoreLocation reporting the authorization the app already has, which it
-    /// does once on its own right after the manager is created. Nobody
-    /// answered anything — it is the second half of every launch, and the
-    /// reason the region is synced twice before the app has drawn a frame.
+    /// CoreLocation reports the authorization the app already has once, on its
+    /// own, right after the manager is created. So every launch syncs the
+    /// region twice.
     func reportAuthorizationUnchanged() {
         monitorDelegate?.locationManagerDidChangeAuthorization?(CLLocationManager())
     }
 }
 
-/// No App Group needed: none of these publish anything. They're about which
-/// CoreLocation calls the tracker makes, and when.
+/// Which CoreLocation calls the tracker makes, and when. None of these
+/// publish, so they need no App Group.
 @Suite("Background tracking authorization")
 final class BackgroundTrackingAuthorizationTests {
     private let container: ModelContainer
@@ -98,8 +86,8 @@ final class BackgroundTrackingAuthorizationTests {
     private let monitor = StubLocationMonitor()
     // periphery:ignore - assigned and never read on purpose; it is the strong
     // reference that keeps the tracker alive.
-    /// Held for the length of the test: the monitor references its delegate
-    /// weakly, exactly as CoreLocation does.
+    /// Held for the length of the test: the monitor holds its delegate weakly,
+    /// as CoreLocation does.
     private var retainedTracker: BackgroundTrailTracker?
 
     init() throws {
@@ -113,11 +101,9 @@ final class BackgroundTrackingAuthorizationTests {
         return newTracker
     }
 
-    /// Records a selection the way a previous launch would have left one.
-    ///
-    /// Monitoring is armed only when there is a trail to match fixes against,
-    /// and these tests are about the other two conditions — so the id is all
-    /// they need, and it never has to name a hike that exists.
+    /// Records a selection as a previous launch would have left one.
+    /// Monitoring is armed only with a trail to match against, and the id is
+    /// enough for that: it never has to name a hike that exists.
     private func seedSelection() {
         defaults.set(UUID().uuidString, forKey: SettingsKey.lastSelectedHikeID)
     }
@@ -134,8 +120,6 @@ final class BackgroundTrackingAuthorizationTests {
         #expect(monitor.alwaysAccessRequests == 0, "there is nothing left to ask for")
     }
 
-    /// The common path: the app already has When In Use for the map, and
-    /// Always is a second prompt the user answers outside the app.
     @Test("turning tracking on without Always asks for it rather than starting")
     func enablingWithoutAlwaysAsks() {
         for authorization in [StubLocationMonitor.Authorization.notDetermined, .whenInUse] {
@@ -146,16 +130,15 @@ final class BackgroundTrackingAuthorizationTests {
 
             localTracker.setEnabled(true)
 
-            // Nothing is selected here, and the prompt still goes up: the
-            // toggle is a standing preference, and answering it is a trip out
-            // of the app the user shouldn't repeat when they pick a trail.
+            // Nothing is selected here and the prompt still goes up: answering
+            // it is a trip out of the app that should not be repeated for each
+            // trail.
             #expect(localMonitor.alwaysAccessRequests == 1, "\(authorization)")
             #expect(!localMonitor.isMonitoring, "monitoring without Always would never deliver anything")
         }
     }
 
-    /// A refusal is an answer. Re-prompting can't change it — only Settings
-    /// can — so the toggle must not keep asking.
+    /// Asking again cannot change a refusal. Only Settings can.
     @Test("a refused app asks for nothing and starts nothing")
     func deniedAuthorizationDoesNothing() {
         monitor.authorization = .denied
@@ -173,9 +156,8 @@ final class BackgroundTrackingAuthorizationTests {
         seedSelection()
         let tracker = makeTracker()
         tracker.setEnabled(true)
-        // Not zero: the launch above found the toggle off and stood monitoring
-        // down, which is how a registration left over from a previous launch
-        // is cancelled. This test is about the *next* stop.
+        // Not zero: the launch found the toggle off and stood monitoring down,
+        // which cancels a registration left by a previous launch.
         let stopsBeforeDisabling = monitor.stopCount
 
         tracker.setEnabled(false)
@@ -184,8 +166,6 @@ final class BackgroundTrackingAuthorizationTests {
         #expect(monitor.stopCount == stopsBeforeDisabling + 1)
     }
 
-    /// The grant arrives minutes later, from a system prompt shown after the
-    /// user has left the app. Nothing else will start monitoring for them.
     @Test("granting Always afterwards arms monitoring")
     func grantingAlwaysLaterStarts() {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
@@ -199,9 +179,6 @@ final class BackgroundTrackingAuthorizationTests {
         #expect(monitor.isMonitoring)
     }
 
-    /// …but only if the feature is actually on. Always may be granted for
-    /// reasons of its own, and an authorization callback is not consent to
-    /// start spending battery.
     @Test("granting Always with the feature off starts nothing")
     func grantingAlwaysWhileDisabledStartsNothing() {
         defaults.set(false, forKey: SettingsSwitch.backgroundTracking.key)
@@ -212,9 +189,9 @@ final class BackgroundTrackingAuthorizationTests {
         #expect(!monitor.isMonitoring)
     }
 
-    /// Monitoring doesn't survive a process launch: the system wakes the app
-    /// *so that* it can re-register and receive the pending event. An app that
-    /// doesn't re-arm here simply stops updating, silently, forever.
+    /// The system wakes the app *so that* it can register again and receive
+    /// the pending event. An app that does not stops updating, silently, for
+    /// good.
     @Test("a launch with tracking on and Always granted re-arms monitoring")
     func launchReArmsMonitoring() {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
@@ -234,11 +211,9 @@ final class BackgroundTrackingAuthorizationTests {
         #expect(!monitor.isMonitoring)
     }
 
-    /// The toggle and the grant are not enough on their own. Armed with
-    /// nothing selected, every significant change relaunches the app only to
-    /// find no hike to match against — which over a long drive is hundreds of
-    /// wasted wakes, and the iOS background-location reminder that follows
-    /// them.
+    /// Armed with nothing selected, every significant change relaunches the
+    /// app for nothing: hundreds of wakes over a long drive, and then iOS's
+    /// background-location reminder.
     @Test("a launch with tracking on but nothing selected arms nothing")
     func launchWithoutSelectionDoesNotArm() {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
@@ -249,7 +224,6 @@ final class BackgroundTrackingAuthorizationTests {
         #expect(monitor.startCount == 0, "there is no trail to match a fix against")
     }
 
-    /// …and the grant arriving later doesn't change that.
     @Test("granting Always with nothing selected starts nothing")
     func grantingAlwaysWithoutSelectionStartsNothing() {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)

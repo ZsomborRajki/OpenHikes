@@ -2,23 +2,16 @@
 //  SelectedLineTests.swift
 //  OpenHikesTests
 //
-//  The selected hike's line is read once, in a context of its own off the
-//  main actor, and handed to the map's projection, its colours, auto-save's
-//  corridor and the widget's snapshot alike (#1232). Each of the four used to
-//  read `hike.route` on the main actor in the selection's change handler, and
-//  the first of those reads decoded the whole externally stored route there.
+//  The selected hike's line is read once, in a context of its own off the main
+//  actor, and handed to the map's projection, its colors, auto-save's corridor
+//  and the widget's snapshot.
 //
-//  That a reader was handed the store's line is asserted with a line the
-//  store holds and the main context's hike does not: a sibling context's
-//  save, which the main context's hike is never told of (see
-//  `HikeListMetrics+Observation.swift`). The main context's copy is a single
-//  point, so a reader that still read it there — or only counted its points
-//  there — draws, colours, saves and publishes nothing. Where the read runs,
-//  and how often, is asserted through its fetch seam, as
-//  `PinnedTrailReadTests` asserts its own.
+//  The tests give the store a line the main context's hike is never told of,
+//  through a sibling context, and leave that hike a single point. So a reader
+//  that still read it there would draw, color, save and publish nothing.
 //
-//  A member of the widget feeds because selecting a hike publishes its
-//  snapshot to the App Group file they share.
+//  One of the widget feeds because selecting a hike publishes to the App Group
+//  file they share.
 //
 
 import CoreLocation
@@ -34,9 +27,8 @@ import Testing
 extension WidgetFeedSuites {
 @Suite("Selected line", .serialized)
 final class SelectedLineTests {
-    /// Which threads the store's fetch ran on, one entry per call — and,
-    /// when it is given a stand-in, the row it answers with instead of the
-    /// one asked for.
+    /// Which threads the store's fetch ran on, one entry per call. Given a
+    /// stand-in, it answers with that row instead of the one asked for.
     nonisolated final class FetchLog: Sendable {
         private let threads = Mutex<[Bool]>([])
         private let standIn: PersistentIdentifier?
@@ -53,7 +45,6 @@ final class SelectedLineTests {
         }
     }
 
-    /// The four things the selection handler hands the line to.
     struct Readers {
         let cache: DisplayedRouteCoordinateCache
         let shading: RouteShading
@@ -78,23 +69,21 @@ final class SelectedLineTests {
         SharedStore.clear()
     }
 
-    /// The ridge moved half a degree north — some 55 km, well clear of the
-    /// original's 1.5 km auto-save corridor — with its heights, so it is
-    /// coloured by steepness as the original is, somewhere else.
+    /// The ridge moved half a degree north, some 55 km, well clear of the
+    /// original's 1.5 km auto-save corridor. It keeps its heights, so it is
+    /// colored by steepness too.
     static let movedRoute = Fixture.ridgeRoute.map { point in
         var moved = point
         moved.latitude += 0.5
         return moved
     }
 
-    /// Its length, as a writer of the line would store it.
     private static let movedLength = RouteProfile(route: movedRoute).totalDistanceMeters
 
     static func isOnMovedRoute(_ coordinate: CLLocationCoordinate2D?) -> Bool {
         (coordinate?.latitude ?? 0) > (Fixture.ridgeRoute.last?.latitude ?? 0) + 0.4
     }
 
-    /// Where the widget's line starts.
     static func start(of snapshot: SharedTrailSnapshot?) -> CLLocationCoordinate2D? {
         snapshot?.polyline.first.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
     }
@@ -119,8 +108,8 @@ final class SelectedLineTests {
         )
     }
 
-    /// What `OpenHikesView`'s selection handler does with a finished hike,
-    /// in its order, and then everything that has to land.
+    /// What `OpenHikesView`'s selection handler does with a finished hike, in
+    /// its order, and then everything that has to land.
     func select(_ hike: Hike, into readers: Readers, from lines: SelectedLine) async {
         readers.cache.prepare(for: hike, from: lines)
         readers.shading.follow(hike)
@@ -132,7 +121,7 @@ final class SelectedLineTests {
         await readers.tracker.waitForSelectionPublish()
     }
 
-    /// Whether a tile drawn on `point` is one auto-save claims for `hike`.
+    /// Whether auto-save claims a tile drawn on `point` for `hike`.
     func claims(_ point: RouteCoordinate, for hike: Hike, key: String) async throws -> Bool {
         let z = 17
         let x = SlippyTileMath.tileX(point.longitude, z: z)
@@ -142,10 +131,8 @@ final class SelectedLineTests {
         return sandbox.store.drainPendingKeys(for: hike.id).contains(key)
     }
 
-    /// A saved hike of one point whose line the store has replaced behind
-    /// the main context's back, which still holds the point decoded — and
-    /// its length of nothing, where the store has the new line's, saved
-    /// beside it as every writer of a line saves it.
+    /// A saved hike of one point, decoded in the main context, whose line and
+    /// length a sibling context has replaced in the store.
     private func hikeWhoseStoreMovedOn() throws -> Hike {
         let hike = Fixture.hike(in: context, route: Array(Fixture.ridgeRoute.prefix(1)))
         try context.save()
@@ -159,8 +146,6 @@ final class SelectedLineTests {
         return hike
     }
 
-    /// The line each reader draws or measures is the store's, so none of them
-    /// read it where the main context's copy was — the main actor.
     @Test("every reader of a selection is handed the line the store holds")
     func everyReaderIsHandedTheStoredLine() async throws {
         let hike = try hikeWhoseStoreMovedOn()
@@ -185,10 +170,8 @@ final class SelectedLineTests {
         #expect(Self.isOnMovedRoute(Self.start(of: SharedStore.load())), "the widget")
     }
 
-    /// A line another context saved comes with the length saved beside it,
-    /// and the widget measures the line it draws by that length. The one the
-    /// main context's copy still holds belongs to another save, and the
-    /// distance left and the progress would be read against it.
+    /// The length the main context still holds belongs to another save, and
+    /// the distance left and the progress would be read against it.
     @Test("the widget measures the line it draws by the length saved with it")
     func theWidgetMeasuresTheStoredLine() async throws {
         let hike = try hikeWhoseStoreMovedOn()
@@ -206,9 +189,9 @@ final class SelectedLineTests {
     }
 
     /// A selection's read is not cancelled with its publication. One that
-    /// lands after the next selection has registered its region still ends
-    /// that publication — a line of one point is nothing to draw — and that
-    /// end must not take down the region the newer selection registered.
+    /// lands late still ends that publication, a line of one point being
+    /// nothing to draw, and that must not take down the region the newer
+    /// selection registered.
     @Test("a read that lands after the next selection leaves that one's region alone")
     func aLateReadKeepsTheNewerRegion() async throws {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
@@ -225,9 +208,9 @@ final class SelectedLineTests {
         try context.save()
 
         tracker.hikeSelectionChanged(to: point)
-        // Started, and let run until it waits, while the held read's
-        // publication is still the latest: the next selection replaces that
-        // publication without stopping it, and this outlasts both.
+        // Let run until it waits, while the held read's publication is still
+        // the latest. The next selection replaces that publication without
+        // stopping it, and this outlasts both.
         let leftBehind = Task { await tracker.waitForSelectionPublish() }
         await settleDelegateHop()
         tracker.hikeSelectionChanged(to: ridge)
@@ -239,11 +222,9 @@ final class SelectedLineTests {
         #expect(await regionMonitor.registeredRegion != nil)
     }
 
-    /// One fetch for four readers, and none of it on the main thread: the
-    /// caller is the main actor itself, so a read on its caller's executor
-    /// fails. The fetch answers with another row's line, which only a reader
-    /// handed the shared read can draw, so a reader that read a copy of its
-    /// own — on the main actor or off it — draws the hike's line and fails.
+    /// The caller is the main actor, so a read on its caller's executor fails.
+    /// The fetch answers with another row's line, so a reader that read a copy
+    /// of its own draws the hike's line and fails.
     @Test("one read, off the main thread, serves all four readers")
     func oneReadServesEveryReader() async throws {
         #expect(pthread_main_np() != 0, "the bug needs a main-actor caller to reproduce")
@@ -263,8 +244,7 @@ final class SelectedLineTests {
         #expect(try await claims(Self.movedRoute[2], for: hike, key: "selected-line/17/shared@2.0"), "the corridor")
         #expect(Self.isOnMovedRoute(Self.start(of: SharedStore.load())), "the widget")
 
-        // Asked again with nothing written — *Color By* moved, another map
-        // picked — the line is the one already read.
+        // Asked again with nothing written: another *Color By*, another map.
         readers.shading.setColoring(.difficulty)
         readers.shading.setColoring(.elevation)
         await readers.shading.measurement?.value
@@ -273,9 +253,8 @@ final class SelectedLineTests {
         #expect(log.ranOnMainThread == [false], "the same line is not read twice")
     }
 
-    /// Another context sees only what was saved, so a hike the store has not
-    /// had every edit of is read from the hike in hand: never saved, or saved
-    /// and written since.
+    /// Another context sees only what was saved, so a hike with unsaved edits
+    /// is read from the hike in hand.
     @Test("a hike with edits its store has not had is read where it is")
     func anUnsavedLineIsReadInPlace() async throws {
         let log = FetchLog()
@@ -291,10 +270,9 @@ final class SelectedLineTests {
         #expect(log.ranOnMainThread.isEmpty)
     }
 
-    /// Heights filled onto a line write it and save at once, with no change
-    /// of selection to announce it. Each of the four follows the line on its
-    /// own, through the watch ``SelectedLine`` arms for it, and all four take
-    /// the new line from one new read, off the main thread.
+    /// Heights filled onto a line are written and saved with no change of
+    /// selection to announce them, so each of the four follows the line on its
+    /// own, through the watch ``SelectedLine`` arms for it.
     @Test("a line written to the selected hike reaches all four readers from one new read")
     func aWrittenLineReachesEveryReader() async throws {
         let hike = Fixture.hike(in: context)
@@ -323,10 +301,9 @@ final class SelectedLineTests {
     }
 
     /// While the hikes list is up, every save of any hike tells every hike's
-    /// line watch its line was written (#1228). A line written again as it
-    /// was is the same thing, here: the widget and auto-save compare before
-    /// they rebuild, so neither spends anything on it. Waited out through the
-    /// widget's comparison and any publication it started.
+    /// line watch that its line was written. The widget and auto-save compare
+    /// before they rebuild. Waited out through that comparison and any
+    /// publication it started.
     @Test("a line written again unchanged spends no widget reload and keeps the corridor")
     func anUnchangedLineCostsNothing() async throws {
         let hike = Fixture.hike(in: context)
@@ -352,10 +329,9 @@ final class SelectedLineTests {
     }
 
     /// A line another context saved need not be told to this one, so the
-    /// readers keep the line they have until something asks — which is what
-    /// ``SelectedLine/refresh()`` is for (#1228). Asked when the store holds
-    /// nothing new, it changes nothing: waited out by a write, whose landing
-    /// must be the only new projection.
+    /// readers keep theirs until ``SelectedLine/refresh()`` asks. With nothing
+    /// new in the store it changes nothing, which is waited out by a write
+    /// whose landing must be the only new projection.
     @Test("a refresh hands a line another context saved to all four readers")
     func aRefreshDeliversAStoredLine() async throws {
         let hike = Fixture.hike(in: context)
@@ -393,10 +369,6 @@ final class SelectedLineTests {
         #expect(try await claims(Self.movedRoute[2], for: hike, key: "selected-line/17/refreshed@2.0"))
     }
 
-    /// A selection made during a walk waits for the walk to end. A line
-    /// written meanwhile to the hike being walked is not a selection, and must
-    /// not take that one's place: once the walk is over, the widget goes to
-    /// the hike selected during it.
     @Test("a line written during a walk leaves the selection made meanwhile to it")
     func aWalkKeepsTheSelectionMadeDuringIt() async throws {
         let walked = Fixture.hike(in: context, title: "Walked")
@@ -423,9 +395,6 @@ final class SelectedLineTests {
         #expect(SharedStore.load()?.hikeID == next.id)
     }
 
-    /// A hike deleted through another context is still held by this one until
-    /// it merges, and the store has nothing to read for it: nothing to draw,
-    /// colour, save or publish.
     @Test("a hike the store no longer holds reads as an empty line")
     func aDeletedRowReadsAsNothing() async throws {
         let hike = Fixture.hike(in: context)

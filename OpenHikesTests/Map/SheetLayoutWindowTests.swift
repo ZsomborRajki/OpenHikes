@@ -37,9 +37,8 @@ struct SheetLayoutWindowTests {
         #expect(closedDuoOnItsSide == .sidePanel)
     }
 
-    /// The iPhone Duo opened flat in landscape is of regular height, which is
-    /// how it used to end up with the sheet as a card in the middle of its
-    /// bottom edge.
+    /// Its height is regular in landscape, so height alone would give it the
+    /// sheet, as a card in the middle of its bottom edge.
     @Test("an unfolded iPhone Duo in landscape takes the panel")
     func unfoldedDuoInLandscapeTakesThePanel() {
         let layout = SheetLayout(windowSize: CGSize(width: 897, height: 649), isCompactHeight: false)
@@ -72,9 +71,8 @@ struct SheetLayoutWindowTests {
         #expect(belowIt == .bottomSheet)
     }
 
-    /// The shape the rule used to ask about, and the reason it stopped: at
-    /// this width a sheet is a card in the middle of the bottom edge rather
-    /// than a sheet across the window, whichever way the window is longer.
+    /// At this width a sheet is a card in the middle of the bottom edge,
+    /// whichever way the window is longer.
     @Test("a window with room for the map beside the panel takes it, whatever its shape")
     func roomyWindowTakesThePanelWhateverItsShape() {
         let square = SheetLayout(windowSize: CGSize(width: 900, height: 900), isCompactHeight: false)

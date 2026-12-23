@@ -238,8 +238,8 @@ struct RouteShadingTests {
     }
 
     /// *Edit Route*, heights filled onto a line and mirroring all replace a
-    /// line under the hike's id, which no change of selection announces
-    /// (#1228). The old line's stretches lie where the old line ran.
+    /// line under the hike's id, which no change of selection announces. The
+    /// old line's stretches lie where the old line ran.
     @Test("a new line for the followed hike disowns the old stretches at once, then is measured again")
     func replacedLineIsMeasuredAgain() async throws {
         let context = try Fixture.modelContext()

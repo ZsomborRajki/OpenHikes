@@ -2,22 +2,18 @@
 //  MapModesOfflineMapsRow.swift
 //  OpenHikes
 //
-//  *Offline Maps* on *Map Modes*: the way to the countries, states and
-//  provinces the OpenHikes map can be downloaded for (#1482), beside the maps they are for, saying which
-//  are down already. A tap closes *Map Modes* and opens the list over the
-//  map — see ``MapModesPresentation/dismissOpeningOfflineMaps()``.
-//
-//  The first-run tip over it is the one tip *Map Modes* shows, because a
-//  row at the foot of a sheet about choosing a map is easy to pass.
+//  *Offline Maps* on *Map Modes*: what is downloaded for the OpenHikes map,
+//  and the way to the list. Its first-run tip is the only one *Map Modes*
+//  shows, because a row at the foot of a sheet about choosing a map is easy to
+//  pass.
 //
 
 import SwiftUI
 import TipKit
 
 struct MapModesOfflineMapsRow: View {
-    /// The row's glyph. `nonisolated` because the first-run tip over the row
-    /// draws it too — see ``OfflineMapsTip`` — and a tip is not main-actor
-    /// isolated.
+    /// `nonisolated` because the first-run tip draws it too
+    /// (``OfflineMapsTip``), and a tip is not main-actor isolated.
     nonisolated static let symbolName = "arrow.down.circle"
 
     let countries: OfflineCountries

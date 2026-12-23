@@ -2,26 +2,12 @@
 //  MapCoordinatorLifecycleTests.swift
 //  OpenHikesTests
 //
-//  The one piece of the map that changes at GPS frequency is the recording
-//  trace, and `MapView.Coordinator` refuses to draw it while the app is in the
-//  background: an `MKPolyline` allocation and a MapKit overlay swap per fix,
-//  for every fix of a six-hour walk, producing output nobody is looking at.
-//  What it does instead is keep tracking the revision and catch the whole
-//  thing up in a single pass on return.
+//  `MapView.Coordinator` draws no fix of a recording while the app is in the
+//  background, and catches up in one pass on return.
 //
-//  Both halves of that need pinning, and they are easy to confuse. "Nothing
-//  was drawn" is trivially satisfiable by a coordinator that stopped observing
-//  the trace altogether — which would also mean the map never woke up again,
-//  and the hiker would come back to a line that ends where they backgrounded
-//  the app. So the tests below separate the two: a second coordinator, created
-//  after the notification and therefore still in the foreground, watches the
-//  same trace and draws every fix, which is both the proof that the revisions
-//  really were reaching the coordinators and a measure of the per-fix cost the
-//  backgrounded one avoided.
-//
-//  Driven through `NotificationCenter` rather than `scenePhase` because that is
-//  what the coordinator observes — deliberately, so this gate stays off
-//  SwiftUI's render path entirely.
+//  "Nothing was drawn" would also hold for a coordinator that had stopped
+//  observing the trace. So a second one, made after the notification and still
+//  in the foreground, draws every fix of the same trace.
 //
 
 #if os(iOS)
@@ -32,12 +18,8 @@ import MapKit
 import Testing
 import UIKit
 
-/// An `MKMapView` that counts the overlay traffic sent to it.
-///
-/// The claim under test is about cost rather than about the picture: a
-/// backgrounded recording and a foregrounded one converge on the same
-/// overlays, and what separates them is how many were allocated and installed
-/// on the way there.
+/// Counts the overlay traffic sent to it: both maps end with the same
+/// overlays, and only the count says what they cost.
 final class OverlayCountingMapView: MKMapView {
     private(set) var addOverlayCount = 0
     private(set) var removeOverlayCount = 0
@@ -53,8 +35,6 @@ final class OverlayCountingMapView: MKMapView {
     }
 }
 
-/// Records that an app-lifecycle notification reached its observers, so a test
-/// can wait for the delivery rather than assume it.
 @MainActor
 final class LifecycleDeliverySentinel {
     private(set) var isDelivered = false
@@ -67,9 +47,8 @@ final class LifecycleDeliverySentinel {
 @MainActor
 @Suite("Map coordinator app lifecycle")
 struct MapCoordinatorLifecycleTests {
-    /// Points about 1.1 m apart, comfortably past the 5 cm below which the
-    /// trace treats a fix as noise, so every appended coordinate is a fix the
-    /// map is expected to know about.
+    /// Points about 1.1 m apart, past the 5 cm below which the trace takes a
+    /// fix for noise.
     static func route(_ count: Int) -> [CLLocationCoordinate2D] {
         (0..<count).map { index in
             CLLocationCoordinate2D(
@@ -79,8 +58,6 @@ struct MapCoordinatorLifecycleTests {
         }
     }
 
-    /// A map with a size, so MapKit has a visible rect to reason about. Views
-    /// under test are never in a window.
     static func makeMap() -> OverlayCountingMapView {
         let map = OverlayCountingMapView(
             frame: CGRect(x: 0, y: 0, width: 390, height: 844)
@@ -89,8 +66,7 @@ struct MapCoordinatorLifecycleTests {
         return map
     }
 
-    /// Hands MapKit's machinery back before the test ends: the coordinator that
-    /// owns these overlays is about to deallocate.
+    /// The coordinator that owns these overlays is about to deallocate.
     static func detach(_ map: MKMapView) {
         map.delegate = nil
         map.removeOverlays(map.overlays)
@@ -99,17 +75,14 @@ struct MapCoordinatorLifecycleTests {
     /// Posts an app-lifecycle notification and returns once the observers
     /// registered before this call have handled it.
     ///
-    /// A test host cannot be backgrounded, so the gate is driven by posting the
-    /// legacy notification name that `UIApplication.DidEnterBackgroundMessage`
-    /// and `WillEnterForegroundMessage` are built on. That reaches the
-    /// coordinator because it registers no subject — see
-    /// `startObservingScenePhaseIfNeeded`.
+    /// A test host cannot be backgrounded. This posts the legacy name that
+    /// `UIApplication.DidEnterBackgroundMessage` and
+    /// `WillEnterForegroundMessage` are built on, which reaches the
+    /// coordinator because it registers no subject.
     ///
-    /// The sentinel makes the delivery an effect to wait on rather than a
-    /// number of scheduler turns to guess at, and does so without asserting
-    /// *how* the centre delivers: registered before the post and on the same
-    /// terms as the observers under test, it cannot run ahead of them whether
-    /// the centre runs its blocks inline or schedules them.
+    /// The sentinel is registered after the observers under test and on the
+    /// same terms, so it cannot run ahead of them, whether the center runs its
+    /// blocks inline or schedules them.
     static func post(lifecycle name: Notification.Name) async {
         let sentinel = LifecycleDeliverySentinel()
         let token = NotificationCenter.default.addObserver(
@@ -127,9 +100,8 @@ struct MapCoordinatorLifecycleTests {
         }
     }
 
-    /// Every coordinator alive in this process shares these notifications, so a
-    /// test that leaves one backgrounded leaves it backgrounded for the whole
-    /// bundle.
+    /// Every coordinator in this process hears these notifications, so one
+    /// left in the background stays there for the rest of the bundle.
     static func restoreForeground() {
         NotificationCenter.default.post(
             name: UIApplication.willEnterForegroundNotification,
@@ -162,8 +134,7 @@ struct MapCoordinatorLifecycleTests {
 
         await Self.post(lifecycle: UIApplication.didEnterBackgroundNotification)
 
-        // Built after the notification, so it never saw it and is still
-        // drawing. Same trace, same fixes, one map in each state.
+        // Made after the notification, so it is still drawing.
         let stillForeground = MapView.Coordinator()
         let stillForegroundMap = Self.makeMap()
         defer { Self.detach(stillForegroundMap) }
@@ -172,10 +143,8 @@ struct MapCoordinatorLifecycleTests {
 
         for index in seededPoints..<(seededPoints + backgroundedFixes) {
             trace.append(route[index])
-            // Waiting on the twin is what makes the assertions below mean
-            // something: once it has drawn fix `index`, the revision that
-            // carried it has been through the main actor, and the backgrounded
-            // coordinator has had the same chance to draw it.
+            // Once the twin has drawn fix `index`, the backgrounded
+            // coordinator has had the same chance to.
             await settleDelegateHop(until: "the foreground twin to draw fix \(index)") {
                 stillForeground.recordingTailOverlay?.pointCount == index + 1
             }
@@ -206,9 +175,9 @@ struct MapCoordinatorLifecycleTests {
         )
         #expect(backgroundedMap.removeOverlayCount == removesBeforeLeaving + 1)
 
-        // The catch-up alone cannot tell a coordinator that kept tracking from
-        // one that read the trace once on its way back in. A fix delivered now
-        // can: only a live registration draws it.
+        // The catch-up would also pass for a coordinator that read the trace
+        // once on its way back. Only one still observing draws a fix delivered
+        // now.
         trace.append(route[route.count - 1])
         await settleDelegateHop(until: "a fix after the return to be drawn") {
             backgrounded.recordingTailOverlay?.pointCount == route.count
@@ -216,25 +185,13 @@ struct MapCoordinatorLifecycleTests {
         #expect(backgroundedMap.addOverlayCount == addsBeforeLeaving + 2)
     }
 
-    /// Both halves of the gate move inside the post itself, with no scheduler
-    /// turn in between — which is why every assertion below is made
-    /// synchronously.
+    /// The assertions are synchronous on purpose. The trace hands a fix on
+    /// through a deferred re-entry, so a lifecycle handler that hopped first
+    /// (`Task { @MainActor in … }`) would land behind a fix already in flight,
+    /// and draw it after the app had gone away.
     ///
-    /// It is the one thing a `MainActorMessage` handler being *synchronously*
-    /// main-actor isolated is worth, and it matters beyond tidiness: the trace
-    /// hands a fix to the coordinator through a deferred re-entry, so a
-    /// lifecycle handler that opened with a hop of its own would land behind a
-    /// fix already in flight and draw it after the app had gone away. Watched
-    /// red against exactly that: wrapping either handler in
-    /// `Task { @MainActor in … }` rebuilds the line and adds an overlay here.
-    ///
-    /// Standing in for the trace's deferred re-entry by calling
-    /// `observeRecordingTrace` directly is what pins *when* the gate closed
-    /// rather than merely that it eventually did. The trace's own re-entry is
-    /// queued behind it by the append and is drained at the end rather than
-    /// left to arrive after the test has torn its map down — where revision
-    /// deduplication would have hidden it, which is the whole reason the last
-    /// assertion counts overlays rather than points.
+    /// Calling `observeRecordingTrace` directly stands in for that re-entry,
+    /// which is what pins *when* the gate closed.
     @Test("the gate opens and closes at the post, not a turn later")
     func lifecycleGateMovesSynchronously() async throws {
         let seededPoints = 2
@@ -276,13 +233,10 @@ struct MapCoordinatorLifecycleTests {
         )
         #expect(map.addOverlayCount == addsBeforeLeaving + 1)
 
-        // The queued re-entry the append above armed is still owed, and it
-        // arrives holding this map. One more fix gives it something to be
-        // measured by: it runs first, applies the whole trace, and the second
-        // re-entry behind it finds nothing left to draw. Two overlays for the
-        // two applies that had work — the catch-up and this fix — is the
-        // single-pass claim stated in the units that can actually see a
-        // redundant pass.
+        // The re-entry armed by the append above is still owed. One more fix
+        // draws the whole trace, and the re-entry behind it must find nothing
+        // left to draw. Overlays are counted because the points would not show
+        // a redundant pass.
         trace.append(route[seededPoints + 1])
         await settleDelegateHop(until: "the queued re-entry to catch the last fix up") {
             coordinator.recordingTailOverlay?.pointCount == seededPoints + 2
@@ -290,10 +244,6 @@ struct MapCoordinatorLifecycleTests {
         #expect(map.addOverlayCount == addsBeforeLeaving + 2)
     }
 
-    /// The case the deferral is actually for: a walk long enough for the trace
-    /// to seal a chunk while the phone is in a pocket. Coming back has to
-    /// install the sealed chunk *and* the tail, and that is the whole bill for
-    /// the absence.
     @Test("an absence long enough to seal a chunk still costs one pass")
     func aSealedChunkIsCaughtUpInOnePass() async throws {
         let seededPoints = 2
@@ -335,10 +285,9 @@ struct MapCoordinatorLifecycleTests {
         )
     }
 
-    /// The shading is the app model's and lives for the whole launch, so an
-    /// observation holding its map would keep a map taken down, tiles and
-    /// all, until the next change. The map nothing observes says MapKit
-    /// itself lets go here.
+    /// The shading lives for the whole launch, so an observation holding its
+    /// map would keep the map and its tiles. The map nothing observes shows
+    /// that MapKit itself lets go here.
     @Test("a map taken down is released while the shading it observed lives on")
     func theShadingObservationLetsItsMapGo() async {
         let defaults = Scratch.defaults()

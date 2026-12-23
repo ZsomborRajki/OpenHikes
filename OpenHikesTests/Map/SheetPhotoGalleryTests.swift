@@ -2,10 +2,8 @@
 //  SheetPhotoGalleryTests.swift
 //  OpenHikesTests
 //
-//  The full-screen gallery and the sheet under it. The gallery used to be a
-//  screen of the sheet's own, which raised it, stacked two more *Back*s on it
-//  and left it somewhere else; now opening one moves nothing underneath, and
-//  it goes when the screen it was opened from does. See ``PhotoGallery`` and
+//  The full-screen gallery and the sheet under it: opening one moves nothing
+//  underneath, and it goes when the screen it was opened from does. See
 //  ``SheetPresentation/photoGallery``.
 //
 

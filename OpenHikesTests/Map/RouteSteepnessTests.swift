@@ -142,9 +142,9 @@ struct RouteSteepnessTests {
         #expect(!coordinates.contains { $0.latitude == route[20].latitude })
     }
 
-    /// Two level walks a kilometre apart, the second a thousand metres higher,
-    /// with the recording paused between them (#992). Measured across the
-    /// pause, the height carried up was the steepest ground on the scale.
+    /// Two level walks a kilometer apart, the second a thousand meters higher,
+    /// with the recording paused between them. Measured across the pause, the
+    /// height carried up would be the steepest ground on the scale.
     @Test("a height carried across a pause is no climb")
     func aPausedTransferIsNoClimb() {
         let route = [

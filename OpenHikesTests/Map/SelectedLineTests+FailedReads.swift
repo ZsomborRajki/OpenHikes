@@ -3,10 +3,9 @@
 //  OpenHikesTests
 //
 //  A fetch that fails says nothing about the row, so its read is neither kept
-//  as the hike's line nor handed out over the line the readers hold: see
-//  *A read that fails* in `SelectedLine.swift` (#1333). A real store does not
-//  fail a fetch on demand, so the fetch seam fails the calls a test names
-//  (`FailingLineFetch`).
+//  as the hike's line nor handed out over the line the readers hold. A real
+//  store does not fail a fetch on demand, so `FailingLineFetch` fails the
+//  calls a test names.
 //
 
 import CoreLocation
@@ -86,10 +85,8 @@ extension WidgetFeedSuites.SelectedLineTests {
         )
     }
 
-    /// The case #1333 reported first: the read that failed was kept, so the
-    /// hike asked about again was handed a line with nothing in it, and
-    /// nothing was read. A failure that holds asks for one more read and no
-    /// more, and the next ask reads the line for every reader.
+    /// A failure that holds asks for one more read and no more. The next ask
+    /// reads the line for every reader.
     @Test("a read that keeps failing waits for the next ask, which reads the line for every reader")
     func aFailureThatHoldsWaitsForTheNextAsk() async throws {
         let fetch = FailingLineFetch(failing: [1, 2])
@@ -126,10 +123,8 @@ extension WidgetFeedSuites.SelectedLineTests {
         #expect(fetch.count == 3, "the selection, the refresh that failed and the one it asked for")
     }
 
-    /// The case #1333 reported second: a refresh whose fetch failed handed
-    /// every reader a line with nothing in it, over the line they held. They
-    /// keep that line, and the line saved elsewhere is still owed: the next
-    /// ask reads it.
+    /// The readers keep the line they hold, and the line saved elsewhere is
+    /// still owed.
     @Test("a refresh that keeps failing keeps the line every reader holds, and the next ask reads the new one")
     func aFailedRefreshKeepsTheLine() async throws {
         let fetch = FailingLineFetch(failing: [2, 3])
@@ -152,9 +147,6 @@ extension WidgetFeedSuites.SelectedLineTests {
         #expect(fetch.count == 4)
     }
 
-    /// A row the store no longer holds is not a failure. It reads as the
-    /// empty line it always has, and owes nothing, so asking again reads
-    /// nothing.
     @Test("a hike the store no longer holds is owed nothing")
     func aDeletedRowIsOwedNothing() async throws {
         let hike = Fixture.hike(in: context)

@@ -293,10 +293,10 @@ extension DirectionalPolylineRendererTests {
         )
     }
 
-    /// Three kilometres across a 256-pixel canvas is about the scale of a
-    /// whole hike on a phone, where a blend no longer than the line is wide
-    /// is left out. A fixed 25 m either side was, so long stretches met at a
-    /// hard edge; a share of the stretches is long enough to draw.
+    /// Three kilometers across a 256-pixel canvas is about the scale of a
+    /// whole hike on a phone, where a blend no longer than the line is wide is
+    /// left out. One of a fixed length would be, so its length is a share of
+    /// the stretches.
     @Test("long stretches seen whole still blend where they meet")
     func longStretchesBlendSeenWhole() throws {
         let length = 3000.0

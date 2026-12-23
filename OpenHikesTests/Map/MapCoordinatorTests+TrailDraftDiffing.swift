@@ -2,14 +2,12 @@
 //  MapCoordinatorTests+TrailDraftDiffing.swift
 //  OpenHikesTests
 //
-//  What a commit touches on the map, and what it leaves alone.
-//
-//  The draft's pins and lines used to be taken off the map and put back on
-//  every commit — every leg that landed, every name that arrived — which closed
-//  whatever callout was open and made every pin flicker once per answer. These
-//  hold the diff that replaced it to *identity*: the same `MKPolyline` and the
-//  same annotation object, not merely an equal one. And, beside them, the map's
-//  own labels, which a tap may pick only while drawing on Apple's base map.
+//  What a commit touches on the map, and what it leaves alone. Taking the pins
+//  and lines off and putting them back would close an open callout and make
+//  every pin flicker at each answer. So these ask for *identity*: the same
+//  `MKPolyline` and the same annotation object, not an equal one. Beside them,
+//  the map's own labels, which a tap may pick only while drawing on Apple's
+//  base map.
 //
 
 import CoreLocation

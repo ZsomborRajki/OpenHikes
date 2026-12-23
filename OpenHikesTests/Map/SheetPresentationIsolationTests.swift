@@ -3,24 +3,18 @@
 //  OpenHikesTests
 //
 //  ``SheetPresentation`` exists because `@State` invalidates the view that
-//  declares it whether or not that view's body reads it. The sheet's path and
-//  detent were two pieces of `@State` on `OpenHikesView`, so opening a screen
-//  from a hike's own — two into a sheet that covers the map — re-evaluated the
-//  root view, the sheet and the list of every hike behind it.
+//  declares it whether or not its body reads it, and the sheet's path and
+//  detent on `OpenHikesView` would re-run the root view, the sheet and the
+//  list at every push.
 //
-//  Moving them into a reference type only helps if the flags published beside
-//  them are genuinely coarser than the values they are derived from, which is
-//  a claim about Observation rather than about this app: a place pushed onto a
-//  hike changes the path, and must change nothing else. That is what the first
-//  suite measures.
+//  That helps only if the flags published beside them are coarser than the
+//  values they come from: a place pushed onto a hike changes the path and
+//  nothing else. The first suite measures that.
 //
-//  The second one measures the part that is SwiftUI's answer rather than
-//  Observation's: whether a `NavigationStack` driven by a binding onto that
-//  path makes its *enclosing* body a reader of the path. `MapSheet` is the
-//  navigation stack, so the answer decides whether one body pass per push is
-//  avoidable or is simply the price of having one. It is avoidable: the stack
-//  reads the binding in its own update, and the reader that body used to be
-//  charged for was the binding being made — see `SheetPresentation.pathBinding`.
+//  The second measures whether a `NavigationStack` driven by a binding onto
+//  the path makes its *enclosing* body a reader of the path. It does not: the
+//  stack reads the binding in its own update. What charges a body for it is
+//  making the binding there, so see `SheetPresentation.pathBinding`.
 //
 
 import Foundation
@@ -141,12 +135,9 @@ struct SheetPresentationIsolationTests {
         )
     }
 
-    /// What the wait for the window's shape costs a phone held upright, which
-    /// is nearly every launch: nothing. The first report there is the shape
-    /// the presentation started in, so it must raise the sheet for the
-    /// modifier that presents it and wake none of what the root view reads —
-    /// the flag used to be `@State` out there, where raising it would have
-    /// re-run the whole map screen.
+    /// Nearly every launch. The first report is the shape the presentation
+    /// started in, so it must raise the sheet and wake nothing the root view
+    /// reads.
     @Test("an upright phone's first report raises the sheet and wakes nothing the root view reads")
     func uprightFirstReportWakesOnlyThePresenter() async {
         let presentation = SheetPresentation()

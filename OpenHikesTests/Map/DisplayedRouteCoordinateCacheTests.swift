@@ -3,19 +3,14 @@
 //  OpenHikesTests
 //
 //  The selected route's projection is made off the main actor, from the
-//  selection's change handler, and the root body only reads what has landed
-//  (#1232). Made in the body, a long trail's first pass mapped and walked
-//  every point on the main actor.
+//  selection's change handler, and the root body only reads what has landed.
 //
-//  It is kept per line, not per hike. *Edit Route* keeps the hike's id and
-//  replaces its line, and mirroring delivers that edit while the hike can be
-//  selected (#1228), so the cache has to notice a write to `route` — and only
-//  that: an appearance write or a body pass that changes nothing must still
-//  be answered from the cache.
+//  It is kept per line, not per hike: *Edit Route* and mirroring replace the
+//  line under the hike's id. So the cache has to notice a write to `route`,
+//  and only that.
 //
-//  Where the projection runs is asserted through the cache's build seam, as
-//  `PinnedTrailReadTests` asserts its read through the fetch: the build
-//  records the thread it ran on.
+//  Where the projection runs is asserted through the cache's build seam, which
+//  records its thread.
 //
 
 import CoreLocation
@@ -144,8 +139,6 @@ struct DisplayedRouteCoordinateCacheTests {
         #expect(log.ranOnMainThread.count == 2)
     }
 
-    /// The issue's own probe: a stored hike, its line replaced under the same
-    /// id, with no change of selection.
     @Test("a new line for the selected hike is projected again")
     func replacedLineIsProjectedAgain() async throws {
         let context = try Fixture.modelContext()
@@ -235,11 +228,10 @@ struct DisplayedRouteCoordinateCacheTests {
     }
 
     /// A projection's watch outlives the selection it was armed for, because
-    /// an observation can only be ignored. Ignored it must be: a write to a
-    /// hike no longer drawn is not a new line for the one that is. Waited out
-    /// by a write to the drawn hike, whose hop runs after the other's: by the
-    /// time its line lands, every projection either write started has been
-    /// numbered, and there must be only the one.
+    /// an observation can only be ignored. Waited out by a write to the drawn
+    /// hike, whose hop runs after the other's: by the time its line lands,
+    /// every projection either write started has been numbered, and there must
+    /// be only the one.
     @Test("a write to a hike no longer drawn projects nothing")
     func aWriteToAnUnselectedHikeIsIgnored() async throws {
         let context = try Fixture.modelContext()

@@ -55,12 +55,11 @@ struct SheetCommunityPushTests {
         #expect(presentation.path == [.communityHike(Self.first)])
     }
 
-    /// And the one it did not: pin A, pin B, pin A. The hiker asked to see A,
-    /// so A is what they get — the copy already on the stack, with the answer
-    /// it has already loaded, rather than a second one underneath it.
+    /// Pin A, pin B, pin A: the copy already on the stack, with the answer it
+    /// has loaded, and not a second one.
     ///
-    /// Built by hand rather than by three taps: a second listing now replaces
-    /// the first, so three taps never leave both on the stack to pop between.
+    /// Built by hand, because a second listing replaces the first, so three
+    /// taps never leave both on the stack.
     @Test("returning to a preview already on the stack pops back to it")
     func returningPopsBackRatherThanPushingAgain() {
         let presentation = SheetPresentation(detent: .medium)
@@ -123,10 +122,6 @@ struct SheetCommunityPushTests {
         #expect(!presentation.isCompact, "there is a page to read down there")
     }
 
-    /// Two different hikes are one screen, not two: tapping B over A's preview
-    /// replaces it, so Back lands on the list rather than on A — where it
-    /// refit the map to A's route. A tap is a jump to one trail, exactly as
-    /// ``MapSheet/open(_:)`` assigns for the hiker's own hikes.
     @Test("a different shared hike replaces the open one")
     func aDifferentHikeReplaces() {
         let presentation = SheetPresentation(detent: .medium)

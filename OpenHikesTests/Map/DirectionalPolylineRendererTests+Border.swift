@@ -2,21 +2,14 @@
 //  DirectionalPolylineRendererTests+Border.swift
 //  OpenHikesTests
 //
-//  The border rings a stroke MapKit draws: the line on top of it is
-//  `MKPolylineRenderer`'s, and the border — a wider copy of it with the line
-//  cleared back out — has to fit that line in width and, on a dashed route,
-//  dash for dash. Only a drawing shows whether it does, so
-//  these draw both into a bitmap and compare the ink, with MapKit's stroke as
-//  the reference.
+//  The border is a wider copy of the stroke with the line cleared back out,
+//  and has to fit MapKit's own line in width and, on a dashed route, dash for
+//  dash. These draw both into a bitmap and compare the ink.
 //
-//  What a bitmap cannot show is the renderer's `contentScaleFactor`, which is
-//  one off a map and the screen's scale on one — and MapKit widens its line by
-//  it. A border that ignored it passed every test here and was invisible on a
-//  device, hidden under a line three times wider than it assumed. That half is
-//  checked by eye, on a simulator.
-//
-//  Split from ``DirectionalPolylineRendererTests`` as an extension: one suite
-//  per file, and the bitmap helpers are that suite's.
+//  A bitmap cannot show the renderer's `contentScaleFactor`: it is one off a
+//  map and the screen's scale on one, and MapKit widens its line by it. A
+//  border that ignores it passes every test here and is hidden under the line
+//  on a device, so check that half by eye.
 //
 
 import CoreGraphics

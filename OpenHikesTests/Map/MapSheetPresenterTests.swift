@@ -3,16 +3,12 @@
 //  OpenHikesTests
 //
 //  The map screen's sheet, presented by `presentsMapSheet(_:content:)` and
-//  steered by the layout reader's reports, in a real window — the arrangement
-//  `OpenHikesView` has, without the rest of the screen.
+//  steered by the layout reader's reports, in a real window.
 //
-//  The bug these hold: a launch into a window that takes the side panel
-//  presented the sheet too, and took it down about a second later. The sheet
-//  was asked for in the first body pass, before anything had read the window,
-//  and its contents — the hikes list, its `@Query`, its rows — were built for
-//  nothing beside the panel's own copy. Watched on an iPad Pro 13-inch
-//  simulator; the window below is that iPad's size, and the rule never sees
-//  a device, only the window's width.
+//  Asked for before anything has read the window, the sheet would be presented
+//  and its contents built beside the side panel, and taken down a second
+//  later. The window below is an iPad Pro 13-inch's, but the rule sees only
+//  its width.
 //
 
 @testable import OpenHikes

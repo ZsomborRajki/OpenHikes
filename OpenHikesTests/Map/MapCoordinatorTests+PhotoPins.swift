@@ -2,19 +2,10 @@
 //  MapCoordinatorTests+PhotoPins.swift
 //  OpenHikesTests
 //
-//  What the map does with a hike's photographs.
-//
-//  The interesting half is not that a marker appears — it is that the markers
-//  are MapKit's own and are wired to MapKit's own callout, because that is the
-//  part a rewrite would quietly replace with a custom annotation view and lose
-//  the drop animation, the selection growth and the decluttering with. So the
-//  assertions name the classes: an `MKMarkerAnnotationView`, a callout it is
-//  allowed to show, and a ``PhotoCalloutPreview`` in the accessory slot Apple
-//  provides for exactly this.
-//
-//  The other half is the render isolation the whole coordinator exists for. A
-//  photo taken while a hike is open must redraw MapKit's annotations and
-//  nothing else, and a republish that changes nothing must not even do that.
+//  A hike's photographs on the map. The markers are MapKit's own and open
+//  MapKit's own callout, and the assertions name the classes: a custom
+//  annotation view would lose the drop animation, the selection growth and the
+//  decluttering.
 //
 
 import CoreLocation
@@ -26,7 +17,6 @@ import SwiftUI
 import Testing
 
 extension MapCoordinatorTests {
-    /// Two points on the Thumsee ridge, far enough apart to be separate pins.
     private enum PhotoAnchor {
         static let bendLatitude: Double = 47.6301
         static let bendLongitude: Double = 12.8802
@@ -90,9 +80,8 @@ extension MapCoordinatorTests {
         #expect(!map.annotations.contains { $0 is PhotoMapAnnotation })
     }
 
-    /// Rebuilding drops and re-drops every marker, which is a visible animation
-    /// on a map the user is looking at — and would close a callout they had
-    /// open. A republish of the same list has to be free.
+    /// Rebuilding drops every marker again in view of the hiker, and closes a
+    /// callout they had open.
     @Test("republishing the same pins leaves the annotations alone")
     func anUnchangedRepublishKeepsTheAnnotations() async throws {
         let coordinator = MapView.Coordinator()
@@ -111,9 +100,6 @@ extension MapCoordinatorTests {
         #expect(coordinator.photoAnnotations.first === original)
     }
 
-    /// *Show on map* frames a coordinate; what has to be standing there when
-    /// the hiker arrives is their photograph, not a marker among markers that
-    /// they have to work out and tap. The callout is the difference.
     @Test("a selection from the gallery opens that pin's callout")
     func aSelectionOpensThatPinsCallout() async {
         let coordinator = MapView.Coordinator()
@@ -136,10 +122,8 @@ extension MapCoordinatorTests {
         }
     }
 
-    /// The order the gallery asks in — see
-    /// ``PhotoMapPinController/select(_:)``. A request that arrived while the
-    /// pins were off the map has to be answered when they come back, or
-    /// *Show on map* opens nothing every single time.
+    /// ``PhotoMapPinController/select(_:)`` can come while the pins are off
+    /// the map.
     @Test("a selection made before the pins arrive is answered when they do")
     func aSelectionWaitsForItsPin() async {
         let coordinator = MapView.Coordinator()
@@ -157,9 +141,8 @@ extension MapCoordinatorTests {
         }
     }
 
-    /// The gallery pages through every photograph taken from a bend, and the
-    /// second of them is shown on the map at that bend's pin — whose id is not
-    /// the one the pin previews.
+    /// The gallery pages through every photograph taken at a bend, and the pin
+    /// previews only the first.
     @Test("a selection for a later photo at a shared point opens that point's pin")
     func aSelectionForASharedPointsLaterPhotoOpensItsPin() async {
         let coordinator = MapView.Coordinator()
@@ -182,8 +165,7 @@ extension MapCoordinatorTests {
         }
     }
 
-    /// The gallery flies the photograph back into the callout it came out of,
-    /// so that has to be standing there when it does.
+    /// The gallery flies the photograph back into the callout it came out of.
     @Test("a tap on a pin's photograph opens the gallery and leaves the callout up")
     func aTapLeavesTheCalloutOpen() async throws {
         #if os(iOS)
@@ -212,9 +194,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A callout the hiker has closed must stay closed. The pins are
-    /// republished for reasons of their own — a photo taken, a screen coming
-    /// back — and an answered request that reapplied would reopen it under them.
+    /// The pins are republished for reasons of their own, and a request
+    /// applied again would reopen a callout the hiker has closed.
     @Test("an answered selection is not applied a second time")
     func anAnsweredSelectionIsNotReapplied() async throws {
         let coordinator = MapView.Coordinator()
@@ -238,9 +219,6 @@ extension MapCoordinatorTests {
         #expect(map.selectedAnnotations.isEmpty)
     }
 
-    /// The pin is built out of MapKit's pieces on purpose — see the file
-    /// header. A custom `MKAnnotationView` here would look the same in a
-    /// screenshot and behave differently in every other respect.
     @Test("a photo pin is a marker with the photo in its callout")
     func aPhotoPinUsesMapKitsMarkerAndCallout() async throws {
         #if os(iOS)
@@ -259,21 +237,17 @@ extension MapCoordinatorTests {
         )
         #expect(view.canShowCallout)
         #expect(view.glyphImage != nil)
-        // A photo is a place the user asked to be shown; MapKit must not hide
-        // it to declutter.
+        // MapKit must not hide a photo to declutter.
         #expect(view.displayPriority == .required)
         #expect(view.detailCalloutAccessoryView is PhotoCalloutPreview)
-        // Titleless on purpose: the picture in the accessory is the callout's
-        // content, and a header reading "Photo" over a photograph says nothing.
+        // Titleless on purpose: the callout's content is the picture.
         #expect(annotation.title == nil)
         #expect(view.accessibilityIdentifier == "photo-pin")
         #expect(view.accessibilityLabel?.isEmpty == false)
         #endif
     }
 
-    /// The selection dot and the photo markers share one delegate callback, so
-    /// the branch between them is the thing worth pinning: getting it wrong
-    /// draws a photo pin as an 18pt dot, or the scrub position as a marker.
+    /// Both views come from one delegate callback.
     @Test("the selection dot and a photo pin get different views")
     func theHighlightDotIsNotAPhotoPin() async throws {
         let coordinator = MapView.Coordinator()
@@ -295,9 +269,8 @@ extension MapCoordinatorTests {
         #expect(!dotView.canShowCallout)
     }
 
-    /// A colour drag reaches the line through `observeRouteStyle`; the markers
-    /// have to come with it, or a re-tinted route is left with pins in the
-    /// previous hue until something else rebuilds them.
+    /// The markers take the hike's tint too, and a drag of the color reaches
+    /// the map only through `observeRouteStyle`.
     @Test("the markers follow the route's tint")
     func markersAreRecoloredWithTheRoute() async throws {
         #if os(iOS)
@@ -317,9 +290,9 @@ extension MapCoordinatorTests {
         coordinator.routeTint = .purple
         coordinator.refreshPhotoPinColor(on: map)
 
-        // `refreshPhotoPinColor` reaches the views MapKit is holding, which in
-        // a test that never puts the map in a window is not the one built
-        // above — so the assertion is on what a fresh view is given.
+        // `refreshPhotoPinColor` reaches the views MapKit holds. With the map
+        // in no window, the one built above is not among them, so a fresh view
+        // is asked for.
         let rebuilt = try #require(
             coordinator.mapView(map, viewFor: annotation) as? MKMarkerAnnotationView
         )
@@ -328,12 +301,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The callout keeps what a decode found out about the photo, because
-    /// MapKit re-enters `show(_:store:onTap:)` for a pin that is reselected
-    /// and that path deliberately does not decode again. The glyph survives it
-    /// — the image view is untouched — so the sentence describing the glyph
-    /// has to survive it too, or VoiceOver is told a photo is there while
-    /// everyone else is being shown that it is not.
+    /// MapKit calls `show(_:store:onTap:)` again for a pin that is reselected,
+    /// and that path does not decode again. The glyph for a missing photo
+    /// stays, so the words VoiceOver reads have to stay too.
     @Test("reselecting a pin keeps what the callout found out about the photo")
     func aReselectedPinKeepsItsUnavailableLabel() async throws {
         #if os(iOS)
@@ -343,29 +313,25 @@ extension MapCoordinatorTests {
             .appendingPathComponent("photo-callout-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = HikePhotoStore(storageRoot: root)
-        // A row with nothing behind it: the ordinary state of a photo added on
-        // another device.
+        // A row with no file behind it, as for a photo added on another
+        // device.
         let pin = try #require(
             PhotoMapPin.pins(for: [Self.photo(at: Self.bend, offset: 0)]).first
         )
-        // Built the way the map builds one — ``PhotoCalloutPreviewControl``
-        // sizes its own box, so there is no frame to pass.
         let preview = PhotoCalloutPreview()
         preview.show(pin, store: store) { _ in /* unused */ }
         await settle(until: "the callout to find the photo is not on this device") {
             preview.accessibilityLabel?.hasSuffix("not on this device") == true
         }
 
-        // The reselect.
         preview.show(pin, store: store) { _ in /* unused */ }
 
         #expect(preview.accessibilityLabel?.hasSuffix("not on this device") == true)
         #endif
     }
 
-    /// The one answer a reselect does not keep: a Commons copy that could not
-    /// be downloaded may come down now, and the callout is where the hiker
-    /// asks again.
+    /// The one answer a reselect does not keep: the download may succeed now,
+    /// and the callout is where the hiker asks again.
     @Test("reselecting a pin whose Commons copy did not download asks for it again")
     func aReselectedPinAsksAgainForADownload() async throws {
         #if os(iOS)
@@ -396,10 +362,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A place's photographs are pinned at the place, so its camera balloon
-    /// lands exactly on the place's own. The place is the one drawn in front:
-    /// its kind and its name are the more useful pin, and its screen holds
-    /// the photographs anyway.
+    /// A place's photographs are pinned at the place, so the two pins land on
+    /// one spot. The place's kind and name say more, and its screen has the
+    /// photographs.
     @Test("a place stands in front of a photograph pinned at the same spot")
     func aPlaceStandsInFrontOfItsPhotograph() async throws {
         #if os(iOS)
@@ -422,8 +387,8 @@ extension MapCoordinatorTests {
         let photoView = try #require(coordinator.mapView(map, viewFor: photoAnnotation))
         let placeView = try #require(coordinator.mapView(map, viewFor: placeAnnotation))
         #expect(placeView.zPriority.rawValue > photoView.zPriority.rawValue)
-        // And still behind a photograph somebody has selected, whose callout
-        // has to come out on top.
+        // Still behind a selected photograph, whose callout has to come out on
+        // top.
         #expect(placeView.zPriority.rawValue < MKAnnotationViewZPriority.defaultSelected.rawValue)
         #endif
     }

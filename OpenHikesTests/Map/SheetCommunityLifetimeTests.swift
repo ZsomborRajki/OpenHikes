@@ -8,16 +8,11 @@ import Foundation
 import OpenHikesData
 import Testing
 
-/// The other half of the same question: not *who may navigate* but *who may
-/// dispose*.
-///
 /// A pushed-over screen and a popped one are indistinguishable from inside a
-/// SwiftUI view, and a community preview disposed on both: it retired its
-/// route from the map and deleted the stranger's photographs it had
-/// downloaded. A map pin can push a second preview over an open one, so that
-/// was a gesture away from a screen whose cached detail pointed at files that
-/// were no longer there — and `CommunityImport.attachPhotos` skips unreadable
-/// paths silently, so the hike imported without them.
+/// SwiftUI view, so a preview that disposed of itself on its own would delete,
+/// under a second preview pushed from a map pin, photographs its detail still
+/// points at. `CommunityImport.attachPhotos` skips unreadable paths silently,
+/// so the hike would be imported without them.
 @Suite("Sheet community lifetime")
 struct SheetCommunityLifetimeTests {
     private static let listing = CommunityListing.stub(id: "pilis")

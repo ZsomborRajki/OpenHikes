@@ -2,20 +2,8 @@
 //  BackgroundTrackingOutcomeTests.swift
 //  OpenHikesTests
 //
-//  What the background-tracking switch is able to report about itself.
-//
-//  Its own suite rather than a few more cases in
-//  `BackgroundTrackingAuthorizationTests`, because that one asks a different
-//  question: which CoreLocation calls the tracker makes, and when. This asks
-//  what the *switch* can say afterwards — and the answer used to be nothing at
-//  all. `setEnabled(true)` with Always access refused asked nothing, started
-//  nothing and returned nothing, so Settings wrote `true` to `@AppStorage` and
-//  showed an enabled feature that could never run, across every launch after.
-//  Reported by the user 2026-09-20.
-//
-//  The stub monitor, the scratch defaults and the fixture container are the
-//  neighbouring suite's; see `BackgroundTrackingTests.swift` for what each one
-//  stands in for.
+//  What the background-tracking switch can say about itself afterwards. Which
+//  CoreLocation calls the tracker makes is `BackgroundTrackingTests`'s.
 //
 
 import CoreLocation
@@ -47,9 +35,8 @@ final class BackgroundTrackingOutcomeTests {
 
     // MARK: The refusal the switch has to report
 
-    /// The whole point of the return value. Nothing here can ask again —
-    /// `requestAlwaysAuthorization` on a denied install shows nothing — so the
-    /// switch has to stop claiming the feature and send the hiker to Settings.
+    /// `requestAlwaysAuthorization` shows nothing on a refused install, so the
+    /// switch has to send the hiker to Settings.
     @Test("a refused install says so")
     func deniedNeedsSettings() {
         monitor.authorization = .denied
@@ -58,9 +45,6 @@ final class BackgroundTrackingOutcomeTests {
         #expect(tracker.setEnabled(true) == .needsSettings)
     }
 
-    /// And asks for nothing on the way, which is what makes the alert the only
-    /// thing the hiker sees: a request that shows no prompt is a request that
-    /// looks, from the outside, exactly like the app doing nothing.
     @Test("a refused install is not asked again")
     func deniedDoesNotRequest() {
         monitor.authorization = .denied
@@ -73,9 +57,8 @@ final class BackgroundTrackingOutcomeTests {
 
     // MARK: The cases that are not a refusal
 
-    /// A prompt is going up, and the switch must stay on underneath it. Turning
-    /// itself off here would be the app answering the system's alert for the
-    /// hiker before they have.
+    /// The switch stays on under the prompt: turning itself off would answer
+    /// it for the hiker.
     @Test("an unanswered install waits for the prompt")
     func notDeterminedAwaitsPrompt() {
         monitor.authorization = .notDetermined
@@ -85,8 +68,6 @@ final class BackgroundTrackingOutcomeTests {
         #expect(monitor.alwaysAccessRequests == 1)
     }
 
-    /// When In Use granted and Always not yet asked for is the same shape: the
-    /// upgrade prompt is what goes up, and it is still the hiker's to answer.
     @Test("a When In Use install waits for the upgrade prompt")
     func whenInUseAwaitsPrompt() {
         monitor.authorization = .whenInUse
@@ -104,8 +85,6 @@ final class BackgroundTrackingOutcomeTests {
         #expect(tracker.setEnabled(true) == .settled)
     }
 
-    /// Turning the feature *off* always settles, whatever the grant is. There
-    /// is nothing to ask about and nothing that can refuse.
     @Test("turning it off settles even with no grant at all")
     func disablingAlwaysSettles() {
         monitor.authorization = .denied

@@ -2,23 +2,12 @@
 //  RouteAppearanceIsolationTests.swift
 //  OpenHikesTests
 //
-//  `RenderIsolationTests` covers the state the app deliberately keeps *out* of
-//  SwiftUI — `RouteHighlight`, `SheetMetrics`, `MapController`,
-//  `LocationManager`, `TrackerState`. This covers the piece that joined them
-//  last: a hike's `tint` and `routeWidth`.
-//
-//  Both live on the SwiftData `@Model` and both are written continuously (a
-//  `ColorPicker` drag and a `Slider` drag). While `OpenHikesView.body` read them
-//  — to hand them to the map inside `DisplayedRoute` — every drag sample
-//  invalidated the root view, and with it the `.sheet` closure that builds
-//  `MapSheet`: `HikeSearch.rankedHikes(matching:in:)` re-ran, the
-//  `NavigationStack` rebuilt, and the pushed `HikeDetailView` that owns the
-//  slider being dragged was re-evaluated. `MapView` is `.equatable()`, so the
-//  diff stopped before MapKit; nothing stopped it before the sheet.
-//
-//  They now travel through `RouteStyle`, which the map coordinator observes
-//  directly. So there are two halves to hold onto, and a test for each: the
-//  root view's read set must not wake on a drag, and the map must still be told.
+//  A hike's `tint` and `routeWidth` are on the SwiftData `@Model`, and a
+//  `ColorPicker` or `Slider` drag writes them continuously. Read by
+//  `OpenHikesView.body`, every sample would re-run the root view and the whole
+//  sheet. They travel through `RouteStyle`, which the map coordinator observes
+//  directly. So the root view must not wake on a drag, and the map must still
+//  be told.
 //
 
 import CoreLocation
@@ -31,10 +20,9 @@ import Testing
 
 @Suite("Route appearance isolation")
 struct RouteAppearanceIsolationTests {
-    /// Observes exactly what `OpenHikesView.body` reads of the selected hike —
-    /// the real call, not a restatement of it, so a read added back to
-    /// `DisplayedRoute.forSelection` fails here rather than passing against a
-    /// copy that no longer matches.
+    /// Observes what `OpenHikesView.body` reads of the selected hike, by the
+    /// real call, so that a read added to `DisplayedRoute.forSelection` fails
+    /// here.
     private func contentViewCounter(
         for hike: Hike,
         cache: DisplayedRouteCoordinateCache
@@ -68,9 +56,8 @@ struct RouteAppearanceIsolationTests {
         #expect(style.width == 12)
     }
 
-    /// A `ColorPicker` drag writes `tintHex` continuously, and it used to reach
-    /// the root view the same way. Worse than the slider, in fact: the picker's
-    /// live preview updates on every touch sample rather than on integer steps.
+    /// The picker writes on every touch sample, where the slider writes on
+    /// whole steps.
     @Test("dragging the colour picker doesn't invalidate the root view")
     func tintDragIsIsolatedFromTheRootView() async throws {
         let context = try Fixture.modelContext()
