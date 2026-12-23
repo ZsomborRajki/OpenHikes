@@ -164,7 +164,7 @@ struct TrailWidgetContent: View {
     private var accessibilityValue: WidgetSpokenValue {
         TrailWidgetSpeech.spoken(
             status: snapshot.progressStatusText,
-            metrics: snapshot.metricsAccessibilityText(limit: layout.metricLimit),
+            metrics: TrailWidgetMetric.accessibilityText(for: metrics),
             weather: weather,
             footer: footer
         )

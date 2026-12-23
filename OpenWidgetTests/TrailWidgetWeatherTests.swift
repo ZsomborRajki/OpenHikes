@@ -211,11 +211,11 @@ struct TrailWidgetWeatherTests {
     @Test("the spoken value carries the status, the chips and the temperature")
     func spokenValueCarriesEverything() throws {
         let reading = try #require(Self.reading(ageMinutes: 5, about: .hiker))
-        let spoken = TrailWidgetSpeech.value(
+        let spoken = TrailWidgetSpeech.spoken(
             status: "62% hiked · 1.4 km left",
             metrics: "Ascent 420 m, Length 2.6 km",
             weather: reading
-        )
+        ).words
 
         #expect(spoken.hasPrefix("62% hiked"))
         #expect(spoken.contains("Ascent 420 m"))
@@ -232,11 +232,11 @@ struct TrailWidgetWeatherTests {
         let snapshot = TrailWidgetTests.snapshot()
         let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters)
 
-        let spoken = TrailWidgetSpeech.value(
+        let spoken = TrailWidgetSpeech.spoken(
             status: snapshot.progressStatusText,
-            metrics: snapshot.metricsAccessibilityText(limit: 2),
+            metrics: TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 2)),
             weather: nil
-        )
+        ).words
 
         #expect(spoken.contains(length))
         #expect(
@@ -259,11 +259,11 @@ struct TrailWidgetWeatherTests {
         )
         let walked = WidgetFormat.length(meters: 1400)
 
-        let spoken = TrailWidgetSpeech.value(
+        let spoken = TrailWidgetSpeech.spoken(
             status: recording.pointCountText,
-            metrics: recording.metricsAccessibilityText(limit: 2),
+            metrics: TrailWidgetMetric.accessibilityText(for: recording.metrics(limit: 2)),
             weather: nil
-        )
+        ).words
 
         #expect(spoken.contains("320 pts"))
         #expect(spoken.components(separatedBy: walked).count == 2)
@@ -274,9 +274,9 @@ struct TrailWidgetWeatherTests {
     @Test("nothing is announced for a figure that is missing")
     func missingFiguresAreOmitted() {
         #expect(
-            TrailWidgetSpeech.value(status: "2.6 km", metrics: "", weather: nil) == "2.6 km"
+            TrailWidgetSpeech.spoken(status: "2.6 km", metrics: "", weather: nil).words == "2.6 km"
         )
-        #expect(TrailWidgetSpeech.value(status: "", metrics: "", weather: nil).isEmpty)
+        #expect(TrailWidgetSpeech.spoken(status: "", metrics: "", weather: nil).words.isEmpty)
     }
 }
 }

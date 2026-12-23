@@ -121,7 +121,7 @@ struct WalkPresentationTests {
         #expect(presentation.secondary == .figure(value: "0:45:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Paused")
         #expect(presentation.symbolName == "pause.circle.fill")
-        #expect(presentation.accessibilityLabel.contains("paused"))
+        #expect(presentation.accessibilityLabel.hasSuffix(", Paused"))
     }
 
     /// The card an ended walk leaves behind for a few minutes.

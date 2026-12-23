@@ -17,7 +17,7 @@ struct TrailWidgetDeepLinkTests {
     func roundTrip() throws {
         let id = UUID()
         let url = try #require(TrailWidgetDeepLink.url(hikeID: id))
-        #expect(TrailWidgetDeepLink.hikeID(from: url) == id)
+        #expect(TrailWidgetDeepLink.destination(from: url) == .hike(id))
     }
 
     @Test("round trips for any hike, not just a lucky one")
@@ -25,7 +25,7 @@ struct TrailWidgetDeepLinkTests {
         for _ in 0..<500 {
             let id = UUID()
             let url = try #require(TrailWidgetDeepLink.url(hikeID: id))
-            #expect(TrailWidgetDeepLink.hikeID(from: url) == id)
+            #expect(TrailWidgetDeepLink.destination(from: url) == .hike(id))
         }
     }
 
@@ -45,7 +45,6 @@ struct TrailWidgetDeepLinkTests {
         #expect(
             TrailWidgetDeepLink.destination(from: url) == .recording
         )
-        #expect(TrailWidgetDeepLink.hikeID(from: url) == nil)
     }
 
     @Test("the live recording's Stop link round trips")
@@ -53,7 +52,6 @@ struct TrailWidgetDeepLinkTests {
         let url = try #require(TrailWidgetDeepLink.stopRecordingURL())
         #expect(url.absoluteString == "openhikes://recording/stop")
         #expect(TrailWidgetDeepLink.destination(from: url) == .stopRecording)
-        #expect(TrailWidgetDeepLink.hikeID(from: url) == nil)
     }
 
     /// Anything unrecognised has to come back `nil` so the app falls through

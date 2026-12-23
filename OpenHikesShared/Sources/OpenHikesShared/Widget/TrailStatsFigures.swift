@@ -114,14 +114,14 @@ public extension SharedTrailSnapshot {
     /// descent, so the grid is the two heights those run between.
     ///
     /// A missing figure is omitted, never drawn as a dash, as on the chips.
-    func statsGrid(limit: Int = TrailStatsFigures.gridLimit, locale: Locale = .current) -> [TrailWidgetMetric] {
+    func statsGrid(locale: Locale = .current) -> [TrailWidgetMetric] {
         guard isUnderWay else {
             return TrailWidgetMetric.band(
                 [
                     TrailWidgetMetric.highPoint(meters: elevationHighMeters, locale: locale),
                     TrailWidgetMetric.lowPoint(meters: elevationLowMeters, locale: locale),
                 ],
-                limit: limit
+                limit: TrailStatsFigures.gridLimit
             )
         }
         return TrailWidgetMetric.band(
@@ -135,7 +135,7 @@ public extension SharedTrailSnapshot {
                 TrailWidgetMetric.ascent(meters: elevationGainMeters, locale: locale),
                 TrailWidgetMetric.descent(meters: elevationLossMeters, locale: locale),
             ],
-            limit: limit
+            limit: TrailStatsFigures.gridLimit
         )
     }
 
@@ -158,7 +158,7 @@ public extension SharedRecordingSnapshot {
     ///
     /// A recording has four figures and no profile, so the large size draws
     /// these in place of the line under its heading and not beside it.
-    func statsGrid(limit: Int = TrailStatsFigures.gridLimit, locale: Locale = .current) -> [TrailWidgetMetric] {
+    func statsGrid(locale: Locale = .current) -> [TrailWidgetMetric] {
         TrailWidgetMetric.band(
             [
                 TrailWidgetMetric.distance(meters: distanceMeters, locale: locale),
@@ -166,7 +166,7 @@ public extension SharedRecordingSnapshot {
                 TrailWidgetMetric.ascent(meters: elevationGainMeters, locale: locale),
                 TrailWidgetMetric.points(pointCount, locale: locale),
             ],
-            limit: limit
+            limit: TrailStatsFigures.gridLimit
         )
     }
 }

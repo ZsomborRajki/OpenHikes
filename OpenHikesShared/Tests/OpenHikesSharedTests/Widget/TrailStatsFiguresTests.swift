@@ -114,12 +114,6 @@ struct TrailStatsFiguresTests {
         )
     }
 
-    @Test("the grid is cut to the room it is given, most useful first")
-    func gridIsCutFromTheEnd() {
-        let grid = Self.snapshot(liveElevation: 742, walk: Self.walk()).statsGrid(limit: 3, locale: Self.locale)
-        #expect(grid.map(\.kind) == [.ascentLeft, .currentElevation, .highPoint])
-    }
-
     @Test("a walk's first minute states no time spent")
     func firstMinuteHasNoElapsed() {
         let grid = Self.snapshot(liveElevation: 742, walk: Self.walk(activeSeconds: 59)).statsGrid(locale: Self.locale)

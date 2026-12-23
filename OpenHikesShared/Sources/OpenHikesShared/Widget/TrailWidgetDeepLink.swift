@@ -59,6 +59,9 @@ public enum TrailWidgetDeepLink {
         return components.url
     }
 
+    /// What a link points at, or `nil` for anything this doesn't
+    /// recognise — including links from a future version, which should open
+    /// the app rather than be acted on wrongly.
     public static func destination(from url: URL) -> Destination? {
         guard url.scheme == scheme else { return nil }
         switch url.host {
@@ -75,13 +78,5 @@ public enum TrailWidgetDeepLink {
 
         default: return nil
         }
-    }
-
-    /// The hike a link points at, or `nil` for anything this doesn't
-    /// recognise — including links from a future version, which should open
-    /// the app rather than be acted on wrongly.
-    public static func hikeID(from url: URL) -> UUID? {
-        guard case .hike(let id) = destination(from: url) else { return nil }
-        return id
     }
 }

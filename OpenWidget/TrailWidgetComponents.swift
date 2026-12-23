@@ -316,14 +316,4 @@ enum TrailWidgetSpeech {
             [status.map { .words($0) }] + (footer?.spoken ?? []) + after.map { $0.map { .words($0) } }
         )
     }
-
-    /// The same as words alone, a recording's clock as it was written.
-    static func value(
-        status: String?,
-        metrics: String,
-        weather: SharedWeatherReading?,
-        footer: TrailWidgetFooter? = nil
-    ) -> String {
-        spoken(status: status, metrics: metrics, weather: weather, footer: footer).words
-    }
 }

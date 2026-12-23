@@ -410,7 +410,7 @@ struct TrailWidgetTests {
 
         let url = try #require(TrailWidgetProvider.currentEntry().deepLinkURL)
 
-        #expect(TrailWidgetDeepLink.hikeID(from: url) == stored.hikeID)
+        #expect(TrailWidgetDeepLink.destination(from: url) == .hike(stored.hikeID))
     }
 
     // MARK: The stats the entry carries

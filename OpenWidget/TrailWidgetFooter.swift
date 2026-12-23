@@ -82,12 +82,6 @@ nonisolated extension TrailWidgetFooter {
         isPaused = walk?.state == .paused
         metric = nil
 
-        if walk?.state == .finished {
-            lead = .text(WalkWords.finished)
-            arrival = nil
-            spoken = [.words(WalkWords.finished)]
-            return
-        }
         let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))?.value
         let remaining = snapshot.remainingDistanceMeters.map { WidgetFormat.length(meters: $0, locale: locale) }
         guard let left = timeLeft ?? remaining else { return nil }

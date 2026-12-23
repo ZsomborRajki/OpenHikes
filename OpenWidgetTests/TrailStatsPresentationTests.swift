@@ -135,7 +135,7 @@ struct TrailStatsPresentationTests {
         let presentation = Self.presentation(Self.trail(fix: true, walk: Self.walk(state: .paused)))
         #expect(presentation.stateGlyph == .paused)
         #expect(presentation.detail == Self.length(6000))
-        #expect(presentation.accessibilityValue(showing: .lines, weather: nil).hasPrefix("Paused, "))
+        #expect(presentation.spokenValue(showing: .lines, weather: nil).words.hasPrefix("Paused, "))
     }
 
     /// The route's whole climb in this place would read as what is left: on
@@ -144,19 +144,11 @@ struct TrailStatsPresentationTests {
     func nothingLeftToClimb() {
         let presentation = Self.presentation(Self.trail(fix: true, walk: Self.walk(ascentLeft: 0)))
         #expect(presentation.lines.map(\.text) == ["\(Self.height(742)) now · top \(Self.height(1014))"])
-        #expect(!presentation.accessibilityValue(showing: .lines, weather: nil).contains("Ascent"))
+        #expect(!presentation.spokenValue(showing: .lines, weather: nil).words.contains("Ascent"))
         // A walk that could not measure the way ahead still states the
         // route's climb, as a plain follow does.
         let unmeasured = Self.presentation(Self.trail(fix: true, walk: Self.walk(ascentLeft: nil)))
         #expect(unmeasured.lines.first?.text == "Ascent \(Self.height(620))")
-    }
-
-    @Test("a finished walk says Finished")
-    func finishedWalk() {
-        let presentation = Self.presentation(
-            Self.trail(fix: true, walk: Self.walk(state: .finished, secondsLeft: nil))
-        )
-        #expect(presentation.heading == .text("Finished"))
     }
 
     /// A position with no walk has no pace and no way ahead to measure: the
@@ -171,7 +163,7 @@ struct TrailStatsPresentationTests {
             "Ascent \(Self.height(620))",
             "\(Self.height(742)) now · top \(Self.height(1014))",
         ])
-        #expect(presentation.accessibilityValue(showing: .lines, weather: nil).contains("25 percent complete"))
+        #expect(presentation.spokenValue(showing: .lines, weather: nil).words.contains("25 percent complete"))
     }
 
     // MARK: A trail nobody is on
@@ -196,7 +188,7 @@ struct TrailStatsPresentationTests {
         #expect(presentation.lines.isEmpty)
         #expect(presentation.grid.isEmpty)
         #expect(presentation.profile == nil)
-        #expect(presentation.accessibilityValue(showing: .grid, weather: nil) == "\(Self.length(10_000)) long")
+        #expect(presentation.spokenValue(showing: .grid, weather: nil).words == "\(Self.length(10_000)) long")
     }
 
     // MARK: A recording
@@ -243,12 +235,12 @@ struct TrailStatsPresentationTests {
         #expect(presentation.gridRepeatsDetail)
         let hiked = "Hiked \(Self.length(2420))"
         for detail in [TrailStatsPresentation.Detail.grid, .lines] {
-            let spoken = presentation.accessibilityValue(showing: detail, weather: nil)
+            let spoken = presentation.spokenValue(showing: detail, weather: nil).words
             #expect(spoken.components(separatedBy: hiked).count == 2, "\(detail)")
             #expect(spoken.hasPrefix("Elapsed "), "\(detail)")
         }
-        #expect(presentation.accessibilityValue(showing: .grid, weather: nil).contains("Track points"))
-        #expect(presentation.accessibilityValue(showing: .lines, weather: nil).contains("climbed"))
+        #expect(presentation.spokenValue(showing: .grid, weather: nil).words.contains("Track points"))
+        #expect(presentation.spokenValue(showing: .lines, weather: nil).words.contains("climbed"))
     }
 
     /// The heading ticks on between two redraws, and what VoiceOver hears
@@ -310,13 +302,13 @@ struct TrailStatsPresentationTests {
             SharedWeatherReading(temperatureCelsius: 14, capturedAt: Self.written, subject: .hiker)
         )
 
-        let lines = presentation.accessibilityValue(showing: .lines, weather: weather)
+        let lines = presentation.spokenValue(showing: .lines, weather: weather).words
         #expect(lines.contains("still to climb"))
         #expect(!lines.contains("Highest point"))
         #expect(lines.contains("40 percent hiked"))
         #expect(lines.hasSuffix(weather.spoken()))
 
-        let grid = presentation.accessibilityValue(showing: .grid, weather: nil)
+        let grid = presentation.spokenValue(showing: .grid, weather: nil).words
         #expect(grid.contains("Climb left \(Self.height(410))"))
         #expect(grid.contains("Highest point \(Self.height(1014))"))
         #expect(!grid.contains("still to climb"))

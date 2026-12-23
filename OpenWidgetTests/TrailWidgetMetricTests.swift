@@ -101,7 +101,7 @@ struct TrailWidgetMetricTests {
     func noElevationsMeansOnlyTheLength() {
         let bare = Self.snapshot(gain: nil, loss: nil, high: nil, low: nil)
         #expect(bare.metrics(limit: 4, locale: Self.locale).map(\.kind) == [.length])
-        #expect(!bare.metricsAccessibilityText(limit: 4, locale: Self.locale).isEmpty)
+        #expect(!TrailWidgetMetric.accessibilityText(for: bare.metrics(limit: 4, locale: Self.locale)).isEmpty)
     }
 
     /// A dead-flat towpath climbs nothing. "Ascent 0 m" is noise where the
@@ -121,7 +121,7 @@ struct TrailWidgetMetricTests {
         var empty = Self.snapshot(gain: nil, loss: nil, high: nil, low: nil)
         empty.totalDistanceMeters = 0
         #expect(empty.metrics(limit: 4, locale: Self.locale).isEmpty)
-        #expect(empty.metricsAccessibilityText(limit: 4, locale: Self.locale).isEmpty)
+        #expect(TrailWidgetMetric.accessibilityText(for: empty.metrics(limit: 4, locale: Self.locale)).isEmpty)
     }
 
     @Test("a family with no room for chips is given none", arguments: [0, -1])
@@ -136,7 +136,7 @@ struct TrailWidgetMetricTests {
     @Test("every drawn chip is named in the spoken text")
     func spokenTextNamesEveryChip() {
         let snapshot = Self.snapshot(liveElevation: 740)
-        let spoken = snapshot.metricsAccessibilityText(limit: 4, locale: Self.locale)
+        let spoken = TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 4, locale: Self.locale))
         for metric in snapshot.metrics(limit: 4, locale: Self.locale) {
             #expect(spoken.contains(metric.spokenLabel), "\(metric.kind)")
             #expect(spoken.contains(metric.value), "\(metric.kind)")
@@ -146,7 +146,7 @@ struct TrailWidgetMetricTests {
     @Test("the spoken text covers only the chips that are drawn")
     func spokenTextTracksTheLimit() {
         let snapshot = Self.snapshot(liveElevation: 740)
-        let spoken = snapshot.metricsAccessibilityText(limit: 1, locale: Self.locale)
+        let spoken = TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 1, locale: Self.locale))
         #expect(spoken.contains("Ascent"))
         #expect(!spoken.contains("Elevation"))
     }
