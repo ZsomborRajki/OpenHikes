@@ -296,12 +296,7 @@ extension MapView.Coordinator {
     func mayBeginTraceStroke(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let controller = trailDraftController, controller.isEditing, controller.tracing.isOn,
               controller.draft.drag == nil, !isPressRecognized(on: mapView) else { return false }
-        var view = mapView.hitTest(point, with: nil)
-        while let current = view, current !== mapView {
-            if current is UIControl || current === traceMap.glass { return false }
-            view = current.superview
-        }
-        return true
+        return !isOnControl(at: point, in: mapView)
     }
 
     // MARK: The stroke
