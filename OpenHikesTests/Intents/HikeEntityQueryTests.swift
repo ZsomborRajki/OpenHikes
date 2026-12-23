@@ -2,26 +2,12 @@
 //  HikeEntityQueryTests.swift
 //  OpenHikesTests
 //
-//  Naming a trail. Every intent in the app used to be parameterless, so Siri
-//  could be told to start, pause, resume or stop *the* recording and asked
-//  about *the current* hike, *today's* distance and *the last* one — but a
-//  hiker could never say which walk they meant.
+//  Which name each hike is published under, and which hikes are published at all.
 //
-//  `AppEntity` conformance itself is the system's to exercise; what is
-//  asserted here is everything under it, which is where the behaviour lives:
-//  which name a hike answers to, and what happens to an entity whose hike is
-//  gone.
-//
-//  A name is matched the way Siri and the pickers match it: against the
-//  catalogue the app publishes to the App Group, through
-//  ``SharedHikeCatalog/hikes(matching:)``. That is the only name match
-//  ``HikeEntityQuery`` makes, so a test of any other matcher would pass
-//  whatever Siri did (#1029). The match itself is pinned beside it, in
-//  `SharedHikeCatalogTests`: a word from anywhere in a name finds it, case
-//  and accents fold but width does not, the matches come in the catalogue's
-//  order rather than prefix first, and a blank query is every hike. What is
-//  pinned here is what only the app can get wrong — which name each hike is
-//  published under, and which hikes are published at all.
+//  A name is matched here as Siri and the pickers match it, against the App Group's
+//  catalogue through ``SharedHikeCatalog/hikes(matching:)``: a test of any other
+//  matcher would pass whatever Siri did. How that match works is
+//  `SharedHikeCatalogTests`'.
 //
 
 import Foundation
@@ -45,9 +31,7 @@ final class HikeEntityQueryTests {
 
     // MARK: - Naming a hike
 
-    /// `HikeSearch` argues this at length for the sheet, and Siri has exactly
-    /// the same problem: a renamed hike keeps its imported `title`, and the
-    /// new name is the only one the hiker has ever seen.
+    /// A renamed hike keeps its imported `title`.
     @Test("a renamed hike is found by the name the hiker gave it")
     func renamedHikesAreFoundByTheirNewName() async throws {
         try insert(title: "2026-07-04 14:12") { hike in
@@ -62,9 +46,8 @@ final class HikeEntityQueryTests {
         )
     }
 
-    /// Asked of a blank query as well as of a word from its name, because a
-    /// blank query is every published hike: the draft has to be missing from
-    /// the catalogue, not merely fail to match.
+    /// Asked of a blank query too, which is every published hike: the draft has to
+    /// be missing from the catalogue, not merely fail to match.
     @Test("a recording in progress cannot be named")
     func aDraftIsNotNameable() async throws {
         try insert(title: "Being walked now") { hike in
@@ -88,9 +71,6 @@ final class HikeEntityQueryTests {
         #expect(found.map(\.title) == ["Second", "First"])
     }
 
-    /// An entity outliving its hike is ordinary — a shortcut built last month,
-    /// a Spotlight result for a walk since deleted. Resolving a *set* skips
-    /// it, because the right answer is the ones that still exist.
     @Test("an identifier for a deleted hike is skipped rather than failing the batch")
     func aMissingIdentifierIsSkipped() throws {
         let kept = try insert(title: "Still here")
@@ -99,9 +79,8 @@ final class HikeEntityQueryTests {
         #expect(found.map(\.title) == ["Still here"])
     }
 
-    /// Asking about *one* named hike is the opposite case: the hiker asked
-    /// about a specific walk, and silence would be the wrong answer. So would
-    /// a sentence about an empty library, which another hike contradicts.
+    /// Another hike is in the library, so an answer about an empty one would be
+    /// wrong.
     @Test("asking about one hike that is gone says so")
     func oneMissingHikeIsReported() throws {
         try insert(title: "Still here")
@@ -145,10 +124,8 @@ final class HikeEntityQueryTests {
 
     private lazy var now = Date(timeIntervalSince1970: 1_757_000_000)
 
-    /// What the app writes to the App Group for ``HikeEntityQuery`` to read:
-    /// the library the publisher's sweep reads, built into a catalogue by the
-    /// publisher's own function but kept in memory, so no suite writes the
-    /// container that a running widget reads.
+    /// What the app writes to the App Group, built by the publisher's own function
+    /// and kept in memory: a running widget reads that container.
     private func publishedCatalog() async throws -> SharedHikeCatalog {
         SharedHikeCatalogPublisher.catalog(from: try await coordinator().finishedHikes())
     }
@@ -174,8 +151,7 @@ final class HikeEntityQueryTests {
         )
     }
 
-    /// Saved rather than inserted, for the reason ``HikeIntentQueryTests``
-    /// gives: the coordinator answers through a fresh `ModelContext`.
+    /// Saved, because the coordinator reads through a fresh `ModelContext`.
     @discardableResult private func insert(
         title: String,
         daysAgo: Int = 0,
