@@ -12,6 +12,7 @@
 //
 
 import CoreGraphics
+import OpenHikesShared
 
 nonisolated struct WalkSharePhotoFrame: Equatable, Sendable {
     /// 1 fills the card exactly along one side.
@@ -50,13 +51,13 @@ nonisolated struct WalkSharePhotoFrame: Equatable, Sendable {
     func clamped(image: CGSize, canvas: CGSize) -> Self {
         guard canvas.width > 0, canvas.height > 0 else { return self }
         var frame = self
-        frame.zoom = min(max(zoom, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+        frame.zoom = zoom.clamped(to: Self.zoomRange)
         let drawn = frame.drawnSize(of: image, on: canvas)
         let slackX = max(0, (drawn.width - canvas.width) / 2) / canvas.width
         let slackY = max(0, (drawn.height - canvas.height) / 2) / canvas.height
         frame.offset = CGVector(
-            dx: min(max(offset.dx, -slackX), slackX),
-            dy: min(max(offset.dy, -slackY), slackY)
+            dx: offset.dx.clamped(to: -slackX...slackX),
+            dy: offset.dy.clamped(to: -slackY...slackY)
         )
         return frame
     }

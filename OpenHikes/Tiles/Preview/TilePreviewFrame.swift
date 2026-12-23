@@ -49,10 +49,7 @@ nonisolated struct TilePreviewFrame: Hashable, Sendable {
         let northward = row - floor(row) < 0.5
         self.z = z
         x = SlippyTileMath.wrap(Int(floor(column)) - (westward ? 1 : 0), to: count)
-        y = min(
-            max(Int(floor(row)) - (northward ? 1 : 0), 0),
-            count - Self.tilesPerSide
-        )
+        y = (Int(floor(row)) - (northward ? 1 : 0)).clamped(to: 0...(count - Self.tilesPerSide))
     }
 
     /// One tile of the block, and where it is drawn in it.

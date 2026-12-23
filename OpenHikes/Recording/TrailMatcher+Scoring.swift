@@ -6,6 +6,7 @@
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 nonisolated extension TrailMatcher {
     static func emptyMatchResult(points: [RecordingPoint]) -> TrailMatchResult {
@@ -80,24 +81,13 @@ nonisolated extension TrailMatcher {
         // `interval`: see ``maximumBridgeDistanceMeters``. Distance evidence
         // lifts the cap to what it vouches for, up to the absolute ceiling,
         // which stops a broken pedometer reading.
-        let ceiling = min(
-            absoluteBridgeDistanceMeters,
-            max(maximumBridgeDistanceMeters, evidenceBound)
-        )
-        let maximumDistance = min(
-            ceiling,
-            max(
-                minimumTransitionDistanceMeters,
-                max(
-                    interval * maximumSpeed + accuracyAllowance,
-                    evidenceBound
-                )
-            )
-        )
+        let ceiling = evidenceBound.clamped(to: maximumBridgeDistanceMeters...absoluteBridgeDistanceMeters)
+        let maximumDistance = max(interval * maximumSpeed + accuracyAllowance, evidenceBound)
+            .clamped(to: minimumTransitionDistanceMeters...ceiling)
         return TrailMatcherTransitionParameters(
             expectedDistance: expected,
             maximumDistance: maximumDistance,
-            beta: max(10, min(180, interval * 0.5)),
+            beta: (interval * 0.5).clamped(to: 10...180),
             isSparse: sparse,
             hasDistanceEvidence: evidenceDistance != nil,
             startEndpointTolerance: max(

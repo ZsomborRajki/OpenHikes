@@ -14,6 +14,7 @@
 
 import Foundation
 import Observation
+import OpenHikesShared
 import SwiftUI
 import UIKit
 
@@ -132,8 +133,7 @@ final class WalkShareEditorModel {
     }
 
     func resize(_ widget: WalkShareWidget, to scale: Double) {
-        let range = WalkShareWidgetPlacement.scaleRange
-        update { $0[widget].scale = min(max(scale, range.lowerBound), range.upperBound) }
+        update { $0[widget].scale = scale.clamped(to: WalkShareWidgetPlacement.scaleRange) }
     }
 
     func setStyle(_ style: WalkShareBoxStyle, of widget: WalkShareWidget) {

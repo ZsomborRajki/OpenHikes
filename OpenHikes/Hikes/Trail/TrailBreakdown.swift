@@ -195,10 +195,8 @@ nonisolated enum TrailBreakdownAnalyzer {
             let segmentMeters = RouteGeometry.distanceMeters(from: from, to: to)
             guard segmentMeters.isFinite, segmentMeters > 0 else { continue }
 
-            let steps = min(
-                max(Int((segmentMeters / samplingStepMeters).rounded(.up)), 1),
-                maximumStepsPerSegment
-            )
+            let steps = Int((segmentMeters / samplingStepMeters).rounded(.up))
+                .clamped(to: 1...maximumStepsPerSegment)
             let stepMeters = segmentMeters / Double(steps)
             for step in 0..<steps {
                 if samplesTaken.isMultiple(of: cancellationCheckInterval),

@@ -11,6 +11,7 @@
 import CoreGraphics
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 nonisolated struct WalkShareElevationShape: Equatable, Sendable {
     /// In a unit box: x the share of the trail's length, y 0 at the highest
@@ -52,8 +53,8 @@ nonisolated struct WalkShareElevationShape: Equatable, Sendable {
 
         func fit(_ sample: ElevationSample) -> CGPoint {
             CGPoint(
-                x: min(max(sample.distanceMeters / lengthMeters, 0), 1),
-                y: min(max(0.5 - (sample.elevation - middle) / relief, 0), 1)
+                x: (sample.distanceMeters / lengthMeters).clamped(to: 0...1),
+                y: (0.5 - (sample.elevation - middle) / relief).clamped(to: 0...1)
             )
         }
 
@@ -71,8 +72,8 @@ nonisolated struct WalkShareElevationShape: Equatable, Sendable {
         self.init(
             profile: lines.filter { $0.count > 1 },
             walked: walked.compactMap { range in
-                let lower = min(max(range.lowerBound / lengthMeters, 0), 1)
-                let upper = min(max(range.upperBound / lengthMeters, 0), 1)
+                let lower = (range.lowerBound / lengthMeters).clamped(to: 0...1)
+                let upper = (range.upperBound / lengthMeters).clamped(to: 0...1)
                 return upper > lower ? CGFloat(lower)...CGFloat(upper) : nil
             }
         )

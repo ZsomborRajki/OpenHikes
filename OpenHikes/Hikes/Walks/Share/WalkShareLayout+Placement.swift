@@ -11,6 +11,7 @@
 
 import CoreGraphics
 import Foundation
+import OpenHikesShared
 
 /// The lines a dragged box is sitting on, in the card's points.
 nonisolated struct WalkShareGuides: Equatable, Sendable {
@@ -48,8 +49,10 @@ nonisolated extension WalkShareLayout {
     static func clampedCenter(_ proposed: CGPoint, boxSize: CGSize, canvas: CGSize) -> CGPoint {
         let safe = safeFrame(on: canvas)
         func clamp(_ value: CGFloat, half: CGFloat, from lower: CGFloat, to upper: CGFloat) -> CGFloat {
+            // `<` and not `<=`: rounding can put the ends of a box as wide as the
+            // room past each other, and a range traps on that.
             guard half * 2 < upper - lower else { return (lower + upper) / 2 }
-            return min(max(value, lower + half), upper - half)
+            return value.clamped(to: (lower + half)...(upper - half))
         }
         return CGPoint(
             x: clamp(proposed.x, half: boxSize.width / 2, from: safe.minX, to: safe.maxX),
@@ -167,7 +170,9 @@ nonisolated extension WalkShareLayout {
         } else if below + halfHeight <= stage.height - margin {
             below
         } else {
-            min(max(box.midY, halfHeight + margin), max(halfHeight + margin, stage.height - halfHeight - margin))
+            box.midY.clamped(
+                to: (halfHeight + margin)...max(halfHeight + margin, stage.height - halfHeight - margin)
+            )
         }
         let halfWidth = barSize.width / 2
         let x = (halfWidth + margin) * 2 < stage.width
@@ -234,7 +239,7 @@ nonisolated extension WalkShareLayout {
     static func region(of center: CGPoint, canvas: CGSize) -> WalkShareRegion {
         guard canvas.width > 0, canvas.height > 0 else { return .center }
         func third(_ value: CGFloat, of length: CGFloat) -> Int {
-            min(max(Int(value / length * 3), 0), 2)
+            Int(value / length * 3).clamped(to: 0...2)
         }
         let usableHeight = canvas.height * (1 - wordmarkBand)
         let row = third(center.y, of: usableHeight)

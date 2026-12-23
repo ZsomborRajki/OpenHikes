@@ -109,7 +109,7 @@ nonisolated enum WalkTimeLeft {
               activeSeconds >= calibrationSeconds else { return nil }
         let expected = signpostSeconds(meters: walkedMeters, climb: profile.climb(walking: coverage))
         guard expected > 0 else { return nil }
-        return min(max(activeSeconds / expected, paceFactorBounds.lowerBound), paceFactorBounds.upperBound)
+        return (activeSeconds / expected).clamped(to: paceFactorBounds)
     }
 
     private static func signpostSeconds(

@@ -17,6 +17,7 @@
 //
 
 import CoreGraphics
+import OpenHikesShared
 import SwiftUI
 import UIKit
 
@@ -138,8 +139,8 @@ nonisolated struct WalkShareGround: Equatable, Sendable {
         let edges = [rect.minX, rect.maxX, rect.minY, rect.maxY]
         guard edges.allSatisfy(\.isFinite) else { return 0 }
         func cells(from low: CGFloat, to high: CGFloat, of count: Int) -> Range<Int> {
-            let first = Int((min(max(low, 0), 1) * CGFloat(count)).rounded(.down))
-            let last = Int((min(max(high, 0), 1) * CGFloat(count)).rounded(.up))
+            let first = Int((low.clamped(to: 0...1) * CGFloat(count)).rounded(.down))
+            let last = Int((high.clamped(to: 0...1) * CGFloat(count)).rounded(.up))
             return min(first, count)..<max(min(last, count), min(first, count))
         }
         let across = cells(from: rect.minX, to: rect.maxX, of: columns)

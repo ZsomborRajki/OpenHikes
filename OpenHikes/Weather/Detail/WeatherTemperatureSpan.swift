@@ -12,6 +12,7 @@
 //
 
 import Foundation
+import OpenHikesShared
 
 nonisolated struct WeatherTemperatureSpan: Equatable, Sendable {
     /// A week of one temperature still needs a scale to be drawn on.
@@ -45,7 +46,7 @@ nonisolated struct WeatherTemperatureSpan: Equatable, Sendable {
 
     func fraction(ofCelsius celsius: Double) -> Double {
         guard celsius.isFinite else { return 0 }
-        return min(max((celsius - lower) / (upper - lower), 0), 1)
+        return ((celsius - lower) / (upper - lower)).clamped(to: 0...1)
     }
 
     /// The stretch of the scale one day covers, though a forecast can put its
@@ -92,7 +93,7 @@ nonisolated struct WeatherTint: Equatable, Sendable {
     }
 
     func mixed(with other: Self, by fraction: Double) -> Self {
-        let amount = min(max(fraction, 0), 1)
+        let amount = fraction.clamped(to: 0...1)
         return Self(
             red: red + (other.red - red) * amount,
             green: green + (other.green - green) * amount,

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OpenHikesShared
 
 /// Copernicus' posts under one tile, out of however many squares hold them, as
 /// one grid a height can be read from without asking which square. A row keeps
@@ -27,7 +28,7 @@ nonisolated struct ElevationMosaic: Sendable {
             let perDegree = Double(ElevationSquareGrid.postsPerDegreeOfLatitude)
             let first = Int(((ElevationMosaic.quarterTurn - north) * perDegree).rounded(.down))
             let final = Int(((ElevationMosaic.quarterTurn - south) * perDegree).rounded(.down)) + 1
-            rows = min(max(first, 0), last)...min(max(final, 0), last)
+            rows = first.clamped(to: 0...last)...final.clamped(to: 0...last)
             west = frame.longitude(ofColumn: 0, offset: 0)
             east = frame.longitude(ofColumn: frame.width - 1, offset: 1)
         }
@@ -145,9 +146,9 @@ nonisolated struct ElevationMosaic: Sendable {
     /// the four posts around each, as ``ElevationSquareGrid`` reads one.
     func heights(atLatitude latitude: Double, longitudes: [Double]) -> [Float] {
         let position = (Self.quarterTurn - latitude) * Double(ElevationSquareGrid.postsPerDegreeOfLatitude)
-        let upper = min(max(Int(position.rounded(.down)) - firstRow, 0), rows.count - 1)
+        let upper = (Int(position.rounded(.down)) - firstRow).clamped(to: 0...(rows.count - 1))
         let lower = min(upper + 1, rows.count - 1)
-        let southward = Float(min(max(position - Double(upper + firstRow), 0), 1))
+        let southward = Float((position - Double(upper + firstRow)).clamped(to: 0...1))
         let north = heights(along: rows[upper], longitudes: longitudes)
         guard lower != upper, southward > 0 else { return north }
         let south = heights(along: rows[lower], longitudes: longitudes)
@@ -159,9 +160,9 @@ nonisolated struct ElevationMosaic: Sendable {
         return posts.withUnsafeBufferPointer { posts in
             longitudes.map { longitude in
                 let position = (longitude + Self.halfTurn) * Double(row.perDegree) - Double(row.firstColumn)
-                let west = min(max(Int(position.rounded(.down)), 0), last)
+                let west = Int(position.rounded(.down)).clamped(to: 0...last)
                 let east = min(west + 1, last)
-                let eastward = Float(min(max(position - Double(west), 0), 1))
+                let eastward = Float((position - Double(west)).clamped(to: 0...1))
                 let left = posts[row.offset + west]
                 return left + (posts[row.offset + east] - left) * eastward
             }

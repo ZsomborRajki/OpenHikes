@@ -202,7 +202,7 @@ nonisolated public struct TrailWalkCoverage: Codable, Equatable, Sendable {
     /// How far apart two matches have to be to turn the walk: see
     /// ``direction``.
     private static func turnMeters(between reachedAccuracy: Double, and accuracy: Double) -> Double {
-        min(TrailWalkPolicy.gapBoundMeters, max(TrailWalkPolicy.minimumTurnMeters, reachedAccuracy + accuracy))
+        (reachedAccuracy + accuracy).clamped(to: TrailWalkPolicy.minimumTurnMeters...TrailWalkPolicy.gapBoundMeters)
     }
 
     /// The union's total length.

@@ -10,6 +10,7 @@
 import Algorithms
 import CoreLocation
 import Foundation
+import OpenHikesShared
 
 /// A record of one offline tile download for a hike, stored inline as part of
 /// ``Hike/offlineDownloads``. A complete download stays compact by recomputing
@@ -339,13 +340,7 @@ nonisolated public enum RouteGeometry {
         let dy = endOffset.y - startOffset.y
         let lengthSquared = dx * dx + dy * dy
         let fraction = lengthSquared > 0
-            ? min(
-                max(
-                    -(startOffset.x * dx + startOffset.y * dy) / lengthSquared,
-                    0
-                ),
-                1
-            )
+            ? (-(startOffset.x * dx + startOffset.y * dy) / lengthSquared).clamped(to: 0...1)
             : 0
         return SegmentProjection(
             fraction: fraction,

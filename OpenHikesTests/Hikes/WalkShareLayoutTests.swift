@@ -70,6 +70,22 @@ struct WalkShareLayoutTests {
         }
     }
 
+    /// The two ends such a box may have its center between are one rounding
+    /// apart, and a range whose ends have crossed traps.
+    @Test("a box that just fills the room there is, or is a hair narrower, is centred in it")
+    func fillingBoxIsCentered() {
+        for width in stride(from: 300.0, through: 440, by: 0.37) {
+            let card = CGSize(width: width, height: width * 1.9)
+            let safe = WalkShareLayout.safeFrame(on: card)
+            for filling in [safe.size, CGSize(width: safe.width.nextDown, height: safe.height.nextDown)] {
+                let center = WalkShareLayout.clampedCenter(.zero, boxSize: filling, canvas: card)
+
+                #expect(center.x.isApproximatelyEqual(to: safe.midX, absoluteTolerance: 1e-9))
+                #expect(center.y.isApproximatelyEqual(to: safe.midY, absoluteTolerance: 1e-9))
+            }
+        }
+    }
+
     @Test("a box wider than the card is centred on it")
     func oversizedBoxIsCentered() {
         let wide = CGSize(width: 500, height: 60)

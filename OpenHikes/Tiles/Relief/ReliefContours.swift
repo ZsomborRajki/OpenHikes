@@ -251,7 +251,7 @@ nonisolated private extension ReliefContours {
         }
 
         private static func share(_ from: Float, _ to: Float, _ height: Float) -> Float {
-            min(max((height - from) / (to - from), 0), 1)
+            ((height - from) / (to - from)).clamped(to: 0...1)
         }
     }
 
