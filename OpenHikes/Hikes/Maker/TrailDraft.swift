@@ -32,6 +32,14 @@ import OpenHikesData
 
 @Observable
 final class TrailDraft {
+    /// Puts the places in the order the legs meet them:
+    /// ``TrailPlaceOrder/rows(_:along:)`` outside a test.
+    typealias Rank = @concurrent @Sendable ([TrailPlace], [TrailLeg]) async -> [TrailPlaceRow]
+
+    init(rank: @escaping Rank = TrailPlaceOrder.rows) {
+        self.rank = rank
+    }
+
     /// The points, in route order.
     private(set) var waypoints: [TrailWaypoint] = []
 
@@ -72,9 +80,9 @@ final class TrailDraft {
     /// edit.
     private(set) var placeRows: [TrailPlaceRow] = []
 
-    /// The ranking asked for last. Readable because a cancelled one finishes
-    /// with no effect a suite could wait on.
-    @ObservationIgnored private(set) var ranking: Task<Void, Never>?
+    /// The ranking asked for last. See ``rankPlaces()``.
+    @ObservationIgnored private var ranking: Task<Void, Never>?
+    @ObservationIgnored private let rank: Rank
 
     /// The point under a finger. **Untracked, deliberately**: see the file
     /// header.
@@ -471,7 +479,7 @@ final class TrailDraft {
     ///
     /// **One at a time**: a cancelled ranking already under way runs to its
     /// end, so the next waits for it. Side by side, thirty legs answered in a
-    /// row took up to eight times the processor time.
+    /// row took up to nine times the processor time.
     private func rankPlaces() {
         let overtaken = ranking
         overtaken?.cancel()
@@ -479,10 +487,10 @@ final class TrailDraft {
             placeRows = places.map { TrailPlaceRow(place: $0, anchor: nil) }
             return
         }
-        ranking = Task { [weak self, places, legs] in
+        ranking = Task { [weak self, rank, places, legs] in
             await overtaken?.value
             guard !Task.isCancelled else { return }
-            let rows = await TrailPlaceOrder.rows(places, along: legs)
+            let rows = await rank(places, legs)
             guard !Task.isCancelled else { return }
             self?.placeRows = rows
         }
