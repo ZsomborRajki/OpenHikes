@@ -138,10 +138,10 @@ struct WalkShareFillingBoxTests {
         }
     }
 
-    @Test("with a few points of room it still goes to the margin it is dragged to")
-    func aLittleRoomIsRoom() {
-        let room = WalkShareLayout.safeFrame(on: Self.canvas).width
-        let model = Self.model(center: CGPoint(x: 0, y: 1), size: CGSize(width: room - 2, height: Self.box.height))
+    @Test("with a point of room or more it still goes to the margin it is dragged to", arguments: [1.0, 2])
+    func aPointOfRoomIsRoom(room: CGFloat) {
+        let width = WalkShareLayout.safeFrame(on: Self.canvas).width - room
+        let model = Self.model(center: CGPoint(x: 0, y: 1), size: CGSize(width: width, height: Self.box.height))
 
         Self.drag(model, by: CGSize(width: 3, height: 0))
 

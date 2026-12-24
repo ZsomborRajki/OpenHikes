@@ -28,8 +28,7 @@ nonisolated struct WalkShareTarget: Equatable, Sendable {
     var center: CGPoint
     var guides: WalkShareGuides
     /// The center to store, as a fraction of the card, or 0 or 1 on an axis the
-    /// box is held against a margin on. An axis with no room to move on keeps
-    /// what it had stored, so a box made smaller again is back there.
+    /// box is held against a margin on.
     var stored: CGPoint
 }
 
@@ -79,6 +78,9 @@ nonisolated extension WalkShareLayout {
     /// at the edge until the finger had covered the gap. At rest nothing snaps,
     /// so the editor draws what ``WalkSharePlacedBox`` exports.
     ///
+    /// An axis with no room to move on keeps what it had stored, so a box made
+    /// smaller again is back there.
+    ///
     /// - Parameter others: the other boxes on the card, as drawn.
     static func target(
         center: CGPoint,
@@ -125,7 +127,8 @@ nonisolated extension WalkShareLayout {
 
     /// A box that has been resized to `boxSize`. It is stored where it is drawn,
     /// pulled back onto the card where it grew past a margin. An axis held
-    /// against a margin keeps that, which holds at any size.
+    /// against a margin keeps that, which holds at any size, and one with no
+    /// room to move on keeps what it had stored, as in a drag.
     static func resized(center: CGPoint, boxSize: CGSize, canvas: CGSize) -> WalkShareTarget {
         var resized = target(center: center, translation: .zero, boxSize: boxSize, canvas: canvas)
         let safe = safeFrame(on: canvas)
