@@ -143,26 +143,9 @@ nonisolated enum VectorTileFixture {
 
     // MARK: Reading a picture
 
-    /// `image`'s pixels, four bytes each, red first and premultiplied, row
-    /// by row from the top. A picture that cannot be read fails the test
-    /// rather than coming back black. `colorSpace` is sRGB for every picture;
-    /// one that is not RGB cannot be read into.
+    /// `image`'s bytes, as ``Picture`` reads them.
     static func rgba(of image: CGImage, in colorSpace: CFString = CGColorSpace.sRGB) throws -> [UInt8] {
-        let space = try #require(CGColorSpace(name: colorSpace))
-        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        try pixels.withUnsafeMutableBytes { buffer in
-            let context = try #require(CGContext(
-                data: buffer.baseAddress,
-                width: image.width,
-                height: image.height,
-                bitsPerComponent: 8,
-                bytesPerRow: image.width * 4,
-                space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
-        return pixels
+        try Picture(image, in: colorSpace).rgba
     }
 
     /// Whether any pixel of a tile the cache gave is `hex`; no pixel is

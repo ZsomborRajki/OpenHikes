@@ -80,34 +80,21 @@ struct MapSheetHikesOrderTests {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
-        let picture = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+        let drawn = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
+        guard let image = drawn.cgImage, let picture = try? Picture(image) else { return nil }
         return rows.firstIndex { row in
-            isRed(picture, at: CGPoint(x: row.minX + 3, y: row.midY))
+            let point = CGPoint(x: row.minX + 3, y: row.midY)
+            // The last cell can reach past the window's foot.
+            guard window.bounds.contains(point) else { return false }
+            let pixel = picture[Int(point.x), Int(point.y)]
+            return pixel.red - pixel.green > 40
         }
     }
 
     private func collectionView(in view: UIView) -> UICollectionView? {
         if let found = view as? UICollectionView { return found }
         return view.subviews.lazy.compactMap(collectionView(in:)).first
-    }
-
-    /// Draws the one pixel into a bitmap of known layout.
-    private func isRed(_ picture: UIImage, at point: CGPoint) -> Bool {
-        guard let pixel = picture.cgImage?.cropping(to: CGRect(origin: point, size: CGSize(width: 1, height: 1)))
-        else { return false }
-        var rgba = [UInt8](repeating: 0, count: 4)
-        let context = CGContext(
-            data: &rgba,
-            width: 1,
-            height: 1,
-            bitsPerComponent: 8,
-            bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )
-        context?.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return Int(rgba[0]) - Int(rgba[1]) > 40
     }
 }

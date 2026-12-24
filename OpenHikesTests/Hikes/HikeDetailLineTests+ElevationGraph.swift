@@ -41,22 +41,8 @@ extension HikeDetailLineTests {
                 afterScreenUpdates: true
             )
         }
-        let image = try #require(picture.cgImage)
-        let bytesPerPixel = 4
-        var bytes = [UInt8](repeating: 0, count: image.width * image.height * bytesPerPixel)
-        try bytes.withUnsafeMutableBytes { buffer in
-            let canvas = try #require(CGContext(
-                data: buffer.baseAddress,
-                width: image.width,
-                height: image.height,
-                bitsPerComponent: 8,
-                bytesPerRow: image.width * bytesPerPixel,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
-            canvas.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
-        return stride(from: 0, to: bytes.count, by: bytesPerPixel).count { pixel in
+        let bytes = try Picture(#require(picture.cgImage)).rgba
+        return stride(from: 0, to: bytes.count, by: 4).count { pixel in
             min(Int(bytes[pixel]), Int(bytes[pixel + 2])) - Int(bytes[pixel + 1]) > contrast
         }
     }
