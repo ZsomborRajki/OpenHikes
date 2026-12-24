@@ -131,6 +131,39 @@ struct SheetFirstFramingTests {
         #expect(mapController.showRegionRequest == withThePhoto + 1, "opened again, it is brought into view again")
     }
 
+    @Test("Places Around Trail frames the trail once a push, through a turn and Back from Add Place")
+    func placesAroundFramesTheTrailOncePerPush() async throws {
+        let hike = Fixture.hike(in: container.mainContext)
+        presentation.path = [.placesAround(hike)]
+        let upright = try host()
+        defer { upright.dismiss() }
+        await settle(upright, on: "Places Around Trail")
+        #expect(mapController.fitRouteRequest == 1, "precondition: the trail is framed as the screen opens")
+        upright.dismiss()
+
+        presentation.layout = .sidePanel
+        let turned = try host()
+        defer { turned.dismiss() }
+        await settle(turned, on: "Places Around Trail")
+        #expect(mapController.fitRouteRequest == 1, "a turn must leave the map where the hiker has it")
+
+        // What a press on the map does: see `MapSheet+Places.swift`.
+        let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47, longitude: 13))
+        presentation.path.append(.newPlace(hike, spot))
+        await settle(turned, on: "New Place")
+        presentation.path.removeLast()
+        await settle(turned, on: "Places Around Trail")
+        #expect(mapController.fitRouteRequest == 1, "Back from Add Place must not move the map")
+
+        presentation.path.removeAll()
+        await turned.settle(until: "the screen is popped") {
+            Self.stack(in: turned.root)?.viewControllers.count == 1
+        }
+        presentation.path = [.placesAround(hike)]
+        await settle(turned, on: "Places Around Trail")
+        #expect(mapController.fitRouteRequest == 2, "opened again, it frames the trail again")
+    }
+
     @Test("the trail maker frames its drawing once a push, through a turn")
     func theMakerFramesItsDrawingOncePerPush() async throws {
         maker.draft.append(CLLocationCoordinate2D(latitude: 47, longitude: 13), named: "Hut")

@@ -23,6 +23,7 @@ extension MapSheet {
             placePins: placePins,
             photoPins: photoPins,
             search: search,
+            claimsFirstFraming: { presentation.claimsFirstFraming(of: .placesAround(hike)) },
             onShowMap: presentation.makeRoomForTheMap,
             onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
             onAddPlace: { spot in

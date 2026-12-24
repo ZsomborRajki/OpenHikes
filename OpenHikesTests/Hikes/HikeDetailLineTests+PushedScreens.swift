@@ -121,7 +121,8 @@ extension HikeDetailLineTests {
             around: model.placePins.around,
             mapController: MapController(),
             placePins: model.placePins,
-            search: HikePlacesAroundSearch()
+            search: HikePlacesAroundSearch(),
+            claimsFirstFraming: { true }
         ))
         defer { window.dismiss() }
         await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
@@ -144,7 +145,8 @@ extension HikeDetailLineTests {
             around: TrailPlacesAround(finder: TrailPointFinder(source: EmptyPlaceSource())),
             mapController: MapController(),
             placePins: model.placePins,
-            search: search
+            search: search,
+            claimsFirstFraming: { true }
         ))
         defer { window.dismiss() }
         await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
