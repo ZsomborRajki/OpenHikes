@@ -54,14 +54,10 @@ struct HikePhotoViewer: View {
     /// toolbar's condition is not.
     @State private var shareablePhotos: Set<UUID> = []
 
-    /// The sorted gallery, sorted again only when the hike's photographs or
-    /// their times have changed: most passes of this body move no photograph.
-    /// See ``OrderedHikePhotos``.
-    @State private var ordering = OrderedHikePhotos()
-
     var body: some View {
-        let photos = ordering.photos(of: hike)
-        let currentIndex = ordering.index(of: page.current(opening: startID))
+        let photos = hike.orderedPhotos
+        let currentID = page.current(opening: startID)
+        let currentIndex = photos.firstIndex { $0.id == currentID }
         let current = currentIndex.map { photos[$0] }
         return PhotoGalleryScreen(
             title: title(photos, currentIndex: currentIndex),
@@ -79,7 +75,7 @@ struct HikePhotoViewer: View {
             // looking at.
             guard !didRestoreStart else { return }
             didRestoreStart = true
-            page.reported = ordering.index(of: startID) == nil ? photos.first?.id : startID
+            page.reported = photos.contains { $0.id == startID } ? startID : photos.first?.id
         }
         .onChange(of: page.reported) { _, id in
             // A scroll view may report `nil` while its host is being removed.
@@ -88,7 +84,7 @@ struct HikePhotoViewer: View {
         }
         .onChange(of: gallery?.step) { _, request in
             guard let request else { return }
-            step(by: request.offset)
+            step(from: currentIndex, by: request.offset, in: photos)
         }
         // A viewer with nothing left to view is a dead end.
         .onChange(of: photos.isEmpty) { _, isEmpty in
@@ -187,13 +183,8 @@ struct HikePhotoViewer: View {
         return photos.indices.contains(target) ? target : nil
     }
 
-    private func step(by offset: Int) {
-        let photos = ordering.photos(of: hike)
-        guard let target = destination(
-            from: ordering.index(of: page.current(opening: startID)),
-            by: offset,
-            in: photos
-        ) else { return }
+    private func step(from index: Int?, by offset: Int, in photos: [HikePhoto]) {
+        guard let target = destination(from: index, by: offset, in: photos) else { return }
         withAnimation { page.reported = photos[target].id }
     }
 
@@ -208,12 +199,13 @@ struct HikePhotoViewer: View {
     }
 
     /// Takes the photograph out of the hike, and moves the gallery to where the
-    /// answer leaves it — see ``PhotoViewerDeletion``.
+    /// answer leaves it — see ``PhotoViewerDeletion``. Among the photographs as
+    /// they are at the tap: sync can take one away while the question is up.
     private func delete(_ photo: HikePhoto) {
         let deletion = PhotoViewerDeletion.delete(
             photo,
             from: hike,
-            among: ordering.photos(of: hike),
+            among: hike.orderedPhotos,
             store: store,
             save: PhotoViewerDeletion.save
         )

@@ -289,14 +289,10 @@ struct HikePhotoPinClaim: View {
     var controller: PhotoMapPinController?
     var onOpen: (HikePhoto) -> Void
 
-    /// The hike's photographs in order, sorted again only when they change,
-    /// because every pass of the screen claiming the pins is a pass of this.
-    @State private var ordering = OrderedHikePhotos()
-
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
-            .photoMapPins(controller, photos: .hike(ordering.photos(of: hike))) { photoID in
+            .photoMapPins(controller, photos: .hike(hike.orderedPhotos)) { photoID in
                 guard let photo = hike.photos.first(where: { $0.id == photoID }) else { return }
                 onOpen(photo)
             }
