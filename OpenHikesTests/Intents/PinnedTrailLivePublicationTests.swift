@@ -56,7 +56,7 @@ struct PinnedTrailLivePublicationTests {
                 ifCurrent: 0
             )
             if paused {
-                #expect(await writer.applyWalk(Self.walk(paused: true), hikeID: input.hikeID) != nil)
+                #expect(await writer.applyWalk(Self.walk(paused: true), hikeID: input.hikeID, ifCurrent: 0) != nil)
             }
             gate.open()
             #expect(await staticPublish.value == .keep)
@@ -171,9 +171,33 @@ struct PinnedTrailLivePublicationTests {
         }
     }
 
-    private static func writer() -> BackgroundTrailTracker.SnapshotWriter {
+    @Test("a late write of a walk lands only as its end, and never files a deleted hike's trail again")
+    func lateWalkWrites() async throws {
+        try await withStore {
+            let generation = BackgroundTrailTracker.SelectionGeneration()
+            let writer = Self.writer(generation: generation)
+            var walked = try await Self.snapshot(for: input)
+            walked.walk = Self.walk(paused: false)
+            #expect(await writer.save(walked, ifCurrent: 0))
+            generation.raise()
+
+            #expect(await writer.applyWalk(Self.walk(paused: true), hikeID: input.hikeID, ifCurrent: 0) == nil)
+            #expect(SharedStore.loadTrailSnapshot(for: input.hikeID) == walked)
+            #expect(await writer.applyWalk(nil, hikeID: input.hikeID, ifCurrent: 0) != nil)
+            let ended = try #require(SharedStore.loadTrailSnapshot(for: input.hikeID))
+            #expect(ended.walk == nil)
+
+            SharedStore.clearTrailSnapshot(for: input.hikeID)
+            #expect(await writer.applyWalk(nil, hikeID: input.hikeID, ifCurrent: 0) == nil)
+            #expect(!SharedStore.hasTrailSnapshot(for: input.hikeID))
+        }
+    }
+
+    private static func writer(
+        generation: BackgroundTrailTracker.SelectionGeneration = .init()
+    ) -> BackgroundTrailTracker.SnapshotWriter {
         BackgroundTrailTracker.SnapshotWriter(
-            generation: BackgroundTrailTracker.SelectionGeneration(),
+            generation: generation,
             widgetReload: TrailWidgetReload(reload: { /* The suite never requests a timeline reload. */ })
         )
     }

@@ -134,13 +134,20 @@ extension BackgroundTrailTracker {
         /// Replaces the walk of the stored snapshot and leaves the fix where it
         /// is.
         ///
-        /// Takes no revision: another walk can start right behind the end of
-        /// one, whose last write is what takes it off the widget.
+        /// The end of a walk, a `nil` one, may be late: another walk can start
+        /// right behind it, and nothing else takes it off the widget. Not once
+        /// the trail's own copy went with its hike, which a save files again.
         ///
-        /// - Returns: `nil` when the store holds another trail.
-        func applyWalk(_ walk: SharedTrailSnapshot.Walk?, hikeID: UUID) -> SharedTrailSnapshot? {
+        /// - Returns: `nil` when nothing was written.
+        func applyWalk(
+            _ walk: SharedTrailSnapshot.Walk?,
+            hikeID: UUID,
+            ifCurrent revision: UInt64
+        ) -> SharedTrailSnapshot? {
             assertOffMainThread("Widget walk writes must stay off the main thread")
-            guard var snapshot = SharedStore.load(), snapshot.hikeID == hikeID else { return nil }
+            guard var snapshot = SharedStore.load(), snapshot.hikeID == hikeID,
+                  generation.matches(revision) || (walk == nil && SharedStore.hasTrailSnapshot(for: hikeID))
+            else { return nil }
             snapshot.walk = walk
             snapshot.updatedAt = .now
             SharedStore.save(snapshot)

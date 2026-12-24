@@ -215,5 +215,22 @@ final class BackgroundTrackingProximityTests {
         #expect(await region.setRegionCount >= 1, "removed, not merely never set")
         #expect(!monitor.isMonitoring)
     }
+
+    /// Left registered, it would stand monitoring down for the walked trail
+    /// once that walk is over.
+    @Test("a walk that starts during a deselection leaves no region behind")
+    func walkDuringADeselectionRemovesTheRegion() async throws {
+        let hike = try fixture.selectHike()
+        let (tracker, region) = await relaunch(saying: .inside)
+        tracker.hikeSelectionChanged(to: hike)
+        await tracker.waitForSelectionPublish()
+        try #require(await region.registeredRegion != nil)
+
+        tracker.hikeSelectionChanged(to: nil)
+        tracker.walkDidStart(hikeID: try fixture.saveHike(route: Fixture.loopRoute).id)
+        await tracker.waitForTrailRegionWatch()
+
+        #expect(await region.registeredRegion == nil)
+    }
 }
 }
