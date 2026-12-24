@@ -147,7 +147,8 @@ enum CommunityUploadCheck {
     ///   own, and contributed photographs can outlive the trail.
     ///
     /// - Returns: Whether there was something to forget and that was saved. A
-    ///   refused save puts everything back.
+    ///   refused save puts everything back, and nothing is touched while this
+    ///   device's own row cannot be read.
     static func forget(
         _ kind: CommunityUploadKind,
         of hike: Hike,
@@ -157,6 +158,16 @@ enum CommunityUploadCheck {
               hike[keyPath: kind.submission] != nil || hike[keyPath: kind.result] != nil,
               let context = hike.modelContext
         else { return false }
+        do {
+            // Unread, the row looks empty: the photographs would stay marked,
+            // with no upload left to ask about.
+            _ = try hike.resolveLocalState()
+        } catch {
+            logger.error(
+                "Could not read what an upload holds: \(error.localizedDescription, privacy: .public)"
+            )
+            return false
+        }
 
         let submissionID = hike[keyPath: kind.submission]
         let resultID = hike[keyPath: kind.result]
@@ -177,10 +188,8 @@ enum CommunityUploadCheck {
             hike[keyPath: kind.submission] = submissionID
             hike[keyPath: kind.result] = resultID
             if marker != nil { hike[keyPath: kind.marker] = marker }
-            if hike.sentCommunityPhotos != sentPhotos {
-                hike.sentCommunityPhotos = sentPhotos
-                hike.photos = photos
-            }
+            if hike.sentCommunityPhotos != sentPhotos { hike.sentCommunityPhotos = sentPhotos }
+            if hike.photos != photos { hike.photos = photos }
             logger.error(
                 "Could not forget an upload locally: \(error.localizedDescription, privacy: .public)"
             )

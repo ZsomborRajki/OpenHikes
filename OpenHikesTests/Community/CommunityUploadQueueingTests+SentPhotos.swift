@@ -72,11 +72,13 @@ extension CommunityUploadQueueingTests {
     }
 
     /// The hike's columns went to disk and the name of the upload was never let
-    /// go of, so the next launch asks after it, and it has been declined.
-    @Test("an upload the app was closed over as it was recorded gives its photographs back", arguments: [
-        CommunityUploadKind.route, .photos,
-    ])
-    func recordingCutShort(_ kind: CommunityUploadKind) async throws {
+    /// go of, so the next launch asks after it, and it has been declined. They
+    /// are in two stores, so the list of its photographs may not have arrived.
+    @Test(
+        "an upload the app was closed over as it was recorded gives its photographs back",
+        arguments: [CommunityUploadKind.route, .photos], [true, false]
+    )
+    func recordingCutShort(_ kind: CommunityUploadKind, hasTheList: Bool) async throws {
         let sandbox = try StoreSandbox()
         try await sandbox.withStore { context in
             let hike = Fixture.hike(in: context)
@@ -87,7 +89,10 @@ extension CommunityUploadQueueingTests {
                 submissionID: Self.setID,
                 photoIDs: [photo.id],
                 of: hike,
-                save: { if hike[keyPath: kind.unanswered] != nil { try $0.save() } },
+                save: { context in
+                    if !hasTheList { hike.sentCommunityPhotos = [] }
+                    if hike[keyPath: kind.unanswered] != nil { try context.save() }
+                },
                 uploading: { Self.setID }
             )
             context.rollback()
@@ -96,15 +101,43 @@ extension CommunityUploadQueueingTests {
         try await sandbox.withStore { context in
             let hike = try #require(try context.fetch(FetchDescriptor<Hike>()).first)
             #expect(sent(hike).count == 1)
-            #expect(hike[keyPath: kind.unanswered] != nil)
+            #expect(hike.sentCommunityPhotos.count == (hasTheList ? 1 : 0))
             let transport = StubCommunityTransport()
-            transport.queueingScript = [.uploadGone]
+            transport.holdsSubmissionResult = .success(false)
 
-            let outcome = await CommunityUploadQueueing.finish(kind, hike: hike, transport: transport)
+            let outcome = await CommunityUploadQueueing.finish(
+                kind,
+                hike: hike,
+                transport: transport,
+                now: .now.addingTimeInterval(CommunityUploadQueueing.settleSeconds + 1)
+            )
 
-            #expect(outcome == .refused(.uploadGone))
+            #expect(outcome == .refused(.uploadNeverArrived))
             #expect(sent(hike).isEmpty)
         }
+    }
+
+    @Test("the open form offers a vanished set again when only its name was kept")
+    func theOpenFormKnowsTheSetByItsName() async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.photos = [HikePhoto()]
+        await land(.photos, Self.setID, holding: hike.photos, on: hike, isQueued: false)
+        let list = try #require(hike.sentCommunityPhotos.first)
+        hike.sentCommunityPhotos = []
+        hike.unansweredPhotoUpload = UnansweredCommunityUpload(
+            submissionID: list.submissionID,
+            photoIDs: list.photoIDs,
+            lastSentAt: list.sentAt
+        )
+        let transport = StubCommunityTransport()
+        transport.queueingScript = [.uploadGone]
+
+        let gone = await CommunityPhotoShareSheet.finish(hike, excluding: sent(hike), transport: transport)
+
+        #expect(gone.outcome == .refused(.uploadGone))
+        #expect(gone.excluded.isEmpty)
+        #expect(sent(hike).isEmpty)
     }
 
     // MARK: Gone while it waited
@@ -186,6 +219,28 @@ extension CommunityUploadQueueingTests {
         }
         #expect(!reset)
         #expect(hike.photos == marked)
+
+        #expect(CommunityWaitingCheck.forget(.photos, submissionID: Self.setID, of: hike))
+        #expect(sent(hike).isEmpty)
+    }
+
+    /// Read as holding nothing, the upload would be forgotten and its
+    /// photographs left marked, with nothing to reset them by.
+    @Test("a reset that cannot read this device's row changes nothing")
+    func aResetWithoutTheRowChangesNothing() async throws {
+        struct LookupFailed: Error {}
+        let container = try Fixture.modelContainer()
+        let context = ModelContext(container)
+        let sender = Fixture.hike(in: context)
+        sender.photos = [HikePhoto()]
+        await land(.photos, Self.setID, holding: sender.photos, on: sender)
+        let hike = try #require(try ModelContext(container).fetch(FetchDescriptor<Hike>()).first)
+
+        let reset = HikeLocalState.$lookupFault.withValue(.init(LookupFailed())) {
+            CommunityWaitingCheck.forget(.photos, submissionID: Self.setID, of: hike)
+        }
+        #expect(!reset)
+        #expect(hike.communityPhotoSubmissionID == Self.setID)
 
         #expect(CommunityWaitingCheck.forget(.photos, submissionID: Self.setID, of: hike))
         #expect(sent(hike).isEmpty)
