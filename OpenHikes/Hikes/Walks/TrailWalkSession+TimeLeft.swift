@@ -100,7 +100,7 @@ extension TrailWalkSession {
         let position = record?.lastFollowedDistanceMeters.flatMap { walkedProfile?.coordinate(atDistance: $0) }
         reminders.walkFinishEstimated(
             finishAt: now.addingTimeInterval(left),
-            civilDusk: daylight(hikeID, position)?.civilDusk,
+            civilDusk: daylight(hikeID, position, now)?.civilDusk,
             trailTitle: walkedHikeTitle,
             at: now
         )

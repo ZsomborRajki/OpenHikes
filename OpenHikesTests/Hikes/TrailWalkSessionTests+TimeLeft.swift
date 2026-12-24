@@ -23,7 +23,7 @@ extension TrailWalkSessionTests {
             context: context,
             reminders: harness.controller,
             clock: clock.read,
-            daylight: { _, _ in WeatherDaylight(civilDusk: dusk) }
+            daylight: { _, _, _ in WeatherDaylight(civilDusk: dusk) }
         )
     }
 
@@ -37,29 +37,31 @@ extension TrailWalkSessionTests {
             context: context,
             reminders: harness.controller,
             clock: clock.read,
-            daylight: { hikeID, position in weather.daylight(forWalkOn: hikeID, at: position) }
+            daylight: { weather.daylight(forWalkOn: $0, at: $1, asOf: $2) }
         )
     }
 
     /// Dusk in eight minutes by default, which the rest of the fixture trail
-    /// outlasts.
-    private func reading(duskIn seconds: TimeInterval = 8 * 60) -> WeatherSnapshot {
-        WeatherSnapshot(
+    /// outlasts, and at the same time on every day the reading has.
+    private func reading(duskIn seconds: TimeInterval = 8 * 60, takenAgo age: TimeInterval = 0) -> WeatherSnapshot {
+        let dayLength: TimeInterval = 24 * 3600
+        return WeatherSnapshot(
             symbolName: "sun.max.fill",
             temperature: Measurement(value: 12, unit: UnitTemperature.celsius),
             conditionDescription: "Clear",
-            capturedAt: clock.read(),
+            capturedAt: clock.read().addingTimeInterval(-age),
             conditions: .preview,
-            days: [
+            // From the day it was taken on to the one that began an hour ago.
+            days: stride(from: (age / dayLength).rounded(.up), through: 0, by: -1).map { daysAgo in
                 WeatherDaySummary(
-                    date: clock.read(),
+                    date: clock.read().addingTimeInterval(-daysAgo * dayLength - 3600),
                     symbolName: "sun.max.fill",
                     highTemperature: Measurement(value: 16, unit: UnitTemperature.celsius),
                     lowTemperature: Measurement(value: 4, unit: UnitTemperature.celsius),
                     precipitationChance: 0,
-                    civilDusk: clock.read().addingTimeInterval(seconds)
-                ),
-            ]
+                    civilDusk: clock.read().addingTimeInterval(seconds - daysAgo * dayLength)
+                )
+            }
         )
     }
 
@@ -174,16 +176,39 @@ extension TrailWalkSessionTests {
         #expect(harness.notifier.postedKinds == [.afterDark, .afterDark])
     }
 
-    @Test("the light is asked about the walked hike, where the hiker matched on it")
+    /// A trailhead with no signal: the reading is last evening's, and the dusk
+    /// of the day it was taken on has passed.
+    @Test("a walk on last evening's weather is warned of today's dusk")
+    func anOldReadingStillWarns() async throws {
+        let harness = MovementReminderHarness.harness()
+        let walked = hike()
+        let start = try #require(walked.route.first)
+        let weather = WeatherManager(widgetPublisher: .inert)
+        weather.applyUITestSnapshot(
+            reading(takenAgo: 12 * 3600),
+            subject: .trail(
+                CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude),
+                hikeID: walked.id,
+                name: walked.title
+            )
+        )
+        let session = weatherSession(harness, weather: weather)
+
+        walk(session, hike: walked, profile: RouteProfile(route: walked.route), from: 0, through: 3)
+        await harness.controller.settle()
+        #expect(harness.notifier.postedKinds == [.afterDark])
+    }
+
+    @Test("the light is asked about the walked hike, where and when the hiker matched on it")
     func daylightIsAskedAboutTheWalk() throws {
         let harness = MovementReminderHarness.harness()
-        var asked: [(UUID, CLLocationCoordinate2D?)] = []
+        var asked: [(UUID, CLLocationCoordinate2D?, Date)] = []
         let session = TrailWalkSession(
             context: context,
             reminders: harness.controller,
             clock: clock.read,
-            daylight: { hikeID, position in
-                asked.append((hikeID, position))
+            daylight: { hikeID, position, moment in
+                asked.append((hikeID, position, moment))
                 return nil
             }
         )
@@ -196,6 +221,7 @@ extension TrailWalkSessionTests {
         let position = try #require(last.1)
         #expect(last.0 == walked.id)
         #expect(position.latitude == matched.latitude && position.longitude == matched.longitude)
+        #expect(last.2 == clock.read())
     }
 
     /// #874. Browsing another trail mid-walk moves the badge to it; a dusk
