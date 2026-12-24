@@ -93,6 +93,8 @@ extension HikeIntentCoordinator {
         case .saving, .recovering: throw .busyFinishing
         case .unreadableJournal: throw .recordingUnreadable
         }
+        // Ahead of the walk, which the hiker would end for nothing.
+        guard recorder.keptForNextLaunch == nil else { throw .recording(.lastRecordingUnsaved) }
         // After the phase, so that a recording already running is reported as that.
         // A walk is not ended from here, because Siri and Control Center cannot ask
         // the hiker whether they mean to.

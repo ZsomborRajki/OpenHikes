@@ -347,10 +347,9 @@ extension HikeRecorderTests {
     }
 
     /// A launch before the first unlock can open neither the journal nor the
-    /// saved hikes. Read again there, the walk would be saved into memory, and
-    /// its journal deleted.
-    @Test("a launch on temporary storage leaves the recording for the next one")
-    func temporaryStorageReadsNothingAgain() async throws {
+    /// saved hikes, and goes on without them after it.
+    @Test("a launch on temporary storage takes the recording up once it reads, and its journal stays")
+    func temporaryStorageTakesTheWalkUp() async throws {
         let walk = try await interruptedWalk()
         try setReadable(false, walk)
         let recorder = makeRecorder(photoStore: walk.photos.store, storageIsDurable: false)
@@ -358,13 +357,11 @@ extension HikeRecorderTests {
         try setReadable(true, walk)
 
         recorder.sceneDidBecomeActive()
-        recorder.retryRecovery()
-        await #expect(throws: HikeIntentFailure.recordingUnreadable) {
-            try await self.intents(for: recorder).startRecording()
-        }
         await recorder.settleAutomaticRecovery()
 
-        #expect(recorder.phase == .unreadableJournal())
+        #expect(recorder.phase == .recording)
+        #expect(recorder.sessionID == walk.sessionID)
+        #expect(recorder.stats.pointCount == walk.saved.points.count)
         try await expectUntouched(walk)
     }
 

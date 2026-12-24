@@ -238,11 +238,15 @@ actor TrackJournal {
         }
     }
 
-    func finish(at date: Date) throws {
+    /// The names are for a launch that has to save the walk from this journal,
+    /// and cannot ask for them again: see ``HikeRecorder/stop(customName:offeredTitle:)``.
+    func finish(at date: Date, customName: String? = nil, offeredTitle: String? = nil) throws {
         try flush()
         try updateMetadata { metadata in
             metadata.closeOpenPause(at: date)
             metadata.endedAt = date
+            metadata.customName = customName
+            metadata.offeredTitle = offeredTitle
         }
         try closeHandle()
     }

@@ -264,12 +264,15 @@ extension HikeRecorder {
     /// with the barometer. The pauses come off the saved line and not the
     /// journal's list: see ``HikeWorkoutPauses``. The weather is kept only if
     /// it is about this walk: see ``HikeWorkoutWeather``.
+    ///
+    /// Nothing on temporary storage: the launch that saves the walk for good
+    /// writes it, and a second workout would be a second walk in Health.
     private func oweHealth(
         _ hikeID: UUID,
         session: TrackJournalSession,
         prepared: PreparedRecording
     ) -> HikeWorkoutExport.FirstWrite? {
-        guard workoutWriter != nil, HikeWorkoutExport.isEnabled(in: defaults) else { return nil }
+        guard storageIsDurable, workoutWriter != nil, HikeWorkoutExport.isEnabled(in: defaults) else { return nil }
         let endedAt = HikeWorkoutPauses.end(
             stoppedAt: session.metadata.endedAt,
             startedAt: prepared.startedAt,
@@ -425,16 +428,24 @@ extension HikeRecorder {
         // Before anything here suspends: once `resetSession()` lets go of the
         // draft, nothing else stops a fix from starting a walk on it.
         recordingDidSave?(session.metadata.sessionID)
+        // And before the hike, already in the list, can be deleted: see
+        // ``discardKeptWalk(ofDeletedHike:)``.
+        if !storageIsDurable { keptForNextLaunch = session.metadata.sessionID }
         endRecordingActivity(.finished)
         await clearSharedRecordingState(
             sessionID: session.metadata.sessionID
         )
-        do {
-            try await journal.discard()
-        } catch {
-            Self.logger.error(
-                "Saved hike but could not remove its finished journal: \(error.localizedDescription, privacy: .public)"
-            )
+        if storageIsDurable {
+            do {
+                try await journal.discard()
+            } catch {
+                Self.logger.error(
+                    """
+                    Saved hike but could not remove its finished journal: \
+                    \(error.localizedDescription, privacy: .public)
+                    """
+                )
+            }
         }
         resetSession()
     }

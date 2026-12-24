@@ -76,39 +76,21 @@ struct RecordingCard: View {
 
     private func unreadableContent(discardRefused: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            unreadableExplanation
+            Text("Your interrupted recording can’t be read right now. Try again, or discard it to start a new one.")
                 .accessibilityIdentifier("recording-unreadable")
             if discardRefused {
                 Text("The recording couldn’t be discarded. Try again later.")
                     .foregroundStyle(.red)
                     .accessibilityIdentifier("recording-discard-refused")
             }
-            if recorder.storageIsDurable {
-                Button("Try Again") { recorder.retryRecovery() }
-                    .prominentGlassButtonStyle()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("recording-read-again")
-            }
+            Button("Try Again") { recorder.retryRecovery() }
+                .prominentGlassButtonStyle()
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("recording-read-again")
             discardButton
         }
         .font(.subheadline)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Only a new launch reads it again where this one is on temporary storage:
-    /// see ``HikeRecorder/retryRecovery()``.
-    private var unreadableExplanation: Text {
-        guard recorder.storageIsDurable else {
-            return Text(
-                """
-                Your interrupted recording can’t be read right now. \
-                Quit and reopen OpenHikes, or discard the recording to start a new one.
-                """
-            )
-        }
-        return Text(
-            "Your interrupted recording can’t be read right now. Try again, or discard it to start a new one."
-        )
     }
 
     private var discardButton: some View {

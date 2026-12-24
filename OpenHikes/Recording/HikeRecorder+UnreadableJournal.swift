@@ -37,12 +37,8 @@ extension HikeRecorder {
 
     /// Reads an unreadable journal again, and does nothing in any other phase.
     /// ``settleAutomaticRecovery()`` waits for the answer.
-    ///
-    /// Never on temporary storage, which a launch before the first unlock has
-    /// too: a walk taken up there is gone with the launch, and its journal with
-    /// it. The next launch reads it.
     func retryRecovery() {
-        guard isJournalUnreadable, storageIsDurable, !isDiscarding else { return }
+        guard isJournalUnreadable, !isDiscarding else { return }
         phase = .recovering
         automaticRecoveryTask = Task { [weak self] in
             await self?.recoverOpenSession()

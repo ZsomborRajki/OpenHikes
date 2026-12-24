@@ -88475,114 +88475,114 @@
         }
       }
     },
-    "OpenHikes couldn’t open its saved hikes. This launch is using temporary storage, so changes won’t survive a relaunch. Existing data was left untouched." : {
+    "OpenHikes couldn’t open its saved hikes. This launch is using temporary storage, so changes won’t survive a relaunch, except the track of a hike you record. Existing data was left untouched." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uložené túry se nepodařilo otevřít. Toto spuštění používá dočasné úložiště, takže změny po dalším spuštění nezůstanou. Stávající data zůstala nedotčená."
+            "value" : "Uložené túry se nepodařilo otevřít. Toto spuštění používá dočasné úložiště, takže změny po dalším spuštění nezůstanou, kromě stopy túry, kterou zaznamenáte. Stávající data zůstala nedotčená."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes konnte seine gespeicherten Wanderungen nicht öffnen. Dieser Start verwendet einen temporären Speicher, daher bleiben Änderungen nach einem Neustart nicht erhalten. Vorhandene Daten wurden nicht verändert."
+            "value" : "OpenHikes konnte seine gespeicherten Wanderungen nicht öffnen. Dieser Start verwendet einen temporären Speicher, daher bleiben Änderungen nach einem Neustart nicht erhalten, außer dem Track einer Wanderung, die du aufzeichnest. Vorhandene Daten wurden nicht verändert."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Το OpenHikes δεν μπόρεσε να ανοίξει τις αποθηκευμένες πεζοπορίες του. Αυτή η εκκίνηση χρησιμοποιεί προσωρινό χώρο αποθήκευσης, οπότε οι αλλαγές δεν θα διατηρηθούν μετά από επανεκκίνηση. Τα υπάρχοντα δεδομένα δεν άλλαξαν."
+            "value" : "Το OpenHikes δεν μπόρεσε να ανοίξει τις αποθηκευμένες πεζοπορίες του. Αυτή η εκκίνηση χρησιμοποιεί προσωρινό χώρο αποθήκευσης, οπότε οι αλλαγές δεν θα διατηρηθούν μετά από επανεκκίνηση, εκτός από το ίχνος μιας πεζοπορίας που καταγράφετε. Τα υπάρχοντα δεδομένα δεν άλλαξαν."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes no ha podido abrir sus excursiones guardadas. Esta sesión usa almacenamiento temporal, así que los cambios se perderán al volver a abrir la app. Los datos existentes no se han modificado."
+            "value" : "OpenHikes no ha podido abrir sus excursiones guardadas. Esta sesión usa almacenamiento temporal, así que los cambios se perderán al volver a abrir la app, excepto el track de una excursión que grabes. Los datos existentes no se han modificado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes n’a pas pu ouvrir ses randonnées enregistrées. Ce lancement utilise un stockage temporaire : les modifications seront perdues au prochain lancement. Les données existantes n’ont pas été modifiées."
+            "value" : "OpenHikes n’a pas pu ouvrir ses randonnées enregistrées. Ce lancement utilise un stockage temporaire : les modifications seront perdues au prochain lancement, sauf la trace d’une randonnée que vous enregistrez. Les données existantes n’ont pas été modifiées."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes nije mogao otvoriti spremljene ture. Ovo pokretanje koristi privremenu pohranu, pa promjene neće preživjeti ponovno pokretanje. Postojeći podaci ostali su netaknuti."
+            "value" : "OpenHikes nije mogao otvoriti spremljene ture. Ovo pokretanje koristi privremenu pohranu, pa promjene neće preživjeti ponovno pokretanje, osim traga ture koju snimite. Postojeći podaci ostali su netaknuti."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az OpenHikes nem tudta megnyitni a mentett túráit. Ez az indítás ideiglenes tárhelyet használ, ezért a módosítások nem maradnak meg az újraindítás után. A meglévő adatok érintetlenek maradtak."
+            "value" : "Az OpenHikes nem tudta megnyitni a mentett túráit. Ez az indítás ideiglenes tárhelyet használ, ezért a módosítások nem maradnak meg az újraindítás után, kivéve a rögzített túra nyomvonalát. A meglévő adatok érintetlenek maradtak."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes non ha potuto aprire le escursioni salvate. Questo avvio usa uno spazio temporaneo, quindi le modifiche non sopravvivranno a un nuovo avvio. I dati esistenti non sono stati toccati."
+            "value" : "OpenHikes non ha potuto aprire le escursioni salvate. Questo avvio usa uno spazio temporaneo, quindi le modifiche non sopravvivranno a un nuovo avvio, tranne la traccia di un’escursione che registri. I dati esistenti non sono stati toccati."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikesは保存済みのハイキングを開けませんでした。今回の起動では一時的なストレージを使用しているため、変更は再起動後に残りません。既存のデータには手を加えていません。"
+            "value" : "OpenHikesは保存済みのハイキングを開けませんでした。今回の起動では一時的なストレージを使用しているため、変更は再起動後に残りません。ただし、記録したハイキングのトラックは残ります。既存のデータには手を加えていません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes kon zijn bewaarde wandelingen niet openen. Deze keer wordt tijdelijke opslag gebruikt, dus wijzigingen blijven na een herstart niet bewaard. Bestaande gegevens zijn niet aangeraakt."
+            "value" : "OpenHikes kon zijn bewaarde wandelingen niet openen. Deze keer wordt tijdelijke opslag gebruikt, dus wijzigingen blijven na een herstart niet bewaard, behalve de track van een wandeling die je opneemt. Bestaande gegevens zijn niet aangeraakt."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nie udało się otworzyć zapisanych wędrówek. To uruchomienie korzysta z pamięci tymczasowej, więc zmiany nie przetrwają ponownego uruchomienia. Istniejące dane pozostały nietknięte."
+            "value" : "Nie udało się otworzyć zapisanych wędrówek. To uruchomienie korzysta z pamięci tymczasowej, więc zmiany nie przetrwają ponownego uruchomienia, z wyjątkiem śladu nagranej wędrówki. Istniejące dane pozostały nietknięte."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes não conseguiu abrir as trilhas salvas. Esta abertura está usando armazenamento temporário, então as alterações não sobreviverão a uma nova abertura. Os dados existentes não foram alterados."
+            "value" : "O OpenHikes não conseguiu abrir as trilhas salvas. Esta abertura está usando armazenamento temporário, então as alterações não sobreviverão a uma nova abertura, exceto o traçado de uma trilha que você gravar. Os dados existentes não foram alterados."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes não conseguiu abrir as caminhadas guardadas. Esta abertura está a usar armazenamento temporário, por isso as alterações não sobreviverão a uma nova abertura. Os dados existentes não foram alterados."
+            "value" : "O OpenHikes não conseguiu abrir as caminhadas guardadas. Esta abertura está a usar armazenamento temporário, por isso as alterações não sobreviverão a uma nova abertura, exceto o traçado de uma caminhada que grave. Os dados existentes não foram alterados."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes nu a putut deschide drumețiile salvate. Această lansare folosește stocare temporară, deci modificările se vor pierde la următoarea lansare. Datele existente au rămas neatinse."
+            "value" : "OpenHikes nu a putut deschide drumețiile salvate. Această lansare folosește stocare temporară, deci modificările se vor pierde la următoarea lansare, cu excepția traseului unei drumeții pe care o înregistrați. Datele existente au rămas neatinse."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не удалось открыть сохраненные походы. В этом запуске OpenHikes использует временное хранилище, поэтому изменения пропадут при следующем запуске. Существующие данные не тронуты."
+            "value" : "Не удалось открыть сохраненные походы. В этом запуске OpenHikes использует временное хранилище, поэтому изменения пропадут при следующем запуске, кроме трека записанного похода. Существующие данные не тронуты."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes kunde inte öppna sina sparade vandringar. Den här starten använder tillfällig lagring, så ändringar finns inte kvar efter en omstart. Befintliga data har inte rörts."
+            "value" : "OpenHikes kunde inte öppna sina sparade vandringar. Den här starten använder tillfällig lagring, så ändringar finns inte kvar efter en omstart, förutom spåret från en vandring du spelar in. Befintliga data har inte rörts."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes kayıtlı yürüyüşlerini açamadı. Bu açılış geçici saklama alanı kullanıyor, bu yüzden değişiklikler yeniden açılışta korunmaz. Mevcut verilere dokunulmadı."
+            "value" : "OpenHikes kayıtlı yürüyüşlerini açamadı. Bu açılış geçici saklama alanı kullanıyor, bu yüzden değişiklikler yeniden açılışta korunmaz; yalnızca kaydettiğiniz yürüyüşün izi korunur. Mevcut verilere dokunulmadı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не вдалося відкрити збережені походи. Під час цього запуску OpenHikes використовує тимчасове сховище, тому зміни не збережуться після перезапуску. Наявні дані не змінено."
+            "value" : "Не вдалося відкрити збережені походи. Під час цього запуску OpenHikes використовує тимчасове сховище, тому зміни не збережуться після перезапуску, крім треку записаного походу. Наявні дані не змінено."
           }
         }
       }
@@ -105632,6 +105632,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрийте й знову відкрийте OpenHikes, щоб завершити зміну цього параметра."
+          }
+        }
+      }
+    },
+    "Quit and reopen OpenHikes to save your last recording, or delete that hike to record a new one." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukončete OpenHikes a znovu ji otevřete, aby se uložil váš poslední záznam, nebo tuto túru smažte a zaznamenejte novou."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende OpenHikes und öffne es erneut, um deine letzte Aufzeichnung zu speichern, oder lösche diese Wanderung, um eine neue aufzuzeichnen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Κλείστε και ανοίξτε ξανά το OpenHikes για να αποθηκευτεί η τελευταία σας εγγραφή ή διαγράψτε αυτήν την πεζοπορία για να καταγράψετε νέα."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra y vuelve a abrir OpenHikes para guardar tu última grabación, o elimina esa excursión para grabar una nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quittez et rouvrez OpenHikes pour sauvegarder votre dernier enregistrement, ou supprimez cette randonnée pour en enregistrer une nouvelle."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatvorite i ponovno otvorite OpenHikes kako biste spremili zadnju snimku ili obrišite tu turu kako biste snimili novu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A legutóbbi rögzítése mentéséhez lépjen ki az OpenHikesból, és nyissa meg újra, vagy törölje azt a túrát, és rögzítsen újat."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi e riapri OpenHikes per salvare la tua ultima registrazione, oppure elimina quell’escursione per registrarne una nuova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の記録を保存するには、OpenHikesを終了してもう一度開いてください。新しく記録するには、そのハイキングを削除してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop OpenHikes en open de app opnieuw om je laatste opname te bewaren, of verwijder die wandeling om een nieuwe op te nemen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij i ponownie otwórz OpenHikes, aby zapisać ostatnie nagranie, lub usuń tę wędrówkę, aby nagrać nową."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feche e reabra o OpenHikes para salvar sua última gravação ou apague essa trilha para gravar uma nova."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feche e volte a abrir o OpenHikes para guardar a sua última gravação ou apague essa caminhada para gravar uma nova."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Închideți și redeschideți OpenHikes pentru a salva ultima înregistrare sau ștergeți acea drumeție pentru a înregistra una nouă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закройте и снова откройте OpenHikes, чтобы сохранить последнюю запись, или удалите этот поход, чтобы записать новый."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avsluta och öppna OpenHikes igen för att spara din senaste inspelning, eller radera den vandringen för att spela in en ny."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son kaydınızı kaydetmek için OpenHikes’tan çıkıp yeniden açın ya da yeni bir yürüyüş kaydetmek için o yürüyüşü silin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрийте й знову відкрийте OpenHikes, щоб зберегти останній запис, або видаліть цей похід, щоб записати новий."
           }
         }
       }
@@ -163148,118 +163260,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Зараз не вдається прочитати ваш перерваний запис. Відкрийте OpenHikes, щоб спробувати ще раз або видалити його."
-          }
-        }
-      }
-    },
-    "Your interrupted recording can’t be read right now. Quit and reopen OpenHikes, or discard the recording to start a new one." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Váš přerušený záznam teď nelze načíst. Ukončete OpenHikes a znovu ji otevřete, nebo záznam zahoďte a začněte nový."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine unterbrochene Aufzeichnung kann gerade nicht gelesen werden. Beende OpenHikes und öffne es erneut, oder verwirf die Aufzeichnung, um eine neue zu starten."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν είναι δυνατή η ανάγνωση της διακοπείσας εγγραφής σας αυτήν τη στιγμή. Κλείστε και ανοίξτε ξανά το OpenHikes ή απορρίψτε την εγγραφή για να ξεκινήσετε νέα."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu grabación interrumpida no se puede leer en este momento. Cierra y vuelve a abrir OpenHikes, o descarta la grabación para empezar una nueva."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lire votre enregistrement interrompu pour le moment. Quittez et rouvrez OpenHikes, ou supprimez l’enregistrement pour en commencer un nouveau."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vaša se prekinuta snimka trenutačno ne može pročitati. Zatvorite i ponovno otvorite OpenHikes ili odbacite snimku kako biste započeli novu."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A megszakadt rögzítését most nem lehet beolvasni. Lépjen ki az OpenHikesból, és nyissa meg újra, vagy vesse el a rögzítést, és indítson újat."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile leggere la tua registrazione interrotta in questo momento. Chiudi e riapri OpenHikes, oppure scarta la registrazione per iniziarne una nuova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中断された記録を現在読み込めません。OpenHikesを終了してもう一度開くか、記録を破棄して新しい記録を開始してください。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je onderbroken opname kan nu niet worden gelezen. Stop OpenHikes en open de app opnieuw, of verwijder de opname om een nieuwe te starten."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie można teraz odczytać Twojego przerwanego nagrania. Zamknij i ponownie otwórz OpenHikes lub odrzuć nagranie, aby rozpocząć nowe."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não é possível ler sua gravação interrompida agora. Feche e reabra o OpenHikes ou descarte a gravação para começar uma nova."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não é possível ler a sua gravação interrompida neste momento. Feche e volte a abrir o OpenHikes ou elimine a gravação para começar uma nova."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Înregistrarea dvs. întreruptă nu poate fi citită acum. Închideți și redeschideți OpenHikes sau abandonați înregistrarea pentru a începe una nouă."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сейчас не удается прочитать вашу прерванную запись. Закройте и снова откройте OpenHikes или удалите запись, чтобы начать новую."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din avbrutna inspelning kan inte läsas just nu. Avsluta och öppna OpenHikes igen, eller kasta inspelningen för att starta en ny."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kesintiye uğrayan kaydınız şu anda okunamıyor. OpenHikes’tan çıkıp yeniden açın ya da yeni bir kayıt başlatmak için kaydı silin."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Зараз не вдається прочитати ваш перерваний запис. Закрийте й знову відкрийте OpenHikes або видаліть запис, щоб почати новий."
           }
         }
       }

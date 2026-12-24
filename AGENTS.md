@@ -716,6 +716,11 @@ is promoted, and stamps the version at build time: the tags, not
 - **A journal that cannot be read is not an absent one**
   (`HikeRecorder.Phase.unreadableJournal`). It holds every Start until a later
   read takes the walk up or the hiker discards it.
+- **A journal goes only once its walk is in a store that lasts.** On the
+  in-memory fallback Stop saves into memory, and the journal stays, ended and
+  with the names Stop was told, for the next launch that opens the saved hikes
+  (`HikeRecorder+TemporaryStorage.swift`). Until then it takes no second Start,
+  and Health is owed nothing.
 - **Files outside SwiftData need an owner and a sweep.** Photo and tile
   deletion is fire-and-forget, so at launch `TileCache.trimCache(claimedBy:)`
   and `HikePhotoStore.reclaimOrphans(claimedBy:)` sweep from a *complete* claim

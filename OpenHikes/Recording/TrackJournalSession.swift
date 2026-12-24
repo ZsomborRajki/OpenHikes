@@ -24,6 +24,10 @@ nonisolated struct TrackJournalMetadata: Codable, Equatable, Sendable {
     var endedAt: Date?
     var lastUpdatedAt: Date
     var pausedIntervals: [RecordingPauseInterval]
+    /// What Stop was told to call the walk, beside `endedAt`. Optional, because
+    /// a journal from version 1.8.1 or earlier has neither, and still reads.
+    var customName: String?
+    var offeredTitle: String?
 
     /// Ends the last pause at `date` if it is still open.
     mutating func closeOpenPause(at date: Date) {
