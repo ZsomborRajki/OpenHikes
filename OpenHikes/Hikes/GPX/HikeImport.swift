@@ -138,7 +138,7 @@ enum HikeImport {
             let (number, track) = pick
             return PendingRow(
                 track: track,
-                places: Array(track.places.prefix(kept)),
+                places: track.numberedPlaces.prefix(kept).map(\.element),
                 // Both settled here, on the actor that owns the UI types they
                 // reach: the tint is mixed through SwiftUI's `Color`.
                 title: asks
@@ -152,7 +152,7 @@ enum HikeImport {
         for id in ids { hikes.append(try imported(id, into: modelContext)) }
         // Counted only when nothing asked: the confirmation has already said
         // what the cap would cut.
-        let pastLimit = rows.reduce(0) { $0 + $1.track.places.count - $1.places.count }
+        let pastLimit = rows.reduce(0) { $0 + $1.track.numberedPlaces.count - $1.places.count }
         return Imported(hikes: hikes, unannouncedPlacesPastLimit: asks ? 0 : pastLimit)
     }
 

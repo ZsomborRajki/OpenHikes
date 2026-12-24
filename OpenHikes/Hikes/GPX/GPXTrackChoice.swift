@@ -81,7 +81,7 @@ final class GPXTrackChoice {
                 title: HikeTitle.bounded(track.name) ?? String(localized: "Track \(index + 1)"),
                 distanceMeters: track.distanceMeters,
                 date: track.startTime,
-                placeCount: track.places.count
+                placeCount: track.numberedPlaces.count
             )
         }
         return await withCheckedContinuation { continuation in
