@@ -78,6 +78,53 @@ extension PhotoDiscoveryControllerTests {
         #expect(controller.matches.map(\.id) == ["shared"])
     }
 
+    /// From a grid, sharing more carries a review on rather than starting one:
+    /// what the hiker took out stays out.
+    @Test("sharing more photos keeps what the hiker unticked")
+    func selectingMorePhotosKeepsWhatWasUnticked() async throws {
+        let library = StubPhotoLibraryFixture(
+            access: .limited,
+            assets: [
+                PhotoDiscoveryFixture.asset("a", atStep: 2),
+                PhotoDiscoveryFixture.asset("b", atStep: 5),
+            ],
+            assetsSharedByPicker: [PhotoDiscoveryFixture.asset("shared", atStep: 4)]
+        )
+        let controller = PhotoDiscoveryController(reader: library)
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
+        await controller.search(in: hike)
+        #expect(controller.phase == .results)
+        #expect(controller.canSelectMorePhotos, "a grid of some of the photos has more to offer too")
+        controller.toggle("b")
+
+        await controller.selectMorePhotos(in: hike, from: LimitedLibraryPresenter())
+
+        #expect(Set(controller.matches.map(\.id)) == ["a", "b", "shared"])
+        #expect(!controller.isSelected("b"))
+        #expect(controller.isSelected("a"), "and what was left ticked stays ticked")
+    }
+
+    /// A photograph the hiker has not seen yet was not left out by them, even
+    /// when they had left out every one they had seen.
+    @Test("photos shared from the grid arrive ticked")
+    func photosSharedFromTheGridArriveTicked() async throws {
+        let library = StubPhotoLibraryFixture(
+            access: .limited,
+            assets: [PhotoDiscoveryFixture.asset("a", atStep: 2)],
+            assetsSharedByPicker: [PhotoDiscoveryFixture.asset("shared", atStep: 4)]
+        )
+        let controller = PhotoDiscoveryController(reader: library)
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
+        await controller.search(in: hike)
+        controller.deselectAll()
+
+        await controller.selectMorePhotos(in: hike, from: LimitedLibraryPresenter())
+
+        #expect(controller.selection == ["shared"])
+    }
+
     /// Closing the picker without sharing anything still costs a search, and
     /// that is the intended answer: what the picker reports is additions, and
     /// the same screen can take a photograph's access away, so only a fresh

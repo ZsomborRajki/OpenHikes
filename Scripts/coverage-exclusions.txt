@@ -89,6 +89,7 @@ OpenHikes/Map/Search/PlaceSearchRow.swift
 OpenHikes/Photos/HikePhotoNotice.swift
 OpenHikes/Photos/HikePhotoSection.swift
 OpenHikes/Photos/HikePhotoViewer.swift
+OpenHikes/Photos/LimitedAccessNotice.swift
 OpenHikes/Photos/PhotoDiscoverySheet.swift
 OpenHikes/Photos/Gallery/PhotoGalleryScreen.swift
 OpenHikes/Photos/PhotoLicenseCredit.swift
