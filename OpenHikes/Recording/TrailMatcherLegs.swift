@@ -44,23 +44,26 @@ nonisolated extension TrailMatcher {
     ) -> MatchLeg {
         let previousIndex = indexInPoints - 1
         let gap = isGap(from: points[previousIndex], to: points[indexInPoints])
-        let parameters = transitionParameters(
-            from: points[previousIndex],
-            to: points[indexInPoints],
-            evidenceDistance: evidenceDistance
-        )
         guard let previous = selection.selected[previousIndex],
               let current = selection.selected[indexInPoints],
               selection.blockIDs[previousIndex] == selection.blockIDs[indexInPoints],
               !points[indexInPoints].flags.contains(.resumed),
-              let transition = index.transition(from: previous, to: current, parameters: parameters)
+              let transition = index.transition(
+                  from: previous,
+                  to: current,
+                  parameters: transitionParameters(
+                      from: points[previousIndex],
+                      to: points[indexInPoints],
+                      evidenceDistance: evidenceDistance
+                  )
+              )
         else {
             return MatchLeg(transition: nil, isConfident: false, isGap: gap)
         }
         let confident =
             selection.scoreMargins[previousIndex] >= confidenceLogMargin
             && selection.scoreMargins[indexInPoints] >= confidenceLogMargin
-            && (!parameters.isSparse || transition.likelihoodMargin >= confidenceLogMargin)
+            && transition.likelihoodMargin >= confidenceLogMargin
         return MatchLeg(
             transition: transition,
             isConfident: confident,

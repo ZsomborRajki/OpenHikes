@@ -50,16 +50,21 @@ nonisolated struct TrailMatcherCandidate: Comparable {
 nonisolated struct TrailMatcherPath {
     let distanceMeters: Double
     let coordinates: [CLLocationCoordinate2D]
-    /// In the order they are walked, each once.
+    /// The trails of the two fixes' own edges and of those between them, in
+    /// walking order and each once.
     let trailNames: [String]
-    /// The edges walked, which tell one path from another.
+    /// What tells one path from another: see
+    /// ``TrailMatcherGraphIndex/pathSignature(start:startEndpoint:path:end:endEndpoint:tolerances:)``.
     let signature: [TrailMatcherGraphIndex.Traversal]
 }
 
 nonisolated struct TrailMatcherTransition {
     let path: TrailMatcherPath
+    /// How much likelier ``path`` is than its runner-up: infinite where it has
+    /// none, and for a dense transition.
     let likelihoodMargin: Double
-    /// ``path`` again and its runner-up, for a sparse transition only.
+    /// ``path`` again, and its runner-up where it has one. Empty for a dense
+    /// transition.
     let alternatives: [TrailMatcherPath]
 }
 
