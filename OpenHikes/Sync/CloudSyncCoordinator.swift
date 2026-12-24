@@ -76,7 +76,8 @@ final class CloudSyncCoordinator {
     @ObservationIgnored private var accountCheck = 0
 
     /// How long to wait before each new question about an `.unknown` account.
-    /// After the last, only a foregrounding or an account change asks again.
+    /// After the last, the row says that iCloud is not ready, and only a
+    /// foregrounding, an account change or a sync that went through asks again.
     static let accountRetryDelays: [Duration] = [.seconds(5), .seconds(30), .seconds(120)]
 
     /// For the call site that decides before there is a coordinator to ask: the
@@ -197,6 +198,8 @@ final class CloudSyncCoordinator {
             status.finished(event.pass, stampingSync: false)
         case .succeeded:
             status.finished(event.pass)
+            // iCloud answers again, and no `CKAccountChanged` need come to say so.
+            if status.account == .notReady { refreshStatus() }
         case .transientFailure(let reason):
             Self.logger.error(
                 "Transient iCloud mirroring error: \(reason, privacy: .public)"
@@ -225,8 +228,7 @@ final class CloudSyncCoordinator {
     /// Re-reads what no event reports: the account, and whether the switch is
     /// waiting on a relaunch.
     ///
-    /// Cancels a retry that was waiting, and owes a full set of them again only
-    /// while the switch is on, so that turning it off ends them.
+    /// Cancels a retry that was waiting, and starts the questions over.
     private func refreshStatus() {
         accountRetry?.cancel()
         accountRetry = nil
@@ -238,12 +240,13 @@ final class CloudSyncCoordinator {
             status.disabled()
             return
         }
-        checkAccount(thenWaiting: isEnabled ? Self.accountRetryDelays[...] : [])
+        checkAccount(thenWaiting: Self.accountRetryDelays[...])
     }
 
     /// Asks behind whatever check is in flight, so that two cannot land out of
     /// order. If the answer is `.unknown` and this is still the latest check,
-    /// waits the first of `delays` and asks again with the rest.
+    /// waits the first of `delays` and asks again with the rest, or, with none
+    /// left, settles on `.notReady`.
     private func checkAccount(thenWaiting delays: ArraySlice<Duration>) {
         accountCheck += 1
         let check = accountCheck
@@ -253,13 +256,25 @@ final class CloudSyncCoordinator {
             await previous?.value
             let account = await read()
             guard let self else { return }
-            status.account = account
+            guard account == .unknown else {
+                status.account = account
+                if !account.isUsable { status.accountLost() }
+                return
+            }
             // `.unknown` is not a missing account: a round under way, or a
             // problem it raised, would be forgotten, and the next usable answer
             // would call the store synced over it.
-            if !account.isUsable, account != .unknown { status.accountLost() }
-            guard check == accountCheck, account == .unknown, let delay = delays.first else { return }
-            scheduleAccountRetry(after: delay, thenWaiting: delays.dropFirst())
+            //
+            // `.notReady` stands until an answer that can tell, or every return
+            // to the app would turn the row to "Checking iCloud…" and back.
+            if status.account != .notReady { status.account = .unknown }
+            // Switched off, nothing more is asked, and nothing is settled.
+            guard check == accountCheck, isEnabled else { return }
+            if let delay = delays.first {
+                scheduleAccountRetry(after: delay, thenWaiting: delays.dropFirst())
+            } else {
+                status.account = .notReady
+            }
         }
     }
 

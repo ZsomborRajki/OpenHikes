@@ -10,6 +10,7 @@ import CloudKit
 import Foundation
 import Observation
 import OpenHikesData
+import SwiftUI
 
 /// Whether iCloud is usable at all. Not `CKAccountStatus` itself, two of whose
 /// cases mean "ask again later", and the row has nothing to say about the
@@ -17,7 +18,12 @@ import OpenHikesData
 nonisolated enum CloudAccountStatus: Equatable, Sendable {
     case available
     case noAccount
+    /// Every question ``CloudSyncCoordinator`` had was asked, and the last
+    /// answer still could not tell. No single read says this.
+    case notReady
     case restricted
+    /// No answer yet: before the first one, and after one that could not tell
+    /// while another question is owed.
     case unknown
 
     init(_ status: CKAccountStatus) {
@@ -94,67 +100,108 @@ final class CloudSyncStatus {
         case permanent(String)
     }
 
-    var title: String {
-        if pendingRelaunch { return String(localized: "Restart to Apply") }
+    var title: String { row.title }
+    var detail: String { row.detail }
+
+    /// All that the row shows, from one switch, so that its symbol cannot
+    /// answer from another state than its words.
+    struct Row: Equatable {
+        let title: String
+        let detail: String
+        let symbolName: String
+        let symbolColor: Color
+    }
+
+    var row: Row {
+        switch (pendingRelaunch, activity, account) {
+        case (true, _, _):
+            Row(
+                title: String(localized: "Restart to Apply"),
+                detail: String(localized: "Quit and reopen OpenHikes to finish changing this setting."),
+                symbolName: "arrow.clockwise.icloud.fill",
+                symbolColor: .secondary
+            )
         // Ahead of the account, which stays `.unknown` on a launch that does
         // not mirror: "Checking iCloud…" would never end.
-        if activity == .disabled { return activityTitle }
-        switch account {
-        case .available: return activityTitle
-        case .noAccount: return String(localized: "No Apple Account")
-        case .restricted: return String(localized: "iCloud Restricted")
-        case .unknown: return String(localized: "Checking iCloud…")
-        }
-    }
-
-    var detail: String {
-        if pendingRelaunch {
-            return String(localized: "Quit and reopen OpenHikes to finish changing this setting.")
-        }
-        if activity == .disabled { return activityDetail }
-        switch account {
-        case .available:
-            return activityDetail
-        case .noAccount:
-            return String(localized: "Sign in to iCloud in the Settings app to sync your hikes across your devices.")
-        case .restricted:
-            return String(localized: "This device’s settings don’t allow iCloud, so hikes stay on this device.")
-        case .unknown:
-            return String(localized: "Asking iCloud whether it’s available on this device.")
-        }
-    }
-
-    private var activityTitle: String {
-        switch activity {
-        case .disabled: String(localized: "Sync Off")
-        case .failed: String(localized: "Sync Problem")
-        case .idle: String(localized: "Synced with iCloud")
-        case .retrying: String(localized: "Waiting for iCloud")
-        case .working: String(localized: "Syncing…")
-        }
-    }
-
-    private var activityDetail: String {
-        switch activity {
-        case .disabled:
-            String(localized: "Your hikes stay on this device only.")
-        case .failed(let reason):
-            reason
-        case .idle:
-            // With no time to show, only where the hikes are: the section's
-            // footer already says what stays on the device.
-            lastSyncedAt.map { date in
-                String(localized: "Last synced \(HikeFormat.timestamp(date)).")
-            } ?? String(localized: "Your hikes are kept in your private iCloud storage.")
-        case .retrying:
-            lastSyncedAt.map { date in
-                String(localized: """
-                    iCloud hasn’t finished this yet. It will catch up on its own. \
-                    Last synced \(HikeFormat.timestamp(date)).
-                    """)
-            } ?? String(localized: "iCloud hasn’t finished this yet. It will catch up on its own.")
-        case .working:
-            String(localized: "Sending and receiving your hikes and photo details.")
+        case (_, .disabled, _):
+            Row(
+                title: String(localized: "Sync Off"),
+                detail: String(localized: "Your hikes stay on this device only."),
+                symbolName: "icloud.slash.fill",
+                symbolColor: .secondary
+            )
+        case (_, _, .unknown):
+            Row(
+                title: String(localized: "Checking iCloud…"),
+                detail: String(localized: "Asking iCloud whether it’s available on this device."),
+                symbolName: "icloud.fill",
+                symbolColor: .secondary
+            )
+        case (_, _, .notReady):
+            Row(
+                title: String(localized: "iCloud Isn’t Ready"),
+                detail: String(localized: """
+                    OpenHikes tries again each time you open it. If the problem continues, \
+                    check your Apple Account in the Settings app.
+                    """),
+                symbolName: "exclamationmark.icloud.fill",
+                symbolColor: .orange
+            )
+        case (_, _, .noAccount):
+            Row(
+                title: String(localized: "No Apple Account"),
+                detail: String(
+                    localized: "Sign in to iCloud in the Settings app to sync your hikes across your devices."
+                ),
+                symbolName: "exclamationmark.icloud.fill",
+                symbolColor: .orange
+            )
+        case (_, _, .restricted):
+            Row(
+                title: String(localized: "iCloud Restricted"),
+                detail: String(localized: "This device’s settings don’t allow iCloud, so hikes stay on this device."),
+                symbolName: "exclamationmark.icloud.fill",
+                symbolColor: .orange
+            )
+        case (_, .failed(let reason), .available):
+            Row(
+                title: String(localized: "Sync Problem"),
+                detail: reason,
+                symbolName: "exclamationmark.icloud.fill",
+                symbolColor: .orange
+            )
+        case (_, .idle, .available):
+            Row(
+                title: String(localized: "Synced with iCloud"),
+                // With no time to show, only where the hikes are: the
+                // section's footer already says what stays on the device.
+                detail: lastSyncedAt.map { date in
+                    String(localized: "Last synced \(HikeFormat.timestamp(date)).")
+                } ?? String(localized: "Your hikes are kept in your private iCloud storage."),
+                symbolName: "checkmark.icloud.fill",
+                symbolColor: .accentColor
+            )
+        case (_, .retrying, .available):
+            Row(
+                title: String(localized: "Waiting for iCloud"),
+                detail: lastSyncedAt.map { date in
+                    String(localized: """
+                        iCloud hasn’t finished this yet. It will catch up on its own. \
+                        Last synced \(HikeFormat.timestamp(date)).
+                        """)
+                } ?? String(localized: "iCloud hasn’t finished this yet. It will catch up on its own."),
+                symbolName: "arrow.trianglehead.2.clockwise.rotate.90.icloud.fill",
+                // Not the accent color of a finished pass, and not orange,
+                // because there is nothing to fix.
+                symbolColor: .secondary
+            )
+        case (_, .working, .available):
+            Row(
+                title: String(localized: "Syncing…"),
+                detail: String(localized: "Sending and receiving your hikes and photo details."),
+                symbolName: "arrow.trianglehead.2.clockwise.rotate.90.icloud.fill",
+                symbolColor: .accentColor
+            )
         }
     }
 
