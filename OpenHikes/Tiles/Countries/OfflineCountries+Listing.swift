@@ -190,7 +190,7 @@ nonisolated extension OfflineCountryManifest.Country {
             guard var previous = vertices.last else { continue }
             // Each edge's longitudes taken from its first end's, so an edge is
             // never split round the globe from the point.
-            var from = Self.wrapped(previous[0] - coordinate.longitude)
+            var from = RouteGeometry.normalizedLongitude(previous[0] - coordinate.longitude)
             for vertex in vertices {
                 let to = from + vertex[0] - previous[0]
                 nearest = min(nearest, PlaneSegment(
@@ -198,17 +198,11 @@ nonisolated extension OfflineCountryManifest.Country {
                     end: CGPoint(x: to * shrink, y: vertex[1] - coordinate.latitude)
                 ).distance(to: .zero))
                 previous = vertex
-                from = Self.wrapped(vertex[0] - coordinate.longitude)
+                from = RouteGeometry.normalizedLongitude(vertex[0] - coordinate.longitude)
             }
         }
         return nearest * Self.kilometersPerDegree
     }
 
     private static let kilometersPerDegree = RouteGeometry.metersPerDegreeLatitude / 1000
-
-    /// A difference of longitudes, brought between -180 and 180.
-    private static func wrapped(_ longitude: Double) -> Double {
-        let turned = (longitude + 180).truncatingRemainder(dividingBy: 360)
-        return (turned < 0 ? turned + 360 : turned) - 180
-    }
 }
