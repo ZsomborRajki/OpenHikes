@@ -134,14 +134,22 @@ struct MovementWarningState {
 
     /// Counts proposal `id` as said, even one cancelled while its banner was
     /// out.
-    mutating func reminderPosted(_ kind: MovementReminderKind, id: UUID) {
-        guard let warning = pendingWarnings[kind], warning.id == id else { return }
+    ///
+    /// - Returns: whether it counted. Not once what it was about is over.
+    mutating func reminderPosted(_ kind: MovementReminderKind, id: UUID) -> Bool {
+        guard let warning = pendingWarnings[kind], warning.id == id else { return false }
         pendingWarnings[kind] = nil
         switch warning.watch {
         case let .offTrail(reported): offTrail = reported
         case let .dusk(reported): dusk = reported
         case let .stillness(reported): stillness = reported
         }
+        return true
+    }
+
+    /// Counts the after-dark warning as said, by an earlier launch.
+    mutating func countDarkWarningAsSaid() {
+        dusk = DuskWatch(hasReported: true)
     }
 
     mutating func resetRecording() {

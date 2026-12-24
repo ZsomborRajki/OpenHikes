@@ -87,6 +87,10 @@ final class MovementReminderController {
     /// session as ``hasActiveRecording`` is by the recorder's owner.
     var offTrailQuestionDidChange: @MainActor (_ isAsked: Bool) -> Void = { _ in /* no walk to ask about */ }
 
+    /// Told once the after-dark banner is out, for the walk it was about to
+    /// keep. Assigned as ``offTrailQuestionDidChange`` is.
+    var darkWarningWasGiven: @MainActor () -> Void = { /* no walk to keep it */ }
+
     /// In order, so that a post and the withdrawal that follows it cannot land
     /// the other way round.
     private let notifierCalls = TaskChain()
@@ -364,6 +368,11 @@ extension MovementReminderController {
         ) else { return }
         postWarning(.afterDark)
     }
+
+    /// The walk just taken up had its after-dark warning in an earlier launch.
+    func walkWasWarnedOfDark() {
+        warnings.countDarkWarningAsSaid()
+    }
 }
 
 // MARK: - Talking to the notification centre
@@ -480,8 +489,8 @@ extension MovementReminderController {
         guard mayPostWarning(kind), let reminder = warnings.reminder(kind, id: id, at: clock()) else { return }
         warningBeingPosted = id
         defer { warningBeingPosted = nil }
-        guard await notifier.post(reminder) else { return }
-        warnings.reminderPosted(kind, id: id)
+        guard await notifier.post(reminder), warnings.reminderPosted(kind, id: id) else { return }
+        if kind == .afterDark { darkWarningWasGiven() }
     }
 
     private func mayPostWarning(_ kind: MovementReminderKind) -> Bool {
