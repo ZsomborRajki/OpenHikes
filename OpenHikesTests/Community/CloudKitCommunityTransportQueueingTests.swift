@@ -389,6 +389,6 @@ struct CloudKitCommunityTransportQueueingTests {
             try await transport.queueForReview(submissionID: "submission-7")
         }
 
-        #expect(failure == .noLongerAvailable)
+        #expect(failure == .uploadGone)
     }
 }

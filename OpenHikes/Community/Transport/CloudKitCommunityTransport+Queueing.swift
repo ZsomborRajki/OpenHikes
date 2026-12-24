@@ -125,7 +125,9 @@ nonisolated extension CloudKitCommunityTransport {
                 can be queued by hand from this name: \(submissionID, privacy: .public)
                 """
             )
-            throw Self.hikerWriteFailure(from: error, while: reason)
+            let failure = Self.hikerWriteFailure(from: error, while: reason)
+            // The submission is all that a notice refers to.
+            throw failure == .noLongerAvailable ? CommunityFailure.uploadGone : failure
         }
     }
 

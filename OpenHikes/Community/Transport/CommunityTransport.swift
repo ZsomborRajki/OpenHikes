@@ -44,10 +44,15 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     /// No Apple Account on the device, or iCloud is off for it. Raised by a
     /// write, and by the review queue, the one read that needs an account.
     case notSignedIn
+    /// ``noLongerAvailable`` as a reviewer is told it (``inReview``).
+    case submissionGone
     /// Everything else, with the diagnostic kept for the log.
     case unavailable(String)
     /// The request could not reach iCloud. Retrying later is the answer.
     case unreachable
+    /// An upload that did land was gone when its notice was saved: declined, or
+    /// deleted by a reviewer.
+    case uploadGone
     /// An upload whose answer was lost turned out never to have landed. Said
     /// apart from the rest, because now it can be sent again.
     case uploadNeverArrived
@@ -70,6 +75,10 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
             String(localized: "This account can’t review submissions.")
         case .noLongerAvailable:
             String(localized: "This hike isn’t available any more.")
+        case .submissionGone:
+            String(localized: "This submission can’t be opened.")
+        case .uploadGone:
+            String(localized: "What you sent is no longer there.")
         case .uploadNeverArrived:
             String(localized: "The upload didn’t arrive.")
         case .unavailable:
@@ -103,7 +112,13 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
                 localized: "Its reviewer role may have been changed. Check the CloudKit Console for this environment."
             )
         case .noLongerAvailable:
-            String(localized: "It may have been taken down. Pull the list again to refresh it.")
+            String(localized: """
+            It may have been taken down. Tap Search this area on the map to refresh the community list.
+            """)
+        case .submissionGone:
+            String(localized: "It may have been declined already.")
+        case .uploadGone:
+            String(localized: "It may have been declined. You can send it again.")
         case .uploadNeverArrived:
             String(localized: "Nothing was shared, so you can send it again.")
         case .unavailable:
@@ -129,6 +144,11 @@ nonisolated extension CommunityFailure {
             self = .unavailable(error.localizedDescription)
         }
     }
+
+    /// The failure as a review screen says it. The words of
+    /// ``noLongerAvailable`` are about a published hike and the community list,
+    /// and refreshing that list does not read the review queue again.
+    var inReview: Self { self == .noLongerAvailable ? .submissionGone : self }
 }
 
 /// What the community feature needs from a backend.
@@ -160,8 +180,8 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// reviewer's queue.
     ///
     /// Repeatable: a submission already queued is a success and is queued once.
-    /// Throws ``CommunityFailure/noLongerAvailable`` when no submission has
-    /// that name any more.
+    /// Throws ``CommunityFailure/uploadGone`` when no submission has that name
+    /// any more.
     @concurrent
     func queueForReview(submissionID: String) async throws
 

@@ -362,7 +362,7 @@ enum CommunityUploadQueueing {
             try await queue(kind, submissionID: submissionID, through: transport)
         } catch {
             let failure = CommunityFailure(error)
-            if failure == .noLongerAvailable {
+            if failure == .uploadGone {
                 abandon(kind, submissionID: submissionID, on: hike, save: save)
                 return .refused(failure)
             }

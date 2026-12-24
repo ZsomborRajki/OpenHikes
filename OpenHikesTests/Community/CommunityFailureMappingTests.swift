@@ -23,7 +23,9 @@ struct CommunityFailureMappingTests {
             .notSignedIn,
             .noLongerAvailable,
             .notPermitted,
+            .submissionGone,
             .unreachable,
+            .uploadGone,
             .uploadNeverArrived,
             .unavailable("already said"),
         ]
@@ -84,6 +86,16 @@ struct CommunityFailureMappingTests {
             CloudKitCommunityTransport.failure(from: CKError(.referenceViolation), while: "queueing")
                 == .noLongerAvailable
         )
+    }
+
+    /// The community list's way back is not the review queue's, and what is gone
+    /// there may be photographs.
+    @Test("a reviewer is told that the submission has gone, and the rest as it is")
+    func aGoneSubmissionHasItsOwnWordsInReview() {
+        #expect(CommunityFailure.noLongerAvailable.inReview == .submissionGone)
+        for failure in [CommunityFailure.unreachable, .notPermitted, .unavailable("already said")] {
+            #expect(failure.inReview == failure)
+        }
     }
 
     /// Every request but a reviewer's reads a type `_world` may read or creates
