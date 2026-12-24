@@ -15,8 +15,8 @@ import SwiftUI
 /// library and only the map is left alone.
 ///
 /// One token for all of them and one selection after the last, because
-/// ``ImportSelectionGate`` takes any change of the selection for the hiker's: a
-/// hike shown in between would lose the map to the files after it.
+/// ``ImportSelectionGate`` takes any change of the selection for the hiker's: it
+/// would refuse the map to the file after one that was shown.
 struct HikeImportBatch {
     let sheet: SheetPresentation
     let selectedHike: Binding<Hike?>
@@ -30,9 +30,7 @@ struct HikeImportBatch {
         var outcomes: [HikeImportOutcome] = []
         for url in urls { outcomes.append(await importFile(url)) }
 
-        // Attached, because the hiker can delete an imported hike while the
-        // files after it are read.
-        guard let hike = outcomes.compactMap(\.hike).last(where: \.isAttached),
+        guard let hike = outcomes.compactMap(\.hike).last,
               gate().permits(
                   token: token,
                   selectedHikeID: selectedHike.wrappedValue?.id,

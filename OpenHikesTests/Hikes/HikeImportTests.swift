@@ -70,7 +70,7 @@ struct HikeImportTests {
     ) async -> HikeImportOutcome {
         do throws(HikeImportFailure) {
             let kept = try await HikeImport.hikes(from: url, into: context, choosing: { _, _ in [] }, save: save)
-            return kept.hikes.first.map { .imported($0) } ?? .canceled
+            return kept.hikes.isEmpty ? .canceled : .imported(kept.hikes)
         } catch {
             return .refused(error)
         }
