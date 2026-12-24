@@ -41,8 +41,7 @@ nonisolated struct WeatherSnapshot: Codable, Equatable, Sendable {
     /// Empty when WeatherKit has no hourly forecast for the place.
     let hourly: [WeatherHourSummary]
     /// The week, beginning with the day the reading was taken on. In an old
-    /// reading that day is over, so what is read of the week is cut again
-    /// (``WeatherDaySummary/upcoming(in:asOf:calendar:)``).
+    /// reading that day is over, so a reader looks for the day in progress.
     ///
     /// Empty when WeatherKit has no daily forecast for the place, or none that
     /// reaches the reading.
@@ -427,10 +426,8 @@ final class WeatherManager {
     /// the walk goes on. Newest by capture and not by use, since a trail
     /// opened a moment ago can still hold yesterday's reading.
     ///
-    /// The light is that of the day in progress at `now`: the day an old
-    /// reading was taken on has a dusk that has passed, of which ``DuskWatch``
-    /// says nothing. A reading with no day left is passed over, so that it
-    /// cannot hide an older one that has some.
+    /// A reading that does not cover `now` is passed over, so that it cannot
+    /// hide an older one that does.
     func daylight(
         forWalkOn hikeID: UUID,
         at coordinate: CLLocationCoordinate2D?,
@@ -440,7 +437,7 @@ final class WeatherManager {
             .filter { $0.subject.isAbout(walkOn: hikeID, at: coordinate) }
             .sorted { $0.snapshot.capturedAt > $1.snapshot.capturedAt }
             .lazy
-            .compactMap { WeatherDaySummary.upcoming(in: $0.snapshot.days, asOf: now).first?.daylight }
+            .compactMap { WeatherDaylight.forWalk(in: $0.snapshot.days, asOf: now) }
             .first
     }
 

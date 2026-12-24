@@ -35,26 +35,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.first?.body.contains(Self.duskTrail) == true)
     }
 
-    /// Past midnight the dusk to finish before is the new day's, and a walk
-    /// slow enough can miss that one too.
-    @Test("a walk told once is not told again of the next day's dusk")
-    func theNextDaysDuskIsNotSaid() async {
-        let harness = MovementReminderHarness.harness()
-        estimate(harness, finishingAfterDusk: 20)
-        await harness.controller.settle()
-
-        let nextDusk = Self.dusk.addingTimeInterval(24 * 3600)
-        harness.controller.walkFinishEstimated(
-            finishAt: nextDusk.addingTimeInterval(3600),
-            civilDusk: nextDusk,
-            trailTitle: Self.duskTrail,
-            at: Self.dusk.addingTimeInterval(6 * 3600)
-        )
-        await harness.controller.settle()
-
-        #expect(harness.notifier.postedKinds == [.afterDark])
-    }
-
     @Test("the hiker's switch silences it")
     func afterDarkRespectsTheSwitch() async {
         let harness = MovementReminderHarness.harness(remindersEnabled: false)

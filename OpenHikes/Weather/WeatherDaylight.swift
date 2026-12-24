@@ -35,6 +35,25 @@ nonisolated struct WeatherDaylight: Codable, Equatable, Sendable {
     }
 }
 
+extension WeatherDaylight {
+    /// The light `week` has for a walk at `now`: that of the day in progress,
+    /// or of the day before while its dusk is still to come, because in a
+    /// northern summer civil dusk can come after midnight.
+    ///
+    /// Not simply the first day's: in an old reading that dusk has passed, and
+    /// ``DuskWatch`` says nothing of one that has. `nil` when no day is in
+    /// progress.
+    nonisolated static func forWalk(in week: [WeatherDaySummary], asOf now: Date) -> Self? {
+        guard let today = WeatherForecastDay.index(
+            containing: now,
+            startingAt: week.map(\.date),
+            calendar: .autoupdatingCurrent
+        ) else { return nil }
+        let lastEvening = week[..<today].last?.daylight
+        return lastEvening?.remainingLight(asOf: now) == nil ? week[today].daylight : lastEvening
+    }
+}
+
 extension WeatherSubject {
     /// Whether a reading requested for this subject is about the walk on
     /// `hikeID`, and so may tell it when its light goes (``DuskWatch``).
