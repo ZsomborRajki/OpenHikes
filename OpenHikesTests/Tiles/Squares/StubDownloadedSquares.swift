@@ -11,8 +11,8 @@ import Foundation
 @testable import OpenHikes
 import Synchronization
 
-/// Squares held as downloads, by name, which a case can change as an area
-/// coming down, or one deleted, would.
+/// Squares held as downloads, by name, which a case can add to as an area
+/// coming down would.
 ///
 /// `final class` behind a `Mutex` rather than an actor, for the reason
 /// ``StubTrailCellDatabase`` gives: the libraries ask it synchronously.
@@ -48,19 +48,6 @@ nonisolated final class StubDownloadedSquares: DownloadedSquares {
             state.squares[name] = bytes
             state.arrivals[name] = arrival
         }
-    }
-
-    /// Changes what the downloads hold under `name`: a download landing, or
-    /// one deleted when `bytes` is `nil`.
-    func hold(_ bytes: Data?, as name: String) {
-        state.withLock { state in
-            state.squares[name] = bytes
-            state.arrivals[name] = bytes.map { _ in .distantPast }
-        }
-    }
-
-    func hold(_ bytes: Data?, as square: ElevationSquare) {
-        hold(bytes, as: ElevationSquareGrid.recordName(for: square))
     }
 
     func squares(named names: [String], of set: SquareArchive) -> [String: Data] {

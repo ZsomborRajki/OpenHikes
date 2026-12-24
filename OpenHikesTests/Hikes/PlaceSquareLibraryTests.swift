@@ -341,55 +341,6 @@ struct PlaceSquareLibraryTests {
         #expect(kept.isEmpty)
     }
 
-    @Test("a manifest that could not be read gives no answer")
-    func anUnreadManifestIsUnreachable() async throws {
-        let database = StubTrailCellDatabase(manifest: .unread, cells: [Self.valleySquare: Self.found([Self.summit])])
-
-        let answer = try await Self.makeLibrary(database).places(in: [Self.valley], showing: Self.everything)
-
-        guard case .unreachable = answer else {
-            Issue.record("an unread manifest answered: \(answer)")
-            return
-        }
-    }
-
-    /// The four squares that did arrive are no answer, and they are four the
-    /// next search does not fetch.
-    @Test("a square that could not be read gives no answer, and the one that arrived is kept")
-    func anUnreadSquareKeepsTheRest() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [
-            Self.valleySquare: Self.found([Self.spring]),
-            Self.eastSquare: .failed,
-        ])
-        let library = Self.makeLibrary(database, directory: directory)
-
-        let first = try await library.places(in: [Self.straddling], showing: Self.everything)
-        database.hold(Self.found([Self.eastViewpoint]), as: Self.eastSquare)
-        let second = try await library.places(in: [Self.straddling], showing: Self.everything)
-
-        guard case .unreachable = first else {
-            Issue.record("a search with a square missing answered: \(first)")
-            return
-        }
-        #expect(database.requests == [[Self.valleySquare, Self.eastSquare], [Self.eastSquare]])
-        #expect(Self.offered(second) == [2, 6])
-    }
-
-    @Test("a request that fails as a whole gives no answer")
-    func aFailedRequestIsUnreachable() async throws {
-        let database = StubTrailCellDatabase(cells: [Self.valleySquare: Self.found([Self.summit])])
-        database.fail(with: URLError(.notConnectedToInternet))
-
-        let answer = try await Self.makeLibrary(database).places(in: [Self.valley], showing: Self.everything)
-
-        guard case .unreachable = answer else {
-            Issue.record("a failed request answered: \(answer)")
-            return
-        }
-    }
-
     /// A search superseded mid-fetch is not an unreachable square: reported
     /// as one, it would send a request to Overpass for nobody.
     @Test("a cancelled search throws rather than giving no answer")

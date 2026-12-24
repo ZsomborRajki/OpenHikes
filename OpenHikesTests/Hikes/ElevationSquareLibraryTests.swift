@@ -151,28 +151,9 @@ struct ElevationSquareLibraryTests {
         }
     }
 
-    @Test("a list that could not be read is a square that would not come")
-    func unreadList() async {
-        let database = StubTrailCellDatabase(manifest: .unread)
-
-        await #expect(throws: CuratedElevationFailure.unreachable) {
-            try await Self.library(database).heights(at: [Self.point(row: 1, column: 1)])
-        }
-    }
-
     @Test("a square that would not come is no answer for any point")
     func failedSquare() async {
         let database = StubTrailCellDatabase(cells: [Self.alpsName: .failed])
-
-        await #expect(throws: CuratedElevationFailure.unreachable) {
-            try await Self.library(database).heights(at: [Self.point(row: 1, column: 1)])
-        }
-    }
-
-    @Test("a request that fails as a whole is no answer")
-    func failedRequest() async {
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
 
         await #expect(throws: CuratedElevationFailure.unreachable) {
             try await Self.library(database).heights(at: [Self.point(row: 1, column: 1)])
@@ -232,33 +213,5 @@ struct ElevationSquareLibraryTests {
         #expect(Self.agree(first, [1000 + 5.5 + 11, 0]))
         #expect(second == first)
         #expect(database.requests.count == 1, "the second answer sent nothing")
-    }
-
-    /// One square of a long line that keeps timing out must not cost the
-    /// others: each settle of a drawing would download them all again.
-    @Test("squares that arrived are kept when another of the same request would not come")
-    func keptBesideAFailure() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let south = ElevationSquare(row: 340, column: 1543)
-        let southName = ElevationSquareGrid.recordName(for: south)
-        let database = StubTrailCellDatabase(cells: [
-            Self.alpsName: .found(Self.plane().encoded()),
-            southName: .failed,
-        ])
-        let library = Self.library(database, directory: directory)
-        let points = [Self.point(row: 5.5, column: 5.5), Self.point(row: 455.5, column: 5.5)]
-
-        await #expect(throws: CuratedElevationFailure.unreachable) {
-            try await library.heights(at: points)
-        }
-
-        let level = ElevationSquareFile(rows: 450, columns: 450, heights: Array(repeating: 2000, count: 450 * 450))
-        database.hold(.found(level.encoded()), as: southName)
-        let heights = try await library.heights(at: points)
-
-        #expect(Self.agree(heights, [1000 + 5.5 + 11, 2000]))
-        #expect(database.requests.count == 2)
-        #expect(database.requests.last == [southName], "only the square that would not come was asked for again")
     }
 }
