@@ -8531,6 +8531,16 @@ for hole in basemaps.schema extras.generation trails.zoom; do
     fi
 done
 
+cp "$bundled_manifest" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
+jq 'del(.revision)' "$bundled_manifest" > "$STUB_SERVED_MANIFEST"
+run_script "vector-archives use refuses a server's manifest that has no revision" \
+    "$vector_archives" use planet-20270101
+if expect_status 1 \
+    && expect_contains "$output" "the manifest on https://tiles.example.invalid has no revision" "the error"; then
+    if cmp -s "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST" "$bundled_manifest"; then pass
+    else fail "the manifest was edited" "$(cat "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST")"; fi
+fi
+
 # Every manifest has its extras, though, if only as an empty list.
 jq '.routes = [] | .extras = []' "$bundled_manifest" > "$STUB_SERVED_MANIFEST"
 cp "$STUB_SERVED_MANIFEST" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
@@ -8663,8 +8673,9 @@ printf 'bytes' > "$STUB_BUCKET/extras-20261121.pmtiles"
 cp "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST" "$bucket_work/checkout.json"
 sed 's/"extras-20261120"/"extras-20261121"/' "$bucket_work/checkout.json" > "$bucket_work/server.json"
 for whose in server checkout; do
-    for broken in "cut short" empty "written twice" "of revision 04" "of a later version" "without its extras" \
-        "with extras of no generation" "with extras that are no list" "with extras that have no name" "with routes that are no list"; do
+    for broken in "cut short" empty "written twice" "of revision 04" "of a later version" "without a revision" \
+        "without a basemap" "without its extras" "with extras of no generation" "with extras that are no list" \
+        "with extras that have no name" "with routes that are no list"; do
         cp "$bucket_work/server.json" "$STUB_SERVED_MANIFEST"
         cp "$bucket_work/checkout.json" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
         if [[ "$whose" == server ]]; then
@@ -8680,6 +8691,8 @@ for whose in server checkout; do
             "written twice") printf '%s\n%s\n' "$whole" "$whole" > "$file" ;;
             "of revision 04") sed 's/"revision": /"revision": 0/' <<< "$whole" > "$file" ;;
             "of a later version") jq '.version = 2' <<< "$whole" > "$file" ;;
+            "without a revision") jq 'del(.revision)' <<< "$whole" > "$file"; reason="$what has no revision" ;;
+            "without a basemap") jq '.basemaps = []' <<< "$whole" > "$file"; reason="$what names no basemap" ;;
             "without its extras") jq 'del(.extras)' <<< "$whole" > "$file"; reason="$what has no extras" ;;
             "with extras of no generation")
                 jq 'del(.extras[0].generation)' <<< "$whole" > "$file"; reason="extras 0 in $what has no generation" ;;
