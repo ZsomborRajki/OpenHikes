@@ -36,7 +36,11 @@ extension TrailBasemapRendererTests {
     func pinnedMapSurvivesASelection() async throws {
         let pinned = UUID()
         let selected = UUID()
-        let renderer = Self.renderer(pinned: .known([pinned]))
+        let renders = Mutex(0)
+        let renderer = Self.renderer(pinned: .known([pinned])) { input in
+            renders.withLock { $0 += 1 }
+            return Self.rendered(for: input)
+        }
 
         await renderer.refreshPinned(hikeID: pinned, polyline: Self.trail)
         let pinnedSet = try #require(SharedStore.loadBasemapSet(for: pinned))
@@ -44,6 +48,7 @@ extension TrailBasemapRendererTests {
 
         #expect(SharedStore.loadBasemapSet(for: pinned) == pinnedSet)
         #expect(SharedStore.loadBasemapSet(for: selected) != nil)
+        #expect(renders.withLock { $0 } == 2 * Self.everyImage.count, "a trail is rendered once, the pinned one too")
         Self.expectConsistentStore(for: [pinned, selected], "after selecting past a pinned trail")
     }
 
