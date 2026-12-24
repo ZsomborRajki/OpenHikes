@@ -155,26 +155,31 @@ extension MapCoordinatorTests {
         map.addSubview(pin)
         map.updateTraitsIfNeeded()
         #expect(try Self.glyphContrast(of: pin) >= 3)
+        let onTheOtherMap = try Self.balloon(of: pin)
 
         map.overrideUserInterfaceStyle = style
         map.updateTraitsIfNeeded()
 
         #expect(pin.traitCollection.userInterfaceStyle == style)
         #expect(try Self.glyphContrast(of: pin) >= 3)
+        let shown = try Self.balloon(of: pin)
+        #expect(shown != onTheOtherMap, "the pin takes the green the map is showing")
 
         // As UIKit dims it while *Map Modes* is over the map.
-        let balloon = try #require(pin.markerTintColor)
-        let shown = balloon.resolvedColor(with: pin.traitCollection)
         map.tintAdjustmentMode = .dimmed
         #expect(pin.tintAdjustmentMode == .dimmed)
-        #expect(balloon.resolvedColor(with: pin.traitCollection) == shown)
+        #expect(try Self.balloon(of: pin) == shown)
+    }
+
+    /// The color of a pin's balloon as the map shows it.
+    private static func balloon(of pin: MKMarkerAnnotationView) throws -> UIColor {
+        try #require(pin.markerTintColor).resolvedColor(with: pin.traitCollection)
     }
 
     /// The contrast between a pin's glyph and its balloon as the map shows them.
     /// A glyph with no color of its own is MapKit's white.
     private static func glyphContrast(of pin: MKMarkerAnnotationView) throws -> Double {
-        let balloon = try #require(pin.markerTintColor).resolvedColor(with: pin.traitCollection)
         let glyph = (pin.glyphTintColor ?? .white).resolvedColor(with: pin.traitCollection)
-        return VectorTileFixture.contrast(glyph.cgColor, balloon.cgColor)
+        return try VectorTileFixture.contrast(glyph.cgColor, balloon(of: pin).cgColor)
     }
 }
