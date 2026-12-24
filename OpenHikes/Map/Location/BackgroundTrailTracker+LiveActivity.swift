@@ -49,7 +49,7 @@ extension BackgroundTrailTracker {
         // Before the guard below: a refused follow has no active subject.
         liveActivityController.forgetRefusedFollow(hikeID: hikeID)
         guard let active = liveActivityController.activeSubject, !active.isRecording else {
-            if !mayShowAnotherWalk(than: hikeID) { liveActivityController.endUnowned(.following) }
+            endEarlierFollowActivity()
             return
         }
         guard hikeID == nil || active.hikeID == hikeID else { return }
@@ -60,11 +60,13 @@ extension BackgroundTrailTracker {
         )
     }
 
-    /// Whether a panel this process does not hold may be that of a walk that
-    /// goes on: one along another trail than `hikeID`, or one the launch could
-    /// not read yet. The walk's next matched fix adopts it.
-    private func mayShowAnotherWalk(than hikeID: UUID?) -> Bool {
-        if walkSession?.owesLaunchRestore == true { return true }
-        return walkedHikeID != nil && walkedHikeID != hikeID
+    /// Takes down a follow this process does not hold, but not a walk that goes
+    /// on, whose next matched fix adopts its panel.
+    ///
+    /// Nothing while the launch has yet to read its walk, which any of them may
+    /// be. The next follow to start takes down what this leaves.
+    private func endEarlierFollowActivity() {
+        guard walkSession?.owesLaunchRestore != true else { return }
+        liveActivityController?.endUnowned(walkedHikeID.map(HikeActivityKind.followingOther) ?? .following)
     }
 }

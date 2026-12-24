@@ -22,8 +22,9 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
 
     private var activity: Activity<HikeActivityAttributes>?
     /// The activities this process has ended. The framework's `end` can return
-    /// while they still say `.active`, and a sweep queued right behind it would
-    /// take a walk's closing figures down as a live panel.
+    /// while they still say `.active`. Read as live, a walk's closing figures
+    /// would go in the sweep queued behind them, and a start would adopt a panel
+    /// on its way out.
     private var endedIDs: Set<String> = []
 
     var areActivitiesEnabled: Bool {
@@ -108,6 +109,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         if let activity, doomed.contains(where: { candidate in candidate.id == activity.id }) {
             self.activity = nil
         }
+        endedIDs.formUnion(doomed.map(\.id))
         for candidate in doomed {
             await Self.finish(Handle(candidate), content: nil, policy: .immediate)
         }

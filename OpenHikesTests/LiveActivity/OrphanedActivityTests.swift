@@ -107,6 +107,31 @@ struct OrphanedActivityTests {
         )
     }
 
+    /// Two can be up from launches of an earlier build. The walk's own is
+    /// adopted, so it must not go with the other.
+    @Test("a follow takes another's panel down and keeps its own")
+    func followReplacesAnotherOrphanedFollow() async {
+        let harness = LiveActivityHarness.harness()
+        let other = UUID()
+        harness.presenter.simulatePreviousLaunch(.following(hikeID: other))
+        harness.presenter.simulatePreviousLaunch(
+            .following(hikeID: LiveActivityHarness.hikeID)
+        )
+
+        harness.controller.update(LiveActivityHarness.followingRequest())
+        await harness.controller.settle()
+
+        #expect(
+            harness.presenter.calls == [
+                .endUnowned(.followingOther(than: LiveActivityHarness.hikeID)),
+                .start(.following(hikeID: LiveActivityHarness.hikeID)),
+            ]
+        )
+        #expect(
+            harness.presenter.shownSubjects == [.following(hikeID: LiveActivityHarness.hikeID)]
+        )
+    }
+
     /// `end(subject:finalState:dismissAfter:)` can leave a finished walk's totals
     /// on screen, and the sweep cannot.
     @Test("a recording this process owns is left to the ordinary end path")
@@ -191,6 +216,7 @@ struct OrphanedActivityTests {
     func kindMatchesNoSubject() {
         #expect(HikeActivityKind.recording.matches(nil) == false)
         #expect(HikeActivityKind.following.matches(nil) == false)
+        #expect(HikeActivityKind.followingOther(than: LiveActivityHarness.hikeID).matches(nil) == false)
         #expect(
             HikeActivityKind.recording
                 .matches(.recording(sessionID: LiveActivityHarness.sessionID))

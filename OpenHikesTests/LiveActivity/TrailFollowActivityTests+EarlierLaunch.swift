@@ -52,6 +52,15 @@ extension WidgetFeedSuites.TrailFollowActivityTests {
         return TrailWalkSession(context: context, tracker: tracker, clock: clock.read)
     }
 
+    /// What the open screen of `hike` does with a fix on its line.
+    private func match(_ hike: Hike, session: TrailWalkSession, tracker: BackgroundTrailTracker) async throws {
+        let profile = RouteProfile(route: hike.route)
+        session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[1])
+        let match = try #require(profile.nearestPoint(to: profile.coordinates[1]))
+        tracker.publishLiveFix(hike: hike, profile: profile, match: match, walk: session.payload(for: hike.id))
+        await settle(tracker)
+    }
+
     private func settle(_ tracker: BackgroundTrailTracker) async {
         await tracker.waitForLiveFixPublish()
         await tracker.waitForSelectionPublish()
@@ -135,6 +144,25 @@ extension WidgetFeedSuites.TrailFollowActivityTests {
         #expect(presenter.shownSubjects.isEmpty)
     }
 
+    /// Until the read answers, the panel could be the walk's own, so leaving
+    /// the trail takes nothing down. A follow starting has the screen to itself.
+    @Test("a follow replaces a panel left up while the launch's walk could not be read")
+    func followReplacesWhatAnUnreadLaunchLeft() async throws {
+        let left = hike()
+        let next = Fixture.hike(in: context, title: "Second")
+        let tracker = await relaunchedTracker(following: left)
+        let session = TrailWalkSession(context: context, tracker: tracker)
+        session.owesLaunchRestore = true
+        tracker.hikeSelectionChanged(to: next)
+        await settle(tracker)
+        #expect(presenter.shownSubjects == [.following(hikeID: left.id)])
+
+        try await match(next, session: session, tracker: tracker)
+
+        #expect(!session.owesLaunchRestore, "precondition: the read found no walk")
+        #expect(presenter.shownSubjects == [.following(hikeID: next.id)])
+    }
+
     // MARK: Left up
 
     @Test("a launch that opens on the followed trail again leaves its panel for the next fix")
@@ -170,30 +198,45 @@ extension WidgetFeedSuites.TrailFollowActivityTests {
         #expect(session.walkedHikeID == hike.id)
         #expect(presenter.shownSubjects == [panel])
 
-        let profile = RouteProfile(route: hike.route)
-        session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[1])
-        let match = try #require(profile.nearestPoint(to: profile.coordinates[1]))
-        tracker.publishLiveFix(hike: hike, profile: profile, match: match, walk: session.payload(for: hike.id))
-        await settle(tracker)
+        try await match(hike, session: session, tracker: tracker)
 
         #expect(presenter.shownSubjects == [panel])
         #expect(presenter.startedSubjects == [panel], "the start that adopts it")
         #expect(presenter.endUnownedKinds.isEmpty)
     }
 
-    /// The panel is the walk's, whether the launch has taken the walk up or has
-    /// yet to read it.
-    @Test("turning Follow off on another trail leaves a walk's panel up", arguments: [true, false])
-    func followOffElsewhereKeepsTheWalksPanel(walkIsRead: Bool) async throws {
+    @Test("turning Follow off on another trail leaves a walk's panel up, and only that")
+    func followOffElsewhereKeepsTheWalksPanel() async throws {
         let hike = hike()
+        let other = Fixture.hike(in: context, title: "Compared")
+        presenter.simulatePreviousLaunch(.following(hikeID: other.id))
         let session = try relaunchedSession(walking: hike)
-        if !walkIsRead { session.fetchWalkedHike = { _, _ in throw UnreadableHike() } }
         session.restoreAtLaunch()
-        #expect(session.isWalking(hike.id) == walkIsRead)
 
-        tracker.endFollowActivity(hikeID: Fixture.hike(in: context, title: "Compared").id)
+        tracker.endFollowActivity(hikeID: other.id)
         await settle(tracker)
 
+        #expect(session.isWalking(hike.id))
+        #expect(presenter.shownSubjects == [.following(hikeID: hike.id)])
+    }
+
+    @Test("a walk the launch could not read keeps its panel until it is taken up")
+    func unreadWalkKeepsItsPanel() async throws {
+        let hike = hike()
+        let other = Fixture.hike(in: context, title: "Compared")
+        let session = try relaunchedSession(walking: hike)
+        session.fetchWalkedHike = { _, _ in throw UnreadableHike() }
+        session.restoreAtLaunch()
+
+        tracker.endFollowActivity(hikeID: other.id)
+        tracker.hikeSelectionChanged(to: other)
+        await settle(tracker)
+        #expect(presenter.shownSubjects == [.following(hikeID: hike.id)])
+
+        session.fetchWalkedHike = TrailWalkSession.fetchHike(in:id:)
+        try await match(other, session: session, tracker: tracker)
+
+        #expect(session.isWalking(hike.id))
         #expect(presenter.shownSubjects == [.following(hikeID: hike.id)])
     }
 }
