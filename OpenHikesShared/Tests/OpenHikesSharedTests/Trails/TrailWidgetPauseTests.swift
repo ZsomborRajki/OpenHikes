@@ -93,7 +93,7 @@ struct TrailWidgetPauseTests {
         let line = Self.line(route)
 
         #expect(line.polyline.count <= 180)
-        #expect(line.pauseIndices.count <= SharedTrailSnapshot.pauseEndBudget / 2)
+        #expect(line.pauseIndices.count <= SharedTrailSnapshot.pauseBudget)
         #expect(!line.pauseIndices.isEmpty)
         let named = try line.pauseIndices.map { position in
             try #require(route.firstIndex { $0.coordinate == line.polyline[position] })
@@ -104,11 +104,22 @@ struct TrailWidgetPauseTests {
         }
     }
 
+    /// Which indices of a route the line keeps, and which of its paused legs it
+    /// names. Each point lies at its own index in degrees, so every pause is as
+    /// long as the next.
+    private static func kept(count: Int, legs: [Int]) -> (indices: [Int], named: [Int]) {
+        let runs = TrailRuns(pointCount: count, pauseIndices: legs.map { $0 + 1 })
+        let line = SharedTrailSnapshot.line(of: Array(0..<count), cutAt: runs) { index in
+            SharedTrailSnapshot.CodableCoordinate(latitude: 0, longitude: Double(index))
+        }
+        let indices = line.polyline.map { Int($0.longitude) }
+        return (indices, line.pauseIndices.map { indices[$0 - 1] })
+    }
+
     /// A pause on every `every`th leg, from every leg (adjacent pauses that
     /// share their ends) to one on the last leg and none at all. A stride over
-    /// the whole route spent a point on each end it happened to land on, so
-    /// the line came in short of the budget, as the watch's package did
-    /// before #1053: one pause on the last leg kept 179 points.
+    /// the whole route would spend a point on each end it happened to land on,
+    /// and the line would come in short of the budget.
     @Test(
         "a route past the budget keeps exactly the budget, however its pauses fall",
         arguments: [1, 2, 3, 9, 10, 11, 64, 500, 1999, 2000]
@@ -116,7 +127,7 @@ struct TrailWidgetPauseTests {
     func longRouteFillsTheBudget(every: Int) {
         let count = 2000
         let legs = Array(stride(from: every - 1, to: count - 1, by: every))
-        let kept = SharedTrailSnapshot.keptIndices(count: count, maxPoints: 180, pausedLegs: legs, pauseEndBudget: 60)
+        let kept = Self.kept(count: count, legs: legs).indices
 
         #expect(kept.count == 180)
         #expect(kept == kept.sorted() && Set(kept).count == kept.count)
@@ -128,13 +139,25 @@ struct TrailWidgetPauseTests {
     @Test("kept indices never exceed the budget, however many pauses there are", arguments: [0, 1, 30, 31, 500])
     func keptIndicesAreBounded(pauseCount: Int) {
         let legs = (0..<pauseCount).map { $0 * 3 }
-        let kept = SharedTrailSnapshot.keptIndices(count: 2000, maxPoints: 180, pausedLegs: legs, pauseEndBudget: 60)
+        let kept = Self.kept(count: 2000, legs: legs).indices
         #expect(kept.count <= 180)
         #expect(kept.first == 0)
         #expect(kept.last == 1999)
         #expect(kept == kept.sorted() && Set(kept).count == kept.count)
         let affordable = legs.prefix(30)
         #expect(affordable.allSatisfy { kept.contains($0) && kept.contains($0 + 1) })
+    }
+
+    /// The pause budget says which pauses are sure of their ends, not how many
+    /// are named: one left unnamed would be drawn as trail.
+    @Test("a pause past the budget is named wherever both its ends are kept", arguments: [90, 180, 181, 200, 240])
+    func survivingPausesAreNamed(count: Int) throws {
+        let legs = Array(stride(from: 1, to: count - 1, by: 2))
+        try #require(legs.count > SharedTrailSnapshot.pauseBudget)
+        let kept = Self.kept(count: count, legs: legs)
+
+        #expect(kept.named == legs.filter { kept.indices.contains($0) && kept.indices.contains($0 + 1) })
+        #expect(kept.named.count > SharedTrailSnapshot.pauseBudget)
     }
 
     /// A pause named on the first point has nothing before it to have been

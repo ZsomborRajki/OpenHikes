@@ -43,7 +43,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
     /// pause, and from an older writer.
     public var elevationProfilePauseIndices: [Int]? // swiftlint:disable:this discouraged_optional_collection
     /// Decimated route, in order: see
-    /// ``line(of:cutAt:maxPoints:pauseEndBudget:coordinate:)``.
+    /// ``line(of:cutAt:maxPoints:pauseBudget:coordinate:)``.
     public var polyline: [CodableCoordinate]
     /// The indices into ``polyline`` of the points a pause arrives at, in
     /// order. A pause the decimation could not keep both ends of is not named

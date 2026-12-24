@@ -40,6 +40,11 @@ public struct WatchTrailPackage: SharedPayload, Equatable {
     /// How many points of a route cross to the watch.
     public static let pointBudget = 800
 
+    /// How many of a route's pauses cross to the watch. Fifty cost at most a
+    /// hundred of the ``pointBudget``'s points, and at most 152 polylines on
+    /// the watch's map.
+    public static let pauseBudget = 50
+
     /// How many junctions cross. A day's trail through a dense network meets a
     /// few dozen; this is room for a long one through a park of paths.
     public static let junctionBudget = 300

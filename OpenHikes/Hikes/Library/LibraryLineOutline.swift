@@ -23,7 +23,6 @@
 //  folded into the line, which is what makes ``maximumPoints`` a bound.
 //
 
-import Algorithms
 import CoreGraphics
 import CoreLocation
 import HeapModule
@@ -62,21 +61,13 @@ nonisolated enum LibraryLineOutline {
     }
 
     /// The route's walked runs, with every pause past the `pauseBudget` longest
-    /// folded back into the line. Longest by the gap on the ground, ties to the
-    /// earlier, so that the same route always cuts the same way.
+    /// folded back into the line.
     static func keptRuns(of route: [RouteCoordinate], pauseBudget: Int) -> [Range<Int>] {
-        let runs = route.trailRuns
-        guard runs.pausedLegs.count > pauseBudget else { return runs.walkedRuns }
-        let gaps = runs.pausedLegs.map { leg in
-            let gap = RouteGeometry.distanceMeters(from: route[leg].clCoordinate, to: route[leg + 1].clCoordinate)
-            return gap.isFinite ? gap : 0
+        let kept = route.trailRuns.longestPausedLegs(pauseBudget) { leg in
+            RouteGeometry.distanceMeters(from: route[leg].clCoordinate, to: route[leg + 1].clCoordinate)
         }
-        // Ranked so the earlier of two equal gaps is the greater.
-        let kept = runs.pausedLegs.indices
-            .max(count: max(0, pauseBudget)) { gaps[$0] != gaps[$1] ? gaps[$0] < gaps[$1] : $0 > $1 }
-            // A pause is named by the point it arrives at: see ``TrailRuns``.
-            .map { runs.pausedLegs[$0] + 1 }
-        return TrailRuns(pointCount: route.count, pauseIndices: kept).walkedRuns
+        // A pause is named by the point it arrives at: see ``TrailRuns``.
+        return TrailRuns(pointCount: route.count, pauseIndices: kept.map { $0 + 1 }).walkedRuns
     }
 
     /// The run's valid points, less those too close to the point kept before

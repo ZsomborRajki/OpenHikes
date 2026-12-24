@@ -3,10 +3,8 @@
 //  OpenHikesSharedTests
 //
 //  Exactly which points cross to the watch, and which of them a kept pause
-//  resumed on, for small routes whose answers can be read whole (#1084). The
-//  fill around the kept pauses' ends is a helper the widget shares; these pin
-//  what the watch's policy makes of it, index by index. The budget's argument
-//  is in `WatchTrailBudgetTests`.
+//  resumed on, for small routes whose answers can be read whole. The budget's
+//  argument is in `WatchTrailBudgetTests`.
 //
 
 @testable import OpenHikesShared
@@ -23,13 +21,9 @@ struct WatchTrailKeptPointsPinTests {
         pauses: [Int] = [],
         pointBudget: Int = 10,
         pauseBudget: Int = WatchTrailPackage.pauseBudget
-    ) -> WatchTrailPackage.KeptPoints {
-        WatchTrailPackage.keptPoints(
-            of: TrailRuns(pointCount: count, pauseIndices: pauses),
-            gapMeters: { gaps[$0] ?? 1 },
-            pointBudget: pointBudget,
-            pauseBudget: pauseBudget
-        )
+    ) -> TrailRuns.KeptPoints {
+        TrailRuns(pointCount: count, pauseIndices: pauses)
+            .keptPoints(pointBudget: pointBudget, pauseBudget: pauseBudget) { gaps[$0] ?? 1 }
     }
 
     @Test("an empty route, a single point and a route of exactly the budget cross whole")
