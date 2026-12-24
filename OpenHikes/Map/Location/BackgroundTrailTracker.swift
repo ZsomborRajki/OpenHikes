@@ -22,7 +22,6 @@ import Observation
 import OpenHikesData
 import OpenHikesShared
 import SwiftData
-import Synchronization
 
 /// The slice of `CLLocationManager` this tracker uses: authorization, and
 /// significant-change delivery. Injected so a suite can drive a background
@@ -79,9 +78,13 @@ final class BackgroundTrailTracker: NSObject {
     private(set) var trackedHikeID: UUID?
     /// The hike being walked, which outranks the selection until the walk ends.
     private(set) var walkedHikeID: UUID?
-    /// A selection change that arrived during a walk, applied when it ends. A
-    /// box, because "deselected" and "never changed" are different answers.
+    /// The selection a walk holds back, applied when it ends: the one its start
+    /// replaced, or a newer one. A box, because "nothing selected" and "nothing
+    /// held back" are different answers.
     private var deferredSelection: DeferredSelection?
+    /// How the hike held back is found again. A suite replaces it with one that
+    /// throws.
+    @ObservationIgnored var fetchSelectedHike: (ModelContext, UUID) throws -> Hike? = TrailWalkSession.fetchHike(in:id:)
     /// Where a background match's coverage goes. Weak, because the session
     /// holds this tracker.
     weak var walkSession: TrailWalkSession?
@@ -186,7 +189,7 @@ final class BackgroundTrailTracker: NSObject {
         // A walk holds the tracked hike, the widget and the Lock Screen until
         // it ends.
         if walkedHikeID != nil {
-            deferredSelection = DeferredSelection(hike: hike)
+            deferredSelection = DeferredSelection(hikeID: hike?.id)
             // A write to the line being left must not be announced over the
             // selection applied at the end.
             followedLine = nil
@@ -198,8 +201,6 @@ final class BackgroundTrailTracker: NSObject {
         // trail being left.
         if hike?.id != trackedHikeID { endFollowActivity(hikeID: nil) }
         track(hike?.id)
-        // The last answer was about the trail being left.
-        regionState = .unknown
         // Deselecting is what stands monitoring down: the settings switch stays
         // on across it.
         syncMonitoring()
@@ -224,6 +225,8 @@ final class BackgroundTrailTracker: NSObject {
     /// from here.
     private func track(_ hikeID: UUID?) {
         trackedHikeID = hikeID
+        // The last answer was about the trail being left.
+        regionState = .unknown
         lastMatchedDistance = nil
         lastForegroundPublish = nil
         lastStatusFlipPublish = nil
@@ -311,7 +314,7 @@ final class BackgroundTrailTracker: NSObject {
         }
         lastMatchedDistance = match.distanceAlongRoute
         updateStoredLiveFix(
-            Self.liveFix(at: match, on: profile, timestamp: .now),
+            Self.liveFix(at: match, on: profile, timestamp: now),
             input: input,
             elevation: SnapshotElevation(profile),
             walk: walk
@@ -392,8 +395,10 @@ final class BackgroundTrailTracker: NSObject {
 
     // MARK: Walks
 
+    /// By id, because that is all a launch has of the selection, and so that a
+    /// hike deleted during the walk is not kept.
     struct DeferredSelection {
-        let hike: Hike?
+        let hikeID: UUID?
     }
 
     /// Pins the tracked hike to the one being walked. The two differ after a
@@ -406,16 +411,14 @@ final class BackgroundTrailTracker: NSObject {
         defer { syncMonitoring() }
         // Usually the selected hike, whose publication may be under way.
         guard trackedHikeID != hikeID else { return }
-        // A deselection under way is late from here, and would leave the region
-        // of the trail it lets go of registered.
-        if trackedHikeID == nil, isPublishingSelection, wantsTrailRegion {
-            regionWork.append { [weak self] in await self?.regionMonitor.setRegion(nil) }
-        }
+        // With a selection waiting, the trail replaced is only that of a walk
+        // that has just ended.
+        if deferredSelection == nil { deferredSelection = DeferredSelection(hikeID: trackedHikeID) }
         track(hikeID)
     }
 
     /// Releases the pin, clears the walk from the widget, ends the Lock Screen
-    /// panel and applies the selection that arrived meanwhile.
+    /// panel and applies the selection held back.
     ///
     /// - Parameter final: the walk's closing figures, which the panel shows for
     ///   `HikeLiveActivityController.finishedDismissAfter`. `nil` for a walk
@@ -444,9 +447,22 @@ final class BackgroundTrailTracker: NSObject {
                 dismissAfter: finalState == nil ? nil : HikeLiveActivityController.finishedDismissAfter
             )
             // Not before: a selection takes the panel down without the closing
-            // figures. With another walk under way by now, it is put back to
-            // wait for that one.
-            if let deferredSelection { hikeSelectionChanged(to: deferredSelection.hike) }
+            // figures.
+            applyDeferredSelection()
+        }
+    }
+
+    /// With another walk under way by now, the selection waits for that one.
+    private func applyDeferredSelection() {
+        guard walkedHikeID == nil, let held = deferredSelection else { return }
+        do {
+            hikeSelectionChanged(to: try held.hikeID.flatMap { try fetchSelectedHike(container.mainContext, $0) })
+        } catch {
+            // Unread is not gone. Tracked by its id, as at a launch: the next
+            // fix puts its trail on the widget.
+            deferredSelection = nil
+            track(held.hikeID)
+            syncMonitoring()
         }
     }
 

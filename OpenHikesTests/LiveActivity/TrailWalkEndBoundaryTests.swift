@@ -169,7 +169,7 @@ final class TrailWalkEndBoundaryTests {
         #expect(presenter.calls.count == afterEnding, "the result keeps the Lock Screen to itself")
         #expect(presenter.startedSubjects == [.following(hikeID: hike.id)], "the walk's own start, and no other")
         #expect(controller.activeSubject == nil)
-        #expect(SharedStore.load()?.liveFix != nil, "though the widget still got the fix")
+        #expect(SharedStore.load()?.liveFix?.timestamp == clock.now, "though the widget still got the fix")
         #expect(SharedStore.load()?.walk == nil, "as an ordinary follow, which is what it is")
     }
 
