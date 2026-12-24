@@ -34,7 +34,7 @@ struct TilePreviewFrameTests {
     }
 
     /// Two positions inside the same quarter of a tile ask for the same four
-    /// tiles, which is what makes a second visit free.
+    /// tiles, which the cache then holds for a second visit.
     @Test("nearby positions share a block")
     func nearbyPositionsShareABlock() {
         let here = TilePreviewFrame(around: CLLocationCoordinate2D(latitude: 47.5536, longitude: 12.9752))

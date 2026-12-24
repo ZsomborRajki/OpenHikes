@@ -13,44 +13,83 @@ import UIKit
 /// the map reuse each other's. Nothing here is offered to auto-save: a card is
 /// not a map anybody browsed.
 @MainActor
-enum TilePreviewRenderer {
-    /// Apple's cards, which are slow to make and kept nowhere else. Emptied
-    /// outright past ``snapshotLimit``.
-    private static var snapshots: [String: UIImage] = [:]
-    private static let snapshotLimit = 24
+final class TilePreviewRenderer {
+    typealias Snapshotter = (SystemMapStyle, TilePreviewFrame, UIUserInterfaceStyle, CGFloat) async -> UIImage?
 
-    /// The card for `source` over `frame`, or `nil` when it cannot be drawn. A
-    /// partly loaded block is `nil` too: a card with a hole in it reads as a
-    /// broken map, where the placeholder reads as "not loaded".
+    static let shared = TilePreviewRenderer()
+
+    /// Each card as it was last drawn. Emptied outright past
+    /// ``finishedLimit``.
+    private var finished: [String: UIImage] = [:]
+    private static let finishedLimit = 24
+
+    private let cache: TileCache
+    private let snapshotter: Snapshotter
+
+    /// A test passes a cache of its own, and a snapshotter, because MapKit's
+    /// asks Apple's servers.
+    init(cache: TileCache = .shared, snapshotter: @escaping Snapshotter = TilePreviewRenderer.snapshot) {
+        self.cache = cache
+        self.snapshotter = snapshotter
+    }
+
+    /// The card as it was last drawn, to show while
+    /// ``image(for:in:style:side:)`` draws it again.
+    func lastImage(
+        for source: TilePreviewSource,
+        in frame: TilePreviewFrame,
+        style: UIUserInterfaceStyle,
+        side: CGFloat
+    ) -> UIImage? {
+        finished[Self.finishedKey(for: source, in: frame, style: style, side: side)]
+    }
+
+    /// The card for `source` over `frame`, as it was last drawn where it cannot
+    /// be drawn now, and `nil` where it never was. A partly loaded block counts
+    /// as not drawn: a card with a hole in it reads as a broken map, where the
+    /// placeholder reads as "not loaded".
     ///
-    /// A card of tiles is drawn at every call and never kept here, because the
-    /// cache gives some tiles out only for now, such as one still without its
-    /// relief.
+    /// A card of tiles is drawn at every call, because the cache gives some
+    /// tiles out only for now, such as one still without its relief. A snapshot
+    /// is taken once.
     ///
     /// - Parameters:
     ///   - style: for the system maps only; tiles are the same in both.
     ///   - side: the card's edge in points, for the snapshotter.
-    ///   - cache: injectable for tests, like ``TileOverlay``'s.
-    ///   - snapshotter: injectable too, because MapKit's asks Apple's servers.
-    static func image(
+    func image(
         for source: TilePreviewSource,
         in frame: TilePreviewFrame,
         style: UIUserInterfaceStyle,
-        side: CGFloat,
-        cache: TileCache = .shared,
-        snapshotter: (SystemMapStyle, TilePreviewFrame, UIUserInterfaceStyle, CGFloat) async -> UIImage? = snapshot
+        side: CGFloat
     ) async -> UIImage? {
-        guard case let .systemMap(map) = source else {
-            return await composite(source, in: frame, cache: cache)
+        let key = Self.finishedKey(for: source, in: frame, style: style, side: side)
+        let image: UIImage?
+        switch source {
+        case let .systemMap(map):
+            if let taken = finished[key] { return taken }
+            image = await snapshotter(map, frame, style, side)
+        case .tiles:
+            image = await Self.composite(source, in: frame, cache: cache)
         }
-        // The snapshot is taken at the card's size, which Dynamic Type
+        guard let image else { return finished[key] }
+        if finished[key] == nil, finished.count >= Self.finishedLimit { finished.removeAll() }
+        finished[key] = image
+        return image
+    }
+
+    private static func finishedKey(
+        for source: TilePreviewSource,
+        in frame: TilePreviewFrame,
+        style: UIUserInterfaceStyle,
+        side: CGFloat
+    ) -> String {
+        let block = "\(frame.z)/\(frame.x)/\(frame.y)"
+        return switch source {
+        // The snapshot is drawn at the card's size, which Dynamic Type
         // changes; one taken at a smaller size would be stretched.
-        let key = "\(map.rawValue)/\(style.rawValue)/\(Int(side.rounded()))/\(frame.z)/\(frame.x)/\(frame.y)"
-        if let kept = snapshots[key] { return kept }
-        guard let taken = await snapshotter(map, frame, style, side) else { return nil }
-        if snapshots.count >= snapshotLimit { snapshots.removeAll() }
-        snapshots[key] = taken
-        return taken
+        case let .systemMap(map): "system/\(map.rawValue)/\(style.rawValue)/\(Int(side.rounded()))/\(block)"
+        case let .tiles(providerID, _): "\(providerID)/\(block)"
+        }
     }
 
     /// Four tiles drawn into one square at their own pixel size. Off the main
