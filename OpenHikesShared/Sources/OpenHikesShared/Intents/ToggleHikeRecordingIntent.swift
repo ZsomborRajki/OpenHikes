@@ -9,6 +9,8 @@
 
 import AppIntents
 
+/// The app's side of the Control Center control and of the Live Activity's
+/// buttons.
 @preconcurrency
 @MainActor
 public protocol HikeRecordingControlHandling: Sendable {
@@ -21,6 +23,13 @@ public protocol HikeRecordingControlHandling: Sendable {
     func toggleHikeRecording(
         canPromptForLocation: Bool
     ) async throws -> HikeRecordingControlOutcome
+
+    /// Performs a Live Activity button's `action` against the recorder. It does
+    /// not throw, because a `LiveActivityIntent` has nowhere to show an error:
+    /// every failure comes back as something the panel can draw.
+    func performHikeActivityControl(
+        _ action: HikeActivityControlAction
+    ) async -> HikeActivityControlOutcome
 }
 
 public enum HikeRecordingControlOutcome: Equatable, Sendable {
