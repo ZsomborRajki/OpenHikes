@@ -168,8 +168,9 @@ struct PlacesNearbySearch: Equatable {
     /// so the first kind switched on asks.
     private(set) var symbols: Set<TrailPlaceSymbol> = []
     private(set) var isAnswered = false
-    /// ``TrailPointAnswer/isCut`` of the last answer.
-    private(set) var isCut = false
+    /// The kinds the last answer was for, where it was cut
+    /// (``TrailPointAnswer/isCut``), and none where it was whole.
+    private(set) var cutAmong: Set<TrailPlaceSymbol> = []
 
     /// Whether the screen has framed the map and asked about it, which it does
     /// once.
@@ -190,14 +191,16 @@ struct PlacesNearbySearch: Equatable {
     /// kind was left out of, one whose request was cut off, or one that holds
     /// more than was handed over while nothing of `shown` is on the list. In a
     /// town the nearest places can all be car parks, and an empty list without
-    /// them would say that no hut is mapped.
+    /// them would say that no hut is mapped. An answer for `shown` alone is
+    /// never asked for again, or a cut one would be asked for without end.
     func owed(
         showing shown: Set<TrailPlaceSymbol>,
         isSearching: Bool,
         listsNothing: Bool = false
     ) -> CommunitySearchArea? {
         guard !shown.isEmpty else { return nil }
-        let unfinished = isCut && listsNothing ? area : interrupted
+        let isCutAway = listsNothing && !cutAmong.isEmpty && cutAmong != shown
+        let unfinished = isCutAway ? area : interrupted
         return widened(showing: shown) ?? (isSearching ? nil : unfinished)
     }
 
@@ -214,7 +217,7 @@ struct PlacesNearbySearch: Equatable {
     /// switched off while it was out, so switching it back on must ask again.
     mutating func answer(keeping shown: Set<TrailPlaceSymbol>, isCut: Bool = false) {
         isAnswered = true
-        self.isCut = isCut
+        cutAmong = isCut ? symbols : []
         symbols.formIntersection(shown)
     }
 }

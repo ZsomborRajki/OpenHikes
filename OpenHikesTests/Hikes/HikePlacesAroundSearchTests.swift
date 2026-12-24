@@ -215,6 +215,18 @@ struct HikePlacesAroundSearchTests {
     }
 
     /// Cancelling keeps what was found, so what it is listed under is kept too.
+    @Test("an element answered for as another kind takes that kind, under its first id")
+    func sameElementTakesTheKindItHasNow() async {
+        let search = HikePlacesAroundSearch()
+        let asViewpoint = Self.place(3, latitude: 47.615, symbol: .viewpoint)
+        Self.receive([Self.spring, Self.summit], into: search)
+
+        await search.receiveArea([asViewpoint], along: Line.route).value
+
+        #expect(search.found.map(\.id) == [Self.spring.id, Self.summit.id])
+        #expect(search.found.map(\.place.symbol) == [.water, .viewpoint])
+    }
+
     @Test("a place found before a search was cancelled is still one row when the next one answers for it")
     func cancellingKeepsWhatPlacesAreListedUnder() async {
         let search = await Self.searched([Self.spring, Self.hut])
@@ -274,6 +286,24 @@ struct HikePlacesAroundSearchTests {
         await search.receiveArea([Self.hut], along: Line.route).value
         #expect(search.phase == .found)
         #expect(search.outage == .busy)
+    }
+
+    /// Or the list would show the refusal before it, whose *Try Again* cancels
+    /// the search that is out.
+    @Test("an area answering while the line is being asked about leaves that search under way")
+    func anAreaLeavesTheLinesSearchUnderWay() async {
+        let search = HikePlacesAroundSearch()
+        search.receive(.init(rows: [Self.row(Self.hut)], outage: .busy), reach: 1000, symbols: Self.everything)
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let out = search.search(along: Line.route, from: HeldSource(gate: gate), showing: Self.everything)
+
+        await search.receiveArea([], along: Line.route).value
+        #expect(search.phase == .searching)
+
+        open.finish()
+        await out.value
+        #expect(search.phase == .found)
+        #expect(search.outage == nil)
     }
 
     // MARK: Adding
@@ -356,6 +386,16 @@ struct HikePlacesAroundSearchTests {
         #expect(listing.onTrail.map(\.id) == [heldSpring.id, foundTwin.id])
         #expect(listing.onTrail.map(\.isAdded) == [true, false])
         #expect(listing.nearby.map(\.id) == [firstAway.id, secondAway.id, thirdAway.id])
+    }
+}
+
+/// Answers with nothing, once its gate is finished.
+private struct HeldSource: TrailPointSourcing {
+    let gate: AsyncStream<Void>
+
+    func places(near _: CommunitySearchArea, showing _: Set<TrailPlaceSymbol>) async -> [TrailPlace] {
+        for await _ in gate { break }
+        return []
     }
 }
 

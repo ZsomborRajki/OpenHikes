@@ -195,7 +195,20 @@ struct HikePlacesAroundAskingTests {
         #expect(asked.owed(showing: [.shelter], isSearching: false, listsNothing: true) == Self.area)
 
         asked.ask(Self.area, for: [.shelter], isTaken: true)
-        asked.answer(keeping: [.shelter], isCut: false)
+        asked.answer(keeping: [.shelter], isCut: true)
+        #expect(asked.owed(showing: [.shelter], isSearching: false, listsNothing: true) == nil, "never twice")
+
+        asked.ask(Self.area, for: [.shelter, .water], isTaken: true)
+        asked.answer(keeping: [.shelter, .water], isCut: false)
         #expect(asked.owed(showing: [.shelter], isSearching: false, listsNothing: true) == nil, "nothing is mapped")
+    }
+
+    @Test("a kind switched off while the search was out is one the answer was cut among")
+    func nearbyAsksForWhatWasCutAwayMidSearch() {
+        var asked = PlacesNearbySearch()
+        asked.ask(Self.area, for: [.parking, .shelter], isTaken: true)
+        asked.answer(keeping: [.shelter], isCut: true)
+
+        #expect(asked.owed(showing: [.shelter], isSearching: false, listsNothing: true) == Self.area)
     }
 }

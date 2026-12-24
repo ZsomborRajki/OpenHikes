@@ -250,11 +250,11 @@ final class TrailPointFinder {
     }
 
     /// What a search that landed says: why it was refused, nothing when it
-    /// offers places, and otherwise whether the area is empty or the trail
-    /// holds all of it.
+    /// offers places or found more than it offers, and otherwise whether the
+    /// area is empty or the trail holds all of it.
     private static func notice(for answer: TrailPointAnswer) -> TrailPointNotice? {
         if let outage = answer.outage { return .outage(outage) }
-        guard answer.places.isEmpty else { return nil }
+        guard answer.places.isEmpty, !answer.isCut else { return nil }
         return answer.held.isEmpty ? .nothingHere : .everythingHeld
     }
 }
