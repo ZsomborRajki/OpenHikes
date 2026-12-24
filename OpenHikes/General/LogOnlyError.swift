@@ -3,6 +3,7 @@
 //  OpenHikes
 //
 
+import CloudKit
 import Foundation
 
 /// An error no hiker reads: callers branch on its case or log it, so it has
@@ -14,11 +15,19 @@ nonisolated protocol LogOnlyError: Error {}
 
 nonisolated extension Error {
     /// What a public log line says of this error: the case and its values for
-    /// a ``LogOnlyError``, and the system's sentence for any other.
+    /// a ``LogOnlyError``, the codes of a file's or CloudKit's, and the
+    /// system's sentence for any other.
     ///
-    /// Never `String(describing:)` of any other. A `URLError` prints the
-    /// address it failed on, and a Commons search's holds a coordinate.
+    /// Never `String(describing:)` of any but the first. A `URLError` prints
+    /// the address it failed on, and a map square's or a Commons search's says
+    /// where the hiker looked. Nor a file's or CloudKit's sentence: it names
+    /// the file, which for a saved tile is its square, or the record.
     var publicLogText: String {
-        self is any LogOnlyError ? String(describing: self) : localizedDescription
+        if self is any LogOnlyError { return String(describing: self) }
+        let system = self as NSError
+        guard [NSCocoaErrorDomain, CKErrorDomain].contains(system.domain) else { return localizedDescription }
+        return ([system] + system.underlyingErrors.map { $0 as NSError })
+            .map { "\($0.domain) \($0.code)" }
+            .joined(separator: ", ")
     }
 }

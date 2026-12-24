@@ -127,7 +127,7 @@ nonisolated extension VectorTileRasterizer {
             #if DEBUG
             let origin = bytes.origin
             let name = part.rawValue
-            let reason = String(describing: error)
+            let reason = error.publicLogText
             VectorTileClient.logger.error(
                 "Unreadable \(name, privacy: .public) \(origin, privacy: .public): \(reason, privacy: .public)"
             )

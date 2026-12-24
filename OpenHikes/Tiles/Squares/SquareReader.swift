@@ -75,7 +75,12 @@ nonisolated extension SquareReader {
                     reading.downloaded += 1
                     continue
                 }
-                logger.error("Downloaded square \(name, privacy: .public) is not a file this build reads.")
+                logger.error(
+                    """
+                    A downloaded \(set.rawValue, privacy: .public) square is not a file this build reads: \
+                    \(name, privacy: .private)
+                    """
+                )
             }
             if let bytes = store?.bytes(ofCellNamed: name), let file = kept(bytes, as: name) {
                 reading.files[name] = file
@@ -149,7 +154,12 @@ nonisolated extension SquareReader {
             switch answer.cells[name] ?? .failed {
             case .found(let bytes):
                 guard let file = try? decode(name, bytes) else {
-                    logger.error("Square \(name, privacy: .public) is not a file this build reads.")
+                    logger.error(
+                        """
+                        A \(set.rawValue, privacy: .public) square is not a file this build reads: \
+                        \(name, privacy: .private)
+                        """
+                    )
                     reading.unreadable += 1
                     continue
                 }

@@ -67,7 +67,7 @@ nonisolated struct MapboxVectorTile: Sendable {
         let features: [Feature]
     }
 
-    enum DecodingError: Error {
+    enum DecodingError: LogOnlyError {
         case truncated
         case malformed
     }

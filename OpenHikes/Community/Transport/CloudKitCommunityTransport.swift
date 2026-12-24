@@ -277,7 +277,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         if downloaded.count != assets.count {
             Self.logger.error(
                 """
-                Shared hike \(listing.id, privacy: .public) kept \
+                Shared hike \(listing.id, privacy: .private) kept \
                 \(downloaded.count) of \(assets.count) photos.
                 """
             )
@@ -285,7 +285,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         if pins.count != assets.count {
             Self.logger.error(
                 """
-                Shared hike \(listing.id, privacy: .public) has \
+                Shared hike \(listing.id, privacy: .private) has \
                 \(pins.count) pins for \(assets.count) photos; dropping the pins.
                 """
             )
@@ -373,7 +373,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
                 return (index, destination)
             } catch {
                 logger.error(
-                    "Could not keep a downloaded photo: \(error.localizedDescription, privacy: .public)"
+                    "Could not keep a downloaded photo: \(error.publicLogText, privacy: .public)"
                 )
                 return nil
             }
@@ -499,13 +499,14 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     /// Turns whatever CloudKit threw into a ``CommunityFailure``, keeping the
-    /// real diagnostic in the log.
+    /// real diagnostic in the log. Its sentence is private because it can name
+    /// the hike that was opened.
     static func failure(from error: any Error, while reason: String) -> CommunityFailure {
         if let failure = error as? CommunityFailure { return failure }
         logger.error(
             """
             Community request failed while \(reason, privacy: .public): \
-            \(error.localizedDescription, privacy: .public)
+            \(error.publicLogText, privacy: .public). \(error.localizedDescription, privacy: .private)
             """
         )
         guard let ckError = error as? CKError else { return .unavailable(error.localizedDescription) }

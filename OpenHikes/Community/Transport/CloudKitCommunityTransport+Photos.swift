@@ -209,7 +209,7 @@ nonisolated extension CloudKitCommunityTransport {
         if downloaded.count != assets.count {
             logger.error(
                 """
-                Contributed photos \(entry.id, privacy: .public) kept \
+                Contributed photos \(entry.id, privacy: .private) kept \
                 \(downloaded.count) of \(assets.count).
                 """
             )

@@ -99,7 +99,7 @@ nonisolated extension CloudKitCommunityTransport {
             _ = try await writer.save(notice)
         } catch where Self.isAlreadySaved(error, recordID: noticeID) {
             Self.logger.info(
-                "The notice for a submission was already saved: \(submissionID, privacy: .public)"
+                "The notice for a submission was already saved: \(submissionID, privacy: .private)"
             )
         } catch {
             Self.logger.error(
