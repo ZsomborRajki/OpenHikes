@@ -161,6 +161,13 @@ extension MapCoordinatorTests {
 
         #expect(pin.traitCollection.userInterfaceStyle == style)
         #expect(try Self.glyphContrast(of: pin) >= 3)
+
+        // As UIKit dims it while *Map Modes* is over the map.
+        let balloon = try #require(pin.markerTintColor)
+        let shown = balloon.resolvedColor(with: pin.traitCollection)
+        map.tintAdjustmentMode = .dimmed
+        #expect(pin.tintAdjustmentMode == .dimmed)
+        #expect(balloon.resolvedColor(with: pin.traitCollection) == shown)
     }
 
     /// The contrast between a pin's glyph and its balloon as the map shows them.
