@@ -62,6 +62,12 @@ struct CommunityPhotoShareSheet: View {
         )
     }
 
+    /// Whether a set sent now would stand beside one already sent, which the
+    /// form warns about.
+    static func isSecondSet(from hike: Hike) -> Bool {
+        CommunityUploadKind.photos.state(of: hike) != .notShared
+    }
+
     /// Whether the trail these are joining is this hike's own listing. Narrower
     /// than ``CommunityPhotoTarget/isYours``, which is also true of a retread
     /// aimed at an earlier hike, while this walk was never published.
@@ -129,7 +135,7 @@ struct CommunityPhotoShareSheet: View {
         default:
             targetSection
             contentsSection(choices: choices, photos: photos)
-            if CommunityUploadKind.photos.state(of: hike) != .notShared {
+            if Self.isSecondSet(from: hike) {
                 duplicateSection
             }
             nameSection
