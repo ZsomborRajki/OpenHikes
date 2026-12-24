@@ -573,10 +573,11 @@ extension HikeRecorder: CLLocationManagerDelegate {
         // A task, because the authorized branch awaits.
         Task { @MainActor [weak self] in
             // Running or paused, or a Start waiting for its answer, whose
-            // phase is `.waitingForFix`. A recovery asks for itself once the
-            // journal is read, a save needs no location, and a discard leaves
-            // the phase as it was until its end.
-            guard let self, isCapturingFixes || phase == .paused, !isDiscarding else { return }
+            // phase is `.waitingForFix`. A recovery and a Resume ask for
+            // themselves after their last wait, a save needs no location, and
+            // a discard leaves the phase as it was until its end.
+            guard let self, isCapturingFixes || phase == .paused,
+                  resumeID == nil, !isDiscarding else { return }
             switch source.authorization {
             case .notDetermined: return
             case .denied: locationWasTakenAway(.locationDenied)
@@ -592,14 +593,15 @@ extension HikeRecorder: CLLocationManagerDelegate {
         }
     }
 
-    /// Fails the recording, or refuses the Resume that is waiting: the change
-    /// can be heard inside one tapped on the Lock Screen, whose panel has to
-    /// stay up to say why. See ``refuseResume(_:)``.
+    /// Fails the recording, with its last fixes written first: once the feed
+    /// stops the app can be suspended, and the failure cancels the flush that
+    /// was due.
     private func locationWasTakenAway(_ failure: RecordingFailure) {
-        if resumeID == nil {
-            fail(failure, endLocationUpdates: sessionID != nil)
-        } else {
-            refuseResume(failure)
+        if sessionID != nil {
+            enqueueJournalOperation { journal in
+                try await journal.flush()
+            }
         }
+        fail(failure, endLocationUpdates: sessionID != nil)
     }
 }
