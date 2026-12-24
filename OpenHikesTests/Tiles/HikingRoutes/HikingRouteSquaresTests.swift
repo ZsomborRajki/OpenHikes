@@ -104,7 +104,7 @@ struct HikingRouteSquaresTests {
     private static let neighbor = RouteSquare(level: .detail, row: square.row, column: square.column + 1)
 
     /// One national route across the square, as its file.
-    static let file = RouteSquareFile(
+    private static let file = RouteSquareFile(
         routes: [RouteSquareFile.Route(id: 18_722, tags: ["network": "nwn"])],
         lines: [
             RouteSquareFile.Line(

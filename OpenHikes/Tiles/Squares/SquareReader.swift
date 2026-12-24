@@ -146,8 +146,8 @@ nonisolated extension SquareReader {
     }
 
     /// The squares named `names` out of `answer`, from a set that is the whole
-    /// world. One with no tile is kept too, or every search beside a lake would
-    /// ask for it again.
+    /// world. One with no tile is kept as any other is, or every search beside a
+    /// lake would ask for it again.
     func sort(_ answer: TrailCellFetch, named names: [String]) -> Reading {
         var reading = Reading()
         var fresh: [(name: String, value: Data)] = []
