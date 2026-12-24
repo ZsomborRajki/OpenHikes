@@ -154,8 +154,11 @@ struct TrailDraftControllerTraceTests {
         maker.discard()
         #expect(maker.draft.isEmpty)
         #expect(maker.draft.heldLines.isEmpty)
-        tracer.release()
         maker.trace(Self.stroke([Self.middle, Self.north]))
+        await settleDelegateHop(until: "the later line to be asked about, with the first still out") {
+            tracer.askedCount == 2
+        }
+        tracer.release()
         await settleDelegateHop(until: "the later line to reach its paths") { maker.draft.heldLines.isEmpty }
 
         #expect(maker.draft.waypoints.map(\.routeCoordinate) == [Self.middle, Self.north].map(RouteCoordinate.init))

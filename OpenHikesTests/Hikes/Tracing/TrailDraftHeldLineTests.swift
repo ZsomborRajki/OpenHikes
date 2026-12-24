@@ -141,17 +141,25 @@ struct TrailDraftHeldLineTests {
         #expect(draft.heldLines.isEmpty)
     }
 
-    @Test("a line that is no longer held changes nothing when its paths are found")
-    func settlingAnUnheldLineChangesNothing() {
+    @Test("an answer for a line no longer held changes nothing, not even one drawn just like it")
+    func answerForALineLetGoChangesNothing() throws {
         let draft = TrailDraft()
-        draft.append(Self.south)
-        draft.append(Self.middle)
-        let before = draft.waypoints
-        let stroke = Self.stroke([Self.middle, Self.north])
+        let stroke = Self.stroke([Self.south, Self.middle])
+        draft.hold(stroke)
+        let gone = try #require(draft.heldLines.first?.id)
+        draft.clear()
+        draft.hold(stroke)
+        let own = try #require(draft.heldLines.first?.id)
 
-        draft.settle(stroke, as: Self.onPath(stroke))
+        draft.receive(Self.onPath(stroke), forLine: gone)
+        draft.settleFoundLines()
+        #expect(draft.heldLines.map(\.id) == [own])
+        #expect(draft.legs.map(\.snap) == [.routing])
 
-        #expect(draft.waypoints == before)
+        draft.receive(Self.onPath(stroke), forLine: own)
+        draft.settleFoundLines()
+        #expect(draft.heldLines.isEmpty)
+        #expect(draft.legs.map(\.snap) == [.snapped])
     }
 
     @Test("a held line whose stop the hiker moved is theirs, and its leg is asked of the router")

@@ -486,6 +486,7 @@ final class TrailDraftController {
         guard draft.snapsToPaths != snapping else { return }
         cancelRouting()
         draft.setSnapsToPaths(snapping)
+        readFoundLinesAgain()
         commitLine()
         resolveLegs()
     }
@@ -586,6 +587,13 @@ extension TrailDraftController {
         traceLine { draft.settleFoundLines() }
     }
 
+    /// Reads a line again whose answer was waiting for a finger to let go as
+    /// the mode or the switch it was read under changed.
+    private func readFoundLinesAgain() {
+        draft.forgetFoundLines()
+        tracing.readHeldLines(of: self)
+    }
+
     /// Whether a drawn line is put onto paths: on foot, over the trail graph,
     /// and only while *Follow Paths* is on.
     var tracesAlongPaths: Bool {
@@ -664,6 +672,7 @@ extension TrailDraftController {
         guard isEditing, draft.travelMode != mode else { return }
         cancelRouting()
         draft.setTravelMode(mode)
+        readFoundLinesAgain()
         commitLine()
         resolveLegs()
     }
