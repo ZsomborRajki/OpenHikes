@@ -76,6 +76,34 @@ extension MapCoordinatorTests {
         #expect(map.region.center.longitude.isApproximatelyEqual(to: -74.00, absoluteTolerance: 0.05))
     }
 
+    /// A screen that asks for the fit once, as it opens, can ask before its
+    /// hike's line has been read. The location source is a stub, because a
+    /// first fix would move a map with no route on it.
+    @Test("a route asked for before it is drawn is framed as it is drawn")
+    func aFitAskedForTooEarlyIsNotLost() async throws {
+        let coordinator = MapView.Coordinator()
+        let view = mapView(locationManager: LocationManager(manager: DormantLocationSource()))
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        view.update(map, coordinator)
+        let elsewhere = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 40.71, longitude: -74.00),
+            latitudinalMeters: 4000,
+            longitudinalMeters: 4000
+        )
+        map.setRegion(elsewhere, animated: false)
+
+        mapController.fitToRoute()
+        await settle()
+        #expect(coordinator.routeOverlay == nil, "precondition: there was no line to frame")
+
+        mapView(route: Self.route()).update(map, coordinator)
+        let line = try #require(coordinator.routeOverlay)
+        await settle(until: "the line is framed") {
+            map.visibleMapRect.contains(line.boundingMapRect)
+        }
+    }
+
     /// The route is in the Alps and not on the fixture's usual ridge near
     /// Cupertino, because `.follow` moves the map to the simulator's user, in
     /// San Francisco, 0.45° from there. Ten degrees away, a center near the

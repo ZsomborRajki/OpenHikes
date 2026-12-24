@@ -24,6 +24,8 @@ struct HikePlacesAroundView: View {
     var photoPins: PhotoMapPinController?
     /// What the screen has found: see ``HikePlacesAroundSearch``.
     let search: HikePlacesAroundSearch
+    /// ``SheetPresentation/claimsFirstFraming(of:)``.
+    let claimsFirstFraming: () -> Bool
     /// Brings the sheet down to its middle, so the map is in view.
     var onShowMap: () -> Void = { /* no-op default */ }
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
@@ -49,7 +51,9 @@ struct HikePlacesAroundView: View {
             onOpenPhoto: onOpenPhoto,
             onAddPlace: onAddPlace,
             onAttach: {
-                mapController.fitToRoute()
+                // This frames nothing while the line is still being read. The
+                // map frames a hike's line itself as it first draws it.
+                if claimsFirstFraming() { mapController.fitToRoute() }
                 searchIfNeeded()
             },
             onSearchArea: {
