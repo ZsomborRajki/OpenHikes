@@ -254,6 +254,17 @@ struct TileInvalidationTests {
         #expect((cache.memoryImage(forKey: key) == nil) == deletion.takesTheTile)
     }
 
+    @Test("a load that asks no server leaves no token behind, whether it found its tile or not")
+    func storedLoadsHandTheirTokensBack() async throws {
+        let stub = TileSandbox(reachable: false)
+        let cache = stub.cache
+        try stub.save(key: Self.osmKey(0))
+
+        #expect(await cache.loadStoredTileResult(forKey: Self.osmKey(0))?.image != nil)
+        #expect(await cache.loadStoredTileResult(forKey: Self.osmKey(1))?.image == nil)
+        #expect(cache.mutationTokens.withLock { $0.isEmpty })
+    }
+
     @Test("a load begun after its tile was deleted files it, and does not renew the one from before")
     func loadBegunAfterTheDeletion() async throws {
         let stub = TileSandbox()

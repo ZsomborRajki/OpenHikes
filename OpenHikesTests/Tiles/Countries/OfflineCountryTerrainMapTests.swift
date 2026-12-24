@@ -127,7 +127,8 @@ struct OfflineCountryTerrainMapTests {
             let cache = stub.cache
             let name = Self.key
             let deleted = takesTheTile ? name : "osm/14/1/1@2.0"
-            database.whileRequestsAreOut { cache.removeTiles(forKeys: [deleted]) }
+            // Weakly, because the cache holds what holds the database.
+            database.whileRequestsAreOut { [weak cache] in cache?.removeTiles(forKeys: [deleted]) }
 
             let loaded = await cache.loadTileResult(forKey: name, url: rasterURL)
 

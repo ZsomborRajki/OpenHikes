@@ -128,9 +128,14 @@ nonisolated extension TileCache {
         // One whose metadata cannot be read counts for nothing and goes first.
         let unclaimed = (allTileFiles(in: directory) + allTileFiles(in: durableDirectory))
             .filter { !claimedNames.contains($0.lastPathComponent) }
-            .map { file in
-                let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-                return (url: file, size: fileSize(file), modified: modified ?? .distantPast)
+            .map { file -> (url: URL, size: Int64, modified: Date) in
+                do {
+                    let values = try file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                    return (file, Int64(values.fileSize ?? 0), values.contentModificationDate ?? .distantPast)
+                } catch {
+                    logFileError(error, operation: "read tile metadata", url: file)
+                    return (file, 0, .distantPast)
+                }
             }
         let total = unclaimed.reduce(Int64(0)) { $0 + $1.size }
 
