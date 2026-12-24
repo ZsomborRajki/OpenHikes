@@ -131,6 +131,59 @@ final class LaunchLibraryPublishTests {
         #expect(log.recorded.spotlights.isEmpty)
     }
 
+    /// The launch prunes by the pins it read as it began. A trail filed beside it
+    /// for a pin made since would lose its file again.
+    @Test("a return to the front waits until the launch's sweep is done", .timeLimit(.minutes(1)))
+    func aReturnToTheFrontWaitsForTheLaunch() async {
+        let earlier = UUID()
+        let since = UUID()
+        let writes = PinnedTrailSweepTests.WriteLog()
+        let launch = TestGate()
+        let finished = TestGate()
+
+        SharedHikeCatalogPublisher.queueLaunch(
+            from: coordinator(reading: LibraryTotalsSweep.Reads.store),
+            to: consumers(into: Log()),
+            sweeping: PinnedTrailSweepTests.sweep(
+                answering: .known([earlier]),
+                selected: [],
+                into: writes,
+                missing: [earlier],
+                whenAsked: { await launch.wait() }
+            )
+        )
+        SharedHikeCatalogPublisher.queueNewPins(
+            PinnedTrailSweepTests.sweep(
+                answering: .known([earlier, since]),
+                selected: [],
+                into: writes,
+                missing: [earlier, since]
+            )
+        )
+        SharedHikeCatalogPublisher.queueNewPins(
+            PinnedTrailSweepTests.sweep(
+                answering: .unknown,
+                selected: [],
+                into: writes,
+                whenAsked: { finished.open() }
+            )
+        )
+        // A sweep that did not wait has run by the time a queue like theirs has.
+        let beside = SerialAsyncQueue(priority: .utility)
+        await beside.drain()
+        launch.open()
+        await finished.wait()
+
+        #expect(
+            writes.recorded == PinnedTrailSweepTests.Writes(
+                published: [earlier, since],
+                keptSnapshots: [[earlier]],
+                keptBasemaps: [[earlier]],
+                reloads: 2
+            )
+        )
+    }
+
     // MARK: - Harness
 
     private func countingReads(into log: Log) -> LibraryTotalsSweep.Reads {

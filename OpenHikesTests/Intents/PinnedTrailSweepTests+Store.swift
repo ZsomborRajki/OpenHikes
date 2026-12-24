@@ -19,6 +19,7 @@ import Foundation
 import OpenHikesData
 @testable import OpenHikesShared
 import SwiftData
+import Synchronization
 import Testing
 
 extension PinnedTrailSweepTests {
@@ -221,6 +222,67 @@ extension PinnedTrailSweepTests {
         }
     }
 
+    /// The deletion has cleared the hike's files by the time the sweep writes
+    /// one, and no later return to the front would look at it again.
+    @Test("a hike deleted while its snapshot is built does not get one", arguments: [false, true])
+    func aDeletionDuringTheBuildWins(atLaunch: Bool) async throws {
+        let here = try Fixture.modelContainer()
+        let hike = try Self.savedHike(in: here, title: "Deleted while it was read")
+        let log = WriteLog()
+        try await withStore {
+            let sweep = Self.storeSweep(
+                pinning: [hike.hikeID],
+                in: here,
+                writer: Self.writer(log),
+                into: log,
+                afterBuild: { await Self.delete(hike.hikeID, from: here) }
+            )
+            if atLaunch {
+                await SharedHikeCatalogPublisher.publishPinnedTrails(sweep)
+            } else {
+                await SharedHikeCatalogPublisher.publishNewPins(sweep)
+            }
+
+            #expect(SharedStore.loadTrailSnapshot(for: hike.hikeID) == nil)
+            #expect(log.recorded == (atLaunch ? Writes(keptBasemaps: [[]], reloads: 1) : Writes()))
+        }
+    }
+
+    /// A map's turn can come long after its trail was filed, and its render takes
+    /// as long as the network does.
+    @Test("a map is drawn of the route as it is filed by then, and again for one edited meanwhile")
+    func aMapFollowsTheFiledRoute() async throws {
+        let input = try Self.hikeElsewhere(title: "Edited while its map was drawn")
+        let filed = try await Self.snapshot(of: input)
+        var shorter = filed
+        shorter.polyline = Array(filed.polyline.dropLast())
+        let edited = shorter
+        let rendered = Mutex<[[SharedTrailSnapshot.CodableCoordinate]]>([])
+        try await withStore {
+            let render: @Sendable (UUID, [SharedTrailSnapshot.CodableCoordinate]) async -> Void = { _, polyline in
+                rendered.withLock { $0.append(polyline) }
+                SharedStore.saveTrailSnapshot(edited)
+            }
+            await SharedHikeCatalogPublisher.refreshFiledMap(of: input.hikeID, render: render)
+            #expect(rendered.withLock { $0.isEmpty }, "a trail with no snapshot has no use for a map")
+
+            SharedStore.saveTrailSnapshot(filed)
+            await SharedHikeCatalogPublisher.refreshFiledMap(of: input.hikeID, render: render)
+            #expect(rendered.withLock { $0 } == [filed.polyline, edited.polyline])
+        }
+    }
+
+    /// As the app deletes one, its shared files included.
+    private static func delete(_ hikeID: UUID, from container: ModelContainer) {
+        do {
+            let context = ModelContext(container)
+            let hike = try #require(try SharedHikeCatalogPublisher.fetchHike(context, hikeID))
+            try HikeDeletion.delete([hike], store: HikePhotoStore(storageRoot: Scratch.path()))
+        } catch {
+            Issue.record(error)
+        }
+    }
+
     /// The live sweep's own parts, but for the map lane, which logs; and the
     /// live feed's writer, whose redraws the log counts.
     private static func storeSweep(
@@ -229,18 +291,22 @@ extension PinnedTrailSweepTests {
         writer: BackgroundTrailTracker.SnapshotWriter,
         fetch: @escaping @Sendable (ModelContext, UUID) throws -> Hike? = SharedHikeCatalogPublisher.fetchHike,
         into log: WriteLog,
-        storageIsDurable: Bool = true
+        storageIsDurable: Bool = true,
+        afterBuild: @escaping @Sendable () async -> Void = { /* Most stores stand still. */ }
     ) -> SharedHikeCatalogPublisher.PinnedTrailSweep {
         let publication = SharedHikeCatalogPublisher.PinnedTrailPublication(
             build: { hikeID in
-                await SharedHikeCatalogPublisher.PinnedTrailPublication.liveBuild(
+                let build = await SharedHikeCatalogPublisher.PinnedTrailPublication.liveBuild(
                     of: hikeID,
                     in: container,
                     storageIsDurable: storageIsDurable,
                     fetch: fetch
                 )
+                await afterBuild()
+                return build
             },
-            refreshBasemap: { hikeID, _ in log.record { $0.published.append(hikeID) } }
+            isGone: { await SharedHikeCatalogPublisher.isGone($0, from: container) },
+            refreshBasemap: { hikeID in log.record { $0.published.append(hikeID) } }
         )
         return SharedHikeCatalogPublisher.PinnedTrailSweep(
             pinnedTrails: { .known(pinned) },
