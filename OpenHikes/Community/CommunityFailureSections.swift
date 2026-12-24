@@ -55,11 +55,20 @@ struct CommunityFailureNotice: View {
                     Text(suggestion)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel(failure.spokenSuggestion ?? suggestion)
                 }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
         }
+    }
+}
+
+nonisolated extension CommunityFailure {
+    /// ``recoverySuggestion`` as VoiceOver is given it, with the units in words.
+    var spokenSuggestion: String? {
+        guard case .notEligible(let reason) = self else { return recoverySuggestion }
+        return reason.explanation(isSpoken: true)
     }
 }
 
