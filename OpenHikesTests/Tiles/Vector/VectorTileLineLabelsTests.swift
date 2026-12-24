@@ -339,7 +339,7 @@ extension VectorTileLineLabelsTests {
         #expect(try category(of: named("arete", in: "ridges"), at: 15) == .ridge)
         #expect(try category(of: named("cliff", in: "earth"), at: 15) == .ridge)
         #expect(try category(of: named("ridge", in: "ridges"), at: 14) == nil)
-        #expect(VectorTileLabelStyle.look(of: .ridge).offset > 0)
+        #expect(VectorTileLabelStyle.look(of: .ridge).offset.value(at: 15) > 0)
         // Carto's `text-line` layer, which has them, comes before its points'.
         #expect(!VectorTileLabelStyle.LineCategory.ridge.isPlacedAfterPoints)
         #expect(VectorTileLabelStyle.LineCategory.stream.isPlacedAfterPoints)

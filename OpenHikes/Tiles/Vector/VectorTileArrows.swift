@@ -318,7 +318,7 @@ nonisolated enum VectorTileArrows {
         }
 
         /// An arrow is read as a letter is, so it is inked as one.
-        func draw(into context: CGContext, unit: CGFloat, palette: VectorTilePalette = .carto) {
+        func draw(into context: CGContext, unit: CGFloat, palette: VectorTilePalette) {
             for placement in placements {
                 let arrow = placement.arrow
                 let path = arrow.outline.path(unit: unit)

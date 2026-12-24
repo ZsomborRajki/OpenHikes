@@ -503,11 +503,6 @@ nonisolated struct ZoomCurve: Sendable {
         self.stops = stops
     }
 
-    func starting(at z: Int) -> Self {
-        guard let first = stops.first, z > first.z else { return self }
-        return Self([(z, value(at: z))] + stops.filter { $0.z > z })
-    }
-
     func value(at z: Int) -> CGFloat {
         guard let first = stops.first, let last = stops.last, z >= first.z else { return 0 }
         guard z < last.z else { return last.value }

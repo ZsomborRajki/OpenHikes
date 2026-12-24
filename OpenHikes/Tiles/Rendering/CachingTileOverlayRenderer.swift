@@ -34,7 +34,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
     private static let logger = Logger(subsystem: "OpenHikes", category: "TileRenderer")
 
     /// How many zoom levels to walk up for a tile to crop.
-    private let maxFallbackDepth = 8
+    private static let maxFallbackDepth = 8
 
     /// Tiles being fetched, each with the screen rects waiting on it. Sixteen
     /// screen tiles at z21 can want one z19 tile, and only the first asks.
@@ -82,7 +82,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
 
     private let refreshes = Mutex(Refreshes())
 
-    /// See ``lookForStandIn(at:showing:in:)``.
+    /// See ``lookForStandIn(at:showing:)``.
     private let standIns = Mutex(TileStandInSearches())
 
     #if DEBUG
@@ -226,7 +226,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
                     drawImage(image, in: drawRect, context: context)
                     overlay.offerTileDrawnFromMemory(at: path)
                 } else {
-                    let fallback = fallback(for: path, in: overlay, standingIn: drawsStandIns)
+                    let fallback = fallback(for: path, standingIn: drawsStandIns)
                     if let fallback {
                         drawImage(
                             fallback.image,
@@ -238,11 +238,10 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
                     loadTileIfNeeded(
                         for: path,
                         in: tileRect,
-                        overlay: overlay,
                         drewSomething: fallback != nil
                     )
                     if drawsStandIns, overlay.standInImage(at: overlay.source(of: path)) == nil {
-                        lookForStandIn(at: path, showing: [tileRect], in: overlay)
+                        lookForStandIn(at: path, showing: [tileRect])
                     }
                 }
             }
@@ -301,19 +300,18 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
     private func loadTileIfNeeded(
         for path: MKTileOverlayPath,
         in tileRect: MKMapRect,
-        overlay: TileOverlay,
         drewSomething: Bool
     ) {
         guard let fetchPath = Self.fetchPath(
             drawing: path,
-            maximumZ: overlay.maximumZ,
-            isCached: { overlay.cachedImage(at: $0) != nil }
+            maximumZ: tileOverlay.maximumZ,
+            isCached: { tileOverlay.cachedImage(at: $0) != nil }
         ) else {
             // Nothing to fetch, but this pass may have drawn nothing: a
             // sibling's load of the shared ancestor can land after the fallback
             // lookup above. Asking the fallback again first keeps this from
             // redrawing in a loop.
-            if !drewSomething, fallback(for: path, in: overlay) != nil {
+            if !drewSomething, fallback(for: path) != nil {
                 Task { @MainActor [weak self] in self?.setNeedsDisplay(tileRect) }
             }
             return
@@ -340,7 +338,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
         // coverage past its age comes back `.stale`; `finishLoad` draws it and
         // says whether this load refreshes it.
         let loadGate = gate
-        Task { [weak self] in
+        Task { [weak self, overlay = tileOverlay] in
             let disposition = await Self.load(fetchPath, from: overlay, through: loadGate)
             guard await self?.finishLoad(disposition, forKey: key, in: tileRect, at: fetchPath) == true else {
                 return
@@ -397,7 +395,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
         }
         // Reached with no tile. The signal may have gone since the draw that
         // asked, and nothing else would draw here until the map is moved.
-        if tileOverlay.drawsStandIns { lookForStandIn(at: fetchPath, showing: waiting, in: tileOverlay) }
+        if tileOverlay.drawsStandIns { lookForStandIn(at: fetchPath, showing: waiting) }
         return false
     }
 
@@ -474,19 +472,15 @@ nonisolated extension CachingTileOverlayRenderer {
     /// The nearest cached wider tile, and the part of it that covers `path`,
     /// with no cropped image allocated. Where `standingIn`, the same ground in
     /// the map's other colors first, and at each level beside the map's own.
-    private func fallback(
-        for path: MKTileOverlayPath,
-        in overlay: TileOverlay,
-        standingIn: Bool = false
-    ) -> Fallback? {
-        if standingIn, let image = overlay.standInImage(at: path) {
+    private func fallback(for path: MKTileOverlayPath, standingIn: Bool = false) -> Fallback? {
+        if standingIn, let image = tileOverlay.standInImage(at: path) {
             return Fallback(image: image, sourceRect: CGRect(origin: .zero, size: image.size))
         }
         var ancestor = path
-        for depth in 1...maxFallbackDepth where ancestor.z > 0 {
+        for depth in 1...Self.maxFallbackDepth where ancestor.z > 0 {
             ancestor = ancestor.parent
-            if let image = overlay.cachedImage(at: ancestor)
-                ?? (standingIn ? overlay.standInImage(at: ancestor) : nil) {
+            if let image = tileOverlay.cachedImage(at: ancestor)
+                ?? (standingIn ? tileOverlay.standInImage(at: ancestor) : nil) {
                 return Fallback(
                     image: image,
                     sourceRect: cropRect(depth: depth, path: path, imageSize: image.size)
@@ -502,16 +496,12 @@ nonisolated extension CachingTileOverlayRenderer {
     /// Apart from the tile's own load, and with no slot: that load waits behind
     /// requests that may be stalled, and is not repeated once refused, while
     /// memory may let the stand-in go.
-    private func lookForStandIn(
-        at path: MKTileOverlayPath,
-        showing rects: [MKMapRect],
-        in overlay: TileOverlay
-    ) {
-        let source = overlay.source(of: path)
-        guard overlay.cachedImage(at: source) == nil else { return }
+    private func lookForStandIn(at path: MKTileOverlayPath, showing rects: [MKMapRect]) {
+        let source = tileOverlay.source(of: path)
+        guard tileOverlay.cachedImage(at: source) == nil else { return }
         let key = source.cacheKey
         guard standIns.withLock({ $0.begin(key, showing: rects) }) else { return }
-        Task { [weak self] in
+        Task { [weak self, overlay = tileOverlay] in
             let found = await overlay.loadStandIn(at: source)
             guard let self else { return }
             await redraw(standIns.withLock { $0.end(key, found: found) }, forKey: key)
@@ -634,12 +624,7 @@ nonisolated extension CachingTileOverlayRenderer {
 
     /// Test seam: what `draw(_:zoomScale:in:)` does for one missed tile.
     func loadTileForTesting(at path: MKTileOverlayPath) {
-        loadTileIfNeeded(
-            for: path,
-            in: tileOverlay.boundingMapRect,
-            overlay: tileOverlay,
-            drewSomething: false
-        )
+        loadTileIfNeeded(for: path, in: tileOverlay.boundingMapRect, drewSomething: false)
     }
 }
 #endif

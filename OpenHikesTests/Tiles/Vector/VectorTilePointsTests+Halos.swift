@@ -21,7 +21,7 @@ extension VectorTilePointsTests {
         let points = try Self.haloCandidates(on: VectorTileAddress(z: 17, x: 72_491, y: 45_826))
         let style = try #require(points.first?.look.text)
         var room = VectorTilePoints.Room(bounds: CGRect(x: 0, y: 0, width: side, height: side), taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
         let names = VectorTilePoints.Names(points, unit: unit, room: &room, fonts: &fonts)
         let frame = try #require(names.frames.first)
 
@@ -35,6 +35,7 @@ extension VectorTilePointsTests {
                     font: font,
                     color: style.color,
                     unit: unit,
+                    palette: .carto,
                     halo: style.halo,
                     haloWidth: style.haloRadius
                 )

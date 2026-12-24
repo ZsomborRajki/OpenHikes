@@ -20,7 +20,7 @@ struct VectorTilePointStyleTests {
     @Test("the table is Carto's, and every icon it names is in the app and can be drawn")
     func everyIconIsShipped() {
         #expect(style.source.hasPrefix("openstreetmap-carto v"))
-        #expect(style.kindCount > 500)
+        #expect(style.assets.count > 200)
         let missing = style.assets.filter { asset in
             CatalogIcons.shared.image(asset: asset, fill: VectorTileStyle.color("#000000"), size: iconSize) == nil
         }

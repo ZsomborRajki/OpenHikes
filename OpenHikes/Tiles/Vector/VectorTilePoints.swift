@@ -272,7 +272,7 @@ nonisolated enum VectorTilePoints {
         func draw(
             into context: CGContext,
             icons: any VectorTileIconDrawing,
-            palette: VectorTilePalette = .carto
+            palette: VectorTilePalette
         ) {
             for (icon, frame) in placed {
                 let fill = icon.fill.map { palette.color($0, as: .icon) }
@@ -444,9 +444,9 @@ nonisolated private struct NameBlock {
                 font: font,
                 color: style.color,
                 unit: unit,
+                palette: palette,
                 halo: style.halo,
-                haloWidth: style.haloRadius,
-                palette: palette
+                haloWidth: style.haloRadius
             )
         }
         let width = style.wrapWidth * unit

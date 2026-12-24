@@ -299,7 +299,7 @@ nonisolated extension VectorTileLineLabels {
             var texts: [String: SetText] = [:]
             for line in lines {
                 let look = VectorTileLabelStyle.look(of: line.category)
-                let offset = look.offset(at: z) * unit
+                let offset = look.offset.value(at: z) * unit
                 // A tile deeper than the archive holds the whole archive tile's
                 // lines, most of them nowhere near it. A name beside its line
                 // can stand inside the tile when the line runs just outside.
@@ -426,7 +426,7 @@ nonisolated extension VectorTileLineLabels {
             haloWidth: CGFloat = VectorTileLabelStyle.haloWidth
         ) {
             characters = VectorTileLineLabels.visualOrder(of: text).map { character in
-                InkedText(character, font: font, color: color, unit: unit, haloWidth: haloWidth, palette: palette)
+                InkedText(character, font: font, color: color, unit: unit, palette: palette, haloWidth: haloWidth)
             }
             let rise = characters.map(\.ascent).max() ?? 0
             let fall = characters.map(\.descent).max() ?? 0

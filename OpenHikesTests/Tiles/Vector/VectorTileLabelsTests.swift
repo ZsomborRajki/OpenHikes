@@ -291,10 +291,10 @@ struct VectorTileLabelsTests {
     @Test("a name with no halo is drawn in its ink alone, with nothing black under it")
     func noHaloDrawsNoOutline() throws {
         let canvas = 64
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
         let font = fonts.font(size: 20, face: .regular)
         let cyan = VectorTileStyle.color("#00FFFF")
-        let name = InkedText("Wg", font: font, color: cyan, unit: 1, haloWidth: 0)
+        let name = InkedText("Wg", font: font, color: cyan, unit: 1, palette: .carto, haloWidth: 0)
         let context = try VectorTileFixture.canvas(width: canvas, height: canvas)
 
         context.setFillColor(VectorTileStyle.color("#FFFFFF"))
@@ -428,7 +428,7 @@ extension VectorTileLabelsTests {
 
     private func layout(_ candidates: [VectorTileLabels.Candidate]) -> VectorTileLabels.Layout {
         var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
         return VectorTileLabels.Layout(candidates, z: 12, unit: 2, room: &room, fonts: &fonts)
     }
 }

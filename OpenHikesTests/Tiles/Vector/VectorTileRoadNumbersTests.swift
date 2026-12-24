@@ -66,8 +66,8 @@ struct VectorTileRoadNumbersTests {
         let street = VectorTileLabelStyle.look(of: .minorRoadNumber)
 
         #expect(track.face == .italic)
-        #expect(track.offset(at: 16) == 5)
-        #expect(street.offset(at: 16) == 0)
+        #expect(track.offset.value(at: 16) == 5)
+        #expect(street.offset.value(at: 16) == 0)
         #expect(track.minimumZ == 15)
         #expect(!Category.trackNumber.isPlacedAfterPoints)
     }
@@ -77,11 +77,11 @@ struct VectorTileRoadNumbersTests {
         let path = VectorTileLabelStyle.look(of: .path)
         let lift = VectorTileLabelStyle.look(of: .aerialway)
 
-        #expect(path.offset(at: 15) == 5)
-        #expect(path.offset(at: 16) == 7)
-        #expect(path.offset(at: 18) == 9)
-        #expect(lift.offset(at: 17) == 4)
-        #expect(lift.offset(at: 19) == 5)
+        #expect(path.offset.value(at: 15) == 5)
+        #expect(path.offset.value(at: 16) == 7)
+        #expect(path.offset.value(at: 18) == 9)
+        #expect(lift.offset.value(at: 17) == 4)
+        #expect(lift.offset.value(at: 19) == 5)
     }
 
     /// The basemap files a reservoir mapped as `landuse` as a lake, and a
