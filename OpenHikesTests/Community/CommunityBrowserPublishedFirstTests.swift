@@ -159,6 +159,30 @@ struct CommunityBrowserPublishedFirstTests {
         #expect(browser.nearbyListings.map(\.id) == ["somebody-else", "trail"])
     }
 
+    /// Cancelling a search does not stop it, so without the wait two would be
+    /// out at once. The typed name is asked last, by the same steps, so a refill
+    /// that had not waited would have reached the transport before it.
+    @Test("a refill waits for the search it supersedes")
+    func refillWaitsForTheSearchItSupersedes() async {
+        let blocks = CommunityBlockList.scratch()
+        let (browser, transport, gate) = await publishedHalfDrawn(
+            [.stub(id: "theirs", authorID: "author-1")],
+            blockList: blocks
+        )
+
+        blocks.block(.stub(authorID: "author-1"))
+        browser.refreshAfterBlock()
+        browser.titleSearch.search(matching: "Pilis")
+        await settleDelegateHop(until: "the typed name to be asked") {
+            transport.recording.titleQueries == ["Pilis"]
+        }
+        #expect(transport.recording.nearbyRequests.count == 1, "the first search has not come back")
+
+        await gate.open()
+        await settleRequests(of: browser)
+        #expect(transport.recording.nearbyRequests.count == 2)
+    }
+
     /// A published half whose lines failed is not a published half with
     /// lines. Before the early rows, one outline request followed the whole
     /// answer; the whole answer still has to ask again for any the first

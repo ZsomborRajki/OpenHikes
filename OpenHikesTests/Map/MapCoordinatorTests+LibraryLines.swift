@@ -242,8 +242,8 @@ extension MapCoordinatorTests {
         await settle(until: "the shared hike's line is drawn") { !coordinator.communityRoutes.isEmpty }
 
         let previewed = CommunityListing.stub(id: "previewed")
-        browser.previewOpened(previewed)
-        browser.previewLoaded(Self.ridge(), of: previewed)
+        browser.preview.opened(previewed)
+        browser.preview.loaded(Self.ridge(), of: previewed)
         await settle(until: "the preview's line is drawn") {
             coordinator.communityRoutes.contains(where: \.line.isPreviewed)
         }
@@ -364,8 +364,8 @@ extension MapCoordinatorTests {
         defer { followed.stop() }
         let previewed = CommunityListing.stub(id: "previewed")
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
-        browser.previewOpened(previewed)
-        browser.previewLoaded(Self.ridge(), of: previewed)
+        browser.preview.opened(previewed)
+        browser.preview.loaded(Self.ridge(), of: previewed)
         let coordinator = MapView.Coordinator()
         let view = mapView(community: browser, libraryLines: followed.library)
         let map = makeMap(view, coordinator)
@@ -424,8 +424,8 @@ extension MapCoordinatorTests {
     private func browserPreviewing() async -> CommunityBrowser {
         let browser = await browserWithALine()
         let previewed = CommunityListing.stub(id: "previewed")
-        browser.previewOpened(previewed)
-        browser.previewLoaded(Self.ridge(), of: previewed)
+        browser.preview.opened(previewed)
+        browser.preview.loaded(Self.ridge(), of: previewed)
         return browser
     }
 

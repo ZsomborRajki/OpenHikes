@@ -325,15 +325,15 @@ extension MapSheetHikes {
     /// and MapKit's places.
     @ViewBuilder
     func communitySuggestionsSection(imported: [String: Hike]) -> some View {
-        if !community.matchingListings.isEmpty {
+        if !community.titleSearch.matchingListings.isEmpty {
             Section {
-                ForEach(community.matchingListings) { listing in
+                ForEach(community.titleSearch.matchingListings) { listing in
                     communityRowButton(listing, imported: imported)
                 }
             } header: {
                 Text("Community Hikes")
             } footer: {
-                curatedCredit(for: community.matchingListings)
+                curatedCredit(for: community.titleSearch.matchingListings)
             }
         }
     }

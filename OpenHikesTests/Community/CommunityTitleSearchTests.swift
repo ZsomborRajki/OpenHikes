@@ -11,9 +11,9 @@ struct CommunityTitleSearchTests {
     private let keystrokeInterval: Duration = .milliseconds(100)
     private let quietPeriod: Duration = .milliseconds(300)
 
-    private func edit(_ query: String, in browser: CommunityBrowser) -> Task<Void, Never> {
-        browser.prepareTitleSearch(matching: query)
-        return Task { await browser.searchAfterQuietPeriod(matching: query, clock: clock) }
+    private func edit(_ query: String, in search: CommunityTitleSearch) -> Task<Void, Never> {
+        search.prepare(matching: query)
+        return Task { await search.searchAfterQuietPeriod(matching: query, clock: clock) }
     }
 
     private func waitForClock() async {
@@ -22,54 +22,67 @@ struct CommunityTitleSearchTests {
 
     @Test("a burst asks once, only after the last edit's quiet period")
     func burst() async {
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
         var pending: Task<Void, Never>?
         for query in ["P", "Pi", "Pil", "Pili", "Pilis"] {
             pending?.cancel()
             await pending?.value
-            pending = edit(query, in: browser)
+            pending = edit(query, in: search)
             await waitForClock()
             clock.advance(by: keystrokeInterval)
             #expect(transport.recording.titleQueries.isEmpty)
         }
         clock.advance(by: quietPeriod - keystrokeInterval)
         await pending?.value
-        await settleRequests(of: browser)
+        await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["Pilis"])
     }
 
     @Test("clearing immediately drops matches and cancels pending work")
     func clear() async {
         transport.listingsResult = .success([.stub()])
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "existing")
-        await settleRequests(of: browser)
-        #expect(!browser.matchingListings.isEmpty)
-        let pending = edit("Pilis", in: browser)
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        search.search(matching: "existing")
+        await settleRequests(of: search)
+        #expect(!search.matchingListings.isEmpty)
+        let pending = edit("Pilis", in: search)
         await waitForClock()
-        browser.prepareTitleSearch(matching: " \n ")
-        #expect(browser.matchingListings.isEmpty)
+        search.prepare(matching: " \n ")
+        #expect(search.matchingListings.isEmpty)
         pending.cancel()
         await pending.value
-        await browser.searchAfterQuietPeriod(matching: "", clock: clock)
+        await search.searchAfterQuietPeriod(matching: "", clock: clock)
         clock.advance(by: quietPeriod)
         #expect(clock.pendingWaits == 0)
         #expect(transport.recording.titleQueries == ["existing"])
     }
 
+    /// An emptied field leaves nothing of the search behind.
+    @Test("clearing the query empties the matches")
+    func clearingQueryEmptiesMatches() async {
+        transport.listingsResult = .success([.stub()])
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        search.search(matching: "Pilis")
+        await settleRequests(of: search)
+        #expect(!search.matchingListings.isEmpty)
+
+        search.search(matching: "   ")
+        #expect(search.matchingListings.isEmpty)
+    }
+
     @Test("Return flushes once and equivalent edits reuse the answer")
     func submitAndDeduplicate() async {
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        let pending = edit("Pilis", in: browser)
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        let pending = edit("Pilis", in: search)
         await waitForClock()
-        browser.search(matching: "Pilis")
-        await settleRequests(of: browser)
+        search.search(matching: "Pilis")
+        await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["Pilis"])
         clock.advance(by: quietPeriod)
         await pending.value
-        await browser.searchAfterQuietPeriod(matching: "  PILIS\n", clock: clock)
-        browser.search(matching: "pilis")
-        await settleRequests(of: browser)
+        await search.searchAfterQuietPeriod(matching: "  PILIS\n", clock: clock)
+        search.search(matching: "pilis")
+        await settleRequests(of: search)
         #expect(clock.pendingWaits == 0)
         #expect(transport.recording.titleQueries == ["Pilis"])
     }
@@ -80,22 +93,22 @@ struct CommunityTitleSearchTests {
     @Test("a failed title search can be submitted again")
     func retryAfterFailure() async {
         transport.listingsResult = .failure(.unreachable)
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "Pilis")
-        await settleRequests(of: browser)
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        search.search(matching: "Pilis")
+        await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["Pilis"])
-        #expect(browser.matchingListings.isEmpty)
+        #expect(search.matchingListings.isEmpty)
 
         transport.listingsResult = .success([.stub(id: "pilis")])
-        browser.search(matching: "Pilis")
-        await settleRequests(of: browser)
+        search.search(matching: "Pilis")
+        await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["Pilis", "Pilis"])
-        #expect(browser.matchingListings.map(\.id) == ["pilis"])
+        #expect(search.matchingListings.map(\.id) == ["pilis"])
 
         // And the answer that arrived is reused, so the retry has not simply
         // turned the guard off.
-        browser.search(matching: "  PILIS ")
-        await settleRequests(of: browser)
+        search.search(matching: "  PILIS ")
+        await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["Pilis", "Pilis"])
     }
 
@@ -105,17 +118,17 @@ struct CommunityTitleSearchTests {
     @Test("a failed search does not leave the previous word's matches up")
     func aFailedSearchDropsTheOldMatches() async {
         transport.listingsResult = .success([.stub(id: "pilis")])
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "Pilis")
-        await settleRequests(of: browser)
-        #expect(browser.matchingListings.map(\.id) == ["pilis"])
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        search.search(matching: "Pilis")
+        await settleRequests(of: search)
+        #expect(search.matchingListings.map(\.id) == ["pilis"])
 
         transport.listingsResult = .failure(.unreachable)
-        browser.search(matching: "Alps")
-        await settleRequests(of: browser)
+        search.search(matching: "Alps")
+        await settleRequests(of: search)
 
         #expect(
-            browser.matchingListings.isEmpty,
+            search.matchingListings.isEmpty,
             "Pilis Ridge offered as a match for Alps, with nothing saying so"
         )
         #expect(transport.recording.titleQueries == ["Pilis", "Alps"])
@@ -128,46 +141,46 @@ struct CommunityTitleSearchTests {
     func aPendingSearchDropsTheOldMatches() async {
         let gate = TitleResponseGate()
         transport.listingsResult = .success([.stub(id: "pilis")])
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "Pilis")
-        await settleRequests(of: browser)
-        #expect(browser.matchingListings.map(\.id) == ["pilis"])
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        search.search(matching: "Pilis")
+        await settleRequests(of: search)
+        #expect(search.matchingListings.map(\.id) == ["pilis"])
 
         transport.beforeListingsReturn = { await gate.waitForFirstRequest() }
         transport.listingsResult = .success([.stub(id: "alps")])
-        browser.search(matching: "Alps")
+        search.search(matching: "Alps")
         await settleDelegateHop(until: "the new query reaches the transport") {
             transport.recording.titleQueries == ["Pilis", "Alps"]
         }
-        #expect(browser.matchingListings.isEmpty)
+        #expect(search.matchingListings.isEmpty)
 
         await gate.open()
-        await settleRequests(of: browser)
-        #expect(browser.matchingListings.map(\.id) == ["alps"])
+        await settleRequests(of: search)
+        #expect(search.matchingListings.map(\.id) == ["alps"])
     }
 
     @Test("a disappearing field cancels its wait without a request")
     func disappearance() async {
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        let pending = edit("Pilis", in: browser)
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        let pending = edit("Pilis", in: search)
         await waitForClock()
         pending.cancel()
         await pending.value
         clock.advance(by: quietPeriod)
         #expect(clock.pendingWaits == 0)
         #expect(transport.recording.titleQueries.isEmpty)
-        let replacement = edit("Pilis", in: browser)
+        let replacement = edit("Pilis", in: search)
         await waitForClock()
         clock.advance(by: quietPeriod)
         await replacement.value
-        await settleRequests(of: browser)
+        await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["Pilis"])
     }
 
     @Test("nearby requests run while a title is waiting")
     func nearbyIsIndependent() async {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        let pending = edit("Pilis", in: browser)
+        let pending = edit("Pilis", in: browser.titleSearch)
         await waitForClock()
         browser.regionDidSettle(MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: 47, longitude: 12),
@@ -189,15 +202,15 @@ struct CommunityTitleSearchTests {
         let gate = TitleResponseGate()
         transport.beforeListingsReturn = { await gate.waitForFirstRequest() }
         transport.listingsResult = .success([.stub(id: "old")])
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "old")
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        search.search(matching: "old")
         await settleDelegateHop(until: "the old query reaches the transport") {
             transport.recording.titleQueries == ["old"]
         }
-        browser.prepareTitleSearch(matching: query)
+        search.prepare(matching: query)
         await gate.open()
-        await settleRequests(of: browser)
-        #expect(browser.matchingListings.isEmpty)
+        await settleRequests(of: search)
+        #expect(search.matchingListings.isEmpty)
         #expect(transport.recording.titleQueries == ["old"])
     }
 
@@ -205,24 +218,24 @@ struct CommunityTitleSearchTests {
     func staleResponse() async {
         let gate = TitleResponseGate()
         transport.beforeListingsReturn = { await gate.waitForFirstRequest() }
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "old")
+        let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
+        search.search(matching: "old")
         await settleDelegateHop(until: "the old query reaches the transport") {
             transport.recording.titleQueries == ["old"]
         }
-        let pending = edit("new", in: browser)
+        let pending = edit("new", in: search)
         await waitForClock()
         transport.listingsResult = .success([.stub(id: "new")])
         clock.advance(by: quietPeriod)
         await pending.value
         await settleDelegateHop(until: "the new answer is published") {
-            browser.matchingListings.map(\.id) == ["new"]
+            search.matchingListings.map(\.id) == ["new"]
         }
         transport.listingsResult = .success([.stub(id: "old")])
         await gate.open()
-        await settleRequests(of: browser)
+        await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["old", "new"])
-        #expect(browser.matchingListings.map(\.id) == ["new"])
+        #expect(search.matchingListings.map(\.id) == ["new"])
     }
 }
 

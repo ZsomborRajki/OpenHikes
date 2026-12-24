@@ -7,8 +7,8 @@
 //  buttons at the foot, and the calls that tell the map behind the sheet what
 //  is on screen. What a reviewer reads stays on the screens.
 //
-//  **The browser is called and never read**, which keeps a screen over the map
-//  out of the map's own redraws (``CommunityBrowser/previewOpened(_:)``).
+//  **The map's preview is called and never read**, which keeps a screen over
+//  the map out of the map's own redraws (``CommunityMapPreview``).
 //
 
 import SwiftUI
@@ -20,7 +20,7 @@ struct CommunityReviewChrome: ViewModifier {
     let title: LocalizedStringKey
     /// What the map should draw behind the sheet while this is open.
     let listing: CommunityListing
-    let browser: CommunityBrowser
+    let preview: CommunityMapPreview
     /// The question the confirmation asks, which names what is being declined.
     let declineQuestion: LocalizedStringKey
     /// What a decline costs, in each screen's own words.
@@ -43,7 +43,7 @@ struct CommunityReviewChrome: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .onAppear {
-                browser.previewOpened(listing)
+                preview.opened(listing)
                 begin()
             }
             .onDisappear {
@@ -52,7 +52,7 @@ struct CommunityReviewChrome: ViewModifier {
                 // stays on the map for it. The downloads go when the route
                 // leaves the path (``CommunityReviewDecisions/end()``).
                 guard !remainsPushed() else { return }
-                browser.previewClosed(listing)
+                preview.closed(listing)
             }
             .confirmationDialog(
                 declineQuestion,

@@ -189,13 +189,13 @@ struct CommunityBrowserRouteLinesTests {
             outlines: ["ridge": Self.outline()]
         )
 
-        browser.previewOpened(listing)
+        browser.preview.opened(listing)
         #expect(browser.routeLines.first?.coordinates.count == 3, "the outline is still all there is")
 
         let full = (0..<50).map { index in
             RouteCoordinate(latitude: 47.63 + Double(index) * 0.001, longitude: 12.86)
         }
-        browser.previewLoaded(full, of: listing)
+        browser.preview.loaded(full, of: listing)
 
         #expect(browser.routeLines.count == 1, "one trail, not two versions of it")
         let line = browser.routeLines.first
@@ -211,8 +211,8 @@ struct CommunityBrowserRouteLinesTests {
         let (browser, _) = await loaded([.stub(id: "ridge")], outlines: [:])
         let elsewhere = CommunityListing.stub(id: "faraway", submissionID: "submission-9")
 
-        browser.previewOpened(elsewhere)
-        browser.previewLoaded(Self.outline(offset: 5), of: elsewhere)
+        browser.preview.opened(elsewhere)
+        browser.preview.loaded(Self.outline(offset: 5), of: elsewhere)
 
         #expect(browser.routeLines.map(\.id) == ["faraway"])
     }
@@ -223,11 +223,11 @@ struct CommunityBrowserRouteLinesTests {
         let listing = CommunityListing.stub(id: "ridge")
         let (browser, _) = await loaded([listing], outlines: [:])
 
-        browser.previewOpened(listing)
-        browser.previewLoaded(Self.outline(), of: listing)
+        browser.preview.opened(listing)
+        browser.preview.loaded(Self.outline(), of: listing)
         #expect(browser.routeLines.count == 1)
 
-        browser.previewClosed(listing)
+        browser.preview.closed(listing)
 
         #expect(browser.routeLines.isEmpty)
     }
@@ -241,10 +241,10 @@ struct CommunityBrowserRouteLinesTests {
         let second = CommunityListing.stub(id: "summit", submissionID: "submission-2")
         let (browser, _) = await loaded([], outlines: [:])
 
-        browser.previewOpened(first)
-        browser.previewOpened(second)
-        browser.previewLoaded(Self.outline(), of: second)
-        browser.previewClosed(first)
+        browser.preview.opened(first)
+        browser.preview.opened(second)
+        browser.preview.loaded(Self.outline(), of: second)
+        browser.preview.closed(first)
 
         #expect(browser.routeLines.map(\.id) == ["summit"])
     }
@@ -260,11 +260,11 @@ struct CommunityBrowserRouteLinesTests {
             [first, second],
             outlines: ["ridge": Self.outline(), "summit": Self.outline(offset: 0.1)]
         )
-        browser.previewOpened(first)
-        browser.previewLoaded(Self.outline(offset: 2), of: first)
+        browser.preview.opened(first)
+        browser.preview.loaded(Self.outline(offset: 2), of: first)
         #expect(browser.routeLines.first(where: { $0.id == "ridge" })?.isPreviewed == true)
 
-        browser.previewOpened(second)
+        browser.preview.opened(second)
 
         #expect(
             browser.routeLines.allSatisfy { !$0.isPreviewed },
@@ -286,10 +286,10 @@ struct CommunityBrowserRouteLinesTests {
         let second = CommunityListing.stub(id: "summit", submissionID: "submission-2")
         let (browser, _) = await loaded([], outlines: [:])
 
-        browser.previewOpened(first)
-        browser.previewLoaded(Self.outline(), of: first)
-        browser.previewOpened(second)
-        browser.previewClosed(first)
+        browser.preview.opened(first)
+        browser.preview.loaded(Self.outline(), of: first)
+        browser.preview.opened(second)
+        browser.preview.closed(first)
         // Nothing lands for `second`: its fetch failed.
 
         #expect(browser.routeLines.isEmpty)
@@ -306,11 +306,11 @@ struct CommunityBrowserRouteLinesTests {
             outlines: ["ridge": Self.outline(), "summit": Self.outline(offset: 0.1)]
         )
 
-        browser.previewOpened(first)
-        browser.previewLoaded(Self.outline(offset: 2), of: first)
-        browser.previewOpened(second)
-        browser.previewClosed(first)
-        browser.previewLoaded(Self.outline(offset: 3), of: second)
+        browser.preview.opened(first)
+        browser.preview.loaded(Self.outline(offset: 2), of: first)
+        browser.preview.opened(second)
+        browser.preview.closed(first)
+        browser.preview.loaded(Self.outline(offset: 3), of: second)
 
         #expect(browser.routeLines.map(\.id) == ["ridge", "summit"])
         #expect(browser.routeLines.filter(\.isPreviewed).map(\.id) == ["summit"])
@@ -325,14 +325,14 @@ struct CommunityBrowserRouteLinesTests {
         let second = CommunityListing.stub(id: "summit", submissionID: "submission-2")
         let (browser, _) = await loaded([], outlines: [:])
 
-        browser.previewOpened(first)
-        browser.previewLoaded(Self.outline(), of: first)
-        browser.previewClosed(first)
-        browser.previewOpened(second)
+        browser.preview.opened(first)
+        browser.preview.loaded(Self.outline(), of: first)
+        browser.preview.closed(first)
+        browser.preview.opened(second)
 
         #expect(browser.routeLines.isEmpty)
 
-        browser.previewLoaded(Self.outline(offset: 3), of: second)
+        browser.preview.loaded(Self.outline(offset: 3), of: second)
 
         #expect(browser.routeLines.map(\.id) == ["summit"])
     }
@@ -345,9 +345,9 @@ struct CommunityBrowserRouteLinesTests {
         let listing = CommunityListing.stub(id: "ridge")
         let (browser, _) = await loaded([], outlines: [:])
 
-        browser.previewOpened(listing)
-        browser.previewLoaded(Self.outline(), of: listing)
-        browser.previewOpened(listing)
+        browser.preview.opened(listing)
+        browser.preview.loaded(Self.outline(), of: listing)
+        browser.preview.opened(listing)
 
         #expect(browser.routeLines.map(\.id) == ["ridge"])
         #expect(browser.routeLines.first?.isPreviewed == true)
@@ -359,7 +359,7 @@ struct CommunityBrowserRouteLinesTests {
     /// pushed-over destination's state down — so nothing re-fetches, and the
     /// map is told which hike it is about by a screen that already knows
     /// where that hike goes. The sequence below is what the screen now
-    /// performs on re-appearance; without the second `previewLoaded` the map
+    /// performs on re-appearance; without the second `loaded` the map
     /// draws the hike the hiker is looking at as no line at all.
     @Test("returning to a stacked preview puts its route back on the map")
     func returningToAStackedPreviewRedrawsIt() async {
@@ -368,16 +368,16 @@ struct CommunityBrowserRouteLinesTests {
         let (browser, _) = await loaded([], outlines: [:])
         let route = Self.outline()
 
-        browser.previewOpened(first)
-        browser.previewLoaded(route, of: first)
+        browser.preview.opened(first)
+        browser.preview.loaded(route, of: first)
         // A map pin pushes another preview over the open one.
-        browser.previewOpened(second)
-        browser.previewLoaded(Self.outline(offset: 0.05), of: second)
+        browser.preview.opened(second)
+        browser.preview.loaded(Self.outline(offset: 0.05), of: second)
         #expect(browser.routeLines.map(\.id) == ["summit"])
 
         // Back, with the first screen's own detail still in hand.
-        browser.previewOpened(first)
-        browser.previewLoaded(route, of: first)
+        browser.preview.opened(first)
+        browser.preview.loaded(route, of: first)
 
         #expect(browser.routeLines.map(\.id) == ["ridge"])
         #expect(browser.routeLines.first?.isPreviewed == true)
@@ -391,9 +391,9 @@ struct CommunityBrowserRouteLinesTests {
         let listing = CommunityListing.stub(id: "ridge")
         let (browser, _) = await loaded([], outlines: [:])
 
-        browser.previewOpened(listing)
-        browser.previewClosed(listing)
-        browser.previewLoaded(Self.outline(), of: listing)
+        browser.preview.opened(listing)
+        browser.preview.closed(listing)
+        browser.preview.loaded(Self.outline(), of: listing)
 
         #expect(browser.routeLines.isEmpty)
     }
@@ -408,8 +408,8 @@ struct CommunityBrowserRouteLinesTests {
             [listing],
             outlines: ["ridge": Self.outline()]
         )
-        browser.previewOpened(listing)
-        browser.previewLoaded(Self.outline(), of: listing)
+        browser.preview.opened(listing)
+        browser.preview.loaded(Self.outline(), of: listing)
 
         browser.stopBrowsing()
 

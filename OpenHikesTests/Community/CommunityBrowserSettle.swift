@@ -34,8 +34,8 @@ func communityRegion(
 /// Waits for `browser` to leave nothing in flight, rather than for a duration
 /// or a number of turns: *Writing tests* in `AGENTS.md`.
 ///
-/// On ``CommunityBrowser/requestsInFlight`` rather than on `state`, which
-/// reports the nearby request only: a title search finishing is invisible
+/// Both searches, and by their counts rather than by the browser's `state`,
+/// which reports the nearby request only: a typed name's answer is invisible
 /// there, and a suite that waited on it would assert about results that had
 /// not arrived.
 func settleRequests(
@@ -45,5 +45,16 @@ func settleRequests(
     await settleDelegateHop(
         until: "all community requests to finish",
         sourceLocation: sourceLocation
-    ) { browser.requestsInFlight == 0 }
+    ) { browser.requestsInFlight == 0 && browser.titleSearch.requestsInFlight == 0 }
+}
+
+/// The same, for a typed name's search on its own.
+func settleRequests(
+    of search: CommunityTitleSearch,
+    sourceLocation: SourceLocation = #_sourceLocation
+) async {
+    await settleDelegateHop(
+        until: "the title search to finish",
+        sourceLocation: sourceLocation
+    ) { search.requestsInFlight == 0 }
 }

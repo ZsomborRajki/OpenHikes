@@ -35,7 +35,7 @@ struct CommunityReviewView: View {
     let transport: any CommunityTransporting
     /// Written, never read: it puts this submission's route and photograph
     /// places on the map behind the sheet.
-    var browser: CommunityBrowser
+    let preview: CommunityMapPreview
     /// What this review has come to so far, kept by the sheet
     /// (``CommunityHikeReviewSession``).
     let review: CommunityHikeReviewSession
@@ -70,7 +70,7 @@ struct CommunityReviewView: View {
             CommunityReviewChrome(
                 title: "Review",
                 listing: pending.prospectiveListing,
-                browser: browser,
+                preview: preview,
                 declineQuestion: "Decline this submission?",
                 declineWarning: """
                 The route and photographs are deleted for good. \
@@ -157,7 +157,7 @@ private extension CommunityReviewView {
     /// The route and the photographs, once the submission has arrived. A
     /// removal moves only the pins (``showPhotosOnMap(_:)``).
     func showOnMap(_ detail: CommunityHikeDetail) {
-        browser.previewLoaded(detail.route, of: pending.prospectiveListing)
+        preview.loaded(detail.route, of: pending.prospectiveListing)
         showPhotosOnMap(detail)
     }
 
@@ -166,7 +166,7 @@ private extension CommunityReviewView {
     ///
     /// No opener: this strip decides what stays, and its pins have no gallery.
     func showPhotosOnMap(_ detail: CommunityHikeDetail) {
-        browser.previewPhotosLoaded(
+        preview.photosLoaded(
             decisions.keptPreviewPhotos(of: detail),
             of: pending.prospectiveListing,
             onOpen: nil

@@ -53,7 +53,7 @@ extension MapView.Coordinator {
         trackCommunityRoutes(browser, on: mapView)
         // The dot the open preview's chart stands is a point on one of the
         // lines. See `MapCommunityPreviewHighlight.swift`.
-        trackCommunityPreviewHighlight(browser, on: mapView)
+        trackCommunityPreviewHighlight(browser.preview, on: mapView)
     }
 
     private func trackCommunityRoutes(_ browser: CommunityBrowser, on mapView: MKMapView) {

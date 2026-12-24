@@ -212,11 +212,11 @@ struct CommunityBrowserTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([.stub()])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "  Pilis  ")
+        browser.titleSearch.search(matching: "  Pilis  ")
         await settleRequests(of: browser)
 
         #expect(transport.recording.titleQueries == ["Pilis"])
-        #expect(browser.matchingListings.count == 1)
+        #expect(browser.titleSearch.matchingListings.count == 1)
     }
 
     /// The two questions keep their own answers, so a typed search never
@@ -231,10 +231,10 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
-        #expect(browser.matchingListings.map(\.id) == ["typed"])
+        #expect(browser.titleSearch.matchingListings.map(\.id) == ["typed"])
         #expect(browser.nearbyListings.map(\.id) == ["nearby"])
     }
 
@@ -251,7 +251,7 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "panned")])
@@ -259,7 +259,7 @@ struct CommunityBrowserTests {
         browser.searchVisibleArea()
         await settleRequests(of: browser)
 
-        #expect(browser.matchingListings.map(\.id) == ["typed"])
+        #expect(browser.titleSearch.matchingListings.map(\.id) == ["typed"])
         #expect(browser.nearbyListings.map(\.id) == ["panned"])
     }
 
@@ -277,17 +277,17 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         // Zoomed out past the ceiling, where the policy refuses to ask
         // anything: see ``CommunityQueryPolicy/maximumRadiusMeters``.
         browser.regionDidSettle(communityRegion(spanMeters: 600_000))
         await settleRequests(of: browser)
-        browser.search(matching: "")
+        browser.titleSearch.search(matching: "")
         await settleRequests(of: browser)
 
-        #expect(browser.matchingListings.isEmpty)
+        #expect(browser.titleSearch.matchingListings.isEmpty)
         #expect(browser.nearbyListings.map(\.id) == ["nearby"])
     }
 
@@ -304,26 +304,12 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         browser.stopBrowsing()
         #expect(browser.nearbyListings.isEmpty)
-        #expect(browser.matchingListings.map(\.id) == ["typed"])
-    }
-
-    /// An emptied field leaves nothing of the search behind.
-    @Test("clearing the query empties the matches")
-    func clearingQueryEmptiesMatches() async {
-        let transport = StubCommunityTransport()
-        transport.listingsResult = .success([.stub()])
-        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.search(matching: "Pilis")
-        await settleRequests(of: browser)
-        #expect(!browser.matchingListings.isEmpty)
-
-        browser.search(matching: "   ")
-        #expect(browser.matchingListings.isEmpty)
+        #expect(browser.titleSearch.matchingListings.map(\.id) == ["typed"])
     }
 
     /// A failed title search has nowhere to report itself and must not
@@ -338,7 +324,7 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         transport.listingsResult = .failure(.unreachable)
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         #expect(browser.state == .loaded)
@@ -351,9 +337,10 @@ struct CommunityBrowserTests {
         #expect(!browser.hasTransport)
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         #expect(browser.issuedRequests == 0)
+        #expect(browser.titleSearch.requestsInFlight == 0)
         #expect(browser.nearbyListings.isEmpty)
-        #expect(browser.matchingListings.isEmpty)
+        #expect(browser.titleSearch.matchingListings.isEmpty)
     }
 }
