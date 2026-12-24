@@ -83,7 +83,7 @@ struct SeededTrailPointSourceTests {
             near: NearbyPlaceSuggestions.area(around: here),
             showing: Set(TrailPlaceSymbol.allCases)
         )
-        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: here, held: [])
 
         #expect(offered.count == 2)
     }

@@ -3,8 +3,9 @@
 //  OpenHikesUITests
 //
 //  *Add Place* while recording: a place of the hiker's own, whose spot the
-//  sheet hands to the form a hike's screen adds places with, and what the sheet
-//  says when OpenStreetMap could not be asked. See ``RecordingPlaceSheet``.
+//  sheet hands to the form a hike's screen adds places with, a mapped one the
+//  walk has already, and what the sheet says when OpenStreetMap could not be
+//  asked. See ``RecordingPlaceSheet``.
 //
 
 import XCTest
@@ -37,6 +38,33 @@ extension PlaceUITests {
             app.navigationBars["Record Hike"].waitForExistence(timeout: UITestTimeout.navigation),
             "back from the new place is the recording"
         )
+    }
+
+    @MainActor
+    func testRecordingMarksAMappedPlaceTheWalkHasAlready() {
+        let app = launchWithLocation(arguments: ["--ui-test-trail-points=seeded"])
+        startRecording(in: app)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
+        let offers = app.buttons.matching(identifier: "recording-place-suggestion")
+
+        openRecordingPlaces(in: app)
+        XCTAssertTrue(offers.firstMatch.waitForExistence(timeout: UITestTimeout.navigation))
+        XCTAssertEqual(offers.count, 2, "both seeded places in reach are offered")
+        XCTAssertTrue(offers.firstMatch.label.contains("Thumsee Car Park"), "the nearest first")
+        scrollToTap(offers.firstMatch, in: app)
+        let title = element("hike-place-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: UITestTimeout.navigation), "adding opens the new place")
+        XCTAssertEqual(title.label, "Thumsee Car Park")
+        popScreen(in: app)
+        XCTAssertTrue(app.navigationBars["Record Hike"].waitForExistence(timeout: UITestTimeout.navigation))
+
+        openRecordingPlaces(in: app)
+        let added = element("recording-place-added", in: app)
+        XCTAssertTrue(added.waitForExistence(timeout: UITestTimeout.navigation), "the place stays on the list")
+        XCTAssertTrue(added.label.contains("Thumsee Car Park"))
+        XCTAssertTrue(added.label.contains("On this hike"), "and one element says that the walk has it")
+        XCTAssertEqual(offers.count, 1, "only what the walk lacks can be tapped")
+        XCTAssertTrue(offers.firstMatch.label.contains("Viewpoint"))
     }
 
     @MainActor

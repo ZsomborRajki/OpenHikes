@@ -204,11 +204,8 @@ struct TrailPlaceAroundRow: View {
             .buttonStyle(.plain)
             .accessibilityHint(Text("Shows the place’s card"))
             if entry.isAdded {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(.tint)
+                PlaceOnHikeMark()
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel(Text("On this hike"))
                     .accessibilityIdentifier("places-around-added")
             } else {
                 Button(action: onAdd) {
@@ -223,5 +220,15 @@ struct TrailPlaceAroundRow: View {
                 .accessibilityIdentifier("places-around-add")
             }
         }
+    }
+}
+
+/// The tick on a found place the hike already has.
+struct PlaceOnHikeMark: View {
+    var body: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.title3)
+            .foregroundStyle(.tint)
+            .accessibilityLabel(Text("On this hike"))
     }
 }

@@ -30,8 +30,9 @@ nonisolated enum NearbyPlaceSuggestions {
         CommunitySearchArea(coordinate: coordinate, radiusMeters: matchRadiusMeters)
     }
 
-    /// Of `found`, one of each element within reach of `coordinate` that `held`
-    /// does not already have, nearest first.
+    /// Of `found`, one of each element within reach of `coordinate`, nearest
+    /// first, marked as added where `held` already has it. Left out instead, a
+    /// spot whose only place is on the walk would read as having none.
     ///
     /// *Already has* is the same element only, not the 25 m the other searches
     /// use: a hiker between the hut and its spring wants to choose. One of each
@@ -39,20 +40,26 @@ nonisolated enum NearbyPlaceSuggestions {
     static func suggestions(
         from found: [TrailPlace],
         around coordinate: CLLocationCoordinate2D,
-        excluding held: [TrailPlace]
-    ) -> [TrailPlace] {
+        held: [TrailPlace]
+    ) -> [TrailPlaceAroundEntry] {
         let heldElements = Set(held.compactMap(\.osm?.element))
-        return found.lazy
+        let nearest = found.lazy
             .compactMap { place in place.osm.map { (place: place, element: $0.element) } }
-            .filter { !heldElements.contains($0.element) }
             .uniqued(on: \.element)
-            .compactMap { candidate -> (place: TrailPlace, distance: Double)? in
+            .compactMap { candidate -> (entry: TrailPlaceAroundEntry, distance: Double)? in
                 let distance = RouteGeometry.distanceMeters(from: coordinate, to: candidate.place.clCoordinate)
                 guard distance <= matchRadiusMeters else { return nil }
-                return (candidate.place, distance)
+                let isAdded = heldElements.contains(candidate.element)
+                return (TrailPlaceAroundEntry(row: TrailPlaceRow(place: candidate.place), isAdded: isAdded), distance)
             }
-            .min(count: maximumSuggestions) { $0.distance < $1.distance }
-            .map(\.place)
+            .sorted { $0.distance < $1.distance }
+            .map(\.entry)
+        // Only what can be added counts toward the maximum.
+        var room = maximumSuggestions
+        return Array(nearest.prefix { entry in
+            if !entry.isAdded { room -= 1 }
+            return room >= 0
+        })
     }
 }
 
@@ -70,15 +77,19 @@ final class NearbyPlaceFinder {
     }
 
     /// The stored answer, then the live one.
-    private(set) var suggestions: [TrailPlace] = []
+    private(set) var suggestions: [TrailPlaceAroundEntry] = []
     private(set) var phase = Phase.idle
+
+    /// Whether the list has a place to add, and not only ones already on the
+    /// walk.
+    var offersPlace: Bool { suggestions.contains { !$0.isAdded } }
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
     /// Asks what is around `coordinate`.
     @discardableResult func start(
         around coordinate: CLLocationCoordinate2D,
-        excluding held: [TrailPlace],
+        held: [TrailPlace],
         from source: any TrailPointSourcing
     ) -> Task<Void, Never> {
         task?.cancel()
@@ -93,11 +104,11 @@ final class NearbyPlaceFinder {
                 limit: TrailPointQuery.maximumStoredResults
             )
             guard let self, !Task.isCancelled else { return }
-            suggestions = NearbyPlaceSuggestions.suggestions(from: stored, around: here, excluding: held)
+            suggestions = NearbyPlaceSuggestions.suggestions(from: stored, around: here, held: held)
             do {
                 let live = try await source.places(near: area, showing: Set(TrailPlaceSymbol.allCases))
                 guard !Task.isCancelled else { return }
-                suggestions = NearbyPlaceSuggestions.suggestions(from: live, around: here, excluding: held)
+                suggestions = NearbyPlaceSuggestions.suggestions(from: live, around: here, held: held)
                 phase = .found
             } catch {
                 guard !Task.isCancelled else { return }
