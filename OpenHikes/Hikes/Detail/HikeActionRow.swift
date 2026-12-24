@@ -183,6 +183,8 @@ struct HikeActionRow<OfflineTile: View>: View {
                 ActionTile(title: Text("Share"), mark: .icon("square.and.arrow.up"))
             }
             .buttonStyle(.plain)
+            // The tile alone says only *Share*.
+            .accessibilityLabel("Share hike")
             .disabled(!hasRoute)
         }
     }
@@ -201,12 +203,12 @@ struct HikeActionRow<OfflineTile: View>: View {
             item: HikeGPXFile(track: GPXExport.Track(hike: hike, route: route, placeAnchors: placeAnchors)),
             preview: SharePreview(
                 hike.displayTitle,
+                // Drawn by the share sheet, never on this screen.
+                // swiftlint:disable:next accessibility_label_for_image
                 icon: Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
             ),
             label: label
         )
-        // The tile alone says only *Share*.
-        .accessibilityLabel("Share hike")
     }
 
     /// The walk's figures and line over a photograph or the map: see

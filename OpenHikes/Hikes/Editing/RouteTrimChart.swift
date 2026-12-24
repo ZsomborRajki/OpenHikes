@@ -165,8 +165,8 @@ struct RouteTrimRange: View {
         .offset(x: leading - Self.reach)
         .gesture(drag(handle, metersPerPoint: metersPerPoint))
         .accessibilityElement()
-        .accessibilityLabel(label(of: handle))
-        .accessibilityValue(HikeFormat.length(session.position(of: handle)))
+        .accessibilityLabel(session.accessibilityLabel(of: handle))
+        .accessibilityValue(session.accessibilityValue(of: handle))
         .accessibilityAdjustableAction { direction in
             let step = session.totalMeters * Self.stepFraction
             switch direction {
@@ -176,15 +176,6 @@ struct RouteTrimRange: View {
             }
         }
         .accessibilityIdentifier(isStart ? "route-trim-start" : "route-trim-end")
-    }
-
-    private func label(of handle: RouteTrimHandle) -> Text {
-        switch (handle, session.isSelectingStretch) {
-        case (.start, false): Text("Start of route")
-        case (.end, false): Text("End of route")
-        case (.start, true): Text("Start of stretch")
-        case (.end, true): Text("End of stretch")
-        }
     }
 
     private func drag(_ handle: RouteTrimHandle, metersPerPoint: Double) -> some Gesture {

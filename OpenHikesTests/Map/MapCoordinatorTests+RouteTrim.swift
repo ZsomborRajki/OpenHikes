@@ -159,6 +159,32 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    /// On a loop, where nothing but what they say tells the two apart.
+    @Test("a handle says which end it is and how far along it stands, after each of VoiceOver's steps too")
+    func aHandleSaysWhereItStands() async throws {
+        let coordinator = MapView.Coordinator()
+        let (map, session) = await trimming(coordinator, route: Fixture.loopRoute)
+        defer { detach(map) }
+        let startHandle = try #require(coordinator.routeTrimMap.startHandle)
+        let endHandle = try #require(coordinator.routeTrimMap.endHandle)
+        let start = try #require(coordinator.mapView(map, viewFor: startHandle))
+        let end = try #require(coordinator.mapView(map, viewFor: endHandle))
+        let whole = HikeFormat.length(session.totalMeters)
+
+        #expect(start.accessibilityLabel == "Start of route")
+        #expect(start.accessibilityValue == HikeFormat.length(0))
+        #expect(end.accessibilityLabel == "End of route")
+        #expect(end.accessibilityValue == whole)
+
+        // Enough steps for the figure to change however it is rounded.
+        for _ in 0..<10 { end.accessibilityDecrement() }
+
+        #expect(session.endMeters < session.totalMeters)
+        #expect(end.accessibilityValue == HikeFormat.length(session.endMeters))
+        #expect(end.accessibilityValue != whole)
+        #expect(start.accessibilityValue == HikeFormat.length(0))
+    }
+
     /// A hike trimmed before has less of a line on the map than a handle can
     /// be dragged over, so the visit draws the kept line itself.
     @Test("a hike trimmed before has its kept line drawn between the cuts")

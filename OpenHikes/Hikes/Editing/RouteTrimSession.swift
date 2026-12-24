@@ -274,6 +274,21 @@ final class RouteTrimSession: SheetSession {
         }
     }
 
+    /// What VoiceOver calls a handle, on the chart and on the map.
+    func accessibilityLabel(of handle: RouteTrimHandle) -> String {
+        switch (handle, isSelectingStretch) {
+        case (.start, false): String(localized: "Start of route")
+        case (.end, false): String(localized: "End of route")
+        case (.start, true): String(localized: "Start of stretch")
+        case (.end, true): String(localized: "End of stretch")
+        }
+    }
+
+    /// How far along the line it says the handle stands.
+    func accessibilityValue(of handle: RouteTrimHandle) -> String {
+        HikeFormat.length(position(of: handle))
+    }
+
     /// Whether the cut takes anything off, a pause on its end of the line
     /// included.
     func cuts(_ handle: RouteTrimHandle) -> Bool {
