@@ -172,7 +172,10 @@ private extension CommunityReviewView {
             onOpen: nil
         )
     }
+}
 
+/// Not private, so that a suite can decide as the buttons do.
+extension CommunityReviewView {
     func decline() {
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
             try await transport.decline(.route, submissionID: pending.submissionID)
@@ -180,10 +183,7 @@ private extension CommunityReviewView {
             decisions.queue.forget(pending)
         }
     }
-}
 
-extension CommunityReviewView {
-    /// Not private, so that a suite can publish as the button does.
     func publish() {
         guard review.canPublish(pending), let detail = decisions.subject else { return }
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {

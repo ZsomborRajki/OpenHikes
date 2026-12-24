@@ -495,15 +495,20 @@ extension MergedCommunityTransportTests {
         #expect(merged.cloudKit.recording.takenDown.isEmpty)
     }
 
-    @Test("what was published is still taken down", arguments: [CommunityUploadKind.route, .photos])
-    func takingDownAPublicationForwards(kind: CommunityUploadKind) async throws {
+    /// Only a hike can be a curated route, however a record typed by hand is
+    /// named.
+    @Test("what was published is still taken down", arguments: [
+        (CommunityUploadKind.route, "record-a"), (.photos, "record-a"),
+        (.photos, CommunityIdentity.curated(relationID: 1)),
+    ])
+    func takingDownAPublicationForwards(kind: CommunityUploadKind, name: String) async throws {
         let merged = Self.merged()
 
-        let outcome = try await merged.transport.takeDown(kind, published: "record-a", submissionID: "submission-1")
+        let outcome = try await merged.transport.takeDown(kind, published: name, submissionID: "submission-1")
 
         #expect(outcome == .complete)
         #expect(merged.cloudKit.recording.takenDown == [
-            .init(kind: kind, publishedID: "record-a", submissionID: "submission-1"),
+            .init(kind: kind, publishedID: name, submissionID: "submission-1"),
         ])
     }
 }

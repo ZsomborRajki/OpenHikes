@@ -187,8 +187,9 @@ nonisolated protocol CommunityTransporting: Sendable {
     func queueForReview(_ kind: CommunityUploadKind, submissionID: String) async throws
 
     /// The name of the record published from `submissionID`, or `nil` if there
-    /// is none. A `nil` is never "rejected": a reviewer who declined and one who
-    /// has not looked leave the same absence (``CommunityUploadCheck``).
+    /// is none, or if it is a hike's listing that cannot be read, which is in
+    /// nobody's list. A `nil` is never "rejected": a reviewer who declined and
+    /// one who has not looked leave the same absence (``CommunityUploadCheck``).
     ///
     /// Needs ``CommunityUploadKind/backReference`` QUERYABLE. Without it every
     /// upload of that kind reads as *waiting for review* for good.
