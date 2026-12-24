@@ -14,8 +14,8 @@
 //  **A line is on the route from the moment the finger lifts**, as it was
 //  drawn (``TrailDraft/hold(_:)``), because finding its paths can take
 //  seconds and nothing waits. What it came to then takes its place
-//  (``TrailDraft/settle(_:as:)``), **joined to the route as the route is by
-//  then**. Every line still held comes off for that turn, newest first, and
+//  (``TrailDraft/settleFoundLines()``), **joined to the route as the route is
+//  by then**. Every line still held comes off for that turn, newest first, and
 //  goes back oldest first, because each was drawn onto the one before.
 //
 //  **A line the hiker has changed is theirs**, and so is one whose
@@ -70,18 +70,17 @@ extension TrailDraft {
         hold(stroke, inPlaceOf: nil)
     }
 
-    /// Puts what `stroke` came to on the route in place of the line as it was
-    /// drawn. Changes nothing for a line no longer held, or that the hiker has
-    /// changed.
-    func settle(_ stroke: TrailStroke, as trace: TrailTrace) {
-        // The oldest line that is this one: two alike are read in the order
-        // they were drawn.
-        var isSettled = false
-        relayHeldLines { line in
-            guard !isSettled, line.stroke == stroke else { return nil }
-            isSettled = true
-            return trace
-        }
+    /// Writes down what a line was found to be, for ``settleFoundLines()``.
+    /// Nothing for one no longer held.
+    func receive(_ trace: TrailTrace, forLine id: TrailHeldLine.ID) {
+        guard let index = heldLines.firstIndex(where: { $0.id == id }) else { return }
+        heldLines[index].found = trace
+    }
+
+    /// Puts what the held lines were found to be on the route, in place of each
+    /// as it was drawn. Lets go of every line the hiker has changed.
+    func settleFoundLines() {
+        relayHeldLines(\.found)
     }
 
     /// Gives up on the paths of every line still held, and keeps each as the
@@ -123,6 +122,7 @@ extension TrailDraft {
         guard let put = place(route, waiting: true, inPlaceOf: old) else { return }
         heldLines.append(
             TrailHeldLine(
+                id: old?.id ?? UUID(),
                 stroke: stroke,
                 points: put.points,
                 isAtStart: put.goesFirst,
@@ -288,8 +288,13 @@ extension TrailDraft {
 
 /// A line that stands on the route as it was drawn, and what it put there, so
 /// that it can be taken up again when its paths are found.
-nonisolated struct TrailHeldLine: Equatable, Sendable {
+nonisolated struct TrailHeldLine: Identifiable, Sendable {
+    /// Kept when the line is laid down again: its answer comes to this.
+    let id: UUID
     let stroke: TrailStroke
+    /// What its paths were found to be, while the route cannot take it
+    /// (``TrailDraftController/receive(_:forLine:)``).
+    var found: TrailTrace?
     /// The points it put on the route, in order.
     private(set) var points: [TrailWaypoint]
     /// Whether they went in front of the route's one point and not after its

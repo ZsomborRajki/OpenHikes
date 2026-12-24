@@ -3,33 +3,26 @@
 //  OpenHikes
 //
 //  Drawing the route with a finger: whether the map is taking strokes, and
-//  the strokes whose paths are still being found. `TrailStroke.swift` is what
-//  a stroke becomes.
+//  the one reader that finds the paths of the lines drawn
+//  (``TrailDraft/heldLines``).
 //
 //  **One line at a time, in the order they were drawn**: a second line drawn
-//  from the first is put onto its paths after the first has been. Each is on
-//  the route meanwhile (``TrailDraft/hold(_:)``).
+//  from the first is put onto its paths after the first has been.
 //
 //  **A line is read again if what it was read under has changed.** A graph
 //  can take seconds to read, and an answer about hiking paths is no answer
 //  for a route that has since become a drive.
 //
 //  ``isOn`` is read by the map's coordinator and by the hint's own leaf
-//  (`TrailDraftFields.swift`), never by a screen's body. The queue is not
-//  observed.
+//  (`TrailDraftFields.swift`), never by a screen's body.
 //
 
-import DequeModule
 import Foundation
 
 @Observable
 final class TrailDraftTracing {
     /// Whether a finger on the maker's map draws a line.
     private(set) var isOn = false
-
-    /// The lines whose paths are still being found, oldest first, each with
-    /// where its answer goes.
-    @ObservationIgnored private var queue: Deque<Waiting> = []
 
     @ObservationIgnored private let tracer: (any TrailStrokeTracing)?
     @ObservationIgnored private var reader: Task<Void, Never>?
@@ -39,15 +32,6 @@ final class TrailDraftTracing {
     init(tracer: (any TrailStrokeTracing)? = nil) {
         self.tracer = tracer
     }
-
-    private struct Waiting {
-        let stroke: TrailStroke
-        let followsPaths: () -> Bool
-        let deliver: (TrailTrace) -> Void
-    }
-
-    /// The lines drawn whose paths have not been found, oldest first.
-    var pending: [TrailStroke] { queue.map(\.stroke) }
 
     /// The draw button's tap.
     func toggle() {
@@ -60,50 +44,26 @@ final class TrailDraftTracing {
         isOn = false
     }
 
-    /// Takes one drawn line, and hands what it was found to be to `deliver` in
-    /// its turn. Answers whether it was taken: not with drawing off, or for a
-    /// touch too short to be a line.
-    ///
-    /// - Parameter followsPaths: whether the line is to follow paths, read as
-    ///   its turn comes and again as its answer lands.
-    /// - Parameter deliver: never called for a stroke that was cancelled.
-    @discardableResult func add(
-        _ stroke: TrailStroke,
-        asking followsPaths: @escaping () -> Bool,
-        deliver: @escaping (TrailTrace) -> Void
-    ) -> Bool {
-        guard isOn, stroke.isALine else { return false }
-        queue.append(Waiting(stroke: stroke, followsPaths: followsPaths, deliver: deliver))
-        guard reader == nil else { return true }
-        reader = Task { [weak self] in
-            while let next = self?.queue.first {
-                let alongPaths = next.followsPaths()
-                let trace = await Self.trace(next.stroke, followingPaths: alongPaths, using: self?.tracer)
-                guard !Task.isCancelled, let self else { return }
+    /// Finds the paths of the lines `maker` holds, and of those drawn while it
+    /// is at it.
+    func readHeldLines(of maker: TrailDraftController) {
+        guard reader == nil else { return }
+        reader = Task { [weak self, weak maker, tracer] in
+            while let line = maker?.draft.heldLines.first(where: { $0.found == nil }),
+                  let alongPaths = maker?.tracesAlongPaths {
+                let trace = await tracer?.trace(line.stroke, followingPaths: alongPaths) ?? .loose(line.stroke)
+                guard !Task.isCancelled, let maker else { return }
                 // Read under a mode or a switch that has changed since.
-                guard next.followsPaths() == alongPaths else { continue }
-                queue.removeFirst()
-                next.deliver(trace)
+                guard maker.tracesAlongPaths == alongPaths else { continue }
+                maker.receive(trace, forLine: line.id)
             }
             self?.reader = nil
         }
-        return true
     }
 
-    /// Gives up on every stroke still waiting.
+    /// Stops reading. The lines stay held.
     func cancel() {
         reader?.cancel()
         reader = nil
-        guard !queue.isEmpty else { return }
-        queue = []
-    }
-
-    private static func trace(
-        _ stroke: TrailStroke,
-        followingPaths: Bool,
-        using tracer: (any TrailStrokeTracing)?
-    ) async -> TrailTrace {
-        guard let tracer else { return .loose(stroke) }
-        return await tracer.trace(stroke, followingPaths: followingPaths)
     }
 }

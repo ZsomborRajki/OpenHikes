@@ -8,7 +8,7 @@
 //  **It is asked nothing about the route.** Reading a graph can take seconds,
 //  and the hiker can change the route meanwhile. So the answer is the line
 //  (``TrailTrace``), and where it joins the route is worked out when it lands
-//  (``TrailDraft/settle(_:as:)``).
+//  (``TrailDraft/settleFoundLines()``).
 //
 //  **The graph may ask Overpass, the places never do.** A stroke is a hiker's
 //  own request, as a leg is, and its graph comes from the provider the legs
