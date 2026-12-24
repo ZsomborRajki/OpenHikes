@@ -16,8 +16,7 @@ struct WeatherHero: View {
     /// text size.
     private static let smallestScale = 0.5
 
-    /// `nil` while it is on its way: a spinner stands where the temperature
-    /// will.
+    /// `nil` while it is on its way, with a spinner under the place's name.
     let snapshot: WeatherSnapshot?
     /// Which place the reading is for, or `nil` when it is simply here.
     let placeName: String?
@@ -56,9 +55,11 @@ struct WeatherHero: View {
                         .font(.title3.weight(.medium))
                 }
             } else {
+                // Close under the name: in a line as tall as the temperature's,
+                // the largest text size can put it below a half sheet's fold.
                 ProgressView()
                     .controlSize(.large)
-                    .frame(height: temperatureSize)
+                    .padding(WeatherCardMetrics.spacing)
             }
         }
         .frame(maxWidth: .infinity)

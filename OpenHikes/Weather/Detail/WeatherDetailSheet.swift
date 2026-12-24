@@ -179,10 +179,13 @@ struct WeatherDetailPage: View {
             // element tree, where the UI tests look for the wind.
             VStack(spacing: WeatherCardMetrics.spacing) {
                 switch weather.state {
+                case .idle:
+                    // Reached with the sheet open where a recording begins
+                    // before any fix: until one comes, nothing is asked for.
+                    EmptyView()
                 // One branch, so that the head is the same element once the
-                // reading lands, and VoiceOver keeps its place on it. An open
-                // sheet turns idle where a recording begins before any fix.
-                case .idle, .loading, .reading:
+                // reading lands, and VoiceOver keeps its place on it.
+                case .loading, .reading:
                     // Above the head, because App Review looks for it there: in
                     // view as the sheet opens, at either height and at any text
                     // size (``WeatherAttributionBanner``).
