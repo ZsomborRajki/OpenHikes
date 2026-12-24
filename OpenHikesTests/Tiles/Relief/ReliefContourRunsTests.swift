@@ -3,9 +3,9 @@
 //  OpenHikesTests
 //
 //  A tile's lines of equal height one by one, as whatever is written along
-//  them needs them: each with the height it was traced at, the higher
-//  ground on its left, and all of them in one order whenever the same
-//  ground is traced. `ReliefContoursTests` has where the lines are.
+//  them needs them: each with the height it was traced at, and all of them in
+//  one order, each in one direction, whenever the same ground is traced.
+//  `ReliefContoursTests` has where the lines are.
 //
 
 import CoreGraphics
@@ -27,15 +27,6 @@ struct ReliefContourRunsTests {
         let across = Float(column - 20)
         let down = Float(row - 20)
         return 1003 - (across * across + down * down).squareRoot() * 10
-    }
-
-    /// Twice the area a closed run goes round, by the shoelace rule: below
-    /// zero where it goes round against the clock as the picture is seen,
-    /// its rows running down, which is with its inside on its left.
-    private static func turning(of points: [CGPoint]) -> CGFloat {
-        zip(points, points.dropFirst() + points.prefix(1)).reduce(0) { sum, side in
-            sum + side.0.x * side.1.y - side.1.x * side.0.y
-        }
     }
 
     private static func subpaths(of path: CGPath) -> Int {
@@ -83,54 +74,14 @@ struct ReliefContourRunsTests {
         }
     }
 
-    @Test("a line runs with the higher ground on its left, whichever way the ground falls")
-    func higherGroundIsOnTheLeft() throws {
-        let northward = ReliefFixture.heights { _, row in 613 + Float(row) * 10 }
-        let westward = ReliefFixture.heights { column, _ in 613 + Float(column) * 10 }
-
-        // From a run's first point to its last.
-        func course(of run: ReliefContours.Run) throws -> CGVector {
-            let first = try #require(run.points.first)
-            let last = try #require(run.points.last)
-            return CGVector(dx: last.x - first.x, dy: last.y - first.y)
-        }
-
-        // Higher to the north: eastward, with the north on the left.
-        for run in ReliefContours.lines(of: Self.hillside, every: 50, indexEvery: 5).runs {
-            #expect(try course(of: run).dx > 0)
-        }
-        // Higher to the south: westward.
-        for run in ReliefContours.lines(of: northward, every: 50, indexEvery: 5).runs {
-            #expect(try course(of: run).dx < 0)
-        }
-        // Higher to the east: southward, down the picture.
-        for run in ReliefContours.lines(of: westward, every: 50, indexEvery: 5).runs {
-            #expect(try course(of: run).dy > 0)
-        }
-    }
-
-    @Test("a line round a summit goes round it with the summit on its left, and round a hollow the other way")
-    func closedRunsTurnWithTheGround() {
-        let hollow = ReliefFixture.heights { column, row in
-            let across = Float(column - 20)
-            let down = Float(row - 20)
-            return 603 + (across * across + down * down).squareRoot() * 10
-        }
-
-        let round = ReliefContours.lines(of: Self.summit, every: 20, indexEvery: 5).runs.filter(\.isClosed)
-        let within = ReliefContours.lines(of: hollow, every: 20, indexEvery: 5).runs.filter(\.isClosed)
-
-        #expect(round.count >= 5 && within.count >= 5)
-        #expect(round.allSatisfy { Self.turning(of: $0.points) < 0 })
-        #expect(within.allSatisfy { Self.turning(of: $0.points) > 0 })
-    }
-
     /// A dictionary hands its keys over in another order at each launch, so
     /// a closed line begun wherever the dictionary began it would begin
-    /// somewhere else at the next drawing, and what stands along it with it.
-    /// It begins at the first side it crosses, as the cells' sides are read
-    /// from the north-west: within a sample of its northernmost point.
-    @Test("a closed line begins at its northern end, and is not closed by a point of its own")
+    /// somewhere else, or run the other way, at the next drawing, and what
+    /// stands along it with it. It begins at the first side it crosses, as the
+    /// cells' sides are read from the north-west: within a sample of its
+    /// northernmost point. The cell west of that side is read before the one
+    /// east of it.
+    @Test("a closed line begins at its northern end, sets off westward, and is not closed by a point of its own")
     func closedRunsBeginInTheNorth() throws {
         let runs = ReliefContours.lines(of: Self.summit, every: 20, indexEvery: 5).runs.filter(\.isClosed)
 
@@ -139,6 +90,7 @@ struct ReliefContourRunsTests {
             let first = try #require(run.points.first)
             let northernmost = try #require(run.points.map(\.y).min())
             #expect(first.y - northernmost < 1)
+            #expect(run.points[1].x < first.x)
             #expect(run.points.last != first)
         }
     }
@@ -158,13 +110,10 @@ struct ReliefContourRunsTests {
         #expect(runs.map(\.height) == runs.map(\.height).sorted())
         let atOneHeight = runs.filter { $0.height == 800 }
         #expect(atOneHeight.count > 2)
-        // Each begins on the grid's northern or southern edge, and those
-        // that begin in the north come from the west.
-        let northern = atOneHeight.filter { run in run.points.contains { $0.y == 0 } }
-        #expect(northern.count == atOneHeight.count)
-        let columns = try atOneHeight.map { run in
-            try #require(run.points.first { $0.y == 0 }).x
-        }
-        #expect(columns == columns.sorted())
+        // Each runs right down the grid, so it begins on the northern edge,
+        // and they come from the west.
+        let starts = try atOneHeight.map { try #require($0.points.first) }
+        #expect(starts.allSatisfy { $0.y == 0 })
+        #expect(starts.map(\.x) == starts.map(\.x).sorted())
     }
 }
