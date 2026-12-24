@@ -92,11 +92,6 @@ final class TrailDraft {
     /// body may read it.
     private(set) var dragRevision = 0
 
-    /// The settled shapes this drawing has been given, by their two ends.
-    /// Untracked: it is never drawn, and a cache write must not cost a body
-    /// pass.
-    @ObservationIgnored private var memo = TrailLegMemo()
-
     /// The ways the hiker picked over the router's own, by their two ends. Kept
     /// for ends no longer in the line, so a stop dragged away and back brings
     /// its choice back.
@@ -221,7 +216,6 @@ final class TrailDraft {
         travelMode = stored.travelMode
         startIsOpen = stored.waypoints.count == 1 && stored.startIsOpen
         returnsToStart = stored.returnsToStart
-        memo = TrailLegMemo()
         choices = Dictionary(stored.chosenLegs.map { ($0.ends, $0) }) { _, latest in latest }
         heldLines = []
         legs = []
@@ -233,7 +227,6 @@ final class TrailDraft {
     /// setting, not part of the drawing, and stays.
     func clear() {
         cancelDrag()
-        memo = TrailLegMemo()
         choices = [:]
         heldLines = []
         guard !isEmpty else { return }
@@ -262,7 +255,6 @@ final class TrailDraft {
         guard travelMode != mode else { return }
         cancelDrag()
         travelMode = mode
-        memo = TrailLegMemo()
         choices = [:]
         straightenLegs()
     }
@@ -405,35 +397,30 @@ final class TrailDraft {
     ///
     /// What is already known is kept by ``TrailLegEnds``, the two places and
     /// not the two waypoints, so adding a point costs one question. It is
-    /// looked for in this order: a drawn line still waiting, the legs drawn
-    /// now, ``memo``, then the way chosen. The last two **only while the toggle
-    /// is on**, because both put a path on the line.
+    /// looked for in this order: a finger's line, the legs drawn now, then the
+    /// way chosen, **only while the toggle is on**, because it puts a path on
+    /// the line. Any other leg is asked about, one that was in the line before
+    /// included: the router knows whether its answer still stands.
     ///
     /// A leg begun along its chosen way is still asked about: the router's
     /// answer brings the other ways to offer beside it.
     ///
-    /// - Parameter drawn: the ways of a finger's line whose paths are still
-    ///   being found (``TrailHeldLine``).
+    /// - Parameter drawn: the legs of a finger's line.
     /// - Parameter replaced: legs not to be kept as drawn now, though their
-    ///   ends stay: the way back that a drawn one takes the place of, or gives
-    ///   back.
-    private func rebuildLegs(waitingOn drawn: [TrailLegChoice] = [], replacing replaced: [TrailLegEnds] = []) {
+    ///   ends stay: the way back that a drawn one gives back.
+    private func rebuildLegs(along drawn: [TrailLeg] = [], replacing replaced: [TrailLegEnds] = []) {
         // Too few points to return.
         if waypoints.count < Self.fewestPointsInALoop { returnsToStart = false }
         let resolved = legs.filter { !replaced.contains($0.ends) }.keyed(by: \.ends)
-        let waiting = drawn.keyed(by: \.ends)
+        let traced = drawn.keyed(by: \.ends)
         var rebuilt: [TrailLeg] = []
         rebuilt.reserveCapacity(waypoints.count)
         var pairs = Array(waypoints.adjacentPairs())
         if returnsToStart, let last = waypoints.last, let first = waypoints.first { pairs.append((last, first)) }
         for (previous, next) in pairs {
             let ends = TrailLegEnds(from: previous, to: next)
-            var leg = if let way = waiting[ends] {
-                TrailLeg(way, snap: .routing)
-            } else if let existing = resolved[ends] {
-                existing
-            } else if snapsToPaths, let remembered = memo.leg(ends, arrivingAt: next.id) {
-                remembered
+            var leg = if let known = traced[ends] ?? resolved[ends] {
+                known
             } else if snapsToPaths, let chosen = choices[ends] {
                 TrailLeg(chosen, snap: .freehand)
             } else {
@@ -473,7 +460,6 @@ final class TrailDraft {
     }
 
     private func publish(_ rebuilt: [TrailLeg]) {
-        memo.remember(rebuilt)
         legs = rebuilt
         remeasure()
     }
@@ -714,15 +700,14 @@ extension TrailDraft {
     /// Puts a drawn line's points on the route, with the ways drawn between
     /// them (`TrailDraft+Tracing.swift`).
     ///
-    /// Each way is kept as *chosen* and remembered as its leg's shape, so it is
-    /// on the map at once with nothing asked, and is written down with the
-    /// stops.
+    /// Each way is kept as *chosen* and is its leg's shape, so it is on the map
+    /// at once with nothing asked, and is written down with the stops.
     ///
     /// - Parameter atStart: whether the points go in front of the route's one
     ///   point rather than after its last.
     /// - Parameter waiting: whether the line's paths are still being found. Its
-    ///   ways are then legs that wait, and are neither chosen nor remembered:
-    ///   they are the finger's, not a path's.
+    ///   ways are then legs that wait, and are not chosen: they are the
+    ///   finger's, not a path's.
     func addTraced(
         _ points: [TrailWaypoint],
         atStart: Bool,
@@ -731,15 +716,12 @@ extension TrailDraft {
         waiting: Bool = false
     ) {
         if !waiting {
-            for way in ways {
-                choices[way.ends] = way
-                memo.remember(TrailLeg(way))
-            }
+            for way in ways { choices[way.ends] = way }
         }
         waypoints.insert(contentsOf: points, at: atStart ? 0 : waypoints.count)
         if waypoints.count != 1 { startIsOpen = false }
         if returningToStart, waypoints.count >= Self.fewestPointsInALoop { returnsToStart = true }
-        rebuildLegs(waitingOn: waiting ? ways : [], replacing: ways.map(\.ends))
+        rebuildLegs(along: ways.map { TrailLeg($0, snap: waiting ? .routing : nil) })
     }
 
     /// Takes a held line's points off the route again, and opens the loop it

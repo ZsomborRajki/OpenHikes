@@ -266,7 +266,7 @@ nonisolated private extension OverpassTrailLegRouter {
     /// What a leg the graph could not route is drawn as, once Apple has been
     /// asked too: Apple's way when it found one, and otherwise whichever answer
     /// could still change, so the leg keeps its *Retry*. Only when both are
-    /// settled is it the graph's gap, which ``TrailLegMemo`` then keeps.
+    /// settled is it the graph's gap.
     static func combining(_ own: TrailLegRoute, with other: TrailLegRoute) -> TrailLegRoute {
         if followsAWay(other) { return atHikingPace(other) }
         return own.snap.isRetryable || !other.snap.isRetryable ? own : other

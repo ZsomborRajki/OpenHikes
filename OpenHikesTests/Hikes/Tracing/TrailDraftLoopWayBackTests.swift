@@ -7,7 +7,7 @@
 //  - **It is the loop's way back**, held and settled, and adds no stop.
 //    Every other line drawn on a loop adds its own.
 //  - **It stands over the way back the loop had**, which is there again if
-//    the line is taken up.
+//    the line is taken up, along the way chosen for it.
 //
 
 import CoreLocation
@@ -109,8 +109,11 @@ struct TrailDraftLoopWayBackTests {
 
         #expect(draft.waypoints == stops)
         #expect(draft.returnsToStart)
-        #expect(draft.legs == legs)
+        #expect(draft.legs.dropLast() == legs.dropLast())
+        #expect(draft.legs.map(\.coordinates) == legs.map(\.coordinates))
         #expect(draft.chosenLegs == chosen)
+        let home = try #require(draft.returnLeg?.ends)
+        #expect(draft.legsAwaitingRoutes(retryingRefusals: false) == [home], "for the other ways to offer beside it")
     }
 
     @Test("only a line from the last stop to the start is a loop's way back")
