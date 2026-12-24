@@ -3,31 +3,20 @@
 //  OpenHikesTests
 //
 //  A transition that walks to the end of an edge and straight back along it.
+//  `TrailMatcherGraphIndex.swift` says why one is refused, and how it is told.
 //
 //  Two fixes a few metres short of a node, scattered either side of the trail,
 //  project to nearly the same spot on its edge, so the walk between them along
-//  the edge is nearly nothing. The router offered a second answer as well: on
-//  to the node, the empty path from the node to itself, and back. That one is
-//  twice the few metres long, and with the fixes 15 m apart sideways the
-//  expected distance is nearer it than nothing, so it was drawn: a spur down
-//  the trail and back that nobody walked. The same doubling back hid at either
-//  end of a longer path, whose first edge went back along the one the start
-//  was on, or whose last edge came back along the end's, and there the node it
-//  turned at need be no more than the next point of the way.
+//  the edge is nearly nothing. On to the node and back is twice the few metres,
+//  and with the fixes 15 m apart sideways the expected distance is nearer that.
+//  The same turn can hide in the first or the last edge of a longer path, and
+//  between two edges drawn over the same two nodes.
 //
-//  OpenStreetMap can draw one stretch of trail twice: two ways over the same
-//  two nodes, or one way out to a node and back over them. Each is an edge of
-//  its own, so a walk on to the node along one and back along the other turned
-//  round as surely as one that came back along the same edge.
+//  None of these legs has a pedometer's count. One that does may still turn at
+//  a dead end, which ``TrailMatcherTests`` holds.
 //
-//  None of these legs has a pedometer's count. One that does may still turn
-//  at a dead end, which ``TrailMatcherTests`` holds ("pedometer evidence can
-//  select a same-edge turnaround").
-//
-//  The fixes and the parameters are made the way a recording makes them,
-//  through ``TrailMatcherGraphIndex/candidates(for:)`` and
-//  ``TrailMatcher/transitionParameters(from:to:evidenceDistance:)``, so what is
-//  under test is the answer a recording would get.
+//  The fixes and the parameters are made the way a recording makes them, so
+//  what is under test is the answer a recording would get.
 //
 
 import CoreLocation

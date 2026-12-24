@@ -3,13 +3,11 @@
 //  OpenHikes
 //
 //  One square of OpenStreetMap's hiking routes, as the bytes its tile holds.
-//  ``TrailCellGrid`` says which square.
+//  ``TrailCellGrid`` says which square, and why this imports Foundation alone.
 //
-//  It holds the relations as OpenStreetMap has them, **not assembled lines**: id,
-//  tags, and the member ways in order, each with its role and points. Which ways
-//  are the route and how they join stays ``CuratedTrailDecoding``'s, so a change to
-//  those rules is a change to the app and not a rebuild of the world. A relation's
-//  box is not stored either: it is the extent of its points.
+//  It holds the relations as OpenStreetMap has them, **not assembled lines**.
+//  Which ways are the route and how they join stays ``CuratedTrailDecoding``'s,
+//  so changing those rules changes the app and does not rebuild the world.
 //
 //  After the ``PackedEnvelope`` (`OHTC`), unsigned LEB128 integers throughout:
 //
@@ -23,8 +21,7 @@
 //          count, then each point     as the step from the point before it
 //
 //  Steps are zigzag-encoded, and a point steps from the last point *written*,
-//  across ways and relations. Imports Foundation alone, because the tool compiles
-//  it too (see ``TrailCellGrid``).
+//  across ways and relations.
 //
 
 import Foundation

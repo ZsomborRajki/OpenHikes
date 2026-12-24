@@ -3,40 +3,23 @@
 //  OpenHikes
 //
 //  The record button on the map: whether a recording is live, and what a tap
-//  on the button — or on the recording screen's Start — does.
+//  on it does. The recording screen's own Start (``RecordingStartButton``) and
+//  the Home Screen's *Record a Hike* go through here as well.
 //
-//  The button lives in the leading-edge pill under *Make a trail* — see
-//  ``MapTrailDraftControlsView`` — which is UIKit on a map that never
-//  re-renders, and cannot reach the sheet's navigation stack. So a tap starts
-//  the recorder here and then asks for the screen through
-//  ``HikeOpenRequests``, as though the widget showing the recording had been
-//  tapped. That is deliberately not a way in of its own: ``OpenHikesView``
-//  already knows how to open a live recording from a widget link, and two
-//  routes to one screen are how they come to disagree.
+//  The button is UIKit on a map that never re-renders
+//  (``MapTrailDraftControlsView``), and cannot reach the sheet's navigation
+//  stack. So a tap starts the recorder here, and asks for the screen through
+//  ``HikeOpenRequests``. Start asks too, though its screen is up: that selects
+//  the recording it began.
 //
-//  A hiker walks a trail or records one, never both. So a tap while a walk is
-//  under way does not start anything: the button asks first — see
-//  ``walkToEnd`` — and ``endWalkAndRecord()`` is the answer that ends the
-//  walk the way End does and then records. A refused End is said the way the
-//  detail's End says it, through ``walkEndRefused``: a menu choice that did
-//  nothing would read as one that was never made.
+//  A hiker walks a trail or records one, never both. So nothing starts while a
+//  walk is under way, and the hiker is asked first (``walkToEnd``). One who
+//  left the trail and chose to record instead has already answered
+//  (``recordInsteadOfWalk()``).
 //
-//  The recording screen's own Start goes through here as well — see
-//  ``RecordingCard`` — because that screen can be up with nothing recording
-//  on this phone: a row carrying another device's draft opens it. Start's
-//  request for the screen then asks for the one already up, which a widget
-//  tap on it does too, and which selects the recording just started.
-//
-//  One more way in asks nothing here, because it is itself the answer to a
-//  question: a hiker who left the trail they were walking and chose to record
-//  instead — see ``OffTrailQuestion``. That one ends the walk too, and hands
-//  what it covered to the recording, so the hike so far is in it: see
-//  ``recordInsteadOfWalk()``.
-//
-//  The live state and the start are closures rather than the recorder itself,
-//  so the map's suite can offer a button without building a recorder, a store
-//  and a journal behind it. Observation tracking follows a read through a
-//  closure exactly as it follows one made directly.
+//  The live state and the start are closures, so that the map's suite can
+//  offer a button without a recorder, a store and a journal. Observation
+//  tracking follows a read through a closure as it does a direct one.
 //
 
 import Foundation

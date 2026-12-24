@@ -2,38 +2,18 @@
 //  LaunchSweepFailureTests.swift
 //  OpenHikesTests
 //
-//  The launch-time sweeps when the claim fetch fails.
+//  The launch's tile trim when the claim fetch fails. It has to sweep nothing,
+//  for the reason in `OpenHikesModel+LaunchSweeps.swift`, and it is handed its
+//  fetch because a `ModelContext` cannot be made to throw: a fetch against a
+//  schema it does not know returns an empty result.
+//  `LaunchPhotoReclaimFailureTests` holds the photo sweep to the same.
 //
-//  Both sweeps delete files that nothing in SwiftData points at any more, and
-//  both decide what "nothing points at it" means from one fetch. The rule the
-//  app states is that a fetch which fails sweeps *nothing* rather than
-//  sweeping with an empty claim set — because an empty claim set is not a
-//  cautious answer, it is the maximally destructive one: every durable tile a
-//  user saved for a walk, and every photo they took on one, becomes unclaimed
-//  at the same instant.
-//
-//  There is no way to make a `ModelContext` throw on demand — a fetch against
-//  a schema it does not know returns an empty result rather than an error —
-//  which is why both sweeps take their fetch as a closure. Without that seam
-//  the `guard` could be rewritten as `?? []` and every other test in the
-//  bundle would still pass, while the app quietly deleted the contents of two
-//  directories at the next launch.
-//
-//  Each suite here follows the same shape: two orphaned files, a *failing*
-//  sweep, then a *healthy* sweep that claims one of the two. The healthy
-//  sweep deleting the unclaimed file is the positive effect waited for; the
-//  claimed file still being there afterwards is the assertion.
-//
-//  What differs between the two is how the failing sweep is drained, and it
-//  is the difference between a decisive test and a coin toss. The tile trim
-//  goes through ``TileCache/scheduleMaintenance(_:)``, one serial queue, so a
-//  later block running is already proof the earlier one finished — issuing the
-//  healthy sweep second and waiting for its effect drains the failing one for
-//  free. The photo reclaim queues an unstructured `Task`, and two of those
-//  have no order at all: observing the files after only the healthy sweep's
-//  effect asks which task won a race, and under a `?? []` that race is
-//  winnable both ways. So that sweep hands its task back, and the test awaits
-//  it. `nil` is the refusal itself — a failed claim fetch queues nothing.
+//  A *failing* sweep runs first, then a *healthy* one that claims one of the
+//  two tiles. The healthy one taking the unclaimed tile is the effect waited
+//  for, and the claimed tile still being there is the assertion.
+//  ``TileCache/scheduleMaintenance(_:)`` is one serial queue, so by then the
+//  failing sweep is over too. The photo sweep has no such order, so its test
+//  awaits the task it is given.
 //
 
 import Foundation

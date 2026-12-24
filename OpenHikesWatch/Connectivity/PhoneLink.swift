@@ -3,9 +3,7 @@
 //  OpenHikesWatch
 //
 //  The watch's half of the `WCSession` link, and the only place this target
-//  touches WatchConnectivity.
-//
-//  Which door each payload takes:
+//  touches WatchConnectivity. Which door each payload takes:
 //
 //  - A finished walk goes by `transferFile`, as the file ``WatchWalkQueue``
 //    holds. As a user info it is refused past 64 KB, compressed, which is a
@@ -19,12 +17,9 @@
 //    handler and has no fallback. Delivered late, a Stop would end a hike
 //    nobody meant to end any more.
 //
-//  A transfer on a session that has not activated is a programmer error, so
-//  every one goes through ``WatchLinkActivation``.
-//
-//  Each delegate callback arrives on a background queue and decodes to a
-//  `Sendable` value before it hops: `[String: Any]` must not cross to the main
-//  actor.
+//  Every transfer goes through ``WatchLinkActivation``. Each delegate callback
+//  decodes to a `Sendable` value on the background queue it arrives on, because
+//  `[String: Any]` must not cross to the main actor.
 //
 
 import Foundation

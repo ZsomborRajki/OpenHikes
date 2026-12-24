@@ -3,26 +3,16 @@
 //  OpenHikesTests
 //
 //  Which of the several things MapKit says about a place is the one a row
-//  reads.
+//  reads. ``TrailStopName`` has the two findings these tests pin: a name is
+//  never empty, and an answer can be about somewhere else.
 //
-//  The half of reverse geocoding that can be asserted without a network: an
-//  `MKMapItem` has been constructible by hand since iOS 26
+//  An `MKMapItem` can be built by hand from iOS 26 on
 //  (`init(location:address:)`), so every shape a response takes can be handed
-//  to ``TrailStopName`` directly. ``MapKitTrailStopNaming`` — the half that
-//  talks to MapKit — is deliberately not exercised here and cannot be; that is
-//  what the seam is for.
+//  over without a network. ``MapKitTrailStopNaming``, the half that talks to
+//  MapKit, is deliberately not exercised here and cannot be.
 //
-//  **The finding these tests exist to pin: `MKMapItem.name` is never empty.**
-//  Assign `nil` to it and MapKit hands back a localized placeholder, so
-//  "has a name" is not a question that can be asked of one. That is why there
-//  are two functions here rather than one ordered list of fallbacks, and why
-//  ``TrailStopName/here(_:at:)`` never reaches for a name at all.
-//
-//  The second finding: an answer can be about somewhere else. Where there is
-//  no address near a spot MapKit answers with the postcode the spot is in,
-//  placed at the postcode's middle, which named every pin in one forest the
-//  same. The answers below that show it are MapKit's own, word for word and
-//  to the coordinate, as they came back on 2026-10-20.
+//  The answers about somewhere else are MapKit's own, word for word and to the
+//  coordinate, as they came back on 2026-10-20.
 //
 
 import CoreLocation

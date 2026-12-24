@@ -2,30 +2,16 @@
 //  SettingsStorageFailureTests.swift
 //  OpenHikesTests
 //
-//  The Settings storage actions when the claim fetch fails.
+//  The Settings storage actions when the claim fetch fails. `Clear Map Cache`
+//  frees every tile the claim set does not name, the saved ones included, so a
+//  failed fetch read as an empty set would delete every hike's offline map.
+//  `LaunchSweepFailureTests` says why ``OfflineStorageActions`` is handed its
+//  fetch.
 //
-//  The companion to `LaunchSweepFailureTests`, on the other path that spends a
-//  tile claim set — and the rule is the same one. `Clear Map Cache` frees
-//  every tile the claim set does not name, walking the durable directory as
-//  well as the browsing one, so a set built from a fetch that failed is not a
-//  cautious answer: it is the maximally destructive one. Every tile every hike
-//  saved for a valley with no signal becomes unclaimed at the same instant,
-//  under a footer promising that clearing the cache "costs you nothing
-//  offline".
-//
-//  There is no way to make a `ModelContext` throw on demand — a fetch against
-//  a schema it does not know returns an empty result rather than an error —
-//  which is why ``OfflineStorageActions`` takes its fetch as a closure. Without
-//  that seam its refusals could be rewritten as `?? []` and every other test in
-//  the bundle would still pass, while the app deleted the user's offline maps
-//  the first time SwiftData hiccupped with this sheet open.
-//
-//  Each test here follows the shape that file settled on: two tiles in durable
-//  storage, one of them claimed, a *failing* action, then a *healthy* one whose
-//  effect on the unclaimed tile is the positive result waited for. The claimed
-//  tile still being there afterwards is the assertion. Both actions hand their
-//  work back as a task and the test awaits it, so the destructive sweep is
-//  ordered before the assertions rather than racing them; `nil` is the refusal
+//  A *failing* action runs first over two saved tiles, one of them claimed,
+//  then a *healthy* one. The unclaimed tile going is what shows that the first
+//  could have deleted something, and the claimed tile still being there is the
+//  assertion. Each action's task is awaited before them; `nil` is the refusal
 //  itself, and a refusal queues nothing.
 //
 
