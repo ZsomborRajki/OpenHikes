@@ -126,7 +126,7 @@ struct PlacesNearbyTests {
         let source = AreaRecordingSource(answer: [spring])
         let finder = TrailPointFinder(source: source)
         var delivered: [TrailPlace] = []
-        finder.onFound { delivered = $0 }
+        finder.onFound { delivered = $0.places }
         let region = try #require(PlacesNearbyFrame.region(line: [], position: Self.here))
         let area = PlacesNearbyFrame.area(of: region)
 

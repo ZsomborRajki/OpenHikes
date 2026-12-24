@@ -36,7 +36,7 @@ struct PlacesAroundScreen<Content: View>: View {
     /// What to do with an answer from the finder, while the hike is still in
     /// the store: *Search This Area*'s, and on *Places Nearby* its first
     /// question's and *Try Again*'s too.
-    let onFound: ([TrailPlace]) -> Void
+    let onFound: (TrailPointAnswer) -> Void
     @ViewBuilder let content: (PlacesAroundRows) -> Content
 
     @Environment(\.modelContext) private var modelContext
@@ -86,9 +86,9 @@ struct PlacesAroundScreen<Content: View>: View {
                 onAddPlace(HikePlaceSpot(coordinate))
             }
         ))
-        around.finder.onFound { [hike, onFound] places in
+        around.finder.onFound { [hike, onFound] answer in
             guard hike.isAttached else { return }
-            onFound(places)
+            onFound(answer)
         }
         if let token { around.show(candidates, token: token) }
         onShowMap()
@@ -145,9 +145,63 @@ struct PlacesAroundRows {
 
 // MARK: - What a search has to say
 
-struct PlacesSearchingRow: View {
+/// Read off ``HikePlacesAroundSearch``, which outlives a turn and a push, and
+/// never off ``TrailPointFinder/notice``: that is the caption on the map's
+/// pill, and goes when the hiker closes it or the screen lets the map go.
+struct PlacesSearchStatus: View {
+    let search: HikePlacesAroundSearch
+    /// The map's finder, on a screen that leaves every search to it.
+    var finder: TrailPointFinder?
+    let needsKind: Bool
+    /// Whether there is no found place to add, and whether the hike's own
+    /// places are not on the list either.
+    let offersNothing: Bool
+    let listsNothing: Bool
+    let searching: LocalizedStringKey
+    let nothingMapped: LocalizedStringKey
+    let onRetry: () -> Void
+
+    var body: some View {
+        // Before the spinner: with every kind off, what is still out can add
+        // nothing to the list.
+        if needsKind {
+            TrailPlaceKindPrompt()
+        } else if finder?.isSearching ?? (search.phase == .searching) {
+            PlacesSearchingRow(title: searching)
+        } else if let outage = search.outage {
+            if offersNothing {
+                PlacesSearchFailedView(outage: outage, onRetry: onRetry)
+            } else {
+                PlacesSearchOutageRow(outage: outage)
+            }
+        } else if listsNothing {
+            if search.phase == .found {
+                PlacesNothingMappedView(description: nothingMapped)
+            } else if let finder {
+                PlacesZoomPrompt(finder: finder)
+            }
+        }
+    }
+}
+
+/// Its own view, because the finder's area moves every time the map settles,
+/// and a pan must not redraw the list.
+private struct PlacesZoomPrompt: View {
+    let finder: TrailPointFinder
+
+    var body: some View {
+        if finder.searchableArea == nil {
+            ContentUnavailableView(
+                "Zoom In to Search",
+                systemImage: "plus.magnifyingglass",
+                description: Text("The map shows too wide an area to search. Zoom in, then tap Search This Area.")
+            )
+        }
+    }
+}
+
+private struct PlacesSearchingRow: View {
     let title: LocalizedStringKey
-    let identifier: String
 
     var body: some View {
         HStack(spacing: 8) {
@@ -157,12 +211,12 @@ struct PlacesSearchingRow: View {
         }
         .font(.subheadline)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
+        .accessibilityIdentifier("places-around-searching")
     }
 }
 
-/// A search with no answer, and nothing on the list to show instead.
-struct PlacesSearchFailedView: View {
+/// A search with no answer, and no found place to add instead.
+private struct PlacesSearchFailedView: View {
     let outage: CuratedTrailOutage
     let onRetry: () -> Void
 
@@ -180,8 +234,8 @@ struct PlacesSearchFailedView: View {
     }
 }
 
-/// The same refusal over a list that has places on it.
-struct PlacesSearchOutageRow: View {
+/// The same refusal over a list that has found places on it.
+private struct PlacesSearchOutageRow: View {
     let outage: CuratedTrailOutage
 
     var body: some View {
@@ -191,7 +245,7 @@ struct PlacesSearchOutageRow: View {
     }
 }
 
-struct PlacesNothingMappedView: View {
+private struct PlacesNothingMappedView: View {
     let description: LocalizedStringKey
 
     var body: some View {

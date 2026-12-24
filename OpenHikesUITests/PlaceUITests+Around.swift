@@ -23,7 +23,7 @@ extension PlaceUITests {
     /// High on the map, clear of the sheet at its middle detent and of the pill
     /// at the top.
     private static let pressFraction = 0.3
-    private static let pressSpot = CGVector(dx: pressFraction, dy: pressFraction)
+    static let pressSpot = CGVector(dx: pressFraction, dy: pressFraction)
 
     @MainActor
     func testPlacesAroundAddsAPlaceOffTheTrail() {

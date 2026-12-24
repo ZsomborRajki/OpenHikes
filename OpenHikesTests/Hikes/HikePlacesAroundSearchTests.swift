@@ -263,6 +263,19 @@ struct HikePlacesAroundSearchTests {
         #expect(search.needsSearch(showing: Self.everything), "a refused answer is asked again")
     }
 
+    @Test("an area's answer does not stand for the line's, which is still refused")
+    func anAreaLeavesTheLinesRefusal() async {
+        let search = HikePlacesAroundSearch()
+        search.receive(.init(rows: [], outage: .busy), reach: 1000, symbols: Self.everything)
+
+        await search.receiveArea([], along: Line.route).value
+        #expect(search.phase == .failed(.busy))
+
+        await search.receiveArea([Self.hut], along: Line.route).value
+        #expect(search.phase == .found)
+        #expect(search.outage == .busy)
+    }
+
     // MARK: Adding
 
     @Test("adding puts one found place on the hike, saved, and keeps its card open")

@@ -102,6 +102,7 @@ final class HikePlacesAroundSearch: SheetSession {
     enum Phase: Equatable {
         /// Nothing asked, or the request cut off before it found anything.
         case idle
+        /// Never on *Places Nearby*, whose requests are the map's finder's.
         case searching
         case found
         /// Refused with nothing found, here or on this device.
@@ -111,7 +112,7 @@ final class HikePlacesAroundSearch: SheetSession {
     private static let logger = Logger(subsystem: "OpenHikes", category: "Places")
 
     private(set) var phase = Phase.idle
-    /// The last refusal, when something was found anyway.
+    /// Why the screen's own question was refused, until it is answered.
     private(set) var outage: CuratedTrailOutage?
     /// Everything found, not filtered by reach, kind or what the hike holds:
     /// see ``candidates(showing:held:)``.
@@ -194,23 +195,32 @@ final class HikePlacesAroundSearch: SheetSession {
     func receive(_ outcome: TrailPlaceCorridorSearch.Outcome, reach: Double, symbols: Set<TrailPlaceSymbol>) {
         asking = nil
         merge(outcome.rows)
-        outage = outcome.outage
-        if let refusal = outcome.outage, found.isEmpty {
-            Self.logger.info("A search around a trail was refused: \(String(describing: refusal), privacy: .public)")
-            phase = .failed(refusal)
-            return
-        }
         // A refused answer does not say the line has been asked about, so it is
         // tried again the next time anything changes.
-        if outcome.outage == nil {
+        if let refusal = outcome.outage {
+            Self.logger.info("A search around a trail was refused: \(String(describing: refusal), privacy: .public)")
+        } else {
             searchedReach = reach
             searchedSymbols = symbols
         }
-        phase = .found
+        land(refusal: outcome.outage)
+    }
+
+    /// Takes the answer to *Places Nearby*'s question, which has no line to
+    /// measure along.
+    func receive(_ answer: TrailPointAnswer) {
+        askedAbout.formUnion(merge((answer.places + answer.held).map { TrailPlaceRow(place: $0) }))
+        land(refusal: answer.outage)
+    }
+
+    private func land(refusal: CuratedTrailOutage?) {
+        outage = refusal
+        phase = refusal.flatMap { found.isEmpty ? .failed($0) : nil } ?? .found
     }
 
     /// Takes what *Search This Area* found, measured against `route` off the
-    /// main actor.
+    /// main actor. A refusal stays the line's: an area does not answer for it,
+    /// and has the caption on the map's pill for its own.
     @discardableResult func receiveArea(_ places: [TrailPlace], along route: [RouteCoordinate]) -> Task<Void, Never> {
         Task { [weak self] in
             let rows = await Self.ordered(places, along: route)

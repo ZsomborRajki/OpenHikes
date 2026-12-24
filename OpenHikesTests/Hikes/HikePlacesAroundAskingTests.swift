@@ -183,4 +183,19 @@ struct HikePlacesAroundAskingTests {
         #expect(asked.owed(showing: [], isSearching: false) == nil)
         #expect(asked.owed(showing: [.water], isSearching: false) == Self.area)
     }
+
+    @Test("an area with more than was handed over is asked again once nothing of it is on the list")
+    func nearbyAsksForWhatWasCutAway() {
+        var asked = PlacesNearbySearch()
+        asked.ask(Self.area, for: [.parking, .shelter], isTaken: true)
+        asked.answer(keeping: [.parking, .shelter], isCut: true)
+
+        #expect(asked.owed(showing: [.shelter], isSearching: false, listsNothing: false) == nil, "a filter")
+        #expect(asked.owed(showing: [.shelter], isSearching: true, listsNothing: true) == nil, "already asking")
+        #expect(asked.owed(showing: [.shelter], isSearching: false, listsNothing: true) == Self.area)
+
+        asked.ask(Self.area, for: [.shelter], isTaken: true)
+        asked.answer(keeping: [.shelter], isCut: false)
+        #expect(asked.owed(showing: [.shelter], isSearching: false, listsNothing: true) == nil, "nothing is mapped")
+    }
 }

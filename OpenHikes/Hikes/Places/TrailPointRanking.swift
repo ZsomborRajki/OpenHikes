@@ -17,6 +17,21 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
+/// What a place search hands over.
+nonisolated struct TrailPointAnswer: Equatable, Sendable {
+    /// The places on offer.
+    var places: [TrailPlace]
+    /// What the area holds that is already marked. A screen that keeps what it
+    /// was handed offers one of these again once it is removed.
+    var held: [TrailPlace] = []
+    /// Whether the area holds more than fit in `places`, so that a kind missing
+    /// from them may still be mapped there.
+    var isCut = false
+    /// Why the area was not answered for. The places are then only those this
+    /// device knew of.
+    var outage: CuratedTrailOutage?
+}
+
 nonisolated enum TrailPointRanking {
     /// The whole choosing step: the places already marked taken out
     /// (``TrailPlaceHolding``), and then the nearest `limit` of what is left.
@@ -33,12 +48,14 @@ nonisolated enum TrailPointRanking {
         in area: CommunitySearchArea?,
         excluding placed: [TrailPlace],
         limit: Int = TrailPointQuery.maximumResults
-    ) async -> [TrailPlace] {
-        chosen(
-            from: TrailPlaceHolding.unheld(found, by: placed),
-            along: route,
-            around: area?.coordinate,
-            limit: limit
+    ) async -> TrailPointAnswer {
+        let unheld = TrailPlaceHolding.unheld(found, by: placed)
+        let free = Set(unheld.map(\.id))
+        let places = chosen(from: unheld, along: route, around: area?.coordinate, limit: limit)
+        return TrailPointAnswer(
+            places: places,
+            held: found.filter { !free.contains($0.id) },
+            isCut: places.count < unheld.count
         )
     }
 

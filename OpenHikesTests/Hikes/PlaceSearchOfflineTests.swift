@@ -135,7 +135,7 @@ struct PlaceSearchOfflineTests {
         for symbol in hidden { filter.setShows(false, symbol) }
         let finder = TrailPointFinder(source: source, filter: filter)
         let delivered = Delivered()
-        finder.onFound { delivered.batches.append($0) }
+        finder.onFound { delivered.batches.append($0.places) }
         finder.regionDidSettle(map)
         finder.search(along: [], avoiding: [])
         await finder.task?.value

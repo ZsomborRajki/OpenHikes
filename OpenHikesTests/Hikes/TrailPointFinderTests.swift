@@ -68,13 +68,14 @@ struct TrailPointFinderTests {
 
     /// What the finder handed over, one batch per answer.
     private final class Delivered {
-        var batches: [[TrailPlace]] = []
+        var answers: [TrailPointAnswer] = []
+        var batches: [[TrailPlace]] { answers.map(\.places) }
         var names: [String] { batches.last?.map(\.name) ?? [] }
     }
 
     private static func delivering(_ finder: TrailPointFinder) -> Delivered {
         let delivered = Delivered()
-        finder.onFound { delivered.batches.append($0) }
+        finder.onFound { delivered.answers.append($0) }
         return delivered
     }
 
@@ -147,6 +148,7 @@ struct TrailPointFinderTests {
         await Self.search(finder, along: Self.line)
 
         #expect(delivered.batches.last?.count == TrailPointQuery.maximumResults)
+        #expect(delivered.answers.last?.isCut == true, "and says that there are more")
     }
 
     @Test("a place already on the trail is not added again")
@@ -162,6 +164,8 @@ struct TrailPointFinderTests {
         await Self.search(finder, along: Self.line, avoiding: [placed])
 
         #expect(delivered.names == ["Elsewhere"])
+        #expect(delivered.answers.last?.held == [same], "but is handed over apart, for a screen to offer once removed")
+        #expect(delivered.answers.last?.isCut == false)
     }
 
     /// The caption must not send the hiker elsewhere for pins already on the
@@ -292,6 +296,7 @@ struct TrailPointFinderTests {
         await Self.search(finder, along: Self.line)
 
         #expect(delivered.names == ["Kalte Quelle"])
+        #expect(delivered.answers.last?.outage == .busy)
         #expect(finder.notice == .outage(.busy), "it is still a refusal and still says so")
         #expect(finder.notice?.caption.isWarning == true)
     }

@@ -30,11 +30,16 @@ extension PlaceUITests {
 
         switchOffEveryPlaceKind(in: app)
         XCTAssertFalse(app.buttons["Add \(Self.nearbyHut)"].exists, "with every kind off nothing is offered")
-        element(PlaceKindFixture.shelter, in: app).tap()
+        element(PlaceKindFixture.camp, in: app).tap()
         XCTAssertTrue(
             element(PlaceKindFixture.prompt, in: app).waitForNonExistence(timeout: UITestTimeout.existence),
             "and a kind is asked for only until one is on"
         )
+        XCTAssertTrue(
+            app.staticTexts["Nothing Mapped"].waitForExistence(timeout: UITestTimeout.existence),
+            "a kind the area has none of says so"
+        )
+        element(PlaceKindFixture.shelter, in: app).tap()
 
         let add = app.buttons["Add \(Self.nearbyHut)"]
         scrollToTap(add, in: app)
@@ -45,5 +50,33 @@ extension PlaceUITests {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.nearbyHut)).firstMatch
         scrollIntoView(row, in: app)
         XCTAssertTrue(row.exists, "the recording keeps the place")
+    }
+
+    /// The reason stays with the search, so nothing that takes the caption off
+    /// the map takes it or *Try Again* off the sheet.
+    @MainActor
+    func testPlacesNearbyKeepsSayingItCouldNotSearch() {
+        let app = startUpright { launchWithLocation(arguments: ["--ui-test-trail-points=refused"]) }
+        startRecording(in: app)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
+        openRecordingPlacesNearby(in: app)
+        let retry = app.buttons["Try Again"]
+        XCTAssertTrue(retry.waitForExistence(timeout: UITestTimeout.navigation), "a refused search offers to ask again")
+
+        let close = element("places-around-search-notice-dismiss", in: app)
+        tapWhenReady(close)
+        XCTAssertTrue(close.waitForNonExistence(timeout: UITestTimeout.existence), "the caption closes")
+        XCTAssertTrue(retry.exists, "and closes alone")
+
+        dropPin(at: Self.pressSpot, on: element("trail-map", in: app))
+        tapWhenReady(app.buttons["hike-place-adder-cancel"])
+        XCTAssertTrue(retry.waitForExistence(timeout: UITestTimeout.navigation), "Add Place and back keeps it")
+
+        let retries = app.buttons.matching(identifier: "Try Again")
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            turn(app, to: orientation)
+            // One, once the host the screen was in has gone.
+            XCTAssertTrue(waitUntil { retries.count == 1 }, "and so does a turn")
+        }
     }
 }
