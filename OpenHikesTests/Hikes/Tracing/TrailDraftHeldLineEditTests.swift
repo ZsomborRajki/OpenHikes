@@ -307,7 +307,7 @@ struct TrailDraftHeldLineEditTests {
         await router.waitUntilAsked()
 
         tracer.release()
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
         #expect(maker.draft.legs.map(\.snap) == [.routing, .routing])
         #expect(await router.askedCount() == 1, "the drawn leg waits its turn")
 
@@ -347,11 +347,29 @@ struct TrailDraftHeldLineEditTests {
 
         maker.setSnapsToPaths(false)
         tracer.release()
-        await settleDelegateHop(until: "the line to be read again") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line to be read again") { maker.draft.heldLines.isEmpty }
 
         #expect(tracer.asked.map(\.followingPaths) == [true, false])
         #expect(maker.draft.waypoints.count == 3, "the bend is a stop")
         #expect(maker.draft.waypoints.last?.routeCoordinate == RouteCoordinate(HeldLineSpot.peak.coordinate))
-        #expect(maker.draft.heldLines.isEmpty)
+    }
+
+    @Test("a line the hiker has changed is not read before the line drawn after it")
+    func changedLineIsNotReadFirst() async {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        let maker = Self.maker(tracer, StubTrailLegRouter(answering: .snapped))
+        maker.appendWaypoint(at: HeldLineSpot.start.coordinate, named: "Start")
+        let lines = [Self.stroke([.start, .hut]), Self.stroke([.hut, .peak]), Self.stroke([.peak, .lake])]
+        for line in lines { maker.trace(line) }
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
+
+        // Where the first line ends and the second begins.
+        maker.removeStop(id: maker.draft.waypoints[1].id)
+        tracer.release()
+        await settleDelegateHop(until: "the last line's paths to be found") { maker.draft.heldLines.isEmpty }
+
+        #expect(tracer.asked.map(\.stroke) == [lines[0], lines[2]])
+        #expect(Self.coordinates(maker.draft) == Self.coordinates(of: [.start, .peak, .lake]))
+        #expect(maker.draft.legs.last?.snap == .snapped)
     }
 }

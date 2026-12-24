@@ -85,3 +85,12 @@ enum TrailStrokeGround {
 }
 
 // swiftlint:enable no_magic_numbers
+
+extension TrailDraft {
+    /// Settles the oldest line held as `stroke`, as the maker does once its
+    /// paths are found.
+    func settle(_ stroke: TrailStroke, as trace: TrailTrace) {
+        if let line = heldLines.first(where: { $0.stroke == stroke }) { receive(trace, forLine: line.id) }
+        settleFoundLines()
+    }
+}

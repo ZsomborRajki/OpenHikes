@@ -2,13 +2,14 @@
 //  TrailDraftTracingTests.swift
 //  OpenHikesTests
 //
-//  The drawing switch, and the queue of strokes behind it.
+//  The drawing switch, and the reader of the lines a maker holds.
 //
-//  - **Strokes are read one at a time, in the order they were drawn**, so a
+//  - **Lines are read one at a time, in the order they were drawn**, so a
 //    second line is put onto its paths after the first has been.
-//  - **A stroke read under a mode that has changed is read again**, so an
-//    answer about hiking paths never lands on a route that became a drive.
-//  - **A stroke that was given up delivers nothing.**
+//  - **Each is asked with the switches as its turn finds them**, and asked
+//    again if they change while it is read.
+//  - **An answer comes to its own line**, and waits on it while a stop is
+//    under a finger.
 //
 
 import CoreLocation
@@ -29,19 +30,19 @@ struct TrailDraftTracingTests {
     private static let first = stroke(from: 47.7000, to: 47.7050)
     private static let second = stroke(from: 47.7050, to: 47.7100)
 
-    /// Adds `stroke` as one that follows paths.
-    @discardableResult private static func add(
-        _ stroke: TrailStroke,
-        to tracing: TrailDraftTracing,
-        into delivered: Delivered
-    ) -> Bool {
-        tracing.add(stroke) { true } deliver: { trace in
-            delivered.traces.append(trace)
-        }
+    /// A maker open with drawing on.
+    private static func maker(tracer: StubTrailStrokeTracer?) -> TrailDraftController {
+        let maker = TrailDraftController(
+            router: StubTrailLegRouter(answering: .snapped),
+            tracing: TrailDraftTracing(tracer: tracer)
+        )
+        maker.setEditing(true)
+        maker.tracing.toggle()
+        return maker
     }
 
-    private final class Delivered {
-        var traces: [TrailTrace] = []
+    private static func held(_ maker: TrailDraftController) -> [TrailStroke] {
+        maker.draft.heldLines.map(\.stroke)
     }
 
     // MARK: The switch
@@ -58,138 +59,132 @@ struct TrailDraftTracingTests {
 
     @Test("a stroke is taken only while drawing is on, and only if it is a line")
     func takesOnlyLinesWhileOn() {
-        let tracing = TrailDraftTracing(tracer: StubTrailStrokeTracer(holding: true))
-        let delivered = Delivered()
+        let maker = Self.maker(tracer: StubTrailStrokeTracer(holding: true))
 
-        #expect(!Self.add(Self.first, to: tracing, into: delivered), "drawing is off")
-        #expect(tracing.pending.isEmpty)
+        maker.tracing.toggle()
+        maker.trace(Self.first)
+        #expect(maker.draft.isEmpty, "drawing is off")
+        #expect(Self.held(maker).isEmpty)
 
-        tracing.toggle()
-        let slip = Ground.stroke(through: [Ground.onRidge(47.7000), Ground.onRidge(47.7000, eastMeters: 6)])
-        #expect(!Self.add(slip, to: tracing, into: delivered), "a slip is no line")
-        #expect(tracing.pending.isEmpty)
+        maker.tracing.toggle()
+        maker.trace(Ground.stroke(through: [Ground.onRidge(47.7000), Ground.onRidge(47.7000, eastMeters: 6)]))
+        #expect(maker.draft.isEmpty, "a slip is no line")
+        #expect(Self.held(maker).isEmpty)
 
-        #expect(Self.add(Self.first, to: tracing, into: delivered))
-        #expect(tracing.pending == [Self.first])
+        maker.trace(Self.first)
+        #expect(Self.held(maker) == [Self.first])
     }
 
-    // MARK: The queue
+    // MARK: The reader
 
-    @Test("strokes are read in the order they were drawn, each asked once the one before has landed")
-    func readsStrokesInOrder() async {
+    @Test("lines are read in the order they were drawn, each asked once the one before has settled")
+    func readsLinesInOrder() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = TrailDraftTracing(tracer: tracer)
-        let delivered = Delivered()
-        tracing.toggle()
+        let maker = Self.maker(tracer: tracer)
 
-        Self.add(Self.first, to: tracing, into: delivered)
-        Self.add(Self.second, to: tracing, into: delivered)
-        #expect(tracing.pending == [Self.first, Self.second])
-        await settleDelegateHop(until: "the first stroke to be asked about") {
-            tracer.askedCount == 1
-        }
+        maker.trace(Self.first)
+        maker.trace(Self.second)
+        #expect(Self.held(maker) == [Self.first, Self.second])
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
 
         tracer.releaseOne()
-        await settleDelegateHop(until: "the first route to land") { delivered.traces.count == 1 }
-        #expect(tracing.pending == [Self.second])
+        await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
+        #expect(Self.held(maker) == [Self.second])
+        #expect(maker.draft.legs.map(\.snap) == [.snapped, .routing])
 
-        await settleDelegateHop(until: "the second stroke to be asked about") {
-            tracer.askedCount == 2
-        }
         tracer.release()
-        await settleDelegateHop(until: "the second route to land") { delivered.traces.count == 2 }
+        await settleDelegateHop(until: "the second line to settle") { Self.held(maker).isEmpty }
 
-        #expect(tracing.pending.isEmpty)
+        #expect(maker.draft.legs.map(\.snap) == [.snapped, .snapped])
         #expect(tracer.asked.map(\.stroke) == [Self.first, Self.second])
     }
 
-    @Test("each stroke keeps its own question and its own delivery")
-    func eachStrokeKeepsItsOwnQuestion() async {
+    @Test("each line is asked with the switches as its turn finds them")
+    func eachLineIsAskedInItsTurn() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = TrailDraftTracing(tracer: tracer)
-        var landed: [String] = []
-        tracing.toggle()
+        let maker = Self.maker(tracer: tracer)
+        maker.trace(Self.first)
+        maker.trace(Self.second)
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
 
-        tracing.add(Self.first) { true } deliver: { _ in landed.append("first") }
-        tracing.add(Self.second) { false } deliver: { _ in landed.append("second") }
+        maker.setSnapsToPaths(false)
         tracer.release()
-        await settleDelegateHop(until: "both routes to land") { landed.count == 2 }
+        await settleDelegateHop(until: "both lines to settle") { Self.held(maker).isEmpty }
 
-        #expect(landed == ["first", "second"])
-        #expect(tracer.asked.map(\.followingPaths) == [true, false])
+        #expect(tracer.asked.map(\.stroke) == [Self.first, Self.first, Self.second])
+        #expect(tracer.asked.map(\.followingPaths) == [true, false, false])
+        #expect(maker.draft.chosenLegs.isEmpty, "the answer read along paths went nowhere")
     }
 
-    @Test("a stroke read under a mode that changed meanwhile is read again, and lands once")
-    func readsAgainUnderAChangedMode() async {
+    @Test("two lines drawn alike are read and settled one after the other")
+    func linesAlikeSettleInOrder() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = TrailDraftTracing(tracer: tracer)
-        var followsPaths = true
-        var landed: [TrailTrace] = []
-        tracing.toggle()
-        tracing.add(Self.first) { followsPaths } deliver: { landed.append($0) }
-        await settleDelegateHop(until: "the stroke to be asked about") { tracer.askedCount == 1 }
+        let maker = Self.maker(tracer: tracer)
+        maker.trace(Self.first)
+        maker.trace(Self.first)
+        let ids = maker.draft.heldLines.map(\.id)
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
 
-        followsPaths = false
+        tracer.releaseOne()
+        await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
+        #expect(maker.draft.heldLines.map(\.id) == Array(ids.dropFirst()))
+
         tracer.release()
-        await settleDelegateHop(until: "the stroke to land") { !landed.isEmpty }
-
-        #expect(tracer.asked.map(\.followingPaths) == [true, false])
-        #expect(landed.count == 1)
-        // The answer that landed is the one read under the mode as it is.
-        #expect(landed.first?.pieces.map(\.isMatched) == [false])
-        #expect(tracing.pending.isEmpty)
+        await settleDelegateHop(until: "the second line to settle") { Self.held(maker).isEmpty }
+        #expect(maker.draft.waypoints.count == 4)
+        #expect(maker.draft.chosenLegs.map(\.coordinates) == [Self.first.coordinates, Self.first.coordinates])
     }
 
-    @Test("a stroke given up delivers nothing, and the next one drawn is read")
-    func cancelledStrokeDeliversNothing() async {
+    @Test("answers that land during one drag wait for the finger, and then settle", arguments: [true, false])
+    func answersWaitOutADrag(_ lettingGo: Bool) async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = TrailDraftTracing(tracer: tracer)
-        let delivered = Delivered()
-        tracing.toggle()
-        Self.add(Self.first, to: tracing, into: delivered)
-        await settleDelegateHop(until: "the first stroke to be asked about") {
-            tracer.askedCount == 1
+        let maker = Self.maker(tracer: tracer)
+        let start = Ground.onRidge(47.6900)
+        let moved = Ground.onRidge(47.6910)
+        maker.appendWaypoint(at: start, named: "Start")
+        maker.trace(Self.first)
+        maker.trace(Self.second)
+        #expect(maker.beginDrag(ofWaypointAt: 0))
+        maker.dragWaypoint(to: moved)
+
+        tracer.release()
+        await settleDelegateHop(until: "both lines to be read") {
+            maker.draft.heldLines.allSatisfy { $0.found != nil }
         }
+        #expect(Self.held(maker) == [Self.first, Self.second])
+        #expect(maker.draft.legs.suffix(2).map(\.snap) == [.routing, .routing], "still as they were drawn")
 
-        tracing.cancel()
-        #expect(tracing.pending.isEmpty)
-        Self.add(Self.second, to: tracing, into: delivered)
-        tracer.release()
-        await settleDelegateHop(until: "the second route to land") { !delivered.traces.isEmpty }
+        if lettingGo { maker.endDrag() } else { maker.cancelDrag() }
 
-        // The effect that must follow the cancelled stroke's answer has
-        // happened, and that answer went nowhere.
-        #expect(delivered.traces.count == 1)
-        #expect(tracing.pending.isEmpty)
+        #expect(Self.held(maker).isEmpty)
+        #expect(maker.draft.waypoints.count == 4)
+        #expect(maker.draft.waypoints.first?.routeCoordinate == RouteCoordinate(lettingGo ? moved : start))
+        #expect(maker.draft.legs.suffix(2).map(\.snap) == [.snapped, .snapped])
+        #expect(tracer.asked.map(\.stroke) == [Self.first, Self.second])
     }
 
-    @Test("turning drawing off leaves a stroke already drawn to land")
+    @Test("turning drawing off leaves a line already drawn to settle")
     func turningOffKeepsWhatWasDrawn() async {
         let tracer = StubTrailStrokeTracer(holding: true)
-        let tracing = TrailDraftTracing(tracer: tracer)
-        let delivered = Delivered()
-        tracing.toggle()
-        Self.add(Self.first, to: tracing, into: delivered)
+        let maker = Self.maker(tracer: tracer)
+        maker.trace(Self.first)
 
-        tracing.turnOff()
+        maker.tracing.turnOff()
         tracer.release()
-        await settleDelegateHop(until: "the route to land") { delivered.traces.count == 1 }
+        await settleDelegateHop(until: "the line to settle") { Self.held(maker).isEmpty }
 
-        #expect(!tracing.isOn)
+        #expect(!maker.tracing.isOn)
+        #expect(maker.draft.legs.map(\.snap) == [.snapped])
     }
 
-    @Test("with no tracer a stroke is kept as the stops it passes")
-    func noTracerKeepsTheStroke() async throws {
-        let tracing = TrailDraftTracing()
-        let delivered = Delivered()
-        tracing.toggle()
+    @Test("with no tracer a line is kept as the stops it passes")
+    func noTracerKeepsTheLine() async {
+        let maker = Self.maker(tracer: nil)
 
-        Self.add(Self.first, to: tracing, into: delivered)
-        await settleDelegateHop(until: "the route to land") { delivered.traces.count == 1 }
+        maker.trace(Self.first)
+        await settleDelegateHop(until: "the line to settle") { Self.held(maker).isEmpty }
 
-        let route = try #require(delivered.traces.first).route(between: .apart)
-        #expect(route.stops.count == 2)
-        let isLoose = route.stops.allSatisfy(\.way.isEmpty)
-        #expect(isLoose, "no stretch of it was put on a path")
+        #expect(maker.draft.waypoints.count == 2)
+        #expect(maker.draft.chosenLegs.isEmpty, "no stretch of it was put on a path")
     }
 }

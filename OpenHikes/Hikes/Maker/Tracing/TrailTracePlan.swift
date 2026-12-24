@@ -72,7 +72,7 @@ nonisolated struct TrailTraceRoute: Equatable, Sendable {
 ///
 /// Not a route yet: the hiker can change the route while the line's paths are
 /// being found, so where the two join is read in the turn the line is put there
-/// (``TrailDraft/settle(_:as:)``).
+/// (``TrailDraft/settleFoundLines()``).
 nonisolated struct TrailTrace: Sendable {
     var pieces: [TrailTracePiece]
     /// The places the line passes, each measured along

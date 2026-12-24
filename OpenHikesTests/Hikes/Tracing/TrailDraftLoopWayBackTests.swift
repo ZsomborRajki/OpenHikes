@@ -316,7 +316,7 @@ struct TrailDraftLoopWayBackTests {
         }
         #expect(maker.draft.returnLeg?.coordinates == Self.wayHome.coordinates)
         tracer.release()
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
 
         #expect(maker.draft.waypoints.count == 3)
         #expect(maker.draft.returnLeg?.coordinates == Self.wayHome.coordinates)
@@ -336,7 +336,7 @@ struct TrailDraftLoopWayBackTests {
         #expect(store.load().returnsToStart)
 
         tracer.release()
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
         let reopened = TrailDraftController(store: store)
         reopened.setEditing(true)
 
@@ -364,7 +364,7 @@ struct TrailDraftLoopWayBackTests {
         await settleDelegateHop(until: "the drive's own way back") { maker.draft.returnLeg?.snap == .snapped }
         tracer.release()
         await settleDelegateHop(until: "the line and its legs to settle") {
-            maker.tracing.pending.isEmpty && !maker.draft.isRouting
+            maker.draft.heldLines.isEmpty && !maker.draft.isRouting
         }
 
         #expect(maker.draft.waypoints.count == 4, "the bend, and no stop beside the start")

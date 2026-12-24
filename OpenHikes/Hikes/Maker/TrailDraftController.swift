@@ -101,12 +101,9 @@ final class TrailDraftController {
     /// so it goes through ``receiveName(_:for:)`` to be written down.
     let namer: TrailStopNamer
 
-    /// Drawing the route with a finger: whether the map takes strokes, and the
-    /// ones still being worked out. See ``trace(_:)``.
+    /// Drawing the route with a finger: whether the map takes strokes, and what
+    /// finds their paths. See ``trace(_:)``.
     let tracing: TrailDraftTracing
-    /// What drawn lines were found to be while a stop was under a finger,
-    /// oldest first. See ``settle(_:as:)``.
-    @ObservationIgnored private var tracesFoundDuringDrag: [(TrailStroke, TrailTrace)] = []
 
     /// The places the stop search was used to pick before. Kept across
     /// launches.
@@ -469,7 +466,7 @@ final class TrailDraftController {
     /// legs either side are asked about. Returns whether the point moved, so
     /// that the map gives a haptic only for a drag.
     @discardableResult func endDrag() -> Bool {
-        defer { settleTracesFoundDuringDrag() }
+        defer { settleFoundLines() }
         guard draft.endDrag() else { return false }
         commitLine()
         resolveLegs()
@@ -479,7 +476,7 @@ final class TrailDraftController {
     /// Puts the held point back and asks nothing.
     func cancelDrag() {
         draft.cancelDrag()
-        settleTracesFoundDuringDrag()
+        settleFoundLines()
     }
 
     /// Turns path-following on or off, and re-resolves what is already drawn.
@@ -505,7 +502,6 @@ final class TrailDraftController {
         // A line whose paths are still being found was drawn onto the drawing
         // this empties.
         tracing.cancel()
-        tracesFoundDuringDrag = []
         // A search still out would land on the emptied drawing and write its
         // places down as a new one, which the next opening would restore.
         finder.clear()
@@ -567,43 +563,32 @@ extension TrailDraftController {
     /// **The line is on the route before its paths are found**, as it was drawn
     /// (``TrailDraft/hold(_:)``), so Save, Back and the end of the launch keep
     /// it. What it came to then replaces it, joined to the route as the route
-    /// is by then (``TrailDraft/settle(_:as:)``).
+    /// is by then (``TrailDraft/settleFoundLines()``).
     func trace(_ stroke: TrailStroke) {
-        guard isEditing else { return }
-        let isTaken = tracing.add(stroke) { [weak self] in
-            self?.tracesAlongPaths ?? false
-        } deliver: { [weak self] trace in
-            self?.settle(stroke, as: trace)
-        }
-        guard isTaken else { return }
+        guard isEditing, tracing.isOn, stroke.isALine else { return }
         traceLine { draft.hold(stroke) }
+        tracing.readHeldLines(of: self)
     }
 
-    /// Puts what a drawn line was found to be on the route, in place of the
-    /// line as it was drawn.
+    /// Takes what a held line was found to be.
     ///
-    /// **Not under a finger.** A stop being dragged is named by its place in
-    /// the route (``TrailWaypointDrag``), and a line settling changes which
-    /// stop stands there, so the answer waits until the finger lets go.
-    private func settle(_ stroke: TrailStroke, as trace: TrailTrace) {
-        guard isEditing else { return }
-        guard draft.drag == nil else {
-            tracesFoundDuringDrag.append((stroke, trace))
-            return
-        }
-        traceLine { draft.settle(stroke, as: trace) }
+    /// **Not onto the route under a finger.** A stop being dragged is named by
+    /// its place in the route (``TrailWaypointDrag``), and a line settling
+    /// changes which stop stands there, so the answer waits until the finger
+    /// lets go.
+    func receive(_ trace: TrailTrace, forLine id: TrailHeldLine.ID) {
+        draft.receive(trace, forLine: id)
+        settleFoundLines()
     }
 
-    private func settleTracesFoundDuringDrag() {
-        guard !tracesFoundDuringDrag.isEmpty else { return }
-        let found = tracesFoundDuringDrag
-        tracesFoundDuringDrag = []
-        for (stroke, trace) in found { settle(stroke, as: trace) }
+    private func settleFoundLines() {
+        guard draft.drag == nil, draft.heldLines.contains(where: { $0.found != nil }) else { return }
+        traceLine { draft.settleFoundLines() }
     }
 
     /// Whether a drawn line is put onto paths: on foot, over the trail graph,
     /// and only while *Follow Paths* is on.
-    private var tracesAlongPaths: Bool {
+    var tracesAlongPaths: Bool {
         draft.snapsToPaths && draft.travelMode == .hiking && canSnapToPaths
     }
 
@@ -620,7 +605,6 @@ extension TrailDraftController {
     /// the stops it passes (``TrailDraft/settleHeldLinesAsDrawn()``).
     private func giveUpOnHeldLines() {
         tracing.cancel()
-        tracesFoundDuringDrag = []
         guard !draft.heldLines.isEmpty else { return }
         draft.settleHeldLinesAsDrawn()
         // And nothing more: the maker is closing, and the next opening measures

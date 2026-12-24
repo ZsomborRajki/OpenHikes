@@ -233,7 +233,7 @@ extension MapCoordinatorTests {
 
         #expect(!coordinator.isTracingStroke)
         #expect(coordinator.traceMap.points.isEmpty)
-        #expect(trailMaker.tracing.pending.isEmpty)
+        #expect(trailMaker.draft.heldLines.isEmpty)
         #expect(trailMaker.draft.waypoints.isEmpty)
         #endif
     }
@@ -313,7 +313,7 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.traceMap.points.isEmpty, "the finger's line is the route's from here")
         #expect(trailMaker.draft.waypoints.count == 2, "on the route as the finger lifts")
-        await settle(until: "the drawn line to settle") { trailMaker.tracing.pending.isEmpty }
+        await settle(until: "the drawn line to settle") { trailMaker.draft.heldLines.isEmpty }
         let start = try #require(trailMaker.draft.waypoints.first)
         let end = try #require(trailMaker.draft.waypoints.last)
         #expect(start.latitude.isApproximatelyEqual(to: from.latitude, absoluteTolerance: 0.0001))
@@ -335,7 +335,7 @@ extension MapCoordinatorTests {
         coordinator.extendTraceStroke(to: CGPoint(x: 204, y: 403), on: map)
         coordinator.endTraceStroke(on: map)
 
-        #expect(trailMaker.tracing.pending.isEmpty)
+        #expect(trailMaker.draft.heldLines.isEmpty)
         #expect(trailMaker.draft.waypoints.isEmpty)
         #endif
     }
@@ -361,7 +361,7 @@ extension MapCoordinatorTests {
         #expect(held.pointCount > 2)
 
         tracer.release()
-        await settle(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settle(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
         await settle(until: "the settled leg to replace the waiting one") {
             coordinator.trailDraftOverlays.count == 1 && coordinator.trailDraftOverlays.first !== held
         }

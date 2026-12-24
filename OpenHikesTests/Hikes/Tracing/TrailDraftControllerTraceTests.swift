@@ -48,14 +48,13 @@ struct TrailDraftControllerTraceTests {
         let stroke = Self.stroke([Self.south, Self.north])
 
         maker.trace(stroke)
-        #expect(maker.tracing.pending == [stroke])
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        #expect(maker.draft.heldLines.map(\.stroke) == [stroke])
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
 
         #expect(maker.draft.waypoints.count == 2)
         #expect(maker.draft.canBeSaved)
         #expect(maker.draft.legs.map(\.snap) == [.snapped])
         #expect(maker.draft.legs.first?.coordinates == stroke.coordinates)
-        #expect(maker.draft.heldLines.isEmpty)
         #expect(tracer.asked.map(\.followingPaths) == [true])
         // Nothing left for the router: the way is the one drawn.
         await TrailDraftRoutingTests.routeAFollowingLeg(to: Ground.onRidge(47.7150), on: maker)
@@ -68,7 +67,7 @@ struct TrailDraftControllerTraceTests {
 
         maker.trace(Self.stroke([Self.south, Self.middle]))
         maker.trace(Self.stroke([Ground.onRidge(47.7051, eastMeters: 10), Self.north]))
-        await settleDelegateHop(until: "both lines to reach their paths") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "both lines to reach their paths") { maker.draft.heldLines.isEmpty }
 
         let stops = [Self.south, Self.middle, Self.north].map(RouteCoordinate.init)
         #expect(maker.draft.waypoints.map(\.routeCoordinate) == stops)
@@ -82,7 +81,7 @@ struct TrailDraftControllerTraceTests {
         maker.setSnapsToPaths(false)
 
         maker.trace(Self.stroke([Self.south, Self.north]))
-        await settleDelegateHop(until: "the drawn line to settle") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the drawn line to settle") { maker.draft.heldLines.isEmpty }
 
         #expect(tracer.asked.map(\.followingPaths) == [false])
         #expect(maker.draft.waypoints.count == 2)
@@ -95,7 +94,7 @@ struct TrailDraftControllerTraceTests {
         let maker = Self.maker(tracer: tracer, router: nil)
 
         maker.trace(Self.stroke([Self.south, Self.north]))
-        await settleDelegateHop(until: "the drawn line to settle") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the drawn line to settle") { maker.draft.heldLines.isEmpty }
 
         #expect(tracer.asked.map(\.followingPaths) == [false])
         #expect(maker.draft.waypoints.count == 2)
@@ -108,7 +107,7 @@ struct TrailDraftControllerTraceTests {
         let stroke = Self.stroke([Self.south, Self.north])
 
         maker.trace(stroke)
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
 
         let stored = store.load()
         #expect(stored.waypoints.count == 2)
@@ -125,7 +124,6 @@ struct TrailDraftControllerTraceTests {
 
         maker.setEditing(false)
 
-        #expect(maker.tracing.pending.isEmpty)
         #expect(!maker.tracing.isOn, "the next opening pans")
         #expect(maker.draft.heldLines.isEmpty)
         // The bend is a stop, so the shape outlives the line.
@@ -141,7 +139,7 @@ struct TrailDraftControllerTraceTests {
         maker.setEditing(true)
         maker.tracing.toggle()
         maker.trace(Self.stroke([Self.north, Ground.onRidge(47.7150)]))
-        await settleDelegateHop(until: "the later line to reach its paths") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the later line to reach its paths") { maker.draft.heldLines.isEmpty }
 
         #expect(maker.draft.waypoints.count == 4)
     }
@@ -158,7 +156,7 @@ struct TrailDraftControllerTraceTests {
         #expect(maker.draft.heldLines.isEmpty)
         tracer.release()
         maker.trace(Self.stroke([Self.middle, Self.north]))
-        await settleDelegateHop(until: "the later line to reach its paths") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the later line to reach its paths") { maker.draft.heldLines.isEmpty }
 
         #expect(maker.draft.waypoints.map(\.routeCoordinate) == [Self.middle, Self.north].map(RouteCoordinate.init))
     }
@@ -204,7 +202,7 @@ struct TrailDraftControllerTraceTests {
         let hike = try #require(TrailDraftSave.hike(from: maker.draft, named: "Ridge", into: context).hike)
         maker.discard()
 
-        #expect(maker.tracing.pending.isEmpty)
+        #expect(maker.draft.heldLines.isEmpty)
         #expect(hike.route.last == RouteCoordinate(Self.north))
         let bend = try #require(stroke.coordinates.dropFirst().first)
         #expect(hike.route.contains(bend), "along the finger's line, not straight to its end")
@@ -229,7 +227,7 @@ struct TrailDraftControllerTraceTests {
         #expect(maker.draft.legs.first?.coordinates != stroke.coordinates, "a new mode owns its shapes")
         tracer.release()
         await settleDelegateHop(until: "the line and its legs to settle") {
-            maker.tracing.pending.isEmpty && !maker.draft.isRouting
+            maker.draft.heldLines.isEmpty && !maker.draft.isRouting
         }
 
         #expect(tracer.asked.map(\.followingPaths) == [true, false])
@@ -258,7 +256,7 @@ struct TrailDraftControllerTraceTests {
         // The saddle becomes the start while the line is read.
         maker.arrangeRows(maker.draft.rows(1, 0, 2))
         tracer.release()
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
 
         let stops = [Self.middle, Self.south, Self.north].map(RouteCoordinate.init)
         #expect(maker.draft.waypoints.map(\.routeCoordinate) == stops)
@@ -276,7 +274,7 @@ struct TrailDraftControllerTraceTests {
         #expect(maker.beginDrag(ofWaypointAt: 0))
 
         tracer.release()
-        await settleDelegateHop(until: "the line to be read") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line to be read") { maker.draft.heldLines.first?.found != nil }
         #expect(maker.draft.legs.last?.snap == .routing, "still as it was drawn")
 
         maker.cancelDrag()
@@ -293,7 +291,7 @@ struct TrailDraftControllerTraceTests {
         let maker = Self.maker(tracer: StubTrailStrokeTracer(), store: store)
         let stroke = Self.stroke([Self.south, Ground.onRidge(47.7050, eastMeters: 80), Self.north])
         maker.trace(stroke)
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
         try #require(store.load().chosenLegs.map(\.coordinates) == [stroke.coordinates])
         maker.setEditing(false)
 
@@ -326,7 +324,7 @@ struct TrailDraftControllerTraceTests {
         let stroke = Ground.stroke(through: [Ground.onRidge(pathStart), Ground.onRidge(pathEnd)], reach: 300)
 
         maker.trace(stroke)
-        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
 
         let leg = try #require(maker.draft.legs.first)
         #expect(leg.coordinates.first == RouteCoordinate(pin))
@@ -344,6 +342,6 @@ struct TrailDraftControllerTraceTests {
 
         maker.trace(Self.stroke([Self.south, Self.north]))
 
-        #expect(maker.tracing.pending.isEmpty)
+        #expect(maker.draft.heldLines.isEmpty)
     }
 }
