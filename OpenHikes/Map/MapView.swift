@@ -270,8 +270,7 @@ struct MapView: MapViewRepresentable, Equatable {
         // Set before MapKit has the overlay, and never touched afterwards.
         overlay.canReplaceMapContent = true
         overlay.maximumZ = tileSource.maximumZ
-        // Below the route line, which is also added at `.aboveLabels`.
-        mapView.insertOverlay(overlay, at: 0, level: .aboveLabels)
+        coordinator.overlayStack.insert([overlay], at: .tiles, on: mapView)
         coordinator.tileOverlay = overlay
         #if DEBUG
         Self.logger.debug("Installed tile overlay for \(key, privacy: .public)")
@@ -459,28 +458,8 @@ struct MapView: MapViewRepresentable, Equatable {
         // Before the overlay goes on, because MapKit asks for its renderer from
         // that call on.
         coordinator.cutRoute(route)
-        if let ground = coordinator.groundOverlay {
-            // Above the shared hikes' lines, the library's and the open
-            // preview's, which lie in that order in this level. Naming the tile
-            // overlay would slide this line under all of them.
-            let below: any MKOverlay = coordinator.communityRoutes.last(where: \.line.isPreviewed)?.polyline
-                ?? coordinator.libraryMap.overlay
-                ?? coordinator.communityRoutes.last?.polyline
-                ?? ground
-            mapView.insertOverlay(polyline, above: below)
-        } else {
-            mapView.addOverlay(polyline, level: .aboveLabels)
-        }
-        addInferredOverlays(route, on: mapView, coordinator, above: polyline)
-        // Above the inferred stretches, not the line: `insertOverlay(_:above:)`
-        // inserts just above what it is given, so naming the line again would
-        // put these underneath.
-        addPausedOverlays(
-            route,
-            on: mapView,
-            coordinator,
-            above: coordinator.inferredRouteOverlays.last ?? polyline
-        )
+        coordinator.overlayStack.insert([polyline], at: .route, on: mapView)
+        addQualifiedStretches(of: route, on: mapView, coordinator)
 
         if !coordinator.hasFittedRoute {
             coordinator.hasFittedRoute = true
@@ -557,44 +536,23 @@ extension MapView {
 // MARK: - The route's qualified stretches
 
 extension MapView {
-    /// Draws the stretches that were inferred over the solid line, which stays
-    /// whole underneath: dashes in a hole would read as a gap in the route.
-    private func addInferredOverlays(
-        _ route: DisplayedRoute,
+    /// Draws the inferred stretches over the solid line, which stays whole
+    /// underneath: dashes in a hole would read as a gap in the route.
+    ///
+    /// And the paused ones in the gaps the line leaves for them: a paused leg is
+    /// not trail, and over a solid line a drive between two walked pieces read as
+    /// one. The overlay is still the whole route, which the fit and the scrub
+    /// measure, and only its stroke has gaps: see
+    /// `DirectionalPolylineRenderer+Pauses.swift`.
+    private func addQualifiedStretches(
+        of route: DisplayedRoute,
         on mapView: MKMapView,
-        _ coordinator: Coordinator,
-        above base: MKPolyline
+        _ coordinator: Coordinator
     ) {
-        guard !route.inferredSegments.isEmpty else { return }
-        let overlays = route.inferredSegments.map { segment in
-            MKPolyline(coordinates: segment, count: segment.count)
-        }
-        coordinator.inferredRouteOverlays = overlays
-        for overlay in overlays {
-            mapView.insertOverlay(overlay, above: base)
-        }
-    }
-
-    /// Draws the stretches the recording was paused across, in the gaps the
-    /// route line leaves for them: a paused leg is not trail, and over a solid
-    /// line a drive between two walked pieces read as one. The overlay is still
-    /// the whole route, which the fit and the scrub measure, and only its stroke
-    /// has gaps: see `DirectionalPolylineRenderer+Pauses.swift`. These go on
-    /// last, so a stretch that is both paused and inferred shows the pause.
-    private func addPausedOverlays(
-        _ route: DisplayedRoute,
-        on mapView: MKMapView,
-        _ coordinator: Coordinator,
-        above base: MKPolyline
-    ) {
-        guard !route.pausedSegments.isEmpty else { return }
-        let overlays = route.pausedSegments.map { segment in
-            MKPolyline(coordinates: segment, count: segment.count)
-        }
-        coordinator.pausedRouteOverlays = overlays
-        for overlay in overlays {
-            mapView.insertOverlay(overlay, above: base)
-        }
+        coordinator.inferredRouteOverlays = route.inferredSegments.map { MKPolyline(coordinates: $0, count: $0.count) }
+        coordinator.pausedRouteOverlays = route.pausedSegments.map { MKPolyline(coordinates: $0, count: $0.count) }
+        coordinator.overlayStack.insert(coordinator.inferredRouteOverlays, at: .inferred, on: mapView)
+        coordinator.overlayStack.insert(coordinator.pausedRouteOverlays, at: .paused, on: mapView)
     }
 }
 

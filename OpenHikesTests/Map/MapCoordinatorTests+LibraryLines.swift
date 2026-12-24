@@ -218,7 +218,7 @@ extension MapCoordinatorTests {
         let shared = try #require(drawn.firstIndex { $0 === coordinator.communityRoutes.last?.polyline })
         let library = try #require(drawn.firstIndex { $0 === coordinator.libraryMap.overlay })
         let route = try #require(drawn.firstIndex { $0 === coordinator.routeOverlay })
-        let ground = try #require(drawn.firstIndex { $0 === coordinator.groundOverlay })
+        let ground = try #require(drawn.firstIndex { $0 === coordinator.tileOverlay })
         #expect(ground < shared)
         #expect(shared < library)
         #expect(library < route)
@@ -409,7 +409,7 @@ extension MapCoordinatorTests {
         func position(of overlay: (any MKOverlay)?) throws -> Int {
             try #require(drawn.firstIndex { $0 === overlay })
         }
-        let ground = try position(of: coordinator.groundOverlay)
+        let ground = try position(of: coordinator.tileOverlay)
         let shared = try position(of: coordinator.communityRoutes.first { !$0.line.isPreviewed }?.polyline)
         let library = try position(of: coordinator.libraryMap.overlay)
         let preview = try position(of: coordinator.communityRoutes.first(where: \.line.isPreviewed)?.polyline)
