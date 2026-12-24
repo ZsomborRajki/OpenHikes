@@ -204,6 +204,7 @@ extension MapView {
         /// card's button would add.
         var trailDraftPreview = TrailDraftPreviewLayer()
         var trailDraftPlaceAnnotations: [TrailPlaceAnnotation] = []
+        var trailDraftPhotoAnnotations: [TrailDraftPhotoAnnotation] = []
         /// The places of the hike whose screen is pushed. Never on screen with the
         /// maker's: ``TrailPlacePinController`` withdraws these the moment its
         /// screen is not on top.
@@ -257,6 +258,7 @@ extension MapView {
         var owesWeatherTheHiker = false
 
         var communityAnnotations: [CommunityMapAnnotation] = []
+        var communityCommonsPhotoAnnotations: [CommunityCommonsPhotoAnnotation] = []
         /// The markers where the open preview's photographs were taken, empty when
         /// no preview is up.
         var communityPhotoAnnotations: [CommunityPhotoMapAnnotation] = []

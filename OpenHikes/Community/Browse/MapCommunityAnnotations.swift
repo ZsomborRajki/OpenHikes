@@ -20,7 +20,8 @@ import UIKit
 final class CommunityMapAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "communityHikePin"
 
-    let listing: CommunityListing
+    /// The hike as the last answer had it, which is what a tap opens.
+    private(set) var listing: CommunityListing
     @objc dynamic let coordinate: CLLocationCoordinate2D
     @objc let title: String?
     /// The row's line without the photo count, which a callout has no room for.
@@ -32,6 +33,16 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
         title = listing.title
         subtitle = Self.calloutSubtitle(for: listing)
         super.init()
+    }
+
+    /// Takes on `listing` where only its date is new, as it is for a curated
+    /// route each time one is fetched. Answers whether it did.
+    func update(to listing: CommunityListing) -> Bool {
+        var dated = listing
+        dated.publishedAt = self.listing.publishedAt
+        guard dated == self.listing else { return false }
+        self.listing = listing
+        return true
     }
 
     /// "8.0 km · by Anna", or "8.0 km · Loop" for a route nobody published. A
@@ -79,8 +90,7 @@ extension MapView.Coordinator {
     /// see ``withdrawCommunityForDrawing(_:on:)``.
     private func applyCommunityAnswer(_ browser: CommunityBrowser, on mapView: MKMapView) {
         applyCommunityPins(isDrawingTrail ? [] : browser.nearbyListings, on: mapView)
-        // The area's photographs come and go with the rows. Each apply has its
-        // own guard. See `MapCommunityCommonsPhotos.swift`.
+        // The area's photographs come and go with the rows.
         applyCommunityCommonsPhotos(isDrawingTrail ? [] : browser.commonsPins, on: mapView)
     }
 
@@ -102,22 +112,12 @@ extension MapView.Coordinator {
         applyCommunityRoutes(drawnCommunityRoutes(of: community), on: mapView)
     }
 
-    /// Rebuilds the pins wholesale: at most a page of them, when a request
-    /// lands or a block hides somebody. The guard keeps a republish of the same
-    /// listings from dropping every marker again.
     func applyCommunityPins(_ listings: [CommunityListing], on mapView: MKMapView) {
-        guard communityAnnotations.map(\.listing) != listings else { return }
-        if !communityAnnotations.isEmpty {
-            mapView.removeAnnotations(communityAnnotations)
-            communityAnnotations = []
-            // One of them may have been the open callout — see
-            // ``refreshOpenCallout(on:)``.
-            refreshOpenCallout(on: mapView)
+        showPins(listings, in: \.communityAnnotations, on: mapView) { pin, listing in
+            pin.update(to: listing)
+        } make: { listing in
+            CommunityMapAnnotation(listing: listing)
         }
-        guard !listings.isEmpty else { return }
-        let annotations = listings.map(CommunityMapAnnotation.init)
-        communityAnnotations = annotations
-        mapView.addAnnotations(annotations)
     }
 
     /// A marker in this listing's own color, so that it can be matched to its

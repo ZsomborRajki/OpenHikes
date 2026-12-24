@@ -22,6 +22,9 @@ extension MapCoordinatorTests {
         static let bendLongitude: Double = 12.8802
         static let summitLatitude: Double = 47.6412
         static let summitLongitude: Double = 12.8955
+        static let saddleLatitude: Double = 47.6350
+        static let saddleLongitude: Double = 12.8870
+        static let step: Double = 0.0001
         static let startTimestamp: TimeInterval = 1_700_000_000
     }
 
@@ -32,6 +35,10 @@ extension MapCoordinatorTests {
     private static let summit = CLLocationCoordinate2D(
         latitude: PhotoAnchor.summitLatitude,
         longitude: PhotoAnchor.summitLongitude
+    )
+    private static let saddle = CLLocationCoordinate2D(
+        latitude: PhotoAnchor.saddleLatitude,
+        longitude: PhotoAnchor.saddleLongitude
     )
 
     @Test("a hike with no photos puts nothing on the map")
@@ -98,6 +105,101 @@ extension MapCoordinatorTests {
         coordinator.applyPhotoPins(PhotoMapPin.pins(for: [photo]), on: map)
 
         #expect(coordinator.photoAnnotations.first === original)
+    }
+
+    /// The gallery and the camera both change the list under an open callout.
+    @Test("a photograph open in its callout stays open while others are added, deleted and reordered")
+    func anOpenPhotoStaysOpenWhileOthersChange() async throws {
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+
+        let first = Self.photo(at: Self.bend, offset: 0)
+        let second = Self.photo(at: Self.summit, offset: 60)
+        let third = Self.photo(at: Self.saddle, offset: 120)
+        let token = photoPins.attach([first, second]) { _ in /* unused */ }
+        await settle(until: "the photo pins to reach the map") {
+            coordinator.photoAnnotations.count == 2
+        }
+        let open = try #require(coordinator.photoAnnotations.first)
+        map.selectAnnotation(open, animated: false)
+
+        for photos in [[first, second, third], [first, third], [third, first]] {
+            photoPins.update(photos, token: token)
+            await settle(until: "the pins to be the published ones") {
+                coordinator.photoAnnotations.map(\.pin.id) == photos.map(\.id)
+            }
+            #expect(coordinator.photoAnnotations.contains { $0 === open })
+            #expect(map.selectedAnnotations.contains { $0 === open })
+            #expect(map.annotations.count { $0 is PhotoMapAnnotation } == photos.count)
+        }
+
+        photoPins.update([third], token: token)
+        await settle(until: "the deleted photo's pin to go") { coordinator.photoAnnotations.count == 1 }
+        #expect(!map.annotations.contains { $0 === open })
+        #expect(map.selectedAnnotations.isEmpty)
+    }
+
+    @Test("another photograph at the open one's point changes what its pin says, and leaves it open")
+    func aSharedPointKeepsItsPin() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        // Only a map in a window has views of its own to bring up to date.
+        let controller = UIViewController()
+        controller.view = map
+        let host = try HostedWindow(controller: controller)
+        defer { host.dismiss() }
+
+        let first = Self.photo(at: Self.bend, offset: 0)
+        map.setCenter(Self.bend, animated: false)
+        let token = photoPins.attach([first]) { _ in /* unused */ }
+        await host.settle(until: "the photo pin to be drawn") {
+            coordinator.photoAnnotations.first.flatMap { map.view(for: $0) } != nil
+        }
+        let open = try #require(coordinator.photoAnnotations.first)
+        map.selectAnnotation(open, animated: false)
+        let view = try #require(map.view(for: open))
+        let preview = try #require(view.detailCalloutAccessoryView as? PhotoCalloutPreview)
+
+        photoPins.update([first, Self.photo(at: Self.bend, offset: 60)], token: token)
+        await settle(until: "the pin to speak for both") { coordinator.photoAnnotations.first?.pin.count == 2 }
+
+        #expect(coordinator.photoAnnotations.first === open)
+        #expect(map.selectedAnnotations.contains { $0 === open })
+        #expect(open.subtitle == "First of 2 photos taken here")
+        #expect(view.accessibilityLabel?.hasPrefix("2 photos taken here") == true)
+        #expect(preview.accessibilityLabel?.contains("first of 2 taken here") == true)
+
+        photoPins.update([first], token: token)
+        await settle(until: "the pin to speak for one again") { coordinator.photoAnnotations.first?.pin.count == 1 }
+        #expect(coordinator.photoAnnotations.first === open)
+        #expect(open.subtitle == nil)
+        #expect(view.accessibilityLabel?.hasPrefix("Photo taken") == true)
+        #endif
+    }
+
+    @Test("a photograph added to a hike with fifty puts one marker on the map and takes none off")
+    func anAddedPhotographMovesNoOtherMarker() {
+        let coordinator = MapView.Coordinator()
+        let map = MarkerCountingMap()
+        let photos = (0...50).map { index in
+            Self.photo(
+                at: CLLocationCoordinate2D(
+                    latitude: PhotoAnchor.bendLatitude + Double(index) * PhotoAnchor.step,
+                    longitude: PhotoAnchor.bendLongitude
+                ),
+                offset: TimeInterval(index)
+            )
+        }
+        coordinator.applyPhotoPins(PhotoMapPin.pins(for: Array(photos.dropLast())), on: map)
+        #expect(map.added == 50)
+
+        coordinator.applyPhotoPins(PhotoMapPin.pins(for: photos), on: map)
+
+        #expect(map.added == 51)
+        #expect(map.removed == 0)
     }
 
     @Test("a selection from the gallery opens that pin's callout")
@@ -330,6 +432,27 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    @Test("a load that lands after the pin's count changed speaks the new count")
+    func aLateLoadSpeaksTheNewCount() async {
+        #if os(iOS)
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photo-callout-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = HikePhotoStore(storageRoot: root)
+        let photos = [Self.photo(at: Self.bend, offset: 0), Self.photo(at: Self.bend, offset: 60)]
+        let preview = PhotoCalloutPreview()
+
+        for pin in PhotoMapPin.pins(for: Array(photos.prefix(1))) + PhotoMapPin.pins(for: photos) {
+            preview.show(pin, store: store) { _ in /* unused */ }
+        }
+        await settle(until: "the callout to find the photo is not on this device") {
+            preview.accessibilityLabel?.hasSuffix("not on this device") == true
+        }
+
+        #expect(preview.accessibilityLabel?.contains("first of 2 taken here") == true)
+        #endif
+    }
+
     /// The one answer a reselect does not keep: the download may succeed now,
     /// and the callout is where the hiker asks again.
     @Test("reselecting a pin whose Commons copy did not download asks for it again")
@@ -401,5 +524,22 @@ extension MapCoordinatorTests {
             capturedAt: Date(timeIntervalSince1970: PhotoAnchor.startTimestamp).addingTimeInterval(offset),
             coordinate: coordinate
         )
+    }
+}
+
+/// Counts the annotations put on and taken off, each of which the hiker sees
+/// drop or vanish.
+private final class MarkerCountingMap: MKMapView {
+    private(set) var added = 0
+    private(set) var removed = 0
+
+    override func addAnnotations(_ annotations: [any MKAnnotation]) {
+        added += annotations.count
+        super.addAnnotations(annotations)
+    }
+
+    override func removeAnnotations(_ annotations: [any MKAnnotation]) {
+        removed += annotations.count
+        super.removeAnnotations(annotations)
     }
 }

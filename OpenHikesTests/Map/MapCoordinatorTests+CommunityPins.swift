@@ -93,6 +93,34 @@ extension MapCoordinatorTests {
         #expect(coordinator.communityAnnotations.first === original)
     }
 
+    /// The merged answer lands over its own first half, which is what the hiker
+    /// has been reading. A curated route comes back under another fetch date.
+    @Test("a callout stays open while the rest of the answer lands, a route fetched again included")
+    func anOpenSharedHikeStaysOpen() throws {
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        var route = CommunityListing.stub(id: "route")
+        route.origin = .openStreetMap(relationID: 1, facts: CuratedTrailFacts())
+        coordinator.applyCommunityPins([route], on: map)
+        let open = try #require(coordinator.communityAnnotations.first)
+        map.selectAnnotation(open, animated: false)
+
+        route.publishedAt += 60
+        coordinator.applyCommunityPins([.stub(id: "ridge", latitude: 47.64), route], on: map)
+
+        #expect(coordinator.communityAnnotations.map(\.listing.id) == ["ridge", "route"])
+        #expect(coordinator.communityAnnotations.last === open)
+        #expect(open.listing == route, "a tap opens the newest answer")
+        #expect(map.selectedAnnotations.contains { $0 === open })
+
+        route.title = "Renamed"
+        coordinator.applyCommunityPins([route], on: map)
+
+        #expect(coordinator.communityAnnotations.map(\.title) == ["Renamed"])
+        #expect(map.annotations.compactMap { $0 as? CommunityMapAnnotation }.map(\.title) == ["Renamed"])
+    }
+
     @Test("a shared hike is a marker with a callout that opens it")
     func aCommunityPinUsesMapKitsMarkerAndCallout() async throws {
         #if os(iOS)

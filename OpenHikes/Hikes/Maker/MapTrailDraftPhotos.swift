@@ -16,17 +16,18 @@ import MapKit
 import UIKit
 #endif
 
-/// One of the maker's photographs on the map: its own class, so that the maker
-/// reads back only its own (``CommonsPhotoAnnotation``).
+/// One of the maker's photographs on the map: see ``CommonsPhotoAnnotation``.
 final class TrailDraftPhotoAnnotation: CommonsPhotoAnnotation {
     static let reuseIdentifier = "trailDraftPhoto"
 }
 
 extension MapView.Coordinator {
-    /// Puts the maker's photographs on the map, leaving the *Community* tab's
-    /// alone (``applyCommonsPhotos(_:as:on:)``).
     func applyTrailDraftPhotos(_ photos: [CommonsPhoto], on mapView: MKMapView) {
-        applyCommonsPhotos(photos, as: TrailDraftPhotoAnnotation.self, on: mapView)
+        showPins(photos, in: \.trailDraftPhotoAnnotations, on: mapView) { pin, photo in
+            pin.photo == photo
+        } make: { photo in
+            TrailDraftPhotoAnnotation(photo: photo)
+        }
     }
 
     func trailDraftPhotoView(for annotation: TrailDraftPhotoAnnotation, on mapView: MKMapView) -> MKAnnotationView {

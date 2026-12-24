@@ -28,6 +28,7 @@ extension MapCoordinatorTests {
     private enum Place {
         static let longitude: Double = -122.0300
         static let middle: Double = 37.3350
+        static let step: Double = 0.001
     }
 
     private static func placeCoordinate(_ latitude: Double) -> CLLocationCoordinate2D {
@@ -152,6 +153,71 @@ extension MapCoordinatorTests {
         await settle(until: "the found place to be taken down") {
             coordinator.placesAroundMap.annotations.isEmpty
         }
+        #endif
+    }
+
+    /// The hike's own, the maker's and the pale ones alike.
+    @Test("a place renamed, moved or given another kind changes its own pin alone")
+    func aChangedPlaceChangesItsOwnPin() throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        let hut = TrailPlaceRow(
+            place: TrailPlace(coordinate: Self.placeCoordinate(Place.middle + Place.step), symbol: .shelter),
+            offRouteMeters: 400
+        )
+        let unchanged = TrailPlaceRow(place: Self.spring)
+        var renamed = unchanged
+        renamed.place.name = "Old Spring"
+        var moved = renamed
+        moved.place.latitude -= Place.step
+        var caution = moved
+        caution.place.symbol = .caution
+        // Farther off a line that was drawn on: nothing the pin says.
+        var farther = hut
+        farther.offRouteMeters = 500
+
+        coordinator.applyTrailDraftPlaces([unchanged, hut], on: map)
+        let standing = try #require(coordinator.trailDraftPlaceAnnotations.last)
+
+        for rows in [[renamed, hut], [moved, hut], [caution, hut], [hut, caution], [farther, caution]] {
+            coordinator.applyTrailDraftPlaces(rows, on: map)
+
+            #expect(coordinator.trailDraftPlaceAnnotations.map(\.place) == rows.map(\.place))
+            #expect(coordinator.trailDraftPlaceAnnotations.contains { $0 === standing })
+            #expect(map.annotations.count { $0 is TrailPlaceAnnotation } == rows.count)
+        }
+        #endif
+    }
+
+    @Test("a found place that joins the hike takes its own pale pin off and leaves the others")
+    func anAddedCandidateLeavesTheOthers() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        let hut = TrailPlaceRow(
+            place: TrailPlace(coordinate: Self.placeCoordinate(Place.middle + Place.step), symbol: .shelter)
+        )
+        let token = placePins.around.attach(TrailPlacesAround.Handlers(
+            select: { _ in /* not asked */ },
+            searchArea: { /* not asked */ },
+            dropPin: { _ in /* not asked */ }
+        ))
+        placePins.around.show([TrailPlaceRow(place: Self.spring), hut], token: token)
+        await settle(until: "the found places to be pinned") {
+            coordinator.placesAroundMap.annotations.count == 2
+        }
+        let standing = try #require(coordinator.placesAroundMap.annotations.last)
+
+        placePins.around.show([hut], token: token)
+        await settle(until: "the added place's pale pin to go") {
+            coordinator.placesAroundMap.annotations.count == 1
+        }
+
+        #expect(coordinator.placesAroundMap.annotations.first === standing)
+        #expect(map.annotations.count { $0 is TrailPlaceAnnotation } == 1)
         #endif
     }
 

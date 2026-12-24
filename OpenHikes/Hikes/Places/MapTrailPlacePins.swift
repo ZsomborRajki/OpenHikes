@@ -259,12 +259,15 @@ extension MapView.Coordinator {
         // The placeholder is not among the others: it stands still while the
         // map moves under it.
         let placeholderID = controller.placeholderID
-        applyPlaceAnnotations(
+        showPins(
             controller.rows.filter { $0.id != placeholderID },
-            belongsToDraft: false,
-            to: \.hikePlaceAnnotations,
+            in: \.hikePlaceAnnotations,
             on: mapView
-        )
+        ) { pin, row in
+            pin.matches(row)
+        } make: { row in
+            TrailPlaceAnnotation(row: row, belongsToDraft: false)
+        }
         applyPlacePlacement(controller, on: mapView)
         reobserving(self, mapView, controller) {
             _ = controller.rows
@@ -277,41 +280,10 @@ extension MapView.Coordinator {
     /// The maker's own places, called from ``applyTrailDraft(_:on:)`` and not
     /// observed here, because they are drawn only while the maker is up.
     func applyTrailDraftPlaces(_ rows: [TrailPlaceRow], on mapView: MKMapView) {
-        applyPlaceAnnotations(
-            rows,
-            belongsToDraft: true,
-            to: \.trailDraftPlaceAnnotations,
-            on: mapView
-        )
-    }
-
-    /// Rebuilds one source's pins wholesale: a few dozen, a few times a
-    /// session. The guard compares whole rows, because a place can change its
-    /// glyph, its heading and its name without moving.
-    private func applyPlaceAnnotations(
-        _ rows: [TrailPlaceRow],
-        belongsToDraft: Bool,
-        to storage: ReferenceWritableKeyPath<MapView.Coordinator, [TrailPlaceAnnotation]>,
-        on mapView: MKMapView
-    ) {
-        let drawn = self[keyPath: storage]
-        guard drawn.count != rows.count
-            || !zip(drawn, rows).allSatisfy({ annotation, row in
-                annotation.matches(row, belongsToDraft: belongsToDraft)
-            })
-        else { return }
-
-        if !drawn.isEmpty {
-            mapView.removeAnnotations(drawn)
-            self[keyPath: storage] = []
-            // The tidy-up every removal of annotations makes.
-            refreshOpenCallout(on: mapView)
+        showPins(rows, in: \.trailDraftPlaceAnnotations, on: mapView) { pin, row in
+            pin.matches(row)
+        } make: { row in
+            TrailPlaceAnnotation(row: row, belongsToDraft: true)
         }
-        guard !rows.isEmpty else { return }
-        let annotations = rows.map { row in
-            TrailPlaceAnnotation(row: row, belongsToDraft: belongsToDraft)
-        }
-        self[keyPath: storage] = annotations
-        mapView.addAnnotations(annotations)
     }
 }

@@ -121,7 +121,11 @@ struct PlacesAroundMapState {
 extension MapView.Coordinator {
     func observePlacesAround(_ around: TrailPlacesAround, on mapView: MKMapView, animated: Bool = false) {
         placesAroundMap.around = around
-        applyPlaceCandidates(around.candidates, on: mapView)
+        showPins(around.candidates, in: \.placesAroundMap.annotations, on: mapView) { pin, row in
+            pin.matches(row)
+        } make: { row in
+            TrailPlaceAnnotation(row: row, belongsToDraft: false, isCandidate: true)
+        }
         applyPlacesAroundSearchVisibility(animated: animated)
         reobserving(self, mapView, around) {
             _ = around.candidates
@@ -133,22 +137,6 @@ extension MapView.Coordinator {
         } onChange: { coordinator, map, model in
             coordinator.observePlacesAround(model, on: map, animated: true)
         }
-    }
-
-    /// Rebuilds the pale pins wholesale: a few dozen, a few times a visit.
-    private func applyPlaceCandidates(_ rows: [TrailPlaceRow], on mapView: MKMapView) {
-        let drawn = placesAroundMap.annotations
-        guard drawn.count != rows.count
-            || !zip(drawn, rows).allSatisfy({ annotation, row in annotation.matches(row, belongsToDraft: false) })
-        else { return }
-        if !drawn.isEmpty {
-            mapView.removeAnnotations(drawn)
-            placesAroundMap.annotations = []
-        }
-        guard !rows.isEmpty else { return }
-        let annotations = rows.map { TrailPlaceAnnotation(row: $0, belongsToDraft: false, isCandidate: true) }
-        placesAroundMap.annotations = annotations
-        mapView.addAnnotations(annotations)
     }
 
     /// Shows the pill while the screen is up and this launch can search. The

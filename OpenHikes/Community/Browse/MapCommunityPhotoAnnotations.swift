@@ -159,19 +159,14 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Opens a pin's callout because the gallery asked for it. A request whose
-    /// pin is not on the map yet is kept.
+    /// Opens a pin's callout because the gallery asked for it.
     func applyCommunityPhotoPinSelection(
         _ selection: CommunityPhotoPinSelection?,
         on mapView: MKMapView
     ) {
-        guard let selection,
-              appliedCommunityPhotoPinSelection != selection.token else { return }
-        guard let annotation = communityPhotoAnnotations.first(
-            where: { $0.photo.fileURL == selection.file }
-        ) else { return }
-        appliedCommunityPhotoPinSelection = selection.token
-        mapView.selectAnnotation(annotation, animated: true)
+        guard let selection else { return }
+        let pin = communityPhotoAnnotations.first { $0.photo.fileURL == selection.file }
+        selectPin(pin, token: selection.token, applied: \.appliedCommunityPhotoPinSelection, on: mapView)
     }
 
     /// A camera in a marker, with the photograph in the callout it opens.
