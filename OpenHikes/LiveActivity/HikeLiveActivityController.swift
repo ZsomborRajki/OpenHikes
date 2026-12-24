@@ -262,7 +262,7 @@ final class HikeLiveActivityController {
         if panel != nil {
             finish(finalState: nil, dismissAfter: nil)
         }
-        for kind in HikeActivityKind.allCases {
+        for kind in [HikeActivityKind.following, .recording] {
             endUnowned(kind)
         }
     }
@@ -406,10 +406,11 @@ final class HikeLiveActivityController {
             if replacesPanel {
                 await presenter.end(finalState: nil, dismissAfter: nil)
             }
-            // The follow can also be one an earlier launch left.
-            if request.attributes.subject.isRecording {
-                await presenter.endUnowned(.following)
-            }
+            // The panel replaced can also be a follow's that an earlier launch
+            // left. This walk's own stays, for the start below to adopt.
+            await presenter.endUnowned(
+                request.attributes.subject.hikeID.map(HikeActivityKind.followingOther) ?? .following
+            )
             let isRunning = await presenter.start(
                 request.attributes,
                 state: request.state,

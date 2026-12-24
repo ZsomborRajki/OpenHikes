@@ -16,14 +16,17 @@ import OpenHikesShared
 /// it cannot name the walk: when a recording's journal is missing, so is its
 /// session's identifier, and all the app knows is that no recording may be on
 /// the Lock Screen.
-enum HikeActivityKind: CaseIterable, Equatable {
+enum HikeActivityKind: Equatable {
     case following
+    /// Every followed trail but one, whose panel belongs to a walk that goes on.
+    case followingOther(than: UUID)
     case recording
 
     func matches(_ subject: HikeActivityAttributes.Subject?) -> Bool {
         guard let subject else { return false }
         switch self {
         case .following: return !subject.isRecording
+        case .followingOther(let hikeID): return !subject.isRecording && subject.hikeID != hikeID
         case .recording: return subject.isRecording
         }
     }
