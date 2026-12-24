@@ -288,4 +288,15 @@ struct WalkShareStepTests {
         #expect(spoken.hasPrefix(WalkShareRegion.topLeft.spoken))
         #expect(spoken.contains("150"))
     }
+
+    @Test("a box's size on an exact half is said rounded up, as every percentage is")
+    func spokenSizeRoundsAHalfUp() throws {
+        let model = Self.model()
+        model.noteSize(Self.box, of: .stats)
+        model.resize(.stats, to: 0.625)
+
+        let spoken = try #require(model.spokenPlacement(of: .stats))
+
+        #expect(spoken.contains("63"), "spoken as \(spoken)")
+    }
 }

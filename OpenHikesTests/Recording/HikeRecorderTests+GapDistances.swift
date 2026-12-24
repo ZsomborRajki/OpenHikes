@@ -2,9 +2,10 @@
 //  HikeRecorderTests+GapDistances.swift
 //  OpenHikesTests
 //
-//  How far the pedometer says a stretch with no fixes was, and what Stop does
-//  with it: the distance chooses the way the stretch is drawn, and with it the
-//  hike's own.
+//  How far the pedometer says a stretch with no fixes was, and what the save
+//  prepares from it: the distance chooses the way the stretch is drawn, and with
+//  it the hike's own. That Stop keeps the line prepared is
+//  `HikeRecorderTests+Checks.swift`'s.
 //
 
 import Foundation
@@ -75,8 +76,8 @@ extension HikeRecorderTests {
 
     /// Two ways of much the same length lead across the stretch, so nothing but
     /// the distance can tell which was walked.
-    @Test("a stretch without fixes is saved along the way the pedometer's distance fits", arguments: [true, false])
-    func pedometerChoosesTheWaySaved(hasPedometer: Bool) async throws {
+    @Test("a stretch without fixes is drawn along the way the pedometer's distance fits", arguments: [true, false])
+    func pedometerChoosesTheWayDrawn(hasPedometer: Bool) async throws {
         let north = TrailGraph.fork.edges
             .filter { $0.name != "South Fork" }
             .reduce(0) { $0 + $1.lengthMeters }

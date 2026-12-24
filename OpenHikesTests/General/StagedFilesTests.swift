@@ -37,23 +37,22 @@ struct StagedFilesTests {
         #expect(!FileManager.default.fileExists(atPath: first.path))
     }
 
-    /// Dated a minute either side of the lifetime, after the file is in: writing
-    /// it dates the directory.
+    /// Shared 61 and 59 minutes ago, and dated after the file is in: writing it
+    /// dates the directory.
     @Test("a share gets an empty directory, and clears only what was shared too long ago to be read still")
     func shareClearsWhatEarlierSharesLeft() throws {
         let files = FileManager.default
-        let stale = try Self.directory(holdingAFileIn: StagedFiles.shareParent)
-        let recent = try Self.directory(holdingAFileIn: StagedFiles.shareParent)
-        for (directory, age) in [(stale, StagedFiles.shareLifetime + 60), (recent, StagedFiles.shareLifetime - 60)] {
-            try files.setAttributes([.modificationDate: Date.now - age], ofItemAtPath: directory.path)
-        }
+        let parent = Scratch.path()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let stale = try Self.directory(holdingAFileIn: parent)
+        let recent = try Self.directory(holdingAFileIn: parent)
+        try files.setAttributes([.modificationDate: now - 61 * 60], ofItemAtPath: stale.path)
+        try files.setAttributes([.modificationDate: now - 59 * 60], ofItemAtPath: recent.path)
 
-        let shared = try StagedFiles.shareDirectory()
-        defer {
-            for directory in [stale, recent, shared] { try? files.removeItem(at: directory) }
-        }
+        let shared = try StagedFiles.shareDirectory(in: parent, now: now)
 
-        #expect(shared.deletingLastPathComponent().lastPathComponent == "GPXExports")
+        #expect(StagedFiles.shareParent.lastPathComponent == "GPXExports")
+        #expect(shared.deletingLastPathComponent().standardizedFileURL == parent.standardizedFileURL)
         #expect(try files.contentsOfDirectory(atPath: shared.path).isEmpty)
         #expect(!files.fileExists(atPath: stale.path))
         #expect(files.fileExists(atPath: recent.appendingPathComponent("photo.jpeg").path))
