@@ -186,6 +186,7 @@ struct RecordingPhotoPinTests {
                     ),
                     stopQuestion: RecordingStopQuestion(recorder: recorder, endings: EventFeed()),
                     mapController: MapController(),
+                    claimsFirstFraming: { true },
                     photoPins: photoPins,
                     onOpenPhoto: { [weak self] hike, photo in
                         self?.opened.append((hike, photo))

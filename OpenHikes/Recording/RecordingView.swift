@@ -16,6 +16,9 @@ struct RecordingView: View {
     /// What the bar's Stop asks, which the map's capsule asks too.
     let stopQuestion: RecordingStopQuestion
     var mapController: MapController
+    /// Whether the map is to follow the hiker as the screen appears: see
+    /// ``SheetPresentation/claimsFirstFraming(of:)``.
+    let claimsFirstFraming: () -> Bool
     /// Offers the map's camera pill while a walk is being recorded. `nil` in a
     /// preview.
     var photoCapture: PhotoCaptureController?
@@ -99,7 +102,7 @@ struct RecordingView: View {
             onFindNearby: placePins?.around.finder.isAvailable == true ? onFindPlacesNearby : nil
         )
         .onAppear {
-            mapController.followUser()
+            if claimsFirstFraming() { mapController.followUser() }
         }
         // `isActive` and not `isCapturingFixes`, because a hiker who paused to
         // work out where they are is the one asking for the screen to stay on.

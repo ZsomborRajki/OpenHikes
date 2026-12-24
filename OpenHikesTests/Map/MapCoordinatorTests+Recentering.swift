@@ -59,6 +59,25 @@ extension MapCoordinatorTests {
         #expect(map.region.center.latitude == centered, "a later fix must not drag the map back")
     }
 
+    /// A recording opened before the phone has a fix has the map follow already.
+    @Test("the first fix leaves a map following that already follows")
+    func firstFixKeepsAMapFollowing() async {
+        let coordinator = MapView.Coordinator()
+        let view = mapView()
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        view.update(map, coordinator)
+        map.setUserTrackingMode(.follow, animated: false)
+        #expect(map.userTrackingMode == .follow, "precondition: the map follows before any fix")
+
+        publishFix(latitude: 47.6300)
+        await settleDelegateHop(until: "the first fix to reach the coordinator") {
+            coordinator.hasHandledFirstFix
+        }
+
+        #expect(map.userTrackingMode == .follow)
+    }
+
     /// Every later fix would wake the coordinator to do nothing, for the rest
     /// of the launch. Seen by handing the chance back: a coordinator still
     /// watching would spend it on the next fix.
