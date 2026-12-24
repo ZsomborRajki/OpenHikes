@@ -174,7 +174,10 @@ struct CommunityPublisherTests {
             hike,
             authorName: "Anna",
             transport: transport,
-            save: { _ in throw CocoaError(.fileWriteNoPermission) }
+            // The one before the upload goes through.
+            save: { _ in
+                if !transport.recording.submissions.isEmpty { throw CocoaError(.fileWriteNoPermission) }
+            }
         )
 
         #expect(outcome == .submitted)

@@ -167,6 +167,10 @@ nonisolated struct CommunityPlace: Codable, Hashable, Sendable {
 /// Everything about a hike that is offered for publication, ready to upload.
 /// The photographs are files, because CloudKit takes an asset as a file.
 nonisolated struct CommunitySubmissionDraft: Sendable {
+    /// The name the submission is saved under, made for this attempt, so that
+    /// the hike can hold it before the upload begins
+    /// (``CommunityUploadQueueing``).
+    var submissionID = UUID().uuidString
     var hikeID: UUID
     var title: String
     var authorName: String

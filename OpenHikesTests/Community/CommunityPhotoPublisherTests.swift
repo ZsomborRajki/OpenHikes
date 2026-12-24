@@ -185,7 +185,10 @@ struct CommunityPhotoPublisherTests {
             authorName: "Bern",
             transport: transport,
             store: sandbox.store,
-            save: { _ in throw CocoaError(.fileWriteNoPermission) }
+            // The one before the upload goes through.
+            save: { _ in
+                if !transport.recording.photoDrafts.isEmpty { throw CocoaError(.fileWriteNoPermission) }
+            }
         )
 
         #expect(outcome == .submitted)

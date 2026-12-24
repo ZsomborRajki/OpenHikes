@@ -111,6 +111,16 @@ public final class HikeLocalState {
     /// unqueued set of pictures.
     public var unqueuedPhotoSubmissionID: String?
 
+    /// The community upload this device began and has no answer to, or `nil`.
+    ///
+    /// Written before the upload begins, because one whose answer never came
+    /// may well have arrived, and nothing lists submissions: without its name
+    /// nobody could find that copy again.
+    public var unansweredUpload: UnansweredCommunityUpload?
+
+    /// The same for contributed photographs.
+    public var unansweredPhotoUpload: UnansweredCommunityUpload?
+
     public init(hikeID: UUID) {
         self.hikeID = hikeID
     }

@@ -2,16 +2,19 @@
 //  CommunityQueueing.swift
 //  OpenHikes
 //
-//  The second half of an upload: the write that tells a reviewer it exists.
+//  How an upload can end half done, and what each of its two saves goes
+//  through.
 //
 //  An upload is two saves the public database will not make atomic, the
 //  submission and then the notice that queues it. When only the second fails,
-//  the submission is out there under a name nothing lists, waiting for nobody.
+//  or the answer to the first is lost, the submission is out there under a name
+//  nothing lists, waiting for nobody.
 //
-//  - **The failure carries the submission's name**
-//    (``CommunityQueueingFailure``), the one thing the caller cannot get back.
-//    A plain failure would have a retry upload everything again and strand the
-//    first copy.
+//  - **Both have an error of their own** (``CommunityQueueingFailure``,
+//    ``CommunityUnansweredUpload``). A plain failure would have a retry upload
+//    everything again and strand the first copy.
+//  - **An unanswered submission is asked about by name before anything else**
+//    (``CommunityTransporting/holdsSubmission(_:)``).
 //  - **The repair is the missing notice and nothing else**
 //    (``CommunityTransporting/queueForReview(submissionID:)``), now or after a
 //    relaunch.
@@ -36,6 +39,68 @@ nonisolated struct CommunityQueueingFailure: Error, Equatable, Sendable {
 nonisolated extension CommunityQueueingFailure: LocalizedError {
     var errorDescription: String? { failure.errorDescription }
     var recoverySuggestion: String? { failure.recoverySuggestion }
+}
+
+/// A submission whose save got no answer that says what became of it. It may be
+/// in the public database, under the name its draft carries.
+nonisolated struct CommunityUnansweredUpload: Error, Equatable, Sendable {
+    /// Why there was no answer, as a sentence the hiker can be shown.
+    let failure: CommunityFailure
+}
+
+nonisolated extension CommunityUnansweredUpload: LocalizedError {
+    var errorDescription: String? { failure.errorDescription }
+    var recoverySuggestion: String? { failure.recoverySuggestion }
+}
+
+/// What the error a submission's save ended in says about the record.
+nonisolated enum CommunityUploadAnswer: Equatable, Sendable {
+    /// The record was not saved, so sending it again makes no second copy.
+    case notSaved
+    /// It may have been saved.
+    case unknown
+
+    /// Anything not known to mean ``notSaved`` is ``unknown``: that costs one
+    /// question when the hiker finishes sending, while the other mistake leaves
+    /// a public copy nobody can find.
+    init(_ error: any Error, savingUnder recordID: CKRecord.ID) {
+        guard let ckError = error as? CKError else {
+            self = .unknown
+            return
+        }
+        if ckError.code == .partialFailure, let inner = ckError.partialErrorsByItemID?[recordID] {
+            self.init(inner, savingUnder: recordID)
+            return
+        }
+        self = Self.answer(for: ckError.code)
+    }
+
+    /// Every code is named, so that a new one is a warning here and has to be
+    /// put on a side.
+    private static func answer(for code: CKError.Code) -> Self {
+        switch code {
+        // The request never left, or the server read it and turned it down.
+        case .accountTemporarilyUnavailable, .assetFileModified, .assetFileNotFound,
+            .assetNotAvailable, .badContainer, .badDatabase, .batchRequestFailed,
+            .constraintViolation, .incompatibleVersion, .invalidArguments, .limitExceeded,
+            .managedAccountRestricted, .missingEntitlement, .networkUnavailable, .notAuthenticated,
+            .permissionFailure, .quotaExceeded, .referenceViolation, .requestRateLimited,
+            .serverRejectedRequest, .unknownItem, .userDeletedZone, .zoneBusy, .zoneNotFound:
+            .notSaved
+        // Lost on the way, given up on, or not about this record at all. The
+        // name is made for one attempt, so *changed on the server* can only be
+        // this attempt's own record, saved by a request whose answer was lost.
+        case .internalError, .networkFailure, .operationCancelled, .partialFailure,
+            .serverRecordChanged, .serverResponseLost, .serviceUnavailable:
+            .unknown
+        // Never the answer to saving one record.
+        case .alreadyShared, .changeTokenExpired, .participantAlreadyInvited,
+            .participantMayNeedVerification, .resultsTruncated, .tooManyParticipants:
+            .unknown
+        @unknown default:
+            .unknown
+        }
+    }
 }
 
 /// The two things an upload asks CloudKit for, as a seam a suite can script. It

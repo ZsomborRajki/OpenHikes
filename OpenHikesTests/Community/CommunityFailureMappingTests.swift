@@ -24,6 +24,7 @@ struct CommunityFailureMappingTests {
             .noLongerAvailable,
             .notPermitted,
             .unreachable,
+            .uploadNeverArrived,
             .unavailable("already said"),
         ]
     )

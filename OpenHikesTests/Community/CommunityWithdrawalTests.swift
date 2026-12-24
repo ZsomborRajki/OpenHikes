@@ -237,6 +237,27 @@ struct CommunityWithdrawalTests {
         #expect(!photos.isPublished)
     }
 
+    /// The screen speaks of the set that did not finish, and the contribution
+    /// was published from the one before it.
+    @Test("an unfinished upload is the one asked back, and is not called published")
+    @MainActor
+    func unfinishedUploadIsNamedFirst() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.communityPhotoSubmissionID = "photo-submission-1"
+        hike.communityPhotoContributionID = "contribution-1"
+        hike.unansweredPhotoUpload = UnansweredCommunityUpload(
+            submissionID: "photo-submission-2",
+            photoIDs: [],
+            lastSentAt: .now
+        )
+
+        let photos = try #require(CommunityWithdrawal(contributedPhotosOf: hike))
+
+        #expect(photos.submissionID == "photo-submission-2")
+        #expect(!photos.isPublished)
+    }
+
     // MARK: - What the form says
 
     @Test("the form about a hike asks about the hike", arguments: [

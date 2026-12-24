@@ -82737,6 +82737,230 @@
         }
       }
     },
+    "Not yet sent for review" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím neodesláno ke kontrole"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht zur Prüfung gesendet"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν έχει σταλεί ακόμη για αξιολόγηση"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin enviar para revisión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore envoyé pour vérification"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još nije poslano na pregled"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Még nincs ellenőrzésre elküldve"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisione non ancora richiesta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ審査に送信されていません"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog niet verstuurd voor beoordeling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie wysłano jeszcze do sprawdzenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não enviada para revisão"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não enviada para revisão"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-a trimis încă spre verificare"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Еще не отправлено на проверку"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inte skickad för granskning än"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz incelemeye gönderilmedi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ще не надіслано на перевірку"
+          }
+        }
+      }
+    },
+    "Not yet sent for review, so it can’t appear for other hikers. Finish sending it, or ask for it to be taken down." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím neodesláno ke kontrole, takže se ostatním turistům nemůže zobrazit. Dokončete odeslání, nebo požádejte o odstranění."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht zur Prüfung gesendet, daher kann sie für andere nicht erscheinen. Schließe das Senden ab oder bitte darum, sie zu entfernen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν έχει σταλεί ακόμη για αξιολόγηση, οπότε δεν μπορεί να εμφανιστεί σε άλλους πεζοπόρους. Ολοκληρώστε την αποστολή ή ζητήστε να αφαιρεθεί."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no se ha enviado para revisión, así que no puede aparecer para otras personas. Termina de enviarla o pide que se retire."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre randonnée n’a pas encore été envoyée pour vérification : les autres ne peuvent donc pas la voir. Terminez son envoi ou demandez son retrait."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još nije poslano na pregled, pa se ne može prikazati drugim planinarima. Dovršite slanje ili zatražite uklanjanje."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Még nincs ellenőrzésre elküldve, így nem jelenhet meg a többi túrázónak. Fejezze be a küldést, vagy kérje az eltávolítását."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non ancora inviata per la revisione, quindi le altre persone non possono vederla. Completa l’invio, oppure chiedi che venga rimossa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ審査に送信されていないため、ほかのハイカーには表示されません。送信を完了するか、取り下げを依頼してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog niet verstuurd voor beoordeling, dus ze kan niet verschijnen voor andere wandelaars. Voltooi de verzending, of vraag om haar offline te halen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie wysłano jeszcze do sprawdzenia, więc inne osoby tego nie zobaczą. Dokończ wysyłanie albo poproś o usunięcie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não enviada para revisão, então não pode aparecer para outras pessoas. Conclua o envio ou peça a remoção."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não enviada para revisão, por isso não pode aparecer para outras pessoas. Conclua o envio ou peça a sua remoção."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drumeția nu a fost încă trimisă spre verificare, așa că nu poate apărea pentru alți drumeți. Finalizați trimiterea sau solicitați retragerea ei."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Еще не отправлено на проверку, поэтому другие туристы этого не видят. Завершите отправку или запросите снятие с публикации."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inte skickad för granskning än, så den kan inte visas för andra vandrare. Slutför sändningen, eller be om att den tas ned."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz incelemeye gönderilmedi; bu yüzden diğer yürüyüşçülere görünemez. Göndermeyi tamamlayın ya da yayından kaldırılmasını isteyin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ще не надіслано на перевірку, тому інші туристи цього не бачать. Завершіть надсилання або попросіть зняти з публікації."
+          }
+        }
+      }
+    },
     "Note" : {
       "localizations" : {
         "cs" : {
@@ -83965,6 +84189,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Немає чого відновлювати"
+          }
+        }
+      }
+    },
+    "Nothing was shared, so you can send it again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic se nesdílelo, takže je můžete odeslat znovu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts geteilt, daher kannst du es erneut senden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν κοινοποιήθηκε τίποτα, οπότε μπορείτε να κάνετε την αποστολή ξανά."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha compartido nada, así que puedes repetir el envío."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été partagé : vous pouvez donc recommencer l’envoi."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ništa nije podijeljeno, pa možete ponoviti slanje."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semmi sem lett megosztva, így újra elküldheti."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato condiviso nulla, quindi puoi ripetere l’invio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も共有されていないため、もう一度送信できます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is niets gedeeld, dus je kunt hem opnieuw versturen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic nie zostało udostępnione, więc możesz wysłać je ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi compartilhado, então você pode enviar novamente."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi partilhado, por isso pode voltar a enviar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-a partajat nimic, așa că puteți trimite din nou."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не опубликовано, поэтому можно отправить снова."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget delades, så du kan skicka den igen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiçbir şey paylaşılmadı; bu yüzden yeniden gönderebilirsiniz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нічого не поширено, тому можна надіслати знову."
           }
         }
       }
@@ -139484,6 +139820,118 @@
         }
       }
     },
+    "The upload didn’t arrive." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrávaná data nedorazila."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Upload ist nicht angekommen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η μεταφόρτωση δεν έφτασε."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La subida no se ha completado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le transfert n’a pas abouti."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prijenos nije stigao."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A feltöltés nem érkezett meg."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il caricamento non è arrivato a destinazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップロードは届いていませんでした。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De upload is niet aangekomen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesyłane dane nie dotarły."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O carregamento não foi concluído."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O carregamento não foi concluído."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Încărcarea nu a ajuns la destinație."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные не дошли."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppladdningen kom inte fram."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükleme ulaşmadı."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дані не дійшли."
+          }
+        }
+      }
+    },
     "Their hikes and photos are hidden on this device only. To have something taken down, report it." : {
       "localizations" : {
         "cs" : {
@@ -151141,230 +151589,6 @@
         }
       }
     },
-    "Uploaded, but not yet sent for review, so it can’t appear for other hikers. Finish sending it, or ask for it to be taken down." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nahráno, ale zatím neodesláno ke kontrole, takže se ostatním turistům nemůže zobrazit. Dokončete odeslání, nebo požádejte o odstranění."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hochgeladen, aber noch nicht zur Prüfung gesendet, daher kann sie für andere nicht erscheinen. Schließe das Senden ab oder bitte darum, sie zu entfernen."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Μεταφορτώθηκε, αλλά δεν έχει σταλεί ακόμη για αξιολόγηση, οπότε δεν μπορεί να εμφανιστεί σε άλλους πεζοπόρους. Ολοκληρώστε την αποστολή ή ζητήστε να αφαιρεθεί."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se ha subido, pero aún no se ha enviado para revisión, así que no puede aparecer para otras personas. Termina de enviarla o pide que se retire."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre randonnée a été transférée, mais pas encore envoyée pour vérification : les autres ne peuvent donc pas la voir. Terminez son envoi ou demandez son retrait."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preneseno, ali još nije poslano na pregled, pa se ne može prikazati drugim planinarima. Dovršite slanje ili zatražite uklanjanje."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Feltöltve, de még nincs ellenőrzésre elküldve, így nem jelenhet meg a többi túrázónak. Fejezze be a küldést, vagy kérje az eltávolítását."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricata, ma non ancora inviata per la revisione, quindi le altre persone non possono vederla. Completa l’invio, oppure chiedi che venga rimossa."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アップロード済みですが、まだ審査に送信されていないため、ほかのハイカーには表示されません。送信を完了するか、取り下げを依頼してください。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geüpload, maar nog niet verstuurd voor beoordeling, dus ze kan niet verschijnen voor andere wandelaars. Voltooi de verzending, of vraag om haar offline te halen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przesłano na serwer, ale nie wysłano jeszcze do sprawdzenia, więc inne osoby tego nie zobaczą. Dokończ wysyłanie albo poproś o usunięcie."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregada, mas ainda não enviada para revisão, então não pode aparecer para outras pessoas. Conclua o envio ou peça a remoção."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregada, mas ainda não enviada para revisão, por isso não pode aparecer para outras pessoas. Conclua o envio ou peça a sua remoção."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drumeția a fost încărcată, dar nu a fost încă trimisă spre verificare, așa că nu poate apărea pentru alți drumeți. Finalizați trimiterea sau solicitați retragerea ei."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выгружено, но еще не отправлено на проверку, поэтому другие туристы этого не видят. Завершите отправку или запросите снятие с публикации."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uppladdad, men inte skickad för granskning än, så den kan inte visas för andra vandrare. Slutför sändningen, eller be om att den tas ned."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yüklendi, ancak henüz incelemeye gönderilmedi; bu yüzden diğer yürüyüşçülere görünemez. Göndermeyi tamamlayın ya da yayından kaldırılmasını isteyin."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Закачано, але ще не надіслано на перевірку, тому інші туристи цього не бачать. Завершіть надсилання або попросіть зняти з публікації."
-          }
-        }
-      }
-    },
-    "Uploaded, not yet sent for review" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nahráno, zatím neodesláno ke kontrole"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hochgeladen, noch nicht zur Prüfung gesendet"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Μεταφορτώθηκε, δεν έχει σταλεί ακόμη για αξιολόγηση"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subida, aún sin enviar para revisión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transféré, pas encore envoyé pour vérification"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preneseno, još nije poslano na pregled"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Feltöltve, még nincs ellenőrzésre elküldve"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento completato, revisione non ancora richiesta"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アップロード済み・審査に未送信"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geüpload, nog niet verstuurd voor beoordeling"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przesłano na serwer, nie wysłano jeszcze do sprawdzenia"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregada, ainda não enviada para revisão"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregada, ainda não enviada para revisão"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S-a încărcat, dar nu s-a trimis încă spre verificare"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выгружено, еще не отправлено на проверку"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uppladdad, inte skickad för granskning än"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yüklendi, henüz incelemeye gönderilmedi"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Закачано, ще не надіслано на перевірку"
-          }
-        }
-      }
-    },
     "Use %@" : {
       "localizations" : {
         "cs" : {
@@ -160464,118 +160688,6 @@
         }
       }
     },
-    "Your hike and photos are uploaded, but the review request didn’t go through, so other hikers can’t see it yet. Finishing sends only the request." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vaše túra a fotky jsou nahrané, ale žádost o kontrolu neprošla, takže je ostatní turisté zatím nevidí. Dokončením se odešle jen žádost."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Wanderung und Fotos sind hochgeladen, aber die Prüfanfrage ist nicht angekommen, daher können andere sie noch nicht sehen. Beim Abschließen wird nur die Anfrage gesendet."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Η πεζοπορία και οι φωτογραφίες σας μεταφορτώθηκαν, αλλά το αίτημα αξιολόγησης δεν ολοκληρώθηκε, οπότε οι άλλοι πεζοπόροι δεν μπορούν να τη δουν ακόμη. Η ολοκλήρωση στέλνει μόνο το αίτημα."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu excursión y tus fotos se han subido, pero la solicitud de revisión no se ha completado, así que otras personas aún no pueden verla. «Terminar el envío» solo envía la solicitud."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre randonnée et vos photos ont été transférées, mais la demande de vérification n’a pas abouti : les autres ne peuvent donc pas encore la voir. « Terminer l’envoi » transmet uniquement la demande."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vaša tura i fotografije su preneseni, ali zahtjev za pregled nije prošao, pa je drugi planinari još ne mogu vidjeti. Dovršavanjem se šalje samo zahtjev."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A túrája és a fotói feltöltődtek, de az ellenőrzési kérés nem ment át, ezért a többi túrázó még nem láthatja. A befejezés csak a kérést küldi el."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’escursione e le foto sono state caricate, ma la richiesta di revisione non è andata a buon fine, quindi le altre persone non possono ancora vederla. Completando l’invio si invia solo la richiesta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハイキングと写真はアップロードされましたが、審査の依頼が届かなかったため、まだほかのハイカーには表示されません。完了すると依頼だけが送信されます。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je wandeling en foto’s zijn geüpload, maar het verzoek om beoordeling is niet aangekomen, dus andere wandelaars kunnen haar nog niet zien. Voltooien verstuurt alleen het verzoek."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Twoja wędrówka i zdjęcia zostały przesłane na serwer, ale prośba o sprawdzenie nie dotarła, więc inne osoby jeszcze ich nie widzą. Dokończenie wyśle tylko tę prośbę."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sua trilha e suas fotos foram carregadas, mas o pedido de revisão não foi concluído, então outras pessoas ainda não podem vê-la. Concluir envia apenas o pedido."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A sua caminhada e as suas fotografias foram carregadas, mas o pedido de revisão não foi concluído, por isso outras pessoas ainda não a podem ver. Concluir envia apenas o pedido."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drumeția și pozele au fost încărcate, dar solicitarea de verificare nu a fost transmisă, așa că alți drumeți nu o pot vedea încă. Finalizarea trimiterii transmite doar solicitarea."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поход и фото выгружены, но запрос на проверку не прошел, поэтому другие туристы его пока не видят. «Завершить отправку» отправляет только запрос."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din vandring och dina bilder är uppladdade, men begäran om granskning gick inte fram, så andra vandrare kan inte se den än. Att slutföra skickar bara begäran."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yürüyüşünüz ve fotoğraflarınız yüklendi, ancak inceleme isteği iletilemedi; bu yüzden diğer yürüyüşçüler onu henüz göremez. Tamamlamak yalnızca isteği gönderir."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Похід і фото закачано, але запит на перевірку не вдалося надіслати, тому інші туристи його поки не бачать. «Завершити надсилання» надсилає лише запит."
-          }
-        }
-      }
-    },
     "Your hike couldn’t be saved." : {
       "localizations" : {
         "cs" : {
@@ -160684,6 +160796,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося зберегти ваш похід."
+          }
+        }
+      }
+    },
+    "Your hike didn’t finish sending, so other hikers can’t see it yet. Finishing checks that it was uploaded and asks for its review, without uploading it again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odesílání vaší túry se nedokončilo, takže ji ostatní turisté zatím nevidí. Dokončením se ověří, že je nahraná, a požádá se o její kontrolu. Znovu se nenahrává."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Senden deiner Wanderung wurde nicht abgeschlossen, daher können andere sie noch nicht sehen. Beim Abschließen wird geprüft, ob sie hochgeladen ist, und ihre Prüfung angefragt. Sie wird nicht erneut hochgeladen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η αποστολή της πεζοπορίας σας δεν ολοκληρώθηκε, οπότε οι άλλοι πεζοπόροι δεν μπορούν να τη δουν ακόμη. Η ολοκλήρωση ελέγχει ότι μεταφορτώθηκε και ζητά την αξιολόγησή της, χωρίς να τη μεταφορτώσει ξανά."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu excursión no se ha terminado de enviar, así que otras personas aún no pueden verla. «Terminar el envío» comprueba que se ha subido y pide su revisión, sin volver a subirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’envoi de votre randonnée ne s’est pas terminé : les autres ne peuvent donc pas encore la voir. « Terminer l’envoi » vérifie qu’elle a été transférée et demande sa vérification, sans la transférer à nouveau."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slanje vaše ture nije dovršeno, pa je drugi planinari još ne mogu vidjeti. Dovršavanjem se provjerava je li prenesena i traži njezin pregled, bez ponovnog prijenosa."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A túrája küldése nem fejeződött be, ezért a többi túrázó még nem láthatja. A befejezés megnézi, hogy feltöltődött-e, és kéri az ellenőrzését, de nem tölti fel újra."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’invio dell’escursione non è stato completato, quindi le altre persone non possono ancora vederla. Completando l’invio si controlla che sia stata caricata e se ne chiede la revisione, senza caricarla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングの送信が完了していないため、まだほかのハイカーには表示されません。完了すると、アップロード済みかを確認して審査を依頼します。再度アップロードすることはありません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De verzending van je wandeling is niet voltooid, dus andere wandelaars kunnen haar nog niet zien. Voltooien controleert of ze is geüpload en vraagt om beoordeling, zonder haar opnieuw te uploaden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysyłanie Twojej wędrówki nie zostało ukończone, więc inne osoby jeszcze jej nie widzą. Dokończenie sprawdzi, czy jest już na serwerze, i poprosi o jej sprawdzenie, bez ponownego przesyłania."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O envio da sua trilha não foi concluído, então outras pessoas ainda não podem vê-la. Concluir verifica se ela foi carregada e pede a revisão, sem carregá-la novamente."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O envio da sua caminhada não foi concluído, por isso outras pessoas ainda não a podem ver. Concluir verifica se foi carregada e pede a sua revisão, sem voltar a carregá-la."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trimiterea drumeției nu s-a finalizat, așa că alți drumeți nu o pot vedea încă. Finalizarea verifică dacă a fost încărcată și solicită verificarea ei, fără să o încarce din nou."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправка похода не завершена, поэтому другие туристы его пока не видят. «Завершить отправку» проверяет, выгружен ли он, и запрашивает его проверку, не выгружая его снова."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sändningen av din vandring slutfördes inte, så andra vandrare kan inte se den än. Att slutföra kontrollerar att den är uppladdad och begär granskning, utan att ladda upp den igen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşünüzün gönderimi tamamlanmadı; bu yüzden diğer yürüyüşçüler onu henüz göremez. Tamamlamak, yüklenip yüklenmediğini denetler ve incelenmesini ister; onu yeniden yüklemez."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надсилання походу не завершено, тому інші туристи його поки не бачать. «Завершити надсилання» перевіряє, чи його закачано, і просить про його перевірку, не закачуючи його знову."
           }
         }
       }
@@ -162368,226 +162592,226 @@
         }
       }
     },
-    "Your photos are uploaded, but not yet sent for review, so they can’t appear on the trail. Finish sending them, or ask for them to be taken down." : {
+    "Your photos are not yet sent for review, so they can’t appear on the trail. Finish sending them, or ask for them to be taken down." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše fotky jsou nahrané, ale zatím neodeslané ke kontrole, takže se u trasy nemohou zobrazit. Dokončete odeslání, nebo požádejte o jejich odstranění."
+            "value" : "Vaše fotky zatím nejsou odeslané ke kontrole, takže se u trasy nemohou zobrazit. Dokončete odeslání, nebo požádejte o jejich odstranění."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Fotos sind hochgeladen, aber noch nicht zur Prüfung gesendet, daher können sie nicht auf dem Weg erscheinen. Schließe das Senden ab oder bitte darum, sie zu entfernen."
+            "value" : "Deine Fotos sind noch nicht zur Prüfung gesendet, daher können sie nicht auf dem Weg erscheinen. Schließe das Senden ab oder bitte darum, sie zu entfernen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Οι φωτογραφίες σας μεταφορτώθηκαν, αλλά δεν έχουν σταλεί ακόμη για αξιολόγηση, οπότε δεν μπορούν να εμφανιστούν στο μονοπάτι. Ολοκληρώστε την αποστολή τους ή ζητήστε να αφαιρεθούν."
+            "value" : "Οι φωτογραφίες σας δεν έχουν σταλεί ακόμη για αξιολόγηση, οπότε δεν μπορούν να εμφανιστούν στο μονοπάτι. Ολοκληρώστε την αποστολή τους ή ζητήστε να αφαιρεθούν."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus fotos se han subido, pero aún no se han enviado para revisión, así que no pueden aparecer en el sendero. Termina de enviarlas o pide que se retiren."
+            "value" : "Tus fotos aún no se han enviado para revisión, así que no pueden aparecer en el sendero. Termina de enviarlas o pide que se retiren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos photos ont été transférées, mais pas encore envoyées pour vérification : elles ne peuvent donc pas apparaître sur le sentier. Terminez leur envoi ou demandez leur retrait."
+            "value" : "Vos photos n’ont pas encore été envoyées pour vérification : elles ne peuvent donc pas apparaître sur le sentier. Terminez leur envoi ou demandez leur retrait."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše su fotografije prenesene, ali još nisu poslane na pregled, pa se ne mogu prikazati na stazi. Dovršite slanje ili zatražite njihovo uklanjanje."
+            "value" : "Vaše fotografije još nisu poslane na pregled, pa se ne mogu prikazati na stazi. Dovršite slanje ili zatražite njihovo uklanjanje."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A fotói feltöltődtek, de még nincsenek ellenőrzésre elküldve, így nem jelenhetnek meg az útvonalon. Fejezze be a küldésüket, vagy kérje az eltávolításukat."
+            "value" : "A fotói még nincsenek ellenőrzésre elküldve, így nem jelenhetnek meg az útvonalon. Fejezze be a küldésüket, vagy kérje az eltávolításukat."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le tue foto sono state caricate, ma non ancora inviate per la revisione, quindi non possono comparire sul sentiero. Completa l’invio, oppure chiedi che vengano rimosse."
+            "value" : "Le tue foto non sono ancora state inviate per la revisione, quindi non possono comparire sul sentiero. Completa l’invio, oppure chiedi che vengano rimosse."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "写真はアップロードされましたが、まだ審査に送信されていないため、トレイルに表示されません。送信を完了するか、取り下げを依頼してください。"
+            "value" : "写真はまだ審査に送信されていないため、トレイルに表示されません。送信を完了するか、取り下げを依頼してください。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je foto’s zijn geüpload, maar nog niet verstuurd voor beoordeling, dus ze kunnen niet bij het pad verschijnen. Voltooi de verzending, of vraag om ze offline te halen."
+            "value" : "Je foto’s zijn nog niet verstuurd voor beoordeling, dus ze kunnen niet bij het pad verschijnen. Voltooi de verzending, of vraag om ze offline te halen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Twoje zdjęcia zostały przesłane na serwer, ale nie wysłano ich jeszcze do sprawdzenia, więc nie mogą pojawić się na szlaku. Dokończ wysyłanie albo poproś o ich usunięcie."
+            "value" : "Twoich zdjęć nie wysłano jeszcze do sprawdzenia, więc nie mogą pojawić się na szlaku. Dokończ wysyłanie albo poproś o ich usunięcie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suas fotos foram carregadas, mas ainda não enviadas para revisão, então não podem aparecer na trilha. Conclua o envio ou peça a remoção delas."
+            "value" : "Suas fotos ainda não foram enviadas para revisão, então não podem aparecer na trilha. Conclua o envio ou peça a remoção delas."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As suas fotografias foram carregadas, mas ainda não enviadas para revisão, por isso não podem aparecer no trilho. Conclua o envio ou peça a sua remoção."
+            "value" : "As suas fotografias ainda não foram enviadas para revisão, por isso não podem aparecer no trilho. Conclua o envio ou peça a sua remoção."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozele dvs. au fost încărcate, dar nu au fost încă trimise spre verificare, așa că nu pot apărea pe traseu. Finalizați trimiterea sau solicitați retragerea lor."
+            "value" : "Pozele dvs. nu au fost încă trimise spre verificare, așa că nu pot apărea pe traseu. Finalizați trimiterea sau solicitați retragerea lor."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваши фото выгружены, но еще не отправлены на проверку, поэтому не могут появиться на тропе. Завершите отправку или запросите их снятие с публикации."
+            "value" : "Ваши фото еще не отправлены на проверку, поэтому не могут появиться на тропе. Завершите отправку или запросите их снятие с публикации."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dina bilder är uppladdade, men inte skickade för granskning än, så de kan inte visas på leden. Slutför sändningen, eller be om att de tas ned."
+            "value" : "Dina bilder är inte skickade för granskning än, så de kan inte visas på leden. Slutför sändningen, eller be om att de tas ned."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotoğraflarınız yüklendi, ancak henüz incelemeye gönderilmedi; bu yüzden parkurda görünemezler. Göndermeyi tamamlayın ya da yayından kaldırılmalarını isteyin."
+            "value" : "Fotoğraflarınız henüz incelemeye gönderilmedi; bu yüzden parkurda görünemezler. Göndermeyi tamamlayın ya da yayından kaldırılmalarını isteyin."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваші фото закачано, але ще не надіслано на перевірку, тому вони не можуть зʼявитися на стежці. Завершіть надсилання або попросіть зняти їх з публікації."
+            "value" : "Ваші фото ще не надіслано на перевірку, тому вони не можуть зʼявитися на стежці. Завершіть надсилання або попросіть зняти їх з публікації."
           }
         }
       }
     },
-    "Your photos are uploaded, but the review request didn’t go through, so they won’t appear on this trail yet. Finishing sends only the request." : {
+    "Your photos didn’t finish sending, so they won’t appear on this trail yet. Finishing checks that they were uploaded and asks for their review, without uploading them again." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše fotky jsou nahrané, ale žádost o kontrolu neprošla, takže se u této trasy zatím nezobrazí. Dokončením se odešle jen žádost."
+            "value" : "Odesílání vašich fotek se nedokončilo, takže se u této trasy zatím nezobrazí. Dokončením se ověří, že jsou nahrané, a požádá se o jejich kontrolu. Znovu se nenahrávají."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Fotos sind hochgeladen, aber die Prüfanfrage ist nicht angekommen, daher erscheinen sie noch nicht auf diesem Weg. Beim Abschließen wird nur die Anfrage gesendet."
+            "value" : "Das Senden deiner Fotos wurde nicht abgeschlossen, daher erscheinen sie noch nicht auf diesem Weg. Beim Abschließen wird geprüft, ob sie hochgeladen sind, und ihre Prüfung angefragt. Sie werden nicht erneut hochgeladen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Οι φωτογραφίες σας μεταφορτώθηκαν, αλλά το αίτημα αξιολόγησης δεν ολοκληρώθηκε, οπότε δεν θα εμφανιστούν ακόμη σε αυτό το μονοπάτι. Η ολοκλήρωση στέλνει μόνο το αίτημα."
+            "value" : "Η αποστολή των φωτογραφιών σας δεν ολοκληρώθηκε, οπότε δεν θα εμφανιστούν ακόμη σε αυτό το μονοπάτι. Η ολοκλήρωση ελέγχει ότι μεταφορτώθηκαν και ζητά την αξιολόγησή τους, χωρίς να τις μεταφορτώσει ξανά."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus fotos se han subido, pero la solicitud de revisión no se ha completado, así que aún no aparecerán en este sendero. «Terminar el envío» solo envía la solicitud."
+            "value" : "Tus fotos no se han terminado de enviar, así que aún no aparecerán en este sendero. «Terminar el envío» comprueba que se han subido y pide su revisión, sin volver a subirlas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos photos ont été transférées, mais la demande de vérification n’a pas abouti : elles n’apparaîtront donc pas encore sur ce sentier. « Terminer l’envoi » transmet uniquement la demande."
+            "value" : "L’envoi de vos photos ne s’est pas terminé : elles n’apparaîtront donc pas encore sur ce sentier. « Terminer l’envoi » vérifie qu’elles ont été transférées et demande leur vérification, sans les transférer à nouveau."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše su fotografije prenesene, ali zahtjev za pregled nije prošao, pa se još neće prikazati na ovoj stazi. Dovršavanjem se šalje samo zahtjev."
+            "value" : "Slanje vaših fotografija nije dovršeno, pa se još neće prikazati na ovoj stazi. Dovršavanjem se provjerava jesu li prenesene i traži njihov pregled, bez ponovnog prijenosa."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A fotói feltöltődtek, de az ellenőrzési kérés nem ment át, így még nem jelennek meg ezen az útvonalon. A befejezés csak a kérést küldi el."
+            "value" : "A fotói küldése nem fejeződött be, így még nem jelennek meg ezen az útvonalon. A befejezés megnézi, hogy feltöltődtek-e, és kéri az ellenőrzésüket, de nem tölti fel őket újra."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le tue foto sono state caricate, ma la richiesta di revisione non è andata a buon fine, quindi non compariranno ancora su questo sentiero. Completando l’invio si invia solo la richiesta."
+            "value" : "L’invio delle tue foto non è stato completato, quindi non compariranno ancora su questo sentiero. Completando l’invio si controlla che siano state caricate e se ne chiede la revisione, senza caricarle di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "写真はアップロードされましたが、審査の依頼が届かなかったため、まだこのトレイルに表示されません。完了すると依頼だけが送信されます。"
+            "value" : "写真の送信が完了していないため、まだこのトレイルに表示されません。完了すると、アップロード済みかを確認して審査を依頼します。再度アップロードすることはありません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je foto’s zijn geüpload, maar het verzoek om beoordeling is niet aangekomen, dus ze verschijnen nog niet bij dit pad. Voltooien verstuurt alleen het verzoek."
+            "value" : "De verzending van je foto’s is niet voltooid, dus ze verschijnen nog niet bij dit pad. Voltooien controleert of ze zijn geüpload en vraagt om beoordeling, zonder ze opnieuw te uploaden."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Twoje zdjęcia zostały przesłane na serwer, ale prośba o sprawdzenie nie dotarła, więc jeszcze nie pojawią się na tym szlaku. Dokończenie wyśle tylko tę prośbę."
+            "value" : "Wysyłanie Twoich zdjęć nie zostało ukończone, więc jeszcze nie pojawią się na tym szlaku. Dokończenie sprawdzi, czy są już na serwerze, i poprosi o ich sprawdzenie, bez ponownego przesyłania."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suas fotos foram carregadas, mas o pedido de revisão não foi concluído, então elas ainda não aparecerão nesta trilha. Concluir envia apenas o pedido."
+            "value" : "O envio das suas fotos não foi concluído, então elas ainda não aparecerão nesta trilha. Concluir verifica se elas foram carregadas e pede a revisão, sem carregá-las novamente."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As suas fotografias foram carregadas, mas o pedido de revisão não foi concluído, por isso ainda não aparecerão neste trilho. Concluir envia apenas o pedido."
+            "value" : "O envio das suas fotografias não foi concluído, por isso ainda não aparecerão neste trilho. Concluir verifica se foram carregadas e pede a sua revisão, sem voltar a carregá-las."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozele dvs. au fost încărcate, dar solicitarea de verificare nu a fost transmisă, așa că nu vor apărea încă pe acest traseu. Finalizarea trimiterii transmite doar solicitarea."
+            "value" : "Trimiterea pozelor nu s-a finalizat, așa că nu vor apărea încă pe acest traseu. Finalizarea verifică dacă au fost încărcate și solicită verificarea lor, fără să le încarce din nou."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваши фото выгружены, но запрос на проверку не прошел, поэтому на этой тропе они пока не появятся. «Завершить отправку» отправляет только запрос."
+            "value" : "Отправка фото не завершена, поэтому на этой тропе они пока не появятся. «Завершить отправку» проверяет, выгружены ли они, и запрашивает их проверку, не выгружая их снова."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dina bilder är uppladdade, men begäran om granskning gick inte fram, så de visas inte på den här leden än. Att slutföra skickar bara begäran."
+            "value" : "Sändningen av dina bilder slutfördes inte, så de visas inte på den här leden än. Att slutföra kontrollerar att de är uppladdade och begär granskning, utan att ladda upp dem igen."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotoğraflarınız yüklendi, ancak inceleme isteği iletilemedi; bu yüzden henüz bu parkurda görünmezler. Tamamlamak yalnızca isteği gönderir."
+            "value" : "Fotoğraflarınızın gönderimi tamamlanmadı; bu yüzden henüz bu parkurda görünmezler. Tamamlamak, yüklenip yüklenmediklerini denetler ve incelenmelerini ister; onları yeniden yüklemez."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваші фото закачано, але запит на перевірку не вдалося надіслати, тому на цій стежці вони поки не зʼявляться. «Завершити надсилання» надсилає лише запит."
+            "value" : "Надсилання фото не завершено, тому на цій стежці вони поки не зʼявляться. «Завершити надсилання» перевіряє, чи їх закачано, і просить про їхню перевірку, не закачуючи їх знову."
           }
         }
       }

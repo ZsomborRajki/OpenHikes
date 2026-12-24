@@ -11,8 +11,8 @@
 //  - **The pictures already sent start struck off**, unlike in
 //    ``CommunityShareSheet``, where everything is included.
 //  - **It never says the photographs are visible**, and it opens on
-//    ``CommunityFinishSendingSection`` for a set that was uploaded and not
-//    queued (``Hike/pendingCommunityPhotoQueueing``), for the reasons in
+//    ``CommunityFinishSendingSection`` for a set whose upload is unfinished
+//    (``Hike/pendingCommunityPhotoQueueing``), for the reasons in
 //    `CommunityShareSheet.swift`.
 //
 
@@ -56,7 +56,7 @@ struct CommunityPhotoShareSheet: View {
         // Read here and not in a `.task`, so that the strip never shows for a
         // frame that everything would be sent.
         _excludedPhotoIDs = State(initialValue: CommunityPublisher.alreadySentPhotoIDs(of: hike))
-        // Likewise, so that an uploaded set opens on the one thing left to do.
+        // Likewise, so that an unfinished set opens on the one thing left to do.
         _phase = State(
             initialValue: hike.pendingCommunityPhotoQueueing == nil ? .editing : .awaitingQueue(nil)
         )
@@ -278,14 +278,14 @@ private extension CommunityPhotoShareSheet {
         )
     }
 
-    /// What replaces the form for photographs that were uploaded but never
-    /// queued.
+    /// What replaces the form for photographs whose upload is unfinished.
     var finishSection: some View {
         CommunityFinishSendingSection(
             phase: phase,
             detail: """
-            Your photos are uploaded, but the review request didn’t go through, so they \
-            won’t appear on this trail yet. Finishing sends only the request.
+            Your photos didn’t finish sending, so they won’t appear on this trail yet. \
+            Finishing checks that they were uploaded and asks for their review, without \
+            uploading them again.
             """,
             identifiers: .init(
                 outcome: "community-photos-unfinished",
@@ -328,7 +328,7 @@ private extension CommunityPhotoShareSheet {
         }
     }
 
-    /// Sends the one write an earlier attempt left undone, and nothing else.
+    /// Finishes what an earlier attempt left undone, and uploads nothing.
     func finishSending() {
         phase = .finishing
         Task {

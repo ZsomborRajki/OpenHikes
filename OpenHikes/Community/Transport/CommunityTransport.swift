@@ -48,6 +48,9 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     case unavailable(String)
     /// The request could not reach iCloud. Retrying later is the answer.
     case unreachable
+    /// An upload whose answer was lost turned out never to have landed. Said
+    /// apart from the rest, because now it can be sent again.
+    case uploadNeverArrived
 
     var errorDescription: String? {
         switch self {
@@ -67,6 +70,8 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
             String(localized: "This account can’t review submissions.")
         case .noLongerAvailable:
             String(localized: "This hike isn’t available any more.")
+        case .uploadNeverArrived:
+            String(localized: "The upload didn’t arrive.")
         case .unavailable:
             String(localized: "Something went wrong.")
         }
@@ -99,6 +104,8 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
             )
         case .noLongerAvailable:
             String(localized: "It may have been taken down. Pull the list again to refresh it.")
+        case .uploadNeverArrived:
+            String(localized: "Nothing was shared, so you can send it again.")
         case .unavailable:
             String(localized: "Try again in a moment.")
         }
@@ -107,14 +114,17 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
 
 nonisolated extension CommunityFailure {
     /// `error` as something a screen can say. The failure inside a
-    /// ``CommunityQueueingFailure`` is unwrapped, and anything that is not a
-    /// community failure is ``unavailable(_:)`` with its description.
+    /// ``CommunityQueueingFailure`` or a ``CommunityUnansweredUpload`` is
+    /// unwrapped, and anything that is not a community failure is
+    /// ``unavailable(_:)`` with its description.
     init(_ error: any Error) {
         switch error {
         case let failure as CommunityFailure:
             self = failure
         case let queueing as CommunityQueueingFailure:
             self = queueing.failure
+        case let unanswered as CommunityUnansweredUpload:
+            self = unanswered.failure
         default:
             self = .unavailable(error.localizedDescription)
         }
@@ -133,13 +143,16 @@ nonisolated extension CommunityFailure {
 /// Filtering the answer alone would draw an empty list over a page of one
 /// blocked author's hikes.
 nonisolated protocol CommunityTransporting: Sendable {
-    /// Uploads `draft`, puts it in the reviewer's queue and returns the
-    /// submission's record name. The name says the hike was sent, never that
-    /// anybody can see it.
+    /// Uploads `draft` under ``CommunitySubmissionDraft/submissionID``, puts it
+    /// in the reviewer's queue and returns that name. The name says the hike was
+    /// sent, never that anybody can see it.
     ///
-    /// When only the queueing fails, it throws ``CommunityQueueingFailure``
-    /// with the name, and the repair is ``queueForReview(submissionID:)``,
-    /// never a second upload.
+    /// Two errors mean that a second upload could leave two copies:
+    /// ``CommunityQueueingFailure`` when only the queueing failed, repaired by
+    /// ``queueForReview(submissionID:)``, and ``CommunityUnansweredUpload`` when
+    /// nobody knows whether the upload landed, which
+    /// ``holdsSubmission(_:)`` can say later. After any other, nothing was
+    /// uploaded.
     @concurrent
     func submit(_ draft: CommunitySubmissionDraft) async throws -> String
 
@@ -328,8 +341,7 @@ nonisolated protocol CommunityTransporting: Sendable {
     // MARK: - Photographs offered to a hike that already exists
 
     /// Uploads `draft`, queues it and returns the photo submission's record
-    /// name, on ``submit(_:)``'s terms: a set that was uploaded and not queued
-    /// throws ``CommunityQueueingFailure`` with the name.
+    /// name, on ``submit(_:)``'s terms, its errors included.
     @concurrent
     func submitPhotos(_ draft: CommunityPhotoDraft) async throws -> String
 

@@ -32,6 +32,8 @@ struct CommunityPhotoDisclosureTests {
         "authorName",
         // The date on the reviewer's row, the day every pin already carries.
         "takenOn",
+        // The record's own random name, which says nothing about the hiker.
+        "submissionID",
         // Neither leaves the device. The hike id names the staging directory,
         // which is deleted on every exit.
         "hikeID",

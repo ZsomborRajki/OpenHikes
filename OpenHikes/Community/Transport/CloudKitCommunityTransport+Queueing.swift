@@ -22,6 +22,22 @@ nonisolated extension CloudKitCommunityTransport {
         self.writer = writer
     }
 
+    /// Saves a submission and returns its name. A failure that leaves open
+    /// whether the record is there is a ``CommunityUnansweredUpload``, a
+    /// cancellation once the save has begun included.
+    @concurrent
+    func saveSubmission(_ record: CKRecord, while reason: String) async throws -> String {
+        do {
+            return try await writer.save(record).recordID.recordName
+        } catch {
+            let failure = Self.hikerWriteFailure(from: error, while: reason)
+            switch CommunityUploadAnswer(error, savingUnder: record.recordID) {
+            case .notSaved: throw failure
+            case .unknown: throw CommunityUnansweredUpload(failure: failure)
+            }
+        }
+    }
+
     /// Queues a submission this call has just uploaded, through the same call a
     /// repair makes. A failure carries the submission's name, which the caller
     /// has not been handed yet.

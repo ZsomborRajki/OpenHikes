@@ -80,14 +80,15 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
 
     /// Built from the hiker's own row, or `nil` for a hike that was never sent.
     ///
-    /// The device-local marker stands in for the mirrored column when it is the
-    /// only one that survived (``Hike/pendingCommunityQueueing``): the upload
-    /// is on the server either way.
+    /// An unfinished upload is named before what the columns say
+    /// (``Hike/pendingCommunityQueueing``), because it is the one the screen
+    /// speaks of, and no listing is its own.
     init?(hike: Hike, note: String = "") {
-        guard let sent = hike.communitySubmissionID ?? hike.pendingCommunityQueueing else { return nil }
+        let pending = hike.pendingCommunityQueueing
+        guard let sent = pending ?? hike.communitySubmissionID else { return nil }
         self.init(
             submissionID: sent,
-            listingID: hike.communityListingID,
+            listingID: pending == nil ? hike.communityListingID : nil,
             title: hike.displayTitle,
             hikeDate: hike.date,
             note: note
@@ -98,11 +99,11 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
     /// listed, or `nil` when they never sent any. The title is still their own
     /// hike's.
     init?(contributedPhotosOf hike: Hike, note: String = "") {
-        guard let sent = hike.communityPhotoSubmissionID ?? hike.pendingCommunityPhotoQueueing
-        else { return nil }
+        let pending = hike.pendingCommunityPhotoQueueing
+        guard let sent = pending ?? hike.communityPhotoSubmissionID else { return nil }
         self.init(
             submissionID: sent,
-            listingID: hike.communityPhotoContributionID,
+            listingID: pending == nil ? hike.communityPhotoContributionID : nil,
             title: hike.displayTitle,
             hikeDate: hike.date,
             kind: .photographs,

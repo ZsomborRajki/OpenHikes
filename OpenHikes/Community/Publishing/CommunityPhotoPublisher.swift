@@ -74,6 +74,7 @@ nonisolated enum CommunityPhotoPublisher {
 
         return await CommunityUploadQueueing.send(
             .photos,
+            submissionID: staged.draft.submissionID,
             photoIDs: staged.photoIDs,
             of: hike,
             save: save
