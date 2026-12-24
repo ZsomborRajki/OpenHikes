@@ -53,10 +53,6 @@ enum SheetRoute: Hashable {
     /// A finished walk's summary.
     case walk(HikeWalk)
 
-    static func reopenRecording(in path: inout [Self]) {
-        path = [.recording]
-    }
-
     /// Selects the recording's hike, when there is one, and returns the path
     /// that shows its screen.
     ///
@@ -67,9 +63,7 @@ enum SheetRoute: Hashable {
         if let hike {
             selectedHike = hike
         }
-        var path: [Self] = []
-        reopenRecording(in: &path)
-        return path
+        return [.recording]
     }
 
     /// The hike whose screen this is, or whose screens it belongs under.

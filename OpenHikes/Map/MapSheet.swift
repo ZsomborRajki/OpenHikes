@@ -497,7 +497,7 @@ private func select(_ hike: Hike) {
 /// find the query still there.
 private func select(_ listing: CommunityListing, importedAs imported: Hike?) {
     searchFocused = false
-    presentation.open(listing, importedAs: imported, selectedHike: &selectedHike)
+    presentation.open(listing, importedAs: imported, selectedHike: $selectedHike)
 }
 
 private func select(_ completion: MKLocalSearchCompletion) {

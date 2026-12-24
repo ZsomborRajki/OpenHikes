@@ -12,28 +12,6 @@ import Testing
 
 @Suite("Sheet route")
 struct SheetRouteTests {
-    @Test("reopening recording pops anything pushed above it")
-    func reopensExistingRecording() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        var path: [SheetRoute] = [.recording, .hike(hike)]
-
-        SheetRoute.reopenRecording(in: &path)
-
-        #expect(path == [.recording])
-    }
-
-    @Test("opening recording replaces finished-trail navigation")
-    func recordingReplacesFinishedTrail() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        var path: [SheetRoute] = [.hike(hike)]
-
-        SheetRoute.reopenRecording(in: &path)
-
-        #expect(path == [.recording])
-    }
-
     @Test("opening recording selects its durable hike entry")
     func recordingSelectsItsHike() throws {
         let context = try Fixture.modelContext()

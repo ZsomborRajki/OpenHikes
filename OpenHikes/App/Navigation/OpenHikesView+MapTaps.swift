@@ -26,7 +26,7 @@ extension OpenHikesView {
                 listing,
                 // A pin has no list in front of it to derive this from.
                 importedAs: try? CommunityImport.existingImport(of: listing.id, in: context),
-                selectedHike: &selection.wrappedValue
+                selectedHike: selection
             )
         }
         appModel.community.onOpenCommonsPhoto { [sheet] photo in
