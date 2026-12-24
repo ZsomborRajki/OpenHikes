@@ -138,8 +138,9 @@ fi
 # The filter against the workflow and the tests it speaks for, so that neither
 # can move away from it: every job has an answer, every script a job runs
 # starts that job, with whatever that script runs, sources or reads in turn,
-# and so does every file under Scripts that a hosted test reads. Each line is
-# `<job>|<path>`.
+# and so does every file under Scripts that a hosted test reads. A step that uses
+# one of the repository's own actions runs what that action's file names. Each
+# line is `<job>|<path>`.
 workflow="$repository_root/.github/workflows/ci.yml"
 wanted="$(
     awk '
@@ -153,7 +154,7 @@ wanted="$(
                 line = substr(line, RSTART + RLENGTH)
             }
         }
-    ' "$workflow"
+    ' "$workflow" | sed -E 's#[|]\.github/actions/[^/]+$#&/action.yml#'
 )"
 # What a script calls is read as the names of other files under Scripts in it,
 # outside its comments, which can only find a call too many. `quality` starts
@@ -174,7 +175,7 @@ unread="$wanted"
 while [[ -n "$unread" ]]; do
     called=""
     while IFS='|' read -r job path; do
-        [[ "$path" =~ ^Scripts/.*\.(sh|swift)$ ]] || continue
+        [[ "$path" =~ ^Scripts/.*\.(sh|swift)$ || "$path" == .github/actions/* ]] || continue
         text="$(grep -vE '^[[:space:]]*(#|//)' "$repository_root/$path" || true)"
         while read -r file name; do
             [[ "$file" == "$path" || "$text" != *"$name"* ]] || called+="$job|$file"$'\n'
@@ -192,6 +193,9 @@ done < <(sort -u <<< "$wanted")
 [[ "$verbose" == false ]] || printf '%s\n' "$wanted"
 if [[ "$(sort -u <<< "$wanted" | wc -l)" -lt 10 ]]; then
     fail "found hardly any script in the workflow" "$wanted"
+elif ! grep -qxF -- "unit-tests|Scripts/lib/simulator.sh" <<< "$wanted"; then
+    # That job runs it through an action alone.
+    fail "did not read what the workflow's own actions run" "$wanted"
 elif [[ -n "$unanswered" ]]; then
     fail "a job can be skipped by a change to what it runs" "$unanswered"
 else
