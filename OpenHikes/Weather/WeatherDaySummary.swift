@@ -79,7 +79,7 @@ extension WeatherDaySummary {
             .map { week[$0] }
     }
 
-    /// The days a reading asked for at `date` keeps: a week from the day in
+    /// The days a reading fetched at `date` keeps: a week from the day in
     /// progress on, and the day before it only while its light lasts, for
     /// ``WeatherDaylight/current(in:asOf:calendar:)`` to find.
     nonisolated static func kept(
@@ -135,7 +135,8 @@ nonisolated enum WeatherForecastDay {
 nonisolated enum WeatherDailyPolicy {
     /// Seven days, and not the ten WeatherKit has: the strip is for choosing
     /// a day this week, and seven always reach the next weekend. It bounds
-    /// what is stored with every reading too.
+    /// what is stored with every reading too, to which last evening's day can
+    /// add one (``WeatherDaySummary/kept(of:asOf:calendar:)``).
     static let horizon = 7
 
     private static let daySeconds: TimeInterval = 86_400
