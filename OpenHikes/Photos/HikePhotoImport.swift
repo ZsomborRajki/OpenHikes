@@ -14,7 +14,7 @@
 //
 //  Deleting saves the detach before the files go. A kill between the two then
 //  leaves an unclaimed file, which
-//  ``OpenHikesModel/reclaimOrphanedPhotos(in:store:)`` sweeps in time. The
+//  ``OpenHikesModel/runLaunchSweeps(in:files:)`` sweeps in time. The
 //  other order would leave a row pointing at pixels nothing can bring back.
 //
 

@@ -217,8 +217,8 @@ either: the second run waits silently on the first run's build lock.
   Nothing in the app asks which device it is on, except whether it is a Mac
   (*The Mac*).
 - **One window.** `UIApplicationSceneManifest~ipad` turns multiple scenes off,
-  because each would build its own `OpenHikesView` and run its launch sweeps
-  again. `InfoPlistContractTests` pins it, with the four orientations App Store
+  because each would build its own `OpenHikesView` and run its `.task`s again.
+  `InfoPlistContractTests` pins it, with the four orientations App Store
   Connect requires.
 - **It pairs with no watch** (`WCSession.isSupported()` is false), and a Wi-Fi
   model has no GPS.

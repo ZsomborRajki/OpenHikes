@@ -222,7 +222,7 @@ struct TileCacheTierTests {
     }
 
     /// Nothing but the claim set tells saved coverage from browsing residue,
-    /// which is why `OpenHikesModel.trimTileCache(in:)` returns without trimming
+    /// which is why `OpenHikesModel.trimTileCache(_:limit:fetchingHikes:)` returns without trimming
     /// when the hikes could not be fetched.
     @Test("an empty claim set deletes saved offline tiles, not just residue")
     func trimWithNoClaimsEvictsDurableTiles() async throws {

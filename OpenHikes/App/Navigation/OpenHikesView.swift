@@ -320,41 +320,13 @@ struct OpenHikesView: View {
             // edge agrees with the panel and the map's attribution guide.
             .ignoresSafeArea()
             .onAppear {
-                // Under the guard the sweeps below explain, and ahead of the
-                // selection, which hands a hike's keys to auto-save.
-                if !AppLaunchEnvironment.isRunningTests, appModel.startupIssue == nil {
-                    appModel.releaseClaimsOnRetiredMaps(in: modelContext)
-                }
+                // Ahead of the selection: see the method.
+                appModel.runLaunchSweeps(in: modelContext)
                 restoreLastSelectedHike()
                 claimMapTaps(mapControls: mapControls)
                 photoPins.gallerySources = sheet.photoGallery.sources
                 if AppLaunchEnvironment.usesLiveLocation {
                     appModel.locationManager.start()
-                }
-                // `isRunningTests`, not `isUITesting`: a hosted unit-test run
-                // launches the app against the *real* on-disk store, so the
-                // narrower flag would let a sweep delete a developer's tiles
-                // and photos.
-                //
-                // `startupIssue` is the same argument for the same reason. A
-                // launch on the in-memory fallback fetches zero hikes
-                // *successfully*, so the "a failed fetch sweeps nothing" rule
-                // never fires — the claim set is legitimately empty and every
-                // photo past the grace period is deleted, permanently, even
-                // though the persistent store may open again next launch.
-                if !AppLaunchEnvironment.isRunningTests, appModel.startupIssue == nil {
-                    appModel.trimTileCache(in: modelContext)
-                    appModel.reclaimOrphanedPhotos(in: modelContext)
-                    // After the trim, which reads the sidecars this deletes
-                    // rows from — the ones it reads belong to hikes that are
-                    // still here, and are never the ones swept.
-                    appModel.reclaimOrphanedLocalStates(in: modelContext)
-                    // The links of hikes deleted here that are still to be
-                    // stopped, and unconfirmed links whose saves are over.
-                    if let hikeLinks = appModel.hikeLinks {
-                        let context = modelContext
-                        Task { await hikeLinks.sweep(in: context) }
-                    }
                 }
             }
             // Last night's reading, put back after the first frame rather

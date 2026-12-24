@@ -154,7 +154,7 @@ nonisolated extension TileCache {
     /// Removes the saved tiles of a map the app no longer has: nothing draws
     /// them, and ``trimCache(claimedBy:limit:)`` leaves them for as long as a
     /// hike claims them. Runs at launch, beside
-    /// ``OpenHikesModel/releaseClaimsOnRetiredMaps(in:)``.
+    /// ``OpenHikesModel/releaseClaimsOnRetiredMaps(fetchingLocalStates:save:)``.
     ///
     /// Durable tiles only. A browsing one goes by its age
     /// (``removeExpiredTiles(referenceDate:)``).

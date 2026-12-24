@@ -60,20 +60,66 @@ extension OpenHikesModel {
     }
 }
 
+// MARK: - The launch's run
+
+/// The files the launch sweeps delete from.
+struct LaunchSweepFiles {
+    let tiles: TileCache
+    let photos: HikePhotoStore
+    /// Lower in a test, which reaches the trim with a handful of tiles.
+    var tileLimit = TileCache.cacheByteLimit
+
+    /// `nil` under test, a hosted suite as well as UI automation, because its
+    /// app opens the developer's own store, tiles and photos.
+    static func forThisLaunch() -> Self? {
+        AppLaunchEnvironment.isRunningTests ? nil : Self(tiles: .shared, photos: .shared)
+    }
+}
+
+extension OpenHikesModel {
+    /// Runs every sweep, once a launch however often the map appears. Never on
+    /// the in-memory fallback, whose fetches succeed and find no hike: every
+    /// saved tile and photo file would look unclaimed.
+    ///
+    /// Before the map selects a hike, because auto-save then holds that hike's
+    /// keys, and the claims on retired maps have to be out of them.
+    ///
+    /// - Returns: The photo sweep's task, or `nil` when nothing was swept.
+    @discardableResult func runLaunchSweeps(
+        in modelContext: ModelContext,
+        files: LaunchSweepFiles? = .forThisLaunch()
+    ) -> Task<Void, Never>? {
+        guard let files, storageIsDurable, !hasRunLaunchSweeps else { return nil }
+        hasRunLaunchSweeps = true
+        // One read of each for all the sweeps, and one that failed refuses
+        // every sweep that spends it. The device-only rows first: with the
+        // hikes first, one saved in between would leave its row an orphan.
+        let states = Result { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) }
+        Self.releaseClaimsOnRetiredMaps(fetchingLocalStates: states.get) { try modelContext.save() }
+        // Auto-save can have tiles on disk that no manifest claims yet.
+        autoSaveController.flushPendingKeys()
+        let hikes = Result { try modelContext.fetch(FetchDescriptor<Hike>()) }
+        Self.trimTileCache(files.tiles, limit: files.tileLimit, fetchingHikes: hikes.get)
+        let photoSweep = Self.reclaimOrphanedPhotos(from: files.photos, fetchingHikes: hikes.get)
+        Self.reclaimOrphanedLocalStates(fetchingHikes: hikes.get, fetchingLocalStates: states.get) { orphans in
+            for orphan in orphans { modelContext.delete(orphan) }
+            try modelContext.save()
+        }
+        if let hikeLinks {
+            Task { await hikeLinks.sweep(in: modelContext) }
+        }
+        return photoSweep
+    }
+}
+
 // MARK: - Sweeps
 
 extension OpenHikesModel {
     /// Takes the tiles of a map the app no longer has out of every hike's
     /// claims, whose files ``TileCache/removeTilesOfRetiredMaps()`` deletes.
     /// Left in, they would count against ``AutoSaveTileStore/tileCap`` for
-    /// good. Before auto-save takes up a hike, whose keys it then holds.
-    func releaseClaimsOnRetiredMaps(in modelContext: ModelContext) {
-        Self.releaseClaimsOnRetiredMaps(
-            fetchingLocalStates: { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) },
-            save: { try modelContext.save() }
-        )
-    }
-
+    /// good.
+    ///
     /// A refused save puts the keys back by hand, as `StoredTileDeletion`
     /// does, and the next launch asks again.
     static func releaseClaimsOnRetiredMaps(
@@ -101,20 +147,10 @@ extension OpenHikesModel {
         }
     }
 
-    /// Evicts cached tiles no hike claims any more, down to the cache limit.
-    func trimTileCache(in modelContext: ModelContext) {
-        // Auto-save can have tiles on disk that no manifest claims yet.
-        autoSaveController.flushPendingKeys()
-        Self.trimTileCache(TileCache.shared) {
-            try modelContext.fetch(FetchDescriptor<Hike>())
-        }
-    }
-
-    /// `limit` is a parameter so that a test can reach the trim with a handful
-    /// of tiles.
+    /// Evicts cached tiles no hike claims any more, down to `limit`.
     static func trimTileCache(
         _ cache: TileCache,
-        limit: Int64 = TileCache.cacheByteLimit,
+        limit: Int64,
         fetchingHikes fetch: () throws -> [Hike]
     ) {
         guard let claims = try? tileClaims(fetchingHikes: fetch) else { return }
@@ -125,19 +161,11 @@ extension OpenHikesModel {
     }
 
     /// Deletes photo files that no hike has claimed for long enough.
-    func reclaimOrphanedPhotos(
-        in modelContext: ModelContext,
-        store: HikePhotoStore = .shared
-    ) {
-        Self.reclaimOrphanedPhotos(from: store) {
-            try modelContext.fetch(FetchDescriptor<Hike>())
-        }
-    }
-
+    ///
     /// Answers the sweep's task, or `nil` for a refusal. A test that proves
     /// the refusal deletes nothing has only that to wait on, because two
     /// unstructured tasks have no order between them.
-    @discardableResult static func reclaimOrphanedPhotos(
+    static func reclaimOrphanedPhotos(
         from store: HikePhotoStore,
         now: Date = .now,
         fetchingHikes fetch: () throws -> [Hike]
@@ -160,17 +188,7 @@ extension OpenHikesModel {
     /// hike deleted on another device leaves its row here, unreachable, with a
     /// `walkInProgress` that ``openWalkAtLaunch(now:fetchingLocalStates:)``
     /// would choose over every real one.
-    func reclaimOrphanedLocalStates(in modelContext: ModelContext) {
-        Self.reclaimOrphanedLocalStates(
-            fetchingHikes: { try modelContext.fetch(FetchDescriptor<Hike>()) },
-            fetchingLocalStates: { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) },
-            deleting: { orphans in
-                for orphan in orphans { modelContext.delete(orphan) }
-                try modelContext.save()
-            }
-        )
-    }
-
+    ///
     /// - Returns: the rows deleted: none for a refused fetch, no orphans, or a
     ///   commit the store would not take.
     @discardableResult static func reclaimOrphanedLocalStates(

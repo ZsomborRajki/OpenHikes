@@ -152,6 +152,12 @@ final class OpenHikesModel {
     /// `UNUserNotificationCenter.delegate` is a weak reference. Built only
     /// when there are reminders to act on.
     @ObservationIgnored private var reminderActions: MovementReminderActions?
+    /// `false` for the whole run once the store could not be opened: the
+    /// in-memory one in its place reads without an error and holds none of the
+    /// saved hikes, so what it lacks is not gone.
+    let storageIsDurable: Bool
+    /// What the *Saved Hikes Unavailable* alert presents, and `nil` again once
+    /// it is dismissed. Ask ``storageIsDurable`` what the store is.
     var startupIssue: StorageStartupIssue?
 
     let defaults: UserDefaults
@@ -164,6 +170,8 @@ final class OpenHikesModel {
     /// scene at every phase, and not `private`, because its handlers are in
     /// `OpenHikesModel+SceneLifecycle.swift`.
     @ObservationIgnored var lifecycleGate = SceneLifecycleGate()
+    /// Set by ``runLaunchSweeps(in:files:)`` alone.
+    @ObservationIgnored var hasRunLaunchSweeps = false
 
     init(
         container: ModelContainer,
@@ -185,6 +193,7 @@ final class OpenHikesModel {
         isSyncingThisLaunch: Bool = false
     ) {
         self.container = container
+        storageIsDurable = startupIssue == nil
         self.backgroundTracker = backgroundTracker
         self.autoSaveController = autoSaveController
         self.hikeRecorder = hikeRecorder
@@ -223,7 +232,7 @@ final class OpenHikesModel {
         selectedLineStoreWatch = SelectedLineStoreWatch { selectedLine.refresh() }
         routeShading = RouteShading(provider: trailGraphProvider, defaults: defaults, lines: selectedLine)
         watchLink = Self.makeWatchLink(
-            container: container, recorder: hikeRecorder, defaults: defaults, storageIsDurable: startupIssue == nil
+            container: container, recorder: hikeRecorder, defaults: defaults, storageIsDurable: storageIsDurable
         )
         communityBlocks = CommunityBlockList(defaults: defaults)
         community = Self.makeCommunityBrowser(transport: communityTransport, blocks: communityBlocks, maker: trailMaker)
@@ -246,7 +255,7 @@ final class OpenHikesModel {
         cloudSync = CloudSyncCoordinator(
             defaults: defaults,
             isSyncingThisLaunch: isSyncingThisLaunch,
-            storageIsDurable: startupIssue == nil
+            storageIsDurable: storageIsDurable
         )
         // Before the launch work, which opens the downloads while it adopts
         // the walk under way: a walk that read its graph before they opened
@@ -271,7 +280,7 @@ final class OpenHikesModel {
         Task { [offlineCountries] in await offlineCountries.start() }
         // Nor is this, because a background relaunch shows no view either. See
         // ``TrailWalkSession/restoreAtLaunch(now:)``.
-        if !AppLaunchEnvironment.isRunningTests, startupIssue == nil {
+        if !AppLaunchEnvironment.isRunningTests, storageIsDurable {
             walkSession.restoreAtLaunch()
         }
     }
@@ -363,6 +372,6 @@ extension OpenHikesModel {
     /// launch whose store failed to open gets none. See ``TipLaunch``.
     func startTips() {
         guard tips == nil else { return }
-        tips = AppTips.forThisLaunch(startupIssue: startupIssue)
+        tips = AppTips.forThisLaunch(storageIsDurable: storageIsDurable)
     }
 }
