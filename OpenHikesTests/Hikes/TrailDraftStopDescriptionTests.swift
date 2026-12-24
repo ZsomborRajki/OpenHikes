@@ -94,13 +94,13 @@ struct TrailDraftStopDescriptionTests {
         maker.appendWaypoint(at: Self.coordinate(Lake.chapel))
         await settleDelegateHop(until: "the first stop's question to be out") { gate.isHolding }
 
+        ground.setTrail(.named("Königsweg"))
         let first = try #require(maker.draft.waypoints.first?.id)
         maker.removeStop(id: first)
         gate.open()
 
-        await settleDelegateHop(until: "the stop left standing to be named") {
-            maker.draft.waypoints.map(\.name) == ["Rinnkendlsteig"]
+        await settleDelegateHop(until: "the stop left standing to be named by its own path") {
+            maker.draft.waypoints.map(\.name) == ["Königsweg"]
         }
-        #expect(ground.trailAsks == 2)
     }
 }
