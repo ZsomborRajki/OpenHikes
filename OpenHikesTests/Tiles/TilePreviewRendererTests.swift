@@ -52,6 +52,7 @@ struct TilePreviewRendererTests {
     func replacedTilesAreDrawn() async throws {
         let sandbox = TileSandbox(reachable: false, scripted: true)
         defer { sandbox.tearDown() }
+        let renderer = Self.renderer(over: sandbox)
         let terrain = TilePreviewSource(.openHikesTerrain)
         let keys = try frame.tiles.map { try #require(terrain.cacheKey(for: $0)) }
         let flat = Self.picture(.red)
@@ -59,28 +60,44 @@ struct TilePreviewRendererTests {
             let token = sandbox.cache.mutationToken(forKey: key)
             try #require(sandbox.cache.publishStaleCoverage(flat, forKey: key, token: token))
         }
-        let first = await card(terrain, from: sandbox.cache)
+        let first = await renderer.image(for: terrain, in: frame, style: .light, side: 84)
         #expect(try VectorTileFixture.image(first, has: "#FF0000"))
 
         sandbox.cache.setReachable(true)
         for key in keys { try sandbox.browse(key: key) }
-        let second = await card(terrain, from: sandbox.cache)
+        let second = await renderer.image(for: terrain, in: frame, style: .light, side: 84)
 
         #expect(try VectorTileFixture.image(second, has: "#00FF00"))
         #expect(try !VectorTileFixture.image(second, has: "#FF0000"))
+        #expect(renderer.lastImage(for: terrain, in: frame, style: .light, side: 84) === second)
+    }
+
+    @Test("a card whose tiles are gone is shown as it was last drawn")
+    func lastCardStands() async throws {
+        let sandbox = TileSandbox(reachable: false)
+        let renderer = Self.renderer(over: sandbox)
+        for tile in frame.tiles {
+            try sandbox.browse(key: try #require(source.cacheKey(for: tile)))
+        }
+        #expect(renderer.lastImage(for: source, in: frame, style: .light, side: 84) == nil)
+        let drawn = try #require(await renderer.image(for: source, in: frame, style: .light, side: 84))
+
+        let cache = sandbox.cache
+        await offMain { cache.removeAllTiles() }
+
+        #expect(renderer.lastImage(for: source, in: frame, style: .dark, side: 84) === drawn)
+        #expect(await renderer.image(for: source, in: frame, style: .dark, side: 84) === drawn)
     }
 
     @Test("a snapshot of Apple's map is taken once for a card's size and appearance")
     func snapshotsAreKept() async {
-        let sandbox = TileSandbox(reachable: false)
         var taken = 0
+        let renderer = Self.renderer(over: TileSandbox(reachable: false)) {
+            taken += 1
+            return Self.picture(.blue)
+        }
         func card(side: CGFloat, _ style: UIUserInterfaceStyle) async -> UIImage? {
-            await TilePreviewRenderer.image(
-                for: TilePreviewSource(.appleMaps), in: frame, style: style, side: side, cache: sandbox.cache
-            ) { _, _, _, _ in
-                taken += 1
-                return Self.picture(.blue)
-            }
+            await renderer.image(for: TilePreviewSource(.appleMaps), in: frame, style: style, side: side)
         }
 
         let first = await card(side: 84, .light)
@@ -93,8 +110,11 @@ struct TilePreviewRendererTests {
         #expect(taken == 3)
     }
 
-    private func card(_ source: TilePreviewSource, from cache: TileCache) async -> UIImage? {
-        await TilePreviewRenderer.image(for: source, in: frame, style: .light, side: 84, cache: cache)
+    private static func renderer(
+        over sandbox: TileSandbox,
+        snapshot: @escaping () -> UIImage? = { nil }
+    ) -> TilePreviewRenderer {
+        TilePreviewRenderer(cache: sandbox.cache) { _, _, _, _ in snapshot() }
     }
 
     private static func picture(_ color: UIColor) -> UIImage {
