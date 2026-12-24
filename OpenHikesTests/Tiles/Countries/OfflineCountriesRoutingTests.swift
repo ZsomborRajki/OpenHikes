@@ -145,11 +145,11 @@ struct OfflineCountriesRoutingTests {
             clock.advance(by: 60)
             database.fail(with: URLError(.notConnectedToInternet))
 
-            #expect(await !provider.hasCompleteCachedGraph(covering: [point]), "the kept copy is the server's")
+            #expect(await !provider.isKept(around: point), "the kept copy is the server's")
             let assembled = try await provider.assembledGraph(covering: [point])
             #expect(assembled.failure == nil)
             #expect(assembled.graph?.edges.isEmpty == false, "the path the download holds")
-            #expect(await provider.hasCompleteCachedGraph(covering: [point]), "read since the area came")
+            #expect(await provider.isKept(around: point), "read since the area came")
             #expect(database.requests.count == 1, "the server was asked only before the area came")
         }
     }

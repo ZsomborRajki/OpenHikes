@@ -108,13 +108,13 @@ struct TrailMatcherTransitionTests {
         let transition = try #require(scored)
 
         let expectedLength = row.arm == "Direct" ? Self.directMeters : Self.detourMeters
-        #expect(transition.trailNames.contains(row.arm))
-        #expect(!transition.trailNames.contains(row.other))
-        #expect(transition.distanceMeters.isApproximatelyEqual(to: expectedLength, absoluteTolerance: 1.5))
+        #expect(transition.path.trailNames.contains(row.arm))
+        #expect(!transition.path.trailNames.contains(row.other))
+        #expect(transition.path.distanceMeters.isApproximatelyEqual(to: expectedLength, absoluteTolerance: 1.5))
         // The walk starts on the stem and ends on the tail whichever arm it
         // took, so naming those does not distinguish the answer — the arm does.
-        #expect(transition.trailNames.contains("Stem"))
-        #expect(transition.trailNames.contains("Tail"))
+        #expect(transition.path.trailNames.contains("Stem"))
+        #expect(transition.path.trailNames.contains("Tail"))
     }
 
     /// The arm the hiker did not take is offered as the alternative, so the
@@ -159,9 +159,9 @@ struct TrailMatcherTransitionTests {
         )
         let transition = try #require(scored)
 
-        #expect(transition.trailNames.contains("Direct"))
-        #expect(!transition.trailNames.contains("Detour"))
-        #expect(transition.distanceMeters.isApproximatelyEqual(to: Self.directMeters, absoluteTolerance: 1.5))
+        #expect(transition.path.trailNames.contains("Direct"))
+        #expect(!transition.path.trailNames.contains("Detour"))
+        #expect(transition.path.distanceMeters.isApproximatelyEqual(to: Self.directMeters, absoluteTolerance: 1.5))
         #expect(transition.alternatives.isEmpty)
         #expect(transition.likelihoodMargin == .infinity)
     }
@@ -184,8 +184,8 @@ struct TrailMatcherTransitionTests {
         )
         let transition = try #require(scored)
 
-        #expect(transition.trailNames.contains("Direct"))
-        #expect(!transition.trailNames.contains("Detour"))
+        #expect(transition.path.trailNames.contains("Direct"))
+        #expect(!transition.path.trailNames.contains("Detour"))
         // The alternatives are the top of the ranking rather than the losers,
         // so with one survivor the sole entry is the chosen path itself.
         #expect(transition.alternatives.count == 1)
@@ -252,8 +252,8 @@ struct TrailMatcherTransitionTests {
             parameters: parameters(expected: 120, maximum: 130, isSparse: false)
         )
         let transition = try #require(allowed)
-        #expect(transition.distanceMeters.isApproximatelyEqual(to: length * 0.8, absoluteTolerance: 0.001))
-        #expect(transition.trailNames == ["Direct"])
+        #expect(transition.path.distanceMeters.isApproximatelyEqual(to: length * 0.8, absoluteTolerance: 0.001))
+        #expect(transition.path.trailNames == ["Direct"])
     }
 
     // MARK: - Confidence
@@ -276,7 +276,7 @@ struct TrailMatcherTransitionTests {
         let transition = try #require(scored)
 
         #expect(transition.likelihoodMargin == 0)
-        #expect(transition.trailNames.contains("Direct"))
+        #expect(transition.path.trailNames.contains("Direct"))
     }
 
     /// The same two arms with distance evidence available: the 10 m difference
@@ -298,7 +298,7 @@ struct TrailMatcherTransitionTests {
 
         #expect(transition.likelihoodMargin > 0.25)
         #expect(transition.likelihoodMargin < 0.40)
-        #expect(transition.trailNames.contains("Direct"))
+        #expect(transition.path.trailNames.contains("Direct"))
     }
 
     /// Expecting 156 m puts the shallow arm 3.85 m out and the direct arm
@@ -321,8 +321,8 @@ struct TrailMatcherTransitionTests {
 
         #expect(transition.likelihoodMargin > 0.03)
         #expect(transition.likelihoodMargin < 0.14)
-        #expect(transition.distanceMeters.isApproximatelyEqual(to: Self.shallowMeters, absoluteTolerance: 1.5))
-        #expect(transition.trailNames.contains("Shallow"))
+        #expect(transition.path.distanceMeters.isApproximatelyEqual(to: Self.shallowMeters, absoluteTolerance: 1.5))
+        #expect(transition.path.trailNames.contains("Shallow"))
     }
 
     // MARK: - Same edge
@@ -355,8 +355,8 @@ struct TrailMatcherTransitionTests {
         )
         let transition = try #require(scored)
 
-        #expect(transition.distanceMeters.isApproximatelyEqual(to: length * 0.5, absoluteTolerance: 0.001))
-        #expect(transition.trailNames == ["Direct"])
+        #expect(transition.path.distanceMeters.isApproximatelyEqual(to: length * 0.5, absoluteTolerance: 0.001))
+        #expect(transition.path.trailNames == ["Direct"])
     }
 }
 

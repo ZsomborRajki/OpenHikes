@@ -78,8 +78,9 @@ actor RegionJunctionGraph: TrailGraphProviding {
         return merged
     }
 
-    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
-        regions(coordinates).allSatisfy { graphs[$0] != nil && !refused.contains($0) }
+    func isKept(around coordinate: CLLocationCoordinate2D) -> Bool {
+        guard let region = rule(coordinate) else { return false }
+        return graphs[region] != nil && !refused.contains(region)
     }
 
     private func regions(_ coordinates: [CLLocationCoordinate2D]) -> Set<TrailGraphRegion> {

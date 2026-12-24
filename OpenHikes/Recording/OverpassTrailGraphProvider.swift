@@ -44,19 +44,17 @@ nonisolated protocol TrailGraphProviding: Sendable {
     func cachedGraph(
         covering coordinates: [CLLocationCoordinate2D]
     ) async throws -> TrailGraph?
-    /// Whether every region the coordinates cross is already cached.
+    /// Whether the region `coordinate` is in is kept, and current.
     ///
     /// ``cachedGraph(covering:)`` merges whatever is on disk, which is right
     /// for matching a live recording. A measurement of a whole route needs
-    /// this first: it cannot tell a region that was never downloaded from one
-    /// with nothing mapped in it.
+    /// this too: that graph cannot tell a region that was never downloaded
+    /// from one with nothing mapped in it.
     ///
-    /// No default implementation, because "complete whenever
+    /// No default implementation, because "kept whenever
     /// `cachedGraph(covering:)` answers" is quietly wrong for a provider that
     /// keeps regions.
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) async -> Bool
+    func isKept(around coordinate: CLLocationCoordinate2D) async -> Bool
     /// The graph of the region `coordinate` is in where a downloaded area
     /// holds it, asking nothing of the network, or `nil` where none does.
     func downloadedGraph(around coordinate: CLLocationCoordinate2D) async -> TrailGraph?
@@ -133,7 +131,7 @@ nonisolated extension TrailGraphProviding {
         // or a region that lands in between is in neither.
         var unkept: [CLLocationCoordinate2D] = []
         for coordinate in regions.dropFirst(Self.maximumPrefetchRegions)
-            where await !hasCompleteCachedGraph(covering: [coordinate]) {
+            where await !isKept(around: coordinate) {
             unkept.append(coordinate)
         }
 
@@ -142,7 +140,7 @@ nonisolated extension TrailGraphProviding {
         for coordinate in unkept {
             try Task.checkCancellation()
             guard let downloaded = await downloadedGraph(around: coordinate) else {
-                if await !hasCompleteCachedGraph(covering: [coordinate]),
+                if await !isKept(around: coordinate),
                    let missing = region(containing: coordinate) {
                     missingRegions.insert(missing)
                 }
@@ -521,16 +519,11 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         return cachedGraph(for: key, allowExpired: true)?.graph
     }
 
-    /// Expired entries don't count: ``cachedGraph(covering:)`` falls back to
-    /// them for a live recording, but a measurement should refetch.
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        let keys = Set(coordinates.compactMap(region(containing:)))
-        guard !keys.isEmpty else { return false }
-        return keys.allSatisfy { key in
-            cachedGraph(for: key, allowExpired: false) != nil
-        }
+    /// An expired copy doesn't count: ``cachedGraph(covering:)`` falls back to
+    /// it for a live recording, but a measurement should refetch.
+    func isKept(around coordinate: CLLocationCoordinate2D) -> Bool {
+        guard let key = region(containing: coordinate) else { return false }
+        return cachedGraph(for: key, allowExpired: false) != nil
     }
 
     /// The region kept in memory or on disk, or `nil`. A file that will not

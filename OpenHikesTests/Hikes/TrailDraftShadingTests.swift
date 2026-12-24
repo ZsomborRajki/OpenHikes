@@ -36,7 +36,7 @@ struct TrailDraftShadingTests {
 
         func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? { nil }
 
-        func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool { false }
+        func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
     }
 
     /// The fixture graph, with every region reported missing from the cache
@@ -59,7 +59,7 @@ struct TrailDraftShadingTests {
             cached.cachedGraph(covering: coordinates)
         }
 
-        func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool { false }
+        func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
     }
 
     private enum Line {

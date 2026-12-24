@@ -114,7 +114,7 @@ nonisolated private final class HeldTrailGraph: TrailGraphProviding {
 
     func prefetch(around coordinate: CLLocationCoordinate2D) { /* everything is cached */ }
 
-    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool { true }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
 
     func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) async -> TrailGraph? {
         let isFirst = counts.withLock { counts in

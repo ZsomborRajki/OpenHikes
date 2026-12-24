@@ -77,7 +77,7 @@ struct OverpassTrailGraphStorageTests {
         #expect(assembled.missingRegions.isEmpty)
         #expect(requests.value == 2)
         let launchAfter = Self.provider(in: directory, requests: requests)
-        #expect(await launchAfter.hasCompleteCachedGraph(covering: [Self.coordinate]), "and the file is whole again")
+        #expect(await launchAfter.isKept(around: Self.coordinate), "and the file is whole again")
     }
 }
 

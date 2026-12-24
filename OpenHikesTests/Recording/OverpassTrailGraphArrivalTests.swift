@@ -84,7 +84,7 @@ struct OverpassTrailGraphArrivalTests {
 
         #expect(downloads.reads == 1, "the area is read for the question asked since it opened")
         #expect(kept?.edges.map(\.hikingRouteName) == ["Alpine Route"], "and stays, once the server answered")
-        #expect(await provider.hasCompleteCachedGraph(covering: [Self.hut]))
+        #expect(await provider.isKept(around: Self.hut))
         #expect(server.requests == 1)
     }
 
@@ -105,7 +105,7 @@ struct OverpassTrailGraphArrivalTests {
         try Self.forgetDownloadArrival(in: directory)
 
         let nextLaunch = Self.provider(in: directory, server: server, downloads: downloads, clock: clock)
-        #expect(await !nextLaunch.hasCompleteCachedGraph(covering: [Self.hut]), "the earlier file is not current")
+        #expect(await !nextLaunch.isKept(around: Self.hut), "the earlier file is not current")
         let assembled = try await nextLaunch.assembledGraph(covering: [Self.hut])
         for _ in 0 ..< 3 {
             _ = try await nextLaunch.assembledGraph(covering: [Self.hut])
@@ -115,8 +115,8 @@ struct OverpassTrailGraphArrivalTests {
 
         #expect(assembled.failure == nil)
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(await nextLaunch.hasCompleteCachedGraph(covering: [Self.hut]))
-        #expect(await launchAfter.hasCompleteCachedGraph(covering: [Self.hut]))
+        #expect(await nextLaunch.isKept(around: Self.hut))
+        #expect(await launchAfter.isKept(around: Self.hut))
         #expect(downloads.reads == 2, "read again out of the download once, and kept, on disk too")
         #expect(server.requests.isEmpty)
     }

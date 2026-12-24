@@ -31,12 +31,12 @@ nonisolated extension TrailMatcher {
     ) -> RecordingTrailContext? {
         guard let last = legs.last,
               last.isConfident,
-              let transition = last.transition,
+              let path = last.transition?.path,
               let candidate = selected.last.flatMap(\.self),
               index.edges.indices.contains(candidate.edgeIndex)
         else { return nil }
         return RecordingTrailContext(
-            name: transition.trailNames.min(),
+            name: path.trailNames.min(),
             edge: index.edges[candidate.edgeIndex]
         )
     }
@@ -46,7 +46,7 @@ nonisolated extension TrailMatcher {
     static func matchedTrailName(legs: [MatchLeg]) -> String? {
         var counts: [String: Int] = [:]
         for leg in legs where leg.isConfident {
-            for name in leg.transition?.trailNames ?? [] {
+            for name in leg.transition?.path.trailNames ?? [] {
                 counts[name, default: 0] += 1
             }
         }

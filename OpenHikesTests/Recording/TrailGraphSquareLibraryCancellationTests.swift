@@ -172,10 +172,10 @@ struct TrailGraphSquareLibraryCancellationTests {
 
         #expect(throws: (any Error).self) { try result.get() }
         #expect(await database.gate.completedCount == 0)
-        #expect(await provider.hasCompleteCachedGraph(covering: [hut]) == false)
+        #expect(await provider.isKept(around: hut) == false)
 
         try await provider.prefetch(around: hut)
         #expect(await database.gate.completedCount == 1)
-        #expect(await provider.hasCompleteCachedGraph(covering: [hut]))
+        #expect(await provider.isKept(around: hut))
     }
 }

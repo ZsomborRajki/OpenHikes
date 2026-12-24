@@ -39,28 +39,10 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
     let trailNames: [String]
     /// How long the recording went without a fix across this section, or `nil`
     /// for ground it watched continuously.
-    let unobservedDuration: TimeInterval?
+    var unobservedDuration: TimeInterval?
     /// Whether the matcher found a mapped route across an unobserved stretch.
     /// Always `true` for a section that isn't a gap.
-    let isBridged: Bool
-
-    init(
-        id: Int,
-        kind: Kind,
-        legIndices: [Int],
-        alternatives: [TrailMatchAlternative],
-        trailNames: [String],
-        unobservedDuration: TimeInterval? = nil,
-        isBridged: Bool = true
-    ) {
-        self.id = id
-        self.kind = kind
-        self.legIndices = legIndices
-        self.alternatives = alternatives
-        self.trailNames = trailNames
-        self.unobservedDuration = unobservedDuration
-        self.isBridged = isBridged
-    }
+    var isBridged = true
 
     /// What the section is saved as until the hiker says otherwise: an
     /// ambiguous stretch keeps the measurement, a confident one the trail the

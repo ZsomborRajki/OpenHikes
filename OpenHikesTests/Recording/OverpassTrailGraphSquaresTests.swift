@@ -68,7 +68,7 @@ struct OverpassTrailGraphSquaresTests {
 
         #expect(await overpass.requests == 0)
         #expect(graph.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(await provider.hasCompleteCachedGraph(covering: [Self.hut]), "kept as a region like any other")
+        #expect(await provider.isKept(around: Self.hut), "kept as a region like any other")
     }
 
     @Test("a region the squares do not cover is asked of Overpass as it always was")
@@ -144,14 +144,14 @@ struct OverpassTrailGraphSquaresTests {
 
         try await provider.prefetch(around: Self.hut)
         clock.advance(by: OverpassCache.lifetime - 1)
-        let keptOnItsLastDay = await provider.hasCompleteCachedGraph(covering: [Self.hut])
-        let readBackOnItsLastDay = await launch().hasCompleteCachedGraph(covering: [Self.hut])
+        let keptOnItsLastDay = await provider.isKept(around: Self.hut)
+        let readBackOnItsLastDay = await launch().isKept(around: Self.hut)
         clock.advance(by: 2)
 
         #expect(keptOnItsLastDay)
         #expect(readBackOnItsLastDay, "by the next launch, from disk")
-        #expect(await !provider.hasCompleteCachedGraph(covering: [Self.hut]))
-        #expect(await !launch().hasCompleteCachedGraph(covering: [Self.hut]))
+        #expect(await !provider.isKept(around: Self.hut))
+        #expect(await !launch().isKept(around: Self.hut))
         #expect(database.requests.count == (downloaded ? 0 : 1))
         #expect(await overpass.requests == 0)
     }

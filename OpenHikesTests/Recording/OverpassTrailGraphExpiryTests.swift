@@ -95,7 +95,7 @@ struct OverpassTrailGraphExpiryTests {
                 await transport.callCount == 1,
                 "an entry at exactly the lifetime was treated as expired"
             )
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate]))
+            #expect(await provider.isKept(around: Self.coordinate))
 
             clock.advance(by: 1)
             try await provider.prefetch(around: Self.coordinate)
@@ -149,7 +149,7 @@ struct OverpassTrailGraphExpiryTests {
             clock: clock.read
         ) { _ in await transport.respond() }
         #expect(
-            await atBoundary.hasCompleteCachedGraph(covering: [Self.coordinate]),
+            await atBoundary.isKept(around: Self.coordinate),
             "the disk entry expired a tick early"
         )
 
@@ -159,7 +159,7 @@ struct OverpassTrailGraphExpiryTests {
             clock: clock.read
         ) { _ in await transport.respond() }
         #expect(
-            await pastBoundary.hasCompleteCachedGraph(covering: [Self.coordinate]) == false,
+            await pastBoundary.isKept(around: Self.coordinate) == false,
             "the disk entry outlived the lifetime"
         )
         #expect(await transport.callCount == 1)
@@ -200,7 +200,7 @@ struct OverpassTrailGraphExpiryTests {
     /// is least replaceable.
     ///
     /// The two rows of the answer are deliberately different: matching still
-    /// gets the stale graph, while `hasCompleteCachedGraph` reports it as
+    /// gets the stale graph, while `isKept(around:)` reports it as
     /// missing, because a *measurement* derived from month-old tagging and
     /// presented as today's would be wrong rather than absent.
     @Test("a refetch that fails leaves the stale graph usable")
@@ -217,7 +217,7 @@ struct OverpassTrailGraphExpiryTests {
             let graph = try await provider.cachedGraph(covering: [Self.coordinate])
             #expect(graph?.edges.count == 1, "the stale graph was destroyed by a failed refresh")
             #expect(
-                await provider.hasCompleteCachedGraph(covering: [Self.coordinate]) == false,
+                await provider.isKept(around: Self.coordinate) == false,
                 "a measurement was offered month-old tagging as though it were current"
             )
             #expect(await transport.callCount == 2)
@@ -269,7 +269,7 @@ struct OverpassTrailGraphExpiryTests {
             try await provider.prefetch(around: Self.coordinate)
 
             #expect(await transport.callCount == 1)
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate]))
+            #expect(await provider.isKept(around: Self.coordinate))
         }
     }
 

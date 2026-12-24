@@ -53,7 +53,7 @@ struct TrailStrokeTracerTests {
 
         func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? { nil }
 
-        func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool { false }
+        func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
     }
 
     private static let south = Ground.ridgeLatitudes[0]

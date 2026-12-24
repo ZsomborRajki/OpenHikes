@@ -99,7 +99,7 @@ struct OverpassTrailGraphDownloadsTests {
 
         #expect(assembled.failure == nil, "no region went unread")
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(await provider.hasCompleteCachedGraph(covering: [Self.hut]))
+        #expect(await provider.isKept(around: Self.hut))
         #expect(database.requests.isEmpty)
         #expect(overpass.requests == 0)
     }
@@ -130,12 +130,12 @@ struct OverpassTrailGraphDownloadsTests {
             in: directory, database: database, downloads: downloads, overpass: overpass, clock: clock
         )
 
-        #expect(await !provider.hasCompleteCachedGraph(covering: [Self.hut]), "the kept copy is the server's")
-        #expect(await !nextLaunch.hasCompleteCachedGraph(covering: [Self.hut]), "and so is the one on disk")
+        #expect(await !provider.isKept(around: Self.hut), "the kept copy is the server's")
+        #expect(await !nextLaunch.isKept(around: Self.hut), "and so is the one on disk")
         let assembled = try await provider.assembledGraph(covering: [Self.hut])
         #expect(assembled.failure == nil)
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(await provider.hasCompleteCachedGraph(covering: [Self.hut]), "read since the download came")
+        #expect(await provider.isKept(around: Self.hut), "read since the download came")
         _ = try await provider.assembledGraph(covering: [Self.hut])
         #expect(downloads.reads == 1, "the copy read out of the download is kept")
         #expect(database.requests.count == 1, "the server was asked only before the download came")

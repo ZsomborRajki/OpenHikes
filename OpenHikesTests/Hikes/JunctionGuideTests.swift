@@ -62,7 +62,7 @@ private actor ReturningJunctionGraph: TrailGraphProviding {
         isReachable ? graph : nil
     }
 
-    func hasCompleteCachedGraph(covering _: [CLLocationCoordinate2D]) -> Bool { isReachable }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { isReachable }
 }
 
 /// A graph a downloaded area holds, which the launch has not opened yet:
@@ -110,7 +110,7 @@ private actor OpeningJunctionGraph: TrailGraphProviding {
         isKept ? graph : nil
     }
 
-    func hasCompleteCachedGraph(covering _: [CLLocationCoordinate2D]) -> Bool { isKept }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { isKept }
 }
 
 /// What the guide said.

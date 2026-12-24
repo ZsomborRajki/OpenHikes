@@ -173,7 +173,7 @@ nonisolated private extension TrailStrokeMatcher {
                         from: candidates[end][previous],
                         to: candidate,
                         parameters: asked
-                    ) else { continue }
+                    )?.path else { continue }
                     let total = score
                         - abs(walk.distanceMeters - asked.expectedDistance) / asked.beta
                         + emission(candidate, reach: reach, in: index)
@@ -214,7 +214,7 @@ nonisolated private extension TrailStrokeMatcher {
             let asked = parameters(from: previous, to: next, reach: stroke.reachMeters)
             // Asked once already, in choosing the run, so the index remembers
             // the shortest paths under it.
-            guard let walk = index.transition(from: from, to: to, parameters: asked) else { return [] }
+            guard let walk = index.transition(from: from, to: to, parameters: asked)?.path else { return [] }
             line.append(contentsOf: walk.coordinates)
         }
         let cleaned = withoutSpurs(TrailMatcher.deduplicated(line), shorterThan: stroke.reachMeters)

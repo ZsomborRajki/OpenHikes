@@ -102,9 +102,9 @@ nonisolated private final class DownloadedGroundProvider: TrailGraphProviding {
         }
     }
 
-    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
-        let regions = Set(coordinates.compactMap(region(containing:)))
-        return state.withLock { regions.isDisjoint(with: $0.withheld) }
+    func isKept(around coordinate: CLLocationCoordinate2D) -> Bool {
+        guard let region = region(containing: coordinate) else { return false }
+        return state.withLock { !$0.withheld.contains(region) }
     }
 
     func downloadArrival(of region: TrailGraphRegion) -> Date? {
