@@ -109,7 +109,7 @@ private struct CloudSyncStatusSymbol: View {
         if status.activity == .disabled { return "icloud.slash.fill" }
         guard status.account.isUsable else { return "exclamationmark.icloud.fill" }
         switch status.activity {
-        case .disabled, .paused: return "icloud.slash.fill"
+        case .disabled: return "icloud.slash.fill"
         case .failed: return "exclamationmark.icloud.fill"
         case .idle: return "checkmark.icloud.fill"
         case .retrying: return "arrow.trianglehead.2.clockwise.rotate.90.icloud.fill"
@@ -121,7 +121,7 @@ private struct CloudSyncStatusSymbol: View {
         if status.activity == .disabled { return .secondary }
         guard status.account.isUsable else { return .orange }
         switch status.activity {
-        case .disabled, .paused: return .secondary
+        case .disabled: return .secondary
         case .failed: return .orange
         case .idle: return .accentColor
         // Not the accent color of a finished pass, and not orange, because

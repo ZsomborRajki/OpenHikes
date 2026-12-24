@@ -34,16 +34,12 @@ nonisolated enum CloudAccountStatus: Equatable, Sendable {
 
 nonisolated enum CloudSyncActivity: Equatable, Sendable {
     /// This launch's store was not built to mirror: the switch is off, or
-    /// storage fell back to memory.
-    ///
-    /// Not ``paused``, because nothing asks iCloud about an account on such a
-    /// launch, so the row answers from here and waits for none.
+    /// storage fell back to memory. Nothing asks iCloud about an account on
+    /// such a launch, so the row answers from here and waits for none.
     case disabled
     /// Something waiting will not fix.
     case failed(String)
     case idle
-    /// There is no Apple Account this device can sync with.
-    case paused
     /// A round ended on a failure mirroring clears itself.
     ///
     /// Not ``idle``, because nothing was transferred, and not ``failed(_:)``,
@@ -56,7 +52,9 @@ nonisolated enum CloudSyncActivity: Equatable, Sendable {
 @Observable
 final class CloudSyncStatus {
     var account: CloudAccountStatus = .unknown
-    var activity: CloudSyncActivity = .paused
+    /// Opens at rest, because mirroring posts no event on a launch with nothing
+    /// to carry: a usable account is then all the row has to go by.
+    var activity: CloudSyncActivity = .idle
     var lastSyncedAt: Date?
 
     /// See ``CloudSyncCoordinator/pendingRelaunch``. Outranks everything else
@@ -66,9 +64,9 @@ final class CloudSyncStatus {
 
     /// The mirroring events that have begun and not yet ended.
     ///
-    /// One that never ended would hold the row on "Syncing…" until ``paused()``
-    /// or ``disabled()`` forgot it. That mirroring posts an end for every event
-    /// is assumed, not watched.
+    /// One that never ended would hold the row on "Syncing…" until
+    /// ``accountLost()`` or ``disabled()`` forgot it. That mirroring posts an
+    /// end for every event is assumed, not watched.
     private var eventsInFlight: Set<UUID> = []
 
     /// When the last round ended, for placing an end with no beginning on
@@ -131,7 +129,6 @@ final class CloudSyncStatus {
         case .disabled: String(localized: "Sync Off")
         case .failed: String(localized: "Sync Problem")
         case .idle: String(localized: "Synced with iCloud")
-        case .paused: String(localized: "Sync Off")
         case .retrying: String(localized: "Waiting for iCloud")
         case .working: String(localized: "Syncing…")
         }
@@ -149,8 +146,6 @@ final class CloudSyncStatus {
             lastSyncedAt.map { date in
                 String(localized: "Last synced \(HikeFormat.timestamp(date)).")
             } ?? String(localized: "Your hikes are kept in your private iCloud storage.")
-        case .paused:
-            String(localized: "Your hikes stay on this device only.")
         case .retrying:
             lastSyncedAt.map { date in
                 String(localized: """
@@ -223,27 +218,17 @@ final class CloudSyncStatus {
         return pass.startDate < lastRoundEndedAt
     }
 
-    /// There is a usable account, and no event has said anything yet. A launch
-    /// with nothing to carry posts none, so without this the row would go on
-    /// saying "Sync Off".
-    ///
-    /// Only moves a resting row: an event in flight, or a problem left
-    /// standing, has more to say.
-    func ready() {
-        guard activity == .disabled || activity == .paused else { return }
-        activity = .idle
-    }
-
     /// This launch's store cannot mirror: see ``CloudSyncActivity/disabled``.
     func disabled() {
         forgetRound()
         activity = .disabled
     }
 
-    /// This device has no account it can use.
-    func paused() {
+    /// This device has no account it can use, which the row says from
+    /// ``account``.
+    func accountLost() {
         forgetRound()
-        activity = .paused
+        activity = .idle
     }
 
     /// The round is over whether or not its ends come. One that still comes is

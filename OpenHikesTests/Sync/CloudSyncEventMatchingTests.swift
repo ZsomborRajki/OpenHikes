@@ -195,12 +195,16 @@ struct CloudSyncEventMatchingTests {
     /// never did, kept, would hold the row on "Syncing…" through every round
     /// after it.
     @Test("losing the account forgets the events in flight")
-    func pausingForgetsTheEventsInFlight() {
-        let coordinator = Self.coordinator()
+    func losingTheAccountForgetsTheEventsInFlight() async {
+        let coordinator = CloudSyncCoordinator(
+            defaults: Scratch.defaults(),
+            isSyncingThisLaunch: true,
+            accountStatus: { .noAccount }
+        )
         coordinator.apply(MirroringEvent(.export).began)
 
-        coordinator.status.paused()
-        coordinator.status.ready()
+        coordinator.start()
+        await coordinator.accountCheckLanded()
         let anImport = MirroringEvent(.import)
         coordinator.apply(anImport.began)
         coordinator.apply(anImport.ended())
