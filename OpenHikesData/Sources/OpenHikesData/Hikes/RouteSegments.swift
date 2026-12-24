@@ -118,14 +118,10 @@ nonisolated public enum RouteSegments {
             if let previousEnd, let began = coverage.firstTimestamp, began > previousEnd, !segments.isEmpty {
                 segments[segments.count - 1].stopSeconds = began.timeIntervalSince(previousEnd)
             }
-            var seconds: TimeInterval?
-            if let first = coverage.firstTimestamp, let last = coverage.lastTimestamp, last > first {
-                seconds = last.timeIntervalSince(first)
-            }
             segments.append(
                 RouteSegment(
                     distanceMeters: coverage.meters,
-                    seconds: seconds,
+                    seconds: coverage.seconds,
                     elevationGainMeters: closed.elevation.hasChange ? closed.elevation.gainMeters : nil,
                     timedDistanceFraction: coverage.fraction
                 )

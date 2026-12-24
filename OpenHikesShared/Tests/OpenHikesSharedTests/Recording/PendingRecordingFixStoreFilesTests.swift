@@ -47,8 +47,6 @@ struct PendingRecordingFixStoreFilesTests {
             #expect(try store.load().isEmpty)
             #expect(try !store.append(.sample(), validatingRecordingAt: recording))
             try store.remove(ids: [UUID()])
-            try store.clear()
-            try store.clear(sessionID: UUID())
             try store.clearRecordingState(recordingURL: recording)
             try store.clearRecordingState(recordingURL: recording, sessionID: UUID())
 
@@ -68,7 +66,7 @@ struct PendingRecordingFixStoreFilesTests {
             try store.remove(ids: [fix.id])
             #expect(try names(in: root) == ["pending-fixes.lock", Self.samplingName])
 
-            try store.clear(sessionID: session)
+            try store.clearRecordingState(recordingURL: recordingURL(in: root), sessionID: session)
             #expect(try names(in: root) == ["pending-fixes.lock"])
         }
     }
@@ -91,7 +89,6 @@ struct PendingRecordingFixStoreFilesTests {
                 try store.append(.sample(sessionID: session), validatingRecordingAt: recording)
             }
             #expect(throws: (any Error).self) { try store.remove(ids: [UUID()]) }
-            #expect(throws: (any Error).self) { try store.clear(sessionID: session) }
             #expect(throws: (any Error).self) {
                 try store.clearRecordingState(recordingURL: recording, sessionID: session)
             }
@@ -100,7 +97,7 @@ struct PendingRecordingFixStoreFilesTests {
             #expect(try !claim(store, session), "the claim outlives a clear that failed on the queue")
             #expect(!FileManager.default.fileExists(atPath: recording.path), "the snapshot goes first")
 
-            try store.clear()
+            try store.clearRecordingState(recordingURL: recording)
             #expect(try store.load().isEmpty)
         }
     }
@@ -110,16 +107,19 @@ struct PendingRecordingFixStoreFilesTests {
         try withStore { store, root in
             let session = UUID()
             let claims = root.appendingPathComponent(Self.samplingName)
+            let recording = recordingURL(in: root)
             try store.append(.sample(sessionID: session))
             try Self.garbage.write(to: claims)
 
             #expect(throws: (any Error).self) { try claim(store, session) }
-            #expect(throws: (any Error).self) { try store.clear(sessionID: session) }
+            #expect(throws: (any Error).self) {
+                try store.clearRecordingState(recordingURL: recording, sessionID: session)
+            }
 
             #expect(try Data(contentsOf: claims) == Self.garbage)
             #expect(try store.load().isEmpty, "the queue is cleared before the claims are read")
 
-            try store.clear()
+            try store.clearRecordingState(recordingURL: recording)
             #expect(try claim(store, session))
         }
     }

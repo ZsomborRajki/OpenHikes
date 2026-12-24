@@ -33,7 +33,7 @@ struct HikeLineRevisionTests {
     private static func watching(_ hike: Hike) -> Changes {
         let changes = Changes()
         withObservationTracking {
-            hike.trackLineReplacements()
+            _ = hike.lineRevision
         } onChange: {
             changes.record()
         }

@@ -253,10 +253,6 @@ public extension Hike {
         return lineReplacements
     }
 
-    func trackLineReplacements() {
-        access(keyPath: \.lineRevision)
-    }
-
     /// The one way to write ``route`` once the hike exists, and
     /// ``durationSeconds`` with it. The revision moves last, so whoever it
     /// notifies finds the new line already in place.

@@ -183,7 +183,6 @@ struct SharedStoreTests {
             expectContainerUnavailable {
                 try SharedStore.claimRecordingWidgetSample(sessionID: UUID(), minimumInterval: 30)
             }
-            expectContainerUnavailable { try SharedStore.clearPendingRecordingFixes() }
         }
     }
 }

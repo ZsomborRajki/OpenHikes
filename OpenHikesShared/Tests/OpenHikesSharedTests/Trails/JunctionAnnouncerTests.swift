@@ -166,7 +166,7 @@ struct JunctionAnnouncerTests {
         let cues = Self.walk(&announcer, from: 800, to: 1050)
 
         #expect(cues.map(\.cue.maneuver) == [.keepLeft, .keepLeft, .turnRight])
-        #expect(cues.map(\.cue.isImminent) == [false, true, true])
+        #expect(cues.map { $0.cue.metersAhead == nil } == [false, true, true])
         // The turn after the fork is said at the fork, not before it, where
         // the hiker would take it at the fork.
         #expect(cues.map(\.at) == [850, 970, 1000])

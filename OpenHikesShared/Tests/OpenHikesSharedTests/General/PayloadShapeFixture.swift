@@ -123,8 +123,7 @@ enum PayloadShapeFixture {
                     height: 0.02
                 )
             ),
-        ],
-        generatedAt: Date(timeIntervalSince1970: 1_700_000_800)
+        ]
     )
 }
 

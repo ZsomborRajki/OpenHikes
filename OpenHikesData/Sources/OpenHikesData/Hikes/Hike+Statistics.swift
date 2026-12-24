@@ -167,10 +167,7 @@ nonisolated public struct HikeRouteStatistics: Sendable {
         }
 
         public consuming func finish() -> HikeRouteStatistics {
-            let elapsedSeconds = HikeRouteStatistics.clock(
-                from: coverage.firstTimestamp,
-                to: coverage.lastTimestamp
-            )
+            let elapsedSeconds = coverage.seconds
             // Never longer than the elapsed clock: a route whose last timestamp
             // precedes its own high-water mark ends earlier than it walked.
             let movingSeconds = elapsedSeconds.flatMap { elapsed in
@@ -199,17 +196,10 @@ nonisolated public struct HikeRouteStatistics: Sendable {
     /// ``Hike/durationSeconds``: one rule for the stored figure and the one a
     /// hike's screen works out.
     public static func duration(of route: [RouteCoordinate]) -> TimeInterval? {
-        clock(
-            from: route.first { $0.timestamp != nil }?.timestamp,
-            to: route.last { $0.timestamp != nil }?.timestamp
-        )
-    }
-
-    /// The time from the first stamp to the last, or `nil` unless the clock
-    /// actually ran forward between them.
-    private static func clock(from first: Date?, to last: Date?) -> TimeInterval? {
-        guard let first, let last, last > first else { return nil }
-        return last.timeIntervalSince(first)
+        var coverage = TimedCoverage()
+        coverage.record(route.first { $0.timestamp != nil }?.timestamp, legMeters: 0)
+        coverage.record(route.last { $0.timestamp != nil }?.timestamp, legMeters: 0)
+        return coverage.seconds
     }
 }
 

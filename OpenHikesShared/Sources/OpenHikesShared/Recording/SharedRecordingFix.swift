@@ -123,10 +123,6 @@ struct PendingRecordingFixStore: Sendable {
         }
     }
 
-    func clear(sessionID: UUID? = nil) throws {
-        try withExclusiveLock { try clearPendingUnlocked(sessionID: sessionID) }
-    }
-
     /// A snapshot that cannot be read names no session, so it cannot be
     /// another recording's, and it goes: nothing else would ever remove it.
     func clearRecordingState(

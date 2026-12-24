@@ -178,10 +178,6 @@ public enum SharedStore {
         try recordingStore().store.claimSample(sessionID: sessionID, at: date, minimumInterval: minimumInterval)
     }
 
-    public static func clearPendingRecordingFixes(sessionID: UUID? = nil) throws {
-        try recordingStore().store.clear(sessionID: sessionID)
-    }
-
     private static func recordingStore() throws -> (store: PendingRecordingFixStore, recordingURL: URL) {
         guard let container = appGroupContainerURL() else { throw SharedRecordingStoreError.containerUnavailable }
         return (PendingRecordingFixStore(directory: container), container.appendingPathComponent(File.recording))

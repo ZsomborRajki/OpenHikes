@@ -139,8 +139,7 @@ enum SharedStoreSandbox {
                     pixelHeight: 320,
                     visibleRect: coverage
                 )
-            },
-            generatedAt: Date(timeIntervalSince1970: 1_700_000_000)
+            }
         )
     }
 

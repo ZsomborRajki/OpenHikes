@@ -29,8 +29,6 @@ public struct JunctionCue: Equatable, Sendable {
         self.metersAhead = metersAhead
     }
 
-    public var isImminent: Bool { metersAhead == nil }
-
     /// The distance as it is said: to the nearest ten meters or fifty feet, and
     /// never less than one step. A closer figure would be wrong by the time it
     /// had been said.
