@@ -23,7 +23,7 @@ public struct WatchSentTrailRequest: SharedPayload, Equatable {
     public let schemaVersion: Int
     public let hikeIDs: [UUID]
     /// When the library the watch asked under was written, by the phone's
-    /// clock. A copy handed over after it is on its way.
+    /// clock. A copy read after it is on its way, or has landed since.
     public let librarySentAt: Date
 
     public init(hikeIDs: [UUID], librarySentAt: Date) {

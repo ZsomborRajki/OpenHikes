@@ -104,13 +104,7 @@ final class WatchSessionCoordinator: NSObject {
     /// to go.
     @ObservationIgnored private var library = WatchLibraryPublication()
     @ObservationIgnored private var activation = WatchSessionActivation()
-    /// The copies of sent trails this phone cancelled itself, whose failure
-    /// owes nothing.
-    @ObservationIgnored private var cancellations = WatchSentTrailCancellations()
-    /// When this launch read the list of hikes sent, until its first activation
-    /// has sent again what an earlier launch still owed. `nil` after that, and
-    /// on a launch whose storage is not durable.
-    @ObservationIgnored private var owedTrailsSentBefore: Date?
+    @ObservationIgnored private var hasSentOwedTrails = false
     #endif
 
     init(
@@ -128,9 +122,6 @@ final class WatchSessionCoordinator: NSObject {
         let stored = WatchSentHikes.stored(in: defaults)
         sentHikes = stored
         sentHikeIDs = Set(stored.entries.map(\.hike.id))
-        #if canImport(WatchConnectivity)
-        owedTrailsSentBefore = storageIsDurable ? .now : nil
-        #endif
         super.init()
         #if canImport(WatchConnectivity)
         preferenceObservation.observe(defaults: defaults) { [weak self] in
@@ -415,29 +406,19 @@ extension WatchSessionCoordinator {
         #endif
     }
 
-    /// The session has taken `package`, which it queues from here across
-    /// relaunches: the list no longer owes it.
-    private func trailHandedOver(_ package: WatchTrailPackage) {
-        guard sentHikes.handedOver(package.hikeID, readAt: package.sentAt, at: .now) else { return }
-        sentHikes.store(in: defaults)
-    }
-
-    /// Reads `hikeID`'s trail and sends it to the watch to keep. A hike that is
-    /// gone owes the watch nothing more; a read that failed stays owed.
+    /// Reads `hikeID`'s trail and sends it to the watch to keep. One that could
+    /// not be read stays owed, a hike that is gone included.
     private func sendKept(_ hikeID: UUID) {
         sentTrailsReading[hikeID, default: 0] += 1
         Task { [container, trailGraph = isJunctionWarningsOn ? trailGraph : nil] in
-            let read = await WatchTrailPackaging.sentTrail(of: hikeID, from: container, graph: trailGraph)
+            let package = await WatchTrailPackaging.answer(
+                to: WatchTrailRequest(hikeID: hikeID),
+                from: container,
+                graph: trailGraph
+            )
             let reading = (sentTrailsReading[hikeID] ?? 1) - 1
             sentTrailsReading[hikeID] = reading > 0 ? reading : nil
-            switch read {
-            case .package(let package):
-                send(sent: package)
-            case .gone:
-                if sentHikes.dropDebt(hikeID) { sentHikes.store(in: defaults) }
-            case .unavailable:
-                break
-            }
+            if let package { send(sent: package) }
         }
     }
 
@@ -451,6 +432,7 @@ extension WatchSessionCoordinator {
             sentHikes.answersRequest(
                 for: hikeID,
                 askedUnder: request.librarySentAt,
+                at: .now,
                 onItsWay: sentTrailsReading[hikeID] != nil || queued.contains(hikeID)
             )
         }
@@ -486,7 +468,8 @@ extension WatchSessionCoordinator {
         guard cancelQueuedSentTrails(of: package.hikeID, readBefore: package.sentAt),
               transfer({ try WatchLink.message(sentTrail: package) })
         else { return }
-        trailHandedOver(package)
+        sentHikes.sessionTook(WatchSentTrailStamp(hikeID: package.hikeID, readAt: package.sentAt))
+        sentHikes.store(in: defaults)
         #endif
     }
 
@@ -505,27 +488,23 @@ extension WatchSessionCoordinator {
             WatchLink.sentTrailStamp(in: transfer.userInfo).map { $0.readAt > readAt } ?? false
         }
         guard !isLaterQueued else { return false }
-        for transfer in queued {
-            if let stamp = WatchLink.sentTrailStamp(in: transfer.userInfo) { cancellations.cancelled(stamp) }
-            transfer.cancel()
-        }
+        for transfer in queued { transfer.cancel() }
         return true
     }
 
-    /// The session gave up on the copy stamped `stamp`. Unless this phone
-    /// cancelled it, the trail is owed again.
-    func sentTrailTransferFailed(_ stamp: WatchSentTrailStamp) {
-        guard cancellations.failureOwesTrail(stamp), sentHikes.owe(stamp.hikeID) else { return }
+    /// The session gave up on `copy`, or this phone cancelled it.
+    func sentTrailTransferFailed(_ copy: WatchSentTrailStamp) {
+        sentHikes.sessionLost(copy)
         sentHikes.store(in: defaults)
     }
 
-    /// Sends again, once a launch, every trail an earlier launch sent and never
-    /// handed to the session. Read again now, so the watch keeps the route as
-    /// it stands.
+    /// Sends again, once a launch, every trail still owed that is not being
+    /// read already. Read again now, so the watch keeps the route as it stands.
+    /// Never from the in-memory fallback, whose store holds none of them.
     private func sendOwedTrails() {
-        guard let launchedAt = owedTrailsSentBefore else { return }
-        owedTrailsSentBefore = nil
-        for hikeID in sentHikes.trailsOwed(sentBefore: launchedAt) {
+        guard storageIsDurable, !hasSentOwedTrails else { return }
+        hasSentOwedTrails = true
+        for hikeID in sentHikes.trailsOwed where sentTrailsReading[hikeID] == nil {
             sendKept(hikeID)
         }
     }

@@ -3,12 +3,8 @@
 //  OpenHikesTests
 //
 //  A trail sent to the watch that never landed, or that the watch let go,
-//  is sent again (#1992): the watch asks for each one its library lists as
-//  sent and keeps no copy of, and the phone owes and reads each one again. A
-//  hike the store no longer holds owes nothing more, and a launch on the
-//  in-memory fallback, whose store holds none of them, does not answer. The
-//  watch's half, which trails it asks for, is `WatchSentTrailShelfTests`, and
-//  which ones the phone sends again is `WatchSentHikesTests`, both in the
+//  is sent again. Which trails the watch asks for is `WatchSentTrailShelfTests`,
+//  and which ones the phone sends again `WatchSentHikesTests`, both in the
 //  shared package.
 //
 
@@ -22,8 +18,6 @@ import Testing
 @MainActor
 @Suite("Sent trails the watch lacks, sent again")
 struct WatchSentTrailRecoveryTests {
-    private struct ReadFailure: Error {}
-
     private let container: ModelContainer
     private let context: ModelContext
     private let defaults: UserDefaults
@@ -34,25 +28,29 @@ struct WatchSentTrailRecoveryTests {
         defaults = Scratch.defaults()
     }
 
-    /// A hike in the store, sent, and handed over long ago, as the list
-    /// keeps one whose trail a watch has since lost.
-    private func handedOverLongAgo() throws -> Hike {
+    /// When the copy ``takenLongAgo()`` lists was read: a date that loses its
+    /// last bit as seconds since 1970.
+    private let readAt = Date(
+        timeIntervalSinceReferenceDate: (Date.now.timeIntervalSinceReferenceDate - 3500).rounded().nextUp
+    )
+
+    /// A hike in the store, sent, and its trail taken by the session long ago,
+    /// as the list keeps one whose trail a watch has since lost.
+    private func takenLongAgo() throws -> Hike {
         let hike = Fixture.hike(in: context, title: "Last season's ridge")
         try context.save()
         var sent = WatchSentHikes()
         sent.send(SharedHikeSummary(watchRowOf: hike), at: .now.addingTimeInterval(-3600))
-        sent.handedOver(hike.id, readAt: .now.addingTimeInterval(-3600), at: .now.addingTimeInterval(-3500))
+        sent.sessionTook(WatchSentTrailStamp(hikeID: hike.id, readAt: readAt))
         sent.store(in: defaults)
         return hike
     }
 
-    private var owed: [UUID] {
-        WatchSentHikes.stored(in: defaults).trailsOwed(sentBefore: .distantFuture)
-    }
+    private var owed: [UUID] { WatchSentHikes.stored(in: defaults).trailsOwed }
 
     @Test("a watch lacking a trail it lists as sent is sent it again, owed until the session takes it")
     func lackingWatchIsSentTheTrailAgain() throws {
-        let hike = try handedOverLongAgo()
+        let hike = try takenLongAgo()
         let coordinator = WatchSessionCoordinator(container: container, defaults: defaults)
 
         coordinator.answer(WatchSentTrailRequest(hikeIDs: [hike.id, UUID()], librarySentAt: .now))
@@ -62,9 +60,9 @@ struct WatchSentTrailRecoveryTests {
         #expect(owed == [hike.id])
     }
 
-    @Test("a request made under a library older than the copy handed over is left to that copy")
+    @Test("a request made under a library older than the copy taken is left to that copy")
     func copyOnItsWayIsNotSentTwice() throws {
-        let hike = try handedOverLongAgo()
+        let hike = try takenLongAgo()
         let coordinator = WatchSessionCoordinator(container: container, defaults: defaults)
 
         coordinator.answer(WatchSentTrailRequest(hikeIDs: [hike.id], librarySentAt: .now.addingTimeInterval(-3550)))
@@ -74,50 +72,33 @@ struct WatchSentTrailRecoveryTests {
 
     @Test("a launch on the in-memory store answers no request")
     func inMemoryLaunchAnswersNoRequest() throws {
-        let hike = try handedOverLongAgo()
+        let hike = try takenLongAgo()
         let coordinator = WatchSessionCoordinator(container: container, defaults: defaults, storageIsDurable: false)
 
         coordinator.answer(WatchSentTrailRequest(hikeIDs: [hike.id], librarySentAt: .now))
         #expect(owed.isEmpty)
     }
 
-    @Test("a trail asked for whose hike is gone is owed no more")
-    func goneHikeOwesNothing() async throws {
-        let hike = try handedOverLongAgo()
-        context.delete(hike)
-        try context.save()
+    @Test("a copy the session could not deliver is owed again, by the stamp it crossed with")
+    func failedCopyIsOwedAgain() throws {
+        let hike = try takenLongAgo()
         let coordinator = WatchSessionCoordinator(container: container, defaults: defaults)
-
-        coordinator.answer(WatchSentTrailRequest(hikeIDs: [hike.id], librarySentAt: .now))
-        #expect(owed == [hike.id], "owed until the read says the hike is gone")
-
-        await settleDelegateHop(until: "the read finds the hike gone") { owed.isEmpty }
-        #expect(owed.isEmpty)
-    }
-
-    @Test("a sent trail's read tells a hike that is gone from one that could not be read")
-    func readTellsGoneFromUnavailable() async throws {
-        let hike = Fixture.hike(in: context, title: "Thumsee Loop")
-        try context.save()
-
-        let found = await WatchTrailPackaging.sentTrail(of: hike.id, from: container)
-        let gone = await WatchTrailPackaging.sentTrail(of: UUID(), from: container)
-        let failed = await WatchTrailPackaging.sentTrail(of: hike.id, from: container) { _, _ in
-            throw ReadFailure()
+        func fail(copyReadAt date: Date) throws {
+            let package = WatchTrailPackage(
+                hikeID: hike.id,
+                title: hike.title,
+                tintHex: "#2E7D32",
+                totalDistanceMeters: hike.distanceMeters,
+                points: [],
+                sentAt: date
+            )
+            let message = try WatchLink.message(sentTrail: package)
+            coordinator.sentTrailTransferFailed(try #require(WatchLink.sentTrailStamp(in: message)))
         }
 
-        guard case .package(let package) = found else {
-            Issue.record("a hike in the store is read into a package")
-            return
-        }
-        #expect(package.hikeID == hike.id)
-        guard case .gone = gone else {
-            Issue.record("a hike the store does not hold is gone")
-            return
-        }
-        guard case .unavailable = failed else {
-            Issue.record("a read that failed says nothing about the hike")
-            return
-        }
+        try fail(copyReadAt: readAt.addingTimeInterval(-60))
+        #expect(owed.isEmpty, "a copy cancelled for the one taken since")
+        try fail(copyReadAt: readAt)
+        #expect(owed == [hike.id])
     }
 }

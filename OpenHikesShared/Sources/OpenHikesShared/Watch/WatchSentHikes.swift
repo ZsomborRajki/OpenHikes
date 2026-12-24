@@ -14,16 +14,30 @@
 //  pruned by a catalog, because a launch on the in-memory store holds no hikes
 //  and would forget every send.
 //
-//  A send owes the watch its trail until the session has taken it
-//  (``Entry/owesTrail``). Reading the trail can wait on a graph download, and
-//  until `transferUserInfo` has it, this list is all that remembers it. A
-//  launch sends again what an earlier one owed. A trail handed over can still
+//  A send owes the watch its trail until the session has taken a copy read
+//  since (``Entry/owesTrail``). Reading the trail can wait on a graph download,
+//  and until `transferUserInfo` has it, this list is all that remembers it. A
+//  launch sends again what is still owed. A trail the session took can still
 //  miss the watch, which then asks (``WatchSentTrailRequest``).
 //
 //  Kept in `UserDefaults` and never synced: a watch is paired with one phone.
 //
 
 import Foundation
+
+/// One copy of a sent trail: the hike's, as read at ``readAt``.
+public struct WatchSentTrailStamp: Equatable, Sendable {
+    public let hikeID: UUID
+    /// As ``WatchLink`` carries it beside the copy's bytes, in seconds since
+    /// 1970, which can lose a `Date` its last bit: the stamp the session gives
+    /// back has to equal the one the list keeps.
+    public let readAt: Date
+
+    public init(hikeID: UUID, readAt: Date) {
+        self.hikeID = hikeID
+        self.readAt = Date(timeIntervalSince1970: readAt.timeIntervalSince1970)
+    }
+}
 
 /// The hikes sent to the watch, most recently sent first.
 public struct WatchSentHikes: Codable, Equatable, Sendable {
@@ -36,19 +50,12 @@ public struct WatchSentHikes: Codable, Equatable, Sendable {
     public struct Entry: Codable, Equatable, Sendable {
         public let hike: SharedHikeSummary
         public let sentAt: Date
-        /// Whether this send's trail has yet to be handed to Watch
-        /// Connectivity.
-        public internal(set) var owesTrail: Bool
-        /// When the session last took a trail of this hike, by the phone's
-        /// clock.
-        public internal(set) var handedOverAt: Date?
+        /// When the copy the session took was read, or `nil` for none: none
+        /// yet, one that failed, or the watch has asked for another.
+        public internal(set) var takenReadAt: Date?
 
-        public init(hike: SharedHikeSummary, sentAt: Date, owesTrail: Bool = true, handedOverAt: Date? = nil) {
-            self.hike = hike
-            self.sentAt = sentAt
-            self.owesTrail = owesTrail
-            self.handedOverAt = handedOverAt
-        }
+        /// Whether the session has yet to take a copy read since the send.
+        public var owesTrail: Bool { takenReadAt.map { $0 < sentAt } ?? true }
     }
 
     public private(set) var entries: [Entry]
@@ -75,53 +82,50 @@ public struct WatchSentHikes: Codable, Equatable, Sendable {
         return entries.count != before
     }
 
-    /// Notes that the session took `hikeID`'s trail, as read at `readAt`, and
-    /// answers whether the hike is on the list. A read made before the hike's
-    /// latest send leaves that one owed: its own read is still on its way.
-    @discardableResult public mutating func handedOver(_ hikeID: UUID, readAt: Date, at date: Date) -> Bool {
-        guard let index = entries.firstIndex(where: { $0.hike.id == hikeID }) else { return false }
-        entries[index].handedOverAt = date
-        if readAt >= entries[index].sentAt { entries[index].owesTrail = false }
-        return true
+    /// The session took `copy`. Two reads can finish in either order, and the
+    /// later one stands.
+    public mutating func sessionTook(_ copy: WatchSentTrailStamp) {
+        guard let index = entries.firstIndex(where: { $0.hike.id == copy.hikeID }) else { return }
+        entries[index].takenReadAt = max(entries[index].takenReadAt ?? copy.readAt, copy.readAt)
     }
 
-    /// Owes the watch `hikeID`'s trail again, and answers whether that changed
-    /// the list.
-    @discardableResult public mutating func owe(_ hikeID: UUID) -> Bool {
-        guard let index = entries.firstIndex(where: { $0.hike.id == hikeID }),
-              !entries[index].owesTrail
-        else { return false }
-        entries[index].owesTrail = true
-        return true
+    /// The session gave up on `copy`, whose trail is owed again if it is the
+    /// one last taken. One the phone cancelled is reported too and never is: a
+    /// later read replaced it, or its hike was taken off or sent anew.
+    public mutating func sessionLost(_ copy: WatchSentTrailStamp) {
+        guard let index = entries.firstIndex(where: { $0.hike.id == copy.hikeID }),
+              entries[index].takenReadAt == copy.readAt
+        else { return }
+        entries[index].takenReadAt = nil
     }
 
-    /// Owes `hikeID`'s trail no more, because the store no longer holds the
-    /// hike. Its row stays until a later library drops it. Answers whether that
-    /// changed the list.
-    @discardableResult public mutating func dropDebt(_ hikeID: UUID) -> Bool {
-        guard let index = entries.firstIndex(where: { $0.hike.id == hikeID }),
-              entries[index].owesTrail
-        else { return false }
-        entries[index].owesTrail = false
-        return true
+    /// Owes the watch `hikeID`'s trail again.
+    public mutating func owe(_ hikeID: UUID) {
+        guard let index = entries.firstIndex(where: { $0.hike.id == hikeID }) else { return }
+        entries[index].takenReadAt = nil
     }
 
     /// Whether to send `hikeID`'s trail again to a watch that keeps no copy of
     /// it, and said so under the library written at `librarySentAt`.
     ///
     /// Never while a copy is on its way (`onItsWay`): being read, or in the
-    /// session's queue. Nor for one handed over since that library was written,
-    /// which has landed after the watch asked.
-    public func answersRequest(for hikeID: UUID, askedUnder librarySentAt: Date, onItsWay: Bool) -> Bool {
+    /// session's queue. Nor for one read since that library was written, which
+    /// has landed after the watch asked. A read later than `now` is from before
+    /// the phone's clock was set back, and tells nothing.
+    public func answersRequest(
+        for hikeID: UUID,
+        askedUnder librarySentAt: Date,
+        at now: Date,
+        onItsWay: Bool
+    ) -> Bool {
         guard !onItsWay, let entry = entries.first(where: { $0.hike.id == hikeID }) else { return false }
-        return entry.owesTrail || (entry.handedOverAt ?? .distantPast) < librarySentAt
+        guard !entry.owesTrail, let readAt = entry.takenReadAt else { return true }
+        return readAt <= librarySentAt || readAt > now
     }
 
-    /// The hikes whose trail is still owed and that were sent before `date`, in
-    /// the order they were sent. For a launch that began at `date`: what it
-    /// sent itself is being read already.
-    public func trailsOwed(sentBefore date: Date) -> [UUID] {
-        entries.reversed().filter { $0.owesTrail && $0.sentAt < date }.map(\.hike.id)
+    /// The hikes whose trail is still owed, in the order they were sent.
+    public var trailsOwed: [UUID] {
+        entries.reversed().filter(\.owesTrail).map(\.hike.id)
     }
 
     /// The rows the library carries, in the list's order: each hike as
