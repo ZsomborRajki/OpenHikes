@@ -167,6 +167,37 @@ struct AutoSaveRouteEditTests {
         #expect(!controller.isSaving(for: left), "the hike being left is not put back, whatever was selected")
     }
 
+    /// The scene's return looks at the line once more. The store must claim
+    /// nothing along the old line while it does.
+    @Test("a line read as too short while the scene is away claims nothing as it comes back")
+    func lineTooShortWhileAwayClaimsNothing() async throws {
+        let held = HeldLineFetch(holding: 2)
+        defer { held.open() }
+        let controller = AutoSaveController(
+            store: sandbox.store,
+            drainInterval: nil,
+            lines: SelectedLine(fetch: held.fetch)
+        )
+        let hike = Fixture.hike(in: context)
+        try context.save()
+        controller.hikeSelectionChanged(to: hike)
+        await controller.waitForActivation()
+
+        hike.replaceRoute(with: Array(Fixture.ridgeRoute.prefix(1)))
+        try context.save()
+        controller.hikeSelectionChanged(to: hike)
+        controller.sceneWillResignActive { /* nothing to save */ }
+        held.open()
+        await controller.waitForActivation()
+
+        controller.sceneDidBecomeActive()
+        let key = "autosave-route-edit/17/short@2.0"
+        try await persist(key: key, on: Fixture.ridgeRoute[2])
+        await controller.waitForActivation()
+        #expect(!sandbox.isSaved(key))
+        #expect(!controller.isSaving(for: hike))
+    }
+
     /// A second edit landing before the first one's corridor is ready: only
     /// the newest line may end up in the store.
     @Test("an edit superseded before its corridor is ready is never installed")

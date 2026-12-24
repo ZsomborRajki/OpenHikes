@@ -13,10 +13,10 @@ import Testing
 /// The deletion paths that free tiles by a hike's manifest, run during the
 /// suspension `sceneWillResignActive` enters.
 ///
-/// That matters because suspension defers selection changes rather than
-/// applying them, while every deletion path in the app is specified as
-/// "flush first, then read the manifest" — and an unflushed pending set is
-/// durable tiles on disk with nothing left pointing at them.
+/// That matters because suspension only records a selection change, while
+/// every deletion path in the app is specified as "flush first, then read the
+/// manifest" — and an unflushed pending set is durable tiles on disk with
+/// nothing left pointing at them.
 @Suite("Auto-save lifecycle")
 struct AutoSaveLifecycleTests {
     private let sandbox = TileSandbox()
@@ -35,17 +35,9 @@ struct AutoSaveLifecycleTests {
     /// The switch going off stands the selected hike down, which folds the
     /// last drain window's tiles into its manifest on the way.
     ///
-    /// While suspended, the announcement behind it takes the deferred branch
-    /// and returns *without* deactivating, so that flush never happens. What
-    /// saves the tiles is a second mechanism entirely: `sceneWillResignActive`
-    /// already folded the pending set in on its way out, and
-    /// `acceptsNewClaims` is false from that moment, so there is nothing left
-    /// un-flushed to strand.
-    ///
-    /// Two independent guarantees standing on each other is worth a test of
-    /// its own: the deferred branch is only safe *because* suspension both
-    /// flushes and stops claiming, and neither of those facts is stated
-    /// anywhere near `switchDidChange`.
+    /// While suspended the announcement behind it stands nothing down, so that
+    /// flush waits. That is safe only because `sceneWillResignActive` has
+    /// folded the pending set in, and the store claims nothing from then on.
     @Test("the switch going off during suspension still keeps every tile that reached disk")
     func switchingOffWhileSuspendedLosesNothing() async throws {
         let context = try Fixture.modelContext()
@@ -61,7 +53,7 @@ struct AutoSaveLifecycleTests {
 
         // The scene resigns active — a phone call, a swipe up, App Switcher.
         controller.sceneWillResignActive { /* scene resigned active */ }
-        // …and the switch goes off. This is the branch that does not flush.
+        // …and the switch goes off, which flushes nothing yet.
         isOn = false
         controller.switchDidChange()
 
@@ -70,21 +62,19 @@ struct AutoSaveLifecycleTests {
             "the tile is durably on disk; the manifest is the only thing that can free it"
         )
 
-        // And nothing new can be claimed in the window either, which is the
-        // other half of why the deferred branch gets away with it.
+        // And nothing new can be claimed in the window either.
         let laterKey = tileKey(UUID().uuidString)
         try await persistOneTile(key: laterKey)
         #expect(!sandbox.isSaved(laterKey), "a suspended store must not take new claims")
 
-        // Back in front, the deferred announcement stands the hike down.
+        // Back in front, the hike is stood down.
         controller.sceneDidBecomeActive()
         #expect(!controller.isSaving(for: hike))
     }
 
     /// The same window, reached the other way: deleting the hike outright.
-    /// `standDown(for:)` exists precisely to flush regardless of suspension
-    /// (`flushWhileSuspended: true`), so this one must hold whether or not
-    /// the scene's own fold ran first.
+    /// `standDown(for:)` flushes regardless of suspension, so this one must
+    /// hold whether or not the scene's own fold ran first.
     @Test("deleting a hike folds in what it just saved, suspended or not")
     func deletingWhileSuspendedStillFlushes() async throws {
         let context = try Fixture.modelContext()
@@ -111,6 +101,24 @@ struct AutoSaveLifecycleTests {
         // it is committed and a rollback cannot take it away. The stand-down
         // carries only the fold that is still unsaved.
         #expect(standDown.foldedKeys.isEmpty)
+    }
+
+    @Test("a refused deletion leaves the hike selected while the scene is away in its place")
+    func refusedDeletionLeavesTheWaitingSelection() async throws {
+        let context = try Fixture.modelContext()
+        let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
+        let left = Fixture.hike(in: context, title: "Left")
+        let next = Fixture.hike(in: context, title: "Next")
+        controller.hikeSelectionChanged(to: left)
+        await controller.waitForActivation()
+
+        controller.sceneWillResignActive { /* scene resigned active */ }
+        controller.hikeSelectionChanged(to: next)
+        let standDown = try #require(controller.standDown(for: left))
+        controller.restoreAfterRefusal(standDown, for: left)
+        controller.sceneDidBecomeActive()
+
+        #expect(controller.isSaving(for: next))
     }
 
     /// `sceneWillResignActive` appends the pending snapshot to the manifest
@@ -161,18 +169,16 @@ struct AutoSaveLifecycleTests {
         #expect(hike.autoSavedTileKeys.filter { $0 == key }.count == 1, "one tile, one entry")
     }
 
-    /// Resuming through the deferred-selection branch, for the hike that was
-    /// already active. `sceneWillResignActive` leaves the store refusing new
-    /// claims; `sceneDidBecomeActive` resumes it — but a selection change that
-    /// arrived while suspended is replayed through `applySelection` instead,
-    /// which returns early for the hike it is already on. That early return
-    /// used to skip the resume as well, so auto-save spent the rest of the
-    /// session declining every tile, silently, with the switch still on.
+    /// `sceneWillResignActive` leaves the store refusing new claims, and
+    /// `sceneDidBecomeActive` announces the selection, which returns early for
+    /// the hike it is already on. Without a resume on that way out, auto-save
+    /// would decline every tile for the rest of the session, silently, with
+    /// the switch still on.
     ///
     /// It also must not resume by re-activating: `beginActiveHike` installs an
     /// empty corridor, which rejects everything until the rebuild lands.
-    @Test("returning to the foreground resumes saving for the hike already selected")
-    func deferredReselectionResumesSaving() async throws {
+    @Test("returning to the foreground resumes saving for the hike already selected", arguments: [false, true])
+    func returningResumesSaving(selectedAgain: Bool) async throws {
         let context = try Fixture.modelContext()
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
         let hike = Fixture.hike(in: context)
@@ -180,11 +186,9 @@ struct AutoSaveLifecycleTests {
         await controller.waitForActivation()
 
         controller.sceneWillResignActive { /* scene resigned active */ }
-        // SwiftUI re-publishes the selection while the scene is inactive — the
-        // same hike, so this is deferred rather than applied.
-        controller.hikeSelectionChanged(to: hike)
+        // SwiftUI can publish the selection again while the scene is inactive.
+        if selectedAgain { controller.hikeSelectionChanged(to: hike) }
         controller.sceneDidBecomeActive()
-        await controller.waitForActivation()
 
         let key = tileKey(UUID().uuidString)
         try await persistOneTile(key: key)
@@ -192,5 +196,23 @@ struct AutoSaveLifecycleTests {
 
         controller.flushPendingKeys()
         #expect(hike.autoSavedTileKeys.contains(key))
+    }
+
+    /// The map can still hold a hike deleted while the scene was away, by
+    /// another device for one.
+    @Test("a hike selected and then deleted while the scene is away is not saved for")
+    func hikeDeletedWhileAwayIsNotSavedFor() throws {
+        let context = try Fixture.modelContext()
+        let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
+        let hike = Fixture.hike(in: context)
+        try context.save()
+
+        controller.sceneWillResignActive { /* scene resigned active */ }
+        controller.hikeSelectionChanged(to: hike)
+        context.delete(hike)
+        try context.save()
+        controller.sceneDidBecomeActive()
+
+        #expect(!controller.isSaving(for: hike))
     }
 }
