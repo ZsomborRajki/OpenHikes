@@ -42,6 +42,15 @@ nonisolated protocol TrailLegRouting: Sendable {
     /// drawing.
     @concurrent
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute?
+    /// Which of `legs` an area has come down over since ``route(_:)`` answered
+    /// about them. Asks nothing of the network.
+    @concurrent
+    func outdated(among legs: [TrailLegEnds]) async -> [TrailLegEnds]
+}
+
+nonisolated extension TrailLegRouting {
+    /// None, for a router that reads no downloads.
+    func outdated(among _: [TrailLegEnds]) -> [TrailLegEnds] { [] }
 }
 
 /// Legs routed over the OpenStreetMap walking graph.
@@ -137,6 +146,17 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         let answer = Self.combining(own, with: other)
         guard !own.snap.isRetryable, !other.snap.isRetryable else { return answer }
         return settling(answer, for: ends, over: ground)
+    }
+
+    /// An area that has gone brought nothing, and an answer no longer kept
+    /// counts as worked out with no area down.
+    func outdated(among legs: [TrailLegEnds]) -> [TrailLegEnds] {
+        legs.filter { ends in
+            let before = cache[ends]?.ground ?? [:]
+            return ground(of: ends).contains { region, arrival in
+                before[region].map { arrival > $0 } ?? true
+            }
+        }
     }
 
     /// When an area holding each region of the leg's corridor came onto the

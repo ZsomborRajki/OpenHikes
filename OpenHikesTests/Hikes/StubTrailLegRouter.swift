@@ -25,6 +25,8 @@ actor StubTrailLegRouter: TrailLegRouting {
     /// question gives — which is no answer at all.
     private var snap: TrailLegSnap?
     private var asked: [TrailLegEnds] = []
+    /// The legs an area has come down over since they were asked about.
+    private var downloaded: Set<TrailLegEnds> = []
     /// Whether answers are held back until ``release()``.
     private var isHolding: Bool
     /// The callers waiting for that release.
@@ -38,6 +40,7 @@ actor StubTrailLegRouter: TrailLegRouting {
 
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute? {
         asked.append(ends)
+        downloaded.remove(ends)
         let ready = observingRequest.filter { $0.count <= asked.count }
         observingRequest.removeAll { $0.count <= asked.count }
         for observer in ready { observer.continuation.resume() }
@@ -54,6 +57,15 @@ actor StubTrailLegRouter: TrailLegRouting {
     /// cancelled question does.
     func answer(with snap: TrailLegSnap?) {
         self.snap = snap
+    }
+
+    /// An area comes down over every leg asked about so far.
+    func download() {
+        downloaded = Set(asked)
+    }
+
+    func outdated(among legs: [TrailLegEnds]) -> [TrailLegEnds] {
+        legs.filter(downloaded.contains)
     }
 
     /// Lets everything waiting through, and stops holding the next question.

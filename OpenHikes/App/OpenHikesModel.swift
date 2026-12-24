@@ -258,9 +258,8 @@ final class OpenHikesModel {
             storageIsDurable: storageIsDurable
         )
         // Before the launch work, which opens the downloads while it adopts
-        // the walk under way: a walk that read its graph before they opened
-        // reads it again once they have.
-        offlineCountries.downloadsDidOpen = { [weak junctionGuide] in junctionGuide?.downloadsDidChange() }
+        // the walk under way.
+        passOnDownloads()
         letRecoveryWaitForDownloads()
         startLaunchWork()
         // Last, because it needs the recorder and the session. A launch
@@ -282,6 +281,15 @@ final class OpenHikesModel {
         // ``TrailWalkSession/restoreAtLaunch(now:)``.
         if !AppLaunchEnvironment.isRunningTests, storageIsDurable {
             walkSession.restoreAtLaunch()
+        }
+    }
+
+    /// Has a walk, and a leg of the maker's, that read its trail graph before
+    /// the downloads opened read it again once they have.
+    private func passOnDownloads() {
+        offlineCountries.downloadsDidOpen = { [weak junctionGuide, weak trailMaker] in
+            junctionGuide?.downloadsDidChange()
+            trailMaker?.downloadsDidChange()
         }
     }
 

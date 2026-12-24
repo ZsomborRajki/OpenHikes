@@ -114,8 +114,9 @@ final class OfflineCountries {
     @ObservationIgnored private let networkDecision: () -> TileNetworkDecision
     @ObservationIgnored private let archivesDidChange: () -> Void
     /// Told after the map whenever the archives are opened anew, for the other
-    /// readers of the downloads (`JunctionGuide.downloadsDidChange()`). Set by
-    /// the composition root, which builds the guide after this.
+    /// readers of the downloads (`JunctionGuide.downloadsDidChange()`,
+    /// `TrailDraftController.downloadsDidChange()`). Set by the composition
+    /// root, which builds them after this.
     @ObservationIgnored var downloadsDidOpen: () -> Void = { /* nothing else reads them */ }
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let freeSpace: () -> Int64?
