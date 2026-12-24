@@ -49,7 +49,7 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
     public struct Key {
         /// Bigger is earlier. `nil` for a figure nothing has worked out.
         public let figure: Double?
-        /// Folded for case and width, and canonically decomposed.
+        /// ``HikeNameOrder``'s key.
         public let name: String
         /// What ties fall back to.
         public let date: Date
@@ -73,17 +73,7 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
         case .newest:
             Key(figure: nil, name: "", date: hike.date)
         case .alphabetical:
-            // Without either step the comparison contradicts itself. Its own
-            // case option ties "Großer Arber" with "Grosser Arber" and puts
-            // "Großarl" between them, and in Polish it puts the composed "Gać"
-            // and "Gacówka" each after the other.
-            Key(
-                figure: nil,
-                name: hike.displayTitle
-                    .folding(options: [.caseInsensitive, .widthInsensitive], locale: locale)
-                    .decomposedStringWithCanonicalMapping,
-                date: hike.date
-            )
+            Key(figure: nil, name: HikeNameOrder.key(hike.displayTitle, locale: locale), date: hike.date)
         case .longest:
             Key(figure: hike.distanceMeters, name: "", date: hike.date)
         case .mostWalked:
@@ -96,16 +86,13 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
     /// Whether `first` comes before `second`, reading nothing but the keys.
     /// Ties fall back to the newest.
     ///
-    /// `locale` is the reader's, whose language says where a letter files: Ł
-    /// between L and M in Polish. Read it once for a sort, because reading
-    /// `.current` costs more than comparing two names.
+    /// `locale` is the reader's, read once for a sort: see
+    /// ``HikeNameOrder/compare(_:_:locale:)``.
     public func precedes(_ first: Key, _ second: Key, locale: Locale) -> Bool {
         if self == .alphabetical {
-            // `.numeric` so that numbers in names sort by value: Track 2 before
-            // Track 10. "Track 02" and "Track 2" compare equal, so ties go to
-            // the date on `.orderedSame` and not on `!=`, or the order is no
-            // longer a strict weak one.
-            switch first.name.compare(second.name, options: .numeric, range: nil, locale: locale) {
+            // Ties go to the date on `.orderedSame` and not on `!=`, or the
+            // order is no longer a strict weak one.
+            switch HikeNameOrder.compare(first.name, second.name, locale: locale) {
             case .orderedAscending: return true
             case .orderedDescending: return false
             case .orderedSame: return first.date > second.date
