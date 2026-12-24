@@ -36,14 +36,17 @@ private final class ClaimingStack {
     /// Kept alive for ``savedHike``.
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored let capture = PhotoCaptureController()
-    @ObservationIgnored let photoPins = PhotoMapPinController()
+    @ObservationIgnored let photoPins: PhotoMapPinController
     @ObservationIgnored let placePins = TrailPlacePinController()
     /// How many photographs the covering screen has heard of.
     @ObservationIgnored var heardWhileCovering = 0
+    /// How many screens were up at each claim the first of them made.
+    @ObservationIgnored var claimedUnder: [Int] = []
 
     init() throws {
         context = try Fixture.modelContext()
         savedHike = Fixture.hike(in: context)
+        photoPins = PhotoMapPinController(store: PhotoStoreSandbox().store)
     }
 
     var holdsNothing: Bool {
@@ -89,6 +92,10 @@ private struct ClaimingScreen: View {
             .photoCaptureSubject(stack.capture, for: stack.hike, place: stack.placeID) { _ in nil }
             .photoMapPins(stack.photoPins, photos: .hike(stack.photos)) { _ in /* no-op */ }
             .trailPlacePins(stack.placePins, rows: stack.rows)
+            .screenClaim(on: stack.photos.count) { _ in
+                stack.claimedUnder.append(stack.path.count)
+                return stack.claimedUnder.count
+            } detach: { _ in /* the controllers hold that claims go */ }
     }
 }
 
@@ -124,15 +131,23 @@ extension ScreenClaimsTests {
         stack.path.append(.covering)
         await window.settle(until: "the covered screen handed its claims back") { stack.holdsNothing }
 
+        let placeID = UUID()
         stack.photos.append(ClaimingStack.photo(3))
         stack.rows.append(ClaimingStack.row(3))
+        stack.placeID = placeID
         await window.settle(until: "the change was heard") { stack.heardWhileCovering == 3 }
+        // Ordering only: a claim that must not be made leaves nothing to wait
+        // for, so this lets the covered screen hear the change too.
+        await settleDelegateHop()
+        window.render()
         #expect(stack.holdsNothing, "a covered screen claims nothing, whatever changes under it")
 
         stack.path.removeLast()
         await window.settle(until: "the screen claimed again, with what changed meanwhile") {
-            stack.photoPins.pins.count == 3 && stack.placePins.rows.count == 3 && stack.capture.isAvailable
+            stack.photoPins.pins.count == 3 && stack.placePins.rows.count == 3
+                && stack.capture.currentSubject()?.placeID == placeID
         }
+        #expect(!stack.claimedUnder.contains(2), "and claimed nothing before it was back")
 
         stack.path = []
         await window.settle(until: "the screen left with its claims") { stack.holdsNothing }
