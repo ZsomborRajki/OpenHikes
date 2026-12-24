@@ -55,12 +55,13 @@ nonisolated final class ReliefSquares: Sendable {
     }
 
     /// The app's, or `nil` in a suite, which reaches no tile server unless it
-    /// is the App Store frames' (``AppLaunchEnvironment/asksTileServer``).
+    /// is the App Store frames'
+    /// (``AppLaunchEnvironment/Configuration/asksTileServer``).
     ///
     /// A library of its own rather than ``ElevationSquareLibrary/live``, for
     /// ``sessionConfiguration``, over the same folder.
     static func forThisLaunch() -> ReliefSquares? {
-        guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.asksTileServer else { return nil }
+        guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.launch.asksTileServer else { return nil }
         let server = SquareArchiveServer.live(
             .elevation,
             requestTimeout: requestTimeout,

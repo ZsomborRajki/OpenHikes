@@ -54,7 +54,9 @@ extension OpenHikesModel {
         retryDeadline: OverpassRetryDeadline
     ) -> (any TrailPointSourcing)? {
         #if DEBUG
-        if let scenario = SeededTrailPointSource.Scenario(argument: AppLaunchEnvironment.trailPointScenarioName) {
+        if let scenario = SeededTrailPointSource.Scenario(
+            argument: AppLaunchEnvironment.launch.trailPointScenarioName
+        ) {
             return SeededTrailPointSource(scenario: scenario)
         }
         #endif
@@ -69,9 +71,7 @@ extension OpenHikesModel {
     /// the two never answer from two builds of the archive while it moves. It
     /// takes the ground's guard, the wider of the two.
     static func makeMakerPlaceSquares() -> PlaceSquareLibrary? {
-        let isStubbed = AppLaunchEnvironment.isRunningTests
-            && !AppLaunchEnvironment.asksLiveMakerServices
-        guard !isStubbed else { return nil }
+        guard !AppLaunchEnvironment.stubsMakerServices else { return nil }
         let server = SquareArchiveServer.live(
             .places,
             requestTimeout: TrailCellLibrary.requestTimeout,
@@ -88,9 +88,7 @@ extension OpenHikesModel {
         graph: (any TrailGraphProviding)?,
         places: PlaceSquareLibrary?
     ) -> (any TrailStopGroundReading)? {
-        let isStubbed = AppLaunchEnvironment.isRunningTests
-            && !AppLaunchEnvironment.asksLiveMakerServices
-        guard !isStubbed, let places else { return nil }
+        guard !AppLaunchEnvironment.stubsMakerServices, let places else { return nil }
         return TrailStopGround(
             places: places,
             graph: graph,

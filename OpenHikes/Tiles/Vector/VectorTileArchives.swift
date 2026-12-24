@@ -182,9 +182,10 @@ nonisolated final class VectorTileArchives: Sendable {
     }
 
     /// The app's, or `nil` in a suite, which reaches no tile server unless it
-    /// is the App Store frames' (``AppLaunchEnvironment/asksTileServer``).
+    /// is the App Store frames'
+    /// (``AppLaunchEnvironment/Configuration/asksTileServer``).
     static func forThisLaunch() -> VectorTileArchives? {
-        guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.asksTileServer,
+        guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.launch.asksTileServer,
               let bundled = TileServerManifest.bundled else { return nil }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return VectorTileArchives(

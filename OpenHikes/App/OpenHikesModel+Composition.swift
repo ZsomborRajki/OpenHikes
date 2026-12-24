@@ -142,7 +142,7 @@ extension OpenHikesModel {
     /// never reaches the App Store.
     static func makeProSubscription() -> ProSubscriptionStore {
         guard !AppLaunchEnvironment.isRunningTests else {
-            let stub = ProSubscriptionStore(currentEntitlements: { AppLaunchEnvironment.isSubscribedToPro })
+            let stub = ProSubscriptionStore(currentEntitlements: { AppLaunchEnvironment.launch.isSubscribedToPro })
             Task { await stub.refresh() }
             return stub
         }
@@ -211,13 +211,11 @@ extension OpenHikesModel {
 
     /// Under test every request answers that there is no route, unless the
     /// launch asked for the live service by name
-    /// (``AppLaunchEnvironment/asksLiveMakerServices``).
+    /// (``AppLaunchEnvironment/stubsMakerServices``).
     static func makeDirectionsRouters() -> [TrailTravelMode: any TrailLegRouting] {
         var routers: [TrailTravelMode: any TrailLegRouting] = [:]
-        let isStubbed = AppLaunchEnvironment.isRunningTests
-            && !AppLaunchEnvironment.asksLiveMakerServices
         for mode in TrailTravelMode.allCases where mode != .hiking {
-            if isStubbed {
+            if AppLaunchEnvironment.stubsMakerServices {
                 routers[mode] = DirectionsTrailLegRouter(mode: mode, calculate: { _, _ in [] })
             } else {
                 routers[mode] = DirectionsTrailLegRouter(mode: mode)
@@ -240,14 +238,12 @@ extension OpenHikesModel {
 
     /// Where the heights of a line with none come from: the elevation squares,
     /// or `nil` for a launch under test that did not ask for them by name
-    /// (``AppLaunchEnvironment/asksLiveMakerServices``).
+    /// (``AppLaunchEnvironment/stubsMakerServices``).
     ///
     /// `nil` rather than ``DormantElevationSource``, so that no debounce is
     /// scheduled: see ``TrailDraftElevation/isAvailable``.
     static func makeTrailElevationSource() -> (any CuratedElevationSourcing)? {
-        let isStubbed = AppLaunchEnvironment.isRunningTests
-            && !AppLaunchEnvironment.asksLiveMakerServices
-        guard !isStubbed else { return nil }
+        guard !AppLaunchEnvironment.stubsMakerServices else { return nil }
         return ElevationSquareLibrary.live
     }
 }
@@ -456,7 +452,7 @@ extension OpenHikesModel {
     /// retry (``HikeRecorder/canRetrySave``). And only once, so that the retry
     /// can succeed.
     static func uiTestingSave() -> (ModelContext) throws -> Void {
-        guard AppLaunchEnvironment.failsFirstSave else {
+        guard AppLaunchEnvironment.launch.failsFirstSave else {
             return { context in try context.save() }
         }
         let hasFailed = Mutex(false)
@@ -582,11 +578,9 @@ private extension OpenHikesModel {
         defaults: UserDefaults
     ) -> LaunchDependencies {
         let shared = SharedDependencies(container: container, defaults: defaults)
-        let graphProvider = AppLaunchEnvironment
-            .trailGraphFixtureName
-            .flatMap { name in
-                BundledTrailGraphProvider(fixtureName: name)
-            }
+        let graphProvider = AppLaunchEnvironment.launch.trailGraphFixtureName.flatMap { name in
+            BundledTrailGraphProvider(fixtureName: name)
+        }
         let recorder = HikeRecorder(
             container: container,
             saveModelContext: Self.uiTestingSave(),

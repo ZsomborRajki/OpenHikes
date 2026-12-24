@@ -78,7 +78,7 @@ final class AppTips {
         switch TipLaunch(
             isHostingTests: AppLaunchEnvironment.isHostingTests,
             isUITesting: AppLaunchEnvironment.isUITesting,
-            showsTips: AppLaunchEnvironment.showsTips,
+            showsTips: AppLaunchEnvironment.launch.showsTips,
             storeFailed: startupIssue != nil
         ) {
         case .fresh:

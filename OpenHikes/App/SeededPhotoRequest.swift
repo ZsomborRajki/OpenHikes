@@ -32,30 +32,3 @@ nonisolated struct SeededPhotoRequest: Equatable, Sendable {
     /// cannot drive.
     var placeCount = 0
 }
-
-#if DEBUG
-nonisolated extension SeededPhotoRequest {
-    private static let countPrefix = "--ui-test-seed-photos="
-    private static let omitFilesArgument = "--ui-test-omit-photo-files"
-    private static let lastFilePrefix = "--ui-test-last-photo-file="
-    private static let placeCountPrefix = "--ui-test-seed-place-photos="
-    /// Enough to fill the strip and force it to scroll, and few enough that a
-    /// scenario seeding them does not spend its budget encoding.
-    private static let maximumCount = 24
-
-    init(arguments: [String], isUITesting: Bool) {
-        typealias Configuration = AppLaunchEnvironment.Configuration
-        count = Configuration.count(
-            in: arguments, prefix: Self.countPrefix, isUITesting: isUITesting, limit: Self.maximumCount
-        )
-        omitsFiles = isUITesting && arguments.contains(Self.omitFilesArgument)
-        lastFile = Configuration.fixtureName(
-            in: arguments, prefix: Self.lastFilePrefix, isUITesting: isUITesting
-        )
-        .flatMap(File.init)
-        placeCount = Configuration.count(
-            in: arguments, prefix: Self.placeCountPrefix, isUITesting: isUITesting, limit: Self.maximumCount
-        )
-    }
-}
-#endif

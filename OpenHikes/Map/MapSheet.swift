@@ -475,7 +475,7 @@ private func deleteFromItsScreen(_ hike: Hike) {
 /// makes fail.
 private static var deletionSave: (ModelContext) throws -> Void {
     #if DEBUG
-    if AppLaunchEnvironment.refusesHikeDeletion {
+    if AppLaunchEnvironment.launch.refusesHikeDeletion {
         return { _ in throw CocoaError(.fileWriteUnknown) }
     }
     #endif

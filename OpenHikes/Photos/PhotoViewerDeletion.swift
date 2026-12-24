@@ -42,7 +42,7 @@ struct PhotoViewerDeletion {
     /// `--ui-test-refuse-photo-deletion` makes fail.
     static var save: (ModelContext) throws -> Void {
         #if DEBUG
-        if AppLaunchEnvironment.refusesPhotoDeletion {
+        if AppLaunchEnvironment.launch.refusesPhotoDeletion {
             return { _ in throw CocoaError(.fileWriteUnknown) }
         }
         #endif

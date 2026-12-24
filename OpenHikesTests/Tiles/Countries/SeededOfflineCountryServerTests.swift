@@ -73,25 +73,21 @@ struct SeededOfflineCountryServerTests {
     /// `AppLaunchEnvironmentTests`.
     @Test("a launch argument names the scenario, and only for a UI-testing launch")
     func launchArgumentNamesTheScenario() {
-        func scenario(_ arguments: [String], isUITesting: Bool = true) -> SeededOfflineCountryServer.Scenario? {
-            SeededOfflineCountryServer.Scenario(
-                argument: AppLaunchEnvironment.offlineCountriesScenarioName(
-                    askedFor: ["OpenHikes"] + arguments,
-                    isUITesting: isUITesting
-                )
-            )
+        func scenario(_ arguments: String...) -> SeededOfflineCountryServer.Scenario? {
+            let launch = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes"] + arguments)
+            return SeededOfflineCountryServer.Scenario(argument: launch.offlineCountriesScenarioName)
         }
 
-        #expect(scenario(["--ui-test-offline-countries=seeded"]) == .seeded)
-        #expect(scenario(["--ui-test-offline-countries=downloaded"]) == .downloaded)
-        #expect(scenario(["--ui-test-offline-countries=refused"]) == .refused)
-        #expect(scenario(["--ui-test-offline-countries=showcase"]) == .showcase)
-        #expect(scenario([]) == nil)
-        #expect(scenario(["--ui-test-offline-countries="]) == nil)
-        #expect(scenario(["--ui-test-offline-countries=everything"]) == nil)
-        #expect(scenario(["--ui-test-offline-countries=seeded"], isUITesting: false) == nil)
+        #expect(scenario("--ui-testing", "--ui-test-offline-countries=seeded") == .seeded)
+        #expect(scenario("--ui-testing", "--ui-test-offline-countries=downloaded") == .downloaded)
+        #expect(scenario("--ui-testing", "--ui-test-offline-countries=refused") == .refused)
+        #expect(scenario("--ui-testing", "--ui-test-offline-countries=showcase") == .showcase)
+        #expect(scenario("--ui-testing") == nil)
+        #expect(scenario("--ui-testing", "--ui-test-offline-countries=") == nil)
+        #expect(scenario("--ui-testing", "--ui-test-offline-countries=everything") == nil)
+        #expect(scenario("--ui-test-offline-countries=seeded") == nil)
         // This very launch is a hosted test, which names none.
-        #expect(AppLaunchEnvironment.offlineCountriesScenarioName == nil)
+        #expect(AppLaunchEnvironment.launch.offlineCountriesScenarioName == nil)
     }
 
     @Test("every seeded area is one the list keeps")

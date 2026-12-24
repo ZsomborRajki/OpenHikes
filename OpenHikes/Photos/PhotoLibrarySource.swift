@@ -18,7 +18,7 @@ import Foundation
 nonisolated enum PhotoLibrarySource {
     static func reader() -> any PhotoLibraryReading {
         #if DEBUG
-        if let count = AppLaunchEnvironment.stubbedLibraryPhotoCount {
+        if let count = AppLaunchEnvironment.launch.stubbedLibraryPhotoCount {
             return StubPhotoLibrary(assetCount: count)
         }
         #endif

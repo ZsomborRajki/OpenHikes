@@ -317,7 +317,7 @@ final class SheetPresentation {
     init(detent: PresentationDetent? = nil, photoGallery: PhotoGallery = PhotoGallery()) {
         self.photoGallery = photoGallery
         let initial = detent
-            ?? (AppLaunchEnvironment.startsWithExpandedSheet ? .medium : Self.compactDetent)
+            ?? (AppLaunchEnvironment.launch.startsWithExpandedSheet ? .medium : Self.compactDetent)
         storedDetent = initial
         isCompact = initial == Self.compactDetent
         isFullHeight = initial == .large

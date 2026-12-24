@@ -409,7 +409,7 @@ extension HikeDetailView {
     /// `--ui-test-refuse-publication-reset` refuses the save.
     private static var resetSave: (ModelContext) throws -> Void {
         #if DEBUG
-        if AppLaunchEnvironment.refusesPublicationReset {
+        if AppLaunchEnvironment.launch.refusesPublicationReset {
             return { _ in throw CocoaError(.fileWriteUnknown) }
         }
         #endif

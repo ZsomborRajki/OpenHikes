@@ -40,7 +40,7 @@ extension OpenHikesView {
 
     func importRequestedGPXFixture() async {
         guard !didProcessLaunchFixture,
-              let name = AppLaunchEnvironment.importedGPXFixtureName else { return }
+              let name = AppLaunchEnvironment.launch.importedGPXFixtureName else { return }
         didProcessLaunchFixture = true
         guard let url = Bundle.main.url(forResource: name, withExtension: "gpx") else {
             importReport.failure = .file(.unreadable)

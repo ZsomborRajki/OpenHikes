@@ -807,7 +807,7 @@ extension OpenHikesView {
     func seedRequestedPhotos(for hike: Hike?) async {
         #if DEBUG
         guard let hike else { return }
-        await SeededPhotoFixture.attach(AppLaunchEnvironment.seededPhotos, to: hike)
+        await SeededPhotoFixture.attach(AppLaunchEnvironment.launch.seededPhotos, to: hike)
         #endif
     }
 
@@ -816,7 +816,7 @@ extension OpenHikesView {
     /// rather than after a simulated stroll. Mirrors ``seedRequestedPhotos``.
     func seedRequestedWalks(for hike: Hike?) {
         #if DEBUG
-        guard let name = AppLaunchEnvironment.seededWalkFixtureName, let hike else { return }
+        guard let name = AppLaunchEnvironment.launch.seededWalkFixtureName, let hike else { return }
         SeededWalkFixture.attach(named: name, to: hike, in: modelContext, session: appModel.walkSession)
         #endif
     }
@@ -833,13 +833,13 @@ extension OpenHikesView {
         // First, so a scenario that also imports a GPX gets the imported hike
         // *above* these: it is the newest, and the list is newest-first.
         SeededLibraryFixture.seed(
-            count: AppLaunchEnvironment.seededLibraryHikeCount,
+            count: AppLaunchEnvironment.launch.seededLibraryHikeCount,
             in: modelContext
         )
-        if AppLaunchEnvironment.seedsNearbyTrails {
+        if AppLaunchEnvironment.launch.seedsNearbyTrails {
             SeededLibraryFixture.seedNearbyTrails(in: modelContext)
         }
-        if AppLaunchEnvironment.stubsWeather {
+        if AppLaunchEnvironment.launch.stubsWeather {
             appModel.weatherManager.applyUITestSnapshot()
         }
         await seedRequestedRecording()
@@ -852,7 +852,7 @@ extension OpenHikesView {
     /// skips, since its recorder is built without automatic recovery. See
     /// ``SeededRecordingFixture``.
     private func seedRequestedRecording() async {
-        guard let name = AppLaunchEnvironment.seededRecordingFixtureName,
+        guard let name = AppLaunchEnvironment.launch.seededRecordingFixtureName,
               let directory = AppLaunchEnvironment.recordingJournalDirectory(),
               await SeededRecordingFixture.write(fixture: name, into: directory) else { return }
         await appModel.hikeRecorder.recoverOpenSession(automaticallyResume: true)

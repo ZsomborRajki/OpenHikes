@@ -29,8 +29,10 @@ extension OfflineCountries {
     /// holds as downloaded, and no server for a launch that named none.
     private static func forSuiteLaunch() -> OfflineCountries {
         #if DEBUG
-        let server = SeededOfflineCountryServer.Scenario(argument: AppLaunchEnvironment.offlineCountriesScenarioName)
-            .map { SeededOfflineCountryServer(scenario: $0) }
+        let server = SeededOfflineCountryServer.Scenario(
+            argument: AppLaunchEnvironment.launch.offlineCountriesScenarioName
+        )
+        .map { SeededOfflineCountryServer(scenario: $0) }
         #else
         let server: (any OfflineCountryServing)? = nil
         #endif

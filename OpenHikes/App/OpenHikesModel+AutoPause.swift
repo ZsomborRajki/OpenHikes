@@ -23,10 +23,11 @@ extension OpenHikesModel {
     }
 
     /// The stop a UI-testing launch asked for, on the shipping rule
-    /// otherwise — see ``AppLaunchEnvironment/autoPauseStopSeconds``.
+    /// otherwise: see
+    /// ``AppLaunchEnvironment/Configuration/autoPauseStopSeconds``.
     static func uiTestingAutoPausePolicy() -> AutoPausePolicy {
         var policy = AutoPausePolicy.standard
-        if let seconds = AppLaunchEnvironment.autoPauseStopSeconds {
+        if let seconds = AppLaunchEnvironment.launch.autoPauseStopSeconds {
             policy.minimumStopSeconds = TimeInterval(seconds)
         }
         return policy

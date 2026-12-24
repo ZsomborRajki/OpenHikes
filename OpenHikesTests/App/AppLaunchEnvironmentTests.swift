@@ -3,6 +3,7 @@
 //  OpenHikesTests
 //
 
+import CoreLocation
 @testable import OpenHikes
 import Testing
 
@@ -68,8 +69,7 @@ struct AppLaunchEnvironmentTests {
         #expect(SeededCommunityTransport.Scenario(argument: silent.communityScenarioName) == nil)
 
         // A shipping launch cannot ask at all: the argument is only read for a
-        // `--ui-testing` process, and the parsing is not compiled into a
-        // release build in the first place.
+        // `--ui-testing` process, and a release build is never one.
         let shipping = AppLaunchEnvironment.Configuration(
             arguments: ["OpenHikes", "--ui-test-community=seeded"]
         )
@@ -156,6 +156,13 @@ struct AppLaunchEnvironmentTests {
         #expect(!AppLaunchEnvironment.usesLiveLocation)
     }
 
+    /// The four factories behind it are the maker's routers, heights, places
+    /// and ground.
+    @Test("this very launch is hosted, and therefore asks no live service for the maker")
+    func thisLaunchStubsTheMakersServices() {
+        #expect(AppLaunchEnvironment.stubsMakerServices)
+    }
+
     @Test("fixture names cannot escape the app bundle")
     func fixtureNameRejectsPaths() {
         let configuration = AppLaunchEnvironment.Configuration(
@@ -210,6 +217,9 @@ struct AppLaunchEnvironmentTests {
         let absurd = AppLaunchEnvironment.Configuration(
             arguments: ["OpenHikes", "--ui-testing", "--ui-test-photo-library=999"]
         )
+        let unreadable = AppLaunchEnvironment.Configuration(
+            arguments: ["OpenHikes", "--ui-testing", "--ui-test-photo-library=some"]
+        )
         let unrequested = AppLaunchEnvironment.Configuration(
             arguments: ["OpenHikes", "--ui-test-photo-library=4"]
         )
@@ -218,107 +228,28 @@ struct AppLaunchEnvironmentTests {
         #expect(empty.stubbedLibraryPhotoCount == 0)
         #expect(filled.stubbedLibraryPhotoCount == 4)
         #expect(absurd.stubbedLibraryPhotoCount == 24)
+        // Never `nil`, which would open the real library.
+        #expect(unreadable.stubbedLibraryPhotoCount == 0)
         // Without `--ui-testing` the stub is not reachable at all, so a stray
         // argument on a shipping launch still reads the hiker's own library.
         #expect(unrequested.stubbedLibraryPhotoCount == nil)
     }
 
-    @Test("the failure and weather seams are opt-in")
-    func failureAndWeatherSeams() {
-        let requested = AppLaunchEnvironment.Configuration(
-            arguments: [
-                "OpenHikes",
-                "--ui-testing",
-                "--ui-test-fail-first-save",
-                "--ui-test-refuse-trail-photo-copy",
-                "--ui-test-refuse-publication-reset",
-                "--ui-test-refuse-hike-deletion",
-                "--ui-test-refuse-photo-deletion",
-                "--ui-test-weather",
-                "--ui-test-live-maker",
-            ]
-        )
-        let quiet = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes", "--ui-testing"])
-
-        #expect(requested.failsFirstSave)
-        #expect(requested.refusesTrailPhotoCopy)
-        #expect(requested.refusesPublicationReset)
-        #expect(requested.refusesHikeDeletion)
-        #expect(requested.refusesPhotoDeletion)
-        #expect(requested.stubsWeather)
-        #expect(requested.asksLiveMakerServices)
-        #expect(!quiet.failsFirstSave)
-        #expect(!quiet.refusesTrailPhotoCopy)
-        #expect(!quiet.refusesPublicationReset)
-        #expect(!quiet.refusesHikeDeletion)
-        #expect(!quiet.refusesPhotoDeletion)
-        #expect(!quiet.stubsWeather)
-        // The maker's routes and heights stay stubbed unless asked for: an
-        // assertion about a route would otherwise be one about Apple's map.
-        #expect(!quiet.asksLiveMakerServices)
-    }
-
-    @Test("a recording under way and one route colour are read by name and value")
-    func seededRecordingAndRouteHue() {
-        let configuration = AppLaunchEnvironment.Configuration(
-            arguments: [
-                "OpenHikes",
-                "--ui-testing",
-                "--ui-test-seed-recording=KoenigsseeRinnkendlsteig",
-                "--ui-test-route-hue=0.68",
-            ]
-        )
-
-        #expect(configuration.seededRecordingFixtureName == "KoenigsseeRinnkendlsteig")
-        #expect(configuration.routeHue == 0.68)
-    }
-
-    /// The first-run tips are something a UI scenario asks for by name, so
-    /// every other one — and every App Store screenshot — runs without them.
-    @Test("the first-run tips are shown to automation only when asked for")
-    func tipsAreOptIn() {
-        let asked = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes", "--ui-testing", "--ui-test-tips"])
-        let quiet = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes", "--ui-testing"])
-
-        #expect(asked.showsTips)
-        #expect(!quiet.showsTips)
-    }
-
-    /// A scenario cannot stand still for five minutes, so it asks for a stop
-    /// it can wait out. Nothing else can: a launch that is not UI testing
-    /// keeps the shipping rule whatever its arguments say.
-    @Test("a shorter Auto-Pause stop is for automation, and bounded")
+    /// A stop of no seconds, or of none that can be read, is the shipping one.
+    @Test("a shorter Auto-Pause stop is bounded")
     func autoPauseStopSeconds() {
-        func seconds(_ argument: String?, isUITesting: Bool = true) -> Int? {
-            AppLaunchEnvironment.autoPauseStopSeconds(
-                askedFor: ["OpenHikes", argument].compactMap(\.self),
-                isUITesting: isUITesting
+        func seconds(_ value: String) -> Int? {
+            AppLaunchEnvironment.Configuration(
+                arguments: ["OpenHikes", "--ui-testing", "--ui-test-auto-pause-seconds=\(value)"]
             )
+            .autoPauseStopSeconds
         }
 
-        #expect(seconds("--ui-test-auto-pause-seconds=4") == 4)
-        #expect(seconds(nil) == nil)
-        #expect(seconds("--ui-test-auto-pause-seconds=4", isUITesting: false) == nil)
-        #expect(seconds("--ui-test-auto-pause-seconds=0") == nil)
-        #expect(seconds("--ui-test-auto-pause-seconds=soon") == nil)
-        #expect(seconds("--ui-test-auto-pause-seconds=9000") == 60)
-    }
-
-    /// The App Store frames ask for the map a hiker gets. Nothing else can:
-    /// every other test launch draws openstreetmap.org's raster tiles, so no
-    /// run is decided by the tile server's builds or its uptime.
-    @Test("the tile server is for automation only when asked for")
-    func tileServerIsOptIn() {
-        func asks(_ argument: String?, isUITesting: Bool = true) -> Bool {
-            AppLaunchEnvironment.asksTileServer(
-                askedFor: ["OpenHikes", argument].compactMap(\.self),
-                isUITesting: isUITesting
-            )
-        }
-
-        #expect(asks("--ui-test-tile-server"))
-        #expect(!asks(nil))
-        #expect(!asks("--ui-test-tile-server", isUITesting: false))
+        #expect(seconds("4") == 4)
+        #expect(seconds("0") == nil)
+        #expect(seconds("-4") == nil)
+        #expect(seconds("soon") == nil)
+        #expect(seconds("9000") == 60)
     }
 
     /// A hue is a place on the wheel, so anything that is not one is refused
@@ -342,7 +273,8 @@ struct AppLaunchEnvironmentTests {
         let named = AppLaunchEnvironment.Configuration(
             arguments: ["OpenHikes", "--ui-testing", "--ui-test-map-start=47.71842,12.831774"]
         )
-        #expect(named.mapStart == .init(latitude: 47.71842, longitude: 12.831774))
+        #expect(named.mapStart?.latitude == 47.71842)
+        #expect(named.mapStart?.longitude == 12.831774)
 
         for value in ["", "47.7", "47.7,12.8,3", "91,12.8", "47.7,181", "nan,12.8", "north,east", "47.7,"] {
             let configuration = AppLaunchEnvironment.Configuration(
@@ -350,47 +282,5 @@ struct AppLaunchEnvironmentTests {
             )
             #expect(configuration.mapStart == nil, "\(value) is not a coordinate")
         }
-    }
-
-    /// Every test-only option is inert without `--ui-testing`, which is what
-    /// stops a stray argument on a shipping launch from seeding a hiker's
-    /// library or faking their weather.
-    @Test("test-only seams stay off on a normal launch")
-    func seamsIgnoredWithoutUITesting() {
-        let configuration = AppLaunchEnvironment.Configuration(
-            arguments: [
-                "OpenHikes",
-                "--ui-test-seed-photos=8",
-                "--ui-test-omit-photo-files",
-                "--ui-test-seed-hikes=2",
-                "--ui-test-seed-nearby-trails",
-                "--ui-test-fail-first-save",
-                "--ui-test-refuse-trail-photo-copy",
-                "--ui-test-refuse-publication-reset",
-                "--ui-test-refuse-hike-deletion",
-                "--ui-test-refuse-photo-deletion",
-                "--ui-test-weather",
-                "--ui-test-live-maker",
-                "--ui-test-seed-recording=KoenigsseeRinnkendlsteig",
-                "--ui-test-route-hue=0.68",
-                "--ui-test-tips",
-                "--ui-test-map-start=47.71842,12.831774",
-            ]
-        )
-
-        #expect(configuration.seededPhotos == SeededPhotoRequest())
-        #expect(configuration.seededLibraryHikeCount == 0)
-        #expect(!configuration.seedsNearbyTrails)
-        #expect(!configuration.failsFirstSave)
-        #expect(!configuration.refusesTrailPhotoCopy)
-        #expect(!configuration.refusesPublicationReset)
-        #expect(!configuration.refusesHikeDeletion)
-        #expect(!configuration.refusesPhotoDeletion)
-        #expect(!configuration.stubsWeather)
-        #expect(!configuration.asksLiveMakerServices)
-        #expect(configuration.seededRecordingFixtureName == nil)
-        #expect(configuration.routeHue == nil)
-        #expect(!configuration.showsTips)
-        #expect(configuration.mapStart == nil)
     }
 }

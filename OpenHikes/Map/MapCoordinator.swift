@@ -23,8 +23,8 @@ extension MapView {
         var hasHandledFirstFix = false
         /// Where a UI-test launch asked the map to start, handled as the first fix.
         /// A property so a suite can hand one over; see
-        /// ``AppLaunchEnvironment/mapStart``.
-        var launchMapStart = AppLaunchEnvironment.mapStart
+        /// ``AppLaunchEnvironment/Configuration/mapStart``.
+        var launchMapStart = AppLaunchEnvironment.launch.mapStart
         /// `observeLocation` is called on every update pass and must start once.
         private var isObservingLocation = false
         var routeID: UUID?
