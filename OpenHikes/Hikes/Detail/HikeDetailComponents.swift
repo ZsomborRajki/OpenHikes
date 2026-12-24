@@ -52,7 +52,7 @@ struct ActionTile: View {
             .regular.tint(isProminent ? tint : nil).interactive(),
             in: .rect(cornerRadius: ActionTileMetrics.cornerRadius)
         )
-        .foregroundStyle(isProminent ? Color.white : tint)
+        .foregroundStyle(isProminent ? GlassSurface.inkOnAccent : tint)
     }
 }
 

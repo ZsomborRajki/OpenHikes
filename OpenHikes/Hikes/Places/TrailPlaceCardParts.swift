@@ -104,7 +104,8 @@ struct TrailPlaceBadge: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.title3.weight(.semibold))
-            .foregroundStyle(.white)
+            // A stop's badge is the accent color.
+            .foregroundStyle(tint == .accentColor ? Color.onAccent : Color.white)
             .frame(width: 44, height: 44)
             .background(tint, in: .circle)
             .accessibilityHidden(true)

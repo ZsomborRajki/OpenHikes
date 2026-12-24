@@ -29,6 +29,11 @@ extension Color {
         Color(uiColor: .secondarySystemBackground)
         #endif
     }()
+
+    /// What is written on the accent color: the page's own color, because white
+    /// on the bright green of the dark appearance is only 1.5 to 1. On glass it
+    /// is ``GlassSurface/inkOnAccent``.
+    static let onAccent = Color(uiColor: .systemBackground)
 }
 
 /// How a piece of glass should be drawn, described without naming `Glass`.
@@ -93,6 +98,21 @@ struct GlassSurface: Equatable {
     /// Enough to read as the colour, and not so much that the text on it loses
     /// contrast.
     private static let earlierTintOpacity = 0.3
+
+    /// What is written on glass tinted with the accent color. A color and never
+    /// the `.background` style, which glass blends with its tint until it cannot
+    /// be read.
+    static var inkOnAccent: Color {
+        if #available(iOS 26.0, *) {
+            return .onAccent
+        } else {
+            return earlierInkOnAccent
+        }
+    }
+
+    /// The same on ``earlierBackground(in:)``, which the tint only washes, so
+    /// that the text's own color is the one that stands off it.
+    static let earlierInkOnAccent = Color.primary
 }
 
 /// Groups the glass shapes inside it, so they are rendered in one pass and

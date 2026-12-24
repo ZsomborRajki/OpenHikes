@@ -73,7 +73,10 @@ struct CommunityReviewPhotoStrip<Subject: CommunityReviewSubject>: View {
                         )
                         .font(.title2)
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, isRemoved ? Color.accentColor : Color.red)
+                        .foregroundStyle(
+                            isRemoved ? Color.onAccent : Color.white,
+                            isRemoved ? Color.accentColor : Color.red
+                        )
                     }
                     // `.borderless`, because a `Form` row with a single plain
                     // button hands the whole row's taps to it.

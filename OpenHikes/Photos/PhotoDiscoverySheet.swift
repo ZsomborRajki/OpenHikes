@@ -474,7 +474,7 @@ private struct DiscoveredPhotoTile: View {
             .font(.system(size: badgeSize))
             .symbolRenderingMode(.palette)
             .foregroundStyle(
-                .white,
+                isSelected ? Color.onAccent : Color.white,
                 isSelected
                     ? AnyShapeStyle(Color.accentColor)
                     : AnyShapeStyle(.black.opacity(Self.unselectedBadgeOpacity))

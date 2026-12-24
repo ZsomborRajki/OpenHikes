@@ -83,13 +83,9 @@ struct CommunitySharePhotoStrip: View {
             )
             .opacity(choice == .shared ? 1 : Self.excludedTileOpacity)
             .overlay(alignment: .topTrailing) {
-                Image(systemName: Self.symbol(for: choice))
+                Self.glyph(for: choice)
                     .font(.title3)
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, choice == .shared ? Color.accentColor : Color.secondary)
                     .padding(4)
-                    // The label says it already.
-                    .accessibilityHidden(true)
             }
             // Drawn whichever way the tick points: a copy of this one is
             // already in the public database.
@@ -136,9 +132,20 @@ struct CommunitySharePhotoStrip: View {
         }
     }
 
-    /// The tick's glyph, shared with ``CommunitySharePhotoViewer``. The cap's
-    /// state has a shape of its own, so that it is not told apart by tint
-    /// alone.
+    /// The tick, shared with ``CommunitySharePhotoViewer``.
+    static func glyph(for choice: CommunitySharePhotoChoices.Choice) -> some View {
+        Image(systemName: symbol(for: choice))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(
+                choice == .shared ? Color.onAccent : Color.white,
+                choice == .shared ? Color.accentColor : Color.secondary
+            )
+            // The control's label says it already.
+            .accessibilityHidden(true)
+    }
+
+    /// The cap's state has a shape of its own, so that it is not told apart by
+    /// tint alone.
     static func symbol(for choice: CommunitySharePhotoChoices.Choice) -> String {
         switch choice {
         case .shared: "checkmark.circle.fill"
