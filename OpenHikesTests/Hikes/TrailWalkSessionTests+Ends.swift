@@ -171,7 +171,7 @@ extension TrailWalkSessionTests {
             context: context,
             reminders: harness.controller,
             clock: clock.read,
-            daylight: { _, _ in WeatherDaylight(civilDusk: dusk) },
+            daylight: { _, _, _ in WeatherDaylight(civilDusk: dusk) },
             save: { store in
                 if refusing { throw CocoaError(.fileWriteUnknown) }
                 try store.save()

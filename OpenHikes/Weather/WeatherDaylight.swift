@@ -46,7 +46,7 @@ extension WeatherSubject {
     ///
     /// Ask it of the subject a reading was requested for, never of the
     /// badge's, which moves on ahead of the next reading
-    /// (``WeatherManager/daylight(forWalkOn:at:)``).
+    /// (``WeatherManager/daylight(forWalkOn:at:asOf:)``).
     nonisolated func isAbout(walkOn hikeID: UUID, at coordinate: CLLocationCoordinate2D?) -> Bool {
         switch self {
         case .trail(_, hikeID, _):

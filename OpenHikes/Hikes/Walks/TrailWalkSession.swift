@@ -82,10 +82,10 @@ final class TrailWalkSession {
     /// outranks a followed trail could not be kept.
     @ObservationIgnored let reminders: MovementReminderController?
     @ObservationIgnored private let commit: (ModelContext) throws -> Void
-    /// Today's light where the hiker last matched on this walk, for the
-    /// after-dark warning. Not the weather badge's: browsing another trail
-    /// moves that.
-    @ObservationIgnored let daylight: (UUID, CLLocationCoordinate2D?) -> WeatherDaylight?
+    /// The light where the hiker last matched on this walk, on the day the
+    /// `Date` falls in, for the after-dark warning. Not the weather badge's:
+    /// browsing another trail moves that.
+    @ObservationIgnored let daylight: (UUID, CLLocationCoordinate2D?, Date) -> WeatherDaylight?
     @ObservationIgnored private var lastPersistedAt: Date?
     @ObservationIgnored private var lastPersistenceAttemptAt: Date?
     /// Capped at two: the first failure gets one prompt retry, then attempts
@@ -112,7 +112,7 @@ final class TrailWalkSession {
         reminders: MovementReminderController? = nil,
         clock: @escaping @Sendable () -> Date = { Date() },
         activeRecordingHikeID: @escaping () -> UUID? = { nil },
-        daylight: @escaping (UUID, CLLocationCoordinate2D?) -> WeatherDaylight? = { _, _ in nil },
+        daylight: @escaping (UUID, CLLocationCoordinate2D?, Date) -> WeatherDaylight? = { _, _, _ in nil },
         save: @escaping (ModelContext) throws -> Void = { try $0.save() }
     ) {
         self.context = context
