@@ -125,9 +125,8 @@ nonisolated extension TileCache {
         token: MutationToken,
         readAt: Date = Date()
     ) -> Bool {
-        let name = diskName(for: key)
-        return mutationVersions.withLock { versions in
-            guard token == Self.mutationToken(forName: name, in: versions) else { return false }
+        mutationTokens.withLock { tokens in
+            guard tokens.contains(token) else { return false }
             cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: readAt)
             return true
         }
@@ -138,9 +137,8 @@ nonisolated extension TileCache {
         forKey key: String,
         token: MutationToken
     ) -> Bool {
-        let name = diskName(for: key)
-        return mutationVersions.withLock { versions in
-            guard token == Self.mutationToken(forName: name, in: versions) else { return false }
+        mutationTokens.withLock { tokens in
+            guard tokens.contains(token) else { return false }
             cacheInMemory(
                 tile.image,
                 storedAt: tile.storedAt,

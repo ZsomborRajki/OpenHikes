@@ -71,10 +71,8 @@ nonisolated extension TileCache {
         assertOffMainThread(
             "removeAllTiles() deletes every cached tile file synchronously — call it off the main thread"
         )
-        mutationVersions.withLock { versions in
-            // The epoch, because nothing is left for any token to be valid
-            // against.
-            versions.invalidateAll()
+        mutationTokens.withLock { tokens in
+            tokens.removeAll()
             memory.removeAllObjects()
             for file in allTileFiles(in: directory) + allTileFiles(in: durableDirectory) {
                 _ = removeItemIgnoringNotFound(
@@ -92,11 +90,8 @@ nonisolated extension TileCache {
             "removeTiles(unclaimedBy:) enumerates and deletes tile files synchronously — call it off the main thread"
         )
         let claimedNames = Set(keys.map(diskName(for:)))
-        mutationVersions.withLock { versions in
-            // One epoch bump for the whole sweep: nothing is being browsed
-            // while Settings clears, and a row per file would lengthen a lock
-            // hold that already spans two directory walks.
-            versions.invalidateAll()
+        mutationTokens.withLock { tokens in
+            tokens = tokens.filter { claimedNames.contains(diskName(for: $0.key)) }
             memory.removeAllObjects()
             for file in allTileFiles(in: directory)
                 + allTileFiles(in: durableDirectory)
@@ -118,9 +113,10 @@ nonisolated extension TileCache {
     /// rather than one for a few tiles at every launch.
     private static let trimTargetFraction = 0.8
 
-    /// Brings unclaimed tiles back under `limit`, oldest first, and leaves
-    /// everything `keys` claims alone. No-op below the limit. Returns the bytes
-    /// freed. `limit` is a parameter so tests can reach it.
+    /// Brings unclaimed tiles back under `limit`, and leaves everything `keys`
+    /// claims alone. The oldest go first, by the date a tile was last fetched:
+    /// the ground the hiker has been away from longest. No-op below the limit.
+    /// Returns the bytes freed. `limit` is a parameter so tests can reach it.
     @discardableResult func trimCache(
         claimedBy keys: Set<String>,
         limit: Int64 = TileCache.cacheByteLimit
@@ -129,9 +125,13 @@ nonisolated extension TileCache {
             "trimCache(claimedBy:) stats and deletes tile files synchronously — call it off the main thread"
         )
         let claimedNames = Set(keys.map(diskName(for:)))
-        let unclaimed = agedTileFiles(in: [directory, durableDirectory]) { name in
-            !claimedNames.contains(name)
-        }
+        // One whose metadata cannot be read counts for nothing and goes first.
+        let unclaimed = (allTileFiles(in: directory) + allTileFiles(in: durableDirectory))
+            .filter { !claimedNames.contains($0.lastPathComponent) }
+            .map { file in
+                let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                return (url: file, size: fileSize(file), modified: modified ?? .distantPast)
+            }
         let total = unclaimed.reduce(Int64(0)) { $0 + $1.size }
 
         guard total > limit else { return 0 }
@@ -139,11 +139,11 @@ nonisolated extension TileCache {
         // Disk only, as in `removeExpiredTiles()`: this runs at launch too, and
         // the memory tier holds the tiles on screen.
         let target = Int64(Double(limit) * Self.trimTargetFraction)
-        let freed = removeOldestFirst(
-            unclaimed,
-            freeing: total - target,
-            operation: "trim cached tile"
-        )
+        var freed: Int64 = 0
+        for file in unclaimed.sorted(by: { $0.modified < $1.modified }) {
+            guard freed < total - target else { break }
+            if removeItemIgnoringNotFound(at: file.url, operation: "trim cached tile") { freed += file.size }
+        }
         #if DEBUG
         let freedStr = "Trimmed \(freed) bytes unclaimed (was \(total))"
         Self.logger.debug("\(freedStr, privacy: .public)")
@@ -169,7 +169,7 @@ nonisolated extension TileCache {
             // `osm_raster` once that map is gone.
             let isDrawn = prefixes.contains { name.hasPrefix($0) && name.dropFirst($0.count).first?.isNumber == true }
             guard !isDrawn else { continue }
-            _ = removeTileInvalidatingToken(at: file, operation: "remove a retired map's tile")
+            _ = removeItemIgnoringNotFound(at: file, operation: "remove a retired map's tile")
         }
     }
 
@@ -179,12 +179,11 @@ nonisolated extension TileCache {
             "removeTiles(forKeys:) deletes two files per key synchronously — call it off the main thread"
         )
         for key in keys {
-            let name = diskName(for: key)
-            mutationVersions.withLock { versions in
-                versions.invalidate(name)
+            let paths = filePaths(forKey: key)
+            mutationTokens.withLock { tokens in
+                tokens = tokens.filter { $0.key != key }
                 // swiftlint:disable:next legacy_objc_type
                 memory.removeObject(forKey: key as NSString)
-                let paths = filePaths(forKey: key)
                 _ = removeItemIgnoringNotFound(
                     at: paths.cached,
                     operation: "remove cached tile"

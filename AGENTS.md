@@ -1645,7 +1645,7 @@ Each of these looks like a finding, and has already been investigated.
 Reopening one needs new evidence, not a fresh reading of the same code.
 
 - **Types that should not become actors.**
-  - `TileCache`: its `Mutex` makes bump-then-delete atomic, and an actor's
+  - `TileCache`: its `Mutex` makes invalidate-then-delete atomic, and an actor's
     suspensions would not.
   - `HikePhotoStore`: its state is a thread-safe `NSCache`, and an actor would
     serialize decodes.

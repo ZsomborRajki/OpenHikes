@@ -2,23 +2,13 @@
 //  TileInvalidationTests.swift
 //  OpenHikesTests
 //
-//  Which in-flight fetches a deletion is allowed to throw away.
+//  What a deletion does to the loads under way beside it. One the hiker asked
+//  for turns away the loads of the tiles it takes, so that none can put a
+//  deleted tile back, and no other load. What a launch deletes on its own turns
+//  none away, the fetch of a tile it took included.
 //
-//  `TileCache` hands every fetch a token before it awaits the network and
-//  re-checks it before filing the bytes, so a response that lands after the
-//  tile was deleted cannot put it back. That is the integrity half, and it is
-//  not negotiable. The other half is precision: the paths that delete tile
-//  *files* one at a time — a cache trim, and the launch sweep of a retired
-//  map's tiles — used to bump the global epoch per file, which
-//  invalidated every unrelated in-flight fetch once per deleted tile. Trimming
-//  five hundred tiles did that five hundred times, and each one is a correct
-//  response discarded and asked for again, on whatever radio the hiker is
-//  paying for.
-//
-//  They invalidate the deleted tile's own row now, keyed by the file name that
-//  *is* the tile's storage identity. Every test below pins one of the two
-//  halves; both have to hold at once, and the interesting failure is a change
-//  that buys precision by giving up integrity.
+//  A map card's requests and a downloaded country's tile are held to the same
+//  in `TilePreviewRendererTests` and `OfflineCountryTerrainMapTests`.
 //
 //  Serialized because `StubTileProtocol`'s response script is process-wide,
 //  for the same reason `TileTransportTests` is.
@@ -26,19 +16,24 @@
 
 import Foundation
 @testable import OpenHikes
+import Synchronization
 import Testing
 
 @Suite("Tile invalidation", .serialized)
 struct TileInvalidationTests {
     nonisolated private static let osm = TileProvider.openStreetMap.id
 
-    nonisolated private static func osmKey(_ index: Int) -> String {
+    nonisolated static func osmKey(_ index: Int) -> String {
         "\(osm)/14/\(index)/5000@2.0"
     }
 
     nonisolated private static func retiredKey(_ index: Int) -> String {
         "stadia_outdoors/14/\(index)/5000@2.0"
     }
+
+    /// A day past the age at which a saved tile is due a refresh, and a browsed
+    /// one goes.
+    nonisolated private static let pastItsAge: Double = 8
 
     private func url() -> URL {
         guard let url = URL(string: "https://tiles.example.invalid/14/99/5000.png") else {
@@ -89,36 +84,31 @@ struct TileInvalidationTests {
         #expect(cache.memoryImage(forKey: fetched) != nil)
     }
 
-    /// The integrity invariant, unchanged: a trim that takes the very tile a
-    /// fetch is in flight for still stops that fetch writing it back.
-    ///
-    /// The file has to appear *after* the request is on the wire, because the
-    /// two conditions are otherwise mutually exclusive — `loadTile` only
-    /// reaches the network for a tile that is not on disk, and a trim only
-    /// deletes tiles that are. That is the same observation `trimCache`'s own
-    /// comment records when it says the safety there "was already arithmetic";
-    /// the lock is what makes it an invariant, and this holds it to that.
-    @Test("trimming the tile a fetch is in flight for still invalidates it")
-    func trimStillInvalidatesTheFetchForTheTileItDeleted() async throws {
+    /// Nobody asked for the tile to go, so the fresh copy of it is kept. The
+    /// tile on the disk is one a deleted hike left behind, past its age: the
+    /// one kind the map fetches while a file of it is there to trim.
+    @Test("trimming a tile while the map refreshes it keeps the fresh copy, and counts it")
+    func trimLeavesTheFreshCopyOfTheTileItTook() async throws {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
         let fetched = Self.osmKey(0)
+        try stub.place(in: stub.savedFile(for: fetched), agedByDays: Self.pastItsAge)
         let load = await heldFetch(of: fetched, from: cache)
-        try stub.browse(key: fetched)
 
         let freed = await offMain { cache.trimCache(claimedBy: [], limit: 1) }
-        #expect(freed > 0, "the trim has to have taken this tile for the race to exist")
-        #expect(!stub.isBrowsed(fetched))
+        #expect(freed == TileStore.tileByteCount, "the trim has to have taken this tile for the race to exist")
+        #expect(!stub.isSaved(fetched))
 
         StubTileProtocol.releaseResponses()
         let image = await load.value
 
-        #expect(image == nil, "a fetch whose tile was deleted must not report success")
-        #expect(!stub.isBrowsed(fetched), "and must not put the deleted tile back")
-        #expect(!stub.isSaved(fetched))
-        #expect(cache.memoryImage(forKey: fetched) == nil)
+        #expect(image != nil, "the map gets the tile it asked for")
+        #expect(cache.memoryImage(forKey: fetched) != nil)
+        #expect(stub.isSaved(fetched), "and the bytes are filed rather than paid for twice")
+        let usage = await offMain { cache.diskUsage(claimedBy: []) }
+        #expect(usage.unclaimed == TileStore.tileByteCount, "where the next trim finds it")
     }
 
     // MARK: A retired map's tiles
@@ -150,19 +140,18 @@ struct TileInvalidationTests {
         #expect(stub.isBrowsed(fetched))
     }
 
-    /// And the same integrity invariant on that path. The tile appears in the
-    /// durable tier rather than the browsing one, since that is the only tier
-    /// the sweep reaches — one file name, either way, which is what the version
-    /// row is keyed by.
-    @Test("removing the tile a fetch is in flight for still invalidates it")
-    func retiredSweepStillInvalidatesTheFetchForTheTileItDeleted() async throws {
+    /// And of a tile the sweep takes, as the trim does. Nothing in the app
+    /// fetches a retired map's tile, so one filed here waits for the next
+    /// launch's sweep.
+    @Test("removing a retired map's tile while it is refreshed keeps the fresh copy")
+    func retiredSweepLeavesTheFreshCopyOfTheTileItTook() async throws {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
         let fetched = Self.retiredKey(0)
+        try stub.place(in: stub.savedFile(for: fetched), agedByDays: Self.pastItsAge)
         let load = await heldFetch(of: fetched, from: cache)
-        try stub.save(key: fetched)
 
         await offMain { cache.removeTilesOfRetiredMaps() }
         #expect(!stub.isSaved(fetched), "the sweep has to have taken this tile for the race to exist")
@@ -170,8 +159,114 @@ struct TileInvalidationTests {
         StubTileProtocol.releaseResponses()
         let image = await load.value
 
-        #expect(image == nil, "a fetch whose tile was deleted must not report success")
-        #expect(!stub.isBrowsed(fetched), "and must not put the deleted tile back")
-        #expect(!stub.isSaved(fetched))
+        #expect(image != nil)
+        #expect(stub.isSaved(fetched))
+    }
+
+    // MARK: A deletion the hiker asks for
+
+    /// Each of them, against a load of one tile that was under way before it.
+    nonisolated enum Deletion: CaseIterable {
+        case anotherHike
+        case cacheWithoutTheTile
+        case cacheWithTheTile
+        case everything
+        case hikeOfTheTile
+
+        var takesTheTile: Bool {
+            switch self {
+            case .anotherHike, .cacheWithoutTheTile: false
+            case .cacheWithTheTile, .everything, .hikeOfTheTile: true
+            }
+        }
+
+        func run(on cache: TileCache, loading key: String) {
+            switch self {
+            case .anotherHike: cache.removeTiles(forKeys: (1...3).map { TileInvalidationTests.osmKey($0) })
+            case .cacheWithoutTheTile: cache.removeTiles(unclaimedBy: [key])
+            case .cacheWithTheTile: cache.removeTiles(unclaimedBy: [])
+            case .everything: cache.removeAllTiles()
+            case .hikeOfTheTile: cache.removeTiles(forKeys: [key])
+            }
+        }
+    }
+
+    @Test(
+        "a deletion turns away the request for a tile it takes, and no other",
+        arguments: Deletion.allCases,
+        [false, true]
+    )
+    func deletionDuringARequest(_ deletion: Deletion, refreshingASavedTile isRefresh: Bool) async throws {
+        let stub = TileSandbox(scripted: true)
+        defer { stub.tearDown() }
+        let cache = stub.cache
+        let key = Self.osmKey(0)
+        if isRefresh { try stub.place(in: stub.savedFile(for: key), agedByDays: Self.pastItsAge) }
+        StubTileProtocol.alwaysRespond(with: .tile())
+        StubTileProtocol.holdResponses()
+        let url = url()
+        let load = Task {
+            isRefresh
+                ? await cache.refreshStaleTileResult(forKey: key, url: url)
+                : await cache.loadTileResult(forKey: key, url: url)
+        }
+        await StubTileProtocol.waitForRequest()
+
+        await offMain { deletion.run(on: cache, loading: key) }
+        StubTileProtocol.releaseResponses()
+        let result = await load.value
+
+        #expect(result.disposition == (deletion.takesTheTile ? .failed : .loaded))
+        #expect((cache.memoryImage(forKey: key) == nil) == deletion.takesTheTile)
+        #expect((isRefresh ? stub.isSaved(key) : stub.isBrowsed(key)) != deletion.takesTheTile)
+        #expect(cache.mutationTokens.withLock { $0.isEmpty }, "a load that has ended leaves nothing behind")
+    }
+
+    /// Offline a load that fails waits for a connection, so a saved tile lost to
+    /// another hike's deletion would be a hole in the map for the whole walk.
+    /// The read's own two steps, because nothing can hold it between them.
+    @Test(
+        "a deletion turns away the read of a saved tile it takes, and no other",
+        arguments: Deletion.allCases,
+        [0, pastItsAge]
+    )
+    func deletionDuringADiskRead(_ deletion: Deletion, agedByDays days: Double) async throws {
+        let stub = TileSandbox(reachable: false)
+        let cache = stub.cache
+        let key = Self.osmKey(0)
+        try stub.place(in: stub.savedFile(for: key), agedByDays: days)
+        let token = cache.takeToken(forKey: key)
+        let isFresh = days == 0
+        let fresh = await offMain { cache.freshDiskImage(forKey: key) }
+        let stale = try #require(await offMain { cache.durableImage(forKey: key) })
+        #expect((fresh != nil) == isFresh)
+
+        let isPublished = await offMain {
+            deletion.run(on: cache, loading: key)
+            return if let fresh {
+                cache.publishDiskTile(fresh, forKey: key, token: token)
+            } else {
+                cache.publishStaleCoverage(stale, forKey: key, token: token)
+            }
+        }
+
+        #expect(isPublished != deletion.takesTheTile)
+        #expect((cache.memoryImage(forKey: key) == nil) == deletion.takesTheTile)
+    }
+
+    @Test("a load begun after its tile was deleted files it, and does not renew the one from before")
+    func loadBegunAfterTheDeletion() async throws {
+        let stub = TileSandbox()
+        let cache = stub.cache
+        let key = Self.osmKey(0)
+        let fetched = FetchedTile(data: TileStore.tileData, image: try #require(Fixture.tileImage()))
+        let before = cache.takeToken(forKey: key)
+        await offMain { cache.removeTiles(forKeys: [key]) }
+        let after = cache.takeToken(forKey: key)
+
+        #expect(await offMain { !cache.storeFetchedTile(fetched, forKey: key, in: .browsing, token: before) })
+        #expect(!stub.isBrowsed(key) && cache.memoryImage(forKey: key) == nil)
+        #expect(await offMain { cache.storeFetchedTile(fetched, forKey: key, in: .browsing, token: after) })
+        #expect(stub.isBrowsed(key))
     }
 }

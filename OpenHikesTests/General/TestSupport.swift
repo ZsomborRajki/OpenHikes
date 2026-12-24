@@ -287,8 +287,6 @@ nonisolated final class TileSandbox: Sendable {
     ///     script is cleared here: write it after making the sandbox, and end
     ///     the test with ``tearDown()``. Off leaves the standard transport,
     ///     for the suites that place files by hand.
-    ///   - mutationKeyLimit: how many per-key deletion versions the cache
-    ///     holds before compacting them into its epoch.
     ///   - vectorSource: what the vector providers are drawn from. Without
     ///     one an `osm` key fetches its raster tile alone.
     ///   - vectorArchives: the same as a holder of its own, for a suite that
@@ -300,7 +298,6 @@ nonisolated final class TileSandbox: Sendable {
     init(
         reachable: Bool = true,
         scripted: Bool = false,
-        mutationKeyLimit: Int = TileCache.mutationKeyVersionLimit,
         vectorSource: VectorTileSource? = nil,
         vectorArchives: VectorTileArchives? = nil,
         power: PowerState = PowerState(),
@@ -314,7 +311,6 @@ nonisolated final class TileSandbox: Sendable {
             storageRoot: root,
             sessionConfiguration: scripted ? StubTileProtocol.sessionConfiguration() : nil,
             monitorsNetwork: false,
-            mutationKeyLimit: mutationKeyLimit,
             vectorArchives: vectorArchives ?? vectorSource.map { source in
                 VectorTileArchives(source: source, providerIDs: TileProvider.vectorProviderIDs)
             },

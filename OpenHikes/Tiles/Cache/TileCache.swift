@@ -154,34 +154,34 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// the provider one request.
     private let inFlightFetches = Mutex([String: Task<FetchedTile?, Never>]())
 
-    struct MutationToken: Equatable {
-        let global: UInt64
-        let name: UInt64
+    /// A load's right to file its tile. Each load has its own, so that one begun
+    /// after a deletion does not renew the right of one from before it.
+    struct MutationToken: Hashable {
+        let key: String
+        let id = UUID()
     }
 
-    /// Orders disk and memory writes against deletion: a fetch takes a token
-    /// before it awaits the network, and deleting that tile invalidates it.
-    /// Keyed by disk name (``MutationVersions/names``).
-    let mutationVersions: Mutex<MutationVersions>
+    /// The tokens of the loads under way. A load takes one before it looks for
+    /// its tile, and files what it brought only while the token is in here. A
+    /// deletion the hiker asks for takes out those of the tiles it deletes, so a
+    /// response that lands after its tile was deleted cannot put it back.
+    ///
+    /// It takes them out and deletes under **one** acquisition. Under two, a
+    /// load could file the tile between them. What a launch deletes on its own
+    /// takes none out: a load that is fetching such a tile may keep the fresh
+    /// copy.
+    let mutationTokens = Mutex(Set<MutationToken>())
 
-    /// Deletes a tile and invalidates its token under **one** acquisition of
-    /// ``TileCache/mutationVersions``. Under two, a fetch holding the old token
-    /// could write the tile back between them.
-    ///
-    /// It bumps this tile's own row and never the epoch: a trim runs while the
-    /// map is browsed, and an epoch bump per tile would discard every unrelated
-    /// response in flight.
-    ///
-    /// - Returns: Whether the file was removed, and so whether its size counts
-    ///   as freed. `false` for one already gone.
-    func removeTileInvalidatingToken(at url: URL, operation: String) -> Bool {
-        mutationVersions.withLock { versions -> Bool in
-            guard removeItemIgnoringNotFound(at: url, operation: operation) else {
-                return false
-            }
-            versions.invalidate(url.lastPathComponent)
-            return true
-        }
+    /// For a load of `key`, which hands it back as it ends
+    /// (``returnToken(_:)``).
+    func takeToken(forKey key: String) -> MutationToken {
+        let token = MutationToken(key: key)
+        mutationTokens.withLock { _ = $0.insert(token) }
+        return token
+    }
+
+    func returnToken(_ token: MutationToken) {
+        mutationTokens.withLock { _ = $0.remove(token) }
     }
 
     /// Weakly held, so a deallocated renderer drops out without unregistering.
@@ -210,8 +210,6 @@ nonisolated final class TileCache: @unchecked Sendable {
     ///     policy are applied to it either way.
     ///   - monitorsNetwork: `false` leaves reachability wherever
     ///     `setReachable(_:)` puts it.
-    ///   - mutationKeyLimit: how many per-tile deletion versions are held
-    ///     before the table is compacted.
     ///   - vectorArchives: what the providers drawn from vector tiles are drawn
     ///     from. `nil`, the default, fetches every tile from its raster
     ///     template.
@@ -226,14 +224,12 @@ nonisolated final class TileCache: @unchecked Sendable {
         storageRoot: URL? = nil,
         sessionConfiguration: URLSessionConfiguration? = nil,
         monitorsNetwork: Bool = true,
-        mutationKeyLimit: Int = TileCache.mutationKeyVersionLimit,
         vectorArchives: VectorTileArchives? = nil,
         countryArchives: OfflineCountryArchives? = nil,
         relief: ReliefSquares? = nil,
         readPower: @escaping @Sendable () -> PowerState = { .current }
     ) {
         self.readPower = readPower
-        mutationVersions = Mutex(MutationVersions(keyLimit: mutationKeyLimit))
         let cacheRoot = storageRoot ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let appSupportURLs = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
@@ -317,7 +313,8 @@ nonisolated extension TileCache {
         assertOffMainThread(
             "loadTileResult(forKey:url:) stats and reads tile files synchronously — call it off the main thread"
         )
-        let mutationToken = mutationToken(forKey: key)
+        let mutationToken = takeToken(forKey: key)
+        defer { returnToken(mutationToken) }
         let stored = lookUpStoredTile(forKey: key, token: mutationToken)
         if let answer = stored.answer { return answer }
         return await requestTile(
@@ -343,7 +340,8 @@ nonisolated extension TileCache {
         assertOffMainThread(
             "loadStoredTileResult(forKey:) stats and reads tile files synchronously — call it off the main thread"
         )
-        let mutationToken = mutationToken(forKey: key)
+        let mutationToken = takeToken(forKey: key)
+        defer { returnToken(mutationToken) }
         let stored = lookUpStoredTile(forKey: key, token: mutationToken)
         if let answer = stored.answer { return answer }
         guard stored.hasStaleCoverage else {
@@ -365,7 +363,8 @@ nonisolated extension TileCache {
         assertOffMainThread(
             "refreshStaleTileResult(forKey:url:) writes tile files synchronously — call it off the main thread"
         )
-        let mutationToken = mutationToken(forKey: key)
+        let mutationToken = takeToken(forKey: key)
+        defer { returnToken(mutationToken) }
         let stored = lookUpDiskTile(forKey: key, token: mutationToken)
         if let answer = stored.answer { return answer }
         return await requestTile(
@@ -497,10 +496,9 @@ nonisolated extension TileCache {
         token: MutationToken
     ) -> Bool {
         let paths = filePaths(forKey: key)
-        let name = diskName(for: key)
         let destination = tier == .durable ? paths.durable : paths.cached
-        return mutationVersions.withLock { versions in
-            guard token == Self.mutationToken(forName: name, in: versions) else { return false }
+        return mutationTokens.withLock { tokens in
+            guard tokens.contains(token) else { return false }
             do {
                 try fetched.data.write(to: destination, options: .atomic)
             } catch {
@@ -607,7 +605,7 @@ nonisolated extension TileCache {
         )
         let paths = filePaths(forKey: key)
         if storedModificationDate(for: paths.durable, in: .durable) != nil {
-            return mutationVersions.withLock { _ in
+            return mutationTokens.withLock { _ in
                 // What is left is which copy the durable tier should hold.
                 if !adoptNewerCachedCopy(cached: paths.cached, durable: paths.durable) {
                     discardRedundantCachedCopy(forKey: key)
@@ -624,7 +622,7 @@ nonisolated extension TileCache {
             return storedModificationDate(for: paths.durable, in: .durable) != nil
         }
 
-        return mutationVersions.withLock { _ in
+        return mutationTokens.withLock { _ in
             // Re-checked under the lock, because two writers racing one key can
             // both pass the check above, and the clear below would delete the
             // tile the other one wrote.
@@ -695,7 +693,7 @@ nonisolated extension TileCache {
         let durableNames = Set(allTileFiles(in: durableDirectory).map(\.lastPathComponent))
 
         for file in allTileFiles(in: directory) {
-            mutationVersions.withLock { _ in
+            mutationTokens.withLock { _ in
                 let name = file.lastPathComponent
                 let isDuplicate = durableNames.contains(name)
                 guard isStale(file) || isDuplicate else { return }
