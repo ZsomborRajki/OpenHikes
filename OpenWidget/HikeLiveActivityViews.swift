@@ -33,6 +33,8 @@ enum HikeActivityLayout {
     /// How far a figure may shrink before it truncates: "12.3 km" and "123 km"
     /// share one slot.
     static let figureScaleFloor: Double = 0.7
+    /// The same for the clock, which past a day is wider than any of them.
+    static let clockScaleFloor: Double = 0.5
     /// The same for a status in the title's place.
     static let statusScaleFloor: Double = 0.5
     /// The least of a title worth drawing beside a status, about eight letters.
@@ -48,6 +50,8 @@ struct HikeActivityElapsed: View {
         Text(countingUpFrom: start)
             .font(.title2.weight(.semibold))
             .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(HikeActivityLayout.clockScaleFloor)
             // VoiceOver would read a number that changes under it. The element's
             // value has the elapsed time as words.
             .accessibilityHidden(true)
@@ -202,11 +206,11 @@ struct HikeActivityMetricRow: View {
                 ForEach(metrics.indices.reversed(), id: \.self) { last in
                     chips(metrics[...last])
                 }
+                // The last choice is drawn whether it fits or not.
+                Color.clear.frame(width: 0, height: 0)
             }
             .font(.caption2.weight(.medium))
             .lineLimit(1)
-            // For the one chip left, which is drawn whether it fits or not.
-            .minimumScaleFactor(HikeActivityLayout.figureScaleFloor)
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
         }

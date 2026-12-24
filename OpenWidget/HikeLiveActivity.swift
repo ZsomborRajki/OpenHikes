@@ -117,8 +117,6 @@ struct HikeLiveActivity: Widget {
             }
             HikeActivityMetricRow(metrics: presentation.metrics)
         }
-        // For the chips, as on the banner for the headline.
-        .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, HikeActivityLayout.expandedBottomPadding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
