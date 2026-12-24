@@ -132,11 +132,11 @@ struct PlacesAroundRows {
     let open: (TrailPlaceAroundEntry) -> Void
     let add: (UUID) -> Void
 
-    /// The row for `entry`: see ``TrailPlaceAroundRow/distance``.
-    func row(_ entry: TrailPlaceAroundEntry, distance: String? = nil) -> TrailPlaceAroundRow {
+    /// The row for `entry`: see ``TrailPlaceAroundRow/distanceMeters``.
+    func row(_ entry: TrailPlaceAroundEntry, distanceMeters: Double? = nil) -> TrailPlaceAroundRow {
         TrailPlaceAroundRow(
             entry: entry,
-            distance: distance,
+            distanceMeters: distanceMeters,
             onOpen: { open(entry) },
             onAdd: { add(entry.id) }
         )

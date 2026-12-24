@@ -103,6 +103,24 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
         }
     }
 
+    /// ``value(of:locale:)`` as VoiceOver is given it, with its unit in words.
+    func spokenValue(of stat: WalkShareStat, locale: Locale = .autoupdatingCurrent) -> String? {
+        switch stat {
+        case .distance:
+            return HikeFormat.spokenLength(coveredMeters, locale: locale)
+        case .ascent:
+            return ascentMeters.map { HikeFormat.spokenElevation($0, locale: locale) }
+        case .descent:
+            return descentMeters.map { HikeFormat.spokenElevation($0, locale: locale) }
+        case .time:
+            return activeSeconds > 0 ? HikeFormat.spokenDuration(activeSeconds) : nil
+        case .speed:
+            return averageMetersPerSecond.map { HikeFormat.spokenSpeed($0, locale: locale) }
+        case .completion:
+            return value(of: stat, locale: locale)
+        }
+    }
+
     func dateText(locale: Locale = .autoupdatingCurrent) -> String {
         startedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale))
     }
@@ -117,7 +135,7 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
         // An imported file can leave a hike without a name.
         let name = title.isEmpty ? [] : [title]
         let day = showsDate ? [dateText(locale: locale)] : []
-        let printed = shown.compactMap { stat in value(of: stat, locale: locale).map { "\(stat.name) \($0)" } }
+        let printed = shown.compactMap { stat in spokenValue(of: stat, locale: locale).map { "\(stat.name) \($0)" } }
         return (name + day + printed).joined(separator: ", ")
     }
 }

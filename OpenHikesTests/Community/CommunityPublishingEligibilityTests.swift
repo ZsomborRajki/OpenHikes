@@ -154,6 +154,18 @@ struct CommunityPublishingEligibilityTests {
         #expect(explanation.contains(walked), "\(identifier) drew \"\(explanation)\"")
     }
 
+    @Test("the floor and the walk are said to VoiceOver in words", arguments: [
+        ("de_DE", "1 Kilometer", "300 Meter"),
+        ("en_US", "0.62 miles", "1,000 feet"),
+    ])
+    func theFloorAndTheWalkAreSpokenInWords(identifier: String, floor: String, walked: String) {
+        let explanation = CommunityPublishingEligibility.Reason
+            .tooShort(meters: 300)
+            .explanation(isSpoken: true, locale: Locale(identifier: identifier))
+        #expect(explanation.contains(floor), "\(identifier) said \"\(explanation)\"")
+        #expect(explanation.contains(walked), "\(identifier) said \"\(explanation)\"")
+    }
+
     /// A saved trail always has a listing for the photographs. A hike that was
     /// retraced may still be waiting for review, so that sentence must not
     /// promise them.

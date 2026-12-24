@@ -42,9 +42,14 @@ struct RouteCheckWordingTests {
         let ride = RouteEdit(notOnFoot: ends)
 
         #expect(RouteCheckWording.noticeLines(for: both).count == 2)
-        #expect(RouteCheckWording.noticeLines(for: stretches) == ["1 section to check"])
+        let sections = try #require(RouteCheckWording.noticeLines(for: stretches).first)
+        #expect(RouteCheckWording.noticeLines(for: stretches).count == 1)
+        #expect(sections.text == "1 section to check")
+        #expect(sections.spokenText == sections.text)
+        let onWheels = try #require(RouteCheckWording.noticeLines(for: ride).first)
         #expect(RouteCheckWording.noticeLines(for: ride).count == 1)
-        #expect(RouteCheckWording.noticeLines(for: ride).first?.hasSuffix("not on foot") == true)
+        #expect(onWheels.text == "\(HikeFormat.length(ends.totalMeters)) not on foot")
+        #expect(onWheels.spokenText == "\(HikeFormat.spokenLength(ends.totalMeters)) not on foot")
         #expect(RouteCheckWording.noticeLines(for: both.looked).isEmpty)
         #expect(RouteCheckWording.noticeLines(for: RouteEdit()).isEmpty)
     }
@@ -99,5 +104,23 @@ struct RouteCheckWordingTests {
         #expect(RouteCheckWording.identifier(for: .matched) == "review-choice-trail")
         #expect(RouteCheckWording.identifier(for: .gps) == "review-choice-gps")
         #expect(RouteCheckWording.identifier(for: .alternative(2)) == "review-choice-alternative-2")
+    }
+
+    @Test("an answer's length is said to VoiceOver in words")
+    func anAnswersLengthIsSaidInWords() {
+        let fork = RouteCheck(
+            id: 3,
+            kind: .ambiguous,
+            savedChoice: .gps,
+            savedRange: 0...1,
+            rawRange: 0...1,
+            alternatives: [RouteCheck.Alternative(id: 0, points: [], trailNames: ["North Fork"])]
+        )
+        func spoken(_ choice: RouteCheck.Choice) -> String {
+            RouteCheckWording.subtitle(for: choice, in: fork, meters: 400, isSpoken: true)
+        }
+
+        #expect(spoken(.gps).hasSuffix(HikeFormat.spokenLength(400)))
+        #expect(spoken(.alternative(0)) == "North Fork, \(HikeFormat.spokenLength(400))")
     }
 }

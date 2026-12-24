@@ -27,7 +27,7 @@ struct HikeSegmentFiguresTests {
         #expect(figures.pace == "\(HikeFormat.duration(1930)) · \(speed)")
         #expect(figures.climb == "45 m")
         #expect(figures.spoken.contains(HikeFormat.spokenDuration(1930)))
-        #expect(figures.spoken.contains(speed))
+        #expect(figures.spoken.contains(HikeFormat.spokenSpeed(2100.0 / 1930, locale: Self.metric)))
         #expect(figures.spoken.contains("of climb"), "the arrow drawn beside the climb is said in words")
     }
 
@@ -49,6 +49,8 @@ struct HikeSegmentFiguresTests {
 
         #expect(figures.distance == "2 mi")
         #expect(figures.climb == "100 ft")
+        #expect(figures.spoken.hasPrefix("2 miles, "))
+        #expect(figures.spoken.hasSuffix(", 2.0 miles per hour, 100 feet of climb"))
     }
 
     @Test("a hike's segments are built with the rest of its figures")

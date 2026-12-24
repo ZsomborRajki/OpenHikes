@@ -22,15 +22,28 @@ struct RecordingStatsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
             StatStrip {
-                StatFigure(label: "Distance", value: distance)
+                StatFigure(
+                    label: "Distance",
+                    value: HikeFormat.length(stats.distanceMeters),
+                    spokenValue: HikeFormat.spokenLength(stats.distanceMeters)
+                )
                 RecordingDurationFigure(recorder: recorder)
-                StatFigure(label: "Elevation Gain", value: elevationGain)
+                StatFigure(
+                    label: "Elevation Gain",
+                    value: stats.elevationGainMeters.map { HikeFormat.elevation($0) } ?? "—",
+                    spokenValue: stats.elevationGainMeters.map { HikeFormat.spokenElevation($0) }
+                )
             }
             StatList {
                 StatRow(label: "Moving", value: HikeFormat.duration(stats.movingSeconds))
-                StatRow(label: "Current Speed", value: currentSpeed)
-                StatRow(label: "Avg Speed", value: averageSpeed, spokenLabel: "Average Speed")
-                StatRow(label: "Accuracy", value: accuracy)
+                StatRow(label: "Current Speed", value: currentSpeed(), spokenValue: currentSpeed(isSpoken: true))
+                StatRow(
+                    label: "Avg Speed",
+                    value: stats.averageSpeedMetersPerSecond.map { HikeFormat.speed($0) } ?? "—",
+                    spokenLabel: "Average Speed",
+                    spokenValue: stats.averageSpeedMetersPerSecond.map { HikeFormat.spokenSpeed($0) }
+                )
+                StatRow(label: "Accuracy", value: accuracy(), spokenValue: accuracy(isSpoken: true))
                 // `StatRow` is already one label/value element. UI automation
                 // waits on this identifier.
                 StatRow(label: "Points", value: stats.pointCount.formatted())
@@ -39,36 +52,22 @@ struct RecordingStatsSection: View {
         }
     }
 
-    private var distance: String {
-        HikeFormat.length(stats.distanceMeters)
-    }
-
-    private var elevationGain: String {
-        guard let meters = stats.elevationGainMeters else { return "—" }
-        return HikeFormat.elevation(meters)
-    }
-
-    private var averageSpeed: String {
-        guard let metersPerSecond = stats.averageSpeedMetersPerSecond else { return "—" }
-        return HikeFormat.speed(metersPerSecond)
-    }
-
     /// The last few minutes, not the whole walk, and the word "Stopped" and
     /// not a small number, because the distance beside this has stopped
     /// counting too.
-    private var currentSpeed: String {
+    private func currentSpeed(isSpoken: Bool = false) -> String {
         if stats.isStationary { return String(localized: "Stopped") }
         guard let metersPerSecond = stats.recentSpeedMetersPerSecond else { return "—" }
-        return HikeFormat.speed(metersPerSecond)
+        return isSpoken ? HikeFormat.spokenSpeed(metersPerSecond) : HikeFormat.speed(metersPerSecond)
     }
 
     /// A radius, formatted like the distance above it.
-    private var accuracy: String {
+    private func accuracy(isSpoken: Bool = false) -> String {
         guard let horizontalAccuracy = stats.horizontalAccuracy else { return String(localized: "Searching…") }
         guard horizontalAccuracy <= RecordingFixPolicy.maximumHorizontalAccuracy else {
             return String(localized: "Weak signal")
         }
-        let radius = HikeFormat.length(horizontalAccuracy)
+        let radius = isSpoken ? HikeFormat.spokenLength(horizontalAccuracy) : HikeFormat.length(horizontalAccuracy)
         return "±\(radius)"
     }
 }

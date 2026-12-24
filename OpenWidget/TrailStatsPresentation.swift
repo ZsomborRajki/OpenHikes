@@ -45,6 +45,8 @@ nonisolated struct TrailStatsPresentation: Equatable {
     struct Line: Equatable, Identifiable {
         let symbolName: String
         let text: String
+        /// ``text`` as VoiceOver is given it, with its units in words.
+        let spokenText: String
 
         var id: String { symbolName + text }
     }
@@ -85,7 +87,6 @@ nonisolated extension TrailStatsPresentation {
     /// - Parameter now: the entry's date, which an arrival has to be after
     ///   to be worth stating.
     init(trail snapshot: SharedTrailSnapshot, now: Date, locale: Locale = .current) {
-        let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters, locale: locale)
         title = snapshot.title
         grid = snapshot.statsGrid(locale: locale)
         profile = snapshot.statsProfile
@@ -94,7 +95,7 @@ nonisolated extension TrailStatsPresentation {
 
         guard snapshot.isUnderWay else {
             stateGlyph = nil
-            heading = .text(length)
+            heading = .text(WidgetFormat.length(meters: snapshot.totalDistanceMeters, locale: locale))
             detail = nil
             chips = [
                 TrailWidgetMetric.ascent(meters: snapshot.elevationGainMeters, locale: locale),
@@ -102,24 +103,22 @@ nonisolated extension TrailStatsPresentation {
             ].compactMap(\.self)
             progress = nil
             lines = [Self.heightsLine(snapshot, locale: locale)].compactMap(\.self)
+            let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters, locale: locale, width: .wide)
             spokenLead = [.words(String(localized: "\(length) long"))]
             return
         }
 
         let walk = snapshot.walk
-        let remaining = snapshot.remainingDistanceMeters.map { WidgetFormat.length(meters: $0, locale: locale) }
         // An estimate goes with the arrival it gives: once that has come,
         // the heading is the distance left (`secondsLeft(asOf:)`).
         let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))?.value
         let arrival = snapshot.arrival.flatMap { $0 > now ? WalkWords.arrival($0, locale: locale) : nil }
-        let headingText = Self.walkHeading(timeLeft: timeLeft, remaining: remaining, length: length)
+        let drawn = Self.walkLead(snapshot, timeLeft: timeLeft, arrival: arrival, locale: locale)
+        let spoken = Self.walkLead(snapshot, timeLeft: timeLeft, arrival: arrival, locale: locale, width: .wide)
 
         stateGlyph = walk?.state == .paused ? .paused : nil
-        heading = .text(headingText)
-        // The distance stands under a time, and is the heading without one.
-        let detailText = Self.joined([timeLeft == nil ? nil : remaining, arrival])
-            ?? String(localized: "\(length) long")
-        detail = detailText
+        heading = .text(drawn.heading)
+        detail = drawn.detail
         chips = []
         progress = snapshot.progressFraction.map { fraction in
             Progress(fraction: fraction, percent: WidgetFormat.percent(fraction, locale: locale))
@@ -130,21 +129,34 @@ nonisolated extension TrailStatsPresentation {
         ].compactMap(\.self)
         spokenLead = [
             walk?.state == .paused ? String(localized: "Paused") : nil,
-            headingText,
-            detailText,
+            spoken.heading,
+            spoken.detail,
             snapshot.progressFraction.map { WalkWords.percentage($0, walking: walk != nil) },
         ].compactMap { $0.map { .words($0) } }
     }
 
-    /// The time left, then the distance left, then the trail's length: the
-    /// first of them there is anything to say for.
-    private static func walkHeading(
+    /// What a walk leads with, and what stands under it.
+    ///
+    /// The heading is the time left, then the distance left, then the trail's
+    /// length: the first of them there is anything to say for. The distance stands
+    /// under a time, and is the heading without one.
+    ///
+    /// - Parameter width: `.wide` for VoiceOver.
+    private static func walkLead(
+        _ snapshot: SharedTrailSnapshot,
         timeLeft: String?,
-        remaining: String?,
-        length: String
-    ) -> String {
-        if let left = timeLeft ?? remaining { return WalkWords.left(left) }
-        return length
+        arrival: String?,
+        locale: Locale,
+        width: LengthWidth = .abbreviated
+    ) -> (heading: String, detail: String) {
+        let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters, locale: locale, width: width)
+        let remaining = snapshot.remainingDistanceMeters.map { meters in
+            WidgetFormat.length(meters: meters, locale: locale, width: width)
+        }
+        return (
+            heading: (timeLeft ?? remaining).map { WalkWords.left($0) } ?? length,
+            detail: joined([timeLeft == nil ? nil : remaining, arrival]) ?? String(localized: "\(length) long")
+        )
     }
 
     /// What is still to climb, or the route's whole climb where the walk
@@ -158,13 +170,22 @@ nonisolated extension TrailStatsPresentation {
             return TrailWidgetMetric.ascentLeft(meters: left, locale: locale).map { ahead in
                 Line(
                     symbolName: ahead.symbolName,
-                    text: String(localized: "stats.ascentLeft", defaultValue: "\(ahead.value) still to climb")
+                    text: stillToClimb(ahead.value),
+                    spokenText: stillToClimb(ahead.spokenValue)
                 )
             }
         }
         return TrailWidgetMetric.ascent(meters: snapshot.elevationGainMeters, locale: locale).map { climb in
-            Line(symbolName: climb.symbolName, text: climb.accessibilityPhrase)
+            Line(
+                symbolName: climb.symbolName,
+                text: "\(climb.spokenLabel) \(climb.value)",
+                spokenText: climb.accessibilityPhrase
+            )
         }
+    }
+
+    private static func stillToClimb(_ height: String) -> String {
+        String(localized: "stats.ascentLeft", defaultValue: "\(height) still to climb")
     }
 
     /// The height the hiker is at and the highest the trail reaches, or the
@@ -173,20 +194,21 @@ nonisolated extension TrailStatsPresentation {
     /// Each is one sentence in the catalog, and not two halves joined here,
     /// because a translation orders the words of a line as a whole.
     private static func heightsLine(_ snapshot: SharedTrailSnapshot, locale: Locale) -> Line? {
-        guard let high = snapshot.elevationHighMeters.map({ WidgetFormat.elevation(meters: $0, locale: locale) })
-        else { return nil }
-        if let now = snapshot.liveFix?.elevationMeters.map({ WidgetFormat.elevation(meters: $0, locale: locale) }) {
-            return Line(
-                symbolName: Symbol.heights,
-                text: String(localized: "stats.heightsNow", defaultValue: "\(now) now · top \(high)")
-            )
+        guard let text = heights(snapshot, locale: locale, width: .abbreviated),
+              let spokenText = heights(snapshot, locale: locale, width: .wide) else { return nil }
+        return Line(symbolName: Symbol.heights, text: text, spokenText: spokenText)
+    }
+
+    private static func heights(_ snapshot: SharedTrailSnapshot, locale: Locale, width: LengthWidth) -> String? {
+        func written(_ meters: Double?) -> String? {
+            meters.map { WidgetFormat.elevation(meters: $0, locale: locale, width: width) }
         }
-        guard let low = snapshot.elevationLowMeters.map({ WidgetFormat.elevation(meters: $0, locale: locale) })
-        else { return nil }
-        return Line(
-            symbolName: Symbol.heights,
-            text: String(localized: "stats.heights", defaultValue: "Lowest \(low) · top \(high)")
-        )
+        guard let high = written(snapshot.elevationHighMeters) else { return nil }
+        if let now = written(snapshot.liveFix?.elevationMeters) {
+            return String(localized: "stats.heightsNow", defaultValue: "\(now) now · top \(high)")
+        }
+        guard let low = written(snapshot.elevationLowMeters) else { return nil }
+        return String(localized: "stats.heights", defaultValue: "Lowest \(low) · top \(high)")
     }
 }
 
@@ -212,7 +234,8 @@ nonisolated extension TrailStatsPresentation {
             TrailWidgetMetric.ascent(meters: snapshot.elevationGainMeters, locale: locale).map { climb in
                 Line(
                     symbolName: climb.symbolName,
-                    text: String(localized: "stats.climbed", defaultValue: "\(climb.value) climbed")
+                    text: Self.climbed(climb.value),
+                    spokenText: Self.climbed(climb.spokenValue)
                 )
             },
         ].compactMap(\.self)
@@ -227,6 +250,10 @@ nonisolated extension TrailStatsPresentation {
             ),
         ]
         spokenDetail = [distance?.accessibilityPhrase, speed?.accessibilityPhrase].compactMap(\.self)
+    }
+
+    private static func climbed(_ height: String) -> String {
+        String(localized: "stats.climbed", defaultValue: "\(height) climbed")
     }
 }
 
@@ -245,7 +272,7 @@ nonisolated extension TrailStatsPresentation {
     func spokenValue(showing detail: Detail, weather: SharedWeatherReading?) -> WidgetSpokenValue {
         let figures: [String] = switch detail {
         case .grid: grid.map(\.accessibilityPhrase)
-        case .lines: spokenDetail + lines.map(\.text)
+        case .lines: spokenDetail + lines.map(\.spokenText)
         }
         let words = chips.map(\.accessibilityPhrase) + figures + [weather?.spoken()].compactMap(\.self)
         return WidgetSpokenValue(spokenLead + words.map { .words($0) })
@@ -256,6 +283,8 @@ nonisolated extension TrailStatsPresentation {
         let present = parts.compactMap(\.self)
         return present.isEmpty ? nil : present.joined(separator: " · ")
     }
+
+    private typealias LengthWidth = Measurement<UnitLength>.FormatStyle.UnitWidth
 
     private enum Symbol {
         static let heights = "mountain.2.fill"

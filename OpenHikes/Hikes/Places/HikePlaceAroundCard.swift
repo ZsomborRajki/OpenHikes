@@ -148,12 +148,11 @@ private struct HikePlaceAroundCardContent: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("places-around-card-title")
         } subtitle: {
-            let parts = [
-                card.subtitle,
-                TrailPlaceRowView.offTrail(content.row),
-                content.isOnHike ? String(localized: "On this hike") : nil,
-            ]
+            let onHike = content.isOnHike ? String(localized: "On this hike") : nil
+            let parts = [card.subtitle, TrailPlaceRowView.offTrail(content.row), onHike]
+            let spokenParts = [card.spokenSubtitle, TrailPlaceRowView.offTrail(content.row, isSpoken: true), onHike]
             Text(parts.compacted().joined(separator: " · "))
+                .accessibilityLabel(spokenParts.compacted().joined(separator: ", "))
         } trailing: {
             Button("Close", systemImage: "xmark", action: onClose)
                 .glassButtonStyle()

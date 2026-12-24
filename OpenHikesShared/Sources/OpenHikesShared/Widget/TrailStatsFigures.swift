@@ -15,26 +15,26 @@ public extension TrailWidgetMetric {
     /// to climb, as a flat route's ascent is.
     static func ascentLeft(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters.isFinite, meters.rounded() > 0 else { return nil }
-        return Self(kind: .ascentLeft, value: WidgetFormat.elevation(meters: meters, locale: locale))
+        return Self(kind: .ascentLeft, heightMeters: meters, locale: locale)
     }
 
     /// Absent for a route with no heights, and for one that never drops.
     static func descent(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
-        return Self(kind: .descent, value: WidgetFormat.elevation(meters: meters, locale: locale))
+        return Self(kind: .descent, heightMeters: meters, locale: locale)
     }
 
     /// Sea level is a real height, so this is absent only for a route with
     /// no heights.
     static func highPoint(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters.isFinite else { return nil }
-        return Self(kind: .highPoint, value: WidgetFormat.elevation(meters: meters, locale: locale))
+        return Self(kind: .highPoint, heightMeters: meters, locale: locale)
     }
 
     /// The companion to ``highPoint(meters:locale:)``.
     static func lowPoint(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters.isFinite else { return nil }
-        return Self(kind: .lowPoint, value: WidgetFormat.elevation(meters: meters, locale: locale))
+        return Self(kind: .lowPoint, heightMeters: meters, locale: locale)
     }
 
     /// Absent in a walk's first minute, when "0 min" says only that it has

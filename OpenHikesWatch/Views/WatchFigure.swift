@@ -21,13 +21,21 @@ struct WatchFigure: View {
     /// What VoiceOver reads the figure by, where ``title`` is shortened to fit
     /// the tile. `nil` reads ``title``.
     var spokenTitle: Text?
+    /// ``value`` with its unit in words. `nil` for a figure with no unit to say.
+    var spokenValue: String?
 
     /// The caption is a key, so that a literal at the call site is extracted
     /// into the String Catalog, as a `String` would not be.
-    init(title: LocalizedStringKey, value: String, spokenTitle: LocalizedStringKey? = nil) {
+    init(
+        title: LocalizedStringKey,
+        value: String,
+        spokenTitle: LocalizedStringKey? = nil,
+        spokenValue: String? = nil
+    ) {
         self.title = Text(title)
         self.value = value
         self.spokenTitle = spokenTitle.map { Text($0) }
+        self.spokenValue = spokenValue
     }
 
     var body: some View {
@@ -43,14 +51,19 @@ struct WatchFigure: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenTitle ?? title)
-        .accessibilityValue(value)
+        .accessibilityValue(spokenValue ?? value)
     }
 }
 
 extension WatchFigure {
     /// A figure whose caption and value were decided together.
     init(_ figure: WatchRecordingFigures.Figure) {
-        self.init(title: figure.caption.label, value: figure.value, spokenTitle: figure.caption.spokenLabel)
+        self.init(
+            title: figure.caption.label,
+            value: figure.value,
+            spokenTitle: figure.caption.spokenLabel,
+            spokenValue: figure.spokenValue
+        )
     }
 
     /// A figure whose caption was looked up under a key of its own (*One

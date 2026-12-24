@@ -42,10 +42,22 @@ public enum WatchGlanceDisplay: Equatable, Sendable {
     /// Nothing is being recorded: the app's glyph, and a tap opens it.
     case idle
     /// A paused recording: the distance and the frozen clock.
-    case paused(distance: String, elapsed: String)
+    case paused(distance: Distance, elapsed: String)
     /// A running one: the distance, and a clock the system ticks from
     /// `timerStart` without a timeline entry per second.
-    case recording(distance: String, timerStart: Date)
+    case recording(distance: Distance, timerStart: Date)
+
+    /// How far the recording has come, as the face draws it and as VoiceOver is
+    /// given it, with its unit in words.
+    public struct Distance: Equatable, Sendable {
+        public let text: String
+        public let spoken: String
+
+        init(meters: Double, locale: Locale) {
+            text = WidgetFormat.length(meters: meters, locale: locale)
+            spoken = WidgetFormat.length(meters: meters, locale: locale, width: .wide)
+        }
+    }
 
     /// How long a recording's glance is believed without a fresh write. Long,
     /// because a hiker standing still with a recording running writes nothing.
@@ -58,7 +70,7 @@ public enum WatchGlanceDisplay: Equatable, Sendable {
             self = .idle
             return
         }
-        let distance = WidgetFormat.length(meters: glance.distanceMeters, locale: locale)
+        let distance = Distance(meters: glance.distanceMeters, locale: locale)
         switch glance.state {
         case .recording:
             let timerStart = glance.updatedAt.addingTimeInterval(-glance.activeSeconds)

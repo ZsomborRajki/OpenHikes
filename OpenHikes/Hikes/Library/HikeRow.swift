@@ -25,6 +25,7 @@ struct HikeRow: View {
             title: hike.displayTitle,
             badge: activity?.status(of: hike),
             subtitle: hike.subtitle,
+            spokenSubtitle: hike.spokenSubtitle,
             selectionTint: isSelected ? hike.tintOpaque : nil,
             identifier: "hike-row"
         ) {

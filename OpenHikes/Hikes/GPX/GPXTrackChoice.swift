@@ -242,14 +242,18 @@ private struct GPXTrackOptionRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(option.title)
-        .accessibilityValue(detail)
+        .accessibilityValue(spokenDetail)
         .accessibilityAddTraits(option.isChosen ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("gpx-track-\(option.id)")
     }
 
+    private var day: String? { option.date?.formatted(date: .abbreviated, time: .omitted) }
+
     private var detail: String {
-        let length = HikeFormat.length(option.distanceMeters)
-        guard let date = option.date else { return length }
-        return "\(length) · \(date.formatted(date: .abbreviated, time: .omitted))"
+        [HikeFormat.length(option.distanceMeters), day].compactMap(\.self).joined(separator: " · ")
+    }
+
+    private var spokenDetail: String {
+        [HikeFormat.spokenLength(option.distanceMeters), day].compactMap(\.self).joined(separator: ", ")
     }
 }

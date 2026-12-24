@@ -30,7 +30,7 @@ struct WatchGlanceTests {
     func recordingShowsDistanceAndClock() {
         let display = WatchGlanceDisplay(Self.glance(.recording), now: Self.now, locale: Self.locale)
         #expect(display == .recording(
-            distance: WidgetFormat.length(meters: 4200, locale: Self.locale),
+            distance: .init(meters: 4200, locale: Self.locale),
             timerStart: Self.now.addingTimeInterval(-3600)
         ))
     }
@@ -39,9 +39,20 @@ struct WatchGlanceTests {
     func pausedShowsFrozenClock() {
         let display = WatchGlanceDisplay(Self.glance(.paused), now: Self.now, locale: Self.locale)
         #expect(display == .paused(
-            distance: WidgetFormat.length(meters: 4200, locale: Self.locale),
+            distance: .init(meters: 4200, locale: Self.locale),
             elapsed: WidgetFormat.duration(seconds: 3600)
         ))
+    }
+
+    /// VoiceOver reads "km" and "mi" as letters.
+    @Test("the distance is drawn short and spoken in words, in the region's unit", arguments: [
+        ("de_DE", "4,2 km", "4,2 Kilometer"),
+        ("en_US", "2.6 mi", "2.6 miles"),
+    ])
+    func distanceIsSpokenInWords(identifier: String, drawn: String, spoken: String) {
+        let distance = WatchGlanceDisplay.Distance(meters: 4200, locale: Locale(identifier: identifier))
+        #expect(distance.text == drawn)
+        #expect(distance.spoken == spoken)
     }
 
     @Test("nothing recorded, or nothing written, is the app's own glyph")

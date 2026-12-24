@@ -132,6 +132,7 @@ struct HikePlaceView: View {
                 .accessibilityIdentifier("hike-place-title")
         } subtitle: {
             Text([card.subtitle, card.provenance].compacted().joined(separator: " · "))
+                .accessibilityLabel([card.spokenSubtitle, card.provenance].compacted().joined(separator: ", "))
         }
     }
 

@@ -57,7 +57,7 @@ nonisolated struct TotalsMonthPlot: Equatable, Sendable {
                     series: series,
                     value: TotalsFormat.chartValue(month.distanceMeters, in: chartUnit),
                     spokenMonth: totals.name(of: month, width: .wide, locale: locale),
-                    spokenDistance: TotalsFormat.distance(month.distanceMeters)
+                    spokenDistance: TotalsFormat.spokenDistance(month.distanceMeters, locale: locale)
                 )
             }
         }

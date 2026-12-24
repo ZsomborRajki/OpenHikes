@@ -164,6 +164,7 @@ struct WatchRecordingView: View {
                 .foregroundStyle(.green)
             Text(WidgetFormat.length(meters: walk.distanceMeters))
                 .font(.title3.monospacedDigit())
+                .accessibilityLabel(WidgetFormat.length(meters: walk.distanceMeters, width: .wide))
             Text(
                 model.queuedWalkCount > 0
                     ? String(localized: "Waiting for your iPhone. It’ll go across on its own.")
@@ -202,6 +203,7 @@ private struct UnsavedWalkPanel: View {
                 .foregroundStyle(.orange)
             Text(WidgetFormat.length(meters: walk.distanceMeters))
                 .font(.title3.monospacedDigit())
+                .accessibilityLabel(WidgetFormat.length(meters: walk.distanceMeters, width: .wide))
             Text("This watch is out of storage. Free up some space, then try again.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -284,7 +286,8 @@ private struct PhoneRecordingPanel: View {
             clock
             WatchFigure(
                 title: "Distance",
-                value: WidgetFormat.length(meters: recording.distanceMeters)
+                value: WidgetFormat.length(meters: recording.distanceMeters),
+                spokenValue: WidgetFormat.length(meters: recording.distanceMeters, width: .wide)
             )
             if let trail = recording.trailName {
                 // Hedged as the phone's own screen hedges it: the hiker may

@@ -134,8 +134,10 @@ nonisolated extension CommunityPublishingEligibility.Reason {
     /// it does not say so. It never promises that the photographs go, because a
     /// hike may have none.
     ///
-    /// - Parameter locale: A test seam: the distances are regional.
-    func explanation(locale: Locale = .autoupdatingCurrent) -> String {
+    /// - Parameters:
+    ///   - isSpoken: For VoiceOver, with the distances' units in words.
+    ///   - locale: A test seam: the distances are regional.
+    func explanation(isSpoken: Bool = false, locale: Locale = .autoupdatingCurrent) -> String {
         switch self {
         case .savedFromTheCommunity(let author):
             let who = author.map { name in String(localized: "\(name) shared it") }
@@ -145,8 +147,9 @@ nonisolated extension CommunityPublishingEligibility.Reason {
             go on the trail that’s already listed.
             """)
         case .tooShort(let meters):
-            let floor = HikeFormat.length(CommunityPublishingEligibility.minimumDistanceMeters, locale: locale)
-            let walked = HikeFormat.length(meters, locale: locale)
+            let length = isSpoken ? HikeFormat.spokenLength : HikeFormat.length
+            let floor = length(CommunityPublishingEligibility.minimumDistanceMeters, locale)
+            let walked = length(meters, locale)
             return String(localized: """
             Community hikes start at \(floor); this one is \(walked). It stays in your own list.
             """)

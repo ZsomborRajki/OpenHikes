@@ -87,7 +87,9 @@ struct HikePlacesAroundView: View {
         @Bindable var search = search
         return Picker("Within", selection: $search.reach) {
             ForEach(TrailPlaceReach.choices) { reach in
-                Text(reach.label).tag(reach)
+                Text(reach.label)
+                    .accessibilityLabel(reach.spokenLabel)
+                    .tag(reach)
             }
         }
         .pickerStyle(.segmented)
@@ -184,7 +186,7 @@ struct TrailPlaceAroundRow: View {
     let entry: TrailPlaceAroundEntry
     /// How far the place is from the hiker, on *Places Nearby*. `nil` on
     /// *Places Around Trail*, whose row says how far along the trail it is.
-    var distance: String?
+    var distanceMeters: Double?
     let onOpen: () -> Void
     let onAdd: () -> Void
 
@@ -193,10 +195,11 @@ struct TrailPlaceAroundRow: View {
             Button(action: onOpen) {
                 HStack(spacing: 12) {
                     TrailPlaceRowView(row: entry.row)
-                    if let distance {
-                        Text(distance)
+                    if let distanceMeters {
+                        Text(HikeFormat.length(distanceMeters))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
+                            .accessibilityLabel(HikeFormat.spokenLength(distanceMeters))
                     }
                 }
                 .contentShape(.rect)

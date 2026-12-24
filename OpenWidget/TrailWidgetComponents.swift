@@ -262,9 +262,9 @@ struct TrailWidgetEmptyState: View {
 /// is left out, as a chip is.
 ///
 /// **Nothing is said twice.** `status` is the part of a snapshot's status line
-/// that no chip carries, `progressStatusText` for a trail and `pointCountText`
-/// for a recording. `statusText` would say the length again: "2.6 km, Ascent
-/// 420 m, Length 2.6 km".
+/// that no chip carries, `spokenProgressStatusText(locale:)` for a trail and
+/// `pointCountText` for a recording. The whole status would say the length again:
+/// "2.6 kilometers, Ascent 420 meters, Length 2.6 kilometers".
 enum TrailWidgetSpeech {
     /// - Parameter footer: the bottom line, if one is drawn. Its chip is the
     ///   header's overflow, so it is said after the header's.

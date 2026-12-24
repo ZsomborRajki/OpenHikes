@@ -53,15 +53,16 @@ struct TotalsMonthPlotTests {
         let thisMarch = try #require(inEnglish.bars.first { $0.column == march && $0.series == "2026" })
         #expect(thisMarch.value.isApproximatelyEqual(to: 4000 / 1609.344, absoluteTolerance: 1e-9))
         #expect(thisMarch.spokenMonth == "March")
-        #expect(thisMarch.spokenDistance == TotalsFormat.distance(4000))
+        #expect(thisMarch.spokenDistance == "2.5 miles")
         let lastMarch = try #require(inEnglish.bars.first { $0.column == march && $0.series == "2025" })
-        #expect(lastMarch.spokenDistance == TotalsFormat.distance(500))
+        #expect(lastMarch.spokenDistance == TotalsFormat.spokenDistance(500, locale: Self.english))
 
         let inGerman = TotalsMonthPlot(totals: totals, locale: Self.german)
         #expect(inGerman.unit == .kilometers)
         let germanMarch = try #require(inGerman.bars.first { $0.column == march && $0.series == "2026" })
         #expect(germanMarch.value.isApproximatelyEqual(to: 4, absoluteTolerance: 1e-9))
         #expect(germanMarch.spokenMonth == "März")
+        #expect(germanMarch.spokenDistance == "4 Kilometer")
     }
 
     /// The axis names a month with one letter, and January, June and July

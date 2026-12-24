@@ -101,4 +101,12 @@ nonisolated public enum HikeFormat {
     ) -> String {
         WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale)
     }
+
+    /// The same speed in words, for a sentence that is read aloud.
+    public static func spokenSpeed(
+        _ metersPerSecond: Double,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale, width: .wide)
+    }
 }

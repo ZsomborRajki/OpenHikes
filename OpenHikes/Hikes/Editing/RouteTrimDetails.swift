@@ -28,20 +28,30 @@ struct RouteTrimFigures: View {
         // Picking a stretch out, the figures are the stretch's: nothing is
         // removed.
         let picks = session.isSelectingStretch
+        let distance = max(0, min(kept, hikeDistanceMeters - lost))
         return StatStrip {
             if picks {
-                StatFigure(label: "Stretch", value: HikeFormat.length(kept))
+                StatFigure(
+                    label: "Stretch",
+                    value: HikeFormat.length(kept),
+                    spokenValue: HikeFormat.spokenLength(kept)
+                )
             } else {
                 StatFigure(
                     label: "Distance",
-                    value: HikeFormat.length(max(0, min(kept, hikeDistanceMeters - lost)))
+                    value: HikeFormat.length(distance),
+                    spokenValue: HikeFormat.spokenLength(distance)
                 )
             }
             if let seconds = keptSeconds {
                 StatFigure(label: "Duration", value: HikeFormat.duration(seconds))
             }
             if !picks {
-                StatFigure(label: "Removed", value: HikeFormat.length(removed))
+                StatFigure(
+                    label: "Removed",
+                    value: HikeFormat.length(removed),
+                    spokenValue: HikeFormat.spokenLength(removed)
+                )
             }
         }
         .accessibilityIdentifier("route-trim-figures")
@@ -74,32 +84,31 @@ struct RouteTrimOffers: View {
         return Group {
             if leading != nil || trailing != nil {
                 PlaceCardList(title: String(localized: "Not on Foot")) {
-                    if let leading {
-                        offer(
-                            String(localized: "Remove \(HikeFormat.length(leading.carriedMeters)) at the Start"),
-                            identifier: "route-trim-remove-start"
-                        ) {
-                            session.takeOff(leading, at: .start)
-                        }
-                    }
-                    if let trailing {
-                        offer(
-                            String(localized: "Remove \(HikeFormat.length(trailing.carriedMeters)) at the End"),
-                            identifier: "route-trim-remove-end"
-                        ) {
-                            session.takeOff(trailing, at: .end)
-                        }
-                    }
+                    if let leading { offer(leading, at: .start) }
+                    if let trailing { offer(trailing, at: .end) }
                 }
             }
         }
     }
 
-    private func offer(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            PlaceCardActionLabel(title: title, systemImage: "car")
+    private func offer(_ stretch: RouteCarriedEnds.Stretch, at end: RouteTrimHandle) -> some View {
+        Button {
+            session.takeOff(stretch, at: end)
+        } label: {
+            PlaceCardActionLabel(
+                title: Self.title(HikeFormat.length(stretch.carriedMeters), at: end),
+                systemImage: "car"
+            )
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(Self.title(HikeFormat.spokenLength(stretch.carriedMeters), at: end))
+        .accessibilityIdentifier(end == .start ? "route-trim-remove-start" : "route-trim-remove-end")
+    }
+
+    private static func title(_ length: String, at end: RouteTrimHandle) -> String {
+        switch end {
+        case .start: String(localized: "Remove \(length) at the Start")
+        case .end: String(localized: "Remove \(length) at the End")
+        }
     }
 }

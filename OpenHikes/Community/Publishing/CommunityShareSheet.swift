@@ -192,7 +192,10 @@ private extension CommunityShareSheet {
                     .accessibilityLabel("Hike title")
                     .accessibilityIdentifier("community-share-title")
             }
-            LabeledContent("Route", value: hike.subtitle)
+            LabeledContent("Route") {
+                Text(hike.subtitle)
+                    .accessibilityLabel(hike.spokenSubtitle)
+            }
             // Always drawn, so that a walk with no notes invites some.
             VStack(alignment: .leading, spacing: 4) {
                 Text("Notes")
@@ -291,6 +294,7 @@ private extension CommunityShareSheet {
                     Text(reason.title)
                         .font(.callout.weight(.medium))
                     Text(reason.explanation())
+                        .accessibilityLabel(reason.explanation(isSpoken: true))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

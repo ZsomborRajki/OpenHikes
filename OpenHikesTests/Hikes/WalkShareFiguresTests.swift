@@ -99,8 +99,8 @@ struct WalkShareFiguresTests {
     @Test("the box is read as it is printed: the hike's name, the day if it is shown, then each figure by its name")
     func spokenSummaryNamesWhatIsPrinted() throws {
         let card = figures(ascentMeters: nil)
-        let distance = try #require(card.value(of: .distance, locale: Self.metric))
-        let speed = try #require(card.value(of: .speed, locale: Self.metric))
+        let distance = try #require(card.spokenValue(of: .distance, locale: Self.metric))
+        let speed = try #require(card.spokenValue(of: .speed, locale: Self.metric))
 
         // The climb cannot be said, so it is left out of the summary as it is
         // left off the card.
@@ -113,6 +113,29 @@ struct WalkShareFiguresTests {
                 == "Ridge Loop, \(card.dateText(locale: Self.metric)), Distance \(distance)"
         )
         #expect(figures(title: "").spokenSummary(of: [.distance], locale: Self.metric) == "Distance \(distance)")
+    }
+
+    /// VoiceOver reads "km", "ft" and "mph" as letters.
+    @Test("each figure is spoken with its unit in words, in the region's unit", arguments: [
+        ("de_DE", ["5 Kilometer", "420 Meter", "420 Meter", "5,0 Kilometer pro Stunde"]),
+        ("en_US", ["3.1 miles", "1,378 feet", "1,378 feet", "3.1 miles per hour"]),
+    ])
+    func figuresAreSpokenInWords(identifier: String, expected: [String]) {
+        let locale = Locale(identifier: identifier)
+        let card = figures()
+        let stats: [WalkShareStat] = [.distance, .ascent, .descent, .speed]
+
+        #expect(stats.map { card.spokenValue(of: $0, locale: locale) } == expected)
+        #expect(card.spokenValue(of: .time, locale: locale) == HikeFormat.spokenDuration(3600))
+        #expect(card.spokenValue(of: .completion, locale: locale) == card.value(of: .completion, locale: locale))
+    }
+
+    @Test("a figure with nothing true to print is not spoken either")
+    func nothingToSayIsNotSpoken() {
+        let card = figures(activeSeconds: 0, ascentMeters: nil)
+        for stat in [WalkShareStat.ascent, .descent, .time, .speed] {
+            #expect(card.spokenValue(of: stat) == nil, "\(stat)")
+        }
     }
 
     /// Over the whole route the walk's climb is the trail's, through the same

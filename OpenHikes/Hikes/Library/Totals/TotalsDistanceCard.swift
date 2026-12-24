@@ -103,15 +103,13 @@ private struct TotalsYearFigure: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private var figure: String {
-        // A month the year does not have.
-        side.meters.map { TotalsFormat.distance($0) } ?? "—"
-    }
+    /// `nil` for a month the year does not have.
+    private var figure: TotalsReading? { side.meters.map { .distance($0) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             TotalsFigure(
-                figure: figure,
+                figure: figure?.drawn ?? "—",
                 scale: series == .thisYear ? .hero : .card,
                 isQuiet: series == .lastYear
             )
@@ -130,7 +128,7 @@ private struct TotalsYearFigure: View {
         // A year and its distance are one fact, not two stops.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: side.label))
-        .accessibilityValue(figure)
+        .accessibilityValue(figure?.spoken ?? "—")
         .accessibilityIdentifier(series == .thisYear ? "library-totals-this-year" : "library-totals-last-year")
     }
 }

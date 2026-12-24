@@ -35,7 +35,7 @@ nonisolated struct HikeSegmentFigures: Equatable, Sendable {
         spoken = [
             HikeFormat.spokenLength(segment.distanceMeters, locale: locale),
             segment.seconds.map(HikeFormat.spokenDuration),
-            speed,
+            segment.averageSpeedMetersPerSecond.map { HikeFormat.spokenSpeed($0, locale: locale) },
             segment.elevationGainMeters.map { meters in
                 String(localized: "\(HikeFormat.spokenElevation(meters, locale: locale)) of climb")
             },

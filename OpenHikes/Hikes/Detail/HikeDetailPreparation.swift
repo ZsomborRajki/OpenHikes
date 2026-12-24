@@ -99,43 +99,37 @@ nonisolated enum HikeDetailPreparation {
     ) -> HikeDetailFigures {
         HikeDetailFigures(
             // The place card's strip, in the recording screen's order.
-            distance: Stat(
-                "Distance",
-                HikeFormat.length(distanceMeters)
-            ),
+            distance: Stat("Distance", lengthMeters: distanceMeters),
             time: statistics.duration.map { duration in
                 Stat("Duration", HikeFormat.duration(duration))
             } ?? estimatedTime(distanceMeters: distanceMeters, statistics: statistics),
             gain: statistics.elevation.gainMeters.map { meters in
-                Stat("Elevation Gain", HikeFormat.elevation(meters))
+                Stat("Elevation Gain", heightMeters: meters)
             },
             loss: statistics.elevation.lossMeters.map { meters in
-                Stat("Elevation Loss", HikeFormat.elevation(meters))
+                Stat("Elevation Loss", heightMeters: meters)
             },
             highest: statistics.elevation.highMeters.map { meters in
-                Stat("Max Elevation", HikeFormat.elevation(meters))
+                Stat("Max Elevation", heightMeters: meters)
             },
             lowest: statistics.elevation.lowMeters.map { meters in
-                Stat("Min Elevation", HikeFormat.elevation(meters))
+                Stat("Min Elevation", heightMeters: meters)
             },
             // Two clocks over one distance, each named for its own.
             overallSpeed: statistics.averageMetersPerSecond.map { metersPerSecond in
-                Stat("Overall Avg Speed", HikeFormat.speed(metersPerSecond), spokenAs: "Overall Average Speed")
+                Stat("Overall Avg Speed", metersPerSecond: metersPerSecond, spokenAs: "Overall Average Speed")
             },
             movingSpeed: statistics.movingAverageMetersPerSecond.map { metersPerSecond in
-                Stat("Moving Avg Speed", HikeFormat.speed(metersPerSecond), spokenAs: "Moving Average Speed")
+                Stat("Moving Avg Speed", metersPerSecond: metersPerSecond, spokenAs: "Moving Average Speed")
             },
             maxSpeed: statistics.maxMetersPerSecond.map { metersPerSecond in
-                Stat("Max Speed", HikeFormat.speed(metersPerSecond))
+                Stat("Max Speed", metersPerSecond: metersPerSecond)
             },
             trackPoints: Stat("Track Points", statistics.pointCount.formatted()),
             // A part of *Distance*, which already includes it, so written as a
             // distance and not by the elevation formatter.
             inferredPath: statistics.inferredMeters.map { meters in
-                Stat(
-                    "Inferred Path",
-                    HikeFormat.length(meters)
-                )
+                Stat("Inferred Path", lengthMeters: meters)
             },
             start: statistics.startDate.map { date in
                 Stat("Start", formatted(date))
@@ -182,6 +176,30 @@ nonisolated enum HikeDetailPreparation {
         date.formatted(
             date: .abbreviated,
             time: .shortened
+        )
+    }
+}
+
+/// A figure drawn short and spoken in words.
+nonisolated private extension Stat {
+    init(_ label: LocalizedStringResource, lengthMeters meters: Double) {
+        self.init(label, HikeFormat.length(meters), spokenValue: HikeFormat.spokenLength(meters))
+    }
+
+    init(_ label: LocalizedStringResource, heightMeters meters: Double) {
+        self.init(label, HikeFormat.elevation(meters), spokenValue: HikeFormat.spokenElevation(meters))
+    }
+
+    init(
+        _ label: LocalizedStringResource,
+        metersPerSecond: Double,
+        spokenAs spokenLabel: LocalizedStringResource? = nil
+    ) {
+        self.init(
+            label,
+            HikeFormat.speed(metersPerSecond),
+            spokenAs: spokenLabel,
+            spokenValue: HikeFormat.spokenSpeed(metersPerSecond)
         )
     }
 }

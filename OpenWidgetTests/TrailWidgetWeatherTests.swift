@@ -186,15 +186,15 @@ struct TrailWidgetWeatherTests {
         #expect(spoken.contains(reading.spoken()))
     }
 
-    /// The trail's length is a chip, and `statusText` falls back to it when there
-    /// is no live fix, so the spoken value is built from `progressStatusText`.
+    /// The trail's length is a chip, and the status falls back to it when there is
+    /// no live fix, so the spoken value is built from `spokenProgressStatusText`.
     @Test("a figure that is already a chip is not spoken twice")
     func nothingIsSaidTwice() {
         let snapshot = TrailWidgetTests.snapshot()
-        let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters)
+        let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters, width: .wide)
 
         let spoken = TrailWidgetSpeech.spoken(
-            status: snapshot.progressStatusText,
+            status: snapshot.spokenProgressStatusText(),
             metrics: TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 2)),
             weather: nil
         ).words
@@ -216,7 +216,7 @@ struct TrailWidgetWeatherTests {
             polyline: [.init(latitude: 47.5, longitude: 12.9)],
             elevationGainMeters: 180
         )
-        let walked = WidgetFormat.length(meters: 1400)
+        let walked = WidgetFormat.length(meters: 1400, width: .wide)
 
         let spoken = TrailWidgetSpeech.spoken(
             status: recording.pointCountText,

@@ -48,14 +48,18 @@ struct RecordingRecoveryNotice: View {
             VStack(alignment: .leading, spacing: noticeSpacingDecision) {
                 Label("Recovered recording", systemImage: "clock.arrow.circlepath")
                     .font(.headline)
-                Text(
-                    """
-                        \(HikeFormat.length(summary.distanceMeters)) · \(summary.pointCount.formatted()) points · \
-                        \(HikeFormat.duration(max(0, summary.lastUpdatedAt.timeIntervalSince(summary.startedAt))))
+                let points = summary.pointCount.formatted()
+                let seconds = max(0, summary.lastUpdatedAt.timeIntervalSince(summary.startedAt))
+                let length = HikeFormat.length(summary.distanceMeters)
+                Text("\(length) · \(points) points · \(HikeFormat.duration(seconds))")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(
                         """
-                )
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                        \(HikeFormat.spokenLength(summary.distanceMeters)) · \(points) points · \
+                        \(HikeFormat.spokenDuration(seconds))
+                        """
+                    )
                 Text("Resume it, or stop it if your hike is over.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -40,6 +40,7 @@ struct CommunityReviewSubmissionSection: View {
                 // Formatted as ``CommunityHikeRow`` does, so that the reviewer
                 // approves the figure the row will show.
                 Text(HikeFormat.length(pending.distanceMeters))
+                    .accessibilityLabel(HikeFormat.spokenLength(pending.distanceMeters))
             }
         } header: {
             Text("Submission")

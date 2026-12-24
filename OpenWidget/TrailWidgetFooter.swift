@@ -78,7 +78,7 @@ nonisolated extension TrailWidgetFooter {
             )
         }
         // The distance left is in the status the widget speaks already
-        // (`SharedTrailSnapshot.progressStatusText`). The time is not.
+        // (`SharedTrailSnapshot.spokenProgressStatusText(locale:)`). The time is not.
         spoken = [timeLeft == nil ? nil : leadText, arrival?.words].compactMap { $0.map { .words($0) } }
     }
 

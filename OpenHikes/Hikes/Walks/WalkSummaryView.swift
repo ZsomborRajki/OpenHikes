@@ -154,16 +154,21 @@ struct WalkSummaryView: View {
         let figures = WalkShareFigures(walk: walk, title: "", profile: profile)
         return StatStrip {
             if let distance = figures.value(of: .distance) {
-                StatFigure(label: "Distance", value: distance)
+                StatFigure(label: "Distance", value: distance, spokenValue: figures.spokenValue(of: .distance))
             }
             if let ascent = figures.value(of: .ascent) {
-                StatFigure(label: "Ascent", value: ascent)
+                StatFigure(label: "Ascent", value: ascent, spokenValue: figures.spokenValue(of: .ascent))
             }
             if let time = figures.value(of: .time) {
-                StatFigure(label: "Time", value: time)
+                StatFigure(label: "Time", value: time, spokenValue: figures.spokenValue(of: .time))
             }
             if let speed = figures.value(of: .speed) {
-                StatFigure(label: "Avg Speed", value: speed, spokenLabel: "Average Speed")
+                StatFigure(
+                    label: "Avg Speed",
+                    value: speed,
+                    spokenLabel: "Average Speed",
+                    spokenValue: figures.spokenValue(of: .speed)
+                )
             }
         }
     }
@@ -188,12 +193,21 @@ struct WalkSummaryView: View {
         StatList(title: String(localized: "Details")) {
             StatRow(label: "Started", value: HikeFormat.timestamp(walk.startedAt))
             StatRow(label: "Ended", value: HikeFormat.timestamp(walk.endedAt))
-            StatRow(label: "Furthest Point", value: HikeFormat.length(walk.furthestDistanceMeters))
-            StatRow(label: "Trail Distance", value: HikeFormat.length(walk.routeDistanceMeters))
+            StatRow(
+                label: "Furthest Point",
+                value: HikeFormat.length(walk.furthestDistanceMeters),
+                spokenValue: HikeFormat.spokenLength(walk.furthestDistanceMeters)
+            )
+            StatRow(
+                label: "Trail Distance",
+                value: HikeFormat.length(walk.routeDistanceMeters),
+                spokenValue: HikeFormat.spokenLength(walk.routeDistanceMeters)
+            )
             if let trailAscentMeters {
                 StatRow(
                     label: "Trail Ascent",
-                    value: HikeFormat.elevation(trailAscentMeters)
+                    value: HikeFormat.elevation(trailAscentMeters),
+                    spokenValue: HikeFormat.spokenElevation(trailAscentMeters)
                 )
             }
         }

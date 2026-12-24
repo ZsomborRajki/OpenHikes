@@ -101,6 +101,7 @@ nonisolated extension HikeActivityAttributes {
             meters: state.distanceMeters,
             locale: locale
         )
+        let spokenDistance = WidgetFormat.length(meters: state.distanceMeters, locale: locale, width: .wide)
         let elapsed = WidgetFormat.duration(seconds: state.elapsedSeconds)
         let status = isOutdated
             ? Self.outdatedStatus(since: state.updatedAt, locale: locale)
@@ -120,7 +121,7 @@ nonisolated extension HikeActivityAttributes {
             accessibilityLabel: status.label.map { "\(title), \($0)" }
                 ?? title,
             accessibilityValue: Self.spoken(
-                [String(localized: "\(distance) hiked"), elapsed],
+                [String(localized: "\(spokenDistance) hiked"), elapsed],
                 metrics: metrics
             )
         )
@@ -190,17 +191,16 @@ nonisolated extension HikeActivityAttributes {
                 runState: walk.isWalking ? state.runState : nil,
                 isOnRoute: isOnRoute
             )
-        let total = WidgetFormat.length(
-            meters: routeDistanceMeters ?? 0,
-            locale: locale
-        )
+        let totalMeters = routeDistanceMeters ?? 0
+        let total = WidgetFormat.length(meters: totalMeters, locale: locale)
+        let spokenTotal = WidgetFormat.length(meters: totalMeters, locale: locale, width: .wide)
         let percentage = progress.map { WidgetFormat.percent($0, locale: locale) }
         let secondary: HikeActivityPresentation.Secondary? = if walk.isWalking, state.isTicking, !isOutdated {
             .clock(since: state.timerStart)
         } else if walk.isWalking {
             .figure(value: elapsed, caption: String(localized: "Elapsed"))
         } else {
-            walk.remaining.map { .figure(value: $0, caption: String(localized: "Remaining")) }
+            walk.remaining.map { .figure(value: $0.value, caption: String(localized: "Remaining")) }
         }
         return HikeActivityPresentation(
             title: title,
@@ -219,8 +219,8 @@ nonisolated extension HikeActivityAttributes {
             accessibilityValue: Self.spoken(
                 [
                     progress.map { WalkWords.percentage($0, walking: walk.isWalking) }
-                        ?? String(localized: "\(total) long"),
-                    walk.isWalking ? elapsed : walk.remaining.map { String(localized: "\($0) remaining") },
+                        ?? String(localized: "\(spokenTotal) long"),
+                    walk.isWalking ? elapsed : walk.remaining.map { String(localized: "\($0.spokenValue) remaining") },
                 ],
                 metrics: metrics
             )
@@ -231,14 +231,11 @@ nonisolated extension HikeActivityAttributes {
     /// distance left is formatted once, for the chip or for the second slot.
     private struct WalkFigures {
         let coveredFraction: Double?
-        let remaining: String?
+        let remaining: TrailWidgetMetric?
 
         var isWalking: Bool { coveredFraction != nil }
 
-        var remainingMetric: TrailWidgetMetric? {
-            guard isWalking, let remaining else { return nil }
-            return TrailWidgetMetric(kind: .remaining, value: remaining)
-        }
+        var remainingMetric: TrailWidgetMetric? { isWalking ? remaining : nil }
 
         /// Beside the distance left, ahead of the height chips.
         let timeLeftMetric: TrailWidgetMetric?
@@ -249,7 +246,7 @@ nonisolated extension HikeActivityAttributes {
                 : TrailWidgetMetric.timeLeft(seconds: state.secondsLeft)
             coveredFraction = state.coveredFractionComplete
             remaining = attributes.remainingDistanceMeters(for: state).map { meters in
-                WidgetFormat.length(meters: meters, locale: locale)
+                TrailWidgetMetric(kind: .remaining, lengthMeters: meters, locale: locale)
             }
         }
     }

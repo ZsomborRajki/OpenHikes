@@ -183,19 +183,19 @@ extension MapCoordinatorTests {
         let map = MKMapView()
         defer { coordinator.applyRouteTrim(nil, on: map) }
         let (start, end) = try handleViews(of: session, by: coordinator, on: map)
-        let whole = HikeFormat.length(session.totalMeters)
+        let whole = HikeFormat.spokenLength(session.totalMeters)
 
         #expect(start.accessibilityLabel == "Start of route")
-        #expect(start.accessibilityValue == HikeFormat.length(0))
+        #expect(start.accessibilityValue == HikeFormat.spokenLength(0))
         #expect(end.accessibilityLabel == "End of route")
         #expect(end.accessibilityValue == whole)
 
         // Enough steps for the figure to change however it is rounded.
         for _ in 0..<10 { end.accessibilityDecrement() }
 
-        #expect(start.accessibilityValue == HikeFormat.length(0))
+        #expect(start.accessibilityValue == HikeFormat.spokenLength(0))
         #expect(end.accessibilityValue != whole)
-        #expect(end.accessibilityValue == HikeFormat.length(session.endMeters))
+        #expect(end.accessibilityValue == HikeFormat.spokenLength(session.endMeters))
     }
 
     @Test("the handles say they mark a stretch while they pick one out, and the route again after")
@@ -211,9 +211,9 @@ extension MapCoordinatorTests {
         let handle = coordinator.routeTrimMap.endHandle
 
         #expect(picking.start.accessibilityLabel == "Start of stretch")
-        #expect(picking.start.accessibilityValue == HikeFormat.length(session.startMeters))
+        #expect(picking.start.accessibilityValue == HikeFormat.spokenLength(session.startMeters))
         #expect(picking.end.accessibilityLabel == "End of stretch")
-        #expect(picking.end.accessibilityValue == HikeFormat.length(session.endMeters))
+        #expect(picking.end.accessibilityValue == HikeFormat.spokenLength(session.endMeters))
 
         await session.endStretch()
         let after = try handleViews(of: session, by: coordinator, on: map)
