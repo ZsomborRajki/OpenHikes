@@ -161,8 +161,6 @@ struct WalkShareImageTests {
         #expect(onRed.red < 235, "under the backing's dark tint")
     }
 
-    /// `casing.opacity(1)` kept the casing's own see-through, so the ring at
-    /// the end of the line showed the line and the picture through it.
     @Test("the marks at the route's ends are solid, so nothing shows through them")
     func routeMarksAreSolid() throws {
         let box = WalkShareRouteBox(

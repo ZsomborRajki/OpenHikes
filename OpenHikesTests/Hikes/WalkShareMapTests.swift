@@ -111,6 +111,45 @@ struct WalkShareMapTests {
         #expect(ground.green > ground.red + 20 && ground.green < 200, "on the hike's green, darkened: \(ground)")
     }
 
+    @Test("the part of the trail that was not walked recedes, and its casing with it")
+    func unwalkedPartRecedes() async throws {
+        // Walked down to the middle, and no further.
+        let shape = WalkShareRouteShape(
+            trail: [[CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 1)]],
+            walked: [[CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 0.5)]]
+        )
+        let request = WalkShareMapRequest(track: .empty, shape: shape, format: .story, tint: .systemGreen)
+        let image = try #require(await WalkShareMap.poster(request).cgImage)
+        let size = WalkShareMap.pointSize(for: .story)
+        let frame = WalkShareMap.trailFrame(on: size)
+        let scale = CGFloat(image.width) / size.width
+        let quarter = min(frame.width, frame.height) / 4
+        let figures = WalkShareTrailLine.map
+
+        // How light the card is at `x`, as a share of the ground in that row.
+        func lightness(x: CGFloat, y: CGFloat) throws -> CGFloat {
+            let pixel = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: x * scale, y: y * scale)))
+            let ground = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: 20 * scale, y: y * scale)))
+            return CGFloat(pixel.green) / CGFloat(ground.green)
+        }
+        // How dark the casing of a line of `width` is towards its outer edge:
+        // a walked line's inner one lies over the faint line's.
+        func casing(of width: CGFloat, y: CGFloat) throws -> CGFloat {
+            1 - (try lightness(x: frame.midX + width / 2 + figures.casingWidth * 0.75, y: y))
+        }
+        let walkedRow = frame.midY - quarter
+        let unwalkedRow = frame.midY + quarter
+        let walked = try casing(of: WalkShareTrailLine.lineWidth, y: walkedRow)
+        let unwalked = try casing(of: WalkShareTrailLine.lineWidth * figures.faintWidthShare, y: unwalkedRow)
+
+        #expect(walked > 0.2, "a dark casing: \(walked)")
+        #expect(
+            unwalked.isApproximatelyEqual(to: walked * figures.faintOpacity, absoluteTolerance: 0.02),
+            "as faint as the line in it: \(unwalked) beside \(walked)"
+        )
+        #expect(try lightness(x: frame.midX, y: unwalkedRow) < lightness(x: frame.midX, y: walkedRow))
+    }
+
     @Test("a colour is shaded towards black, never past it")
     func shading() {
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
