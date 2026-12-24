@@ -26,7 +26,6 @@ struct CommunityCommonsPhotosTests {
         static let held = 50.0
 
         private let areas = Mutex<[CommunitySearchArea]>([])
-        private let fetchedAgain = Mutex(0)
         private let gate: AsyncStream<Void>
         private let opener: AsyncStream<Void>.Continuation
 
@@ -35,8 +34,6 @@ struct CommunityCommonsPhotosTests {
         }
 
         var asked: [CommunitySearchArea] { areas.withLock { $0 } }
-        /// How many thumbnails ``download(_:into:)`` fetched a second time.
-        var downloads: Int { fetchedAgain.withLock { $0 } }
 
         func release() { opener.yield() }
 
@@ -62,16 +59,6 @@ struct CommunityCommonsPhotosTests {
             let photo = CommunityCommonsPhotosTests.photo(at: area.coordinate, in: directory)
             try PhotoDiscoveryFixture.sampleImageData().write(to: photo.fileURL)
             return [photo]
-        }
-
-        @concurrent
-        func download(_ photo: CommonsPhoto, into directory: URL) async throws -> CommonsPhoto? {
-            fetchedAgain.withLock { $0 += 1 }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            var again = photo
-            again.fileURL = directory.appendingPathComponent("again-\(UUID().uuidString).jpeg")
-            try PhotoDiscoveryFixture.sampleImageData().write(to: again.fileURL)
-            return again
         }
     }
 
@@ -117,31 +104,57 @@ struct CommunityCommonsPhotosTests {
         #expect(!photos.photos.contains { $0.fileURL == first.fileURL }, "the last area's photograph is gone")
     }
 
-    /// A photograph's screen can be open over the map while the pill is
-    /// tapped again, and its viewer and *Plan a Trail Here* read the file.
-    @Test("the answer before stays on disk until the next one lands", .timeLimit(.minutes(1)))
-    func previousFilesOutliveOneAnswer() async throws {
-        let root = Scratch.path()
-        let photos = CommunityCommonsPhotos(source: StubSource(), root: root)
+    /// A photograph's screen can be open over the map through any number of
+    /// searches, and its gallery and *Plan a Trail Here* read the file.
+    @Test("a photograph from three searches ago still has its file")
+    func filesOutliveLaterAnswers() async throws {
+        let photos = CommunityCommonsPhotos(source: StubSource(), root: Scratch.path())
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
-        let first = try #require(photos.photos.first).fileURL
+        let first = try #require(photos.photos.first)
 
-        photos.search(in: Self.area(latitude: 47.7))
-        await photos.settle()
-        #expect(FileManager.default.fileExists(atPath: first.path))
-
-        photos.search(in: Self.area(latitude: 47.8))
-        await photos.settle()
-        // Deleted off the main actor, so waited on rather than assumed.
-        await settleDelegateHop(until: "the first answer's file to be deleted") {
-            !FileManager.default.fileExists(atPath: first.path)
+        for latitude in [47.7, 47.8, 47.9] {
+            photos.search(in: Self.area(latitude: latitude))
+            await photos.settle()
         }
+        await Self.queuedDeletions()
+        #expect(FileManager.default.fileExists(atPath: first.fileURL.path))
+
+        photos.search(in: Self.area(latitude: 47.6))
+        await photos.settle()
+        #expect(photos.photos == [first], "and the same area asked again finds it under the same name")
     }
 
-    /// The sweep runs off the main actor while the first search may already
-    /// be writing, so what it spares is the launch's directory, not the
-    /// answer's — which it has no name for yet.
+    /// With the chip off, the tab's next search forgets what was found, and a
+    /// photograph's screen can still be open.
+    @Test("turning the Photos chip off leaves an open screen's photograph its file")
+    func chipOffKeepsTheFiles() async throws {
+        let filter = TrailPlaceFilter(defaults: nil)
+        let photos = CommunityCommonsPhotos(source: StubSource(), filter: filter, root: Scratch.path())
+        photos.search(in: Self.area(latitude: 47.6))
+        await photos.settle()
+        let first = try #require(photos.photos.first)
+
+        filter.setPhotosShown(false)
+        photos.search(in: Self.area(latitude: 47.7))
+        #expect(photos.photos.isEmpty)
+        await Self.queuedDeletions()
+        #expect(FileManager.default.fileExists(atPath: first.fileURL.path))
+
+        filter.setPhotosShown(true)
+        photos.search(in: Self.area(latitude: 47.7))
+        await photos.settle()
+        #expect(photos.photos.count == 1, "and back on, the next search is shown")
+    }
+
+    /// Gives a deletion asked for before this the time to run, since
+    /// ``StagedFiles`` deletes off the main actor.
+    private static func queuedDeletions() async {
+        await StagedFiles.remove(Scratch.path()).value
+    }
+
+    /// The sweep runs off the main actor, while the first search may already be
+    /// writing.
     @Test("a launch sweeps what an earlier one left, and keeps its own answers", .timeLimit(.minutes(1)))
     func launchSweepsEarlierLaunches() async throws {
         let root = Scratch.path()
@@ -211,98 +224,6 @@ struct CommunityCommonsPhotosTests {
 
         #expect(photos.shown.isEmpty)
         #expect(photos.photos.count == 1, "only hidden, not forgotten")
-    }
-
-    // MARK: - A screen that outlives its answer
-
-    @Test("a photograph whose answer is still kept is used as it is")
-    func keptFileIsUsedAsItIs() async throws {
-        let root = Scratch.path()
-        let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root)
-        photos.search(in: Self.area(latitude: 47.6))
-        await photos.settle()
-        let first = try #require(photos.photos.first)
-        photos.search(in: Self.area(latitude: 47.7))
-        await photos.settle()
-
-        #expect(await photos.usable(first) == first, "one answer back is still on disk")
-        #expect(source.downloads == 0)
-    }
-
-    /// Two answers later the file is deleted — off the main actor, so
-    /// possibly not yet — and a screen still showing it needs another.
-    @Test("a photograph two answers old is downloaded again, once")
-    func deletedFileIsDownloadedAgain() async throws {
-        let root = Scratch.path()
-        let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root)
-        photos.search(in: Self.area(latitude: 47.6))
-        await photos.settle()
-        let first = try #require(photos.photos.first)
-        photos.search(in: Self.area(latitude: 47.7))
-        await photos.settle()
-        photos.search(in: Self.area(latitude: 47.8))
-        await photos.settle()
-
-        let again = try #require(await photos.usable(first))
-
-        #expect(again.fileURL != first.fileURL)
-        #expect(again.credit == first.credit)
-        #expect(FileManager.default.fileExists(atPath: again.fileURL.path))
-        #expect(await photos.usable(again) == again, "and kept past the next answer's tidying")
-        #expect(source.downloads == 1)
-    }
-
-    /// A group's grid asks for every tile at once, and the screen a tile
-    /// opens asks again with the photograph the grid holds — the one whose
-    /// file is gone.
-    @Test("each photograph is downloaded again once, however many ask and in whatever order")
-    func eachPageIsDownloadedAgainOnce() async throws {
-        let root = Scratch.path()
-        let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root)
-        var old: [CommonsPhoto] = []
-        for latitude in [47.6, 47.65] {
-            photos.search(in: Self.area(latitude: latitude))
-            await photos.settle()
-            old += photos.photos
-        }
-        for latitude in [47.7, 47.8] {
-            photos.search(in: Self.area(latitude: latitude))
-            await photos.settle()
-        }
-        let first = try #require(old.first)
-        let second = try #require(old.last)
-
-        async let tileOne = photos.usable(first)
-        async let tileTwo = photos.usable(second)
-        async let screen = photos.usable(first)
-        let (one, two, opened) = await (tileOne, tileTwo, screen)
-
-        #expect(one != nil && two != nil)
-        #expect(opened == one, "the screen shares the tile's copy")
-        #expect(await photos.usable(second) == two, "and asking again later downloads nothing")
-        #expect(source.downloads == 2)
-    }
-
-    @Test("a photograph the newest answer found again is taken from it")
-    func samePageFromTheNewestAnswer() async throws {
-        let root = Scratch.path()
-        let source = StubSource()
-        let photos = CommunityCommonsPhotos(source: source, root: root)
-        photos.search(in: Self.area(latitude: 47.6))
-        await photos.settle()
-        let first = try #require(photos.photos.first)
-        photos.search(in: Self.area(latitude: 47.7))
-        await photos.settle()
-        photos.search(in: Self.area(latitude: 47.6))
-        await photos.settle()
-
-        let again = try #require(await photos.usable(first))
-
-        #expect(again == photos.photos.first)
-        #expect(source.downloads == 0)
     }
 
     // MARK: - The browser

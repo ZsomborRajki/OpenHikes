@@ -19,9 +19,6 @@ import SwiftUI
 struct CommonsPhotoGroupView: View {
     /// Newest first — see ``CommunityCommonsPhotoAnnotation/photos(in:)``.
     let photos: [CommonsPhoto]
-    /// What the tab found, which a tile asks for a file again once a later
-    /// search has deleted it.
-    let found: CommunityCommonsPhotos
     let mapController: MapController
     /// Whether the map is still to be asked to bring the group into view. Asked
     /// once a push, because `.task` runs again when a photograph opened from
@@ -36,13 +33,11 @@ struct CommonsPhotoGroupView: View {
 
     init(
         _ photos: [CommonsPhoto],
-        among found: CommunityCommonsPhotos,
         map: MapController,
         claimsFirstFraming: @escaping () -> Bool,
         onOpen: @escaping (CommonsPhoto) -> Void
     ) {
         self.photos = photos
-        self.found = found
         mapController = map
         self.claimsFirstFraming = claimsFirstFraming
         self.onOpen = onOpen
@@ -105,7 +100,7 @@ struct CommonsPhotoGroupView: View {
                 Button {
                     onOpen(photo)
                 } label: {
-                    CommonsPhotoGroupTile(photo: photo, found: found)
+                    CommonsPhotoGroupTile(photo: photo)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Self.label(for: photo))
@@ -134,14 +129,13 @@ extension CommonsPhotoGroupView: Equatable {
     /// What the screen draws from, by identity, and not the closures. See
     /// `HikeDetailView+Equatable.swift`.
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.photos == rhs.photos && lhs.found === rhs.found && lhs.mapController === rhs.mapController
+        lhs.photos == rhs.photos && lhs.mapController === rhs.mapController
     }
 }
 
 /// One photograph of the group, square, as wide as its column.
 private struct CommonsPhotoGroupTile: View {
     let photo: CommonsPhoto
-    let found: CommunityCommonsPhotos
 
     @State private var image: PhotoImage?
 
@@ -164,13 +158,6 @@ private struct CommonsPhotoGroupTile: View {
     private func load() async {
         // The task runs again whenever the grid reappears.
         guard image == nil else { return }
-        if let decoded = await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: Self.maxPixelSize) {
-            image = decoded
-            return
-        }
-        // Its file went with the answer it came in. See
-        // ``CommunityCommonsPhotos/usable(_:)``.
-        guard let usable = await found.usable(photo), usable != photo else { return }
-        image = await CommunityPhotoTile.decode(usable.fileURL, maxPixelSize: Self.maxPixelSize)
+        image = await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: Self.maxPixelSize)
     }
 }

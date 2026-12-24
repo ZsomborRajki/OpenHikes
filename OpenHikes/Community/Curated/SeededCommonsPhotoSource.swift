@@ -130,7 +130,7 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
             else { continue }
             try Task.checkCancellation()
             let url = directory.appendingPathComponent("commons-seeded-\(index).jpeg", isDirectory: false)
-            guard (try? data.write(to: url)) != nil else { continue }
+            guard (try? data.write(to: url, options: .atomic)) != nil else { continue }
             photos.append(
                 CommonsPhoto(
                     pin: CommunityPhotoPin(capturedAt: SeededCommunityTransport.hikeDate, coordinate: coordinate),

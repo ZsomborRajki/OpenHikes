@@ -33,9 +33,6 @@ struct CommonsPhotoView: View {
 
     /// `nil` until MapKit answers, and for a spot it cannot place.
     @State private var address: String?
-    /// The photograph with a file still on disk, once the one this screen
-    /// opened on has lost its own. See ``CommunityCommonsPhotos/usable(_:)``.
-    @State private var restored: CommonsPhoto?
 
     init(
         _ photo: CommonsPhoto,
@@ -52,9 +49,6 @@ struct CommonsPhotoView: View {
         self.claimsFirstFraming = claimsFirstFraming
         self.onOpenGallery = onOpenGallery
     }
-
-    /// What the picture, its viewer and *Plan a Trail Here* read.
-    private var current: CommonsPhoto { restored ?? photo }
 
     var body: some View {
         Group {
@@ -75,13 +69,13 @@ struct CommonsPhotoView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
                 TrailPlacePhotoHeader(
-                    photo: current,
+                    photo: photo,
                     accessibilityIdentifier: "commons-photo-header"
-                ) { [found, current, onOpenGallery] in
+                ) { [found, photo, onOpenGallery] in
                     // The tab's answer to page through, unless a newer one has
                     // replaced it. Read on the tap, so that a search landing
                     // behind the screen does not redraw it.
-                    onOpenGallery(found.photos.contains(current) ? found.photos : [current], current)
+                    onOpenGallery(found.photos.contains(photo) ? found.photos : [photo], photo)
                 }
                 header
                 actions(at: camera)
@@ -102,11 +96,6 @@ struct CommonsPhotoView: View {
             // Asked again only if the screen going cancelled the last ask.
             guard address == nil else { return }
             address = await maker.address(at: camera)
-        }
-        // Every answer that lands while the screen is up can delete the file.
-        .task(id: found.revision) {
-            guard let usable = await found.usable(current), usable != current else { return }
-            restored = usable
         }
     }
 
@@ -131,7 +120,7 @@ struct CommonsPhotoView: View {
     private func actions(at camera: CLLocationCoordinate2D) -> some View {
         TrailPlaceActions {
             Button {
-                maker.plan(to: current)
+                maker.plan(to: photo)
                 HapticMoment.targetHit.play()
             } label: {
                 Label("Plan a Trail Here", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
