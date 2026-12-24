@@ -182,13 +182,13 @@ extension MapView.Coordinator {
         _ controller: TrailDraftController,
         recording entry: RecordingEntry
     ) {
+        trailDraftController = controller
+        applyTrailDraftControlsVisibility(animated: false)
         trackTrailDraftControls(controller)
         trackRecordingEntry(entry)
     }
 
     private func trackTrailDraftControls(_ controller: TrailDraftController) {
-        trailDraftController = controller
-        applyTrailDraftControlsVisibility(animated: false)
         reobserving(self, controller) {
             _ = controller.isAvailable
         } onChange: { coordinator, model in

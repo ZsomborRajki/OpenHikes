@@ -92,12 +92,16 @@ extension MapView.Coordinator {
     func observePhotoControls(_ controller: PhotoCaptureController) {
         photoCaptureController = controller
         applyPhotoControlsVisibility(animated: false)
+        trackPhotoControls(controller)
+    }
+
+    private func trackPhotoControls(_ controller: PhotoCaptureController) {
         reobserving(self, controller) {
             _ = controller.isAvailable
             _ = controller.canAddPlace
         } onChange: { coordinator, model in
             coordinator.applyPhotoControlsVisibility(animated: true)
-            coordinator.observePhotoControls(model)
+            coordinator.trackPhotoControls(model)
         }
     }
 

@@ -123,7 +123,11 @@ nonisolated final class PlaceUITests: XCTestCase {
         XCTAssertFalse(element("hike-place-share", in: app).exists)
         XCTAssertFalse(element("hike-place-remove", in: app).exists)
         XCTAssertFalse(element("hike-place-show-on-map", in: app).exists)
-        XCTAssertFalse(element("map-add-place-button", in: app).exists, "the pill steps aside for the form")
+        // Waited for: the pill leaves on a fade.
+        XCTAssertTrue(
+            element("map-add-place-button", in: app).waitForNonExistence(timeout: UITestTimeout.existence),
+            "the pill steps aside for the form"
+        )
 
         app.buttons["hike-place-adder-add"].tap()
 
