@@ -41,6 +41,8 @@ nonisolated struct VectorTilePalette: Sendable, Hashable {
         case text
     }
 
+    typealias PatternCache = NSCache<NSString, CGImage> // swiftlint:disable:this legacy_objc_type
+
     /// OpenStreetMap Carto's own colors, as the style names them.
     static let carto = Self(name: "carto", isDark: false, translation: nil)
 
@@ -57,15 +59,21 @@ nonisolated struct VectorTilePalette: Sendable, Hashable {
     /// A palette that draws each of `shared`'s colors as its counterpart,
     /// except where `roles` gives a role another, and works out any color
     /// neither names by `rule`. Colors are `#RRGGBB`, and `rule`'s `0xRRGGBB`;
-    /// an entry that is not a color is left out.
+    /// an entry that is not a color is left out. A test hands in `patterns`,
+    /// because an `NSCache` keeps nothing while the machine is short of memory.
     init(
         name: String,
         isDark: Bool,
         shared: [(carto: String, own: String)],
         roles: [Role: [(carto: String, own: String)]] = [:],
+        patterns: PatternCache = PatternCache(),
         otherwise rule: @escaping @Sendable (_ rgb: UInt32, _ role: Role) -> UInt32
     ) {
-        self.init(name: name, isDark: isDark, translation: Translation(shared: shared, roles: roles, rule: rule))
+        self.init(
+            name: name,
+            isDark: isDark,
+            translation: Translation(shared: shared, roles: roles, patterns: patterns, rule: rule)
+        )
     }
 
     private init(name: String, isDark: Bool, translation: Translation?) {
@@ -159,13 +167,7 @@ private extension VectorTilePalette {
         private let rule: @Sendable (UInt32, Role) -> UInt32
         /// The colors made so far, each once: a tile sets thousands.
         private let made = Mutex<[Made: CGColor]>([:])
-        // swiftlint:disable:next legacy_objc_type
-        private let patterns: NSCache<NSString, CGImage> = {
-            // swiftlint:disable:next legacy_objc_type
-            let cache = NSCache<NSString, CGImage>()
-            cache.totalCostLimit = CatalogIcons.patternByteLimit
-            return cache
-        }()
+        private let patterns: PatternCache
 
         private struct Made: Hashable {
             let rgb: UInt32
@@ -175,10 +177,13 @@ private extension VectorTilePalette {
         init(
             shared: [(carto: String, own: String)],
             roles: [Role: [(carto: String, own: String)]],
+            patterns: PatternCache,
             rule: @escaping @Sendable (UInt32, Role) -> UInt32
         ) {
             self.shared = Self.table(shared)
             self.roles = roles.mapValues(Self.table)
+            self.patterns = patterns
+            patterns.totalCostLimit = CatalogIcons.patternByteLimit
             self.rule = rule
         }
 
