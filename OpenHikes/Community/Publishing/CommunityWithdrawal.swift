@@ -23,34 +23,10 @@ import OpenHikesData
 
 /// One hiker's request, and the mail it composes.
 nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
-    /// Which of the two things a hiker can publish this is about.
-    enum Subject: Equatable, Sendable {
-        /// A hike of their own.
-        case hike
-        /// Photographs they put on a trail that already existed.
-        case photographs
-
-        /// What the reviewer deletes to unpublish it.
-        var publishedType: String {
-            switch self {
-            case .hike: CommunitySchema.listingType
-            case .photographs: CommunitySchema.contributionType
-            }
-        }
-
-        /// What the reviewer deletes to remove the content behind it.
-        var submissionType: String {
-            switch self {
-            case .hike: CommunitySchema.submissionType
-            case .photographs: CommunitySchema.photoSubmissionType
-            }
-        }
-    }
-
     var id: String { submissionID }
 
     /// Whether this is about a hike or about contributed photographs.
-    var kind: Subject = .hike
+    var kind: CommunityUploadKind = .route
     /// The submission record's name. Always present: there is nothing to
     /// withdraw without one.
     var submissionID: String
@@ -72,7 +48,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         listingID: String?,
         title: String,
         hikeDate: Date,
-        kind: Subject = .hike,
+        kind: CommunityUploadKind = .route,
         isUnfinished: Bool = false,
         note: String = ""
     ) {
@@ -114,7 +90,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
             listingID: pending == nil ? hike.communityPhotoContributionID : nil,
             title: hike.displayTitle,
             hikeDate: hike.date,
-            kind: .photographs,
+            kind: .photos,
             isUnfinished: pending != nil,
             note: note
         )
@@ -137,7 +113,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
     var isPublished: Bool { listingID != nil }
 
     /// Whether this is about photographs rather than about a hike.
-    var isAboutPhotographs: Bool { kind == .photographs }
+    var isAboutPhotographs: Bool { kind == .photos }
 
     /// Carries a record name, so that two requests can be told apart in a
     /// mailbox.
@@ -151,7 +127,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         var lines = [
             Self.opening(kind: kind, isPublished: isPublished),
             "",
-            kind == .hike ? "The hike" : "The hike the photos came from",
+            kind == .route ? "The hike" : "The hike the photos came from",
             "Title: \(title)",
             "Hiked: \(CommunityReport.reviewerDate.string(from: hikeDate))",
             "Status: \(reviewerStatus)",
@@ -175,31 +151,31 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         return "not in the review queue. If there is no record of this name, the upload never arrived"
     }
 
-    private static func opening(kind: Subject, isPublished: Bool) -> String {
+    private static func opening(kind: CommunityUploadKind, isPublished: Bool) -> String {
         switch (kind, isPublished) {
-        case (.hike, true):
+        case (.route, true):
             "The hiker who shared this hike is asking for it to be taken down."
-        case (.hike, false):
+        case (.route, false):
             "The hiker who sent this submission is asking to withdraw it."
-        case (.photographs, true):
+        case (.photos, true):
             """
             The hiker who contributed these photos is asking for them to be taken down. \
             The trail itself is not part of this request.
             """
-        case (.photographs, false):
+        case (.photos, false):
             "The hiker who sent these photos is asking to withdraw them before review."
         }
     }
 
     /// What deleting each record does, so that a reviewer does not have to
     /// remember which of the four types is which.
-    private static func closing(kind: Subject, isPublished: Bool) -> [String] {
+    private static func closing(kind: CommunityUploadKind, isPublished: Bool) -> [String] {
         let first = isPublished
             ? "Deleting the \(kind.publishedType) record unlists it; deleting the"
             : "There is no \(kind.publishedType) record yet. Deleting the"
         let second = switch kind {
-        case .hike: "\(kind.submissionType) record removes the route and photographs behind it."
-        case .photographs: "\(kind.submissionType) record removes the photographs behind it."
+        case .route: "\(kind.submissionType) record removes the route and photographs behind it."
+        case .photos: "\(kind.submissionType) record removes the photographs behind it."
         }
         return [first, second]
     }
@@ -258,13 +234,13 @@ nonisolated extension CommunityWithdrawal {
 
     var statusFooter: String {
         switch (kind, isPublished) {
-        case (.hike, true):
+        case (.route, true):
             String(localized: "Other hikers can find this hike now.")
-        case (.hike, false):
+        case (.route, false):
             String(localized: "This was sent and has not been published yet.")
-        case (.photographs, true):
+        case (.photos, true):
             String(localized: "Other hikers can see these photos now.")
-        case (.photographs, false):
+        case (.photos, false):
             String(localized: "These photos were sent and have not been published yet.")
         }
     }

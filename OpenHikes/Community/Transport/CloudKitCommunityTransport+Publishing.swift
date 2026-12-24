@@ -30,15 +30,13 @@ nonisolated extension CloudKitCommunityTransport {
     /// record that is not this submission's publication is thrown too: anybody
     /// signed in may choose the name of a record they create.
     ///
-    /// - Parameters:
-    ///   - field: The reference to the submission.
-    ///   - corrections: The fields a reviewer can have changed between two
-    ///     attempts. The record that is there takes them from `record`, or the
-    ///     second *Publish* would report a title that is not the live one.
+    /// - Parameter corrections: The fields a reviewer can have changed between
+    ///   two attempts. The record that is there takes them from `record`, or
+    ///   what a second *Publish* corrected would never be live.
     func savePublication(
         _ record: CKRecord,
-        of submissionID: String,
-        through field: CKRecord.FieldKey,
+        of kind: CommunityUploadKind,
+        submissionID: String,
         corrections: [CKRecord.FieldKey]
     ) async throws -> CKRecord {
         do {
@@ -46,9 +44,8 @@ nonisolated extension CloudKitCommunityTransport {
         } catch where Self.isAlreadySaved(error, recordID: record.recordID) {
             guard let live = try await publication(
                 named: record.recordID,
-                ofType: record.recordType,
-                of: submissionID,
-                through: field,
+                of: kind,
+                submissionID: submissionID,
                 reading: record.allKeys()
             ) else { throw error }
             Self.logger.info("Already published by an earlier attempt: \(submissionID, privacy: .public)")
@@ -59,44 +56,84 @@ nonisolated extension CloudKitCommunityTransport {
         }
     }
 
-    /// Deletes a submission a reviewer turned down, and first the publication
-    /// an attempt with a lost answer may have left: a listing whose submission
-    /// is gone fails for everybody who opens it. A read that fails stops the
-    /// decline.
-    func deleteDeclined(
-        _ submissionID: String,
-        publishedAs name: String,
-        ofType recordType: CKRecord.RecordType,
-        through field: CKRecord.FieldKey
-    ) async throws {
-        let publishedID = CKRecord.ID(recordName: name)
-        let live = try await publication(
-            named: publishedID,
-            ofType: recordType,
-            of: submissionID,
-            through: field,
-            reading: [field]
-        )
-        if live != nil {
-            do {
-                _ = try await database.deleteRecord(withID: publishedID)
-            } catch where Self.isAlreadyGone(error) {
-                Self.logger.info("Already unlisted: \(name, privacy: .public)")
-            }
+    /// Deletes the queue entry of a submission that has just been published.
+    /// The publication is live, so a failure here is not a failed one: it leaves
+    /// a notice that ``reviewQueue()`` filters out.
+    func clearNotice(_ noticeID: String, of kind: CommunityUploadKind) async {
+        do {
+            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: noticeID))
+        } catch {
+            Self.logger.error(
+                """
+                Published a \(kind.publishedType, privacy: .public) but could not clear the queue entry \
+                \(noticeID, privacy: .public): \
+                \(error.localizedDescription, privacy: .public)
+                """
+            )
         }
-        // One delete for both records: the notice holds a `.deleteSelf`
-        // reference to the submission
-        // (`CloudKitCommunityTransport+Queueing.swift`), so it goes too.
-        _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: submissionID))
+    }
+
+    /// The publication goes first, because an attempt with a lost answer may
+    /// have left one, and a listing whose submission is gone fails for everybody
+    /// who opens it. A read that fails stops the decline.
+    @concurrent
+    func decline(_ kind: CommunityUploadKind, submissionID: String) async throws {
+        do {
+            let publishedID = CKRecord.ID(recordName: kind.publishedName(forSubmission: submissionID))
+            let live = try await publication(
+                named: publishedID,
+                of: kind,
+                submissionID: submissionID,
+                reading: [kind.backReference]
+            )
+            if live != nil {
+                do {
+                    _ = try await database.deleteRecord(withID: publishedID)
+                } catch where Self.isAlreadyGone(error) {
+                    Self.logger.info("Already unlisted: \(publishedID.recordName, privacy: .public)")
+                }
+            }
+            // One delete for both records: the notice holds a `.deleteSelf`
+            // reference to the submission
+            // (`CloudKitCommunityTransport+Queueing.swift`), so it goes too.
+            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: submissionID))
+        } catch {
+            throw Self.thrown(from: error, while: "declining a \(kind.submissionType)")
+        }
+    }
+
+    /// Whether a submission of this hiker's has been published yet. No
+    /// exclusion set: a hiker who has blocked themselves still wants to know.
+    ///
+    /// CloudKit matches a reference field only against a reference.
+    @concurrent
+    func publishedRecord(of kind: CommunityUploadKind, submissionID: String) async throws -> String? {
+        let reference = CKRecord.Reference(
+            recordID: CKRecord.ID(recordName: submissionID),
+            action: .none
+        )
+        let query = CKQuery(
+            recordType: kind.publishedType,
+            predicate: NSPredicate(format: "%K == %@", kind.backReference, reference)
+        )
+        do {
+            let (matches, _) = try await database.records(matching: query, resultsLimit: 1)
+            guard let record = try matches.first?.1.get() else { return nil }
+            // A listing that cannot be read is in nobody's list, so its hike is
+            // not said to be published.
+            if kind == .route, CommunityListing(record: record) == nil { return nil }
+            return record.recordID.recordName
+        } catch {
+            throw Self.thrown(from: error, while: "checking for a published \(kind.publishedType)")
+        }
     }
 
     /// The record under `id`, if it is the publication of `submissionID`, and
     /// `nil` when there is none or it is something else.
     private func publication(
         named id: CKRecord.ID,
-        ofType recordType: CKRecord.RecordType,
-        of submissionID: String,
-        through field: CKRecord.FieldKey,
+        of kind: CommunityUploadKind,
+        submissionID: String,
         reading keys: [CKRecord.FieldKey]
     ) async throws -> CKRecord? {
         let record: CKRecord
@@ -106,8 +143,8 @@ nonisolated extension CloudKitCommunityTransport {
         } catch where Self.isAlreadyGone(error) {
             return nil
         }
-        guard record.recordType == recordType,
-              let reference = record[field] as? CKRecord.Reference,
+        guard record.recordType == kind.publishedType,
+              let reference = record[kind.backReference] as? CKRecord.Reference,
               reference.recordID.recordName == submissionID
         else { return nil }
         return record

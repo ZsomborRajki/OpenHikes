@@ -57,7 +57,7 @@ struct CloudKitReviewQueuePagingTests {
         let database = ScriptedCommunityDatabase(records: Self.queued(published))
         database.refuseDeletes(of: published.map(ReviewQueueFixture.noticeName), with: CKError(.networkFailure))
         for row in try await database.transport.reviewQueue().hikes {
-            _ = try await database.transport.publish(ReviewQueueFixture.stamped(row))
+            try await database.transport.publish(ReviewQueueFixture.stamped(row))
         }
         #expect(database.recordNames(of: CommunitySchema.noticeType).count == 50, "every cleanup was refused")
 

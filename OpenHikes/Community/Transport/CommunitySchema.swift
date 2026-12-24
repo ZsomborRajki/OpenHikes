@@ -34,7 +34,8 @@ import Foundation
 nonisolated enum CommunitySchema {
     /// What a hiker uploads: written once, then fetched by record name and
     /// never queried. The role's `WRITE` is what a reviewer's decline, takedown
-    /// and ``CommunityTransporting/keepOnlyPhotos(_:of:staging:)`` need.
+    /// and ``CommunityTransporting/keepOnlyPhotos(_:of:submissionID:staging:)``
+    /// need.
     static let submissionType = "CommunityHikeSubmission"
     /// What a reviewer publishes, and the only hike type the browse path
     /// queries. No query needs `___recordID` QUERYABLE here, but the Console
@@ -165,7 +166,7 @@ nonisolated enum CommunitySchema {
         ///
         /// Derived, so that a retry after a lost answer collides with the first
         /// notice instead of queueing the upload twice
-        /// (``CloudKitCommunityTransport/queueForReview(submissionID:)``).
+        /// (``CloudKitCommunityTransport/queueForReview(_:submissionID:)``).
         /// Changing it queues a second notice for an upload being retried. The
         /// prefix keeps it clear of the leading underscore CloudKit reserves.
         static func recordName(forSubmission submissionID: String) -> String {

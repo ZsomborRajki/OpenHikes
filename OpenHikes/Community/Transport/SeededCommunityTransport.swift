@@ -47,9 +47,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         case empty = "empty"
         /// Every read fails.
         case failing = "failing"
-        /// ``seeded``, and a reviewer who has said yes: `publication(of:)`
-        /// answers with a listing, which is the one way a hike becomes
-        /// published.
+        /// ``seeded``, and a reviewer who has said yes:
+        /// `publishedRecord(of:submissionID:)` answers with a name, which is the
+        /// one way a hike becomes published.
         case published = "published"
         /// ``seeded``, plus a review queue with something in it: the stand-in
         /// for an account in the role.
@@ -64,8 +64,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         /// for the App Store frame of the nearby list
         /// (`SeededCommunityShowcase.swift`).
         case showcase = "showcase"
-        /// ``published`` once, and gone every time after: a hike this device
-        /// believed was live and then found taken down.
+        /// ``published`` once, for a hike, and gone every time after: one this
+        /// device believed was live and then found taken down.
         ///
         /// One yes is enough, because `refresh` stops asking once
         /// ``Hike/communityListingID`` is set, so the second call is the
@@ -234,7 +234,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func keepOnlyPhotos(
         _ kept: [CommunityKeptPhoto],
-        of pending: CommunityPendingSubmission,
+        of kind: CommunityUploadKind,
+        submissionID: String,
         staging: URL
     ) async throws {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
@@ -243,22 +244,28 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     }
 
     @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
+    func publish(_ pending: CommunityPendingSubmission) async throws {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
         // Never answered within a test, so that its row can be seen waiting.
         // By id, because a reviewer can change the title.
         if pending.id == Self.queuedSubmissions.last?.id { try await Task.sleep(for: .seconds(3600)) }
-        return Self.publishedListing(of: pending.submissionID)
     }
 
     @concurrent
-    func decline(_ pending: CommunityPendingSubmission) async throws {
+    func decline(_ kind: CommunityUploadKind, submissionID: String) async throws {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
     }
 
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
+    func takeDown(
+        _ kind: CommunityUploadKind,
+        published publishedID: String,
+        submissionID: String
+    ) async throws -> CommunityTakedownOutcome {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
+        if scenario == .reviewingCutShort, kind == .photos, cutTakedown.take() {
+            return .unlisted(cleanupFailure: .unreachable)
+        }
         return .complete
     }
 
@@ -269,14 +276,6 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         guard !draft.photoFileURLs.isEmpty else { throw CommunityFailure.noPhotosToShare }
         guard scenario != .failing else { throw CommunityFailure.notSignedIn }
         return "seeded-photo-submission-\(draft.hikeID.uuidString)"
-    }
-
-    @concurrent
-    func contribution(of photoSubmissionID: String) async throws -> String? {
-        guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // Not published, so that the button can be seen waiting.
-        guard scenario == .published else { return nil }
-        return "seeded-contribution-\(photoSubmissionID)"
     }
 
     @concurrent
@@ -325,76 +324,23 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     }
 
     @concurrent
-    func keepOnlyPhotos(
-        _ kept: [CommunityKeptPhoto],
-        ofPending pending: CommunityPendingPhotos,
-        staging: URL
-    ) async throws {
-        guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // There is no record to rewrite here either.
-    }
-
-    @concurrent
-    func publishPhotos(
-        _ pending: CommunityPendingPhotos
-    ) async throws -> CommunityPhotoContribution {
-        guard scenario != .failing else { throw CommunityFailure.unreachable }
-        return CommunityPhotoContribution(
-            id: "seeded-contribution-\(pending.photoSubmissionID)",
-            photoSubmissionID: pending.photoSubmissionID,
-            authorName: pending.authorName,
-            authorID: pending.authorID,
-            publishedAt: Self.publishedDate,
-            photoPins: [],
-            photoFileURLs: [],
-            photosOnRecord: pending.photoCount
-        )
-    }
-
-    @concurrent
-    func declinePhotos(_ pending: CommunityPendingPhotos) async throws {
+    func publishPhotos(_ pending: CommunityPendingPhotos) async throws {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
     }
 
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
+    func publishedRecord(of kind: CommunityUploadKind, submissionID: String) async throws -> String? {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        if scenario == .reviewingCutShort, cutTakedown.take() {
-            return .unlisted(cleanupFailure: .unreachable)
-        }
-        return .complete
-    }
-
-    @concurrent
-    func publication(of submissionID: String) async throws -> CommunityListing? {
-        guard scenario != .failing else { throw CommunityFailure.unreachable }
-        if scenario == .takenDown {
-            return onlyYes.take() ? Self.publishedListing(of: submissionID) : nil
-        }
-        // Not published: a hike waiting for a reviewer looks the same as one
+        let isPublished = scenario == .published || (scenario == .takenDown && kind == .route && onlyYes.take())
+        // Otherwise an upload waits for a reviewer, which looks the same as one
         // that was declined.
-        guard scenario == .published else { return nil }
-        // A listing of this submission's own and not one of the seeded rows, or
-        // a withdrawal request would name another hike's record.
-        return Self.publishedListing(of: submissionID)
-    }
-
-    /// The listing a reviewer would have created from `submissionID`. Its id is
-    /// what matters: a withdrawal request names it.
-    private static func publishedListing(of submissionID: String) -> CommunityListing {
-        CommunityListing(
-            id: "seeded-listing-\(submissionID)",
-            submissionID: submissionID,
-            title: "Published by a reviewer",
-            authorName: "",
-            authorID: "seeded-reviewer",
-            hikeDate: Self.hikeDate,
-            distanceMeters: 0,
-            photoCount: 0,
-            latitude: Self.startLatitude,
-            longitude: Self.startLongitude,
-            publishedAt: Self.publishedDate
-        )
+        guard isPublished else { return nil }
+        // Of this submission's own and not of a seeded row, or a withdrawal
+        // request would name another hike's record.
+        return switch kind {
+        case .route: "seeded-listing-\(submissionID)"
+        case .photos: "seeded-contribution-\(submissionID)"
+        }
     }
 
     /// One read's worth of answer, or the failure the scenario promises.

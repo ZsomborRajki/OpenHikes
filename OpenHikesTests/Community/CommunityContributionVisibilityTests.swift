@@ -166,7 +166,7 @@ struct CommunityContributionVisibilityTests {
     func aHalfFailedTakedownKeepsItsPages(sets: [String]) async throws {
         let detail = Self.detail(own: 0, sets.map { Self.contribution(id: $0, authorID: "author-\($0)") })
         let transport = StubCommunityTransport()
-        transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .unreachable))
+        transport.takeDownResult = .success(.unlisted(cleanupFailure: .unreachable))
         let review = CommunityReviewQueue(transport: transport)
         let gallery = Self.gallery(over: detail, review: review)
         let photos = try #require(

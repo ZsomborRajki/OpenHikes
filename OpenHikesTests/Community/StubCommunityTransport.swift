@@ -31,8 +31,8 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         /// reported none.
         var titleAreas: [CommunitySearchArea?] = []
         var detailRequests: [String] = []
-        /// The submission ids publication checks asked about.
-        var publicationChecks: [String] = []
+        /// The submissions publication checks asked about, by kind.
+        var publicationChecks: [CommunityUploadKind: [String]] = [:]
         /// The submissions asked after by name.
         var submissionChecks: [String] = []
         /// The exclusion set each listing request carried.
@@ -48,28 +48,28 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         /// What was published, held whole: the values the reviewer saw are the
         /// ones that have to go.
         var published: [CommunityPendingSubmission] = []
-        var declined: [CommunityPendingSubmission] = []
-        var takenDown: [String] = []
+        /// The submissions declined, by kind.
+        var declined: [CommunityUploadKind: [String]] = [:]
+        var takenDown: [Takedown] = []
         /// Each photo edit a reviewer made: the submission it was about and
         /// the photographs they kept.
-        var photoEdits: [(submissionID: String, kept: [CommunityKeptPhoto])] = []
+        var photoEdits: [(kind: CommunityUploadKind, submissionID: String, kept: [CommunityKeptPhoto])] = []
         /// The contributions uploaded, held whole.
         var photoDrafts: [CommunityPhotoDraft] = []
-        /// The photo submissions publication checks asked about.
-        var contributionChecks: [String] = []
         /// The listings contributed photographs were asked for, and the
         /// exclusion set each request carried.
         var contributionRequests: [(listingID: String, excluding: Set<String>)] = []
         var publishedPhotos: [CommunityPendingPhotos] = []
-        var declinedPhotos: [CommunityPendingPhotos] = []
-        var takenDownPhotos: [CommunityPhotoAttribution] = []
-        /// Each photo edit a reviewer made to a *contribution*.
-        var contributionPhotoEdits: [(submissionID: String, kept: [CommunityKeptPhoto])] = []
-        /// The submissions a queue write was made for: the notice
-        /// ``submit(_:)`` saves after an upload, and every repair.
-        var queueAttempts: [String] = []
-        /// The same, for a contributed set of photographs.
-        var photoQueueAttempts: [String] = []
+        /// The submissions a queue write was made for, by kind: the notice
+        /// saved after an upload, and every repair.
+        var queueAttempts: [CommunityUploadKind: [String]] = [:]
+    }
+
+    /// What one takedown was asked to delete.
+    struct Takedown: Equatable, Sendable {
+        var kind: CommunityUploadKind
+        var publishedID: String
+        var submissionID: String
     }
 
     /// What each call answers. Set before the call.
@@ -89,9 +89,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// default, because a count of zero captions the pill.
     var curatedOutcome: CuratedTrailOutcome = .trails(1)
     var detailResult: Result<CommunityHikeDetail, CommunityFailure>?
-    /// What a publication check answers. `nil`, the default, is not published
-    /// yet.
-    var publicationResult: Result<CommunityListing?, CommunityFailure> = .success(nil)
+    /// What a publication check answers, by kind: the published record's name.
+    /// A kind left out is not published yet.
+    var publicationResults: [CommunityUploadKind: Result<String?, CommunityFailure>] = [:]
     /// Whether a submission is still there. An `any Error`, so that a suite can
     /// script a cancellation.
     var holdsSubmissionResult: Result<Bool, any Error> = .success(true)
@@ -106,23 +106,15 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         .success([])
     /// What a contributed set's own fetch answers, for the review screen.
     var pendingPhotosResult: Result<CommunityPhotoContribution, CommunityFailure>?
-    /// The record a photo submission was published as. `nil`, the default, is
-    /// not published yet.
-    var contributionResult: Result<String?, CommunityFailure> = .success(nil)
-    var publishPhotosResult: Result<CommunityPhotoContribution, CommunityFailure>?
     /// The detail a pending preview loads, or ``detailResult`` when unset.
     var pendingDetailResult: Result<CommunityHikeDetail, CommunityFailure>?
-    /// What publishing answers. Unset, a listing built from what was handed
-    /// in.
-    var publishResult: Result<CommunityListing, CommunityFailure>?
+    /// What publishing answers, of either kind.
+    var publishResult: Result<Void, CommunityFailure> = .success(())
     var declineResult: Result<Void, CommunityFailure> = .success(())
     /// What editing a submission's photographs answers.
     var keepPhotosResult: Result<Void, CommunityFailure> = .success(())
-    /// What taking a hike down answers: how far it got.
+    /// What a takedown answers, of either kind: how far it got.
     var takeDownResult: Result<CommunityTakedownOutcome, CommunityFailure> = .success(.complete)
-    /// The same for a contribution's photographs, so that a suite can fail one
-    /// alone.
-    var takeDownPhotosResult: Result<CommunityTakedownOutcome, CommunityFailure> = .success(.complete)
     /// Holds a listing answer, so that two requests can overlap.
     var beforeListingsReturn: (@Sendable () async -> Void)?
     /// Holds a submission, and is handed the draft, whose staging directory
@@ -130,9 +122,6 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     var beforeSubmissionReturns: (@Sendable (CommunitySubmissionDraft) async -> Void)?
     /// The same for a contribution.
     var beforePhotoSubmissionReturns: (@Sendable (CommunityPhotoDraft) async -> Void)?
-    /// Holds the check on a contribution, so that a second set can be sent
-    /// while it waits.
-    var beforeContributionReturns: (@Sendable () async -> Void)?
     /// A slower OpenStreetMap half: the scripted rows go up through
     /// `firstHalf` at once, and the answer waits on `gate` and adds `rows`.
     /// `nil`, the default, answers in one piece.
@@ -150,8 +139,8 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// transport's last cancellation check, where it returns a detail and does
     /// not throw.
     var beforeDetailReturns: (@Sendable () async -> Void)?
-    /// Holds a publication check, so that the hike can be shared again while
-    /// it waits.
+    /// Holds a publication check, so that the upload can be sent again while it
+    /// waits.
     var beforePublicationReturns: (@Sendable () async -> Void)?
     /// Holds the answer about a submission, so that the hike can change while
     /// it waits.
@@ -179,18 +168,11 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         state.withLock { $0.submissions.append(draft) }
         await beforeSubmissionReturns?(draft)
         let submissionID = try submissionResult.get()
-        state.withLock { $0.queueAttempts.append(submissionID) }
+        state.withLock { $0.queueAttempts[.route, default: []].append(submissionID) }
         if let failure = nextQueueingFailure() {
             throw CommunityQueueingFailure(submissionID: submissionID, failure: failure)
         }
         return submissionID
-    }
-
-    @concurrent
-    func publication(of submissionID: String) async throws -> CommunityListing? {
-        state.withLock { $0.publicationChecks.append(submissionID) }
-        await beforePublicationReturns?()
-        return try publicationResult.get()
     }
 
     /// With ``curatedHalf`` set, a slow Overpass; otherwise the answer in one
@@ -280,48 +262,10 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     }
 
     @concurrent
-    func keepOnlyPhotos(
-        _ kept: [CommunityKeptPhoto],
-        of pending: CommunityPendingSubmission,
-        staging: URL
-    ) async throws {
-        state.withLock { $0.photoEdits.append((pending.submissionID, kept)) }
-        try keepPhotosResult.get()
-    }
-
-    @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
+    func publish(_ pending: CommunityPendingSubmission) async throws {
         state.withLock { $0.published.append(pending) }
         await beforePublishReturns?()
-        if let publishResult { return try publishResult.get() }
-        // Built from what went in, as the real transport reads its answer off
-        // the record it wrote.
-        return CommunityListing(
-            id: "listing-for-\(pending.submissionID)",
-            submissionID: pending.submissionID,
-            title: pending.title,
-            authorName: pending.authorName,
-            authorID: pending.authorID,
-            hikeDate: pending.hikeDate,
-            distanceMeters: pending.distanceMeters,
-            photoCount: pending.photoCount,
-            latitude: pending.latitude,
-            longitude: pending.longitude,
-            publishedAt: pending.noticedAt
-        )
-    }
-
-    @concurrent
-    func decline(_ pending: CommunityPendingSubmission) async throws {
-        state.withLock { $0.declined.append(pending) }
-        try declineResult.get()
-    }
-
-    @concurrent
-    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
-        state.withLock { $0.takenDown.append(listing.id) }
-        await beforeTakeDownReturns?()
-        return try takeDownResult.get()
+        try publishResult.get()
     }
 
     // MARK: - Contributed photographs
@@ -331,18 +275,11 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         state.withLock { $0.photoDrafts.append(draft) }
         await beforePhotoSubmissionReturns?(draft)
         let submissionID = try submissionResult.get()
-        state.withLock { $0.photoQueueAttempts.append(submissionID) }
+        state.withLock { $0.queueAttempts[.photos, default: []].append(submissionID) }
         if let failure = nextQueueingFailure() {
             throw CommunityQueueingFailure(submissionID: submissionID, failure: failure)
         }
         return submissionID
-    }
-
-    @concurrent
-    func contribution(of photoSubmissionID: String) async throws -> String? {
-        state.withLock { $0.contributionChecks.append(photoSubmissionID) }
-        await beforeContributionReturns?()
-        return try contributionResult.get()
     }
 
     @concurrent
@@ -375,47 +312,10 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     }
 
     @concurrent
-    func keepOnlyPhotos(
-        _ kept: [CommunityKeptPhoto],
-        ofPending pending: CommunityPendingPhotos,
-        staging: URL
-    ) async throws {
-        state.withLock { recording in
-            recording.contributionPhotoEdits.append((pending.photoSubmissionID, kept))
-        }
-        try keepPhotosResult.get()
-    }
-
-    @concurrent
-    func publishPhotos(
-        _ pending: CommunityPendingPhotos
-    ) async throws -> CommunityPhotoContribution {
+    func publishPhotos(_ pending: CommunityPendingPhotos) async throws {
         state.withLock { $0.publishedPhotos.append(pending) }
         await beforePublishReturns?()
-        if let publishPhotosResult { return try publishPhotosResult.get() }
-        return CommunityPhotoContribution(
-            id: "contribution-for-\(pending.photoSubmissionID)",
-            photoSubmissionID: pending.photoSubmissionID,
-            authorName: pending.authorName,
-            authorID: pending.authorID,
-            publishedAt: pending.noticedAt,
-            photoPins: [],
-            photoFileURLs: [],
-            photosOnRecord: pending.photoCount
-        )
-    }
-
-    @concurrent
-    func declinePhotos(_ pending: CommunityPendingPhotos) async throws {
-        state.withLock { $0.declinedPhotos.append(pending) }
-        try declineResult.get()
-    }
-
-    @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
-        state.withLock { $0.takenDownPhotos.append(contribution) }
-        await beforeTakeDownReturns?()
-        return try takeDownPhotosResult.get()
+        try publishResult.get()
     }
 }
 

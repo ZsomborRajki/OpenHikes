@@ -18,6 +18,13 @@ extension CommunityReviewQueueTests {
         authorID: "author-1"
     )
 
+    /// What a takedown of ``photos`` is asked to delete.
+    private static let photosTakedown = StubCommunityTransport.Takedown(
+        kind: .photos,
+        publishedID: "contribution-1",
+        submissionID: "photo-submission-1"
+    )
+
     /// The contribution was published, so it has no notice to drop and the
     /// launch's answer stands. The trail behind the gallery stops drawing it by
     /// this id (`CommunityContributionVisibilityTests`).
@@ -48,7 +55,7 @@ extension CommunityReviewQueueTests {
     @Test("an unlisting whose cleanup failed hides the photographs and reports the failure")
     func aPartialTakeDownHidesThePhotographs() async throws {
         let transport = StubCommunityTransport()
-        transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .unreachable))
+        transport.takeDownResult = .success(.unlisted(cleanupFailure: .unreachable))
         let queue = CommunityReviewQueue(transport: transport)
 
         let outcome = try await queue.takeDown(Self.photos)
@@ -62,7 +69,7 @@ extension CommunityReviewQueueTests {
     @Test("a takedown that removed nothing hides nothing")
     func aFailedTakeDownHidesNothing() async {
         let transport = StubCommunityTransport()
-        transport.takeDownPhotosResult = .failure(.unreachable)
+        transport.takeDownResult = .failure(.unreachable)
         let queue = CommunityReviewQueue(transport: transport)
 
         await #expect(throws: CommunityFailure.unreachable) {
@@ -77,14 +84,14 @@ extension CommunityReviewQueueTests {
         let transport = StubCommunityTransport()
         let queue = CommunityReviewQueue(transport: transport)
 
-        transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .unreachable))
+        transport.takeDownResult = .success(.unlisted(cleanupFailure: .unreachable))
         _ = try await queue.takeDown(Self.photos)
-        transport.takeDownPhotosResult = .success(.complete)
+        transport.takeDownResult = .success(.complete)
         let retried = try await queue.takeDown(Self.photos)
 
         #expect(retried == .complete)
         #expect(queue.takenDownContributions == [Self.photos.contributionID])
-        #expect(transport.recording.takenDownPhotos == [Self.photos, Self.photos])
+        #expect(transport.recording.takenDown == [Self.photosTakedown, Self.photosTakedown])
     }
 
     /// A connection that is still gone fails the second try at the published
@@ -95,9 +102,9 @@ extension CommunityReviewQueueTests {
         let transport = StubCommunityTransport()
         let queue = CommunityReviewQueue(transport: transport)
 
-        transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .notPermitted))
+        transport.takeDownResult = .success(.unlisted(cleanupFailure: .notPermitted))
         _ = try await queue.takeDown(Self.photos)
-        transport.takeDownPhotosResult = .failure(.unreachable)
+        transport.takeDownResult = .failure(.unreachable)
         for _ in 1...2 {
             #expect(try await queue.takeDown(Self.photos) == .unlisted(cleanupFailure: .unreachable))
         }
@@ -137,7 +144,7 @@ extension CommunityReviewQueueTests {
 
         #expect(queue.beginDecision(about: submissionID))
         #expect(try await takeDown() == nil, "nothing goes out beside a publish")
-        #expect(transport.recording.takenDown.isEmpty && transport.recording.takenDownPhotos.isEmpty)
+        #expect(transport.recording.takenDown.isEmpty)
         #expect(queue.takenDownContributions.isEmpty)
         queue.endDecision(about: submissionID)
 

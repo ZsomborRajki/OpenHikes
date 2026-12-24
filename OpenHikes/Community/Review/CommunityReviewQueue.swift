@@ -205,9 +205,7 @@ final class CommunityReviewQueue {
     func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome? {
         // A curated route has none, and no record to delete.
         guard let submissionID = listing.submissionID else { return nil }
-        return try await takeDown(publicationOf: submissionID) { transport in
-            try await transport.takeDown(listing)
-        }
+        return try await takeDown(.route, published: listing.id, submissionID: submissionID)
     }
 
     /// Takes a published contribution's photographs down, on the same terms,
@@ -217,9 +215,11 @@ final class CommunityReviewQueue {
     /// the first delete lands, and never on a throw, which says that nothing
     /// was removed.
     func takeDown(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome? {
-        let outcome = try await takeDown(publicationOf: contribution.photoSubmissionID) { transport in
-            try await transport.takeDownPhotos(contribution)
-        }
+        let outcome = try await takeDown(
+            .photos,
+            published: contribution.contributionID,
+            submissionID: contribution.photoSubmissionID
+        )
         if outcome != nil { takenDownContributions.insert(contribution.contributionID) }
         return outcome
     }
@@ -227,14 +227,15 @@ final class CommunityReviewQueue {
     /// A second try after an unlisting never throws: whichever delete it failed
     /// at, only the cleanup is left.
     private func takeDown(
-        publicationOf submissionID: String,
-        sending request: (any CommunityTransporting) async throws -> CommunityTakedownOutcome
+        _ kind: CommunityUploadKind,
+        published publishedID: String,
+        submissionID: String
     ) async throws -> CommunityTakedownOutcome? {
         let wasUnlisted = unlisted.contains(submissionID)
         guard let transport, beginDecision(about: submissionID) else { return nil }
         defer { endDecision(about: submissionID) }
         do {
-            let outcome = try await request(transport)
+            let outcome = try await transport.takeDown(kind, published: publishedID, submissionID: submissionID)
             switch outcome {
             case .complete:
                 // A publish whose answer was lost has left its row here.

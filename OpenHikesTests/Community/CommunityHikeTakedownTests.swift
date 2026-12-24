@@ -19,9 +19,6 @@ import Testing
 
 @Suite("Community hike takedown")
 struct CommunityHikeTakedownTests {
-    /// The two records behind one published hike.
-    private static let hike = CommunityListing.stub(id: "listing-1", submissionID: "submission-1")
-
     /// What the transport answered, `nil` for a thrown `CancellationError`, and
     /// which records it was asked to delete, in the order it asked.
     private typealias Run = (answer: Result<CommunityTakedownOutcome, CommunityFailure>?, deleted: [String])
@@ -44,15 +41,13 @@ struct CommunityHikeTakedownTests {
         (CommunityFailure.unreachable, .unreachable),
     ]
 
-    /// Takes `listing` down against deletes that succeed unless told
-    /// otherwise.
+    /// Takes down the hike whose records are `listing-1` and `submission-1`,
+    /// against deletes that succeed unless told otherwise.
     ///
     /// - Parameters:
-    ///   - listing: What is taken down.
     ///   - listingError: What deleting the listing raises, if anything.
     ///   - submissionError: What deleting the submission raises, if anything.
     private static func takeDown(
-        _ listing: CommunityListing = hike,
         listingError: (any Error)? = nil,
         submissionError: (any Error)? = nil
     ) async throws -> Run {
@@ -63,7 +58,11 @@ struct CommunityHikeTakedownTests {
         if let listingError { database.refuseDeletes(of: ["listing-1"], with: listingError) }
         if let submissionError { database.refuseDeletes(of: ["submission-1"], with: submissionError) }
         do {
-            let outcome = try await database.transport.takeDown(listing)
+            let outcome = try await database.transport.takeDown(
+                .route,
+                published: "listing-1",
+                submissionID: "submission-1"
+            )
             return (.success(outcome), database.deletions)
         } catch let failure as CommunityFailure {
             return (.failure(failure), database.deletions)
@@ -143,24 +142,6 @@ struct CommunityHikeTakedownTests {
 
         #expect(run.answer == .success(.unlisted(cleanupFailure: .unreachable)))
         #expect(run.deleted == ["listing-1", "submission-1"])
-    }
-
-    /// A listing with no submission has nothing behind it to delete, so its
-    /// unlisting, or finding it already unlisted, is the whole takedown.
-    @Test("a listing with no submission is done once it is unlisted")
-    func noSubmission() async throws {
-        var listing = Self.hike
-        listing.origin = .openStreetMap(relationID: 1, facts: CuratedTrailFacts(tags: [:], route: []))
-        #expect(listing.submissionID == nil)
-
-        let unlisted = try await Self.takeDown(listing)
-        let alreadyGone = try await Self.takeDown(listing, listingError: CKError(.unknownItem))
-        let refused = try await Self.takeDown(listing, listingError: CKError(.permissionFailure))
-
-        #expect(unlisted.answer == .success(.complete))
-        #expect(alreadyGone.answer == .success(.complete))
-        #expect(refused.answer == .failure(.notPermitted))
-        #expect([unlisted, alreadyGone, refused].map(\.deleted) == Array(repeating: ["listing-1"], count: 3))
     }
 
     /// Two reviewers on one hike, or the same takedown run twice: records

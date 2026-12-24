@@ -66,7 +66,7 @@ enum CommunityUploadCheck {
 
         let resultID: String?
         do {
-            resultID = try await publishedRecord(of: kind, from: submissionID, through: transport)
+            resultID = try await transport.publishedRecord(of: kind, submissionID: submissionID)
         } catch {
             logger.debug(
                 """
@@ -79,19 +79,6 @@ enum CommunityUploadCheck {
         }
         guard let resultID else { return false }
         return record(resultID, of: submissionID, as: kind, on: hike, save: save)
-    }
-
-    /// The name of the record `submissionID` was published as, or `nil` if
-    /// there is none.
-    static func publishedRecord(
-        of kind: CommunityUploadKind,
-        from submissionID: String,
-        through transport: any CommunityTransporting
-    ) async throws -> String? {
-        switch kind {
-        case .route: try await transport.publication(of: submissionID)?.id
-        case .photos: try await transport.contribution(of: submissionID)
-        }
     }
 
     /// Writes down that `submissionID` was published as `resultID`.

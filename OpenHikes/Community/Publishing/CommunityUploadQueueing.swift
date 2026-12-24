@@ -29,14 +29,8 @@ import OpenHikesData
 import os
 import SwiftData
 
-/// Which of a hike's two uploads is being talked about, by the columns each
-/// uses.
-enum CommunityUploadKind {
-    /// Photographs contributed to a trail that was already in the list.
-    case photos
-    /// The hike itself, with its details and pictures.
-    case route
-
+/// The columns of a hike each kind of upload uses.
+extension CommunityUploadKind {
     /// The mirrored column naming the submission this hike last sent.
     var submission: ReferenceWritableKeyPath<Hike, String?> {
         switch self {
@@ -241,7 +235,7 @@ enum CommunityUploadQueueing {
     ///    never answered may have landed, and a second one would put a
     ///    published submission back in front of a reviewer.
     /// 4. **Save the notice**, which may be repeated
-    ///    (``CommunityTransporting/queueForReview(submissionID:)``).
+    ///    (``CommunityTransporting/queueForReview(_:submissionID:)``).
     ///
     /// - Returns: ``CommunitySendOutcome/submitted`` when there is nothing left
     ///   to do, ``CommunitySendOutcome/unfinished(_:)`` when there still is, and
@@ -336,11 +330,7 @@ enum CommunityUploadQueueing {
     ) async -> CommunitySendOutcome {
         CommunityPublisher.markSent(upload.photoIDs, on: hike)
         // Asked by name, because the check reads the columns.
-        let resultID = try? await CommunityUploadCheck.publishedRecord(
-            of: kind,
-            from: upload.submissionID,
-            through: transport
-        )
+        let resultID = try? await transport.publishedRecord(of: kind, submissionID: upload.submissionID)
         guard hike.isAttached else { return .refused(.noLongerAvailable) }
         guard resultID == nil else {
             clearDebt(of: kind, for: upload.submissionID, on: hike)
@@ -360,7 +350,7 @@ enum CommunityUploadQueueing {
         save: (ModelContext) throws -> Void
     ) async -> CommunitySendOutcome {
         do {
-            try await queue(kind, submissionID: submissionID, through: transport)
+            try await transport.queueForReview(kind, submissionID: submissionID)
         } catch {
             let failure = CommunityFailure(error)
             if failure == .uploadGone {
@@ -379,17 +369,6 @@ enum CommunityUploadQueueing {
         clearDebt(of: kind, for: submissionID, on: hike)
         commit(hike, save: save, failureMessage: "Queued an upload for review but could not record it locally")
         return .submitted
-    }
-
-    private static func queue(
-        _ kind: CommunityUploadKind,
-        submissionID: String,
-        through transport: any CommunityTransporting
-    ) async throws {
-        switch kind {
-        case .route: try await transport.queueForReview(submissionID: submissionID)
-        case .photos: try await transport.queuePhotosForReview(submissionID: submissionID)
-        }
     }
 
     /// Lets go of an upload whose submission is not there: it never landed, or

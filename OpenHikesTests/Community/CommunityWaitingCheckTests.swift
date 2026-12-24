@@ -25,24 +25,7 @@ struct CommunityWaitingCheckTests {
     }
 
     private static func publish(_ kind: CommunityUploadKind, through transport: StubCommunityTransport) {
-        switch kind {
-        case .route:
-            transport.publicationResult = .success(CommunityListing(
-                id: "result-1",
-                submissionID: "sub-1",
-                title: "Pilis Ridge",
-                authorName: "Anna",
-                authorID: "author-1",
-                hikeDate: .now,
-                distanceMeters: 1000,
-                photoCount: 0,
-                latitude: 47.7,
-                longitude: 18.9,
-                publishedAt: .now
-            ))
-        case .photos:
-            transport.contributionResult = .success("result-1")
-        }
+        transport.publicationResults = [kind: .success("result-1")]
     }
 
     // MARK: The three answers
@@ -134,8 +117,7 @@ struct CommunityWaitingCheckTests {
         let context = try Fixture.modelContext()
         let hike = Self.waitingHike(kind, in: context)
         let transport = StubCommunityTransport()
-        transport.publicationResult = .failure(.unreachable)
-        transport.contributionResult = .failure(.unreachable)
+        transport.publicationResults = [.route: .failure(.unreachable), .photos: .failure(.unreachable)]
         transport.holdsSubmissionResult = .success(false)
 
         await #expect(throws: CommunityFailure.unreachable) {
@@ -159,7 +141,6 @@ struct CommunityWaitingCheckTests {
             #expect(standing == .notWaiting)
         }
         #expect(transport.recording.publicationChecks.isEmpty)
-        #expect(transport.recording.contributionChecks.isEmpty)
         #expect(transport.recording.submissionChecks.isEmpty)
     }
 

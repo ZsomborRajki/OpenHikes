@@ -41,7 +41,9 @@ struct CommunityPreviewTakedownTests {
         #expect(session.unlistedCleanupFailure == .unavailable("submission"))
         #expect(session.takeDownFailure == nil)
         #expect(!isTakingDown)
-        #expect(transport.recording.takenDown == [listing.id])
+        #expect(transport.recording.takenDown == [
+            .init(kind: .route, publishedID: "listing-1", submissionID: "submission-1"),
+        ])
     }
 
     /// The hike is off everybody's list already, so "Couldn’t take it down"
