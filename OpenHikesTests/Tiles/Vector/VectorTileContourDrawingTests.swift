@@ -42,16 +42,10 @@ struct VectorTileContourDrawingTests {
         of tile: VectorTileAddress,
         layers: [VectorTileFixture.Layer] = [land]
     ) throws -> [UInt8] {
-        let image = try #require(VectorTileRasterizer.image(
-            of: try VectorTileFixture.decoded(layers),
-            from: tile,
-            drawing: tile,
-            language: "en",
-            height: VectorTileFixture.height,
-            palette: .terrain,
-            relief: VectorTileRelief(heights: hillside(under: tile), style: .light)
-        ))
-        return try VectorTileFixture.rgba(of: image)
+        let relief = VectorTileRelief(heights: hillside(under: tile), style: .light)
+        return try VectorTileFixture.rgba(
+            of: VectorTileFixture.image(layers, from: tile, palette: .terrain, relief: relief)
+        )
     }
 
     /// The box around every pixel that differs between two pictures, rows

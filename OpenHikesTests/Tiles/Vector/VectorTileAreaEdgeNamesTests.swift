@@ -198,6 +198,6 @@ struct VectorTileAreaEdgeNamesTests {
         let address = VectorTileAddress(z: 13, x: 4400, y: 2900)
         let area = VectorTileFixture.Layer(name: VectorTileRasterizer.protectedAreasLayer, features: [feature])
         let layers = [VectorTileFixture.land, area]
-        return try #require(try VectorTileFixture.image(layers, from: address, drawing: address))
+        return try VectorTileFixture.image(layers, from: address)
     }
 }

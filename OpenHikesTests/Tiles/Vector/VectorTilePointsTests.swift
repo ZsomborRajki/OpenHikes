@@ -230,17 +230,7 @@ struct VectorTilePointsTests {
 
     @Test("a point's icon is drawn on the map, in its fill")
     func iconIsDrawn() throws {
-        let fuel = poi(["kind": .string("fuel")])
-        let decoded = try VectorTileFixture.decoded([VectorTileFixture.land, .init(name: "pois", features: [fuel])])
-
-        let image = try #require(VectorTileRasterizer.image(
-            of: decoded,
-            from: tile,
-            drawing: tile,
-            language: "en",
-            height: VectorTileFixture.height,
-            points: VectorTilePointSet(style: try Self.style(), icons: SquareIcons())
-        ))
+        let image = try draw([poi(["kind": .string("fuel")])])
 
         #expect(try pixel(image, x: Int(side / 2), y: Int(side / 2)) == [0xFF, 0, 0])
     }
@@ -249,20 +239,10 @@ struct VectorTilePointsTests {
     /// other point, as Stephansplatz's square does on 15/17874/11362.
     @Test("a station's icon claims its room before the other points' icons")
     func stationClaimsRoomFirst() throws {
-        let pois = VectorTileFixture.Layer(name: "pois", features: [
+        let image = try draw([
             poi(["kind": .string("fuel"), "min_zoom": .double(14)]),
             poi(["kind": .string("station"), "min_zoom": .double(16)]),
         ])
-        let decoded = try VectorTileFixture.decoded([VectorTileFixture.land, pois])
-
-        let image = try #require(VectorTileRasterizer.image(
-            of: decoded,
-            from: tile,
-            drawing: tile,
-            language: "en",
-            height: VectorTileFixture.height,
-            points: VectorTilePointSet(style: try Self.style(), icons: SquareIcons())
-        ))
 
         #expect(try pixel(image, x: Int(side / 2), y: Int(side / 2)) == [0, 0xFF, 0])
     }
@@ -312,16 +292,8 @@ struct VectorTilePointsTests {
     /// Icons that are squares of their fill.
     private struct SquareIcons: VectorTileIconDrawing {
         func image(asset: String, fill: CGColor?, size: CGSize) -> CGImage? {
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: nil,
-                      width: Int(size.width),
-                      height: Int(size.height),
-                      bitsPerComponent: 8,
-                      bytesPerRow: 0,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
+            // One that cannot be made has failed the test by here.
+            guard let context = try? VectorTileFixture.canvas(width: Int(size.width), height: Int(size.height))
             else { return nil }
             context.setFillColor(fill ?? VectorTileStyle.color("#000000"))
             context.fill(CGRect(origin: .zero, size: size))
@@ -340,6 +312,14 @@ struct VectorTilePointsTests {
     ) -> VectorTileFixture.Feature {
         let spot = position ?? (grid / 2, grid / 2)
         return .init(type: .point, properties: properties, geometry: VectorTileFixture.points([spot]), id: id)
+    }
+
+    private func draw(_ features: [VectorTileFixture.Feature]) throws -> CGImage {
+        try VectorTileFixture.image(
+            [VectorTileFixture.land, .init(name: "pois", features: features)],
+            from: tile,
+            points: VectorTilePointSet(style: try Self.style(), icons: SquareIcons())
+        )
     }
 
     private func candidates(_ features: [VectorTileFixture.Feature]) throws -> [VectorTilePoints.Candidate] {

@@ -173,8 +173,8 @@ struct VectorTileBuildingNamesTests {
         ])
         let address = tile(z: 15)
 
-        let alone = try #require(try VectorTileFixture.image([land, hall], from: address, drawing: address))
-        let crowded = try #require(try VectorTileFixture.image([land, hall, summit], from: address, drawing: address))
+        let alone = try VectorTileFixture.image([land, hall], from: address)
+        let crowded = try VectorTileFixture.image([land, hall, summit], from: address)
 
         #expect(try VectorTileFixture.image(alone, has: ink, tolerance: 24))
         #expect(try !VectorTileFixture.image(crowded, has: ink, tolerance: 24))

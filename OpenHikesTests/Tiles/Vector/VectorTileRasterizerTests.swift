@@ -265,14 +265,7 @@ struct VectorTileRasterizerTests {
 
     @Test("the PNG handed to the cache is the size it was drawn at")
     func pngKeepsItsSize() throws {
-        let decoded = try VectorTileFixture.decoded([land])
-        let drawn = try #require(VectorTileRasterizer.image(
-            of: decoded,
-            from: tile,
-            drawing: tile,
-            language: "en",
-            height: VectorTileFixture.height
-        ))
+        let drawn = try VectorTileFixture.image([land], from: tile)
         let png = try #require(VectorTileRasterizer.png(drawn))
         let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
@@ -320,14 +313,7 @@ struct VectorTileRasterizerTests {
         at target: VectorTileAddress,
         extras: [VectorTileFixture.Layer] = []
     ) throws -> CGImage {
-        let decoded = try VectorTileFixture.decoded(layers).merging(VectorTileFixture.decoded(extras))
-        return try #require(VectorTileRasterizer.image(
-            of: decoded,
-            from: source,
-            drawing: target,
-            language: "en",
-            height: VectorTileFixture.height
-        ))
+        try VectorTileFixture.image(layers, from: source, drawing: target, extras: extras)
     }
 
     /// Whether the pixel at `x`, `y` (from the top left) is `hex`, give or take

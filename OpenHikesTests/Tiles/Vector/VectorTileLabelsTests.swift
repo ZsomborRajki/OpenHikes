@@ -289,33 +289,21 @@ struct VectorTileLabelsTests {
     /// CoreText reads a stroke of no width as a fill in its default black,
     /// and Carto sets a private car park's name with no halo.
     @Test("a name with no halo is drawn in its ink alone, with nothing black under it")
-    func noHaloDrawsNoOutline() {
+    func noHaloDrawsNoOutline() throws {
         let canvas = 64
         var fonts = LabelFonts(language: "en")
         let font = fonts.font(size: 20, face: .regular)
         let cyan = VectorTileStyle.color("#00FFFF")
         let name = InkedText("Wg", font: font, color: cyan, unit: 1, haloWidth: 0)
-        var bytes = [UInt8](repeating: 0, count: canvas * canvas * 4)
+        let context = try VectorTileFixture.canvas(width: canvas, height: canvas)
 
-        bytes.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: canvas,
-                      height: canvas,
-                      bitsPerComponent: 8,
-                      bytesPerRow: canvas * 4,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.setFillColor(VectorTileStyle.color("#FFFFFF"))
-            context.fill(CGRect(x: 0, y: 0, width: canvas, height: canvas))
-            let baseline = CGPoint(x: 8, y: 24)
-            name.drawHalo(at: baseline, context: context)
-            name.drawInk(at: baseline, context: context)
-        }
+        context.setFillColor(VectorTileStyle.color("#FFFFFF"))
+        context.fill(CGRect(x: 0, y: 0, width: canvas, height: canvas))
+        let baseline = CGPoint(x: 8, y: 24)
+        name.drawHalo(at: baseline, context: context)
+        name.drawInk(at: baseline, context: context)
 
+        let bytes = try VectorTileFixture.rgba(of: #require(context.makeImage()))
         let red = stride(from: 0, to: bytes.count, by: 4).map { bytes[$0] }
         let green = stride(from: 1, to: bytes.count, by: 4).map { bytes[$0] }
         #expect(red.contains { $0 < 100 })
@@ -325,14 +313,7 @@ struct VectorTileLabelsTests {
     /// Pixels near the middle darker than any fill the style uses: the ink of
     /// a name.
     private func darkPixels(_ layers: [VectorTileFixture.Layer]) throws -> Int {
-        let decoded = try VectorTileFixture.decoded(layers)
-        let image = try #require(VectorTileRasterizer.image(
-            of: decoded,
-            from: tile,
-            drawing: tile,
-            language: "en",
-            height: VectorTileFixture.height
-        ))
+        let image = try VectorTileFixture.image(layers, from: tile)
         let width = image.width
         let pixels = try VectorTileFixture.rgba(of: image)
         let middle = width / 2

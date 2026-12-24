@@ -19,9 +19,7 @@ struct VectorTileFixtureTests {
 
     @Test("a picture that cannot be read fails the test, and gives no pixels")
     func unreadablePictureFails() throws {
-        let image = try #require(
-            try VectorTileFixture.image([VectorTileFixture.land], from: tile, drawing: tile)
-        )
+        let image = try VectorTileFixture.image([VectorTileFixture.land], from: tile)
         var gavePixels = false
 
         // Four bytes of premultiplied RGBA are no format a CMYK canvas has.

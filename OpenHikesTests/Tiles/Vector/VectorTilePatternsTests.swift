@@ -190,7 +190,7 @@ struct VectorTilePatternsTests {
     private let pictureSide = 200
 
     private func picture() throws -> CGImage {
-        let context = try #require(canvas(width: pictureSide, height: pictureSide))
+        let context = try VectorTileFixture.canvas(width: pictureSide, height: pictureSide)
         let data = try #require(context.data).bindMemory(to: UInt8.self, capacity: pictureSide * pictureSide * 4)
         for row in 0..<pictureSide {
             for column in 0..<pictureSide {
@@ -204,23 +204,10 @@ struct VectorTilePatternsTests {
         return try #require(context.makeImage())
     }
 
-    private func canvas(width: Int, height: Int) -> CGContext? {
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        return CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: space,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )
-    }
-
     /// A canvas the size of a tile's picture, its y running down as the
     /// rasterizer's does.
     private func tileCanvas() throws -> CGContext {
-        let context = try #require(canvas(width: side, height: side))
+        let context = try VectorTileFixture.canvas(width: side, height: side)
         context.translateBy(x: 0, y: CGFloat(side))
         context.scaleBy(x: 1, y: -1)
         return context

@@ -111,7 +111,7 @@ struct VectorTilePaletteTests {
     func patternsAreTranslated() throws {
         // Half the picture solid green, a quarter the shared blue half
         // see-through, and the rest clear.
-        let icons = PatternStub(picture: PatternStub.picture(rows: [
+        let icons = PatternStub(picture: try PatternStub.picture(rows: [
             (0x00FF00, 255), (0x00FF00, 255), (0x112233, 128), (0x000000, 0),
         ]))
         let drawn = try #require(palette.pattern("carto-pattern-test", unit: 2, from: icons))
@@ -131,8 +131,8 @@ struct VectorTilePaletteTests {
     }
 
     @Test("Carto's palette draws the pattern as the catalog has it, and no palette draws one that is missing")
-    func patternsPassThrough() {
-        let icons = PatternStub(picture: PatternStub.picture(rows: [(0x00FF00, 255)]))
+    func patternsPassThrough() throws {
+        let icons = PatternStub(picture: try PatternStub.picture(rows: [(0x00FF00, 255)]))
         #expect(VectorTilePalette.carto.pattern("carto-pattern-test", unit: 2, from: icons) === icons.picture)
         let none = PatternStub(picture: nil)
         #expect(palette.pattern("carto-pattern-none", unit: 2, from: none) == nil)
@@ -140,8 +140,8 @@ struct VectorTilePaletteTests {
     }
 
     @Test("a palette that changes none of a pattern's colors draws the catalog's own picture, read once")
-    func unchangedPatternsAreTheCatalogs() {
-        let icons = PatternStub(picture: PatternStub.picture(rows: [(0x00FF00, 255), (0x112233, 128)]))
+    func unchangedPatternsAreTheCatalogs() throws {
+        let icons = PatternStub(picture: try PatternStub.picture(rows: [(0x00FF00, 255), (0x112233, 128)]))
         for _ in 0..<2 {
             let drawn = VectorTilePalette.terrain.pattern("carto-pattern-unchanged", unit: 2, from: icons)
             #expect(drawn === icons.picture)
@@ -177,26 +177,16 @@ nonisolated private final class PatternStub: VectorTileIconDrawing, Sendable {
 
     /// A picture of as many bands as `rows`, top first, each one color at one
     /// opacity.
-    static func picture(rows: [(rgb: UInt32, alpha: UInt8)]) -> CGImage? {
+    static func picture(rows: [(rgb: UInt32, alpha: UInt8)]) throws -> CGImage {
         let height = rows.count * side
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                  data: nil,
-                  width: side,
-                  height: height,
-                  bitsPerComponent: 8,
-                  bytesPerRow: 0,
-                  space: space,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              )
-        else { return nil }
+        let context = try VectorTileFixture.canvas(width: side, height: height)
         for (index, row) in rows.enumerated() {
             let color = VectorTilePalette.color(rgb: row.rgb).copy(alpha: CGFloat(row.alpha) / 255)
             context.setFillColor(color ?? VectorTilePalette.color(rgb: row.rgb))
             // Core Graphics' rows run up.
             context.fill(CGRect(x: 0, y: height - (index + 1) * side, width: side, height: side))
         }
-        return context.makeImage()
+        return try #require(context.makeImage())
     }
 
     /// The middle pixel of each band of `image`, top first, its color with

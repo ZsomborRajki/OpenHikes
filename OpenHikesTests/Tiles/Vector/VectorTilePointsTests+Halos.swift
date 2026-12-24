@@ -44,20 +44,20 @@ extension VectorTilePointsTests {
         let baselines = stack.baselines(in: frame)
         #expect(stack.size.height.isApproximatelyEqual(to: frame.height, absoluteTolerance: 0.001))
 
-        let alone = Self.drawn(side: Int(side)) { context in
+        let alone = try Self.drawn(side: Int(side)) { context in
             stack.lines[0].drawInk(at: baselines[0], context: context)
         }
-        let lineAtATime = Self.drawn(side: Int(side)) { context in
+        let lineAtATime = try Self.drawn(side: Int(side)) { context in
             for (line, baseline) in zip(stack.lines, baselines) {
                 line.drawHalo(at: baseline, context: context)
                 line.drawInk(at: baseline, context: context)
             }
         }
-        let drawn = Self.drawn(side: Int(side)) { context in names.draw(into: context) }
+        let drawn = try Self.drawn(side: Int(side)) { context in names.draw(into: context) }
 
         // Only the pixels the letters cover whole: an edge's share of ink
         // shows its own line's halo through it, in either order.
-        let letters = alone.indices.filter { alone[$0].alpha == UInt8.max && Self.isInk(alone[$0]) }
+        let letters = alone.indices.filter { alone[$0].alpha == 255 && Self.isInk(alone[$0]) }
         #expect(!letters.isEmpty)
         // The second line's halo does reach the first line's letters: drawn
         // a line at a time, it covers some of them.
@@ -95,46 +95,24 @@ extension VectorTilePointsTests {
         )
     }
 
-    private struct Pixel {
-        let red: UInt8
-        let green: UInt8
-        let blue: UInt8
-        let alpha: UInt8
-    }
-
     /// A channel the ink fills, and one it leaves dark.
-    private static let full: UInt8 = 200
-    private static let dark: UInt8 = 40
-    private static let channels = 4
+    private static let full = 200
+    private static let dark = 40
 
-    private static func isInk(_ pixel: Pixel) -> Bool {
+    private static func isInk(_ pixel: Picture.Pixel) -> Bool {
         pixel.blue >= full && pixel.red <= dark && pixel.green <= dark
     }
 
     /// Each pixel of a transparent square of `side` that `draw` drew into,
     /// its y running down as a tile's does.
-    private static func drawn(side: Int, _ draw: (CGContext) -> Void) -> [Pixel] {
-        var bytes = [UInt8](repeating: 0, count: side * side * channels)
-        bytes.withUnsafeMutableBytes { buffer in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(
-                      data: buffer.baseAddress,
-                      width: side,
-                      height: side,
-                      bitsPerComponent: 8,
-                      bytesPerRow: side * channels,
-                      space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                  )
-            else { return }
-            context.translateBy(x: 0, y: CGFloat(side))
-            context.scaleBy(x: 1, y: -1)
-            context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-            context.setLineJoin(.round)
-            draw(context)
-        }
-        return stride(from: 0, to: bytes.count, by: channels).map { index in
-            Pixel(red: bytes[index], green: bytes[index + 1], blue: bytes[index + 2], alpha: bytes[index + 3])
-        }
+    private static func drawn(side: Int, _ draw: (CGContext) -> Void) throws -> [Picture.Pixel] {
+        let context = try VectorTileFixture.canvas(width: side, height: side)
+        context.translateBy(x: 0, y: CGFloat(side))
+        context.scaleBy(x: 1, y: -1)
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        context.setLineJoin(.round)
+        draw(context)
+        let picture = try Picture(#require(context.makeImage()))
+        return (0..<side * side).map { picture[$0 % side, $0 / side] }
     }
 }

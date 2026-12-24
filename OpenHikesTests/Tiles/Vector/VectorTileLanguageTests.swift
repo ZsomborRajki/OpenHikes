@@ -59,13 +59,7 @@ struct VectorTileLanguageTests {
     /// The tile as the tile server's client and a country's drawing draw it
     /// in `language`.
     private func drawn(in language: String) throws -> Data {
-        let image = try #require(VectorTileRasterizer.image(
-            of: try VectorTileFixture.decoded(layers, language: language),
-            from: Self.tile,
-            drawing: Self.tile,
-            language: language,
-            height: VectorTileFixture.height
-        ))
+        let image = try VectorTileFixture.image(layers, from: Self.tile, language: language)
         return try #require(VectorTileRasterizer.png(image))
     }
 

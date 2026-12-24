@@ -24,16 +24,11 @@ import UIKit
 
 @Suite("Tile renderer tile range")
 struct TileRendererTileRangeTests {
-    struct Tile: Hashable, CustomStringConvertible {
-        let x: Int
-        let y: Int
-        var description: String { "\(x)/\(y)" }
-    }
+    private typealias Tile = CachingTileOverlayRenderer.Tile
 
     private static let zoom = 10
     private static let tileCount = 1 << zoom
     private static let tileMapSize = MKMapSize.world.width / Double(tileCount)
-    private static let pixelsPerTile = 8
 
     /// An Alpine column and row at ``zoom``.
     private static let column = 544
@@ -48,10 +43,6 @@ struct TileRendererTileRangeTests {
             width: Double(columns.count) * tileMapSize,
             height: Double(rows.count) * tileMapSize
         )
-    }
-
-    private static func tiles(columns: ClosedRange<Int>, rows: ClosedRange<Int>) -> Set<Tile> {
-        Set(columns.flatMap { x in rows.map { Tile(x: x, y: $0) } })
     }
 
     private func solidTile() -> TileImage {
@@ -92,7 +83,7 @@ struct TileRendererTileRangeTests {
             autoSaveStore: sandbox.store
         )
         let image = solidTile()
-        for tile in Self.tiles(columns: columns, rows: rows) {
+        for tile in Tile.all(columns: columns, rows: rows) {
             let key = TileCacheKey.namespaced(
                 providerID: overlay.providerID,
                 z: Self.zoom,
@@ -101,41 +92,8 @@ struct TileRendererTileRangeTests {
             )
             sandbox.cache.cacheInMemory(image, storedAt: Date(), forKey: key)
         }
-        let renderer = CachingTileOverlayRenderer(overlay: overlay)
-
-        let ppt = Self.pixelsPerTile
-        let width = columns.count * ppt
-        let height = rows.count * ppt
-        let context = try #require(CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        // Flipped as MapKit's contexts are, so a row of memory is a row of
-        // map, then scaled and moved so the canvas spans the tiles around.
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: 1, y: -1)
-        let pixelsPerMapPoint = Double(ppt) / Self.tileMapSize
-        context.scaleBy(x: pixelsPerMapPoint, y: pixelsPerMapPoint)
-        context.translateBy(
-            x: -Double(columns.lowerBound) * Self.tileMapSize,
-            y: -Double(rows.lowerBound) * Self.tileMapSize
-        )
-        // The scale at which one of the overlay's tiles is one tile wide on
-        // screen, which is what makes the renderer read the level as ``zoom``.
-        let zoomScale = MKZoomScale(Double(overlay.tileSize.width) / Self.tileMapSize)
-        renderer.draw(mapRect, zoomScale: zoomScale, in: context)
-
-        let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
-        return Self.tiles(columns: columns, rows: rows).filter { tile in
-            let pixelX = (tile.x - columns.lowerBound) * ppt + ppt / 2
-            let pixelY = (tile.y - rows.lowerBound) * ppt + ppt / 2
-            return pixels[(pixelY * width + pixelX) * 4 + 3] != 0
-        }
+        return try CachingTileOverlayRenderer(overlay: overlay)
+            .drawPass(columns: columns, rows: rows, zoom: Self.zoom, over: mapRect)
     }
 
     /// The headline. MapKit draws an overlay one, two or four tiles across a
@@ -153,7 +111,7 @@ struct TileRendererTileRangeTests {
             (rows.lowerBound - 1)...(rows.upperBound + 1)
         )
 
-        #expect(painted == Self.tiles(columns: columns, rows: rows))
+        #expect(painted == Tile.all(columns: columns, rows: rows))
     }
 
     /// The other side of the edge: a rect that ends partway into a tile needs
@@ -174,7 +132,7 @@ struct TileRendererTileRangeTests {
             (Self.row - 1)...(Self.row + 1)
         )
 
-        #expect(painted == Self.tiles(columns: Self.column...(Self.column + 1), rows: Self.row...Self.row))
+        #expect(painted == Tile.all(columns: Self.column...(Self.column + 1), rows: Self.row...Self.row))
     }
 
     /// The guard on the range. A rect with no width, or no height, lying on a
@@ -212,7 +170,7 @@ struct TileRendererTileRangeTests {
             (Self.row - 1)...(Self.row + 2)
         )
 
-        #expect(painted == Self.tiles(columns: columns, rows: rows))
+        #expect(painted == Tile.all(columns: columns, rows: rows))
     }
 
     /// The last rows of the world end at its bottom edge. The row past it is
@@ -229,6 +187,6 @@ struct TileRendererTileRangeTests {
             (Self.tileCount - 3)...Self.tileCount
         )
 
-        #expect(painted == Self.tiles(columns: columns, rows: rows))
+        #expect(painted == Tile.all(columns: columns, rows: rows))
     }
 }

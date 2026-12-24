@@ -14,7 +14,6 @@
 
 import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import OpenHikesData
 import Testing
@@ -50,27 +49,9 @@ struct AutoSaveMemoryHitTests {
         store.setActiveHike(id: hikeID, route: Fixture.coordinates(Fixture.ridgeRoute), knownKeys: [])
     }
 
-    /// One draw pass over the tile alone, at the scale that reads as its
-    /// zoom. The canvas is beside the point: what is asked is what the pass
-    /// offers.
-    private static func draw(_ renderer: CachingTileOverlayRenderer, overlay: TileOverlay) throws {
-        let tileMapSize = MKMapSize.world.width / Double(1 << tile.z)
-        let mapRect = MKMapRect(
-            x: Double(tile.x) * tileMapSize,
-            y: Double(tile.y) * tileMapSize,
-            width: tileMapSize,
-            height: tileMapSize
-        )
-        let context = try #require(CGContext(
-            data: nil,
-            width: 8,
-            height: 8,
-            bitsPerComponent: 8,
-            bytesPerRow: 32,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        renderer.draw(mapRect, zoomScale: MKZoomScale(Double(overlay.tileSize.width) / tileMapSize), in: context)
+    /// One draw pass over the tile alone.
+    private static func draw(_ renderer: CachingTileOverlayRenderer) throws {
+        try renderer.drawPass(columns: tile.x...tile.x, rows: tile.y...tile.y, zoom: tile.z)
     }
 
     @Test("a tile browsed before auto-save took the hike on is kept once the map draws it from memory")
@@ -82,12 +63,12 @@ struct AutoSaveMemoryHitTests {
         try sandbox.browse(key: key)
         sandbox.cache.cacheInMemory(try #require(Fixture.tileImage()), storedAt: .now, forKey: key)
         let renderer = CachingTileOverlayRenderer(overlay: overlay)
-        try Self.draw(renderer, overlay: overlay)
+        try Self.draw(renderer)
         await store.waitForMemoryOffers()
         #expect(!sandbox.isSaved(key), "precondition: with no hike being saved for, nothing is kept")
 
         activate()
-        try Self.draw(renderer, overlay: overlay)
+        try Self.draw(renderer)
         await store.waitForMemoryOffers()
 
         #expect(sandbox.isSaved(key), "the pan back over it keeps it")

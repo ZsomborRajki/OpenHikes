@@ -75,38 +75,21 @@ extension TileRendererSavedTileTests {
         return CachingTileOverlayRenderer(overlay: overlay, gate: TileLoadGate())
     }
 
-    /// One draw pass over the screen tile at `rect`, which MapKit would make
-    /// at the scale that draws an overlay tile one tile wide. Inset, belt and
-    /// braces: a tile-aligned pass covers this tile and not its neighbours
-    /// too (`TileRendererTileRangeTests`).
-    private func draw(_ rect: MKMapRect, on renderer: CachingTileOverlayRenderer) throws {
-        let context = try #require(CGContext(
-            data: nil,
-            width: 1,
-            height: 1,
-            bitsPerComponent: 8,
-            bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        let tileWidth = 256.0
-        renderer.draw(
-            rect.insetBy(dx: rect.width / 4, dy: rect.height / 4),
-            zoomScale: MKZoomScale(tileWidth / rect.width),
-            in: context
-        )
+    /// One draw pass over the screen tile at `path`.
+    private func draw(_ path: MKTileOverlayPath, on renderer: CachingTileOverlayRenderer) throws {
+        try renderer.drawPass(columns: path.x...path.x, rows: path.y...path.y, zoom: path.z)
     }
 
     /// Draws a first crop, which misses and so reads the saved copy, and waits
     /// until that copy is drawn and its refresh is held open at the server.
     /// Everything drawn after this finds the copy in memory.
     private func drawCopyAheadOfItsRefresh(
-        from rect: MKMapRect,
+        from path: MKTileOverlayPath,
         on renderer: CachingTileOverlayRenderer
     ) async throws {
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
-        try draw(rect, on: renderer)
+        try draw(path, on: renderer)
         await settleDelegateHop(until: "the saved copy to be drawn and its refresh to reach the server") {
             renderer.redrawCount(at: Self.source) == 1 && StubTileProtocol.requestCount == 1
         }
@@ -128,16 +111,19 @@ extension TileRendererSavedTileTests {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
-        let asker = Self.mapRect(of: Self.firstCrop(atZoom: 21))
-        let later = Self.mapRect(of: Self.lastCrop(atZoom: zoom))
+        let asker = Self.firstCrop(atZoom: 21)
+        let later = Self.lastCrop(atZoom: zoom)
         try await drawCopyAheadOfItsRefresh(from: asker, on: renderer)
 
         try draw(later, on: renderer)
         await landRefresh(on: renderer)
 
         let redrawn = renderer.latestRedraw(at: Self.source)
-        #expect(redrawn.contains { $0.contains(asker) }, "the rect that read the copy, as it always was")
-        #expect(redrawn.contains { $0.contains(later) }, "and the one that found it in memory")
+        #expect(
+            redrawn.contains { $0.contains(Self.mapRect(of: asker)) },
+            "the rect that read the copy, as it always was"
+        )
+        #expect(redrawn.contains { $0.contains(Self.mapRect(of: later)) }, "and the one that found it in memory")
     }
 
     /// And no further than the tile. The rects that read the copy lie inside
@@ -148,7 +134,7 @@ extension TileRendererSavedTileTests {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
-        try await drawCopyAheadOfItsRefresh(from: Self.mapRect(of: Self.firstCrop(atZoom: 21)), on: renderer)
+        try await drawCopyAheadOfItsRefresh(from: Self.firstCrop(atZoom: 21), on: renderer)
 
         await landRefresh(on: renderer)
 
@@ -165,15 +151,15 @@ extension TileRendererSavedTileTests {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
-        let tile = Self.mapRect(of: Self.source)
-        let wrapped = tile.offsetBy(dx: MKMapSize.world.width, dy: 0)
+        var wrapped = Self.source
+        wrapped.x += 1 << Self.deepestZ
         try await drawCopyAheadOfItsRefresh(from: wrapped, on: renderer)
 
         await landRefresh(on: renderer)
 
         let redrawn = renderer.latestRedraw(at: Self.source)
-        #expect(redrawn.contains { $0.contains(wrapped) }, "where it was drawn")
-        #expect(redrawn.contains { $0.contains(tile) }, "as well as where the tile lies")
+        #expect(redrawn.contains { $0.contains(Self.mapRect(of: wrapped)) }, "where it was drawn")
+        #expect(redrawn.contains { $0.contains(Self.mapRect(of: Self.source)) }, "as well as where the tile lies")
     }
 
     /// What the redraw stands on: a draw finds the fresh bytes in memory, so
@@ -185,8 +171,8 @@ extension TileRendererSavedTileTests {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
-        let first = Self.mapRect(of: Self.firstCrop(atZoom: 21))
-        let last = Self.mapRect(of: Self.lastCrop(atZoom: 21))
+        let first = Self.firstCrop(atZoom: 21)
+        let last = Self.lastCrop(atZoom: 21)
         try await drawCopyAheadOfItsRefresh(from: first, on: renderer)
         try draw(last, on: renderer)
         #expect(renderer.refreshCounts.underWay == 1, "precondition: the refresh is still out")

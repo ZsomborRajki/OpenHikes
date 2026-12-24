@@ -238,9 +238,9 @@ struct VectorTileArrowsTests {
         let twoWay = [VectorTileFixture.land, oneways([way(oneway: "no", y: grid / 2)])]
         let wide = VectorTileAddress(z: 15, x: 17_600, y: 11_400)
 
-        let drawn = try #require(try VectorTileFixture.image(oneWay, from: tile, drawing: tile))
-        let plain = try #require(try VectorTileFixture.image(twoWay, from: tile, drawing: tile))
-        let wider = try #require(try VectorTileFixture.image(oneWay, from: wide, drawing: wide))
+        let drawn = try VectorTileFixture.image(oneWay, from: tile)
+        let plain = try VectorTileFixture.image(twoWay, from: tile)
+        let wider = try VectorTileFixture.image(oneWay, from: wide)
 
         #expect(try VectorTileFixture.image(drawn, has: "#555555"))
         #expect(try !VectorTileFixture.image(plain, has: "#555555"))
