@@ -5,11 +5,11 @@
 //  The sidecar that keeps this device's tile inventory out of iCloud.
 //
 //  Worth its own suite because the failure it prevents is silent and
-//  expensive. ``TileOwnership`` builds the tile claim set from exactly these
-//  two arrays, and `TileCache.trimCache(claimedBy:)` deletes whatever no hike
-//  claims — so a claim that fails to persist, or one left behind after its
-//  hike is gone, is either a user's offline maps deleted or a cache that never
-//  shrinks again. Neither shows up as an error.
+//  expensive. The tile claim set is built from its `autoSavedTileKeys`, and
+//  `TileCache.trimCache(claimedBy:)` deletes whatever no hike claims — so a
+//  claim that fails to persist, or one left behind after its hike is gone, is
+//  either a user's offline maps deleted or a cache that never shrinks again.
+//  Neither shows up as an error.
 //
 
 import Foundation

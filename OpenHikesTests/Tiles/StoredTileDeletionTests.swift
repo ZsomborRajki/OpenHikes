@@ -14,10 +14,7 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-/// The library fetch is a closure because a `ModelContext` cannot be made to
-/// fail on demand: against a schema it does not know it fetches an empty
-/// result.
-private struct LibraryReadFailure: Error {}
+private struct ClaimReadFailure: Error {}
 
 @Suite("Deleting a hike's saved map")
 struct StoredTileDeletionTests {
@@ -192,6 +189,43 @@ struct StoredTileDeletionTests {
         #expect(controller.isSaving(for: hike), "selecting the hike again is what saves for it again")
     }
 
+    /// The hike's own claim is read once nothing more can be saved for it. The
+    /// map goes on drawing while the other claims are read, and a tile the plan
+    /// lacks would stay on the disk with no hike claiming it.
+    @Test("a tile saved while the other claims are read goes with the map")
+    func tileSavedDuringTheReadsIsFreed() async throws {
+        let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
+        let hike = Fixture.hike(in: context)
+        try context.save()
+        controller.hikeSelectionChanged(to: hike)
+        await controller.waitForActivation()
+        try sandbox.browse(key: Self.corridorKey)
+
+        let (store, tile) = (sandbox.store, Self.corridorTile)
+        let outcome = StoredTileDeletion.delete(
+            storedTilesOf: hike,
+            autoSave: controller,
+            fetchingHikes: {
+                let isDrawn = DispatchSemaphore(value: 0)
+                DispatchQueue.global(qos: .userInitiated).async {
+                    store.considerPersisting(key: Self.corridorKey, z: tile.z, x: tile.x, y: tile.y)
+                    isDrawn.signal()
+                }
+                isDrawn.wait()
+                #expect(sandbox.isSaved(Self.corridorKey), "precondition: the tile is durable")
+                return [hike]
+            }
+        )
+
+        guard case let .committed(deletionPlan) = outcome else {
+            Issue.record("the deletion was refused")
+            return
+        }
+        #expect(hike.autoSavedTileKeys.isEmpty)
+        await deletionPlan.removeExclusiveTiles(from: sandbox.cache)
+        #expect(!sandbox.isSaved(Self.corridorKey))
+    }
+
     // MARK: The hike that is not the one being deleted
 
     /// A delete from the list can find another hike buffering. Its keys are only
@@ -241,7 +275,7 @@ struct StoredTileDeletionTests {
             survivor.autoSavedTileKeys == [Self.corridorKey],
             "the fold is what puts the survivor's newest tiles into the set the plan is read against"
         )
-        #expect(deletionPlan.exclusiveTileKeys().isEmpty, "so the plan frees nothing")
+        #expect(await offMain { deletionPlan.exclusiveTileKeys() }.isEmpty, "so the plan frees nothing")
         await deletionPlan.removeExclusiveTiles(from: sandbox.cache)
         #expect(
             sandbox.isSaved(Self.corridorKey),
@@ -249,22 +283,38 @@ struct StoredTileDeletionTests {
         )
     }
 
-    // MARK: A library that cannot be read
+    // MARK: A claim that cannot be read
+
+    enum Unreadable: CaseIterable, Sendable {
+        case library
+        case survivingHike
+        case deletingHike
+    }
 
     /// Every read that can refuse happens before the first write.
-    @Test("a library that cannot be read refuses before anything is written")
-    func unreadableLibraryWritesNothing() async throws {
-        let (deleting, _) = try sandboxWithSharedTile()
-        try context.save()
+    @Test("a claim that cannot be read refuses before anything is written", arguments: Unreadable.allCases)
+    func unreadableClaimWritesNothing(_ unreadable: Unreadable) async throws {
+        let (deleting, survivor) = try sandboxWithSharedTile()
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil)
         controller.hikeSelectionChanged(to: deleting)
         await controller.waitForActivation()
 
-        let outcome = StoredTileDeletion.delete(
-            storedTilesOf: deleting,
-            autoSave: controller,
-            fetchingHikes: { throw LibraryReadFailure() }
-        )
+        // The fault fails only a record that has not been read yet.
+        switch unreadable {
+        case .library: break
+        case .survivingHike: survivor.cachedLocalState = nil
+        case .deletingHike: deleting.cachedLocalState = nil
+        }
+        let outcome = HikeLocalState.$lookupFault.withValue(.init(ClaimReadFailure())) {
+            StoredTileDeletion.delete(
+                storedTilesOf: deleting,
+                autoSave: controller,
+                fetchingHikes: {
+                    if unreadable == .library { throw ClaimReadFailure() }
+                    return [deleting, survivor]
+                }
+            )
+        }
 
         guard case .refused(.claimsUnreadable) = outcome else {
             Issue.record("a claim set that could not be established must refuse, and say which refusal it is")

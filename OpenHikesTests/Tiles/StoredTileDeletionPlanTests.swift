@@ -1,5 +1,5 @@
 //
-//  TileOwnershipTests.swift
+//  StoredTileDeletionPlanTests.swift
 //  OpenHikesTests
 //
 //  Cache keys are purely geographic — two hikes in the same valley claim
@@ -17,8 +17,8 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-@Suite("Tile ownership")
-struct TileOwnershipTests {
+@Suite("Stored tile deletion plan")
+struct StoredTileDeletionPlanTests {
     private let context: ModelContext
 
     init() throws {
@@ -33,68 +33,74 @@ struct TileOwnershipTests {
         Fixture.hike(in: context, title: title) { $0.autoSavedTileKeys = keys }
     }
 
+    /// The keys a deletion of `doomed` frees.
+    private func keysFreed(byDeleting doomed: Hike, among hikes: [Hike]) async throws -> Set<String> {
+        let plan = try #require(StoredTileDeletionPlan(removing: doomed, among: hikes))
+        return await offMain { plan.exclusiveTileKeys() }
+    }
+
     @Test("a hike that never saved anything claims nothing")
-    func nothingStored() {
+    func nothingStored() throws {
         let hike = Fixture.hike(in: context)
         #expect(!hike.hasStoredTiles)
-        #expect(TileOwnership(hike).tileKeys.isEmpty)
+        #expect(try hike.claimedTileKeys().isEmpty)
     }
 
     @Test("a hike claims exactly the tiles saved for it")
-    func autoSavedClaim() {
+    func autoSavedClaim() throws {
         let ridge = hike("Ridge", saving: Self.near, Self.shared)
         #expect(ridge.hasStoredTiles)
-        #expect(TileOwnership(ridge).tileKeys == [Self.near, Self.shared])
+        #expect(try ridge.claimedTileKeys() == [Self.near, Self.shared])
     }
 
-    /// The case the whole type exists for.
+    /// The case the plan exists for.
     @Test("tiles two hikes share are not freed when one is deleted")
-    func sharedTilesSurvive() throws {
+    func sharedTilesSurvive() async throws {
         let doomed = hike("Doomed", saving: Self.near, Self.shared)
         let survivor = hike("Survivor", saving: Self.elsewhere, Self.shared)
 
-        let deletionPlan = try #require(StoredTileDeletionPlan(removing: doomed, among: [doomed, survivor]))
-        #expect(deletionPlan.exclusiveTileKeys() == [Self.near])
+        #expect(try await keysFreed(byDeleting: doomed, among: [doomed, survivor]) == [Self.near])
     }
 
     /// …and the converse: a hike elsewhere must actually reclaim its space,
     /// or "Delete" quietly frees nothing.
     @Test("a hike somewhere else reclaims all of its own tiles")
-    func unsharedTilesAreFreed() throws {
+    func unsharedTilesAreFreed() async throws {
         let doomed = hike("Doomed", saving: Self.near, Self.shared)
         let neighbor = hike("Elsewhere", saving: Self.elsewhere)
 
-        let deletionPlan = try #require(StoredTileDeletionPlan(removing: doomed, among: [doomed, neighbor]))
-        #expect(deletionPlan.exclusiveTileKeys() == [Self.near, Self.shared])
+        #expect(try await keysFreed(byDeleting: doomed, among: [doomed, neighbor]) == [Self.near, Self.shared])
     }
 
-    /// Hikes that never saved anything are skipped by the delete path
-    /// (`hasStoredTiles`), and must not affect the answer either way.
     @Test("hikes with no stored tiles don't hold anything back")
-    func emptySurvivorsDontBlock() {
-        let doomed = TileOwnership(hike("Doomed", saving: Self.near))
-        let bystander = TileOwnership(Fixture.hike(in: context, title: "Bystander"))
-        #expect(doomed.exclusiveTileKeys(against: [bystander]) == [Self.near])
+    func emptySurvivorsDontBlock() async throws {
+        let doomed = hike("Doomed", saving: Self.near)
+        let bystander = Fixture.hike(in: context, title: "Bystander")
+
+        #expect(try await keysFreed(byDeleting: doomed, among: [bystander, doomed]) == [Self.near])
     }
 
     @Test("a library's claim is every hike's")
-    func claimedKeysAreTheUnion() throws {
+    func libraryClaimIsTheUnion() throws {
         let hikes = [
             hike("Ridge", saving: Self.near, Self.shared),
             hike("Valley", saving: Self.elsewhere, Self.shared),
             Fixture.hike(in: context, title: "Never saved"),
         ]
-        #expect(try TileOwnership.claims(of: hikes).claimedKeys == [Self.near, Self.shared, Self.elsewhere])
+        let claims = try OpenHikesModel.tileClaims { hikes }
+        #expect(Set(claims.joined()) == [Self.near, Self.shared, Self.elsewhere])
     }
 
-    /// A snapshot is taken on the main actor and then used off it — it has to
-    /// keep answering from its own copy, not from a live model that may have
+    /// The plan is made on the main actor and used off it — it has to keep
+    /// answering from its own copy, not from a live model that may have
     /// changed (or been deleted) since.
-    @Test("a snapshot answers from the state it captured")
-    func snapshotIsIndependent() {
-        let ridge = hike("Ridge", saving: Self.near)
-        let ownership = TileOwnership(ridge)
-        ridge.autoSavedTileKeys = []
-        #expect(ownership.tileKeys == [Self.near])
+    @Test("a plan answers from the state it captured")
+    func planIsIndependent() async throws {
+        let doomed = hike("Doomed", saving: Self.near, Self.shared)
+        let survivor = hike("Survivor", saving: Self.shared)
+        let plan = try #require(StoredTileDeletionPlan(removing: doomed, among: [doomed, survivor]))
+        doomed.autoSavedTileKeys = []
+        survivor.autoSavedTileKeys = []
+        #expect(await offMain { plan.exclusiveTileKeys() } == [Self.near])
     }
 }

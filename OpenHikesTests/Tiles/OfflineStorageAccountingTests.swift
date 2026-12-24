@@ -59,7 +59,7 @@ struct StorageAccountingTests {
 
     /// What the hike sheets add up to.
     func claimedKeys(of hikes: Hike...) throws -> Set<String> {
-        try TileOwnership.claims(of: hikes).claimedKeys
+        try Set(hikes.flatMap { try $0.claimedTileKeys() })
     }
 
     /// The two numbers Settings shows.

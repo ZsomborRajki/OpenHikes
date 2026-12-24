@@ -70,11 +70,11 @@ nonisolated enum StoredTileDeletion {
         // this hike.
         autoSave.flushPendingKeys()
 
-        let survivors: [TileOwnership]
+        let survivors: [[String]]
         do {
             let hikes = try fetch()
             _ = try hike.resolveLocalState()
-            survivors = try TileOwnership.claims(of: hikes.filter { $0.id != hike.id })
+            survivors = try hikes.filter { $0.id != hike.id }.map { try $0.claimedTileKeys() }
         } catch {
             logger.error(
                 """
@@ -89,7 +89,7 @@ nonisolated enum StoredTileDeletion {
         // on top by ``AutoSaveController``.
         let previousKeys = hike.autoSavedTileKeys
         let standDown = autoSave.holdDown(hike)
-        let plan = StoredTileDeletionPlan(doomed: TileOwnership(hike), survivors: survivors)
+        let plan = StoredTileDeletionPlan(doomed: hike.autoSavedTileKeys, survivors: survivors)
 
         hike.autoSavedTileKeys.removeAll()
         do {

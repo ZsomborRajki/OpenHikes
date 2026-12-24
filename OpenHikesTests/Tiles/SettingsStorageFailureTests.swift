@@ -28,12 +28,6 @@
 //  ordered before the assertions rather than racing them; `nil` is the refusal
 //  itself, and a refusal queues nothing.
 //
-//  The sidecar half of the same guard is not reachable from here. `Hike`'s tile
-//  claim is stored in `HikeLocalState`, whose own fetch is not injectable, so
-//  what a test can prove is the hike fetch; the sidecar failure is refused by
-//  type, through `Hike.tileClaim()` throwing where the passthroughs answer "no
-//  tiles". That half is asserted rather than observed.
-//
 
 import Foundation
 @testable import OpenHikes
@@ -94,6 +88,32 @@ struct SettingsStorageFailureTests {
 
         #expect(!sandbox.isSaved(Self.strayKey))
         #expect(sandbox.isSaved(Self.claimedKey), Self.emptyClaimSetComment)
+    }
+
+    /// The other read that can fail: a claim is in the hike's
+    /// ``HikeLocalState``, and a hike whose record will not open must not pass
+    /// for one that saved nothing.
+    @Test("a hike whose record cannot be read refuses every action, and keeps its tile")
+    func unreadableRecordRefusesEveryAction() async throws {
+        let (sandbox, hike) = try sandboxWithClaimedTile()
+        hike.cachedLocalState = nil
+
+        let (measured, cleared, deleted) = HikeLocalState.$lookupFault.withValue(.init(ClaimFetchFailure())) {
+            (
+                OfflineStorageActions.measureDiskUsage(in: sandbox.cache) { [hike] },
+                OfflineStorageActions.clearMapCache(in: sandbox.cache) { [hike] },
+                OfflineStorageActions.deleteAllTiles(in: sandbox.cache) { [hike] }
+            )
+        }
+        await cleared?.value
+        await deleted?.value
+
+        #expect(measured == nil)
+        #expect(cleared == nil)
+        #expect(deleted == nil)
+        #expect(sandbox.isSaved(Self.claimedKey), Self.emptyClaimSetComment)
+        #expect(sandbox.isSaved(Self.strayKey))
+        #expect(hike.autoSavedTileKeys == [Self.claimedKey])
     }
 
     /// And the boundary the guard is *not* allowed to blur: a library with no

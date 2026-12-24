@@ -132,8 +132,8 @@ public extension HikeLocalState {
     }
 
     /// The same row, with a fetch that *failed* thrown. Anything building a
-    /// tile *claim set* needs the difference (``Hike/tileClaim()``): a hike
-    /// missing from that set is one whose tiles are about to be deleted.
+    /// tile *claim set* needs the difference (``Hike/claimedTileKeys()``): a
+    /// hike missing from that set is one whose tiles are about to be deleted.
     static func fetchExisting(for hikeID: UUID, in context: ModelContext) throws -> HikeLocalState? {
         if let lookupFault { throw lookupFault.error }
         var descriptor = FetchDescriptor<HikeLocalState>(

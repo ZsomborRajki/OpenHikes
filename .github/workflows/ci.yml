@@ -503,7 +503,7 @@ jobs:
         TileTransportTests
         AutoSaveDrainTests
         AutoSaveLifecycleTests
-        TileOwnershipTests
+        StoredTileDeletionPlanTests
         StorageAccountingTests
         CloudSyncCoordinatorTests
         LocationPublishingTests

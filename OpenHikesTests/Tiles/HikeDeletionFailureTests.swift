@@ -14,13 +14,11 @@
 //  `trimCache(claimedBy:)` cannot see the hole, because a claim with no file
 //  behind it looks exactly like a claim that is satisfied.
 //
-//  There is no way to make a `ModelContext` throw on demand — a fetch against
-//  a schema it does not know returns an empty result rather than an error —
-//  and `HikeLocalState`'s fetch, where a claim actually lives, is not
-//  injectable either. So the plan takes both claim reads as closures, the way
-//  the sweeps take their fetch. Without that seam the refusal could be
-//  rewritten as a `try?` with a fallback and every other test in the bundle
-//  would still pass, while deleting one hike stripped its neighbour's map.
+//  The plan takes both claim reads as closures, so that a test can fail
+//  either, and `HikeLocalState.lookupFault` fails the reads it makes itself.
+//  Without them the refusal could be rewritten as a `try?` with a fallback and
+//  every other test in the bundle would still pass, while deleting one hike
+//  stripped its neighbour's map.
 //
 //  The shape is the one `SettingsStorageFailureTests` settled on: two tiles in
 //  durable storage, one of them shared with a surviving hike, a *failing*
@@ -35,8 +33,6 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-/// The failure neither a `ModelContext` nor a sidecar fetch can be made to
-/// produce on demand.
 private struct ClaimReadFailure: Error {}
 
 @Suite("Deleting a hike under a failed claim read")
@@ -80,7 +76,7 @@ struct HikeDeletionFailureTests {
         let (sandbox, doomed, survivor) = try sandboxWithSharedTile()
 
         let refused = StoredTileDeletionPlan(
-            doomedClaim: { TileOwnership(doomed) },
+            doomedClaim: { try doomed.claimedTileKeys() },
             survivingClaims: { throw ClaimReadFailure() }
         )
         await refused?.removeExclusiveTiles(from: sandbox.cache)
@@ -97,6 +93,24 @@ struct HikeDeletionFailureTests {
 
         #expect(!sandbox.isSaved(Self.exclusiveKey))
         #expect(sandbox.isSaved(Self.sharedKey), Self.strippedCoverageComment)
+    }
+
+    /// The plan's own reads, of records nothing has read yet.
+    @Test("a hike whose record cannot be read refuses the plan, whichever of the two it is")
+    func unreadableRecordRefusesThePlan() throws {
+        let (_, doomed, survivor) = try sandboxWithSharedTile()
+        let hikes = [doomed, survivor]
+
+        for unreadable in hikes {
+            unreadable.cachedLocalState = nil
+            let refused = HikeLocalState.$lookupFault.withValue(.init(ClaimReadFailure())) {
+                StoredTileDeletionPlan(removing: doomed, among: hikes)
+            }
+            #expect(refused == nil, Self.strippedCoverageComment)
+
+            // Reads the record again, so that only one is ever unread.
+            #expect(StoredTileDeletionPlan(removing: doomed, among: hikes) != nil)
+        }
     }
 
     /// The doomed side of the same guard. Losing this claim is the benign
