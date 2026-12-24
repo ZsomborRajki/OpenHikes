@@ -113,7 +113,7 @@ nonisolated extension CloudKitCommunityTransport {
         }
     }
 
-    /// ``failure(from:while:)`` for a hiker's own save. A refused one is not
+    /// ``failure(from:while:)`` for a hiker's own upload. A refused one is not
     /// ``CommunityFailure/notPermitted``, whose words are about reviewing: a
     /// hiker would be told they lack a role they never needed. It is the *try
     /// again* every other refusal is.

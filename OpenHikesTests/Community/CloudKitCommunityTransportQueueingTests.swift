@@ -241,15 +241,19 @@ struct CloudKitCommunityTransportQueueingTests {
         #expect(failure?.localizedDescription == answer.words)
     }
 
-    @Test("an account that cannot be asked for reads as any other request does", arguments: Upload.allCases)
-    func accountOutOfReach(upload: Upload) async throws {
-        let failure = try await refusal(
-            of: upload,
-            in: UploadFolder(),
-            account: .failure(CKError(.networkUnavailable))
-        )
+    /// A refusal is told in an upload's words, never in the reviewer's.
+    @Test(
+        "an account that cannot be asked for reads as a failed upload does",
+        arguments: Upload.allCases,
+        [
+            (CKError.Code.networkUnavailable, "Couldn’t reach iCloud."),
+            (.permissionFailure, "Something went wrong."),
+        ]
+    )
+    func accountOutOfReach(upload: Upload, answer: (code: CKError.Code, words: String)) async throws {
+        let failure = try await refusal(of: upload, in: UploadFolder(), account: .failure(CKError(answer.code)))
 
-        #expect(failure == .unreachable)
+        #expect(failure?.localizedDescription == answer.words)
     }
 
     @Test("an upload whose files cannot be written says so in the app's own words", arguments: Upload.allCases)
