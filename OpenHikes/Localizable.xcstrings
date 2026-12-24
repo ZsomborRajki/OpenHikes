@@ -25358,6 +25358,118 @@
         }
       }
     },
+    "Ask for Photo Removal First" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejdřív požádat o odstranění fotek"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuerst Entfernung der Fotos anfordern"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πρώτα αίτημα αφαίρεσης φωτογραφιών"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir antes la retirada de las fotos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander d’abord le retrait des photos"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najprije zatraži uklanjanje fotografija"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Előbb a fotók eltávolításának kérése"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiedi prima la rimozione delle foto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に写真の削除を依頼"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraag eerst om verwijdering van foto’s"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najpierw poproś o usunięcie zdjęć"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir Remoção das Fotos Primeiro"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir remoção das fotografias primeiro"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitați mai întâi retragerea pozelor"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала запросить удаление фото"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Be först om att bilder tas bort"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önce Fotoğrafların Kaldırılmasını İste"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спершу попросити видалити фото"
+          }
+        }
+      }
+    },
     "Ask for Removal" : {
       "localizations" : {
         "cs" : {
@@ -135116,6 +135228,118 @@
         }
       }
     },
+    "The copy and the photos you sent to the community stay where they are; deleting this hike does not remove them." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie a fotky, které jste odeslali do komunity, zůstanou, kde jsou; smazáním této túry se neodstraní."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kopie und die Fotos, die du an die Community gesendet hast, bleiben, wo sie sind; das Löschen dieser Wanderung entfernt sie nicht."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το αντίγραφο και οι φωτογραφίες που στείλατε στην κοινότητα μένουν εκεί που είναι· η διαγραφή αυτής της πεζοπορίας δεν τα αφαιρεί."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia y las fotos que enviaste a la comunidad se quedan donde están; eliminar esta excursión no las retira."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copie et les photos envoyées à la communauté restent en place ; supprimer cette randonnée ne les retire pas."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopija i fotografije koje ste poslali zajednici ostaju gdje jesu; brisanjem ove ture one se ne uklanjaju."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A közösségnek elküldött másolat és fotók a helyükön maradnak; a túra törlése nem távolítja el őket."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia e le foto che hai inviato alla community restano dove sono: eliminare questa escursione non le ritira."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミュニティに送信したコピーと写真はそのまま残ります。このハイキングを削除しても取り下げにはなりません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kopie en de foto’s die je naar de community hebt gestuurd, blijven waar ze zijn; als je deze wandeling verwijdert, worden ze daar niet verwijderd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopia i zdjęcia wysłane do społeczności pozostają tam, gdzie są; usunięcie tej wędrówki ich nie wycofuje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cópia e as fotos que você enviou para a comunidade continuam onde estão; apagar esta trilha não as retira."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cópia e as fotografias que enviou para a comunidade continuam onde estão; apagar esta caminhada não as retira."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia și pozele trimise comunității rămân acolo; ștergerea acestei drumeții nu le retrage."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Копия и фото, отправленные в сообщество, остаются на месте: удаление этого похода их не отзывает."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopian och bilderna du skickade till communityn stannar där de är. Att radera den här vandringen tar inte bort dem."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Topluluğa gönderdiğiniz kopya ve fotoğraflar olduğu yerde kalır; bu yürüyüşü silmek onları kaldırmaz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Копія та фото, які ви надіслали до спільноти, залишаються на місці; видалення цього походу не відкликає їх."
+          }
+        }
+      }
+    },
     "The copy you sent is no longer there. Your own hike hasn’t changed, and resetting lets you share it again." : {
       "localizations" : {
         "cs" : {
@@ -138472,6 +138696,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фото опубліковано, але відповідь сервера не вдалося прочитати."
+          }
+        }
+      }
+    },
+    "The photos you sent to the community stay where they are; deleting this hike does not remove them." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotky, které jste odeslali do komunity, zůstanou, kde jsou; smazáním této túry se neodstraní."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Fotos, die du an die Community gesendet hast, bleiben, wo sie sind; das Löschen dieser Wanderung entfernt sie nicht."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Οι φωτογραφίες που στείλατε στην κοινότητα μένουν εκεί που είναι· η διαγραφή αυτής της πεζοπορίας δεν τις αφαιρεί."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las fotos que enviaste a la comunidad se quedan donde están; eliminar esta excursión no las retira."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les photos envoyées à la communauté restent en place ; supprimer cette randonnée ne les retire pas."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografije koje ste poslali zajednici ostaju gdje jesu; brisanjem ove ture one se ne uklanjaju."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A közösségnek elküldött fotók a helyükön maradnak; a túra törlése nem távolítja el őket."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le foto che hai inviato alla community restano dove sono: eliminare questa escursione non le ritira."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミュニティに送信した写真はそのまま残ります。このハイキングを削除しても取り下げにはなりません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De foto’s die je naar de community hebt gestuurd, blijven waar ze zijn; als je deze wandeling verwijdert, worden ze daar niet verwijderd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zdjęcia wysłane do społeczności pozostają tam, gdzie są; usunięcie tej wędrówki ich nie wycofuje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As fotos que você enviou para a comunidade continuam onde estão; apagar esta trilha não as retira."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As fotografias que enviou para a comunidade continuam onde estão; apagar esta caminhada não as retira."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozele trimise comunității rămân acolo; ștergerea acestei drumeții nu le retrage."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото, отправленные в сообщество, остаются на месте: удаление этого похода их не отзывает."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilderna du skickade till communityn stannar där de är. Att radera den här vandringen tar inte bort dem."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Topluluğa gönderdiğiniz fotoğraflar olduğu yerde kalır; bu yürüyüşü silmek onları kaldırmaz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото, які ви надіслали до спільноти, залишаються на місці; видалення цього походу не відкликає їх."
           }
         }
       }

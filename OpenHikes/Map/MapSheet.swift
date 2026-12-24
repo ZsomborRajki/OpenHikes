@@ -57,10 +57,10 @@ struct MapSheet: View {
     @FocusState private var searchFocused: Bool
     @State private var showImporter = false
     @State private var showSettings = false
-    /// The hike whose takedown request is up. Held here because the delete
-    /// dialog that offers it dismisses itself at the tap, and would take a sheet
-    /// presented from its own view down with it.
-    @State private var withdrawingHike: Hike?
+    /// The removal request that is up. Held here because the delete dialog that
+    /// offers it dismisses itself at the tap, and would take a sheet presented
+    /// from its own view down with it.
+    @State private var withdrawal: CommunityWithdrawal?
     @State private var searchTask: Task<Void, Never>?
 
     /// The model's, because the map tells it where the hiker is looking.
@@ -107,7 +107,7 @@ struct MapSheet: View {
                         onOpenTotals: { presentation.path.append(.totals) },
                         onOpenWalk: openWalk,
                         onDelete: delete,
-                        onWithdraw: { withdrawingHike = $0 },
+                        onWithdraw: { withdrawal = $0 },
                         onImport: presentImporter
                     )
                         // The closures are new on every pass, so without this each
@@ -136,11 +136,7 @@ struct MapSheet: View {
         // Every modal here is presented from inside the sheet's contents:
         // attached beside the sheet, it would never present.
         .gpxFileImporter(isPresented: $showImporter, onImport: onImportGPX, onFailed: onImportFailed)
-        .sheet(item: $withdrawingHike) { hike in
-            if let withdrawal = CommunityWithdrawal(hike: hike) {
-                CommunityWithdrawalSheet(withdrawal: withdrawal)
-            }
-        }
+        .sheet(item: $withdrawal) { CommunityWithdrawalSheet(withdrawal: $0) }
         .sheet(isPresented: $showSettings) {
             SettingsView(
                 autoSave: appModel.autoSaveController,
@@ -355,7 +351,7 @@ private extension MapSheet {
             onOpenWalk: { walk in presentation.path.append(.walk(walk)) },
             onZoomToRoute: presentation.makeRoomForTheMap,
             onDelete: deleteFromItsScreen,
-            onWithdraw: { withdrawingHike = $0 },
+            onWithdraw: { withdrawal = $0 },
             isSheetCompact: presentation.isCompact,
             interaction: presentation.hikeInteraction(for: hike)
         )

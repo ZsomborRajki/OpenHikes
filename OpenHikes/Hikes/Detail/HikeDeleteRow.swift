@@ -15,9 +15,8 @@ struct HikeDeleteRow: View {
     let hike: Hike
     /// Deletes the hike, once the hiker has said yes.
     let onDelete: (Hike) -> Void
-    /// Asks for a sent hike's shared copy to be taken down, and keeps the
-    /// hike.
-    let onWithdraw: (Hike) -> Void
+    /// Opens a removal request the question offers, and keeps the hike.
+    let onWithdraw: (CommunityWithdrawal) -> Void
 
     @State private var isConfirming = false
     /// Built at the tap, because the words count the hike's photographs and
@@ -48,8 +47,8 @@ struct HikeDeleteRow: View {
         ) {
             Button(prompt?.confirmTitle ?? "", role: .destructive) { onDelete(hike) }
             // Above Cancel, as in the list's question.
-            if hike.communitySubmissionToWithdraw != nil {
-                Button("Ask for Removal First") { onWithdraw(hike) }
+            ForEach(prompt?.removalRequests ?? []) { request in
+                Button(request.askFirstTitle) { onWithdraw(request) }
             }
             Button("Cancel", role: .cancel) { /* intentionally empty */ }
         } message: {

@@ -16,39 +16,54 @@ struct HikeDeletionPrompt: Equatable {
     /// What goes, in the order of what cannot come back.
     let message: String
     let confirmTitle: String
+    /// What can be asked for first, a button each: the hike's own copy taken
+    /// down, then the photographs it sent.
+    let removalRequests: [CommunityWithdrawal]
 
     /// - Parameter walkCount: The walks attached, which go with the hike.
     /// - Parameter hasSharedLink: Whether a link to it was handed out, which
     ///   the deletion stops.
     /// - Parameter publication: Whether a copy of it was sent to the community.
+    /// - Parameter contribution: Whether its photographs were, to any trail.
     init(
         title: String,
         photoCount: Int,
         walkCount: Int,
         hasSharedLink: Bool,
-        publication: CommunityPublicationState
+        publication: CommunityPublicationState,
+        contribution: CommunityContributionState,
+        removalRequests: [CommunityWithdrawal]
     ) {
         self.title = String(localized: "Delete “\(title)”?")
         confirmTitle = String(localized: "Delete Hike")
+        self.removalRequests = removalRequests
         message = Self.message(
             photoCount: photoCount,
             walkCount: walkCount,
             hasSharedLink: hasSharedLink,
-            publication: publication
+            publication: publication,
+            contribution: contribution
         )
     }
 
     /// Fetches the hike's links, so build it only once the question is asked.
     init(hike: Hike) {
+        let ownCopy = CommunityWithdrawal(hike: hike)
+        let photographs = CommunityWithdrawal(contributedPhotosOf: hike)
         self.init(
             title: hike.displayTitle,
             photoCount: hike.photos.count,
             walkCount: hike.walks?.count ?? 0,
             hasSharedLink: Self.hasSharedLink(hike),
             publication: CommunityPublicationState(
-                submissionID: hike.communitySubmissionToWithdraw,
+                submissionID: ownCopy?.submissionID,
                 listingID: hike.communityListingID
-            )
+            ),
+            contribution: CommunityContributionState(
+                submissionID: photographs?.submissionID,
+                contributionID: hike.communityPhotoContributionID
+            ),
+            removalRequests: [ownCopy, photographs].compactMap(\.self)
         )
     }
 
@@ -66,7 +81,8 @@ struct HikeDeletionPrompt: Equatable {
         photoCount: Int,
         walkCount: Int,
         hasSharedLink: Bool,
-        publication: CommunityPublicationState
+        publication: CommunityPublicationState,
+        contribution: CommunityContributionState
     ) -> String {
         var sentences = [loss(photoCount: photoCount, walkCount: walkCount)]
         sentences.append(
@@ -77,31 +93,55 @@ struct HikeDeletionPrompt: Equatable {
         if hasSharedLink {
             sentences.append(String(localized: "Any shared link to it stops working."))
         }
-        // The deletion cannot reach a copy already sent, so nothing here claims
-        // that one was withdrawn.
-        switch publication {
-        case .notShared:
-            break
-        case .awaitingReview:
-            sentences.append(
-                String(
-                    localized: """
-                        The copy you sent to the community stays where it is; \
-                        deleting this hike does not withdraw it.
-                        """
-                )
-            )
-        case .published:
-            sentences.append(
-                String(
-                    localized: """
-                        The published copy stays in the community; \
-                        deleting this hike does not take it down.
-                        """
-                )
-            )
+        if let staying = staying(publication: publication, contribution: contribution) {
+            sentences.append(staying)
         }
         return sentences.joined(separator: " ")
+    }
+
+    /// What stays in the community, or `nil` for a hike that sent nothing there.
+    /// The deletion cannot reach it, so nothing here claims that any of it was
+    /// withdrawn.
+    ///
+    /// The photographs may still be waiting for review, so no sentence says that
+    /// a trail shows them. A hike that sent both is told in one sentence, because
+    /// the question is long already.
+    private static func staying(
+        publication: CommunityPublicationState,
+        contribution: CommunityContributionState
+    ) -> String? {
+        switch (publication, contribution != .notShared) {
+        case (.notShared, false):
+            nil
+        case (.notShared, true):
+            String(
+                localized: """
+                    The photos you sent to the community stay where they are; \
+                    deleting this hike does not remove them.
+                    """
+            )
+        case (.awaitingReview, false):
+            String(
+                localized: """
+                    The copy you sent to the community stays where it is; \
+                    deleting this hike does not withdraw it.
+                    """
+            )
+        case (.published, false):
+            String(
+                localized: """
+                    The published copy stays in the community; \
+                    deleting this hike does not take it down.
+                    """
+            )
+        case (.awaitingReview, true), (.published, true):
+            String(
+                localized: """
+                    The copy and the photos you sent to the community stay where \
+                    they are; deleting this hike does not remove them.
+                    """
+            )
+        }
     }
 
     /// What is gone for good. Photographs come before walks, because their

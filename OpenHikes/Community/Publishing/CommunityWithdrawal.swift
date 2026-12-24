@@ -22,7 +22,7 @@ import Foundation
 import OpenHikesData
 
 /// One hiker's request, and the mail it composes.
-nonisolated struct CommunityWithdrawal: Equatable, Sendable {
+nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
     /// Which of the two things a hiker can publish this is about.
     enum Subject: Equatable, Sendable {
         /// A hike of their own.
@@ -46,6 +46,8 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
             }
         }
     }
+
+    var id: String { submissionID }
 
     /// Whether this is about a hike or about contributed photographs.
     var kind: Subject = .hike
@@ -212,6 +214,13 @@ nonisolated extension CommunityWithdrawal {
         isAboutPhotographs
             ? String(localized: "Ask for Photo Removal")
             : String(localized: "Ask for Removal")
+    }
+
+    /// The delete question's button for this request (``HikeDeletionPrompt``).
+    var askFirstTitle: String {
+        isAboutPhotographs
+            ? String(localized: "Ask for Photo Removal First")
+            : String(localized: "Ask for Removal First")
     }
 
     /// The label of the row whose value is ``title``.
