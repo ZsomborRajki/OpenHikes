@@ -130,10 +130,13 @@ nonisolated enum WatchTrailPackaging {
     }
 
     /// Which of the route's points cross, and which of them a pause arrives at:
-    /// ``WatchTrailPackage/keptPoints(of:gapMeters:pointBudget:pauseBudget:)``.
-    /// As indices, so a kept point's height is its own.
-    static func keptPoints(of route: [RouteCoordinate]) -> WatchTrailPackage.KeptPoints {
-        WatchTrailPackage.keptPoints(of: route.trailRuns) { leg in
+    /// ``TrailRuns/keptPoints(pointBudget:pauseBudget:gapMeters:)``. As indices,
+    /// so a kept point's height is its own.
+    static func keptPoints(of route: [RouteCoordinate]) -> TrailRuns.KeptPoints {
+        route.trailRuns.keptPoints(
+            pointBudget: WatchTrailPackage.pointBudget,
+            pauseBudget: WatchTrailPackage.pauseBudget
+        ) { leg in
             RouteGeometry.distanceMeters(from: route[leg].clCoordinate, to: route[leg + 1].clCoordinate)
         }
     }

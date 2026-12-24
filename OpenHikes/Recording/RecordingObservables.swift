@@ -333,7 +333,7 @@ final class RecordingTrace {
 
     /// The line a widget draws: at most `maxPoints` of the points kept, and
     /// the indices among them a pause arrives at, both ends of each kept as
-    /// ``SharedTrailSnapshot/line(of:cutAt:maxPoints:pauseEndBudget:coordinate:)``
+    /// ``SharedTrailSnapshot/line(of:cutAt:maxPoints:pauseBudget:coordinate:)``
     /// keeps a saved route's.
     func widgetPolyline(
         maxPoints: Int = 180

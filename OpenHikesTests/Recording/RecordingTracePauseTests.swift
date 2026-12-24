@@ -102,7 +102,7 @@ struct RecordingTracePauseTests {
         let line = Self.trace(over: points).widgetPolyline()
 
         #expect(line.polyline.count == 180)
-        #expect(line.pauseIndices.count == SharedTrailSnapshot.pauseEndBudget / 2)
+        #expect(line.pauseIndices.count == SharedTrailSnapshot.pauseBudget)
         let latitudes = line.polyline.map(\.latitude)
         #expect(latitudes == latitudes.sorted())
         #expect(line.pauseIndices.allSatisfy { latitudes[$0] - latitudes[$0 - 1] > 0.008 })

@@ -29,17 +29,13 @@ struct WatchTrailBudgetTests {
         pauses: [Pause],
         pointBudget: Int = WatchTrailPackage.pointBudget,
         pauseBudget: Int = WatchTrailPackage.pauseBudget
-    ) -> WatchTrailPackage.KeptPoints {
+    ) -> TrailRuns.KeptPoints {
         var gaps: [Int: Double] = [:]
         for pause in pauses where gaps[pause.resumedAt] == nil {
             gaps[pause.resumedAt] = pause.gapMeters
         }
-        return WatchTrailPackage.keptPoints(
-            of: TrailRuns(pointCount: count, pauseIndices: pauses.map(\.resumedAt)),
-            gapMeters: { leg in gaps[leg + 1] ?? 0 },
-            pointBudget: pointBudget,
-            pauseBudget: pauseBudget
-        )
+        return TrailRuns(pointCount: count, pauseIndices: pauses.map(\.resumedAt))
+            .keptPoints(pointBudget: pointBudget, pauseBudget: pauseBudget) { leg in gaps[leg + 1] ?? 0 }
     }
 
     /// A pause at every `every`th point of a `count`-point route, each with

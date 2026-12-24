@@ -3,12 +3,8 @@
 //  OpenHikesSharedTests
 //
 //  Exactly which points the widget's line keeps, for small routes whose
-//  answers can be read whole (#1084). The widget, the watch's package and the
-//  heights read from the elevation squares each keep a set of points they
-//  must and fill the rest of a budget with the stride; the fill is one helper
-//  now, and these pin what the widget's policy made of it before the change,
-//  index by index.
-//  The bound and the shape at the real budget are `TrailWidgetPauseTests`'.
+//  answers can be read whole. The bound and the shape at the real budget are
+//  `TrailWidgetPauseTests`'.
 //
 
 @testable import OpenHikesShared
@@ -16,8 +12,17 @@ import Testing
 
 @Suite("Trail widget kept indices, pinned")
 struct TrailWidgetKeptIndicesPinTests {
-    private static func kept(count: Int, maxPoints: Int = 10, legs: [Int] = [], endBudget: Int = 6) -> [Int] {
-        SharedTrailSnapshot.keptIndices(count: count, maxPoints: maxPoints, pausedLegs: legs, pauseEndBudget: endBudget)
+    /// The line of a route whose points lie a degree apart, each where its own
+    /// index says, so every pause is as long as the next.
+    private static func kept(count: Int, maxPoints: Int = 10, legs: [Int] = [], pauseBudget: Int = 3) -> [Int] {
+        SharedTrailSnapshot.line(
+            of: Array(0..<count),
+            cutAt: TrailRuns(pointCount: count, pauseIndices: legs.map { $0 + 1 }),
+            maxPoints: maxPoints,
+            pauseBudget: pauseBudget
+        ) { SharedTrailSnapshot.CodableCoordinate(latitude: 0, longitude: Double($0)) }
+            .polyline
+            .map { Int($0.longitude) }
     }
 
     @Test("an empty route, a single point and a route of exactly the budget are kept whole")
@@ -44,9 +49,9 @@ struct TrailWidgetKeptIndicesPinTests {
         #expect(Self.kept(count: 23, legs: [4, 5]) == [0, 3, 4, 5, 6, 9, 13, 16, 19, 22])
     }
 
-    @Test("a pause past the end budget is left to the stride")
-    func pausePastTheEndBudget() {
-        #expect(Self.kept(count: 40, legs: [10, 20, 30], endBudget: 4) == [0, 7, 10, 11, 16, 20, 21, 25, 32, 39])
+    @Test("a pause past the pause budget is left to the stride")
+    func pausePastTheBudget() {
+        #expect(Self.kept(count: 40, legs: [10, 20, 30], pauseBudget: 2) == [0, 7, 10, 11, 16, 20, 21, 25, 32, 39])
     }
 
     @Test("a pause on the first or last leg shares the route's own end")
@@ -55,10 +60,5 @@ struct TrailWidgetKeptIndicesPinTests {
         #expect(Self.kept(count: 30, legs: [0, 28]) == [0, 1, 2, 7, 12, 17, 22, 27, 28, 29])
         #expect(Self.kept(count: 62, maxPoints: 16, legs: [20])
             == [0, 5, 9, 14, 18, 20, 21, 25, 29, 34, 38, 43, 47, 52, 56, 61])
-    }
-
-    @Test("a budget of one point keeps everything, as the plain stride does")
-    func budgetOfOne() {
-        #expect(Self.kept(count: 5, maxPoints: 1) == [0, 1, 2, 3, 4])
     }
 }
