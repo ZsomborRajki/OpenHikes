@@ -20,7 +20,8 @@ struct WalkShareEditableBox: View {
 
     @GestureState private var translation: CGSize = .zero
     @GestureState private var magnification: CGFloat = 1
-    /// As drawn, which is what keeps it on the card.
+    /// As drawn, which is what keeps it on the card. The body never reads the
+    /// model's `boxSizes` for it, or measuring one box would redraw them all.
     @State private var boxSize: CGSize = .zero
 
     /// A little rounder than the card backing, since it sits outside it.
@@ -70,7 +71,7 @@ struct WalkShareEditableBox: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityHint("Shows this box’s options")
-            .modifier(WalkShareBoxActions(widget: widget, model: model, boxSize: boxSize))
+            .modifier(WalkShareBoxActions(widget: widget, model: model))
             .accessibilityIdentifier("walk-share-box-\(widget.rawValue)")
             .position(target.center)
         }
@@ -111,9 +112,9 @@ struct WalkShareEditableBox: View {
                 model.selection = widget
                 model.resize(widget, to: model.layout[widget].scale * value.magnification)
                 // A box grown against an edge is drawn pulled back onto the
-                // card, and this stores where. `boxSize` is already the pinched
-                // size.
-                model.settleResize(of: widget, boxSize: boxSize)
+                // card, and this stores where. The model has its pinched size
+                // already.
+                model.settleResize(of: widget)
             }
     }
 }
@@ -145,24 +146,24 @@ private struct WalkShareGuideLines: View {
 private struct WalkShareBoxActions: ViewModifier {
     let widget: WalkShareWidget
     let model: WalkShareEditorModel
-    let boxSize: CGSize
 
     func body(content: Content) -> some View {
         content
-            .accessibilityAction(named: "Move Up") { act { model.step(widget, .up, boxSize: boxSize) } }
-            .accessibilityAction(named: "Move Down") { act { model.step(widget, .down, boxSize: boxSize) } }
-            .accessibilityAction(named: "Move Left") { act { model.step(widget, .left, boxSize: boxSize) } }
-            .accessibilityAction(named: "Move Right") { act { model.step(widget, .right, boxSize: boxSize) } }
-            .accessibilityAction(named: "Center") { act { model.center(widget, boxSize: boxSize) } }
-            .accessibilityAction(named: "Larger") { act { model.rescale(widget, larger: true, boxSize: boxSize) } }
-            .accessibilityAction(named: "Smaller") { act { model.rescale(widget, larger: false, boxSize: boxSize) } }
+            .accessibilityAction(named: "Move Up") { act { model.step(widget, .up) } }
+            .accessibilityAction(named: "Move Down") { act { model.step(widget, .down) } }
+            .accessibilityAction(named: "Move Left") { act { model.step(widget, .left) } }
+            .accessibilityAction(named: "Move Right") { act { model.step(widget, .right) } }
+            .accessibilityAction(named: "Center") { act { model.center(widget) } }
+            .accessibilityAction(named: "Larger") { act { model.rescale(widget, larger: true) } }
+            .accessibilityAction(named: "Smaller") { act { model.rescale(widget, larger: false) } }
             .accessibilityAction(named: "Hide") { model.setHidden(true, widget) }
     }
 
     private func act(_ change: () -> Void) {
         model.selection = widget
         change()
-        AccessibilityNotification.Announcement(model.spokenPlacement(of: widget, boxSize: boxSize)).post()
+        guard let placement = model.spokenPlacement(of: widget) else { return }
+        AccessibilityNotification.Announcement(placement).post()
     }
 }
 

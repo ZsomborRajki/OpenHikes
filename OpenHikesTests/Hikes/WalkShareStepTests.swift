@@ -95,10 +95,11 @@ struct WalkShareStepTests {
     @Test("a step through the model is stored as a share of the card")
     func modelSteps() {
         let model = Self.model()
+        model.noteSize(Self.box, of: .stats)
         model.place(.stats, at: CGPoint(x: 200, y: 300))
         let before = model.layout[.stats].center
 
-        model.step(.stats, .down, boxSize: Self.box)
+        model.step(.stats, .down)
 
         #expect(model.layout[.stats].center.x == before.x)
         #expect(
@@ -107,25 +108,38 @@ struct WalkShareStepTests {
         )
     }
 
+    @Test("a box not measured yet is neither moved nor read out")
+    func unmeasuredBoxStaysPut() {
+        let model = Self.model()
+
+        model.step(.stats, .up)
+        model.center(.stats)
+
+        #expect(model.layout == .standard)
+        #expect(model.spokenPlacement(of: .stats) == nil)
+    }
+
     @Test("Larger and Smaller step the scale and stop at its limits")
     func rescaleStepsAndClamps() {
         let model = Self.model()
+        model.noteSize(Self.box, of: .route)
         let range = WalkShareWidgetPlacement.scaleRange
 
-        model.rescale(.route, larger: true, boxSize: Self.box)
+        model.rescale(.route, larger: true)
         #expect(model.layout[.route].scale == WalkShareLayout.scaleStep)
-        for _ in 0..<10 { model.rescale(.route, larger: true, boxSize: Self.box) }
+        for _ in 0..<10 { model.rescale(.route, larger: true) }
         #expect(model.layout[.route].scale == range.upperBound)
-        for _ in 0..<10 { model.rescale(.route, larger: false, boxSize: Self.box) }
+        for _ in 0..<10 { model.rescale(.route, larger: false) }
         #expect(model.layout[.route].scale == range.lowerBound)
     }
 
     @Test("a box grown against an edge is pulled back onto the card at its new size")
     func rescalePullsBackFromTheEdge() {
         let model = Self.model()
+        model.noteSize(Self.box, of: .route)
         model.place(.route, at: CGPoint(x: 350, y: 400))
 
-        model.rescale(.route, larger: true, boxSize: Self.box)
+        model.rescale(.route, larger: true)
 
         let grownHalfWidth = Self.box.width * WalkShareLayout.scaleStep / 2
         #expect(
@@ -137,10 +151,11 @@ struct WalkShareStepTests {
     @Test("a box held against a margin stays held when it is resized")
     func rescaleKeepsAHeldBoxHeld() throws {
         let model = Self.model()
+        model.noteSize(Self.box, of: .stats)
         let held = model.layout[.stats].center
         try #require(held == CGPoint(x: 0, y: 1), "a first card's figures are held bottom left")
 
-        model.rescale(.stats, larger: true, boxSize: Self.box)
+        model.rescale(.stats, larger: true)
 
         #expect(model.layout[.stats].center == held)
         #expect(model.layout[.stats].scale == WalkShareLayout.scaleStep)
@@ -183,12 +198,13 @@ struct WalkShareStepTests {
     }
 
     @Test("what VoiceOver says after a step names the ninth and the size")
-    func spokenPlacement() {
+    func spokenPlacement() throws {
         let model = Self.model()
+        model.noteSize(Self.box, of: .stats)
         model.place(.stats, at: CGPoint(x: 60, y: 40))
         model.resize(.stats, to: 1.5)
 
-        let spoken = model.spokenPlacement(of: .stats, boxSize: Self.box)
+        let spoken = try #require(model.spokenPlacement(of: .stats))
 
         #expect(spoken.hasPrefix(WalkShareRegion.topLeft.spoken))
         #expect(spoken.contains("150"))
