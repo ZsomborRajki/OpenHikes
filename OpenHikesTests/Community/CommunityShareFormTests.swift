@@ -64,7 +64,10 @@ struct CommunityShareFormTests {
             departures: departures
         )
         let stack = UINavigationController(
-            rootViewController: UIHostingController(rootView: probe.modelContainer(container))
+            // The form keeps the name to publish under in the default storage.
+            rootViewController: UIHostingController(
+                rootView: probe.modelContainer(container).defaultAppStorage(Scratch.defaults())
+            )
         )
         return (try HostedWindow(controller: stack), stack)
     }
@@ -125,6 +128,7 @@ struct CommunityShareFormTests {
 
     @Test("a form that nothing was typed in leaves the hike as it was")
     func anUntouchedFormWritesNothing() async throws {
+        container.mainContext.autosaveEnabled = false
         let (window, stack) = try openForm()
         defer { window.dismiss() }
         await window.settle(until: "the field shows the hike's name") {
@@ -136,5 +140,6 @@ struct CommunityShareFormTests {
 
         #expect(hike.customName == nil, "the hike's own title is not a name the hiker gave it")
         #expect(hike.trackDescription == nil)
+        #expect(!container.mainContext.hasChanges, "the same value written back is still a sync")
     }
 }
