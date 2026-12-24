@@ -65,9 +65,8 @@ struct HikeDetailView: View {
     /// Collapses the sheet, so the route is in view.
     var onZoomToRoute: () -> Void = { /* no-op default */ }
     var onDelete: (Hike) -> Void = { _ in /* no-op default */ }
-    /// Asks for a sent hike's shared copy to be taken down, the delete
-    /// question's other answer.
-    var onWithdraw: (Hike) -> Void = { _ in /* no-op default */ }
+    /// Opens a removal request, the delete question's other answer.
+    var onWithdraw: (CommunityWithdrawal) -> Void = { _ in /* no-op default */ }
     /// Whether the sheet rests at its smallest detent, which hides
     /// ``segmentPicker``.
     var isSheetCompact = false

@@ -24,14 +24,17 @@ struct HikeDeletionPromptTests {
         photos: Int = 0,
         walks: Int = 0,
         hasSharedLink: Bool = false,
-        publication: CommunityPublicationState = .notShared
+        publication: CommunityPublicationState = .notShared,
+        contribution: CommunityContributionState = .notShared
     ) -> HikeDeletionPrompt {
         HikeDeletionPrompt(
             title: title,
             photoCount: photos,
             walkCount: walks,
             hasSharedLink: hasSharedLink,
-            publication: publication
+            publication: publication,
+            contribution: contribution,
+            removalRequests: []
         )
     }
 
@@ -120,17 +123,135 @@ struct HikeDeletionPromptTests {
             lastSentAt: .now
         )
 
-        #expect(HikeDeletionPrompt(hike: hike).message.contains("does not withdraw it"))
-        #expect(hike.communitySubmissionToWithdraw == "submission-7", "what Ask for Removal First is offered on")
+        let prompt = HikeDeletionPrompt(hike: hike)
+        #expect(prompt.message.contains("does not withdraw it"))
+        #expect(prompt.removalRequests.map(\.submissionID) == ["submission-7"])
+    }
+
+    /// The words cannot say that a trail shows them, because a set waiting for
+    /// review reads the same.
+    @Test(
+        "photographs sent to a trail are told to stay, reviewed or not",
+        arguments: [CommunityContributionState.awaitingReview, .published]
+    )
+    func sentPhotographsStay(contribution: CommunityContributionState) {
+        #expect(
+            Self.prompt(contribution: contribution).message == """
+                Its route and statistics are deleted for good. \
+                This also removes it from your other devices. \
+                The photos you sent to the community stay where they are; \
+                deleting this hike does not remove them.
+                """
+        )
+    }
+
+    /// One sentence for the two, which leaves the question about as long as it
+    /// is for either.
+    @Test(
+        "a hike shared with photographs sent after it is told both stay",
+        arguments: [CommunityPublicationState.awaitingReview, .published],
+        [CommunityContributionState.awaitingReview, .published]
+    )
+    func copyAndPhotographsStay(
+        publication: CommunityPublicationState,
+        contribution: CommunityContributionState
+    ) {
+        #expect(
+            Self.prompt(publication: publication, contribution: contribution).message == """
+                Its route and statistics are deleted for good. \
+                This also removes it from your other devices. \
+                The copy and the photos you sent to the community stay where they are; \
+                deleting this hike does not remove them.
+                """
+        )
+    }
+
+    /// What one of a hike's two uploads has come to.
+    nonisolated enum Upload: CaseIterable {
+        case published
+        /// Sent from this device or another: these columns are mirrored.
+        case waiting
+        /// Only this device's own row names it, on its way or never answered for.
+        case unanswered
+        /// The review queue was never told, and only the marker survived.
+        case unqueued
+
+        @MainActor
+        func write(_ kind: CommunityUploadKind, on hike: Hike) {
+            switch self {
+            case .published:
+                hike[keyPath: kind.submission] = "sent"
+                hike[keyPath: kind.result] = "published"
+            case .waiting:
+                hike[keyPath: kind.submission] = "sent"
+            case .unanswered:
+                hike[keyPath: kind.unanswered] = UnansweredCommunityUpload(
+                    submissionID: "sent",
+                    photoIDs: [],
+                    lastSentAt: .now
+                )
+            case .unqueued:
+                hike[keyPath: kind.marker] = "sent"
+            }
+        }
+    }
+
+    @Test("a hike that was shared is offered its own removal request", arguments: Upload.allCases)
+    func offersRemovalFirst(upload: Upload) throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        upload.write(.route, on: hike)
+
+        let prompt = HikeDeletionPrompt(hike: hike)
+        let request = try #require(CommunityWithdrawal(hike: hike))
+
+        #expect(prompt.removalRequests == [request])
+        #expect(prompt.removalRequests.map(\.askFirstTitle) == ["Ask for Removal First"])
+    }
+
+    /// A hike saved from OpenStreetMap or from somebody else's listing, which
+    /// was never shared itself.
+    @Test("a hike that only sent photographs is offered the request about them", arguments: Upload.allCases)
+    func offersPhotoRemovalFirst(upload: Upload) throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        upload.write(.photos, on: hike)
+
+        let prompt = HikeDeletionPrompt(hike: hike)
+        let request = try #require(CommunityWithdrawal(contributedPhotosOf: hike))
+
+        #expect(prompt.message.contains("The photos you sent to the community stay where they are"))
+        #expect(prompt.removalRequests == [request])
+        #expect(prompt.removalRequests.map(\.askFirstTitle) == ["Ask for Photo Removal First"])
+    }
+
+    @Test("a hike that sent both is offered both requests, its own first")
+    func offersBothRequests() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.communitySubmissionID = "submission-1"
+        hike.communityListingID = "listing-1"
+        hike.communityPhotoSubmissionID = "photo-submission-9"
+
+        let prompt = HikeDeletionPrompt(hike: hike)
+
+        #expect(prompt.message.contains("The copy and the photos you sent to the community"))
+        #expect(prompt.removalRequests.map(\.askFirstTitle) == [
+            "Ask for Removal First",
+            "Ask for Photo Removal First",
+        ])
+        #expect(prompt.removalRequests.map(\.submissionID) == ["submission-1", "photo-submission-9"])
     }
 
     /// And a hike that was never shared is told nothing about the community,
     /// because there is nothing to tell.
     @Test("an unshared hike says nothing about the community")
-    func unsharedSaysNothing() {
-        let message = Self.prompt(publication: .notShared).message
-        #expect(!message.lowercased().contains("community"))
-        #expect(!message.lowercased().contains("published"))
+    func unsharedSaysNothing() throws {
+        let context = try Fixture.modelContext()
+        let prompt = HikeDeletionPrompt(hike: Fixture.hike(in: context))
+        #expect(!prompt.message.lowercased().contains("community"))
+        #expect(!prompt.message.lowercased().contains("published"))
+        #expect(prompt.removalRequests.isEmpty)
     }
 
     /// A hiker told that a published copy stays up would expect a link to stay

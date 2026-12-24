@@ -87,10 +87,8 @@ struct MapSheetHikes: View, Equatable {
     /// The surviving hikes go with the doomed one, because freeing its tiles
     /// means asking which are still claimed elsewhere.
     let onDelete: (Hike, [Hike]) -> Void
-    /// Opens the takedown request for a shared hike. Offered from the delete
-    /// dialog because the record names the request needs are on the `Hike` row
-    /// and nowhere else.
-    var onWithdraw: (Hike) -> Void = { _ in /* no-op default */ }
+    /// Opens a removal request the delete dialog offers.
+    var onWithdraw: (CommunityWithdrawal) -> Void = { _ in /* no-op default */ }
     let onImport: () -> Void
 
     /// Lets `.equatable()` skip this subtree, a row a hike, when nothing it draws
@@ -162,9 +160,9 @@ struct MapSheetHikes: View, Equatable {
                 onDelete(hike, hikes)
             }
             // Above Cancel: the way out of this dialog that keeps the record
-            // names the request needs.
-            if hike.communitySubmissionToWithdraw != nil {
-                Button("Ask for Removal First") { onWithdraw(hike) }
+            // names a request needs, which are on the `Hike` row and nowhere else.
+            ForEach(prompt?.removalRequests ?? []) { request in
+                Button(request.askFirstTitle) { onWithdraw(request) }
             }
             Button("Cancel", role: .cancel) { /* intentionally empty */ }
         } message: { _ in
