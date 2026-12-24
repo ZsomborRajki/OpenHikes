@@ -42,7 +42,7 @@ nonisolated enum VectorTileContourFigures {
     static let markShare: CGFloat = 0.5
 
     /// The figures' size, in the pixels of a 256-pixel tile.
-    static let size = ZoomCurve([(indexZ, 8), (everyLineZ, 8), (VectorTileStyle.z17, 9)])
+    static let size = ZoomCurve([(indexZ, 8), (everyLineZ, 8), (17, 9)])
     /// The lines' brown, darker: a figure is read where a line is only seen.
     static let ink = VectorTileStyle.color("#735237")
     /// Narrower than a name's, which would blot out the lines either side of

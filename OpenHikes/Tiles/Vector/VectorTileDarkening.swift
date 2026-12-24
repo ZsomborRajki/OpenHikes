@@ -40,24 +40,12 @@ nonisolated enum VectorTileDarkening {
         }
     }
 
-    private static let ground = Range(
-        darkest: groundDarkest,
-        lightest: groundLightest,
-        bend: groundBend,
-        chroma: groundChroma
-    )
-    private static let ink = Range(darkest: inkDarkest, lightest: inkLightest, bend: inkBend, chroma: inkChroma)
-
     // Oklab lightness, from none to one: the land is about 0.23, and a name's
     // white 0.94.
-    private static let groundDarkest = 0.21
-    private static let groundLightest = 0.62
-    private static let groundBend = 0.82
-    private static let groundChroma = 0.72
-    private static let inkDarkest = 0.32
-    private static let inkLightest = 0.93
-    private static let inkBend = 0.74
-    private static let inkChroma = 0.9
+    // swiftlint:disable no_magic_numbers
+    private static let ground = Range(darkest: 0.21, lightest: 0.62, bend: 0.82, chroma: 0.72)
+    private static let ink = Range(darkest: 0.32, lightest: 0.93, bend: 0.74, chroma: 0.9)
+    // swiftlint:enable no_magic_numbers
 }
 
 /// A color in Oklab's cylinder (Björn Ottosson's, 2020).

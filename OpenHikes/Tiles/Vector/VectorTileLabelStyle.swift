@@ -324,11 +324,11 @@ nonisolated extension VectorTileLabelStyle {
             )
         case .aerialway:
             LineLook(
-                size: ZoomCurve([(z17, 10), (z18, 10), (z19, 11)]),
+                size: ZoomCurve([(17, 10), (18, 10), (19, 11)]),
                 color: liftInk,
                 face: .regular,
-                minimumZ: z17,
-                offsets: ZoomCurve([(z17, 4), (z18, 4), (z19, 5)]),
+                minimumZ: 17,
+                offsets: ZoomCurve([(17, 4), (18, 4), (19, 5)]),
                 repeatDistance: liftNameRepeat
             )
         case .river, .canal:
@@ -382,7 +382,7 @@ nonisolated extension VectorTileLabelStyle {
     static let liftNameRepeat: CGFloat = 600
     /// A path's name beside its line (`text-dy` of `paths-text-name` in
     /// `roads.mss`).
-    private static let pathNameOffsets = ZoomCurve([(15, 5), (16, 7), (z17, 9)])
+    private static let pathNameOffsets = ZoomCurve([(15, 5), (16, 7), (17, 9)])
     /// A road's number about every 760 pixels, Carto's `text-spacing`, and a
     /// track's 5 beside it (`roads-text-ref-minor`).
     static let roadNumberRepeat: CGFloat = 500
@@ -392,12 +392,9 @@ nonisolated extension VectorTileLabelStyle {
     /// Carto's `text-dy` for a stream's, a ditch's or a drain's name.
     private static let smallWaterOffset: CGFloat = 8
 
-    private static let (z17, z18, z19) = (VectorTileStyle.z17, VectorTileStyle.z18, VectorTileStyle.z19)
-    private static let majorRoadSize = ZoomCurve([
-        (13, 8), (14, 9), (15, 10), (16, 10), (z17, 11), (z18, 11), (z19, 12),
-    ])
-    private static let minorRoadSize = ZoomCurve([(15, 8), (16, 9), (z17, 11), (z18, 11), (z19, 12)])
-    private static let pathSize = ZoomCurve([(15, 8), (16, 9), (z17, 11)])
+    private static let majorRoadSize = ZoomCurve([(13, 8), (14, 9), (15, 10), (16, 10), (17, 11), (18, 11), (19, 12)])
+    private static let minorRoadSize = ZoomCurve([(15, 8), (16, 9), (17, 11), (18, 11), (19, 12)])
+    private static let pathSize = ZoomCurve([(15, 8), (16, 9), (17, 11)])
 
     /// The least distance between two of the same name along a line, on one
     /// tile or either side of an edge. Marks stand one and a half of this

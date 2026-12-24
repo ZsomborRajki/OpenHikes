@@ -122,7 +122,7 @@ nonisolated enum VectorTileShields {
     /// The size of a number's letters at `z`, in the pixels of a 256-pixel
     /// tile: Carto's `@shield-size`.
     static func textSize(at z: Int) -> CGFloat {
-        z >= VectorTileStyle.z18 ? 12 : z >= 16 ? 11 : 10
+        z >= 18 ? 12 : z >= 16 ? 11 : 10
     }
 
     /// The most numbers on one plate, and the most characters in one: the

@@ -94,7 +94,7 @@ struct VectorTileDarkPaletteTests {
     func namesThePaths(kind: VectorTileStyle.PathKind) throws {
         for isClosed in [false, true] {
             let traits = VectorTileStyle.PathTraits(kind: kind, isClosed: isClosed)
-            let look = try #require(VectorTileStyle.path(traits, z: VectorTileStyle.z17))
+            let look = try #require(VectorTileStyle.path(traits, z: 17))
             #expect(dark.names(look.color, as: .line), "\(kind), closed: \(isClosed)")
         }
         #expect(dark.names(VectorTileStyle.pathBand, as: .halo))
