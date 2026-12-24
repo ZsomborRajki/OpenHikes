@@ -294,6 +294,7 @@ nonisolated final class TileSandbox: Sendable {
     ///   - vectorArchives: the same as a holder of its own, for a suite that
     ///     reads the tile server's manifest. It wins over `vectorSource`.
     ///   - power: the power state the fetch policy sees, never the process's.
+    ///     Evaluated afresh each time the cache asks.
     ///   - countryArchives: the downloaded countries, asked before any server.
     ///   - relief: where the heights are read for the providers that shade
     ///     their relief. Without it they are drawn with none.
@@ -303,7 +304,7 @@ nonisolated final class TileSandbox: Sendable {
         mutationKeyLimit: Int = TileCache.mutationKeyVersionLimit,
         vectorSource: VectorTileSource? = nil,
         vectorArchives: VectorTileArchives? = nil,
-        power: PowerState = PowerState(),
+        power: @autoclosure @escaping @Sendable () -> PowerState = PowerState(),
         countryArchives: OfflineCountryArchives? = nil,
         relief: ReliefSquares? = nil
     ) {
@@ -319,8 +320,9 @@ nonisolated final class TileSandbox: Sendable {
                 VectorTileArchives(source: source, providerIDs: TileProvider.vectorProviderIDs)
             },
             countryArchives: countryArchives,
-            relief: relief
-        ) { power }
+            relief: relief,
+            readPower: power
+        )
         store = AutoSaveTileStore(tileCache: cache)
         if !reachable { cache.setReachable(false) }
     }

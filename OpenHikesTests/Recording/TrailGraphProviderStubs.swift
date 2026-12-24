@@ -24,15 +24,10 @@ nonisolated extension TrailGraph {
 
 actor StubTrailGraphProvider: TrailGraphProviding {
     let graph: TrailGraph
-    let cachedGraphDelay: Duration?
     private var prefetchedRegions: [TrailGraphRegion] = []
 
-    init(
-        graph: TrailGraph,
-        cachedGraphDelay: Duration? = nil
-    ) {
+    init(graph: TrailGraph) {
         self.graph = graph
-        self.cachedGraphDelay = cachedGraphDelay
     }
 
     nonisolated func region(
@@ -57,11 +52,8 @@ actor StubTrailGraphProvider: TrailGraphProviding {
 
     func cachedGraph(
         covering coordinates: [CLLocationCoordinate2D]
-    ) async throws -> TrailGraph? {
-        if let cachedGraphDelay {
-            try await Task.sleep(for: cachedGraphDelay)
-        }
-        return graph
+    ) -> TrailGraph? {
+        graph
     }
 
     func hasCompleteCachedGraph(

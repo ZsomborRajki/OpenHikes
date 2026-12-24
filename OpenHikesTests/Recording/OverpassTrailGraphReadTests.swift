@@ -79,14 +79,19 @@ struct OverpassTrailGraphReadTests {
         }
 
         let fetching = Task { try await provider.prefetch(around: Self.hut) }
-        while await provider.waiterCount(for: region) < 1 { await Task.yield() }
+        await settleDelegateHop(until: "the last request to be under way") {
+            await provider.waiterCount(for: region) == 1
+        }
         if rewinding { clock.advance(by: -Self.pastLifetime) }
         let returned = Flag()
         let reading = Task {
             defer { returned.isRaised = true }
             return try await provider.cachedGraph(covering: [Self.hut])
         }
-        while await provider.waiterCount(for: region) < 2, !returned.isRaised { await Task.yield() }
+        await settleDelegateHop(until: "the read to join the request, or to return without it") {
+            if returned.isRaised { return true }
+            return await provider.waiterCount(for: region) == 2
+        }
         await overpass.release()
         _ = await fetching.result
         return try await reading.value

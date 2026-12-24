@@ -10,6 +10,7 @@
 import Foundation
 import MapKit
 @testable import OpenHikes
+import Synchronization
 import Testing
 
 @Suite("Tile transport", .serialized)
@@ -240,20 +241,34 @@ struct TileTransportTests {
 
     // MARK: Deduplication
 
+    /// The tile for `first`, whose answer is held until `caller` is waiting for
+    /// the same tile, and `caller`'s own for `second`.
+    private func overlappingLoads(
+        from cache: TileCache,
+        first: URL,
+        second: URL,
+        by caller: SecondCaller
+    ) async -> (first: TileImage?, second: TileImage?) {
+        StubTileProtocol.alwaysRespond(with: .tile())
+        StubTileProtocol.holdResponses()
+        let firstLoad = Task { await cache.loadTile(forKey: key, url: first) }
+        await StubTileProtocol.waitForRequest()
+        let secondLoad = Task(executorPreference: caller.queue) { await cache.loadTile(forKey: key, url: second) }
+        await settleDelegateHop(until: "the second caller to wait for the tile") { caller.isWaiting }
+        StubTileProtocol.releaseResponses()
+        return await (firstLoad.value, secondLoad.value)
+    }
+
     @Test("two callers don't ask for the same tile twice")
     func concurrentFetchesAreDeduplicated() async {
-        let stub = TileSandbox(scripted: true)
+        let card = SecondCaller()
+        let stub = TileSandbox(scripted: true, power: card.readPower())
         defer { stub.tearDown() }
-        StubTileProtocol.alwaysRespond(with: .tile())
-        // Held open so that the two really do overlap.
-        StubTileProtocol.setDelay(.milliseconds(150))
 
-        async let map = stub.cache.loadTile(forKey: key, url: url())
-        async let card = stub.cache.loadTile(forKey: key, url: url())
-        let (mapImage, cardImage) = await (map, card)
+        let images = await overlappingLoads(from: stub.cache, first: url(), second: url(), by: card)
 
-        #expect(mapImage != nil, "the map gets its tile")
-        #expect(cardImage != nil, "and so does the card")
+        #expect(images.first != nil, "the map gets its tile")
+        #expect(images.second != nil, "and so does the card")
         #expect(StubTileProtocol.requestCount == 1, "one tile, one request")
     }
 
@@ -303,25 +318,15 @@ struct TileTransportTests {
 
     @Test("same-key callers share the first in-flight URL")
     func sameKeyDifferentURLUsesFirstRequest() async {
-        let stub = TileSandbox(scripted: true)
+        let caller = SecondCaller()
+        let stub = TileSandbox(scripted: true, power: caller.readPower())
         defer { stub.tearDown() }
-        StubTileProtocol.alwaysRespond(with: .tile())
-        StubTileProtocol.setDelay(.milliseconds(150))
         let firstURL = url("first.png")
-        let secondURL = url("second.png")
 
-        let first = Task {
-            await stub.cache.loadTile(forKey: key, url: firstURL)
-        }
-        await StubTileProtocol.waitForRequest()
-        async let second = stub.cache.loadTile(
-            forKey: key,
-            url: secondURL
-        )
-        let (firstImage, secondImage) = await (first.value, second)
+        let images = await overlappingLoads(from: stub.cache, first: firstURL, second: url("second.png"), by: caller)
 
-        #expect(firstImage != nil)
-        #expect(secondImage != nil)
+        #expect(images.first != nil)
+        #expect(images.second != nil)
         #expect(StubTileProtocol.requestCount == 1)
         #expect(StubTileProtocol.requests.first?.url == firstURL)
     }
@@ -374,6 +379,34 @@ private extension StubTileProtocol.Response {
     /// A 200 delivered with a plain `URLResponse` — no status code to read.
     static var nonHTTPTile: Self {
         Self(data: TileStore.tileData, isHTTP: false)
+    }
+}
+
+/// A caller that loads a tile on ``queue``, and says when it waits for one. That
+/// it shares a request shows nowhere else while the request is out.
+///
+/// The cache reads the power state once memory and disk have had no answer, and
+/// waits for nothing between that and the tile's request. So a block enqueued
+/// behind that read runs when the caller has come to its wait, and a tile that
+/// lands from then on is one it can get only from a request.
+nonisolated private final class SecondCaller: Sendable {
+    private static let isCurrent = DispatchSpecificKey<Bool>()
+
+    let queue = DispatchQueue(label: "TileTransportTests.second-caller")
+    private let waits = Mutex(false)
+
+    var isWaiting: Bool { waits.withLock { $0 } }
+
+    init() {
+        queue.setSpecific(key: Self.isCurrent, value: true)
+    }
+
+    /// The cache's power state, for every caller.
+    func readPower() -> PowerState {
+        if DispatchQueue.getSpecific(key: Self.isCurrent) == true {
+            queue.async { self.waits.withLock { $0 = true } }
+        }
+        return PowerState()
     }
 }
 
