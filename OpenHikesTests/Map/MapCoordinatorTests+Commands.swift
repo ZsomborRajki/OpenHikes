@@ -125,29 +125,32 @@ extension MapCoordinatorTests {
         #expect(map.region.center.longitude == center.longitude)
     }
 
-    @Test("of two different commands in one turn, the last moves the map")
-    func theLastOfTwoCommandsMovesTheMap() async throws {
+    @Test("of two different commands in one turn, only the last is carried out")
+    func onlyTheLastOfTwoCommandsIsCarriedOut() async {
         let coordinator = MapView.Coordinator()
-        let view = mapView(route: Self.route())
-        let map = makeMap(view, coordinator)
-        defer { detach(map) }
-        view.update(map, coordinator)
-        let line = try #require(coordinator.routeOverlay)
-        map.setRegion(
-            MKCoordinateRegion(
-                center: CLLocationCoordinate2D(latitude: 40.71, longitude: -74.00),
-                latitudinalMeters: 4000,
-                longitudinalMeters: 4000
-            ),
-            animated: false
-        )
-        #expect(!map.visibleMapRect.contains(line.boundingMapRect), "precondition: the route is off the screen")
+        let map = MoveRecordingMap()
+        let coordinates = Fixture.coordinates(Fixture.ridgeRoute)
+        coordinator.routeOverlay = MKPolyline(coordinates: coordinates, count: coordinates.count)
+        coordinator.observeMapController(mapController, on: map)
 
         mapController.followUser()
         mapController.fitToRoute()
-        await settle(until: "the route is framed") {
-            map.visibleMapRect.contains(line.boundingMapRect)
-        }
-        #expect(map.userTrackingMode == .none)
+        await settle(until: "the map is moved") { !map.moves.isEmpty }
+        #expect(map.moves == [.fit])
+    }
+}
+
+/// Writes down the moves it is asked for, and makes none.
+private final class MoveRecordingMap: MKMapView {
+    enum Move { case fit, follow }
+
+    private(set) var moves: [Move] = []
+
+    override func setVisibleMapRect(_ mapRect: MKMapRect, edgePadding insets: UIEdgeInsets, animated: Bool) {
+        moves.append(.fit)
+    }
+
+    override func setUserTrackingMode(_ mode: MKUserTrackingMode, animated: Bool) {
+        moves.append(.follow)
     }
 }
