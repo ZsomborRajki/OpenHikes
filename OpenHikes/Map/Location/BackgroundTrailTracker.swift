@@ -75,7 +75,7 @@ final class BackgroundTrailTracker: NSObject {
     /// The hike background fixes are matched against: the walked one while a
     /// walk is under way, otherwise the selection. Seeded from
     /// `SettingsKey.lastSelectedHikeID`, because a background relaunch has no
-    /// selection in memory.
+    /// selection in memory. Changed through ``track(_:)`` alone.
     private(set) var trackedHikeID: UUID?
     /// The hike being walked, which outranks the selection until the walk ends.
     private(set) var walkedHikeID: UUID?
@@ -85,9 +85,6 @@ final class BackgroundTrailTracker: NSObject {
     /// Where a background match's coverage goes. Weak, because the session
     /// holds this tracker.
     weak var walkSession: TrailWalkSession?
-    /// Raised by each selection, so that work for an earlier one can tell it is
-    /// stale.
-    private var selectionRevision: UInt64 = 0
     private var selectionPublishTask: Task<Void, Never>?
     private let selectionGeneration: SelectionGeneration
     /// Shared with the launch sweep, so that a pinned trail's write is ordered
@@ -195,22 +192,18 @@ final class BackgroundTrailTracker: NSObject {
             followedLine = nil
             return
         }
+        // One still waiting for a walk's last write is older than this.
+        deferredSelection = nil
         // Before the id changes, so that the activity ended is the one for the
         // trail being left.
         if hike?.id != trackedHikeID { endFollowActivity(hikeID: nil) }
-        trackedHikeID = hike?.id
+        track(hike?.id)
         // The last answer was about the trail being left.
         regionState = .unknown
         // Deselecting is what stands monitoring down: the settings switch stays
         // on across it.
         syncMonitoring()
-        lastMatchedDistance = nil
-        lastForegroundPublish = nil
-        lastStatusFlipPublish = nil
-        selectionRevision &+= 1
-        let revision = selectionRevision
-        selectionGeneration.update(to: revision)
-        selectionPublishTask?.cancel()
+        let revision = selectionGeneration.current
 
         // The line is read once, off the main actor, and its points are counted
         // when it lands: counting them here would decode the whole `route`.
@@ -220,18 +213,32 @@ final class BackgroundTrailTracker: NSObject {
         selectionPublishTask = Task { [weak self] in
             defer { self?.finishSelectionPublish(revision: revision) }
             guard let input = await Self.selectionInput(columns, reading: line) else {
-                await self?.clearSelection(columns?.hikeID, revision: revision)
+                await self?.clearSelection(revision: revision)
                 return
             }
             await self?.publishSelection(input, revision: revision)
         }
     }
 
+    /// Tracks a hike, or none. Everything under way for the last one is late
+    /// from here.
+    private func track(_ hikeID: UUID?) {
+        trackedHikeID = hikeID
+        lastMatchedDistance = nil
+        lastForegroundPublish = nil
+        lastStatusFlipPublish = nil
+        selectionGeneration.raise()
+        selectionPublishTask?.cancel()
+        // Let go of here, because `finishSelectionPublish(revision:)` is late
+        // by now, and a walk's start stores no publication of its own.
+        selectionPublishTask = nil
+    }
+
     /// Lets go of a publication's handle, on every way out of it:
-    /// `publishLiveFix` writes nothing while one is held. A newer selection has
-    /// stored its own by then, which the revision leaves alone.
+    /// `publishLiveFix` writes nothing while one is held. A late one leaves the
+    /// handle alone, which can be a newer publication's.
     private func finishSelectionPublish(revision: UInt64) {
-        guard selectionRevision == revision else { return }
+        guard selectionGeneration.matches(revision) else { return }
         selectionPublishTask = nil
     }
 
@@ -246,8 +253,8 @@ final class BackgroundTrailTracker: NSObject {
     /// loop: a finished task at an unchanged revision ends the wait.
     func waitForSelectionPublish() async {
         var awaitedRevision: UInt64?
-        while let task = selectionPublishTask, awaitedRevision != selectionRevision {
-            awaitedRevision = selectionRevision
+        while let task = selectionPublishTask, awaitedRevision != selectionGeneration.current {
+            awaitedRevision = selectionGeneration.current
             await task.value
         }
     }
@@ -333,9 +340,9 @@ final class BackgroundTrailTracker: NSObject {
         let accuracy = location.horizontalAccuracy
         let heading = LocationFixPolicy.course(of: location)
         let timestamp = location.timestamp
-        let revision = selectionRevision
+        let revision = selectionGeneration.current
         backgroundMatches.append { [weak self] in
-            guard let self, selectionRevision == revision, trackedHikeID == hikeID else { return }
+            guard let self, selectionGeneration.matches(revision) else { return }
             let reference = lastMatchedDistance
             let matched = await Self.offMainThread {
                 Self.match(
@@ -347,7 +354,7 @@ final class BackgroundTrailTracker: NSObject {
                     timestamp: timestamp
                 )
             }
-            guard let matched, selectionRevision == revision, trackedHikeID == hikeID else { return }
+            guard let matched, selectionGeneration.matches(revision) else { return }
             // The hike's screen may have opened while this was being matched.
             guard !leavesToScreen(source, hikeID: hikeID) else { return }
             // An unmatched fix says nothing about where along the route the
@@ -397,11 +404,9 @@ final class BackgroundTrailTracker: NSObject {
         // On every path: a walk outranks the proximity gate, and the registered
         // region may be another trail's.
         defer { syncMonitoring() }
+        // Usually the selected hike, whose publication may be under way.
         guard trackedHikeID != hikeID else { return }
-        trackedHikeID = hikeID
-        lastMatchedDistance = nil
-        lastForegroundPublish = nil
-        lastStatusFlipPublish = nil
+        track(hikeID)
     }
 
     /// Releases the pin, clears the walk from the widget, ends the Lock Screen
@@ -420,9 +425,6 @@ final class BackgroundTrailTracker: NSObject {
         walkedHikeID = nil
         // The proximity gate decides again from here.
         syncMonitoring()
-        // The deferred selection is applied in the completion below: it raises
-        // the revision, which would reject this walk's last write.
-        let revision = selectionRevision
         updateStoredWalk(nil, hikeID: hikeID) { [weak self] snapshot in
             guard let self else { return }
             // The panel comes down whether or not the write landed.
@@ -436,17 +438,11 @@ final class BackgroundTrailTracker: NSObject {
                 finalState: finalState,
                 dismissAfter: finalState == nil ? nil : HikeLiveActivityController.finishedDismissAfter
             )
-            applyDeferredSelection(ifRevisionIs: revision)
+            // Not before: a selection takes the panel down without the closing
+            // figures. With another walk under way by now, it is put back to
+            // wait for that one.
+            if let deferredSelection { hikeSelectionChanged(to: deferredSelection.hike) }
         }
-    }
-
-    /// Drops the remembered selection when the revision has moved on: a newer
-    /// one has been applied since the walk let go.
-    private func applyDeferredSelection(ifRevisionIs revision: UInt64) {
-        guard let deferred = deferredSelection else { return }
-        deferredSelection = nil
-        guard selectionRevision == revision else { return }
-        hikeSelectionChanged(to: deferred.hike)
     }
 
     /// Shows a pause or a resume on the widget and the Lock Screen at once.
@@ -461,25 +457,21 @@ final class BackgroundTrailTracker: NSObject {
 extension BackgroundTrailTracker {
     // MARK: Selection publication
 
-    /// Takes the widget off the trail being left.
-    ///
-    /// - Parameter clearedSelectionID: the selection this clears for. Not
-    ///   always `nil`: a hike with one point or none is also nothing to draw,
-    ///   and is still the selection.
-    private func clearSelection(_ clearedSelectionID: UUID?, revision: UInt64) async {
+    /// Takes the widget off the trail being left: for no selection, and for a
+    /// hike with one point or none, which is nothing to draw.
+    private func clearSelection(revision: UInt64) async {
         // Before the guard, so that the condition comes down whether or not the
         // store write lands. Not with the feature off, when none is registered,
         // and not for a selection since replaced: the newer one may have
         // registered a region of its own.
-        if wantsTrailRegion, !Task.isCancelled, selectionRevision == revision {
+        if wantsTrailRegion, !Task.isCancelled, selectionGeneration.matches(revision) {
             await regionMonitor.setRegion(nil)
         }
         guard await snapshotWriter.clear(ifCurrent: revision),
-              selectionRevision == revision,
-              trackedHikeID == clearedSelectionID
+              selectionGeneration.matches(revision)
         else { return }
         await TrailBasemapRenderer.shared.invalidate()
-        guard selectionRevision == revision else { return }
+        guard selectionGeneration.matches(revision) else { return }
         await snapshotWriter.reloadWidget()
     }
 
@@ -492,7 +484,7 @@ extension BackgroundTrailTracker {
         // point.
         if wantsTrailRegion {
             let region = await Self.offMainThread { TrailRegion(route: input.route.map(\.clCoordinate)) }
-            if !Task.isCancelled, selectionRevision == revision, trackedHikeID == input.hikeID {
+            if !Task.isCancelled, selectionGeneration.matches(revision) {
                 await regionMonitor.setRegion(region)
                 defaults.set(false, forKey: SettingsKey.trailRegionCleared)
                 // A new condition starts at unknown, whatever was said of the
@@ -504,11 +496,8 @@ extension BackgroundTrailTracker {
         let snapshot = await Self.buildSnapshotOffMain(from: input, liveFix: nil)
         guard let snapshot,
               !Task.isCancelled,
-              selectionRevision == revision,
-              trackedHikeID == input.hikeID,
               await snapshotWriter.save(snapshot, ifCurrent: revision),
-              selectionRevision == revision,
-              trackedHikeID == input.hikeID
+              selectionGeneration.matches(revision)
         else { return }
         await snapshotWriter.reloadWidget()
         refreshBasemaps(for: snapshot)
@@ -599,7 +588,7 @@ extension BackgroundTrailTracker {
                 walk: walk,
                 ifCurrent: revision
             ),
-                tracker.selectionRevision == revision
+                tracker.selectionGeneration.matches(revision)
             else { return }
             await tracker.snapshotWriter.reloadWidget()
             tracker.publishFollowActivity(write.snapshot)
@@ -612,24 +601,17 @@ extension BackgroundTrailTracker {
     /// `completion`. Queued with the fixes, so that a Paused between two of
     /// them is not overwritten by the earlier one.
     ///
-    /// - Parameter completion: handed `nil` for a write the store skipped.
-    ///   Called either way, because the end of a walk has work to do whether or
-    ///   not the write landed.
+    /// - Parameter completion: handed `nil` where the store holds another
+    ///   trail. Called either way, because the end of a walk has work to do
+    ///   whether or not the write landed.
     func updateStoredWalk(
         _ walk: SharedTrailSnapshot.Walk?,
         hikeID: UUID,
         then completion: @escaping @MainActor (SharedTrailSnapshot?) -> Void = { _ in /* no-op default */ }
     ) {
-        queueFixWrite { tracker, revision in
-            var written: SharedTrailSnapshot?
-            if let snapshot = await tracker.snapshotWriter.applyWalk(
-                walk,
-                hikeID: hikeID,
-                ifCurrent: revision
-            ), tracker.selectionRevision == revision {
-                await tracker.snapshotWriter.reloadWidget()
-                written = snapshot
-            }
+        queueFixWrite { tracker, _ in
+            let written = await tracker.snapshotWriter.applyWalk(walk, hikeID: hikeID)
+            if written != nil { await tracker.snapshotWriter.reloadWidget() }
             completion(written)
         }
     }
@@ -639,12 +621,12 @@ extension BackgroundTrailTracker {
     ///
     /// It also waits for a selection being published, which writes the whole
     /// trail and would drop a fix written before it. `publish` is given the
-    /// selection revision as of this call, so that it can tell when the hiker
-    /// has since picked another trail.
+    /// revision as of this call, so that it can tell when another trail has
+    /// since been tracked.
     private func queueFixWrite(
         _ publish: @escaping @MainActor @Sendable (BackgroundTrailTracker, UInt64) async -> Void
     ) {
-        let revision = selectionRevision
+        let revision = selectionGeneration.current
         let pendingSelection = selectionPublishTask
         fixWrites.append { [weak self] in
             await pendingSelection?.value

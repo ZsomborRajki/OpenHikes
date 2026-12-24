@@ -12,18 +12,16 @@ import OpenHikesShared
 import Synchronization
 
 extension BackgroundTrailTracker {
-    /// The revision of the current selection: raised on the main actor, and
-    /// asked about by the work off it.
+    /// The revision of the tracked hike: raised on the main actor by each
+    /// selection and by a walk along another trail, and asked about off it too.
     nonisolated final class SelectionGeneration: Sendable {
         private let value = Atomic<UInt64>(0)
 
-        func update(to newValue: UInt64) {
-            value.store(newValue, ordering: .releasing)
-        }
+        var current: UInt64 { value.load(ordering: .acquiring) }
 
-        func matches(_ candidate: UInt64) -> Bool {
-            value.load(ordering: .acquiring) == candidate
-        }
+        func raise() { value.wrappingAdd(1, ordering: .releasing) }
+
+        func matches(_ candidate: UInt64) -> Bool { current == candidate }
     }
 
     /// Every read and write of the App Group snapshot the tracker makes.
@@ -136,18 +134,13 @@ extension BackgroundTrailTracker {
         /// Replaces the walk of the stored snapshot and leaves the fix where it
         /// is.
         ///
-        /// - Returns: `nil` when the store holds another trail, or the
-        ///   selection has moved on.
-        func applyWalk(
-            _ walk: SharedTrailSnapshot.Walk?,
-            hikeID: UUID,
-            ifCurrent revision: UInt64
-        ) -> SharedTrailSnapshot? {
+        /// Takes no revision: another walk can start right behind the end of
+        /// one, whose last write is what takes it off the widget.
+        ///
+        /// - Returns: `nil` when the store holds another trail.
+        func applyWalk(_ walk: SharedTrailSnapshot.Walk?, hikeID: UUID) -> SharedTrailSnapshot? {
             assertOffMainThread("Widget walk writes must stay off the main thread")
-            guard generation.matches(revision),
-                  var snapshot = SharedStore.load(),
-                  snapshot.hikeID == hikeID
-            else { return nil }
+            guard var snapshot = SharedStore.load(), snapshot.hikeID == hikeID else { return nil }
             snapshot.walk = walk
             snapshot.updatedAt = .now
             SharedStore.save(snapshot)

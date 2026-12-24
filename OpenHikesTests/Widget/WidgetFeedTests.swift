@@ -19,7 +19,7 @@ extension WidgetFeedSuites {
 @Suite("Feed behavior", .serialized)
 final class WidgetFeedTests {
     private let container: ModelContainer
-    /// Internal, with the tracker, for `WidgetFeedTests+Pauses.swift`.
+    /// Internal, with the tracker, for the suite's other files.
     let context: ModelContext
     let tracker: BackgroundTrailTracker
     /// The tracker's own suite: `UserDefaults.standard` is the host app's real
