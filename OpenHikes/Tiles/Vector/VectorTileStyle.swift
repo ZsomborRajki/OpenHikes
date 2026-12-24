@@ -43,10 +43,6 @@ nonisolated enum VectorTileStyle {
     /// Carto fills a park from this zoom, and a dam from ``damZ``.
     static let parkZ = 10
     static let damZ = 13
-    /// The zooms past 16 that OpenStreetMap Carto changes a size at.
-    static let z17 = 17
-    static let z18 = 18
-    static let z19 = 19
 
     static let landcoverFills = fills([
         (["forest"], "#ADD19E"),
@@ -107,19 +103,16 @@ nonisolated enum VectorTileStyle {
         "beach", "shoal", "sand", "bare_rock", "scree", "shingle", glacierKind,
     ]
 
+    // swiftlint:disable no_magic_numbers
     /// How wide each kind of waterway is drawn, by zoom (`water.mss`): a ditch
     /// or a drain as a stream to zoom 14, and narrower than one past it. Before
     /// zoom 12 Carto draws the rivers and nothing else.
     static let waterLineWidths: [String: ZoomCurve] = {
-        let wide: [(z: Int, value: CGFloat)] = [(8, riverZ8), (9, riverZ9), (10, riverZ10), (11, riverZ10)]
-        let narrow: [(z: Int, value: CGFloat)] = [
-            (12, streamZ12), (13, streamZ13), (14, 2), (15, streamZ15), (16, 3), (z17, streamZ17), (z18, 4),
-        ]
-        let deep: [(z: Int, value: CGFloat)] = [
-            (12, riverZ12), (13, 3), (14, riverZ14), (15, 6), (16, 8), (z17, 10), (z18, 12),
-        ]
-        let ditch = ZoomCurve(narrow.prefix(3) + [(16, 2), (z17, 3)])
-        let canal = ZoomCurve(narrow.map { (z: $0.z, value: $0.value * canalScale) })
+        let wide: [(z: Int, value: CGFloat)] = [(8, 0.7), (9, 1.2), (10, 1.5), (11, 1.5)]
+        let narrow: [(z: Int, value: CGFloat)] = [(12, 0.8), (13, 1.4), (14, 2), (15, 2.5), (16, 3), (17, 3.5), (18, 4)]
+        let deep: [(z: Int, value: CGFloat)] = [(12, 2.3), (13, 3), (14, 4.5), (15, 6), (16, 8), (17, 10), (18, 12)]
+        let ditch = ZoomCurve(narrow.prefix(3) + [(16, 2), (17, 3)])
+        let canal = ZoomCurve(narrow.map { (z: $0.z, value: $0.value * 1.4) })
         return [
             "river": ZoomCurve(wide + deep),
             "canal": canal,
@@ -141,7 +134,7 @@ nonisolated enum VectorTileStyle {
             let inset: CGFloat = switch z {
             case riverTunnelZ: tunnelStep
             case riverTunnelZ + 1: 2
-            case z18...: 4
+            case 18...: 4
             default: 3
             }
             return (width, max(width - inset, 0))
@@ -177,41 +170,24 @@ nonisolated enum VectorTileStyle {
     /// readable through a wood. `nil` for a river, and outside the zooms Carto
     /// draws it at.
     static func waterGlow(kind: String, z: Int) -> Line? {
-        let deepest = kind == "canal" ? canalGlowZ : z17
-        guard glowing.contains(kind), z >= glowZ, z <= deepest, let width = waterLineWidths[kind]?.value(at: z) else {
+        let deepest = kind == "canal" ? 14 : 17
+        guard glowing.contains(kind), z >= 13, z <= deepest, let width = waterLineWidths[kind]?.value(at: z) else {
             return nil
         }
-        let alpha = switch z {
-        case glowZ: glowFaint
-        case glowZ + 1, glowZ + 2: glowStrong
-        case glowZ + 3: 0.75
-        default: glowFaintest
+        let alpha: CGFloat = switch z {
+        case 13: 0.7
+        case 14, 15: 0.85
+        case 16: 0.75
+        default: 0.6
         }
         return Line(
             color: color("#FFFFFF"),
-            width: ZoomCurve([(z, width + glowMargin)]),
-            alpha: kind == "canal" ? glowStrong : alpha
+            width: ZoomCurve([(z, width + 0.6)]),
+            alpha: kind == "canal" ? 0.85 : alpha
         )
     }
 
-    private static let riverZ8: CGFloat = 0.7
-    private static let riverZ9: CGFloat = 1.2
-    private static let riverZ10: CGFloat = 1.5
-    private static let riverZ12: CGFloat = 2.3
-    private static let riverZ14: CGFloat = 4.5
-    private static let streamZ12: CGFloat = 0.8
-    private static let streamZ13: CGFloat = 1.4
-    private static let streamZ15: CGFloat = 2.5
-    private static let streamZ17: CGFloat = 3.5
-    private static let canalScale: CGFloat = 1.4
     private static let glowing: Set<String> = ["stream", "ditch", "drain", "canal"]
-    private static let glowZ = 13
-    private static let canalGlowZ = 14
-    /// How much wider than its water a glow is, and how strong.
-    private static let glowMargin: CGFloat = 0.6
-    private static let glowFaint: CGFloat = 0.7
-    private static let glowStrong: CGFloat = 0.85
-    private static let glowFaintest: CGFloat = 0.6
 
     static let cliffWidth = ZoomCurve([(13, 0.5), (16, 1), (20, 2)])
 
@@ -231,9 +207,9 @@ nonisolated enum VectorTileStyle {
 
     /// Mud and tidal flats, which Carto tints after the water is drawn: most
     /// lie in the sea, which would cover a fill drawn with the ground.
-    static let mud = color("#CBB19A", alpha: mudAlpha)
+    static let mud = color("#CBB19A", alpha: 0.3)
     static let mudZ = 9
-    private static let mudAlpha: CGFloat = 0.3
+    // swiftlint:enable no_magic_numbers
 
     /// Whether an area of `kind` in the `landuse` layer is mud, a wetland the
     /// extras say is a tidal flat included.
@@ -246,7 +222,7 @@ nonisolated enum VectorTileStyle {
     /// line under `roads` as a path, from zoom 13.
     static let pierZ = 12
     static let pierKind = "pier"
-    static let pier = Line(color: land, width: ZoomCurve([(12, 0.5), (13, 1), (14, 1), (15, 2), (16, 2), (z17, 4)]))
+    static let pier = Line(color: land, width: ZoomCurve([(12, 0.5), (13, 1), (14, 1), (15, 2), (16, 2), (17, 4)]))
 
     /// A bridge mapped as an area (`buildings.mss`), which the extras file
     /// under `landuse`. The basemap files it as a pedestrian square, which this
@@ -324,6 +300,7 @@ nonisolated enum VectorTileStyle {
 
 // MARK: - The vector extras' own layers
 
+// swiftlint:disable no_magic_numbers
 nonisolated extension VectorTileStyle {
     /// The border of a protected area (`admin.mss`): a thin line along it and,
     /// from zoom 10, a wide pale band just inside it.
@@ -344,11 +321,9 @@ nonisolated extension VectorTileStyle {
     static func protectedBorder(kind: String?) -> ProtectedBorder {
         ProtectedBorder(
             color: kind == VectorTileLineLabels.aboriginalLandsKind ? aboriginalLands : protectedArea,
-            line: ZoomCurve([
-                (8, protectedLineZ8), (9, protectedLineZ9), (10, protectedLineZ10), (11, protectedLineZ10), (12, 2),
-            ]),
-            band: ZoomCurve([(10, protectedBandZ10), (11, protectedBandZ10), (12, 4), (13, 4), (14, 6)]),
-            alpha: ZoomCurve([(8, 0.25), (9, 0.25), (10, protectedAlphaZ10)])
+            line: ZoomCurve([(8, 1.2), (9, 1.5), (10, 1.8), (11, 1.8), (12, 2)]),
+            band: ZoomCurve([(10, 3.6), (11, 3.6), (12, 4), (13, 4), (14, 6)]),
+            alpha: ZoomCurve([(8, 0.25), (9, 0.25), (10, 0.15)])
         )
     }
 
@@ -401,7 +376,7 @@ nonisolated extension VectorTileStyle {
     /// A line cut through a forest (`landcover-line`).
     static let cutline = Line(
         color: color("#CDEBB0"),
-        width: ZoomCurve([(14, 3), (15, 3), (16, 6), (z17, 6), (z18, 12)])
+        width: ZoomCurve([(14, 3), (15, 3), (16, 6), (17, 6), (18, 12)])
     )
 
     /// Trees (`#trees`): a row as a line and a tree as a dot of the same width,
@@ -409,9 +384,9 @@ nonisolated extension VectorTileStyle {
     static let treeZ = 16
     static let treeCanopy = color("#90C17B")
     static let treeOpacity: CGFloat = 0.6
-    static let treeWidth = ZoomCurve([(16, treeWidthZ16), (z17, 5), (z18, 10), (z19, 15), (20, 30)])
+    static let treeWidth = ZoomCurve([(16, 2.5), (17, 5), (18, 10), (19, 15), (20, 30)])
     static let treeTrunk = color("#6B8D5E", alpha: VectorTilePatterns.woodOpacity)
-    static let treeTrunkWidth = ZoomCurve([(z18, 2), (z19, 3), (20, 6)])
+    static let treeTrunkWidth = ZoomCurve([(18, 2), (19, 3), (20, 6)])
 
     /// How Carto breaks a waterway that is not always there (`water.mss`): a
     /// dash and the gap after it, in the pixels of a 256-pixel tile.
@@ -433,18 +408,16 @@ nonisolated extension VectorTileStyle {
 
 nonisolated private extension VectorTileStyle {
     static let barrierInk = color("#444444")
-    static let barrierWidth: CGFloat = 0.4
-    static let barrierLine = Line(color: barrierInk, width: ZoomCurve([(16, barrierWidth)]))
-    static let hedgeNarrowest: CGFloat = 1.5
+    static let barrierLine = Line(color: barrierInk, width: ZoomCurve([(16, 0.4)]))
     static let hedge = Line(
         color: color("#ADD19E"),
-        width: ZoomCurve([(16, hedgeNarrowest), (z17, 2), (z18, 3), (z19, 4), (20, 5)])
+        width: ZoomCurve([(16, 1.5), (17, 2), (18, 3), (19, 4), (20, 5)])
     )
     /// Carto's `lighten(#444, 30%)`.
     static let cityWall = Line(
         color: color("#919191"),
-        width: ZoomCurve([(15, 1), (16, hedgeNarrowest), (z17, 2), (z18, 3), (z19, 4)]),
-        center: Center(color: barrierInk, width: ZoomCurve([(z17, barrierWidth)]))
+        width: ZoomCurve([(15, 1), (16, 1.5), (17, 2), (18, 3), (19, 4)]),
+        center: Center(color: barrierInk, width: ZoomCurve([(17, 0.4)]))
     )
 
     static let boundaryPurple = color("#8D618B")
@@ -454,29 +427,24 @@ nonisolated private extension VectorTileStyle {
     /// and 14, and within a few tenths of it between.
     static let country = Line(
         color: boundaryPurple,
-        width: ZoomCurve([(2, 0.5), (4, countryBandZ4), (8, 3), (14, 8)]),
+        width: ZoomCurve([(2, 0.5), (4, 1.2), (8, 3), (14, 8)]),
         alpha: 0.5,
         center: Center(
             color: boundaryInk,
-            width: ZoomCurve([(8, borderInkFirst), (10, 1), (14, countryInkZ14)]),
+            width: ZoomCurve([(8, 0.6), (10, 1), (14, 1.8)]),
             dash: [16, 1, 4, 1]
         )
     )
     static let region = Line(
         color: boundaryPurple,
-        width: ZoomCurve([(4, regionBandZ4), (8, 1), (10, 2), (14, 4)]),
+        width: ZoomCurve([(4, 0.4), (8, 1), (10, 2), (14, 4)]),
         alpha: 0.5,
         center: Center(
             color: boundaryInk,
-            width: ZoomCurve([(10, borderInkFirst), (12, 1), (14, regionInkZ14)]),
+            width: ZoomCurve([(10, 0.6), (12, 1), (14, 1.4)]),
             dash: [12, 3, 2, 3, 2, 3]
         )
     )
-    static let countryBandZ4: CGFloat = 1.2
-    static let regionBandZ4: CGFloat = 0.4
-    static let borderInkFirst: CGFloat = 0.6
-    static let countryInkZ14: CGFloat = 1.8
-    static let regionInkZ14: CGFloat = 1.4
     static let localBoundary = Line(
         color: boundaryPurple,
         width: ZoomCurve([(10, 0.5), (14, 0.75)]),
@@ -484,66 +452,47 @@ nonisolated private extension VectorTileStyle {
         alpha: 0.25
     )
 
-    static let protectedLineZ8: CGFloat = 1.2
-    static let protectedLineZ9: CGFloat = 1.5
-    static let protectedLineZ10: CGFloat = 1.8
-    static let protectedBandZ10: CGFloat = 3.6
-    static let protectedAlphaZ10: CGFloat = 0.15
-
     static let powerGray = color("#888888")
-    static let powerWidthZ15: CGFloat = 0.6
-    static let powerWidthZ16: CGFloat = 0.7
-    static let powerWidthZ19: CGFloat = 1.2
-    static let minorPowerWidthZ16: CGFloat = 0.3
-    static let minorPowerWidthZ17: CGFloat = 0.4
     static let majorPowerLine = Line(
         color: powerGray,
-        width: ZoomCurve([
-            (14, 0.5), (15, powerWidthZ15), (16, powerWidthZ16), (z17, powerWidthZ16), (z18, 1), (z19, powerWidthZ19),
-        ])
+        width: ZoomCurve([(14, 0.5), (15, 0.6), (16, 0.7), (17, 0.7), (18, 1), (19, 1.2)])
     )
     static let minorPowerLine = Line(
         color: powerGray,
-        width: ZoomCurve([(16, minorPowerWidthZ16), (z17, minorPowerWidthZ17), (z18, 0.5)])
+        width: ZoomCurve([(16, 0.3), (17, 0.4), (18, 0.5)])
     )
 
     static let damInk = color("#444444")
-    static let damWidthZ13: CGFloat = 1.6
-    static let damWidthZ15: CGFloat = 2.6
     static let damLine = Line(
         color: damInk,
-        width: ZoomCurve([(13, damWidthZ13), (14, 2), (15, damWidthZ15), (16, 4)]),
+        width: ZoomCurve([(13, 1.6), (14, 2), (15, 2.6), (16, 4)]),
         center: Center(color: dam, width: ZoomCurve([(15, 1), (16, 2)]))
     )
     static let weirGray = color("#AAAAAA")
     static let weir = Line(color: weirGray, width: ZoomCurve([(13, 2)]), dash: [1, 1])
-    static let lockGate = Line(color: weirGray, width: ZoomCurve([(13, 2), (z17, 3)]))
+    static let lockGate = Line(color: weirGray, width: ZoomCurve([(13, 2), (17, 3)]))
 
     static let militaryKinds: Set<String> = ["military", "naval_base", "airfield"]
     static let dangerAreaKind = "danger_area"
     static let militaryZ = 8
     static let dangerAreaZ = 9
     static let militaryRed = "#FF5555"
-    static let militaryTint: CGFloat = 0.08
-    static let militaryLine: CGFloat = 0.24
-    static let dangerTint: CGFloat = 0.1
-    static let dangerLine: CGFloat = 0.2
     static let military = Restricted(
-        tint: color(militaryRed, alpha: militaryTint),
-        line: Line(color: color(militaryRed), width: ZoomCurve([(8, 1), (14, 1), (15, 2)]), alpha: militaryLine)
+        tint: color(militaryRed, alpha: 0.08),
+        line: Line(color: color(militaryRed), width: ZoomCurve([(8, 1), (14, 1), (15, 2)]), alpha: 0.24)
     )
     static let dangerArea = Restricted(
-        tint: color(militaryRed, alpha: dangerTint),
-        line: Line(color: color(militaryRed), width: ZoomCurve([(9, 2)]), alpha: dangerLine)
+        tint: color(militaryRed, alpha: 0.1),
+        line: Line(color: color(militaryRed), width: ZoomCurve([(9, 2)]), alpha: 0.2)
     )
 
-    static let treeWidthZ16: CGFloat = 2.5
     static let intermittentDeepZ = 12
 
     static let ridgeWidth = ZoomCurve([(14, 0.75), (16, 1), (20, 2)])
     static let ridgeLine = Line(color: cliff, width: ridgeWidth, dash: [2, 3])
     static let arete = Line(color: cliff, width: ridgeWidth)
 }
+// swiftlint:enable no_magic_numbers
 
 /// A size given at a few zooms: none below the first, each zoom between two
 /// stops in proportion on a doubling scale, and the last stop's past it.

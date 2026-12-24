@@ -145,18 +145,18 @@ nonisolated extension VectorTileStyle {
         }
     )
 
+    // swiftlint:disable no_magic_numbers
     /// Carto's look for a secondary and a tertiary road before zoom 12, where
     /// their own pale yellow and white would be lost on the ground.
     private static let farRoads: [String: Line] = [
         "major_road/secondary": Line(
             color: unimportantRoad,
-            width: ZoomCurve([(9, 1), (10, farSecondary), (11, farSecondary)])
+            width: ZoomCurve([(9, 1), (10, 1.1), (11, 1.1)])
         ),
-        "major_road/*": Line(color: unimportantRoad, width: ZoomCurve([(10, farTertiary), (11, farTertiary)])),
+        "major_road/*": Line(color: unimportantRoad, width: ZoomCurve([(10, 0.7), (11, 0.7)])),
     ]
+    // swiftlint:enable no_magic_numbers
     private static let unimportantRoad = color("#BBBBBB")
-    private static let farSecondary: CGFloat = 1.1
-    private static let farTertiary: CGFloat = 0.7
 
     // MARK: Roads being built
 
@@ -233,38 +233,32 @@ nonisolated extension VectorTileStyle {
         let gap: CGFloat
     }
 
+    // swiftlint:disable no_magic_numbers
     private static let majorConstruction = [
         ConstructionShape(z: 12, width: 2, dashes: 2, dash: 4, gap: 2),
-        ConstructionShape(z: 13, width: 4, dashes: majorDashes, dash: 6, gap: 4),
+        ConstructionShape(z: 13, width: 4, dashes: 3.5, dash: 6, gap: 4),
         ConstructionShape(z: 16, width: 8, dashes: 7, dash: 8, gap: 6),
     ]
     private static let minorConstruction = [
         ConstructionShape(z: 14, width: 3, dashes: 2, dash: 6, gap: 4),
-        ConstructionShape(z: 15, width: 5, dashes: minorDashesZ15, dash: 6, gap: 4),
-        ConstructionShape(z: 16, width: 6, dashes: minorDashesZ16, dash: 8, gap: 6),
-        ConstructionShape(z: z17, width: 8, dashes: 7, dash: 8, gap: 6),
+        ConstructionShape(z: 15, width: 5, dashes: 3.8, dash: 6, gap: 4),
+        ConstructionShape(z: 16, width: 6, dashes: 4.8, dash: 8, gap: 6),
+        ConstructionShape(z: 17, width: 8, dashes: 7, dash: 8, gap: 6),
     ]
     /// A service road's and a road's of unknown class.
     private static let serviceConstruction = [
         ConstructionShape(z: 15, width: 2, dashes: 2, dash: 6, gap: 4),
-        ConstructionShape(z: 16, width: serviceZ16.width, dashes: serviceZ16.dashes, dash: 8, gap: 6),
-        ConstructionShape(z: z17, width: 7, dashes: serviceZ17Dashes, dash: 8, gap: 6),
-        ConstructionShape(z: z18, width: 8, dashes: 7, dash: 8, gap: 6),
+        ConstructionShape(z: 16, width: 3.5, dashes: 2.3, dash: 8, gap: 6),
+        ConstructionShape(z: 17, width: 7, dashes: 5.4, dash: 8, gap: 6),
+        ConstructionShape(z: 18, width: 8, dashes: 7, dash: 8, gap: 6),
     ]
     /// A driveway's, a parking aisle's and a drive-through's.
     private static let minorServiceConstruction = [
-        ConstructionShape(z: z17, width: minorServiceZ17.width, dashes: minorServiceZ17.dashes, dash: 8, gap: 6),
-        ConstructionShape(z: z18, width: minorServiceZ18.width, dashes: minorServiceZ18.dashes, dash: 8, gap: 6),
-        ConstructionShape(z: z19, width: minorServiceZ19.width, dashes: minorServiceZ19.dashes, dash: 8, gap: 6),
+        ConstructionShape(z: 17, width: 3.5, dashes: 1.9, dash: 8, gap: 6),
+        ConstructionShape(z: 18, width: 4.75, dashes: 3.15, dash: 8, gap: 6),
+        ConstructionShape(z: 19, width: 3.9, dashes: 2.3, dash: 8, gap: 6),
     ]
-    private static let majorDashes: CGFloat = 3.5
-    private static let minorDashesZ15: CGFloat = 3.8
-    private static let minorDashesZ16: CGFloat = 4.8
-    private static let serviceZ16: (width: CGFloat, dashes: CGFloat) = (3.5, 2.3)
-    private static let serviceZ17Dashes: CGFloat = 5.4
-    private static let minorServiceZ17: (width: CGFloat, dashes: CGFloat) = (3.5, 1.9)
-    private static let minorServiceZ18: (width: CGFloat, dashes: CGFloat) = (4.75, 3.15)
-    private static let minorServiceZ19: (width: CGFloat, dashes: CGFloat) = (3.9, 2.3)
+    // swiftlint:enable no_magic_numbers
 
     // MARK: Power lines' towers
 
@@ -287,7 +281,9 @@ nonisolated extension VectorTileStyle {
         case "tower" where z == towerZ:
             return PowerPoint(color: towerGray, side: 3, eye: 1, hasCross: false)
         case "tower" where z > towerZ:
-            return PowerPoint(color: towerGray, side: z >= z17 ? 7 : 5, eye: z >= z17 ? 5 : towerEye, hasCross: true)
+            // Five sevenths of the tower, as the seven-pixel one's is.
+            // swiftlint:disable:next no_magic_numbers
+            return PowerPoint(color: towerGray, side: z >= 17 ? 7 : 5, eye: z >= 17 ? 5 : 3.6, hasCross: true)
         case "pole" where z >= poleZ:
             return PowerPoint(color: color("#928F8F"), side: 3, eye: 0, hasCross: false)
         default:
@@ -298,12 +294,11 @@ nonisolated extension VectorTileStyle {
     private static let towerZ = 14
     private static let poleZ = 16
     private static let towerGray = color("#868686")
-    /// Five sevenths of the tower, as the seven-pixel one's is.
-    private static let towerEye: CGFloat = 3.6
 }
 
 // MARK: - The figures
 
+// swiftlint:disable no_magic_numbers
 nonisolated private extension VectorTileStyle {
     static let motorway = Line(
         color: color("#E892A2"),
@@ -356,54 +351,45 @@ nonisolated private extension VectorTileStyle {
     /// before.
     static let railway = Line(
         color: color("#707070"),
-        width: ZoomCurve([(10, 0.5), (11, 1), (12, 2), (13, 3), (z17, 3), (z18, 4)]),
+        width: ZoomCurve([(10, 0.5), (11, 1), (12, 2), (13, 3), (17, 3), (18, 4)]),
         center: Center(
             color: color("#FFFFFF"),
-            width: ZoomCurve([(12, 0.75), (13, 1), (z17, 1), (z18, 2)]),
+            width: ZoomCurve([(12, 0.75), (13, 1), (17, 1), (18, 2)]),
             dash: [8, 8]
         )
     )
-    static let tram = Line(color: color("#6E6E6E"), width: ZoomCurve([(12, 0.75), (14, 1), (z17, 2)]))
+    static let tram = Line(color: color("#6E6E6E"), width: ZoomCurve([(12, 0.75), (14, 1), (17, 2)]))
     static let railSiding = Line(
         color: color("#AAAAAA"),
-        width: ZoomCurve([(13, 2), (z17, 2), (z18, 3)]),
+        width: ZoomCurve([(13, 2), (17, 2), (18, 3)]),
         center: Center(
             color: color("#FFFFFF"),
-            width: ZoomCurve([(13, sidingCenter), (z17, sidingCenter), (z18, 1)]),
+            width: ZoomCurve([(13, 0.8), (17, 0.8), (18, 1)]),
             dash: [10, 10]
         )
     )
-    static let sidingCenter: CGFloat = 0.8
-    static let tramSidingZ = 15
-    static let minorTrackageWidth = ZoomCurve([(14, 0.5), (16, 0.5), (z17, 1), (z18, minorTrackageZ18), (z19, 2)])
-    static let minorTrackageZ18: CGFloat = 1.5
+    static let minorTrackageWidth = ZoomCurve([(14, 0.5), (16, 0.5), (17, 1), (18, 1.5), (19, 2)])
     static let minorTrackage = Line(color: color("#6E6E6E"), width: minorTrackageWidth)
-    static let tramSiding = Line(color: color("#6E6E6E"), width: minorTrackageWidth.starting(at: tramSidingZ))
+    static let tramSiding = Line(color: color("#6E6E6E"), width: minorTrackageWidth.starting(at: 15))
     static let subwaySiding = Line(
         color: color("#999999"),
-        width: ZoomCurve([(14, 0.75), (16, 0.75), (z17, 1), (z18, minorTrackageZ18), (z19, 2)])
+        width: ZoomCurve([(14, 0.75), (16, 0.75), (17, 1), (18, 1.5), (19, 2)])
     )
     static let disusedRailway = Line(color: color("#AAAAAA"), width: ZoomCurve([(15, 2)]), dash: [1, 2])
     static let ferry = Line(color: color("#6666FF"), width: ZoomCurve([(8, 0.5), (12, 1), (16, 2)]), dash: [6, 4])
 
     /// Carto's `@minor-service-width`.
-    static let minorServiceWidthZ17: CGFloat = 3.5
-    static let minorServiceWidthZ18: CGFloat = 4.75
-    static let minorServiceWidthZ19: CGFloat = 5.5
     static let minorService = Line(
         color: color("#FFFFFF"),
-        width: ZoomCurve([
-            (16, 2), (z17, minorServiceWidthZ17), (z18, minorServiceWidthZ18), (z19, minorServiceWidthZ19),
-        ]),
+        width: ZoomCurve([(16, 2), (17, 3.5), (18, 4.75), (19, 5.5)]),
         casing: color("#BBBBBB")
     )
 
     /// Carto's `#aeroways`.
     static let aerowayFill = color("#BBBBCC")
-    static let runwayWidthZ15: CGFloat = 18
     static let runway = Line(
         color: aerowayFill,
-        width: ZoomCurve([(11, 2), (12, 4), (13, 6), (14, 12), (15, runwayWidthZ15), (16, 24)])
+        width: ZoomCurve([(11, 2), (12, 4), (13, 6), (14, 12), (15, 18), (16, 24)])
     )
     static let taxiway = Line(
         color: aerowayFill,
@@ -411,7 +397,7 @@ nonisolated private extension VectorTileStyle {
     )
 
     static let lightRail = Line(color: color("#666666"), width: ZoomCurve([(10, 0.75), (12, 1), (13, 2)]))
-    static let miniatureRailway = Line(color: color("#999999"), width: ZoomCurve([(15, 1), (z17, 2)]))
+    static let miniatureRailway = Line(color: color("#999999"), width: ZoomCurve([(15, 1), (17, 2)]))
 
     /// Carto's lifts (`aerialways.mss`), each a thin gray line with marks along
     /// it: dots for the cabins of a cable car or a gondola, long marks for a
@@ -453,3 +439,4 @@ nonisolated private extension VectorTileStyle {
         )
     )
 }
+// swiftlint:enable no_magic_numbers

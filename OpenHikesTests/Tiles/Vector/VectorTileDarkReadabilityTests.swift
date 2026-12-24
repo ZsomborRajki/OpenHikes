@@ -62,7 +62,7 @@ struct VectorTileDarkReadabilityTests {
         let ice = try ground("glacier")
         let rock = try ground("bare_rock")
         let path = try #require(
-            VectorTileStyle.path(VectorTileStyle.PathTraits(kind: .footway, isClosed: false), z: VectorTileStyle.z17)
+            VectorTileStyle.path(VectorTileStyle.PathTraits(kind: .footway, isClosed: false), z: 17)
         )
 
         #expect(luminance(ice) < luminance(water))

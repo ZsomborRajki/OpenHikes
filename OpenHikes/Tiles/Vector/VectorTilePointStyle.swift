@@ -106,13 +106,13 @@ nonisolated struct VectorTilePointStyle: Sendable {
     /// Keyed by the table's kind and, for information points, its detail.
     /// ``VectorTileDrawing`` reads it too.
     static let trailIcons = [
-        "bench": TrailIcon(zoom: VectorTileStyle.z17),
-        "toilets": TrailIcon(zoom: VectorTileStyle.z17, allowedAccess: ["yes", "permissive", "public"]),
-        "information=guidepost": TrailIcon(zoom: VectorTileStyle.z17),
-        "information=map": TrailIcon(zoom: VectorTileStyle.z17),
-        "information=tactile_map": TrailIcon(zoom: VectorTileStyle.z17),
-        "information=board": TrailIcon(zoom: VectorTileStyle.z18),
-        "waste_basket": TrailIcon(zoom: VectorTileStyle.z18),
+        "bench": TrailIcon(zoom: 17),
+        "toilets": TrailIcon(zoom: 17, allowedAccess: ["yes", "permissive", "public"]),
+        "information=guidepost": TrailIcon(zoom: 17),
+        "information=map": TrailIcon(zoom: 17),
+        "information=tactile_map": TrailIcon(zoom: 17),
+        "information=board": TrailIcon(zoom: 18),
+        "waste_basket": TrailIcon(zoom: 18),
     ]
 
     /// How a point of `kind` is drawn at zoom `z`, or `nil` where it is hidden.
@@ -241,7 +241,7 @@ nonisolated extension VectorTilePointStyle {
     /// - Parameter firstZoom: the archive's `min_zoom` for the point.
     static func square(z: Int, firstZoom: Double?) -> Look? {
         let isLarge = (firstZoom ?? .infinity) < Double(squareNameZ)
-        guard z >= VectorTileStyle.z17 || (isLarge && z >= squareNameZ) else { return nil }
+        guard z >= 17 || (isLarge && z >= squareNameZ) else { return nil }
         return Look(
             lowPriority: false,
             stationOrder: nil,

@@ -152,80 +152,55 @@ nonisolated private struct PathFigures {
         }
     }
 
-    // Widths, each `@<kind>-width-z<zoom>` of `roads.mss`.
-    private static let footwayZ14: CGFloat = 0.7
-    private static let footwayZ16: CGFloat = 1.3
-    private static let footwayZ19: CGFloat = 1.6
-    private static let cyclewayZ13: CGFloat = 0.7
-    private static let cyclewayZ15: CGFloat = 0.9
-    private static let cyclewayZ19: CGFloat = 1.3
-    private static let bridlewayZ13: CGFloat = 0.3
-    private static let bridlewayZ15: CGFloat = 1.2
-    private static let trackZ15: CGFloat = 1.5
-    private static let stepsZ14: CGFloat = 0.7
     /// `@track-grade1-width-z15`, which only the band is measured from.
     static let firmTrackBand: CGFloat = 0.75
-    private static let z17 = VectorTileStyle.z17
-    private static let z18 = VectorTileStyle.z18
-    private static let z19 = VectorTileStyle.z19
 
+    // swiftlint:disable no_magic_numbers
+    // Each width is `@<kind>-width-z<zoom>` of `roads.mss`.
     private static let footway = Self(
         firstZ: 14,
         open: VectorTileStyle.color("#FA8072"),
         closed: VectorTileStyle.color("#BBBBBB"),
-        width: ZoomCurve([
-            (14, footwayZ14), (15, 1), (16, footwayZ16), (z17, footwayZ16), (z18, footwayZ16), (z19, footwayZ19),
-        ]),
+        width: ZoomCurve([(14, 0.7), (15, 1), (16, 1.3), (17, 1.3), (18, 1.3), (19, 1.6)]),
         cap: .round
     )
     private static let cycleway = Self(
         firstZ: 13,
         open: VectorTileStyle.color("#0000FF"),
         closed: VectorTileStyle.color("#9999FF"),
-        width: ZoomCurve([
-            (13, cyclewayZ13), (14, cyclewayZ13), (15, cyclewayZ15), (16, cyclewayZ15), (z17, cyclewayZ15),
-            (z18, 1), (z19, cyclewayZ19),
-        ]),
+        width: ZoomCurve([(13, 0.7), (14, 0.7), (15, 0.9), (16, 0.9), (17, 0.9), (18, 1), (19, 1.3)]),
         cap: .round
     )
     private static let bridleway = Self(
         firstZ: 13,
         open: VectorTileStyle.color("#008000"),
         closed: VectorTileStyle.color("#AADDAA"),
-        width: ZoomCurve([(13, bridlewayZ13), (14, bridlewayZ13), (15, bridlewayZ15)])
+        width: ZoomCurve([(13, 0.3), (14, 0.3), (15, 1.2)])
     )
     private static let track = Self(
         firstZ: 13,
         open: VectorTileStyle.color("#996600"),
         closed: VectorTileStyle.color("#E2C5BB"),
-        width: ZoomCurve([(13, 0.5), (14, 0.5), (15, trackZ15)]),
+        width: ZoomCurve([(13, 0.5), (14, 0.5), (15, 1.5)]),
         cap: .round,
-        alpha: trackAlpha
+        alpha: 0.8
     )
-    private static let trackAlpha: CGFloat = 0.8
     private static let steps = Self(
         firstZ: 14,
         open: VectorTileStyle.color("#FA8072"),
         closed: VectorTileStyle.color("#BBBBBB"),
-        width: ZoomCurve([(14, stepsZ14), (15, 3)])
+        width: ZoomCurve([(14, 0.7), (15, 3)])
     )
 
     // Dashes, in pixels.
-    private static let pavedGap: CGFloat = 3.5
     /// A track of each grade from zoom 15, and before it.
     private static let gradedTrack: [Int: (near: [CGFloat], far: [CGFloat])] = [
         1: ([], []),
-        2: ([11, 4], [grade2Dash, grade2Gap]),
-        3: ([7, 5], [grade3Dash, 4]),
-        4: ([4, 6], [grade2Gap, grade4Gap]),
-        5: ([2, 8], [grade5Dash, grade5Gap]),
+        2: ([11, 4], [8.8, 3.2]),
+        3: ([7, 5], [5.6, 4]),
+        4: ([4, 6], [3.2, 4.8]),
+        5: ([2, 8], [1.6, 6.4]),
     ]
-    private static let grade2Dash: CGFloat = 8.8
-    private static let grade2Gap: CGFloat = 3.2
-    private static let grade3Dash: CGFloat = 5.6
-    private static let grade4Gap: CGFloat = 4.8
-    private static let grade5Dash: CGFloat = 1.6
-    private static let grade5Gap: CGFloat = 6.4
 
     static func dash(_ traits: VectorTileStyle.PathTraits, z: Int) -> [CGFloat] {
         let isNear = z >= VectorTileStyle.pathBandZ
@@ -240,10 +215,11 @@ nonisolated private struct PathFigures {
         case .footway, .cycleway:
             guard isNear else { return [1, 3] }
             switch traits.surface {
-            case .paved: return z >= z17 ? [3, 3] : [z == VectorTileStyle.pathBandZ ? 2 : 3, pavedGap]
+            case .paved: return z >= 17 ? [3, 3] : [z == VectorTileStyle.pathBandZ ? 2 : 3, 3.5]
             case .unpaved: return [1, 4]
             case nil: return z == VectorTileStyle.pathBandZ ? [1, 3, 2, 4] : [1, 4, 2, 3]
             }
         }
     }
+    // swiftlint:enable no_magic_numbers
 }

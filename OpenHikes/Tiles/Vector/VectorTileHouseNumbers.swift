@@ -72,7 +72,7 @@ nonisolated enum VectorTileHouseNumbers {
                 size: size,
                 color: ink,
                 halo: halo,
-                haloRadius: z >= VectorTileStyle.z18 ? deepHaloRadius : haloRadius,
+                haloRadius: z >= 18 ? deepHaloRadius : haloRadius,
                 offset: 0,
                 wrapWidth: wrapWidth,
                 lineSpacing: lineSpacing,
