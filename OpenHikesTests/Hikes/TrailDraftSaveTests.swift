@@ -3,9 +3,8 @@
 //  OpenHikesTests
 //
 //  What a drawn trail becomes: an ordinary ``Hike``, which everything that takes
-//  an imported one takes with nothing added to it. Of the refusals, one says
-//  the drawing is not a trail yet and the other that the disk refused, and only
-//  the second leaves a drawing worth keeping.
+//  an imported one takes with nothing added to it, or nothing at all when the
+//  save is refused.
 //
 
 import CoreLocation
@@ -78,7 +77,7 @@ struct TrailDraftSaveTests {
         ])
 
         let hike = try #require(
-            TrailDraftSave.hike(from: draft, named: "Ridge", into: context).hike
+            TrailDraftSave.hike(from: draft, named: "Ridge", into: context)
         )
 
         #expect(hike.trailPoints?.count == 1)
@@ -103,7 +102,7 @@ struct TrailDraftSaveTests {
         ])
 
         let hike = try #require(
-            TrailDraftSave.hike(from: draft, named: "Ridge", into: context).hike
+            TrailDraftSave.hike(from: draft, named: "Ridge", into: context)
         )
 
         #expect(hike.trailPoints?.map(\.name) == ["Spring"])
@@ -121,7 +120,7 @@ struct TrailDraftSaveTests {
         ])
 
         let hike = try #require(
-            TrailDraftSave.hike(from: draft, named: "Ridge", into: context, keepingPlaces: false).hike
+            TrailDraftSave.hike(from: draft, named: "Ridge", into: context, keepingPlaces: false)
         )
 
         #expect(hike.places.isEmpty)
@@ -137,7 +136,7 @@ struct TrailDraftSaveTests {
         draft.addPlaces([TrailPlace(latitude: Line.south, longitude: Line.longitude + 0.01)])
 
         let hike = try #require(
-            TrailDraftSave.hike(from: draft, named: "Ridge", into: context).hike
+            TrailDraftSave.hike(from: draft, named: "Ridge", into: context)
         )
 
         #expect(hike.route.count == 2)
@@ -150,12 +149,7 @@ struct TrailDraftSaveTests {
         let draft = Self.draft([Line.south])
         draft.addPlaces([TrailPlace(latitude: Line.north, longitude: Line.longitude)])
 
-        let outcome = TrailDraftSave.hike(from: draft, named: "Ridge", into: context)
-
-        #expect(outcome.hike == nil)
-        if case .refused(let refusal) = outcome {
-            #expect(refusal == .notSaved)
-        }
+        #expect(TrailDraftSave.hike(from: draft, named: "Ridge", into: context) == nil)
     }
 
     @Test("a drawn trail is saved as an ordinary hike")
@@ -164,13 +158,9 @@ struct TrailDraftSaveTests {
         let draft = Self.draft([Line.south, Line.north])
         let madeOn = Date(timeIntervalSince1970: 1_750_000_000)
 
-        let outcome = TrailDraftSave.hike(
-            from: draft,
-            named: "Ridge Loop",
-            into: context,
-            madeOn: madeOn
+        let hike = try #require(
+            TrailDraftSave.hike(from: draft, named: "Ridge Loop", into: context, madeOn: madeOn)
         )
-        let hike = try #require(outcome.hike)
 
         #expect(hike.title == "Ridge Loop")
         #expect(hike.route.count == 2)
@@ -188,7 +178,7 @@ struct TrailDraftSaveTests {
         let context = try context()
         let draft = Self.draft([Line.south, Line.north])
 
-        let hike = try #require(TrailDraftSave.hike(from: draft, named: "", into: context).hike)
+        let hike = try #require(TrailDraftSave.hike(from: draft, named: "", into: context))
 
         #expect(hike.route.map(\.latitude) == [Line.south, Line.north])
         #expect(hike.route.allSatisfy { $0.elevation == nil })
@@ -204,7 +194,7 @@ struct TrailDraftSaveTests {
         let draft = Self.draft([Line.south, Line.north])
 
         let hike = try #require(
-            TrailDraftSave.hike(from: draft, named: "   ", into: context, madeOn: madeOn).hike
+            TrailDraftSave.hike(from: draft, named: "   ", into: context, madeOn: madeOn)
         )
 
         #expect(!hike.title.isEmpty, "two unnamed trails have to be tellable apart")
@@ -218,7 +208,7 @@ struct TrailDraftSaveTests {
         let typed = String(repeating: "a", count: HikeTitle.maximumCharacters + 40)
 
         let hike = try #require(
-            TrailDraftSave.hike(from: draft, named: typed, into: context).hike
+            TrailDraftSave.hike(from: draft, named: typed, into: context)
         )
 
         #expect(hike.title.count == HikeTitle.maximumCharacters)
@@ -230,15 +220,7 @@ struct TrailDraftSaveTests {
         let context = try context()
         let draft = Self.draft([Line.south])
 
-        guard case .refused(let refusal) = TrailDraftSave.hike(
-            from: draft,
-            named: "Ridge",
-            into: context
-        ) else {
-            Issue.record("a single point should not become a hike")
-            return
-        }
-        #expect(refusal == .notSaved)
+        #expect(TrailDraftSave.hike(from: draft, named: "Ridge", into: context) == nil)
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 
@@ -246,15 +228,7 @@ struct TrailDraftSaveTests {
     func emptyDraftIsRefused() throws {
         let context = try context()
 
-        guard case .refused(let refusal) = TrailDraftSave.hike(
-            from: TrailDraft(),
-            named: "",
-            into: context
-        ) else {
-            Issue.record("an empty draft should not become a hike")
-            return
-        }
-        #expect(refusal == .notSaved)
+        #expect(TrailDraftSave.hike(from: TrailDraft(), named: "", into: context) == nil)
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 
@@ -266,15 +240,11 @@ struct TrailDraftSaveTests {
         let draft = Self.draft([Line.south, Line.north])
 
         struct Refused: Error {}
-        let outcome = TrailDraftSave.hike(from: draft, named: "Ridge", into: context) { _ in
+        let hike = TrailDraftSave.hike(from: draft, named: "Ridge", into: context) { _ in
             throw Refused()
         }
 
-        guard case .refused(let refusal) = outcome else {
-            Issue.record("a refused commit should not produce a hike")
-            return
-        }
-        #expect(refusal == .notSaved)
+        #expect(hike == nil)
         try context.save()
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
@@ -292,7 +262,7 @@ struct TrailDraftSaveTests {
                 named: "Ridge",
                 into: context,
                 heights: Self.heights(for: draft, of: Heights.climb)
-            ).hike
+            )
         )
 
         #expect(hike.route.compactMap(\.elevation) == Heights.climb)
@@ -312,7 +282,7 @@ struct TrailDraftSaveTests {
                 named: "Ridge",
                 into: context,
                 heights: Self.heights(for: elsewhere, of: Heights.climb + [Heights.top])
-            ).hike
+            )
         )
 
         #expect(hike.route.allSatisfy { $0.elevation == nil })
@@ -338,7 +308,7 @@ struct TrailDraftSaveTests {
         )
 
         let hike = try #require(
-            TrailDraftSave.hike(from: draft, named: "Ridge", into: context, heights: heights).hike
+            TrailDraftSave.hike(from: draft, named: "Ridge", into: context, heights: heights)
         )
 
         let halfway = (Heights.bottom + Heights.top) / 2
@@ -368,7 +338,7 @@ struct TrailDraftSaveTests {
                 named: "Ridge",
                 into: context,
                 heights: Self.heights(for: draft, of: Heights.climb)
-            ).hike
+            )
         )
         let prepared = try await HikeDetailPreparation.prepare(
             route: hike.route,

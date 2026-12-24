@@ -28,47 +28,14 @@ import OpenHikesData
 import os
 import SwiftData
 
-/// What one Save did.
-enum TrailDraftSaveOutcome {
-    case refused(TrailDraftRefusal)
-    case saved(Hike)
-
-    var hike: Hike? {
-        guard case .saved(let hike) = self else { return nil }
-        return hike
-    }
-}
-
-/// Why a drawn trail did not become a hike.
-enum TrailDraftRefusal: LocalizedError, Equatable, Sendable {
-    /// The store refused to keep it. What SwiftData says about that is logged,
-    /// not shown: nobody can act on it.
-    case notSaved
-
-    var errorDescription: String? {
-        switch self {
-        case .notSaved: String(localized: "This trail couldn’t be saved.")
-        }
-    }
-
-    var recoverySuggestion: String? {
-        switch self {
-        // Says the drawing is still there, because a failed save reads as if it
-        // were gone.
-        case .notSaved:
-            String(localized: "Your drawing wasn’t lost. Check that the device has storage available, then save again.")
-        }
-    }
-}
-
 enum TrailDraftSave {
     nonisolated private static let logger = Logger(
         subsystem: "OpenHikes",
         category: "TrailDraft"
     )
 
-    /// Persists `draft` as a hike under `name`, or says why it could not. A
-    /// blank name takes the one the placeholder promised
+    /// Persists `draft` as a hike under `name`, or answers `nil` when it could
+    /// not be kept. A blank name takes the one the placeholder promised
     /// (``HikeTitle/drawn(name:madeOn:)``).
     ///
     /// - Parameter heights: ``TrailDraftElevation/samples``, or `nil`. Applied
@@ -76,7 +43,7 @@ enum TrailDraftSave {
     ///   (``RouteHeightSamples/describes(_:)``): a leg can snap while the name
     ///   alert is open.
     /// - Parameter keepingPlaces: the switch beside *Search This Area*.
-    @discardableResult static func hike(
+    static func hike(
         from draft: TrailDraft,
         named name: String,
         into context: ModelContext,
@@ -84,10 +51,10 @@ enum TrailDraftSave {
         heights: RouteHeightSamples? = nil,
         keepingPlaces: Bool = true,
         save: (ModelContext) throws -> Void = { try $0.save() }
-    ) -> TrailDraftSaveOutcome {
+    ) -> Hike? {
         let waypoints = draft.waypoints
         // The *Save* button is off below two points.
-        guard waypoints.count > 1 else { return .refused(.notSaved) }
+        guard waypoints.count > 1 else { return nil }
 
         // Once, because ``TrailDraft/routeCoordinates`` builds thousands of
         // coordinates afresh on every read.
@@ -129,8 +96,8 @@ enum TrailDraftSave {
                 \(error.localizedDescription, privacy: .public)
                 """
             )
-            return .refused(.notSaved)
+            return nil
         }
-        return .saved(hike)
+        return hike
     }
 }

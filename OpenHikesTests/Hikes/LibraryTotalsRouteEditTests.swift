@@ -92,7 +92,7 @@ struct LibraryTotalsRouteEditTests {
                 named: "Audit trail",
                 into: context,
                 heights: Self.heights(for: original, of: Heights.original)
-            ).hike
+            )
         )
         let walk = Self.walk(along: hike)
         try context.save()

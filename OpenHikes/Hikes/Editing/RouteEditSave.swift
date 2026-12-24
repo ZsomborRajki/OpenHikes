@@ -184,7 +184,7 @@ enum RouteEditRefusal: LocalizedError, Equatable, Sendable {
     /// The same, of the original or of the recorded trace an answer is drawn
     /// from. The cuts and the stretches are measured on those.
     case notHereYet
-    /// No diagnostic, as in ``TrailDraftRefusal/notSaved``.
+    /// What SwiftData says about it is logged, not shown: nobody can act on it.
     case notSaved
     /// Past ``RouteSteps/maximumPathCoordinates``.
     case tooMuchToKeep

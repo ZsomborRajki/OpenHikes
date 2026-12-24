@@ -202,7 +202,7 @@ struct TrailDraftControllerTraceTests {
         maker.trace(stroke)
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
 
-        let hike = try #require(TrailDraftSave.hike(from: maker.draft, named: "Ridge", into: context).hike)
+        let hike = try #require(TrailDraftSave.hike(from: maker.draft, named: "Ridge", into: context))
         maker.discard()
 
         #expect(maker.draft.heldLines.isEmpty)

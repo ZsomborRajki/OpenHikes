@@ -49,8 +49,8 @@ struct TrailDraftView: View {
 
     @Environment(\.modelContext) private var modelContext
 
-    /// Why the last save did not go through.
-    @State private var refusal: TrailDraftRefusal?
+    /// Whether the alert for a save that did not go through is up.
+    @State private var couldNotSave = false
     /// Whether the ✕ is asking what to do with the drawing.
     @State private var isConfirmingClose = false
     /// When the hiker asked to save, and `nil` when they have not. The trail is
@@ -181,8 +181,12 @@ struct TrailDraftView: View {
         } message: { _ in
             Text("Give this trail a name, or leave it blank to keep the default.")
         }
-        .alert(isPresented: $refusal.isPresent(), error: refusal) {
+        .alert("This trail couldn’t be saved.", isPresented: $couldNotSave) {
             Button("OK", role: .cancel) { /* dismisses */ }
+        } message: {
+            // Says the drawing is still there, because a failed save reads as
+            // if it were gone.
+            Text("Your drawing wasn’t lost. Check that the device has storage available, then save again.")
         }
         // It cannot be a push, which would take the canvas down under it.
         .sheet(isPresented: $isSearchingStop, onDismiss: search.end) {
@@ -383,9 +387,10 @@ struct TrailDraftView: View {
     }
 
     /// Writes the trail as an ordinary hike and hands it to the sheet, which
-    /// opens its screen.
+    /// opens its screen. A refused save leaves the drawing where it was, so
+    /// that it can be saved again.
     private func save(madeOn date: Date) {
-        finish(TrailDraftSave.hike(
+        guard let hike = TrailDraftSave.hike(
             from: draft,
             named: name.text,
             into: modelContext,
@@ -394,33 +399,26 @@ struct TrailDraftView: View {
             // for heights that have not landed.
             heights: maker.elevation.samples,
             keepingPlaces: maker.finder.filter.placesShown
-        ))
-    }
-
-    /// What the save comes to. A refusal leaves the drawing where it was, so
-    /// that it can be saved again.
-    private func finish(_ outcome: TrailDraftSaveOutcome) {
-        switch outcome {
-        case .saved(let hike):
-            // Not one of the walk's patterns, which are for a phone in a
-            // pocket: a drawn trail has not been walked.
-            HapticMoment.outcomeSucceeded.play()
-            // Taken before the discard below deletes their files, and copied
-            // into the hike once it is on screen, because the button must not
-            // wait for pictures. None while the switch beside *Search This
-            // Area* hides them, as with the places. The map's alert says which
-            // it missed, and outlives this screen (``TrailDraftPhotoCopy``).
-            let photos = maker.finder.filter.placesShown ? maker.photos.handOff() : nil
-            maker.discard()
-            if let photos {
-                maker.photos.photoCopy.attach(photos, along: hike.route, to: hike)
-            }
-            name.clear()
-            onSaved(hike)
-        case .refused(let refused):
+        ) else {
             HapticMoment.outcomeFailed.play()
-            refusal = refused
+            couldNotSave = true
+            return
         }
+        // Not one of the walk's patterns, which are for a phone in a pocket: a
+        // drawn trail has not been walked.
+        HapticMoment.outcomeSucceeded.play()
+        // Taken before the discard below deletes their files, and copied into
+        // the hike once it is on screen, because the button must not wait for
+        // pictures. None while the switch beside *Search This Area* hides them,
+        // as with the places. The map's alert says which it missed, and
+        // outlives this screen (``TrailDraftPhotoCopy``).
+        let photos = maker.finder.filter.placesShown ? maker.photos.handOff() : nil
+        maker.discard()
+        if let photos {
+            maker.photos.photoCopy.attach(photos, along: hike.route, to: hike)
+        }
+        name.clear()
+        onSaved(hike)
     }
 
 }
