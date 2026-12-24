@@ -55,12 +55,26 @@ struct HikePlaceExportOrderTests {
         await settleDelegateHop(until: "the screen's places are measured") { rows.revision == revision }
     }
 
+    /// What the *Share* row hands on with the hike's places.
+    private func anchors() -> [UUID: TrailPlaceAnchor] {
+        hike.placeAnchors(along: route, preparedBy: rows)
+    }
+
+    private func track() -> GPXExport.Track {
+        GPXExport.Track(hike: hike, route: route, placeAnchors: anchors())
+    }
+
     private func names(inFileOf track: GPXExport.Track) throws -> [String] {
         try GPXImport.track(reimporting: track).places.map(\.name)
     }
 
-    private func link() throws -> (names: [String], digest: String) {
-        let source = HikeLinkDocument.Source(hike: hike, route: route, distanceMeters: hike.distanceMeters)
+    /// With the day and the length fixed, so that the digest is too.
+    private func link(
+        measured anchors: [UUID: TrailPlaceAnchor]
+    ) throws -> (names: [String], digest: String) {
+        var source = HikeLinkDocument.Source(hike: hike, route: route, distanceMeters: 2100, placeAnchors: anchors)
+        source.date = Date(timeIntervalSince1970: 1_780_000_000)
+        source.timeZone = .gmt
         let made = try HikeLinkDocument.make(from: source)
         let document = try #require(try JSONSerialization.jsonObject(with: made.data) as? [String: Any])
         let places = try #require(document["places"] as? [[String: Any]])
@@ -77,17 +91,35 @@ struct HikePlaceExportOrderTests {
         mark("Trailhead", at: 1)
         #expect(listed() == ["Hut", "Summit", "Trailhead"], "listed last until it is measured")
 
-        let file = GPXExport.xml(for: GPXExport.Track(hike: hike, route: route))
-        let archive = try names(inFileOf: HikeArchive(hike: hike, route: route).track)
-        let early = try link()
+        let file = GPXExport.xml(for: track())
+        let archive = try names(inFileOf: HikeArchive(hike: hike, route: route, placeAnchors: anchors()).track)
+        let early = try link(measured: anchors())
 
         await measured(2)
         #expect(listed() == ["Trailhead", "Hut", "Summit"])
         #expect(try GPXImport.track(in: file).places.map(\.name) == listed())
         #expect(archive == listed())
         #expect(early.names == listed())
-        #expect(GPXExport.xml(for: GPXExport.Track(hike: hike, route: route)) == file)
-        #expect(try link().digest == early.digest, "so the hike keeps one link")
+        #expect(GPXExport.xml(for: track()) == file)
+        #expect(try link(measured: anchors()).digest == early.digest, "so the hike keeps one link")
+    }
+
+    /// Anchors that are wrong, because only then does the order say whose were
+    /// used: measuring hundreds of places along a long line takes seconds.
+    @Test("a place the screen has measured is not measured again")
+    func measuredPlacesAreTaken() throws {
+        mark("Hut", at: 9)
+        mark("Summit", at: 18)
+        mark("Trailhead", at: 1)
+        let places = hike.places
+        let known = [
+            places[0].id: TrailPlaceAnchor(distanceAlongRouteMeters: 2000, offRouteMeters: 0),
+            places[1].id: TrailPlaceAnchor(distanceAlongRouteMeters: 1000, offRouteMeters: 0),
+        ]
+
+        let file = GPXExport.Track(hike: hike, route: route, placeAnchors: known)
+        #expect(try names(inFileOf: file) == ["Trailhead", "Summit", "Hut"])
+        #expect(try link(measured: known).names == ["Trailhead", "Summit", "Hut"])
     }
 
     /// The share sheet asks for the file long after the button was drawn.
@@ -95,16 +127,16 @@ struct HikePlaceExportOrderTests {
     func hikeChangedBeforeTheFileIsAskedFor() throws {
         mark("Summit", at: 18)
         mark("Hut", at: 9)
-        let track = GPXExport.Track(hike: hike, route: route)
-        let before = GPXExport.xml(for: track)
+        let drawn = track()
+        let before = GPXExport.xml(for: drawn)
 
         hike.replaceRoute(with: route.reversed())
         mark("Trailhead", at: 1)
         context.delete(hike)
         try context.save()
 
-        #expect(GPXExport.xml(for: track) == before)
-        #expect(try names(inFileOf: track) == ["Hut", "Summit"])
+        #expect(GPXExport.xml(for: drawn) == before)
+        #expect(try names(inFileOf: drawn) == ["Hut", "Summit"])
     }
 
     /// Two places before the line's start tie along it, and keep the order they
@@ -114,13 +146,14 @@ struct HikePlaceExportOrderTests {
         let marks: [(name: String, steps: Double)] = [("Summit", 18), ("Parking", -2), ("Bus Stop", -4), ("Hut", 9)]
         for (name, steps) in marks { mark(name, at: steps) }
         await measured(1)
-        let screen = hike.orderedPlaces(along: route, preparedBy: rows).map(\.place)
-        #expect(screen.map(\.name) == ["Parking", "Bus Stop", "Hut", "Summit"])
+        let screen = listed()
+        #expect(screen == ["Parking", "Bus Stop", "Hut", "Summit"])
 
-        #expect(try names(inFileOf: GPXExport.Track(hike: hike, route: route)) == screen.map(\.name))
-        #expect(try link().names == screen.map(\.name))
-        var asListed = HikeLinkDocument.Source(hike: hike, route: route, distanceMeters: hike.distanceMeters)
-        asListed.places = screen
-        #expect(try HikeLinkDocument.make(from: asListed).digest == link().digest)
+        #expect(try names(inFileOf: track()) == screen)
+        let made = try link(measured: anchors())
+        #expect(made.names == screen)
+        // Written down, because another digest for a hike that has not changed
+        // is a second link for every hike shared before.
+        #expect(made.digest == "6b270ad667486c4fe281fa8420869c855dfc74f73579604b3ed3be6f38172eed")
     }
 }

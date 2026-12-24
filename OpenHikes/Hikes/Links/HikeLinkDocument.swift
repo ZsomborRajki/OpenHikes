@@ -124,9 +124,10 @@ nonisolated extension HikeLinkDocument {
         /// The line as the hike's screen read it: see ``ShownLine``.
         var route: [RouteCoordinate]
         var distanceMeters: Double
-        /// As ``Hike/places`` gives them. ``make(from:)`` orders them, for the
-        /// reason ``GPXExport/Track/places`` gives.
+        /// These two as in ``GPXExport/Track``: ``make(from:)`` orders the
+        /// places.
         var places: [TrailPlace]
+        var placeAnchors: [UUID: TrailPlaceAnchor] = [:]
         /// Where the hike's day is read: the phone's.
         var timeZone: TimeZone = .autoupdatingCurrent
     }
@@ -139,9 +140,9 @@ nonisolated extension HikeLinkDocument {
         guard route.count >= 2 else { throw .nothingToShare }
         let statistics = HikeRouteStatistics(distanceMeters: source.distanceMeters, route: route)
         let kind: Kind = statistics.duration == nil ? .trail : .walk
-        // Along the whole line, as the hike's screen orders them: another order
-        // is another digest, and a second link.
-        let ordered = TrailPlaceOrder.ordered(source.places, along: source.route).map(\.place)
+        // Along the hike's whole line, as its screen orders them, and not the
+        // thinned one: another order is another digest, and a second link.
+        let ordered = TrailPlaceOrder.inWalkingOrder(source.places, along: source.route, measured: source.placeAnchors)
         var document = Self(
             title: title(source.title),
             date: day(of: source.date, in: source.timeZone),

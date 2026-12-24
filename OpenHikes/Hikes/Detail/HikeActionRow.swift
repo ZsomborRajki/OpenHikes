@@ -23,6 +23,8 @@ struct HikeActionRow<OfflineTile: View>: View {
     let hike: Hike
     /// The tiles that need a line wait for it to land.
     let line: ShownLine
+    /// `nil` where there is no map: see ``HikePlaceRows``.
+    var placeRows: HikePlaceRows?
     /// `nil` for a launch that must not reach the public database: see
     /// ``OpenHikesModel/makeHikeLinkPublisher()``.
     let hikeLinks: HikeLinkSharing?
@@ -48,6 +50,7 @@ struct HikeActionRow<OfflineTile: View>: View {
         hike: Hike,
         line: ShownLine,
         share: WalkShareSession,
+        placeRows: HikePlaceRows? = nil,
         hikeLinks: HikeLinkSharing? = nil,
         watch: WatchSessionCoordinator? = nil,
         onZoom: @escaping () -> Void,
@@ -55,6 +58,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     ) {
         self.hike = hike
         self.line = line
+        self.placeRows = placeRows
         self.hikeLinks = hikeLinks
         self.watch = watch
         self.share = share
@@ -138,15 +142,16 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// the file where that is the only choice.
     @ViewBuilder private var shareTile: some View {
         let route = line.current?.route ?? []
+        let placeAnchors = hike.placeAnchors(along: route, preparedBy: placeRows)
         let sending = sendingWatch
         let walk = latestWalk
         if hike.hasPhotos || hikeLinks != nil || sending != nil || walk != nil {
             Menu {
-                gpxLink(route) {
+                gpxLink(route, placeAnchors: placeAnchors) {
                     Label("Share GPX File", systemImage: "square.and.arrow.up")
                 }
                 if hike.hasPhotos {
-                    archiveLink(route)
+                    archiveLink(route, placeAnchors: placeAnchors)
                 }
                 if let walk {
                     pictureButton(of: walk)
@@ -174,7 +179,7 @@ struct HikeActionRow<OfflineTile: View>: View {
                 linkRequest.anchor = frame
             }
         } else {
-            gpxLink(route) {
+            gpxLink(route, placeAnchors: placeAnchors) {
                 ActionTile(title: Text("Share"), mark: .icon("square.and.arrow.up"))
             }
             .buttonStyle(.plain)
@@ -189,10 +194,11 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// is written only once a destination is picked.
     private func gpxLink(
         _ route: [RouteCoordinate],
+        placeAnchors: [UUID: TrailPlaceAnchor],
         @ViewBuilder label: () -> some View
     ) -> some View {
         ShareLink(
-            item: HikeGPXFile(track: GPXExport.Track(hike: hike, route: route)),
+            item: HikeGPXFile(track: GPXExport.Track(hike: hike, route: route, placeAnchors: placeAnchors)),
             preview: SharePreview(
                 hike.displayTitle,
                 icon: Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
@@ -225,10 +231,12 @@ struct HikeActionRow<OfflineTile: View>: View {
     @ViewBuilder
     private func linkButtons(through sharing: HikeLinkSharing) -> some View {
         Button {
+            let route = line.current?.route ?? []
             let source = HikeLinkDocument.Source(
                 hike: hike,
-                route: line.current?.route ?? [],
-                distanceMeters: line.current?.distanceMeters ?? hike.distanceMeters
+                route: route,
+                distanceMeters: line.current?.distanceMeters ?? hike.distanceMeters,
+                placeAnchors: hike.placeAnchors(along: route, preparedBy: placeRows)
             )
             linkRequest.share(hike, source: source, through: sharing)
         } label: {
