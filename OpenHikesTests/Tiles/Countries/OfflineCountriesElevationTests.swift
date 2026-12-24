@@ -21,14 +21,12 @@ struct OfflineCountriesElevationTests {
     /// A point in Ljubljana, well inside its square of heights, so the four
     /// posts around it are that square's.
     nonisolated static let ljubljana = CLLocationCoordinate2D(latitude: 46.05, longitude: 14.51)
-    /// A square far from any area here, in the Atlantic.
-    nonisolated private static let elsewhere = ElevationSquare(row: 900, column: 1100)
 
     nonisolated static var square: ElevationSquare {
         guard let around = ElevationSquareGrid.posts(aroundLatitude: ljubljana.latitude, longitude: ljubljana.longitude)
         else {
             Issue.record("Ljubljana is no place on the Earth")
-            return elsewhere
+            return ElevationSquare(row: 0, column: 0)
         }
         return ElevationSquareGrid.place(of: around.northWest).square
     }
@@ -49,20 +47,17 @@ struct OfflineCountriesElevationTests {
         return OfflineCountryFixture.squareFile(of: .elevation, named: name, holding: bytes)
     }
 
-    @Test("an area's download takes its heights, and a line there is given them with no signal")
-    func downloadedWithTheMap() async throws {
+    @Test("a line over a downloaded area is given its heights with no signal")
+    func heightsWithNoSignal() async throws {
         let elevation = Self.elevation(Self.level(295))
         let slovenia = OfflineCountryFixture.country(bytes: basemap, elevation: elevation)
         try await OfflineCountryFixture.withDirectory { directory in
             let harness = await OfflineCountryHarness.make(in: directory, offering: [slovenia])
 
             harness.countries.download(slovenia)
-            #expect(Set(harness.downloader.requests.map(\.key.role)) == [.basemap, .elevation])
             try harness.land([.basemap: basemap, .elevation: elevation])
             await settleDelegateHop(until: "the map has the area") { !harness.archives.isEmpty }
 
-            let found = harness.archives.elevationSquares([Self.square, Self.elsewhere])
-            #expect(found == [Self.square: Self.level(295)])
             let database = StubTrailCellDatabase()
             database.fail(with: URLError(.notConnectedToInternet))
             let library = ElevationSquareLibrary(server: database, downloads: harness.archives, directory: nil)

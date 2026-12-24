@@ -274,72 +274,24 @@ struct OfflineCountryManifestTests {
         #expect(manifest.readableCountries.first?.files.map(\.role) == [.basemap])
     }
 
-    /// What every download takes beside its map since the day hikes were
-    /// cut: a file of its own, which this build keeps.
-    @Test("an area's day hikes are a file of its own, which this build reads")
-    func trailsFile() throws {
+    @Test(
+        "an area's squares are a file a set, which this build reads, and a switch decides the heights' alone",
+        arguments: OfflineCountryFixture.squareRoles
+    )
+    func squaresFile(_ role: OfflineCountryManifest.Role) throws {
+        let zoom = try #require(OfflineCountryFixture.squares(of: role)).zoom
+        let name = "SI-\(role.rawValue)-20261117.pmtiles"
         let json = Self.listing(
             files: """
-            , {"role": "trails", "path": "countries/SI-trails-20261117.pmtiles", "bytes": 5,
-            "sha256": "9f86d081", "minimumZoom": 11, "maximumZoom": 11}
+            , {"role": "\(role.rawValue)", "path": "countries/\(name)", "bytes": 5,
+            "sha256": "9f86d081", "minimumZoom": \(zoom), "maximumZoom": \(zoom)}
             """
         )
         let catalog = try OfflineCountryManifest.catalog(from: json)
-        #expect(catalog.readableCountries.first?.files.map(\.role) == [.basemap, .trails])
+        #expect(catalog.readableCountries.first?.files.map(\.role) == [.basemap, role])
         let kept = try JSONDecoder().decode(OfflineCountryManifest.self, from: json)
-        #expect(kept.readableCountries.first?.files.last?.fileName == "SI-trails-20261117.pmtiles")
-    }
-
-    /// What every download takes beside its map since the heights were cut:
-    /// a file of its own, which this build keeps, and a build before it
-    /// leaves off its list.
-    @Test("an area's heights are a file of its own, which this build reads")
-    func elevationFile() throws {
-        let json = Self.listing(
-            files: """
-            , {"role": "elevation", "path": "countries/SI-elevation-20261117.pmtiles", "bytes": 5,
-            "sha256": "9f86d081", "minimumZoom": 12, "maximumZoom": 12}
-            """
-        )
-        let catalog = try OfflineCountryManifest.catalog(from: json)
-        #expect(catalog.readableCountries.first?.files.map(\.role) == [.basemap, .elevation])
-        let kept = try JSONDecoder().decode(OfflineCountryManifest.self, from: json)
-        #expect(kept.readableCountries.first?.files.last?.fileName == "SI-elevation-20261117.pmtiles")
-    }
-
-    /// What every download takes beside its map since the trail graph was
-    /// cut: a file of its own, which this build keeps, and a build before it
-    /// leaves off its list.
-    @Test("an area's trail graph is a file of its own, which this build reads")
-    func routingFile() throws {
-        let json = Self.listing(
-            files: """
-            , {"role": "routing", "path": "countries/SI-routing-20261117.pmtiles", "bytes": 5,
-            "sha256": "9f86d081", "minimumZoom": 12, "maximumZoom": 12}
-            """
-        )
-        let catalog = try OfflineCountryManifest.catalog(from: json)
-        #expect(catalog.readableCountries.first?.files.map(\.role) == [.basemap, .routing])
-        let kept = try JSONDecoder().decode(OfflineCountryManifest.self, from: json)
-        #expect(kept.readableCountries.first?.files.last?.fileName == "SI-routing-20261117.pmtiles")
-        #expect(OfflineCountryManifest.Role.routing.isOptional == false, "no switch decides it")
-    }
-
-    /// What every download takes beside its map since the places were cut,
-    /// on the trail graph's terms.
-    @Test("an area's places are a file of their own, which this build reads")
-    func placesFile() throws {
-        let json = Self.listing(
-            files: """
-            , {"role": "places", "path": "countries/SI-places-20261117.pmtiles", "bytes": 6,
-            "sha256": "9f86d081", "minimumZoom": 9, "maximumZoom": 9}
-            """
-        )
-        let catalog = try OfflineCountryManifest.catalog(from: json)
-        #expect(catalog.readableCountries.first?.files.map(\.role) == [.basemap, .places])
-        let kept = try JSONDecoder().decode(OfflineCountryManifest.self, from: json)
-        #expect(kept.readableCountries.first?.files.last?.fileName == "SI-places-20261117.pmtiles")
-        #expect(OfflineCountryManifest.Role.places.isOptional == false, "no switch decides it")
+        #expect(kept.readableCountries.first?.files.last?.fileName == name)
+        #expect(role.isOptional == (role == .elevation))
     }
 
     /// The index and the cutting tool read the same areas as a list of what
