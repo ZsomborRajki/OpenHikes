@@ -247,7 +247,7 @@ struct WikidataPlaceLookupTests {
 
     @Test("a photograph's bytes decode, and anything else does not")
     func aPhotographsBytesDecode() async {
-        #expect(await WikidataPlaceLookup.image(from: PhotoDiscoveryFixture.sampleImageData()) != nil)
+        #expect(await WikidataPlaceLookup.image(from: SamplePhoto.png) != nil)
         #expect(await WikidataPlaceLookup.image(from: Data("<html>Not found</html>".utf8)) == nil)
     }
 
@@ -256,7 +256,7 @@ struct WikidataPlaceLookupTests {
     /// nothing, or the last place's picture lands over the new one's.
     @Test("a photograph decoded for a card that has moved on is not drawn")
     func aPhotographForACardThatMovedOnIsNotDrawn() async {
-        let data = PhotoDiscoveryFixture.sampleImageData()
+        let data = SamplePhoto.png
         // Cancelled before it starts: the task is the main actor's, and
         // cannot run until this test suspends.
         let movedOn = Task {

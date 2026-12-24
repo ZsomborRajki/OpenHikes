@@ -20,10 +20,6 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 @Suite("Picked photo placement")
 struct PickedPhotoPlacementTests {
     /// Where the graph's selection stands: well clear of anywhere a match
@@ -290,7 +286,7 @@ struct PickedPhotoPlacementTests {
         let data = try await offMain {
             try #require(
                 PhotoMetadataStamp.stamped(
-                    Self.sampleJPEG(),
+                    SamplePhoto.jpeg,
                     capturedAt: takenAt,
                     coordinate: PhotoDiscoveryFixture.coordinate(atStep: 5)
                 )
@@ -325,7 +321,7 @@ struct PickedPhotoPlacementTests {
 
         let photo = try #require(
             await HikePhotoImport.addPicked(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 plan: &plan,
                 fallback: Self.graphSelection,
@@ -336,18 +332,5 @@ struct PickedPhotoPlacementTests {
 
         #expect(photo.matchEvidence == nil)
         #expect(Self.meters(photo.coordinate, Self.graphSelection) < 1)
-    }
-
-    nonisolated static func sampleJPEG() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: 8, height: 8)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemIndigo.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.jpegData(compressionQuality: 0.9) ?? Data()
-        #else
-        return Data()
-        #endif
     }
 }

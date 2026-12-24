@@ -20,9 +20,6 @@ import Foundation
 import OpenHikesData
 import SwiftData
 import Testing
-#if canImport(UIKit)
-import UIKit
-#endif
 
 @MainActor
 @Suite("Community places")
@@ -44,24 +41,6 @@ struct CommunityPlaceSharingTests {
             facts: [TrailPlaceFact(kind: .elevation, value: "1638")]
         )
     )
-
-    /// A small JPEG, drawn here rather than through ``HikePhotoStore/encode(_:)``,
-    /// which asserts it is off the main actor these tests run on.
-    nonisolated private static func sampleJPEG() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: 32, height: 32)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor.systemGreen.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.jpegData(compressionQuality: 0.8) ?? Data()
-        #else
-        return Data()
-        #endif
-    }
 
     private static func encoded(_ document: CommunityRouteDocument) throws -> Data {
         try JSONEncoder().encode(document)
@@ -232,7 +211,7 @@ struct CommunityPlaceSharingTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appendingPathComponent("photo-0.jpeg")
         let store = HikePhotoStore(storageRoot: directory.appendingPathComponent("store"))
-        try Self.sampleJPEG().write(to: url)
+        try SamplePhoto.jpeg.write(to: url)
 
         let detail = CommunityHikeDetail(
             listing: .stub(),
@@ -271,7 +250,7 @@ struct CommunityPlaceSharingTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = HikePhotoStore(storageRoot: root.appendingPathComponent("store"))
         _ = await HikePhotoImport.add(
-            Self.sampleJPEG(),
+            SamplePhoto.jpeg,
             to: hike,
             coordinate: Self.hut.clCoordinate,
             placeID: Self.hut.id,

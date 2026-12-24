@@ -37,8 +37,8 @@ struct CommunityPhotoTileTests {
             first = root.appendingPathComponent("0.png")
             second = root.appendingPathComponent("1.png")
             unreadable = root.appendingPathComponent("2.png")
-            try PhotoDiscoveryFixture.sampleImageData().write(to: first)
-            try PhotoDiscoveryFixture.sampleImageData().write(to: second)
+            try SamplePhoto.png.write(to: first)
+            try SamplePhoto.png.write(to: second)
             try Data("<html>Not found</html>".utf8).write(to: unreadable)
         }
 

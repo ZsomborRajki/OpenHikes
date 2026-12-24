@@ -159,7 +159,7 @@ extension PickedPhotoPlacementTests {
         let data = try await offMain {
             try #require(
                 PhotoMetadataStamp.stamped(
-                    Self.sampleJPEG(),
+                    SamplePhoto.jpeg,
                     capturedAt: takenAt,
                     coordinate: PhotoDiscoveryFixture.coordinate(atStep: 5)
                 )

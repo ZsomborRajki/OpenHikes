@@ -164,7 +164,7 @@ struct WikimediaCommonsSourceTests {
             if url.contains("prop=imageinfo") { return (failed ? Answers.failedThumbnails : Answers.imageInfo, 200) }
             if holds { await held() }
             let isMissing = missing.contains { url.contains("/thumb/\($0)/") }
-            return isMissing ? (Data(), 404) : (PhotoDiscoveryFixture.sampleImageData(), 200)
+            return isMissing ? (Data(), 404) : (SamplePhoto.png, 200)
         }
 
         /// Waits on a stream nothing yields to, which ends when the waiting

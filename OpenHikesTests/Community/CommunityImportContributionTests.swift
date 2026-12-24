@@ -47,7 +47,7 @@ struct CommunityImportContributionTests {
         func files(_ names: [String]) -> [URL] {
             names.map { name in
                 let url = directory.appendingPathComponent("\(name).jpeg", isDirectory: false)
-                try? PhotoDiscoveryFixture.sampleImageData().write(to: url)
+                try? SamplePhoto.png.write(to: url)
                 return url
             }
         }

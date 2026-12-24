@@ -24,33 +24,8 @@ import OpenHikesData
 import Testing
 import UniformTypeIdentifiers
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
-/// A store and an output directory, both removed when the test that made them
-/// ends, as `ArchiveSandbox` in `HikeArchiveTests` is.
-nonisolated private final class CreditSandbox: Sendable {
-    let root: URL
-    let output: URL
-    let store: HikePhotoStore
-
-    init() {
-        let base = FileManager.default.temporaryDirectory
-            .appendingPathComponent("credit-sandbox-\(UUID().uuidString)", isDirectory: true)
-        root = base.appendingPathComponent("store", isDirectory: true)
-        output = base.appendingPathComponent("out", isDirectory: true)
-        store = HikePhotoStore(storageRoot: root)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
-    }
-}
-
 @Suite("Attributed photo exports")
 struct AttributedPhotoExportTests {
-    nonisolated private static let side = 8
     nonisolated private static let date = Date(timeIntervalSince1970: 1_750_000_000)
     nonisolated private static let latitude = 47.6301234
     nonisolated private static let longitude = 12.9901234
@@ -69,7 +44,7 @@ struct AttributedPhotoExportTests {
 
     @Test("the credit is written into a JPEG that carried none")
     func creditsAJPEG() async throws {
-        let original = Self.image(jpeg: true)
+        let original = SamplePhoto.jpeg
         try #require(Self.copyright(of: original) == nil)
 
         let credited = try #require(
@@ -95,7 +70,7 @@ struct AttributedPhotoExportTests {
     func noticeCarriesAllThree() async throws {
         // A PNG keeps no IPTC and no `dc:creator`, so the notice is the whole
         // of its credit and has to say everything the licence asks for.
-        let original = Self.image(jpeg: false)
+        let original = SamplePhoto.png
         try #require(Self.copyright(of: original) == nil)
 
         let credited = try #require(
@@ -135,10 +110,10 @@ struct AttributedPhotoExportTests {
 
     @Test("sharing a Commons copy sends a credited copy and leaves the stored file alone")
     func shareSendsACreditedCopy() async throws {
-        let sandbox = CreditSandbox()
+        let sandbox = PhotoStoreSandbox()
         // A JPEG, as every Commons copy is — and a container ImageIO writes the
         // credit into on every release, where a PNG takes it only from iOS 26.
-        let photo = try await Self.storedPhoto(in: sandbox, data: Self.image(jpeg: true))
+        let photo = try await Self.storedPhoto(in: sandbox, data: SamplePhoto.jpeg)
         let stored = sandbox.store.url(for: photo)
         let before = try Data(contentsOf: stored)
         let output = sandbox.output
@@ -154,7 +129,7 @@ struct AttributedPhotoExportTests {
 
     @Test("a Commons copy that cannot carry its credit is not sent")
     func uncreditableCopyIsWithheld() async throws {
-        let sandbox = CreditSandbox()
+        let sandbox = PhotoStoreSandbox()
         let output = sandbox.output
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let unreadable = output.appendingPathComponent("broken.jpeg")
@@ -174,7 +149,7 @@ struct AttributedPhotoExportTests {
 
     @Test("a readable image whose old copyright survives the rewrite is not sent")
     func unchangedCopyrightIsWithheld() async throws {
-        let sandbox = CreditSandbox()
+        let sandbox = PhotoStoreSandbox()
         let original = try await offMain { try Self.imageWithExistingMetadata(type: .png) }
         try #require(Self.copyright(of: original) == Self.existingCopyright)
         let photo = try await Self.storedPhoto(in: sandbox, data: original)
@@ -195,10 +170,10 @@ struct AttributedPhotoExportTests {
 
     @Test("an archive credits a Commons copy in its file, its credits list and its waypoint")
     func archiveCreditsACopy() async throws {
-        let sandbox = CreditSandbox()
+        let sandbox = PhotoStoreSandbox()
         let own = try await Self.storedPhoto(in: sandbox)
         // A JPEG, for the reason `shareSendsACreditedCopy` gives.
-        let commons = try await Self.storedPhoto(in: sandbox, data: Self.image(jpeg: true))
+        let commons = try await Self.storedPhoto(in: sandbox, data: SamplePhoto.jpeg)
         let archive = Self.archive([(own, nil), (commons, Self.credit)])
 
         let root = try await offMain {
@@ -235,7 +210,7 @@ struct AttributedPhotoExportTests {
 
     @Test("an archive of the hiker's own photographs has no credits list")
     func ownArchiveHasNoCredits() async throws {
-        let sandbox = CreditSandbox()
+        let sandbox = PhotoStoreSandbox()
         let own = try await Self.storedPhoto(in: sandbox)
         let archive = Self.archive([(own, nil)])
 
@@ -250,7 +225,7 @@ struct AttributedPhotoExportTests {
 
     @Test("an archive keeps the original and its credits list when metadata cannot carry the credit")
     func archiveFallsBackToCredits() async throws {
-        let sandbox = CreditSandbox()
+        let sandbox = PhotoStoreSandbox()
         let original = try await offMain { try Self.imageWithExistingMetadata(type: .png) }
         try #require(Self.copyright(of: original) == Self.existingCopyright)
         let photo = try await Self.storedPhoto(in: sandbox, data: original)
@@ -284,10 +259,10 @@ struct AttributedPhotoExportTests {
     nonisolated private static let existingCopyright = "All rights reserved"
 
     /// ImageIO maps an existing copyright to an alternate-text XMP array,
-    /// unlike the metadata-free pictures above. That shape exposed both a
+    /// which `SamplePhoto` does not have. That shape exposed both a
     /// HEIC writer crash and copies that silently kept their old notice.
     nonisolated private static func imageWithExistingMetadata(type: UTType) throws -> Data {
-        let source = try #require(CGImageSourceCreateWithData(image(jpeg: false) as CFData, nil))
+        let source = try #require(CGImageSourceCreateWithData(SamplePhoto.png as CFData, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         let output = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(output, type.identifier as CFString, 1, nil))
@@ -305,28 +280,16 @@ struct AttributedPhotoExportTests {
         return output as Data
     }
 
-    /// A decodable image with no metadata at all.
-    nonisolated private static func image(jpeg: Bool) -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: side, height: side)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemTeal.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return (jpeg ? image.jpegData(compressionQuality: 0.9) : image.pngData()) ?? Data()
-        #else
-        return Data()
-        #endif
-    }
-
     /// A photo whose pixels are really on disk in `sandbox`.
-    private static func storedPhoto(in sandbox: CreditSandbox, data: Data? = nil) async throws -> HikePhoto {
-        let bytes = data ?? image(jpeg: false)
-        try #require(!bytes.isEmpty)
+    private static func storedPhoto(
+        in sandbox: PhotoStoreSandbox,
+        data: Data = SamplePhoto.png
+    ) async throws -> HikePhoto {
+        try #require(!data.isEmpty)
         let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         let store = sandbox.store
         return try #require(
-            await offMain { store.store(bytes, capturedAt: date, coordinate: coordinate) }
+            await offMain { store.store(data, capturedAt: date, coordinate: coordinate) }
         )
     }
 

@@ -27,7 +27,7 @@ extension PickedPhotoPlacementTests {
     private static func stampedPhoto(atStep step: Double) async throws -> Data {
         let takenAt = PhotoDiscoveryFixture.date(atStep: step)
         return try await offMain {
-            try #require(PhotoMetadataStamp.stamped(Self.sampleJPEG(), capturedAt: takenAt, coordinate: nil))
+            try #require(PhotoMetadataStamp.stamped(SamplePhoto.jpeg, capturedAt: takenAt, coordinate: nil))
         }
     }
 
@@ -80,7 +80,7 @@ extension PickedPhotoPlacementTests {
         let aYearEarlier = PhotoDiscoveryFixture.date(atStep: -365.0 * 24 * 60)
         let data = try await offMain {
             try #require(
-                PhotoMetadataStamp.stamped(Self.sampleJPEG(), capturedAt: aYearEarlier, coordinate: camera)
+                PhotoMetadataStamp.stamped(SamplePhoto.jpeg, capturedAt: aYearEarlier, coordinate: camera)
             )
         }
 

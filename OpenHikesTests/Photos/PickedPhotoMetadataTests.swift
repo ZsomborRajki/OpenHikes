@@ -19,10 +19,6 @@ import ImageIO
 import RealModule
 import Testing
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 @Suite("Picked photo metadata")
 struct PickedPhotoMetadataTests {
     nonisolated private static let capturedAt = Date(timeIntervalSince1970: 1_750_000_000)
@@ -32,7 +28,6 @@ struct PickedPhotoMetadataTests {
     /// EXIF stores degrees, minutes and seconds as rationals; eleven metres of
     /// slack, against an error of whole degrees for a dropped sign.
     nonisolated private static let coordinateTolerance = 0.0001
-    nonisolated private static let side = 8
 
     /// Written in one zone and read in another, as a photo that reached a
     /// second device is: with both in one zone, a missing offset cannot show.
@@ -46,7 +41,7 @@ struct PickedPhotoMetadataTests {
         let metadata = try await offMain {
             let stamped = try #require(
                 PhotoMetadataStamp.stamped(
-                    Self.sampleJPEG(),
+                    SamplePhoto.jpeg,
                     capturedAt: Self.capturedAt,
                     coordinate: nil,
                     timeZone: writer
@@ -62,7 +57,7 @@ struct PickedPhotoMetadataTests {
     func readsTimeAndPlace() async throws {
         let metadata = try await offMain {
             let stamped = try #require(
-                PhotoMetadataStamp.stamped(Self.sampleJPEG(), capturedAt: Self.capturedAt, coordinate: Self.southWest)
+                PhotoMetadataStamp.stamped(SamplePhoto.jpeg, capturedAt: Self.capturedAt, coordinate: Self.southWest)
             )
             return PickedPhotoMetadata.read(stamped)
         }
@@ -89,7 +84,7 @@ struct PickedPhotoMetadataTests {
     func timeWithoutPlace() async throws {
         let metadata = try await offMain {
             let stamped = try #require(
-                PhotoMetadataStamp.stamped(Self.sampleJPEG(), capturedAt: Self.capturedAt, coordinate: nil)
+                PhotoMetadataStamp.stamped(SamplePhoto.jpeg, capturedAt: Self.capturedAt, coordinate: nil)
             )
             return PickedPhotoMetadata.read(stamped)
         }
@@ -100,7 +95,7 @@ struct PickedPhotoMetadataTests {
 
     @Test("an image with no metadata says nothing")
     func bareImageSaysNothing() async {
-        let metadata = await offMain { PickedPhotoMetadata.read(Self.sampleJPEG()) }
+        let metadata = await offMain { PickedPhotoMetadata.read(SamplePhoto.jpeg) }
 
         #expect(metadata == .empty)
     }
@@ -174,20 +169,5 @@ struct PickedPhotoMetadataTests {
             ISO8601DateFormatter().date(from: "2025-06-15T10:00:00Z")
         )
         #expect(metadata.capturedAt == expected)
-    }
-
-    /// A JPEG rather than the PNG the other photo suites use: JPEG is what a
-    /// camera writes, and EXIF is native to it.
-    nonisolated private static func sampleJPEG() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: side, height: side)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemOrange.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.jpegData(compressionQuality: 0.9) ?? Data()
-        #else
-        return Data()
-        #endif
     }
 }

@@ -48,7 +48,7 @@ struct TrailDraftPhotosTests {
             return try spots.enumerated().compactMap { index, spot in
                 let photo = TrailDraftPhotosTests.photo(index, at: spot, in: directory)
                 guard !shown.contains(photo.credit.license.sourceURL) else { return nil }
-                try PhotoDiscoveryFixture.sampleImageData().write(to: photo.fileURL)
+                try SamplePhoto.png.write(to: photo.fileURL)
                 return photo
             }
         }
@@ -150,7 +150,7 @@ struct TrailDraftPhotosTests {
         let root = Scratch.path()
         let earlier = root.appendingPathComponent("earlier", isDirectory: true)
         try FileManager.default.createDirectory(at: earlier, withIntermediateDirectories: true)
-        try PhotoDiscoveryFixture.sampleImageData().write(to: earlier.appendingPathComponent("left.jpeg"))
+        try SamplePhoto.png.write(to: earlier.appendingPathComponent("left.jpeg"))
 
         let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: root)
         await Self.searched(photos)

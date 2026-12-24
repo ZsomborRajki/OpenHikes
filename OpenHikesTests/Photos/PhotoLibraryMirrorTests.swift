@@ -17,9 +17,6 @@ import OpenHikesData
 import SwiftData
 import Synchronization
 import Testing
-#if canImport(UIKit)
-import UIKit
-#endif
 
 @Suite("Photo library mirror")
 struct PhotoLibraryMirrorTests {
@@ -35,7 +32,7 @@ struct PhotoLibraryMirrorTests {
         let writer = StubPhotoLibraryWriter()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let data = PhotoDiscoveryFixture.sampleImageData()
+        let data = SamplePhoto.png
 
         _ = await HikePhotoImport.add(
             data,
@@ -67,7 +64,7 @@ struct PhotoLibraryMirrorTests {
         )
 
         _ = await HikePhotoImport.add(
-            PhotoDiscoveryFixture.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: coordinate,
             mirroredBy: writer,
@@ -88,7 +85,7 @@ struct PhotoLibraryMirrorTests {
         let hike = Fixture.hike(in: context)
 
         _ = await HikePhotoImport.add(
-            PhotoDiscoveryFixture.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: nil,
             mirroredBy: writer,
@@ -110,11 +107,10 @@ struct PhotoLibraryMirrorTests {
         let writer = StubPhotoLibraryWriter()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let image = try #require(PhotoImage(data: PhotoDiscoveryFixture.sampleImageData()))
 
         let photo = try #require(
             await HikePhotoImport.add(
-                captured: CapturedFrame(image: image, capturedAt: Self.capturedAt),
+                captured: CapturedFrame(image: SamplePhoto.image(), capturedAt: Self.capturedAt),
                 to: hike,
                 coordinate: nil,
                 mirroredBy: writer,
@@ -137,7 +133,7 @@ struct PhotoLibraryMirrorTests {
 
         var commits = 0
         let photo = await HikePhotoImport.add(
-            PhotoDiscoveryFixture.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: nil,
             capturedAt: Self.capturedAt,
@@ -188,7 +184,7 @@ struct PhotoLibraryMirrorTests {
 
         let photo = try #require(
             await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: coordinate,
                 mirroredBy: writer,
@@ -220,7 +216,7 @@ struct PhotoLibraryMirrorTests {
         let hike = Fixture.hike(in: context)
 
         _ = await HikePhotoImport.add(
-            PhotoDiscoveryFixture.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: nil,
             mirroredBy: writer,

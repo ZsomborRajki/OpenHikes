@@ -18,9 +18,6 @@ import Foundation
 import OpenHikesData
 import SwiftData
 import Testing
-#if canImport(UIKit)
-import UIKit
-#endif
 
 @MainActor
 @Suite("Photos of a place")
@@ -33,24 +30,6 @@ struct HikePhotoPlaceTests {
     }
 
     private static let spring = TrailPlace(latitude: 47.61, longitude: 12.98, symbol: .water)
-
-    /// A small JPEG, drawn here rather than through ``HikePhotoStore/encode(_:)``,
-    /// which asserts it is off the main actor these tests run on.
-    nonisolated private static func jpeg() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: 32, height: 32)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor.systemGreen.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.jpegData(compressionQuality: 0.8) ?? Data()
-        #else
-        return Data()
-        #endif
-    }
 
     private func hike() throws -> (Hike, ModelContext) {
         let context = try Fixture.modelContext()
@@ -116,7 +95,7 @@ struct HikePhotoPlaceTests {
         let store = HikePhotoStore(storageRoot: Scratch.path())
 
         let photo = await HikePhotoImport.add(
-            Self.jpeg(),
+            SamplePhoto.jpeg,
             to: hike,
             coordinate: Self.spring.clCoordinate,
             placeID: Self.spring.id,
@@ -134,7 +113,7 @@ struct HikePhotoPlaceTests {
         let store = HikePhotoStore(storageRoot: Scratch.path())
 
         let photo = await HikePhotoImport.add(
-            Self.jpeg(),
+            SamplePhoto.jpeg,
             to: hike,
             coordinate: nil,
             placeID: UUID(),
@@ -150,7 +129,7 @@ struct HikePhotoPlaceTests {
     func pickingAgainRefiles() async throws {
         let (hike, _) = try hike()
         let store = HikePhotoStore(storageRoot: Scratch.path())
-        let data = Self.jpeg()
+        let data = SamplePhoto.jpeg
         _ = await HikePhotoImport.add(
             data,
             to: hike,

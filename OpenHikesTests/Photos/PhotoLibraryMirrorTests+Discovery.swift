@@ -29,7 +29,7 @@ extension PhotoLibraryMirrorTests {
 
         let photo = try #require(
             await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: coordinate,
                 mirroredBy: writer,
@@ -54,7 +54,7 @@ extension PhotoLibraryMirrorTests {
         // And the picker, which has no list to filter, hands the same asset
         // over directly.
         let picked = await HikePhotoImport.add(
-            PhotoDiscoveryFixture.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: coordinate,
             assetLocalIdentifier: mirrored,
@@ -78,7 +78,7 @@ extension PhotoLibraryMirrorTests {
             let hike = Fixture.hike(in: context)
             let photo = try #require(
                 await HikePhotoImport.add(
-                    PhotoDiscoveryFixture.sampleImageData(),
+                    SamplePhoto.png,
                     to: hike,
                     coordinate: nil,
                     mirroredBy: writer,
@@ -111,7 +111,7 @@ extension PhotoLibraryMirrorTests {
 
         let photo = try #require(
             await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 mirroredBy: writer,
@@ -139,7 +139,7 @@ extension PhotoLibraryMirrorTests {
         var commits = 0
         let photo = try #require(
             await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 mirroredBy: writer,

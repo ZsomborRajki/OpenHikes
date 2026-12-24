@@ -18,36 +18,15 @@ import Foundation
 import OpenHikesData
 import Testing
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 @Suite("Hike photo store")
 struct HikePhotoStoreTests {
-    nonisolated private static let sampleSide = 8
     private static let anchorLatitude: Double = 47.63
     private static let anchorLongitude: Double = 12.86
-
-    /// A small but genuinely decodable PNG. Filler bytes wouldn't do: the
-    /// store asks ImageIO what the data actually is, which is the whole point
-    /// of ``ImageDataFormat``.
-    nonisolated private static func sampleImageData() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: sampleSide, height: sampleSide)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemTeal.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.pngData() ?? Data()
-        #else
-        return Data()
-        #endif
-    }
 
     @Test("storing image bytes writes a file and reports the real format")
     func storeWritesFile() async throws {
         let sandbox = PhotoStoreSandbox()
-        let data = Self.sampleImageData()
+        let data = SamplePhoto.png
         try #require(!data.isEmpty)
 
         let photo = try #require(
@@ -85,7 +64,7 @@ struct HikePhotoStoreTests {
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: coordinate
                 )
@@ -103,7 +82,7 @@ struct HikePhotoStoreTests {
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )
@@ -130,7 +109,7 @@ struct HikePhotoStoreTests {
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )
@@ -148,7 +127,7 @@ struct HikePhotoStoreTests {
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )
@@ -192,7 +171,7 @@ struct HikePhotoStoreTests {
         let photo = try #require(
             await offMain {
                 first.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )
@@ -213,7 +192,7 @@ struct HikePhotoStoreTests {
         let photo = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )
@@ -237,7 +216,7 @@ struct HikePhotoStoreTests {
         let kept = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )
@@ -246,7 +225,7 @@ struct HikePhotoStoreTests {
         let orphaned = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )
@@ -278,7 +257,7 @@ struct HikePhotoStoreTests {
         let inFlight = try #require(
             await offMain {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: .now,
                     coordinate: nil
                 )

@@ -86,7 +86,7 @@ struct WikimediaCommonsAreaTests {
                 let text = url.absoluteString
                 if text.contains("list=geosearch") { return (Answers.geosearch(cameras), 200) }
                 if text.contains("prop=imageinfo") { return (Answers.imageInfo(cameras), 200) }
-                return (PhotoDiscoveryFixture.sampleImageData(), 200)
+                return (SamplePhoto.png, 200)
             }
         }
     }

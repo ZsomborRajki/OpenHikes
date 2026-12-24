@@ -28,7 +28,7 @@ extension HikePhotoImportTests {
         let hike = Fixture.hike(in: context)
         let photo = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 store: sandbox.store
@@ -56,7 +56,7 @@ extension HikePhotoImportTests {
         let hike = Fixture.hike(in: context)
         let photo = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 store: sandbox.store
@@ -91,7 +91,7 @@ extension HikePhotoImportTests {
         let hike = Fixture.hike(in: context)
         let photo = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 store: sandbox.store
@@ -123,7 +123,7 @@ extension HikePhotoImportTests {
         let hike = Fixture.hike(in: context)
         let kept = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 store: sandbox.store

@@ -47,7 +47,7 @@ struct WikidataPlaceSourceTests {
                 .wikidata: (WikidataFixture.watzmann, 200),
                 .wikipedia: (WikidataFixture.summary, 200),
                 .commons: (WikidataFixture.fileInfo, 200),
-                .images: (PhotoDiscoveryFixture.sampleImageData(), 200),
+                .images: (SamplePhoto.png, 200),
             ]))
         }
 
@@ -105,7 +105,7 @@ struct WikidataPlaceSourceTests {
         #expect(place.photo?.credit.license.name == "CC BY-SA 4.0")
         #expect(place.photo?.credit.license.sourceURL.absoluteString
             == "https://commons.wikimedia.org/wiki/File:Watzmann_von_Norden.jpg")
-        #expect(place.photo?.imageData == PhotoDiscoveryFixture.sampleImageData())
+        #expect(place.photo?.imageData == SamplePhoto.png)
         #expect(stub.requests.count == 4)
         #expect(stub.asked(.wikipedia).first?.url?.host() == "de.wikipedia.org")
     }

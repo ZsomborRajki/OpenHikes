@@ -27,29 +27,8 @@ import Foundation
 import OpenHikesData
 import Testing
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 @Suite("Hike photo display")
 struct HikePhotoDisplayTests {
-    nonisolated private static let sampleSide = 8
-
-    /// A genuinely decodable PNG — the store asks ImageIO what the bytes are,
-    /// so filler wouldn't get past it.
-    nonisolated private static func sampleImageData() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: sampleSide, height: sampleSide)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemIndigo.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.pngData() ?? Data()
-        #else
-        return Data()
-        #endif
-    }
-
     /// `nil` for anything that is not a failure, so an assertion can name the
     /// reason it expects rather than only that something went wrong.
     private static func unavailability(_ display: PhotoDisplay) -> PhotoUnavailability? {
@@ -149,7 +128,7 @@ struct HikePhotoDisplayTests {
     @Test("a photo whose file is there decodes to an image")
     func displayReturnsTheImage() async throws {
         let sandbox = PhotoStoreSandbox()
-        let data = Self.sampleImageData()
+        let data = SamplePhoto.png
         try #require(!data.isEmpty)
         let photo = try #require(
             await offMain { sandbox.store.store(data, capturedAt: .now, coordinate: nil) }
@@ -169,7 +148,7 @@ struct HikePhotoDisplayTests {
         let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
-                sandbox.store.store(Self.sampleImageData(), capturedAt: .now, coordinate: nil)
+                sandbox.store.store(SamplePhoto.png, capturedAt: .now, coordinate: nil)
             }
         )
 
@@ -212,7 +191,7 @@ struct HikePhotoDisplayTests {
         let sandbox = PhotoStoreSandbox()
         let photo = try #require(
             await offMain {
-                sandbox.store.store(Self.sampleImageData(), capturedAt: .now, coordinate: nil)
+                sandbox.store.store(SamplePhoto.png, capturedAt: .now, coordinate: nil)
             }
         )
 
