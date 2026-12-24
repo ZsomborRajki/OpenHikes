@@ -58,7 +58,17 @@ extension OpenHikesModel {
         }
         return claimed
     }
+
+    /// Every saved hike, for a screen that deletes by what they claim. Throws
+    /// on the in-memory fallback, whose own fetch succeeds and finds none.
+    func savedHikes(in modelContext: ModelContext) throws -> [Hike] {
+        guard storageIsDurable else { throw SavedHikesUnavailable() }
+        return try modelContext.fetch(FetchDescriptor<Hike>())
+    }
 }
+
+/// The saved hikes could not be opened, so nobody knows what they claim.
+nonisolated struct SavedHikesUnavailable: Error {}
 
 // MARK: - The launch's run
 

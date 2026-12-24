@@ -163494,6 +163494,118 @@
         }
       }
     },
+    "Your saved hikes couldn’t be opened, so OpenHikes can’t tell which maps belong to them. Quit and reopen OpenHikes to try again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložené túry se nepodařilo otevřít, takže OpenHikes neví, které mapy k nim patří. Chcete-li to zkusit znovu, ukončete OpenHikes a znovu ji otevřete."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes konnte seine gespeicherten Wanderungen nicht öffnen und weiß daher nicht, welche Karten zu ihnen gehören. Beende OpenHikes und öffne es erneut, um es noch einmal zu versuchen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes δεν μπόρεσε να ανοίξει τις αποθηκευμένες πεζοπορίες του, οπότε δεν γνωρίζει ποιοι χάρτες ανήκουν σε αυτές. Κλείστε και ανοίξτε ξανά το OpenHikes για να δοκιμάσετε πάλι."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes no ha podido abrir sus excursiones guardadas, así que no sabe qué mapas les pertenecen. Cierra y vuelve a abrir OpenHikes para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes n’a pas pu ouvrir ses randonnées enregistrées et ne sait donc pas quelles cartes leur appartiennent. Quittez et rouvrez OpenHikes pour réessayer."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes nije mogao otvoriti spremljene ture, pa ne zna koje im karte pripadaju. Zatvorite i ponovno otvorite OpenHikes kako biste pokušali ponovno."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes nem tudta megnyitni a mentett túráit, ezért nem tudja, mely térképek tartoznak hozzájuk. Az újrapróbálkozáshoz lépjen ki az OpenHikesból, és nyissa meg újra."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes non ha potuto aprire le escursioni salvate, quindi non sa quali mappe appartengono a loro. Chiudi e riapri OpenHikes per riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesは保存済みのハイキングを開けなかったため、どのマップがハイキングのものかを判別できません。やり直すには、OpenHikesを終了してもう一度開いてください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes kon zijn bewaarde wandelingen niet openen en weet dus niet welke kaarten erbij horen. Stop OpenHikes en open de app opnieuw om het nog eens te proberen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się otworzyć zapisanych wędrówek, więc OpenHikes nie wie, które mapy do nich należą. Zamknij i ponownie otwórz OpenHikes, aby spróbować jeszcze raz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes não conseguiu abrir as trilhas salvas, então não sabe quais mapas pertencem a elas. Feche e reabra o OpenHikes para tentar novamente."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes não conseguiu abrir as caminhadas guardadas, por isso não sabe que mapas lhes pertencem. Feche e volte a abrir o OpenHikes para tentar novamente."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes nu a putut deschide drumețiile salvate, deci nu știe ce hărți le aparțin. Închideți și redeschideți OpenHikes pentru a reîncerca."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось открыть сохраненные походы, поэтому OpenHikes не знает, какие карты к ним относятся. Закройте и снова откройте OpenHikes, чтобы повторить попытку."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes kunde inte öppna sina sparade vandringar och vet därför inte vilka kartor som hör till dem. Avsluta och öppna OpenHikes igen för att försöka på nytt."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes kayıtlı yürüyüşlerini açamadı, bu yüzden hangi haritaların onlara ait olduğunu bilmiyor. Yeniden denemek için OpenHikes’tan çıkıp yeniden açın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося відкрити збережені походи, тому OpenHikes не знає, які карти до них належать. Закрийте й знову відкрийте OpenHikes, щоб спробувати ще раз."
+          }
+        }
+      }
+    },
     "Zoom" : {
       "localizations" : {
         "cs" : {

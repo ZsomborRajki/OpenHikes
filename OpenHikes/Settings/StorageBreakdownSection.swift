@@ -20,6 +20,9 @@ struct StorageBreakdownSection: View {
     /// What the downloaded countries take on the disk; `nil` until measured,
     /// and where it cannot be.
     let countryBytes: Int64?
+    /// `false` where the saved hikes could not be opened. Only the downloaded
+    /// countries can be told apart without them, so no other figure is coming.
+    let isMeasurable: Bool
 
     var body: some View {
         Section {
@@ -49,7 +52,7 @@ struct StorageBreakdownSection: View {
                 Text("On This Device")
                     .font(.headline)
                 Spacer()
-                Text(breakdown.map(\.total.fileSizeText) ?? "…")
+                Text(figure(breakdown?.total))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
@@ -58,8 +61,7 @@ struct StorageBreakdownSection: View {
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("On This Device")
-        // "…" is a placeholder a screen reader has no way to interpret.
-        .accessibilityValue(breakdown.map(\.total.fileSizeText) ?? String(localized: "Measuring"))
+        .accessibilityValue(spokenFigure(breakdown?.total))
         .accessibilityIdentifier("storage-total")
     }
 
@@ -71,13 +73,23 @@ struct StorageBreakdownSection: View {
                 StorageMarker(color: part.color)
             }
             Spacer()
-            Text(bytes.map(\.fileSizeText) ?? "…")
+            Text(figure(bytes))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(part.title)
-        .accessibilityValue(bytes.map(\.fileSizeText) ?? String(localized: "Measuring"))
+        .accessibilityValue(spokenFigure(bytes))
+    }
+
+    private func figure(_ bytes: Int64?) -> String {
+        bytes?.fileSizeText ?? (isMeasurable ? "…" : "—")
+    }
+
+    /// Words for the two placeholders, which a screen reader has no way to
+    /// interpret.
+    private func spokenFigure(_ bytes: Int64?) -> String {
+        bytes?.fileSizeText ?? (isMeasurable ? String(localized: "Measuring") : String(localized: "Not available"))
     }
 }
 

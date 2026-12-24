@@ -347,6 +347,7 @@ private extension MapSheet {
             communityTransport: appModel.communityTransport,
             hikeLinks: appModel.hikeLinks,
             watchLink: appModel.watchLink,
+            savedHikes: appModel.savedHikes(in:),
             onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
             onOpenPlace: { placeID in openPlace(placeID, of: hike) },
             onFindPlaces: { presentation.path.append(.placesAround(hike)) },
@@ -423,6 +424,7 @@ private func delete(_ hike: Hike, among hikes: [Hike]) {
         hike,
         among: hikes,
         autoSave: autoSave,
+        storageIsDurable: appModel.storageIsDurable,
         // The instance that wrote the hike's workout.
         workouts: hikeRecorder.workoutWriter,
         save: Self.deletionSave

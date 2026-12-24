@@ -6,7 +6,6 @@
 //
 
 import OpenHikesData
-import SwiftData
 import SwiftUI
 
 nonisolated enum OfflineStorageMeasurement {
@@ -81,7 +80,7 @@ extension HikeDetailView {
         switch StoredTileDeletion.delete(
             storedTilesOf: hike,
             autoSave: autoSave,
-            fetchingHikes: { try modelContext.fetch(FetchDescriptor<Hike>()) }
+            fetchingHikes: { try savedHikes(modelContext) }
         ) {
         case let .committed(deletionPlan):
             // Only once the coverage is gone: after a refusal the row still

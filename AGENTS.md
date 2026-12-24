@@ -710,8 +710,11 @@ is promoted, and stamps the version at build time: the tags, not
 - **Files outside SwiftData need an owner and a sweep.** Photo and tile
   deletion is fire-and-forget, so at launch `TileCache.trimCache(claimedBy:)`
   and `HikePhotoStore.reclaimOrphans(claimedBy:)` sweep from a *complete* claim
-  set. A failed fetch sweeps nothing. A downloaded country's owner is an index
-  of its own (*The offline countries*).
+  set. A failed fetch sweeps nothing. Nor may the in-memory fallback decide a
+  deletion, because it reads without an error and holds no saved hike: what
+  deletes by the hikes' claims reads them through
+  `OpenHikesModel.savedHikes(in:)`. A downloaded country's owner is an index of
+  its own (*The offline countries*).
 - **A hike's Health workout is owed from the save that keeps the hike**
   (`HikeWorkoutExport`, `HikeWorkoutExport.FirstWrite`), never from a save
   after it, and a refused save takes it back with the hike.

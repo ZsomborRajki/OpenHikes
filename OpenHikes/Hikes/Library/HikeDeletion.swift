@@ -54,6 +54,9 @@ nonisolated enum HikeDeletion {
     ///   hike would cost that hike its saved map. The next launch trim reclaims
     ///   what is then unclaimed.
     ///
+    /// - Parameter storageIsDurable: `false` on the in-memory fallback, whose
+    ///   `hikes` lack every saved one. Any of those can claim the same tiles, so
+    ///   none is freed.
     /// - Parameter workouts: Where a hike's workout is removed from. `nil`, on
     ///   a launch with no Health writer, deletes none.
     @MainActor
@@ -61,6 +64,7 @@ nonisolated enum HikeDeletion {
         _ hike: Hike,
         among hikes: [Hike],
         autoSave: AutoSaveController,
+        storageIsDurable: Bool = true,
         store: HikePhotoStore = .shared,
         workouts: (any HikeWorkoutWriting)? = nil,
         save: (ModelContext) throws -> Void = { try $0.save() }
@@ -70,7 +74,7 @@ nonisolated enum HikeDeletion {
         // covers only this one. Unfolded, its newest tiles would be missing
         // from the claims the plan is built from, and the plan would free them.
         autoSave.flushPendingKeys()
-        let plan = hike.hasStoredTiles
+        let plan = storageIsDurable && hike.hasStoredTiles
             ? StoredTileDeletionPlan(removing: hike, among: hikes)
             : nil
         do {

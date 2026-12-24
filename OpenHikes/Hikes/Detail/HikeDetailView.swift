@@ -53,6 +53,9 @@ struct HikeDetailView: View {
     /// `nil` for a launch with no watch link: see
     /// ``OpenHikesModel/makeWatchLink(container:recorder:defaults:storageIsDurable:)``.
     var watchLink: WatchSessionCoordinator?
+    /// What deleting this hike's saved map reads the other hikes' claims from:
+    /// see ``OpenHikesModel/savedHikes(in:)``.
+    var savedHikes: (ModelContext) throws -> [Hike] = { _ in throw SavedHikesUnavailable() }
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
     var onOpenPlace: (UUID) -> Void = { _ in /* no-op default */ }
     /// From the *Places* section.
