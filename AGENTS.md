@@ -435,6 +435,10 @@ is promoted, and stamps the version at build time: the tags, not
   `TARGETED_DEVICE_FAMILY = "1,2"` (*The iPad*), and `InfoPlistContractTests`
   holds the widget's equal to the app's. An Apple silicon Mac runs the iPad app
   (*The Mac*).
+- **What every target shares is set on the project, never on a target:** the
+  deployment floors, the Swift settings, the team and the version. Xcode's
+  editor writes a copy into the target it is opened on, and
+  `Scripts/tests/check-archive.sh` refuses one.
 - **Synchronized folders compile everything in them**, and bundle their
   resources flat.
   - `OpenWidget/` feeds both the extension and `OpenWidgetTests`, minus
