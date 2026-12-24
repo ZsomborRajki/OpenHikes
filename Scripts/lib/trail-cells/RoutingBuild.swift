@@ -64,9 +64,6 @@ enum RoutingGraphBuild {
 
     /// Reads the ways from standard input where `options` names them `-`.
     static func run(_ options: BuildOptions) async throws -> Summary {
-        guard try ArchiveOutput.isReplaceable(options.outputDirectory) else {
-            throw PackError.outputIsNotAPack(options.outputDirectory.path)
-        }
         let builtAt = Date()
         let set = SquareArchive.routing
         var summary = Summary()
@@ -103,6 +100,11 @@ enum RoutingGraphBuild {
         }
         try spool.flush()
 
+        // Asked only now, because the ways can take the best part of an hour to
+        // come in, and whatever archive is there by then would be deleted.
+        guard try ArchiveOutput.isReplaceable(options.outputDirectory) else {
+            throw PackError.outputIsNotAPack(options.outputDirectory.path)
+        }
         // An extract that does not say when it was current gives no hour, and
         // `upload-archive` refuses the plain name.
         let name = options.osmTimestamp.map(set.archiveName(forHourOf:)) ?? set.listName
