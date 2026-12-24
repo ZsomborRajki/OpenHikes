@@ -16,7 +16,9 @@ struct WeatherHero: View {
     /// text size.
     private static let smallestScale = 0.5
 
-    let snapshot: WeatherSnapshot
+    /// `nil` while it is on its way: a spinner stands where the temperature
+    /// will.
+    let snapshot: WeatherSnapshot?
     /// Which place the reading is for, or `nil` when it is simply here.
     let placeName: String?
     /// The trail the hiker asked about, where the title names its town.
@@ -41,16 +43,22 @@ struct WeatherHero: View {
                 .font(.title)
                 .lineLimit(Self.titleLines)
                 .multilineTextAlignment(.center)
-            Text(snapshot.formattedTemperature())
-                .font(.system(size: temperatureSize, weight: .thin))
-                .lineLimit(1)
-                .minimumScaleFactor(Self.smallestScale)
-            Text(snapshot.conditionDescription)
-                .font(.title3.weight(.medium))
-                .multilineTextAlignment(.center)
-            if let range = today.map(Self.range) {
-                Text(range)
+            if let snapshot {
+                Text(snapshot.formattedTemperature())
+                    .font(.system(size: temperatureSize, weight: .thin))
+                    .lineLimit(1)
+                    .minimumScaleFactor(Self.smallestScale)
+                Text(snapshot.conditionDescription)
                     .font(.title3.weight(.medium))
+                    .multilineTextAlignment(.center)
+                if let range = today.map(Self.range) {
+                    Text(range)
+                        .font(.title3.weight(.medium))
+                }
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+                    .frame(height: temperatureSize)
             }
         }
         .frame(maxWidth: .infinity)
@@ -71,7 +79,8 @@ struct WeatherHero: View {
         placeName.map { Text(verbatim: $0) } ?? Text("My Location")
     }
 
-    private var spoken: String {
+    var spoken: String {
+        guard let snapshot else { return String(localized: "Loading") }
         let reading = "\(snapshot.spokenTemperature()), \(snapshot.conditionDescription)"
         guard let range = today.map(WeatherReadingFormat.spokenRange) else { return reading }
         return "\(reading), \(range)"

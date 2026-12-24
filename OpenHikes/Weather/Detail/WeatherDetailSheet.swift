@@ -156,7 +156,7 @@ struct WeatherDetailView: View {
 /// the *Daylight* card draws where it is, so read apart they can put a night
 /// sky over a card with the sun up. A view of its own, or a title moving into
 /// the bar would draw the sky at a later moment than the panels.
-private struct WeatherDetailPage: View {
+struct WeatherDetailPage: View {
     private static let bottomPadding: CGFloat = 24
 
     let weather: WeatherManager
@@ -178,18 +178,20 @@ private struct WeatherDetailPage: View {
             // Not a lazy stack: a panel below its fold is absent from the
             // element tree, where the UI tests look for the wind.
             VStack(spacing: WeatherCardMetrics.spacing) {
-                if let snapshot {
-                    WeatherReading(
-                        snapshot: snapshot,
-                        placeName: placeName,
-                        eyebrow: eyebrow,
-                        now: now,
-                        days: days,
-                        today: today,
-                        clock: clock,
-                        marks: marks
-                    )
-                } else if case .unavailable = weather.state {
+                switch weather.state {
+                // One branch, so that the head is the same element once the
+                // reading lands, and VoiceOver keeps its place on it. An open
+                // sheet turns idle where a recording begins before any fix.
+                case .idle, .loading, .reading:
+                    // Above the head, because App Review looks for it there: in
+                    // view as the sheet opens, at either height and at any text
+                    // size (``WeatherAttributionBanner``).
+                    WeatherAttributionBanner(marks: marks)
+                    WeatherHero(snapshot: snapshot, placeName: placeName, eyebrow: eyebrow, today: today?.day)
+                    if let snapshot {
+                        WeatherReading(snapshot: snapshot, now: now, days: days, today: today, clock: clock)
+                    }
+                case .unavailable:
                     WeatherUnavailableNotice(placeName: placeName)
                 }
                 WeatherDataSource(marks: marks)
@@ -215,25 +217,17 @@ private struct WeatherDetailPage: View {
     }
 }
 
-/// A reading, panel by panel: a warning above everything the weather is merely
-/// doing, then what a hiker acts on soonest first.
+/// A reading, panel by panel under the head: a warning above everything the
+/// weather is merely doing, then what a hiker acts on soonest first.
 private struct WeatherReading: View {
     let snapshot: WeatherSnapshot
-    let placeName: String?
-    let eyebrow: String?
     let now: Date
     let days: [WeatherDaySummary]
     let today: WeatherToday?
     let clock: WeatherForecastClock
-    let marks: WeatherAttributionMarks?
 
     var body: some View {
         let hours = WeatherHourSummary.upcoming(in: snapshot.hourly, asOf: now)
-        // Above the head, because App Review looks for it there: in view as the
-        // sheet opens, at either height and at any text size
-        // (``WeatherAttributionBanner``).
-        WeatherAttributionBanner(marks: marks)
-        WeatherHero(snapshot: snapshot, placeName: placeName, eyebrow: eyebrow, today: today?.day)
         if case .active(let alerts) = snapshot.alerts {
             WeatherAlertsCard(alerts: WeatherAlertSummary.worstFirst(alerts))
         }
