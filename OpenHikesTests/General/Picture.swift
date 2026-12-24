@@ -73,8 +73,10 @@ nonisolated struct Picture {
     /// The pixel at `point`, in pixels from the top left, to the nearest
     /// whole one.
     func pixel(at point: CGPoint) throws -> Pixel {
-        let x = Int(point.x.rounded()), y = Int(point.y.rounded())
-        try #require((0..<width).contains(x) && (0..<height).contains(y), "\(point) is off the picture")
-        return self[x, y]
+        let x = point.x.rounded(), y = point.y.rounded()
+        // Before `Int`, which traps on a point no picture reaches.
+        let isInside = (0..<CGFloat(width)).contains(x) && (0..<CGFloat(height)).contains(y)
+        try #require(isInside, "\(point) is off the picture")
+        return self[Int(x), Int(y)]
     }
 }
