@@ -10,11 +10,10 @@
 //  A variant this file has never seen (`.circle`, say) still lands on the sky
 //  its words describe, and a name with none of them on a clear one.
 //
-//  **Day or night** is the sun or the moon in the symbol, and under cloud,
-//  where it names neither, the sunrise and sunset of the day in progress
-//  (``WeatherToday``). Never those of the day the reading was taken on, whose
-//  sunset has always passed by the morning after. With nothing to say, it is
-//  day.
+//  **Day or night** is the *Daylight* card's sun, up or down on the day in
+//  progress (``WeatherToday``), and not the symbol's, because an old reading's
+//  moon is last night's. Where the card has no sun, as in a polar summer, a
+//  moon in the symbol is a night and anything else is a day.
 //
 
 import Foundation
@@ -69,10 +68,8 @@ nonisolated extension WeatherSky {
         daylight: WeatherDaylight?,
         asOf date: Date
     ) -> Bool {
-        if words.contains(Words.moon) { return false }
-        if words.contains(Words.sun) { return true }
-        guard let sunrise = daylight?.sunrise, let sunset = daylight?.sunset else { return true }
-        return sunrise <= date && date < sunset
+        if let path = daylight.flatMap({ WeatherSunPath($0) }) { return path.isUp(at: date) }
+        return !words.contains(Words.moon)
     }
 
     /// The words of WeatherKit's symbol names. Apple's vocabulary, not ours.
