@@ -38,7 +38,6 @@ struct LongAutoPauseReminderTests {
         #expect(reminder.body == MovementReminderWording.longAutoPause(pausedFor: 30 * 60).body)
     }
 
-    /// ``MovementReminderKind/longAutoPause`` says why.
     @Test("the banner offers no button, and waits for a Focus")
     func noButton() {
         #expect(MovementReminderKind.longAutoPause.action == nil)
@@ -103,10 +102,9 @@ struct LongAutoPauseReminderTests {
         #expect(!harness.notifier.postedKinds.contains(.longAutoPause))
     }
 
-    /// The owner's call in #1682 was left to this change: the stop is the one
-    /// moment the banner can be scheduled from, so one the system refuses is
-    /// not posted again, not even on the way back into the app. The next
-    /// stop still has its own.
+    /// The stop is the one moment the banner can be scheduled from, so one the
+    /// system refuses is not posted again, not even on the way back into the
+    /// app. The next stop still has its own.
     @Test("a banner the system refuses is not posted again, and the next stop has its own")
     func aRefusedBannerIsNotRetried() async {
         let harness = MovementReminderHarness.harness()
