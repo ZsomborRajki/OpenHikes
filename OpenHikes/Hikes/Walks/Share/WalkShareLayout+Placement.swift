@@ -210,28 +210,42 @@ nonisolated extension WalkShareLayout {
     /// cover most of ``WalkShareWidgetPlacement/scaleRange``.
     static let scaleStep: Double = 1.25
 
-    /// Where a box goes one `step` on, from where it is drawn. Never snapped: a
-    /// step smaller than the pull would leave it stuck on a line.
+    /// How far short of a margin, in points, rounding can leave a box that was
+    /// stepped away from it and back.
+    private static let stepRounding: CGFloat = 0.01
+
+    /// A box one `step` on, from where it is drawn. Never snapped: a step
+    /// smaller than the pull would leave it stuck on a line. A step that comes
+    /// to a margin holds the box against it, and the other axis keeps what it
+    /// stored.
     static func stepped(
         center: CGPoint,
         _ step: WalkShareStep,
         boxSize: CGSize,
         canvas: CGSize
-    ) -> CGPoint {
-        let drawn = drawnCenter(of: center, boxSize: boxSize, canvas: canvas)
+    ) -> WalkShareTarget {
+        var stored = center
         let distance = min(canvas.width, canvas.height) * stepFraction
-        let moved = CGPoint(
-            x: drawn.x + step.direction.dx * distance,
-            y: drawn.y + step.direction.dy * distance
-        )
-        return clampedCenter(moved, boxSize: boxSize, canvas: canvas)
+        if distance > 0 {
+            let way = step.direction.dx + step.direction.dy
+            let margin = max(0, way)
+            let drawn = drawnCenter(of: center, boxSize: boxSize, canvas: canvas)
+            let held = drawnCenter(of: CGPoint(x: margin, y: margin), boxSize: boxSize, canvas: canvas)
+            func moved(from start: CGFloat, toward end: CGFloat, along length: CGFloat) -> CGFloat {
+                abs(end - start) <= distance + stepRounding ? margin : (start + way * distance) / length
+            }
+            switch step {
+            case .left, .right: stored.x = moved(from: drawn.x, toward: held.x, along: canvas.width)
+            case .down, .up: stored.y = moved(from: drawn.y, toward: held.y, along: canvas.height)
+            }
+        }
+        return target(center: stored, translation: .zero, boxSize: boxSize, canvas: canvas)
     }
 
     /// The same box put on the card's vertical middle, at the height it is
     /// drawn at.
-    static func centered(center: CGPoint, boxSize: CGSize, canvas: CGSize) -> CGPoint {
-        let drawn = drawnCenter(of: center, boxSize: boxSize, canvas: canvas)
-        return clampedCenter(CGPoint(x: canvas.width / 2, y: drawn.y), boxSize: boxSize, canvas: canvas)
+    static func centered(center: CGPoint, boxSize: CGSize, canvas: CGSize) -> WalkShareTarget {
+        target(center: CGPoint(x: 0.5, y: center.y), translation: .zero, boxSize: boxSize, canvas: canvas)
     }
 
     /// Which ninth of the card a box drawn at `center` points is in, for

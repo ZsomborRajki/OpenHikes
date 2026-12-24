@@ -26,13 +26,23 @@ struct WalkShareStepTests {
         WalkShareFixture.model().model
     }
 
+    /// A box at `point`, in the card's points, and held against no margin.
+    private static func resting(at point: CGPoint) -> WalkShareTarget {
+        WalkShareTarget(
+            center: point,
+            guides: .empty,
+            stored: CGPoint(x: point.x / canvas.width, y: point.y / canvas.height)
+        )
+    }
+
     @Test("each step moves a box a twentieth of the card's width", arguments: WalkShareStep.allCases)
     func stepsMoveTheBox(step: WalkShareStep) {
         let center = CGPoint(x: 0.5, y: 0.5)
         let moved = WalkShareLayout.stepped(center: center, step, boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(moved.x == 200 + step.direction.dx * Self.step)
-        #expect(moved.y == 400 + step.direction.dy * Self.step)
+        let expected = CGPoint(x: 200 + step.direction.dx * Self.step, y: 400 + step.direction.dy * Self.step)
+        #expect(moved.center.x.isApproximatelyEqual(to: expected.x, absoluteTolerance: 1e-9))
+        #expect(moved.center.y.isApproximatelyEqual(to: expected.y, absoluteTolerance: 1e-9))
     }
 
     @Test("a step past a margin stops at it, as a drag does")
@@ -40,7 +50,8 @@ struct WalkShareStepTests {
         let flush = CGPoint(x: (Self.margin + 50) / Self.canvas.width, y: 0.5)
         let moved = WalkShareLayout.stepped(center: flush, .left, boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(moved == CGPoint(x: Self.margin + 50, y: 400))
+        #expect(moved.center == CGPoint(x: Self.margin + 50, y: 400))
+        #expect(moved.stored == CGPoint(x: 0, y: 0.5), "and is held against it from then on")
     }
 
     @Test("a step never covers the wordmark")
@@ -49,7 +60,7 @@ struct WalkShareStepTests {
         let low = CGPoint(x: 0.5, y: (usable - Self.box.height / 2) / Self.canvas.height)
         let moved = WalkShareLayout.stepped(center: low, .down, boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(moved.y + Self.box.height / 2 <= usable + 1e-9)
+        #expect(moved.center.y + Self.box.height / 2 <= usable + 1e-9)
     }
 
     @Test("a step starts from where a box that outgrew its centre is drawn")
@@ -58,7 +69,7 @@ struct WalkShareStepTests {
         let stored = CGPoint(x: 25 / Self.canvas.width, y: 0.5)
         let moved = WalkShareLayout.stepped(center: stored, .right, boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(moved.x == Self.margin + 50 + Self.step)
+        #expect(moved.center.x == Self.margin + 50 + Self.step)
     }
 
     @Test("a step near the middle passes it rather than sticking to it")
@@ -66,7 +77,7 @@ struct WalkShareStepTests {
         let nearMiddle = CGPoint(x: 195 / Self.canvas.width, y: 0.5)
         let moved = WalkShareLayout.stepped(center: nearMiddle, .right, boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(moved.x == 215)
+        #expect(moved.center.x == 215)
     }
 
     @Test("Center puts a box on the middle line at the height it is drawn")
@@ -77,7 +88,75 @@ struct WalkShareStepTests {
             canvas: Self.canvas
         )
 
-        #expect(centered == CGPoint(x: 200, y: 240))
+        #expect(centered.center == CGPoint(x: 200, y: 240))
+    }
+
+    @Test("a box that was stepped or centred keeps the margin it did not leave, at any size")
+    func theOtherMarginIsKept() throws {
+        let narrower = CGSize(width: Self.box.width - 40, height: Self.box.height - 20)
+        let model = Self.model()
+        model.noteSize(Self.box, of: .stats)
+        try #require(model.layout[.stats].center == CGPoint(x: 0, y: 1), "a first card's figures are held bottom left")
+
+        model.step(.stats, .up)
+        model.noteSize(narrower, of: .stats)
+        #expect(try #require(model.drawnFrame(of: .stats)).minX == Self.margin)
+
+        model.resetLayout()
+        model.center(.stats)
+        #expect(model.layout[.stats].center == CGPoint(x: 0.5, y: 1))
+        let centered = try #require(model.drawnFrame(of: .stats))
+        #expect(centered.midX == Self.canvas.width / 2)
+        #expect(centered.maxY == Self.canvas.height * (1 - WalkShareLayout.wordmarkBand))
+    }
+
+    /// Dividing by the card's size and multiplying again leaves four in ten of
+    /// these a rounding short of the margin.
+    @Test("a box stepped off its margin and back is held against it again", arguments: WalkShareStep.allCases)
+    func stepsBackToTheMargin(step: WalkShareStep) {
+        let back: WalkShareStep = switch step {
+        case .down: .up
+        case .left: .right
+        case .right: .left
+        case .up: .down
+        }
+        let held = CGPoint(x: back == .right ? 1 : 0, y: back == .down ? 1 : 0)
+        for width in stride(from: 300.0, through: 440, by: 0.37) {
+            let card = CGSize(width: width, height: width * 1.9)
+            let away = WalkShareLayout.stepped(center: held, step, boxSize: Self.box, canvas: card)
+            let returned = WalkShareLayout.stepped(center: away.stored, back, boxSize: Self.box, canvas: card)
+
+            #expect(away.stored != held)
+            #expect(returned.stored == held, "on a card \(width) wide")
+        }
+    }
+
+    @Test("a box as wide as the card is held on the side it was stepped to")
+    func stepsAFillingBox() {
+        let filling = CGSize(width: WalkShareLayout.safeFrame(on: Self.canvas).width, height: Self.box.height)
+        for (way, side) in [(WalkShareStep.left, 0.0), (.right, 1)] {
+            let moved = WalkShareLayout.stepped(
+                center: CGPoint(x: 0.5, y: 1),
+                way,
+                boxSize: filling,
+                canvas: Self.canvas
+            )
+
+            #expect(moved.center.x == Self.canvas.width / 2)
+            #expect(moved.stored == CGPoint(x: side, y: 1))
+        }
+    }
+
+    @Test("on a card with no size yet a step moves nothing, and Center is still the middle")
+    func cardWithNoSize() {
+        let model = WalkShareEditorModel(card: WalkShareFixture.card(), defaults: Scratch.defaults())
+        model.noteSize(Self.box, of: .stats)
+
+        for way in WalkShareStep.allCases { model.step(.stats, way) }
+        #expect(model.layout == .standard)
+
+        model.center(.stats)
+        #expect(model.layout[.stats].center == CGPoint(x: 0.5, y: 1))
     }
 
     @Test("a box is read back as the ninth of the card it is in")
@@ -96,7 +175,7 @@ struct WalkShareStepTests {
     func modelSteps() {
         let model = Self.model()
         model.noteSize(Self.box, of: .stats)
-        model.place(.stats, at: CGPoint(x: 200, y: 300))
+        model.place(.stats, at: Self.resting(at: CGPoint(x: 200, y: 300)))
         let before = model.layout[.stats].center
 
         model.step(.stats, .down)
@@ -137,7 +216,7 @@ struct WalkShareStepTests {
     func rescalePullsBackFromTheEdge() {
         let model = Self.model()
         model.noteSize(Self.box, of: .route)
-        model.place(.route, at: CGPoint(x: 350, y: 400))
+        model.place(.route, at: Self.resting(at: CGPoint(x: 350, y: 400)))
 
         model.rescale(.route, larger: true)
 
@@ -201,7 +280,7 @@ struct WalkShareStepTests {
     func spokenPlacement() throws {
         let model = Self.model()
         model.noteSize(Self.box, of: .stats)
-        model.place(.stats, at: CGPoint(x: 60, y: 40))
+        model.place(.stats, at: Self.resting(at: CGPoint(x: 60, y: 40)))
         model.resize(.stats, to: 1.5)
 
         let spoken = try #require(model.spokenPlacement(of: .stats))

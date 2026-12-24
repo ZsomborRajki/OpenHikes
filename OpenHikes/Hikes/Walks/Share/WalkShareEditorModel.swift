@@ -120,14 +120,6 @@ final class WalkShareEditorModel {
         update { $0[widget].center = target.stored }
     }
 
-    /// In the card's points.
-    func place(_ widget: WalkShareWidget, at center: CGPoint) {
-        guard canvasSize.width > 0, canvasSize.height > 0 else { return }
-        update { layout in
-            layout[widget].center = CGPoint(x: center.x / canvasSize.width, y: center.y / canvasSize.height)
-        }
-    }
-
     func resize(_ widget: WalkShareWidget, to scale: Double) {
         update { $0[widget].scale = scale.clamped(to: WalkShareWidgetPlacement.scaleRange) }
     }
