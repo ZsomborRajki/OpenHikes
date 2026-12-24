@@ -139,9 +139,6 @@ nonisolated public struct RouteProfile: Sendable {
 
         var cumulative = 0.0
         var previous: RouteCoordinate?
-        // Counted here and never again: see ``ElevationSample``.
-        var repeatIndex = 0
-        var lastSampleDistance: Double?
         for (index, point) in route.enumerated() {
             if index.isMultiple(of: 255), !shouldContinue() { break }
             let coordinate = point.clCoordinate
@@ -163,14 +160,12 @@ nonisolated public struct RouteProfile: Sendable {
             // the chart's `==` would never hold, so its body would be rebuilt
             // at drag frequency.
             if let pointElevation = point.elevation, pointElevation.isFinite {
-                repeatIndex = lastSampleDistance == cumulative ? repeatIndex + 1 : 0
-                lastSampleDistance = cumulative
                 Self.append(
                     ElevationSample(
+                        id: index,
                         distanceMeters: cumulative,
                         elevation: pointElevation,
-                        resumesAfterPause: resumes,
-                        repeatIndex: repeatIndex
+                        resumesAfterPause: resumes
                     ),
                     to: &routeSamples,
                     mergingRepeats: false
@@ -198,10 +193,8 @@ nonisolated public struct RouteProfile: Sendable {
     /// heights are kept, because the chart's step between them is the pause. A
     /// sample after the resume at that distance folds into it. `mergingRepeats`
     /// folds two plain samples at one distance too, which only the thinned
-    /// series does.
-    ///
-    /// A fold keeps the identity of the sample whose height it keeps, the later
-    /// one, so an identity names the same height in every series it appears in.
+    /// series does. A fold keeps the later sample's height, and its `id` with
+    /// it.
     private static func append(
         _ sample: ElevationSample,
         to series: inout [ElevationSample],
@@ -215,10 +208,10 @@ nonisolated public struct RouteProfile: Sendable {
             series.append(sample)
         } else if last.resumesAfterPause || sample.resumesAfterPause || mergingRepeats {
             series[series.count - 1] = ElevationSample(
+                id: sample.id,
                 distanceMeters: sample.distanceMeters,
                 elevation: sample.elevation,
-                resumesAfterPause: last.resumesAfterPause || sample.resumesAfterPause,
-                repeatIndex: sample.repeatIndex
+                resumesAfterPause: last.resumesAfterPause || sample.resumesAfterPause
             )
         } else {
             series.append(sample)
@@ -272,9 +265,6 @@ nonisolated public struct RouteProfile: Sendable {
         // distance: ``append(_:to:mergingRepeats:)`` keeps the later point, so
         // the series still ends at the route's end.
         //
-        // Every picked sample keeps the identity the route gave it. Numbered
-        // again here, it would change as a recording grows.
-        //
         // A pause whose resumed sample was not picked is carried to the next
         // sample that was, so the flag still means that a pause falls between a
         // sample and the one plotted before it.
@@ -287,10 +277,10 @@ nonisolated public struct RouteProfile: Sendable {
             previousIndex = index
             append(
                 ElevationSample(
+                    id: sample.id,
                     distanceMeters: sample.distanceMeters,
                     elevation: sample.elevation,
-                    resumesAfterPause: resumes,
-                    repeatIndex: sample.repeatIndex
+                    resumesAfterPause: resumes
                 ),
                 to: &plotted,
                 mergingRepeats: true

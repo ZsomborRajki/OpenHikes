@@ -14,39 +14,17 @@ import OpenHikesShared
 
 /// One point on the elevation profile: metres from start vs. elevation in
 /// metres.
-///
-/// Identified by its distance and not a `UUID`, because the chart's `ForEach`
-/// diffs by `id`, and a fresh identity would make every rebuild of the same
-/// route a wholesale replacement. ``repeatIndex`` completes it, since two
-/// samples can share a distance: the fixes either side of a pause
-/// (``RouteBoundary``), or two recorded at one place.
-///
-/// The index is counted once, over the route's own samples, so a sample keeps
-/// it as a recording grows and when a long route is thinned to
-/// ``RouteProfile/plottedSampleBudget``. An identity names one height for good.
 nonisolated public struct ElevationSample: Identifiable, Equatable, Sendable {
-    public struct Identity: Hashable, Sendable {
-        public let distanceMeters: Double
-        public let repeatIndex: Int
-    }
-
-    public var id: Identity { Identity(distanceMeters: distanceMeters, repeatIndex: repeatIndex) }
+    /// The point's index in the route the profile was built from, and not in
+    /// ``RouteProfile/samples``, which leaves points out. The chart's `ForEach`
+    /// diffs by it. The distance would not do: the fixes either side of a pause
+    /// share one, and so do two recorded at one place.
+    public let id: Int
     public let distanceMeters: Double
     public let elevation: Double
     /// Whether a pause falls between this sample and the one plotted before it,
     /// which is what tells the two samples at a join apart.
     public let resumesAfterPause: Bool
-    /// How many of the route's samples (its points with a height) before this
-    /// one stand at the same distance. Only ``RouteProfile`` sets it, because
-    /// only the whole route knows what came before.
-    public let repeatIndex: Int
-
-    init(distanceMeters: Double, elevation: Double, resumesAfterPause: Bool, repeatIndex: Int) {
-        self.distanceMeters = distanceMeters
-        self.elevation = elevation
-        self.resumesAfterPause = resumesAfterPause
-        self.repeatIndex = repeatIndex
-    }
 }
 
 /// How a fix was moving, where Core Motion judged it was not on foot:
