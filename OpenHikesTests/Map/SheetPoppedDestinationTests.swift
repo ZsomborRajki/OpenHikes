@@ -32,6 +32,9 @@ struct SheetPoppedDestinationTests {
         let adder = SheetRoute.newPlace(hike, HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)))
         expectKept(adder, over: [.hike(hike)]) { HikePlaceAdderSession() }
 
+        let place = SheetRoute.place(hike, UUID())
+        expectKept(place, over: [.hike(hike)]) { HikePlaceEditSession() }
+
         let around = SheetRoute.placesAround(hike)
         expectKept(around, over: [.hike(hike)]) { HikePlacesAroundSearch() }
 

@@ -151,6 +151,38 @@ struct SheetDestinationStateTests {
         #expect(kept() !== added, "nor does Add")
     }
 
+    /// A turn of the phone replaces the place's screen, and with it the form it
+    /// presents.
+    @Test("Edit Place's form and what was typed in it outlive rotation, and go with the place's screen")
+    func placeEditorFollowsTheNavigationLifetime() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let route = SheetRoute.place(hike, UUID())
+        let presentation = SheetPresentation()
+        presentation.path = [.hike(hike), route]
+        func kept() -> HikePlaceEditSession { presentation.session(for: route) { HikePlaceEditSession() } }
+        let session = kept()
+        let place = TrailPlace(latitude: 47.6, longitude: 12.9, name: "Boathouse", symbol: .shelter)
+        let form = HikePlaceDraft(editing: place)
+        session.edit = form
+        form.note = "Locked in winter"
+        session.refusal = .notEdited
+
+        for layout in [SheetLayout.sidePanel, .bottomSheet] {
+            presentation.layout = layout
+            #expect(kept().edit === form, "the form is presented again, on the same draft")
+            #expect(form.note == "Locked in winter")
+            #expect(kept().refusal == .notEdited, "and so is the alert that says it is not saved")
+        }
+
+        // A pin tapped from place to place puts one screen in the other's stead.
+        presentation.path[presentation.path.count - 1] = .place(hike, UUID())
+        #expect(session.edit == nil, "the form goes with the screen it was opened from")
+
+        presentation.path[presentation.path.count - 1] = route
+        #expect(kept() !== session && kept().edit == nil, "and opening the place again opens no form")
+    }
+
     /// A turn of the phone replaces the screen. A request still out is kept
     /// too: only Back withdraws it.
     @Test("Places Around Trail's search, card and request out outlive rotation, and go with the screen")

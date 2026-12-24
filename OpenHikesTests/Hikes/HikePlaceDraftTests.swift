@@ -3,7 +3,8 @@
 //  OpenHikesTests
 //
 //  What *Add Place* from the pill starts out saying, how its name follows its
-//  kind, and what it finally writes onto the hike.
+//  kind, and what it finally writes onto the hike. And what *Edit Place* starts
+//  from.
 //
 
 import CoreLocation
@@ -43,6 +44,26 @@ struct HikePlaceDraftTests {
         draft.setKind(.viewpoint)
         #expect(draft.name == "Königsbach spring")
         #expect(draft.symbol == .viewpoint)
+    }
+
+    @Test("an edit starts from what the place says, and a new kind leaves its name alone")
+    func editStartsFromThePlace() {
+        let kindsOwnName = TrailPlaceSymbol.water.label
+        let place = TrailPlace(
+            latitude: Self.spot.latitude,
+            longitude: Self.spot.longitude,
+            name: kindsOwnName,
+            symbol: .water,
+            note: "Cold"
+        )
+        let draft = HikePlaceDraft(editing: place)
+        #expect(draft.name == kindsOwnName && draft.symbol == .water && draft.note == "Cold")
+
+        draft.symbol = .summit
+        #expect(draft.name == kindsOwnName, "a saved name is the hiker's, even where it is a kind's")
+
+        let unnamed = HikePlaceDraft(editing: TrailPlace(latitude: 47.6, longitude: 12.9))
+        #expect(unnamed.name.isEmpty && unnamed.symbol == nil && unnamed.note.isEmpty)
     }
 
     @Test("the place is the hiker's own, at the spot, under the spot's id")
