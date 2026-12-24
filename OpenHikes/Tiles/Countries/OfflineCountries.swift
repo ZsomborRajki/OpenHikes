@@ -193,6 +193,8 @@ final class OfflineCountries {
     private func bringGainedFiles() {
         guard !isRecovering else { return }
         for record in installed.values where downloads[record.country.id] == nil {
+            // What a launch left staged of a build the server has moved past.
+            if update(for: record.country.id) != nil { cancel(record.country.id) }
             guard !needsRepair(record.country.id), let listed = offeredBuild(of: record) else { continue }
             let gained = Self.gained(by: listed, since: record)
             if !gained.isEmpty { begin(listed, bringing: gained, isAsked: false) }
@@ -245,9 +247,11 @@ final class OfflineCountries {
             let manifest = try await server.manifest()
             offered = manifest.readableCountries
             listPhase = .loaded
+            // Before anything is brought, or a relaunch could go by a list
+            // without the files its downloads name.
+            await Self.cache(manifest, in: store)
             // A build already down may name a file it did not.
             bringGainedFiles()
-            await Self.cache(manifest, in: store)
         } catch {
             Self.logger.error("Country list: \(String(describing: error), privacy: .public)")
             listPhase = .failed
@@ -282,7 +286,7 @@ final class OfflineCountries {
         // and the next try asks only for the rest.
         let previous = downloads[country.id]
         if let previous { download.resume(from: previous) }
-        // And what landed of one ``resumePending(_:)`` gave no row.
+        // And what landed of a download ``resumePending(_:)`` left no row.
         for file in files where store.isStaged(file) { download.landed(file) }
         let refusal = enlist(download, under: decision)
         guard isAsked || refusal == nil else { return }
@@ -391,6 +395,10 @@ final class OfflineCountries {
             download.landed(file)
             if download.isStaged {
                 Task { await finish(download) }
+            } else if !download.hasFailed, !download.isBringing {
+                // The launch found the rest lost: see ``resumePending(_:)``.
+                downloads[transfer.key.country] = nil
+                bringGainedFiles()
             }
         case let .failed(transfer, resumeData, cancelled):
             guard !cancelled else { return }
@@ -739,18 +747,12 @@ extension OfflineCountries {
                 continue
             }
             let country = entry.country
-            let isLost = entry.files.contains { !store.isStaged($0) && running[Self.key(country, $0)] == nil }
-            if isLost, isUnasked(entry) {
-                // Left to ``bringGainedFiles()``, with no row to say that it
-                // failed. The entry stays, and keeps what landed from the
-                // sweep, unless the server has moved past the build.
-                if update(for: country.id) != nil { cancel(country.id) }
-                // Asked for again, one still coming would come twice.
-                for file in entry.files where running[Self.key(country, file)] != nil {
-                    downloader?.cancel(Self.key(country, file))
-                }
-                continue
-            }
+            let missing = entry.files.filter { !store.isStaged($0) }
+            // No row says that a file nobody asked for was lost. Its entry
+            // keeps what landed from the sweep, and ``bringGainedFiles()`` asks
+            // for the rest: now, or once what is still coming has landed.
+            let isQuiet = !missing.isEmpty && isUnasked(entry)
+            if isQuiet, missing.allSatisfy({ running[Self.key(country, $0)] == nil }) { continue }
             let download = OfflineCountryDownload(country: country, files: entry.files, phase: .downloading)
             downloads[country.id] = download
             for file in entry.files {
@@ -759,7 +761,7 @@ extension OfflineCountries {
                 } else if let written = running[Self.key(country, file)] {
                     download.began(file.role)
                     download.wrote(written, of: file.role)
-                } else {
+                } else if !isQuiet {
                     download.set(.failed(.connection))
                 }
             }
