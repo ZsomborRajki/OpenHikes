@@ -62,7 +62,8 @@ final class NearbyPlaceFinder {
     enum Phase: Equatable {
         case idle
         case searching
-        /// OpenStreetMap answered. Only then is an empty list an answer.
+        /// Answered, by a server or from this device. Only then is an empty
+        /// list an answer.
         case found
         /// Refused, whether or not the device had something to suggest.
         case failed(CuratedTrailOutage)
