@@ -18,10 +18,11 @@ import UIKit
 #endif
 
 nonisolated enum SeededPhotoFixture {
-    /// A 12 MP phone still, so that a decode costs what a real photo's does.
-    private static let pixelWidth = 4032.0
-    private static let pixelHeight = 3024.0
-    private static let pixelSize = CGSize(width: pixelWidth, height: pixelHeight)
+    /// A phone still's shape at a sixteenth of its pixels, because every launch
+    /// that seeds photographs waits for them to be drawn and encoded.
+    private static let frameWidth = 1008.0
+    private static let frameHeight = 756.0
+    static let frameSize = CGSize(width: frameWidth, height: frameHeight)
     private static let quality = 0.9
     private static let shapesPerImage = 60
     /// Enough that eight tiles are visibly eight photos.
@@ -96,10 +97,8 @@ nonisolated enum SeededPhotoFixture {
         }
     }
 
-    /// - Parameter size: Smaller for a caller that encodes these every time a
-    ///   screen opens.
     @concurrent
-    static func encodedImage(index: Int, size: CGSize = pixelSize) async -> Data? {
+    static func encodedImage(index: Int, size: CGSize = frameSize) async -> Data? {
         #if os(iOS)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

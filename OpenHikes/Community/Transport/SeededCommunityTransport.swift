@@ -682,27 +682,17 @@ nonisolated private extension SeededCommunityTransport {
         """
     }
 
-    /// Real JPEGs, in the directory the preview owns and deletes. Smaller than
-    /// ``SeededPhotoFixture``'s own twelve megapixels, because they are encoded
-    /// every time a preview opens.
+    /// Real JPEGs, in the directory the preview owns and deletes.
     static func writePhotos(count: Int, into directory: URL) async -> [URL] {
         var written: [URL] = []
         for index in 0..<count {
-            guard let data = await SeededPhotoFixture.encodedImage(
-                index: index,
-                size: photoPixelSize
-            ) else { continue }
+            guard let data = await SeededPhotoFixture.encodedImage(index: index) else { continue }
             let url = directory.appendingPathComponent("seeded-photo-\(index).jpeg")
             guard (try? data.write(to: url)) != nil else { continue }
             written.append(url)
         }
         return written
     }
-
-    /// A quarter of the fixture's own frame in each dimension.
-    static let photoPixelWidth = 1008.0
-    static let photoPixelHeight = 756.0
-    static let photoPixelSize = CGSize(width: photoPixelWidth, height: photoPixelHeight)
 }
 
 #endif

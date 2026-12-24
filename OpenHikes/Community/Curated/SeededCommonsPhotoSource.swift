@@ -35,10 +35,6 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     /// Picked so that the frames draw in hues the community's own seeded
     /// photographs do not.
     private static let firstFrame = 7
-    /// The frame the community's seeded photographs are drawn at.
-    private static let frameWidth = 1008.0
-    private static let frameHeight = 756.0
-    private static let frameSize = CGSize(width: frameWidth, height: frameHeight)
     /// The panorama.
     private static let panoramaWidth = 2048.0
     private static let panoramaHeight = 256.0
@@ -125,7 +121,7 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
             guard let coordinate = spot,
                   let data = await SeededPhotoFixture.encodedImage(
                       index: firstFrame + index,
-                      size: index == panorama ? panoramaSize : frameSize
+                      size: index == panorama ? panoramaSize : SeededPhotoFixture.frameSize
                   )
             else { continue }
             try Task.checkCancellation()
