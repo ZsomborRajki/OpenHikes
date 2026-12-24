@@ -200,6 +200,26 @@ struct GPXMultiTrackTests {
         }
     }
 
+    @Test("single points alone are too short, and past the track cap still too large")
+    func singlePointsAlone() throws {
+        var limits = GPXImport.Limits.standard
+        limits.maximumTrackCount = 2
+        let point = #"<trk><trkseg><trkpt lat="47.6300" lon="12.8600"/></trkseg></trk>"#
+        let line = """
+        <trk><trkseg><trkpt lat="47.6300" lon="12.8600"/><trkpt lat="47.6320" lon="12.8600"/></trkseg></trk>
+        """
+        for (count, failure) in [(1, GPXImport.ImportFailure.tooShort), (2, .tooShort), (3, .tooLarge)] {
+            let points = String(repeating: point, count: count)
+            try withGPXFile("<gpx>\(points)</gpx>") { url in
+                #expect(throws: failure) { try GPXImport.loadAll(from: url, limits: limits) }
+            }
+            let kept = try withGPXFile("<gpx>\(points)\(line)</gpx>") { url in
+                try GPXImport.loadAll(from: url, limits: limits)
+            }
+            #expect(kept.tracks.map(\.route.count) == [2])
+        }
+    }
+
     // MARK: The import
 
     @Test("the tracks chosen become hikes, named, and committed together")

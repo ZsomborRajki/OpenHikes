@@ -65,7 +65,7 @@ struct GPXSingleTrackPlaceCapTests {
 
         try #require(contents.tracks.count == 1)
         #expect(contents.tracks[0].places.count == limit + 1)
-        #expect(contents.tracks[0].placeOffsets == Array(0...limit))
+        #expect(contents.tracks[0].numberedPlaces.map(\.offset) == Array(0...limit))
         #expect(GPXImport.placesKept(of: contents.tracks) == [limit])
     }
 

@@ -132,17 +132,15 @@ struct GPXImportTests {
         #expect(track.distanceMeters.isApproximatelyEqual(to: 222, absoluteTolerance: 5))
     }
 
-    @Test("a single point has no length to speak of")
-    func distanceSinglePoint() throws {
+    @Test("a file of one point is refused as too short")
+    func refusesASinglePoint() {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
             <trk><trkseg><trkpt lat="47.6300" lon="12.8600"/></trkseg></trk>
         </gpx>
         """
-        let track = try GPXImport.track(in: xml)
-        #expect(track.distanceMeters == 0)
-        #expect(track.route.count == 1)
+        #expect(throws: GPXImport.ImportFailure.tooShort) { try GPXImport.contents(in: xml) }
     }
 
     // MARK: Falling back through the GPX flavours
@@ -282,15 +280,9 @@ struct GPXImportTests {
     func backgroundParsingPreservesFailure() async {
         let missing = FileManager.default.temporaryDirectory
             .appendingPathComponent("does-not-exist-\(UUID().uuidString).gpx")
-        var failure: GPXImport.ImportFailure?
-
-        do throws(GPXImport.ImportFailure) {
-            _ = try await GPXImport.loadAllOffMain(from: missing)
-        } catch {
-            failure = error
+        await #expect(throws: HikeImportFailure.file(.unreadable)) {
+            try await HikeImport.parsed(missing)
         }
-
-        #expect(failure == .unreadable)
     }
 
     /// Every refusal has to carry something to show the user — the whole point
