@@ -117,7 +117,8 @@ struct TileServerManifestReaderTests {
         let map = try Self.map(reading: manifests)
 
         _ = try? await Self.squares(.trails, tiles, reading: manifests).fetch(cellsNamed: [Self.trailsName])
-        await manifests.read(unlessReadWithin: Self.hour) { true }
+        await manifests.read(unlessReadWithin: Self.hour) { false }
+        #expect(manifests.served == Self.second, "read for the search")
         await map.refresh()?.value
 
         #expect(Self.basemap(of: map) == "planet-b")
@@ -212,7 +213,8 @@ struct TileServerManifestReaderTests {
     }
 
     /// No list for the trail graph, one this build cannot decode, and a
-    /// document of a version it does not read, which lists the day hikes too.
+    /// document of a version it does not read, which leaves everything as it is
+    /// and is not what the next one has to be newer than.
     @Test("a set the newest manifest has no readable list for keeps the one held, and stops nobody else", arguments: [
         (#""version": 1"#, true),
         (#""version": 1, "routing": [{"name": "routing-20270101-00"}]"#, true),
@@ -233,7 +235,7 @@ struct TileServerManifestReaderTests {
 
         await map.refresh()?.value
 
-        #expect(manifests.served?.map.revision == 2, "precondition: taken")
+        #expect(manifests.newest?.map.revision == (readsTheRest ? 2 : 1))
         #expect(manifests.newest?.archive(of: .routing) == Squares.current.name)
         #expect(manifests.newest?.archive(of: .trails) == (readsTheRest ? Squares.laterTrails : Squares.trails).name)
         #expect(Self.basemap(of: map) == (readsTheRest ? "planet-b" : "planet-a"))

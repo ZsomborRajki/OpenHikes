@@ -44,7 +44,6 @@ nonisolated struct TileServerManifest: Decodable, Equatable, Sendable {
     init(from decoder: any Decoder) throws {
         map = try VectorTileArchiveManifest(from: decoder)
         squares = [:]
-        guard map.version == VectorTileArchiveManifest.currentVersion else { return }
         let lists = try decoder.container(keyedBy: SquareArchive.self)
         for set in SquareArchive.allCases {
             // A set's list never keeps the map from its archives.
@@ -130,6 +129,8 @@ nonisolated final class TileServerManifestReader: Sendable {
 
     var lastReadFailed: Bool { state.withLock { $0.lastReadFailed } }
 
+    var isReading: Bool { state.withLock { $0.reading != nil } }
+
     /// The read under way, or one started unless the last ended within
     /// `interval`. A task of its own, which no caller's cancellation reaches:
     /// ended with one, it would leave the manifest unread for a whole interval.
@@ -167,8 +168,9 @@ nonisolated final class TileServerManifestReader: Sendable {
         }
     }
 
-    /// Keeps what the server answers, unless it is older than the one held. A
-    /// set it has no list for that this build reads keeps the list held.
+    /// Keeps what the server answers, unless it is older than the one held or
+    /// of a version this build does not read. A set it has no readable list for
+    /// keeps the list held.
     @concurrent
     private func fetch() async {
         var request = URLRequest(
@@ -193,7 +195,7 @@ nonisolated final class TileServerManifestReader: Sendable {
             state.reading = nil
             state.lastRead = instant
             state.lastReadFailed = read == nil
-            guard var read else { return }
+            guard var read, read.map.version == VectorTileArchiveManifest.currentVersion else { return }
             if let held = state.newest {
                 guard read.map.revision >= held.map.revision else { return }
                 read.squares.merge(held.squares) { list, _ in list }

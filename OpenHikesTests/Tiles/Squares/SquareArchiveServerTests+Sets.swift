@@ -277,8 +277,9 @@ extension SquareArchiveServerTests {
     }
 
     @Test("a launch's reader holds each call to the library's limit for a whole request")
-    func theLiveCallTimeout() {
-        let server = SquareArchiveServer.live(.trails, requestTimeout: 15, resourceTimeout: 30)
+    func theLiveCallTimeout() throws {
+        let manifests = try StubTileServer([:]).manifests()
+        let server = SquareArchiveServer.live(.trails, requestTimeout: 15, resourceTimeout: 30, manifests: manifests)
         #expect(server.callTimeout == 30)
     }
 

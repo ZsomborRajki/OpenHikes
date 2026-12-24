@@ -134,19 +134,19 @@ nonisolated extension SquareReader {
         // Asked before any square is looked at, so that every kept square came
         // out of a set that was the whole world.
         return switch answer.manifest {
-        case .complete: sort(answer.cells, named: names)
+        case .complete: sort(answer, named: names)
         case .absent: Reading(shortfall: .uncovered)
         case .unread: Reading(shortfall: .unreachable)
         }
     }
 
-    /// The squares named `names` out of `cells`, an answer from a set that is
-    /// the whole world.
-    func sort(_ cells: [String: TrailCellFetch.Cell], named names: [String]) -> Reading {
+    /// The squares named `names` out of `answer`, from a set that is the whole
+    /// world.
+    func sort(_ answer: TrailCellFetch, named names: [String]) -> Reading {
         var reading = Reading()
         var fresh: [(name: String, bytes: Data)] = []
         for name in names {
-            switch cells[name] ?? .failed {
+            switch answer.cells[name] ?? .failed {
             case .found(let bytes):
                 guard let file = try? decode(name, bytes) else {
                     logger.error("Square \(name, privacy: .public) is not a file this build reads.")
@@ -164,8 +164,10 @@ nonisolated extension SquareReader {
                 reading.failed += 1
             }
         }
-        store?.save(fresh)
-        reading.keptBytes = fresh.reduce(0) { $0 + $1.bytes.count }
+        if answer.mayBeKept {
+            store?.save(fresh)
+            reading.keptBytes = fresh.reduce(0) { $0 + $1.bytes.count }
+        }
         if reading.unreadable > 0 { reading.shortfall = .unreadable }
         if reading.failed > 0 { reading.shortfall = .unreachable }
         return reading

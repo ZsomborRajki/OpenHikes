@@ -39,6 +39,9 @@ nonisolated struct TrailCellFetch: Equatable, Sendable {
     /// One entry for each square asked about. A name missing from here is read
     /// as ``Cell/failed``.
     var cells: [String: Cell]
+    /// Whether the squares may be kept on the device. Not while it is being
+    /// found out whether there is a later build of them.
+    var mayBeKept = true
 }
 
 /// Where the pre-built squares are fetched from.

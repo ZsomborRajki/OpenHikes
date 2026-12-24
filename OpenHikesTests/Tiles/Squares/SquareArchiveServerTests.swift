@@ -82,7 +82,7 @@ struct SquareArchiveServerTests {
             set: .routing,
             manifests: try tiles.manifests(bundled: bundled, now: clock.read, holding: held),
             requestTimeout: TrailGraphSquareLibrary.requestTimeout,
-            transport: tiles.transport
+            transport: held.map(tiles.transport(holding:)) ?? tiles.transport
         )
     }
 
@@ -258,14 +258,41 @@ struct SquareArchiveServerTests {
         let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.current]), holding: held)
 
         let first = try await reader.fetch(cellsNamed: [Self.tileName])
-        #expect(first == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .absent]))
+        #expect(first == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .absent], mayBeKept: false))
         #expect(reader.archive == Self.current.name)
 
         held.release()
-        await reader.manifests.read(unlessReadWithin: TileServerManifestReader.readInterval) { true }
+        await reader.manifests.read(unlessReadWithin: TileServerManifestReader.readInterval) { false }
         let second = try await reader.fetch(cellsNamed: [Self.tileName])
         #expect(second == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .found(Self.squareFile)]))
         #expect(tiles.manifestReads == 1)
+    }
+
+    /// A square is kept for weeks, so one from the older archive would hide what
+    /// the next one brought for as long.
+    @Test("a tile whose archive is replaced while it is asked is asked of the next one")
+    func aReplacedArchiveIsAskedAgain() async throws {
+        let held = HeldRequest(Self.tilePath(Self.current))
+        let tiles = Self.movedOn(keepsCurrent: true)
+        let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.current]), holding: held)
+        let fetch = Task { try await reader.fetch(cellsNamed: [Self.tileName]) }
+        await held.arrived()
+        await reader.manifests.read(unlessReadWithin: TileServerManifestReader.readInterval) { false }
+        held.release()
+
+        let found = TrailCellFetch(manifest: .complete, cells: [Self.tileName: .found(Self.squareFile)])
+        #expect(try await fetch.value == found)
+    }
+
+    @Test("a call given up on before it starts answers nothing, one for no squares too")
+    func aCancelledCallAnswersNothing() async throws {
+        let reader = try Self.reader(Self.movedOn(), bundled: Self.listing(revision: 9, [Self.current]))
+        let fetch = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await reader.fetch(cellsNamed: [])
+        }
+
+        await #expect(throws: CancellationError.self) { try await fetch.value }
     }
 
     /// A build whose bundled archive is pruned, at its first read of the list.

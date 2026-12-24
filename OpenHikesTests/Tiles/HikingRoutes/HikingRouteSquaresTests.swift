@@ -322,8 +322,8 @@ struct HikingRouteSquaresTests {
     /// Built, never asked: nothing here reaches the tile server, which only a
     /// fetch would.
     @Test("the layer reads its own archive, and waits longer for its squares than a search does")
-    func liveServer() {
-        let server = HikingRouteSquares.liveServer()
+    func liveServer() throws {
+        let server = HikingRouteSquares.liveServer(manifests: try StubTileServer([:]).manifests())
         #expect(server.set == .routes)
         #expect(server.requestTimeout > TrailCellLibrary.requestTimeout)
         #expect(HikingRouteSquares.resourceTimeout > TrailCellLibrary.resourceTimeout)
