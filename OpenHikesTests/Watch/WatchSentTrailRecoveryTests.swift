@@ -48,16 +48,20 @@ struct WatchSentTrailRecoveryTests {
 
     private var owed: [UUID] { WatchSentHikes.stored(in: defaults).trailsOwed }
 
-    @Test("a watch lacking a trail it lists as sent is sent it again, owed until the session takes it")
-    func lackingWatchIsSentTheTrailAgain() throws {
+    @Test("a watch lacking a trail it lists as sent has it read again, owed until the session takes it")
+    func lackingWatchIsSentTheTrailAgain() async throws {
         let hike = try takenLongAgo()
-        let coordinator = WatchSessionCoordinator(container: container, defaults: defaults)
+        // With the junction warnings on, reading a trail asks its graph.
+        defaults.set(true, forKey: SettingsSwitch.junctionWarnings.key)
+        let graph = CountingTrailGraphProvider(graph: JunctionFixture.fork)
+        let coordinator = WatchSessionCoordinator(container: container, defaults: defaults, trailGraph: graph)
 
         coordinator.answer(WatchSentTrailRequest(hikeIDs: [hike.id, UUID()], librarySentAt: .now))
 
         // No session here takes it, so it stays owed: a launch that ends
         // before one does leaves it to the next.
         #expect(owed == [hike.id])
+        await settleDelegateHop(until: "the trail is read again") { await graph.fetchCount() > 0 }
     }
 
     @Test("a request made under a library older than the copy taken is left to that copy")

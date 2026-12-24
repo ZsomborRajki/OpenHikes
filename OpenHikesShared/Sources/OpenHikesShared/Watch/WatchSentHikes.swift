@@ -82,11 +82,11 @@ public struct WatchSentHikes: Codable, Equatable, Sendable {
         return entries.count != before
     }
 
-    /// The session took `copy`. Two reads can finish in either order, and the
-    /// later one stands.
+    /// The session took `copy`. An earlier read that finishes after a later one
+    /// leaves the trail owed: the phone may have switched watches in between.
     public mutating func sessionTook(_ copy: WatchSentTrailStamp) {
         guard let index = entries.firstIndex(where: { $0.hike.id == copy.hikeID }) else { return }
-        entries[index].takenReadAt = max(entries[index].takenReadAt ?? copy.readAt, copy.readAt)
+        entries[index].takenReadAt = copy.readAt
     }
 
     /// The session gave up on `copy`, whose trail is owed again if it is the

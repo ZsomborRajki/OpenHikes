@@ -95,14 +95,15 @@ struct WatchSentHikesTests {
         // A read from before this send belongs to an earlier one.
         sent.sessionTook(Self.copy(readAt: 5))
         #expect(sent.trailsOwed == [Fixture.trailA, Fixture.trailB])
-        sent.sessionTook(Self.copy(readAt: 11))
+        sent.sessionTook(Self.copy(readAt: 10))
         #expect(sent.trailsOwed == [Fixture.trailB])
 
         sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(30))
         #expect(sent.trailsOwed == [Fixture.trailB, Fixture.trailA], "sent anew")
         sent.sessionTook(Self.copy(readAt: 31))
+        #expect(sent.trailsOwed == [Fixture.trailB])
         sent.sessionTook(Self.copy(readAt: 12))
-        #expect(sent.trailsOwed == [Fixture.trailB], "the first send's read, finished last")
+        #expect(sent.trailsOwed == [Fixture.trailB, Fixture.trailA], "the first send's read, finished last")
     }
 
     @Test("a copy that failed is owed again, and one this phone cancelled is not")
