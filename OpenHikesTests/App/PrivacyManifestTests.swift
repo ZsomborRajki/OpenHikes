@@ -66,13 +66,9 @@ struct PrivacyManifestTests {
         #expect(declared.count == Set(declared).count, "a type is declared twice")
     }
 
-    /// The identifier the app keeps on purpose. CloudKit stamps a submission
-    /// with its creator, the reviewer copies that onto the listing as
-    /// `authorID`, and `CloudKitCommunityTransport` refuses a listing without
-    /// one — so it is what blocking and taking down a hike both act on.
-    ///
-    /// It was argued for in the manifest's own comment and declared nowhere,
-    /// which is the wrong way round and is what this pins.
+    /// The creator CloudKit stamps on an upload. Publishing copies it onto the
+    /// listing as `authorID`, which a block is keyed on, and a listing without
+    /// one is dropped.
     @Test("the creator identifier is declared")
     func theUserIdentifierIsDeclared() throws {
         let userID = try entry(for: "NSPrivacyCollectedDataTypeUserID")
@@ -90,10 +86,7 @@ struct PrivacyManifestTests {
         #expect(fitness["NSPrivacyCollectedDataTypeTracking"] as? Bool == false)
     }
 
-    /// Linked, and honestly so: a submission carries a name and a creator ID,
-    /// which is exactly what makes reviewing and taking one down possible.
-    /// Claiming otherwise about any one of these would be claiming the
-    /// moderation the App Store requires does not work.
+    /// Linked, because CloudKit stamps every upload with its creator.
     @Test("every collected type is linked to the user and used for app functionality")
     func everyTypeIsLinkedAndPurposed() throws {
         for type in try collectedTypes() {
