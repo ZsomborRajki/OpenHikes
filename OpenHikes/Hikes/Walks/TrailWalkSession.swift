@@ -140,7 +140,9 @@ final class TrailWalkSession {
     /// has to name it.
     var walkedHikeTitle: String {
         guard walkedHikeID != nil, let walkedHike else { return "" }
-        return walkedHike.displayTitle
+        let name = walkedHike.displayTitle
+        // An import can leave a hike without one.
+        return name.isEmpty ? String(localized: "Hike") : name
     }
 
     var walkUnderWayTitle: String? { walkedHikeID == nil ? nil : walkedHikeTitle }
@@ -231,10 +233,10 @@ final class TrailWalkSession {
     /// while following. A fix can arrive minutes late, and one taken before a
     /// Resume counts from the Resume, or the rest would be time off the trail.
     func recordRouteDistance(hikeID: UUID, offRouteMeters: Double?, at date: Date) {
-        guard let record, record.hikeID == hikeID, record.phase == .following else { return }
+        guard let record, record.hikeID == hikeID, record.phase == .following, let walkedHike else { return }
         reminders?.walkObserved(
             offRouteMeters: offRouteMeters,
-            trailTitle: walkedHikeTitle,
+            trailTitle: Self.bannerName(of: walkedHike),
             // No later than now: a clock set back leaves the Resume in the
             // future, and every fix would count from the same moment.
             at: min(max(date, record.phaseChangedAt), clock())
@@ -535,6 +537,24 @@ extension TrailWalkSession {
     }
 }
 
+// MARK: - Names with no window up
+
+extension TrailWalkSession {
+    /// Brings in a rename another device sent. On screen the hikes list's
+    /// query does it, and behind a walk in a pocket there may be none.
+    static func refresh(_ hike: Hike) {
+        guard let context = hike.modelContext else { return }
+        _ = try? fetchHike(in: context, id: hike.id)
+    }
+
+    /// Empty for a hike without a name, which a banner has words of its own
+    /// for: see ``MovementReminderWording``.
+    static func bannerName(of hike: Hike) -> String {
+        refresh(hike)
+        return hike.displayTitle
+    }
+}
+
 // MARK: - Start by hand
 
 extension TrailWalkSession {
@@ -766,7 +786,7 @@ private extension TrailWalkSession {
         // following.
         withdrawOffTrailQuestion()
         reminders?.walkDidPause(
-            trailTitle: walkedHike.displayTitle,
+            trailTitle: Self.bannerName(of: walkedHike),
             atDistance: walk.lastFollowedDistanceMeters
                 ?? walk.coverage.furthestDistanceMeters,
             on: walk.phaseChangedAt

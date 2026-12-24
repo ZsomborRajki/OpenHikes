@@ -310,9 +310,10 @@ extension MovementReminderController {
     ///
     /// - Parameter offRouteMeters: `nil` for a fix that could not be matched:
     ///   see ``OffTrailWatch/observed(offRouteMeters:at:)``.
+    /// - Parameter trailTitle: read as the banner is worded, as a pause's is.
     func walkObserved(
         offRouteMeters: Double?,
-        trailTitle: String,
+        trailTitle: @autoclosure @escaping @MainActor () -> String,
         at date: Date
     ) {
         guard isEnabled else { return }
@@ -351,7 +352,7 @@ extension MovementReminderController {
     func walkFinishEstimated(
         finishAt: Date,
         civilDusk: Date?,
-        trailTitle: String,
+        trailTitle: @autoclosure @escaping @MainActor () -> String,
         at date: Date
     ) {
         guard isEnabled, !hasActiveRecording() else { return }

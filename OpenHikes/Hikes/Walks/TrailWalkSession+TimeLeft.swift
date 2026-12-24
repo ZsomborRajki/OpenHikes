@@ -95,13 +95,13 @@ extension TrailWalkSession {
     /// Tells the reminders when this walk now looks like ending, for
     /// ``DuskWatch``.
     func estimateFinish(at now: Date) {
-        guard let reminders, let hikeID = walkedHikeID,
+        guard let reminders, let hikeID = walkedHikeID, let walkedHike,
               let left = secondsLeft(at: now) else { return }
         let position = record?.lastFollowedDistanceMeters.flatMap { walkedProfile?.coordinate(atDistance: $0) }
         reminders.walkFinishEstimated(
             finishAt: now.addingTimeInterval(left),
             civilDusk: daylight(hikeID, position, now)?.civilDusk,
-            trailTitle: walkedHikeTitle,
+            trailTitle: Self.bannerName(of: walkedHike),
             at: now
         )
     }

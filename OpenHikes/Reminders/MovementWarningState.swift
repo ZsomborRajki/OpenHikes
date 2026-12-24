@@ -33,7 +33,9 @@ struct MovementWarningState {
     private struct PendingWarning {
         let id: UUID
         let watch: ReportedWatch
-        let reminder: MovementReminder
+        /// Run as the banner goes out, which a refusal can put off, for the
+        /// name the trail has by then.
+        let wording: @MainActor () -> MovementReminder
         let expiresAt: Date?
         /// Withdrawn, though its condition goes on: see this file's header.
         var isCancelled = false
@@ -65,10 +67,9 @@ struct MovementWarningState {
             pendingWarnings[.pauseRecording] = nil
             return false
         }
-        prepare(
-            MovementReminderWording.pauseRecording(stillFor: MovementReminderPolicy.stillFor),
-            watch: .stillness(reported)
-        )
+        prepare(.pauseRecording, watch: .stillness(reported)) {
+            MovementReminderWording.pauseRecording(stillFor: MovementReminderPolicy.stillFor)
+        }
         return true
     }
 
@@ -79,7 +80,11 @@ struct MovementWarningState {
         offTrailQuestion.observed(offRouteMeters: offRouteMeters, at: date)
     }
 
-    mutating func observeOffTrail(offRouteMeters: Double?, trailTitle: String, at date: Date) -> Bool {
+    mutating func observeOffTrail(
+        offRouteMeters: Double?,
+        trailTitle: @escaping @MainActor () -> String,
+        at date: Date
+    ) -> Bool {
         // An unmatched fix says nothing, about a waiting warning either.
         guard let offRouteMeters, offRouteMeters.isFinite else { return false }
         var reported = offTrail
@@ -90,24 +95,22 @@ struct MovementWarningState {
             if !reported.isOffTrail {
                 pendingWarnings[.leftTheTrail] = nil
             } else if let warning = pendingWarnings[.leftTheTrail], !warning.isCancelled {
-                prepare(
-                    MovementReminderWording.leftTheTrail(trailTitle: trailTitle, offRouteMeters: offRouteMeters),
-                    watch: warning.watch
-                )
+                prepare(.leftTheTrail, watch: warning.watch) {
+                    MovementReminderWording.leftTheTrail(trailTitle: trailTitle(), offRouteMeters: offRouteMeters)
+                }
             }
             return false
         }
-        prepare(
-            MovementReminderWording.leftTheTrail(trailTitle: trailTitle, offRouteMeters: offRouteMeters),
-            watch: .offTrail(reported)
-        )
+        prepare(.leftTheTrail, watch: .offTrail(reported)) {
+            MovementReminderWording.leftTheTrail(trailTitle: trailTitle(), offRouteMeters: offRouteMeters)
+        }
         return true
     }
 
     mutating func estimateFinish(
         finishAt: Date,
         civilDusk: Date?,
-        trailTitle: String,
+        trailTitle: @escaping @MainActor () -> String,
         at date: Date
     ) -> Bool {
         var reported = dusk
@@ -116,11 +119,9 @@ struct MovementWarningState {
             pendingWarnings[.afterDark]?.isCancelled = true
             return false
         }
-        prepare(
-            MovementReminderWording.afterDark(trailTitle: trailTitle, finishAt: finishAt, civilDusk: civilDusk),
-            watch: .dusk(reported),
-            expiresAt: civilDusk
-        )
+        prepare(.afterDark, watch: .dusk(reported), expiresAt: civilDusk) {
+            MovementReminderWording.afterDark(trailTitle: trailTitle(), finishAt: finishAt, civilDusk: civilDusk)
+        }
         return true
     }
 
@@ -128,7 +129,7 @@ struct MovementWarningState {
     func reminder(_ kind: MovementReminderKind, id: UUID, at date: Date) -> MovementReminder? {
         guard pendingID(for: kind) == id, let warning = pendingWarnings[kind] else { return nil }
         if let expiresAt = warning.expiresAt, date >= expiresAt { return nil }
-        return warning.reminder
+        return warning.wording()
     }
 
     /// Counts proposal `id` as said, even one cancelled while its banner was
@@ -166,14 +167,15 @@ struct MovementWarningState {
     }
 
     private mutating func prepare(
-        _ reminder: MovementReminder,
+        _ kind: MovementReminderKind,
         watch: ReportedWatch,
-        expiresAt: Date? = nil
+        expiresAt: Date? = nil,
+        wording: @escaping @MainActor () -> MovementReminder
     ) {
-        pendingWarnings[reminder.kind] = PendingWarning(
-            id: pendingWarnings[reminder.kind]?.id ?? UUID(),
+        pendingWarnings[kind] = PendingWarning(
+            id: pendingWarnings[kind]?.id ?? UUID(),
             watch: watch,
-            reminder: reminder,
+            wording: wording,
             expiresAt: expiresAt
         )
     }
