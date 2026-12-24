@@ -48,18 +48,7 @@ struct ShownHistoryTests {
         defer { stage.stop() }
         await settleDelegateHop(until: "the trail's own clock is listed") { stage.entries.count == 1 }
 
-        let walk = HikeWalk(
-            hikeID: trail.id,
-            startedAt: .now.addingTimeInterval(-7200),
-            endedAt: .now.addingTimeInterval(-3600),
-            activeSeconds: 3000,
-            coveredIntervals: [0, 500],
-            furthestDistanceMeters: 500,
-            routeDistanceMeters: 1000,
-            endReason: .ended
-        )
-        walk.hike = trail
-        stage.main.insert(walk)
+        let walk = Fixture.walk(of: trail, from: .now.addingTimeInterval(-7200), seconds: 3600)
         try stage.main.save()
         await settleDelegateHop(until: "the walk is listed") { stage.entries.count == 2 }
         let listed = try #require(stage.entries.first { $0.walk != nil })

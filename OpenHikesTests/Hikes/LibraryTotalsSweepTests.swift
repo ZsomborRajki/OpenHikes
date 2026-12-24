@@ -23,20 +23,9 @@ struct LibraryTotalsSweepTests {
     private static func library() throws -> ModelContainer {
         let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
         let context = ModelContext(container)
-        let hikeID = UUID()
-        context.insert(Hike(title: "Ridge Loop", distanceMeters: 2000, id: hikeID))
-        context.insert(
-            HikeWalk(
-                hikeID: hikeID,
-                startedAt: .now,
-                endedAt: .now.addingTimeInterval(3600),
-                activeSeconds: 3000,
-                coveredIntervals: [0, 1500],
-                furthestDistanceMeters: 1500,
-                routeDistanceMeters: 2000,
-                endReason: .reachedEnd
-            )
-        )
+        let hike = Hike(title: "Ridge Loop", distanceMeters: 2000)
+        context.insert(hike)
+        Fixture.walk(of: hike, covering: 1500, endReason: .reachedEnd)
         try context.save()
         return container
     }
@@ -165,18 +154,7 @@ struct LibraryTotalsSweepTests {
         #expect(Self.counted(unwalked, asOf: walkedAt).totals.allTime.outings == 0)
         #expect(Self.counted(unwalked, asOf: walkedAt).listed.isEmpty)
 
-        let walk = HikeWalk(
-            hikeID: copy.id,
-            startedAt: walkedAt,
-            endedAt: walkedAt.addingTimeInterval(Self.hour),
-            activeSeconds: Self.hour,
-            coveredIntervals: [0, 1500],
-            furthestDistanceMeters: 1500,
-            routeDistanceMeters: 2000,
-            endReason: .ended,
-            routeRevision: TrailWalkRecord.routeRevision(of: Self.track)
-        )
-        context.insert(walk)
+        let walk = Fixture.walk(of: copy, from: walkedAt, seconds: Self.hour, covering: 1500, alongItsLine: true)
         try context.save()
 
         let walked = Self.counted(try await LibraryTotalsSweep.read(from: container), asOf: walkedAt)

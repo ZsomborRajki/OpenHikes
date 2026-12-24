@@ -27,7 +27,7 @@ struct SheetRouteIdentityTests {
 
         init(in context: ModelContext) {
             hike = Fixture.hike(in: context)
-            walk = SheetRouteIdentityTests.walk(of: hike, in: context)
+            walk = Fixture.walk(of: hike)
         }
 
         func routes(copy: String) -> [SheetRoute] {
@@ -51,22 +51,6 @@ struct SheetRouteIdentityTests {
                 .walk(walk),
             ]
         }
-    }
-
-    private static func walk(of hike: Hike, in context: ModelContext) -> HikeWalk {
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: .now,
-            endedAt: .now,
-            activeSeconds: 600,
-            coveredIntervals: [0, 500],
-            furthestDistanceMeters: 500,
-            routeDistanceMeters: 1000,
-            endReason: .ended
-        )
-        context.insert(walk)
-        walk.hike = hike
-        return walk
     }
 
     private static func photo(_ page: Int, downloadedAs file: String) -> CommonsPhoto {
@@ -125,7 +109,7 @@ struct SheetRouteIdentityTests {
             (.placesNearby(hike), .placesNearby(other)),
             (.routeEdit(hike), .routeEdit(other)),
             (.routeStyle(hike), .routeStyle(other)),
-            (.walk(screens.walk), .walk(Self.walk(of: hike, in: context))),
+            (.walk(screens.walk), .walk(Fixture.walk(of: hike))),
         ]
 
         for (left, right) in pairs {

@@ -43,20 +43,15 @@ extension RouteEditChecksTests {
 
     /// The walk a recording writes for itself, from Start to Stop.
     private func recordedWalk(of hike: Hike, in context: ModelContext) throws -> HikeWalk {
-        let length = Self.savedDistances[10]
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: Clock.pressedStart,
-            endedAt: Clock.pressedStop,
-            activeSeconds: 10 * Line.secondsPerPoint,
-            coveredIntervals: [0, length],
-            furthestDistanceMeters: length,
-            routeDistanceMeters: length,
+        let walk = Fixture.walk(
+            of: hike,
+            from: Clock.pressedStart,
+            seconds: 10 * Line.secondsPerPoint,
+            covering: hike.distanceMeters,
             endReason: .recorded,
-            routeRevision: TrailWalkRecord.routeRevision(of: Self.saved)
+            alongItsLine: true
         )
-        context.insert(walk)
-        walk.hike = hike
+        walk.endedAt = Clock.pressedStop
         hike.date = Clock.pressedStart
         try context.save()
         return walk

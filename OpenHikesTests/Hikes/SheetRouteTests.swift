@@ -7,7 +7,6 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import SwiftData
 import Testing
 
 @Suite("Sheet route")
@@ -109,30 +108,8 @@ struct SheetRouteTests {
         let context = try Fixture.modelContext()
         let deleted = Fixture.hike(in: context, title: "Ridge Loop")
         let survivor = Fixture.hike(in: context, title: "Valley Walk")
-        let walk = HikeWalk(
-            hikeID: deleted.id,
-            startedAt: .now,
-            endedAt: .now,
-            activeSeconds: 600,
-            coveredIntervals: [0, 500],
-            furthestDistanceMeters: 500,
-            routeDistanceMeters: 1000,
-            endReason: .ended
-        )
-        context.insert(walk)
-        walk.hike = deleted
-        let survivorWalk = HikeWalk(
-            hikeID: survivor.id,
-            startedAt: .now,
-            endedAt: .now,
-            activeSeconds: 600,
-            coveredIntervals: [0, 500],
-            furthestDistanceMeters: 500,
-            routeDistanceMeters: 1000,
-            endReason: .ended
-        )
-        context.insert(survivorWalk)
-        survivorWalk.hike = survivor
+        let walk = Fixture.walk(of: deleted)
+        let survivorWalk = Fixture.walk(of: survivor)
         var selectedHike: Hike? = deleted
         var path: [SheetRoute] = [.hike(deleted), .walk(walk), .hike(survivor), .walk(survivorWalk)]
 

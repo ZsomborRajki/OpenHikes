@@ -10,8 +10,6 @@
 
 import Foundation
 @testable import OpenHikes
-import OpenHikesData
-import SwiftData
 import Testing
 
 @Suite("Sheet sessions")
@@ -95,18 +93,7 @@ struct SheetSessionTests {
     func backStopsWhatAScreenLeftRunning() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: .now,
-            endedAt: .now,
-            activeSeconds: 600,
-            coveredIntervals: [0, 500],
-            furthestDistanceMeters: 500,
-            routeDistanceMeters: 1000,
-            endReason: .ended
-        )
-        context.insert(walk)
-        walk.hike = hike
+        let walk = Fixture.walk(of: hike)
         let presentation = SheetPresentation()
         presentation.path = [.hike(hike), .routeEdit(hike), .walk(walk)]
         let trim = presentation.session(for: .routeEdit(hike)) { RouteTrimSession() }

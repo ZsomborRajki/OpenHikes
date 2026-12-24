@@ -15,27 +15,18 @@ import SwiftData
 import Testing
 
 extension RouteEditStepsTests {
-    /// The recording's own walk along `route`, `activeSeconds` of it walked.
-    func recordedWalk(
-        for hike: Hike,
-        along route: [RouteCoordinate],
-        activeSeconds: TimeInterval,
-        in context: ModelContext
-    ) throws -> HikeWalk {
-        let length = route.lengthMeters
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: Line.start,
-            endedAt: route.last?.timestamp ?? Line.start,
-            activeSeconds: activeSeconds,
-            coveredIntervals: [0, length],
-            furthestDistanceMeters: length,
-            routeDistanceMeters: length,
+    /// The recording's own walk along `hike`'s line, `activeSeconds` of it
+    /// walked.
+    func recordedWalk(of hike: Hike, activeSeconds: TimeInterval, in context: ModelContext) throws -> HikeWalk {
+        let walk = Fixture.walk(
+            of: hike,
+            from: Line.start,
+            seconds: activeSeconds,
+            covering: hike.distanceMeters,
             endReason: .recorded,
-            routeRevision: TrailWalkRecord.routeRevision(of: route)
+            alongItsLine: true
         )
-        context.insert(walk)
-        walk.hike = hike
+        walk.endedAt = try #require(hike.route.last?.timestamp)
         try context.save()
         return walk
     }
@@ -58,7 +49,7 @@ extension RouteEditStepsTests {
         let hike = Fixture.hike(in: context, route: Self.pausedRoute)
         let walked = RouteTrim.recordedSeconds(of: Self.pausedRoute)
         #expect(walked == 9 * Line.secondsPerPoint, "precondition: the pause is not walking")
-        let walk = try recordedWalk(for: hike, along: Self.pausedRoute, activeSeconds: walked, in: context)
+        let walk = try recordedWalk(of: hike, activeSeconds: walked, in: context)
         let distances = RouteTrim.distances(along: Self.pausedRoute)
         let session = await visit(hike, in: context)
 
@@ -79,12 +70,7 @@ extension RouteEditStepsTests {
         let removed = Line.walkSeconds - 3 * Line.secondsPerPoint
 
         let together = try savedHike(in: context)
-        let walkedTogether = try recordedWalk(
-            for: together,
-            along: Self.route,
-            activeSeconds: Line.walkSeconds,
-            in: context
-        )
+        let walkedTogether = try recordedWalk(of: together, activeSeconds: Line.walkSeconds, in: context)
         let both = await visit(together, in: context)
         await removeTheMiddle(in: both)
         await both.reverse()
@@ -92,7 +78,7 @@ extension RouteEditStepsTests {
         #expect(walkedTogether.activeSeconds == removed)
 
         let apart = try savedHike(in: context)
-        let walkedApart = try recordedWalk(for: apart, along: Self.route, activeSeconds: Line.walkSeconds, in: context)
+        let walkedApart = try recordedWalk(of: apart, activeSeconds: Line.walkSeconds, in: context)
         let first = await visit(apart, in: context)
         await removeTheMiddle(in: first)
         #expect(await first.save(to: destination(for: apart, in: context)))

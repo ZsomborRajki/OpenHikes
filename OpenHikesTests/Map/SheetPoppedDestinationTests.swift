@@ -15,8 +15,6 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesData
-import SwiftData
 import Testing
 
 @Suite("A popped screen's last build")
@@ -41,18 +39,7 @@ struct SheetPoppedDestinationTests {
         let nearby = SheetRoute.placesNearby(hike)
         expectKept(nearby, over: [.recording]) { HikePlacesNearbySession() }
 
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: .now,
-            endedAt: .now,
-            activeSeconds: 600,
-            coveredIntervals: [0, 500],
-            furthestDistanceMeters: 500,
-            routeDistanceMeters: 1000,
-            endReason: .ended
-        )
-        context.insert(walk)
-        walk.hike = hike
+        let walk = Fixture.walk(of: hike)
         let summary = SheetRoute.walk(walk)
         expectKept(summary, over: [.hike(hike)]) { WalkShareSession() }
         expectKept(summary, over: [.hike(hike)]) { PhotoDiscoverySession() }

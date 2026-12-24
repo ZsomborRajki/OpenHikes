@@ -164,19 +164,8 @@ extension HikeDetailLineTests {
     @Test("a walk's summary decodes none of the line on the main actor")
     func aWalkSummaryDecodesNothing() async throws {
         let opened = try await openedLine()
-        let walk = HikeWalk(
-            hikeID: opened.hike.id,
-            startedAt: .now,
-            endedAt: .now,
-            activeSeconds: 60,
-            coveredIntervals: [0, 100],
-            furthestDistanceMeters: 100,
-            routeDistanceMeters: 1000,
-            endReason: .ended,
-            routeRevision: "the walked line"
-        )
-        container.mainContext.insert(walk)
-        walk.hike = opened.hike
+        let walk = Fixture.walk(of: opened.hike)
+        walk.routeRevision = "the walked line"
         try await RemoteChangeLog.save(container.mainContext, settling: opened.hike)
         let window = try host(pushed: WalkSummaryView(
             walk: walk,

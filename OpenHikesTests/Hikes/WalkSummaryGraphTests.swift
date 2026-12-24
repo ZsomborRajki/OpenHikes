@@ -40,21 +40,10 @@ struct WalkSummaryGraphTests {
         isAlongTheLine: Bool = true,
         furthestMeters: Double? = nil
     ) -> HikeWalk {
-        let hike = Fixture.hike(in: context) { $0.replaceRoute(with: route) }
-        let length = RouteProfile(route: hike.route).totalDistanceMeters
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: Date(timeIntervalSince1970: 0),
-            endedAt: Date(timeIntervalSince1970: 3600),
-            activeSeconds: 3600,
-            coveredIntervals: [0, length / 2],
-            furthestDistanceMeters: furthestMeters ?? length / 2,
-            routeDistanceMeters: length,
-            endReason: .ended,
-            routeRevision: isAlongTheLine ? TrailWalkRecord.routeRevision(of: hike.route) : "the line before an edit"
-        )
-        context.insert(walk)
-        walk.hike = hike
+        let hike = Fixture.hike(in: context, route: route)
+        let walk = Fixture.walk(of: hike, from: Date(timeIntervalSince1970: 0), seconds: 3600, alongItsLine: true)
+        if !isAlongTheLine { walk.routeRevision = "the line before an edit" }
+        if let furthestMeters { walk.furthestDistanceMeters = furthestMeters }
         return walk
     }
 

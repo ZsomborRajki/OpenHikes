@@ -25,22 +25,14 @@ struct WalkSummaryTrailTests {
     }
 
     private func walk(in context: ModelContext, along route: [RouteCoordinate] = Self.route) -> HikeWalk {
-        let hike = Fixture.hike(in: context) { $0.replaceRoute(with: route) }
-        let length = RouteProfile(route: hike.route).totalDistanceMeters
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: Date(timeIntervalSince1970: 0),
-            endedAt: Date(timeIntervalSince1970: 3600),
-            activeSeconds: 3600,
-            coveredIntervals: [0, length / 4],
-            furthestDistanceMeters: length / 4,
-            routeDistanceMeters: length,
-            endReason: .ended,
-            routeRevision: TrailWalkRecord.routeRevision(of: hike.route)
+        let hike = Fixture.hike(in: context, route: route)
+        return Fixture.walk(
+            of: hike,
+            from: Date(timeIntervalSince1970: 0),
+            seconds: 3600,
+            covering: hike.distanceMeters / 4,
+            alongItsLine: true
         )
-        context.insert(walk)
-        walk.hike = hike
-        return walk
     }
 
     /// The hike's line, read as its screens read it.

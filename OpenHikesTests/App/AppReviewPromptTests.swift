@@ -70,16 +70,17 @@ struct AppReviewPromptTests {
     func keptWalkAsksWhenFinished() throws {
         let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
         let context = ModelContext(container)
+        let trail = Fixture.hike(in: context) { $0.distanceMeters = 2000 }
         let prompt = prompt()
 
-        prompt.walkWasKept(walk(in: context, covering: 2000, of: 2000, reason: .ended))
+        prompt.walkWasKept(Fixture.walk(of: trail, covering: 2000, endReason: .ended))
         #expect(presenter.count == 0, "a whole trail handed to a recording is not a finish")
-        prompt.walkWasEndedAndSaved(walk(in: context, covering: 500, of: 2000, reason: .ended))
+        prompt.walkWasEndedAndSaved(Fixture.walk(of: trail, covering: 500, endReason: .ended))
         #expect(presenter.count == 0, "a quarter of a trail is not a finish")
 
-        prompt.walkWasKept(walk(in: context, covering: 2000, of: 2000, reason: .reachedEnd))
+        prompt.walkWasKept(Fixture.walk(of: trail, covering: 2000, endReason: .reachedEnd))
         #expect(presenter.count == 1)
-        prompt.walkWasEndedAndSaved(walk(in: context, covering: 2000, of: 2000, reason: .ended))
+        prompt.walkWasEndedAndSaved(Fixture.walk(of: trail, covering: 2000, endReason: .ended))
         #expect(presenter.count == 2)
     }
 
@@ -97,25 +98,5 @@ struct AppReviewPromptTests {
         presenter.hasSceneInFront = false
         prompt.ask(after: .trailFinished)
         #expect(presenter.count == 2)
-    }
-
-    private func walk(
-        in context: ModelContext,
-        covering covered: Double,
-        of length: Double,
-        reason: TrailWalkEndReason
-    ) -> HikeWalk {
-        let walk = HikeWalk(
-            hikeID: UUID(),
-            startedAt: .now,
-            endedAt: .now.addingTimeInterval(3600),
-            activeSeconds: 3000,
-            coveredIntervals: [0, covered],
-            furthestDistanceMeters: covered,
-            routeDistanceMeters: length,
-            endReason: reason
-        )
-        context.insert(walk)
-        return walk
     }
 }

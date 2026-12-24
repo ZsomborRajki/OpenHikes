@@ -77,18 +77,8 @@ struct LibraryTotalsRouteEditTests {
     }
 
     /// The whole of one walk along `hike` as it is drawn now.
-    private static func walk(along hike: Hike) -> HikeWalk {
-        HikeWalk(
-            hikeID: hike.id,
-            startedAt: walkedAt,
-            endedAt: walkedAt.addingTimeInterval(hour),
-            activeSeconds: hour,
-            coveredIntervals: [0, hike.distanceMeters],
-            furthestDistanceMeters: hike.distanceMeters,
-            routeDistanceMeters: hike.distanceMeters,
-            endReason: .ended,
-            routeRevision: TrailWalkRecord.routeRevision(of: hike.route)
-        )
+    @discardableResult private static func walk(along hike: Hike) -> HikeWalk {
+        Fixture.walk(of: hike, from: walkedAt, seconds: hour, covering: hike.distanceMeters, alongItsLine: true)
     }
 
     @Test("a walk along the line a trail was redrawn from keeps its distance and loses its climb")
@@ -105,8 +95,6 @@ struct LibraryTotalsRouteEditTests {
             ).hike
         )
         let walk = Self.walk(along: hike)
-        context.insert(walk)
-        walk.hike = hike
         try context.save()
 
         let before = try await Self.totals(in: container)
@@ -203,9 +191,7 @@ struct LibraryTotalsRouteEditTests {
         let context = ModelContext(container)
         let drawn = Self.recordedRoute.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
         let hike = Fixture.hike(in: context, title: "Drawn", route: drawn)
-        let followed = Self.walk(along: hike)
-        context.insert(followed)
-        followed.hike = hike
+        Self.walk(along: hike)
         try context.save()
 
         let read = try await LibraryTotalsSweep.read(from: container)

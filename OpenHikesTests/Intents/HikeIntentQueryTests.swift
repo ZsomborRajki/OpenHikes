@@ -338,18 +338,14 @@ final class HikeIntentQueryTests {
         coveredMeters: Double,
         activeSeconds: TimeInterval? = nil
     ) throws {
-        context.insert(
-            HikeWalk(
-                hikeID: trail.id,
-                startedAt: start,
-                endedAt: end,
-                activeSeconds: activeSeconds ?? end.timeIntervalSince(start),
-                coveredIntervals: [0, coveredMeters],
-                furthestDistanceMeters: coveredMeters,
-                routeDistanceMeters: trail.distanceMeters,
-                endReason: .reachedEnd
-            )
+        let walk = Fixture.walk(
+            of: trail,
+            from: start,
+            seconds: end.timeIntervalSince(start),
+            covering: coveredMeters,
+            endReason: .reachedEnd
         )
+        if let activeSeconds { walk.activeSeconds = activeSeconds }
         try context.save()
     }
 }
