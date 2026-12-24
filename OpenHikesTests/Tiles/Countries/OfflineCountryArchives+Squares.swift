@@ -10,10 +10,6 @@ import Foundation
 @testable import OpenHikes
 
 nonisolated extension OfflineCountryArchives {
-    func placeSquares(named names: [String]) -> [String: Data] {
-        squares(named: names, of: .places)
-    }
-
     func trailCells(named names: [String]) -> [String: Data] {
         squares(named: names, of: .trails)
     }

@@ -2,11 +2,9 @@
 //  OfflineCountriesTrailsTests.swift
 //  OpenHikesTests
 //
-//  An area's day hikes: the squares of the trails archive round it, which
-//  every download takes beside its map, so the Community tab searches them
-//  with no signal. An area already down when its build gained them brings
-//  them, and only them, the next time the list is read, whatever it has or
-//  lacks of its zoom 15.
+//  An area's day hikes beside its zoom 15: an area already down when its build
+//  gained them brings them, and only them, the next time the list is read,
+//  whether it has its zoom 15 or lacks it.
 //
 
 import Foundation
@@ -16,9 +14,8 @@ import Testing
 @MainActor
 @Suite("Offline countries: day hikes")
 struct OfflineCountriesTrailsTests {
-    /// The square Ljubljana is in, and one far from any area here.
+    /// The square Ljubljana is in.
     nonisolated private static let ljubljana = TrailCellFixture.name(at: 46.05, 14.5)
-    nonisolated private static let elsewhere = TrailCellFixture.name(at: -22.9, -43.2)
 
     private let basemap = OfflineCountryFixture.archive(
         [VectorTileAddress(z: 14, x: 8852, y: 5824): Data("z14".utf8)],
@@ -43,23 +40,6 @@ struct OfflineCountriesTrailsTests {
             to: TrailCellFixture.point(46.06, 14.49)
         ),
     ]).encoded()
-
-    @Test("an area's download takes its day hikes, and the archives answer for the squares they cover")
-    func downloadedWithTheMap() async throws {
-        let trails = Self.trails(Self.loop)
-        let slovenia = OfflineCountryFixture.country(bytes: basemap, trails: trails)
-        try await OfflineCountryFixture.withDirectory { directory in
-            let harness = await OfflineCountryHarness.make(in: directory, offering: [slovenia])
-
-            harness.countries.download(slovenia)
-            #expect(Set(harness.downloader.requests.map(\.key.role)) == [.basemap, .trails])
-            try harness.land([.basemap: basemap, .trails: trails])
-            await settleDelegateHop(until: "the map has the area") { !harness.archives.isEmpty }
-
-            let found = harness.archives.trailCells(named: [Self.ljubljana, Self.elsewhere])
-            #expect(found == [Self.ljubljana: Self.loop])
-        }
-    }
 
     /// The same with no zoom 15 down is every such file's
     /// (`OfflineCountriesGainedFileTests`).

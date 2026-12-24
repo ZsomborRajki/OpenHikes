@@ -2,12 +2,9 @@
 //  OfflineCountriesRoutingTests.swift
 //  OpenHikesTests
 //
-//  An area's trail graph: the regions of the routing archive round it, which
-//  every download takes beside its map, so a recording, a walk's junctions
-//  and the trail maker have the graph there with no signal. A region
-//  two areas cover came onto the device with the later of them, and one the
-//  file holds past the bounds of the area's map, cut with a narrower margin,
-//  is the download's all the same.
+//  When a region of an area's trail graph came onto the device: one two areas
+//  cover, with the later of them, and one the file holds past the bounds of
+//  the area's map, cut with a narrower margin, with the download all the same.
 //
 
 import CoreLocation
@@ -44,26 +41,6 @@ struct OfflineCountriesRoutingTests {
             ]
         ),
     ]).encoded()
-
-    @Test("an area's download takes its trail graph, and the archives answer for the regions they cover")
-    func downloadedWithTheMap() async throws {
-        let routing = Self.routing(Self.path)
-        let slovenia = OfflineCountryFixture.country(bytes: basemap, routing: routing)
-        try await OfflineCountryFixture.withDirectory { directory in
-            let harness = await OfflineCountryHarness.make(in: directory, offering: [slovenia])
-            var openings = 0
-            harness.countries.downloadsDidOpen = { openings += 1 }
-
-            harness.countries.download(slovenia)
-            #expect(Set(harness.downloader.requests.map(\.key.role)) == [.basemap, .routing])
-            try harness.land([.basemap: basemap, .routing: routing])
-            await settleDelegateHop(until: "the map has the area") { !harness.archives.isEmpty }
-
-            #expect(harness.archives.trailGraphSquare(named: Self.ljubljana) == Self.path)
-            #expect(harness.archives.trailGraphSquare(named: Self.elsewhere) == nil)
-            #expect(openings == 1, "what reads the downloads beside the map is told they opened")
-        }
-    }
 
     /// `country` as the archives hold it once it is open, at `build`: its
     /// map, and its trail graph's file holding `bytes` for Ljubljana's
