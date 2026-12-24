@@ -57,7 +57,10 @@ extension MapCoordinatorTests {
     func raisingRunsNoMapUpdate() async {
         let coordinator = MapView.Coordinator()
         // A source with nothing to report, because an update reads the location.
-        let view = mapView(locationManager: LocationManager(manager: DormantLocationSource()))
+        let view = mapView(
+            base: .system(.standard),
+            locationManager: LocationManager(manager: DormantLocationSource())
+        )
         let map = makeMap(view, coordinator)
         defer { detach(map) }
         let updates = ObservationCounter { view.update(map, coordinator) }
