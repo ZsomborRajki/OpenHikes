@@ -13,11 +13,12 @@ import Testing
 /// database: a record saved there by a test is one every user can see.
 ///
 /// It answers only queries the schema has an index for: every notice, oldest
-/// first, listings by `submission`, and contributions by `photoSubmission` or
-/// `listing`. Any other is refused with `invalidArguments`, as the
-/// server refuses a query on a field with no index, and is recorded as an
-/// issue: a query over the submissions would be the security control in
-/// ``CommunitySchema`` failing.
+/// first, listings by `submission`, by distance or by a word of the title, and
+/// contributions by `photoSubmission` or `listing`. Any other is refused with
+/// `invalidArguments`, as the server refuses a query on a field with no index,
+/// and is recorded as an issue: a query over the submissions would be the
+/// security control in ``CommunitySchema`` failing. A query's order is not
+/// applied, and is in ``queries`` for a suite to read.
 ///
 /// Records keep the order they were added in, which stands for the server's
 /// `___createTime`: one made here has no creation date.
@@ -106,6 +107,7 @@ nonisolated final class ScriptedCommunityDatabase: CommunityDatabase {
         var records: [CKRecord]
         var account: Result<CKAccountStatus, CKError>
         var requests: [Request] = []
+        var queries: [CKQuery] = []
         var saved: [Saved] = []
         var refusedDeletes: [String: any Error] = [:]
         var refusedQueries: [String: CKError] = [:]
@@ -237,46 +239,6 @@ nonisolated final class ScriptedCommunityDatabase: CommunityDatabase {
         state.withLock { $0.cancelsOnNoticeQuery = true }
     }
 
-    /// Every request so far, refused ones included.
-    var requests: [Request] {
-        state.withLock { $0.requests }
-    }
-
-    /// Every new record or rewritten one that `save` was asked for, in order,
-    /// refused ones included.
-    var saved: [Saved] {
-        state.withLock { $0.saved }
-    }
-
-    /// The names a delete was asked for, in order, refused ones included.
-    var deletions: [String] {
-        requests.compactMap { request in
-            guard case .delete(let recordName) = request else { return nil }
-            return recordName
-        }
-    }
-
-    func contains(_ recordName: String) -> Bool {
-        state.withLock { held in held.records.contains { $0.recordID.recordName == recordName } }
-    }
-
-    /// Oldest first.
-    func recordNames(of recordType: String) -> [String] {
-        state.withLock { held in
-            held.records.filter { $0.recordType == recordType }.map(\.recordID.recordName)
-        }
-    }
-
-    func record(named recordName: String) -> CKRecord? {
-        state.withLock { held in
-            held.records.first { $0.recordID.recordName == recordName }?.copy() as? CKRecord
-        }
-    }
-
-    func forgetRequests() {
-        state.withLock { $0.requests = [] }
-    }
-
     @concurrent
     func accountStatus() async throws -> CKAccountStatus {
         try state.withLock { held in
@@ -394,6 +356,7 @@ nonisolated final class ScriptedCommunityDatabase: CommunityDatabase {
         try state.withLock { held in
             let query = cursor.query
             held.requests.append(.query(recordType: query.recordType, resultsLimit: resultsLimit))
+            held.queries.append(query)
             if query.recordType == CommunitySchema.noticeType {
                 let page = held.noticePagesRead
                 held.noticePagesRead += 1
@@ -416,62 +379,51 @@ nonisolated final class ScriptedCommunityDatabase: CommunityDatabase {
     }
 }
 
-// MARK: - The queries with an index
+// MARK: - What it was asked, and what it holds
 
 nonisolated extension ScriptedCommunityDatabase {
-    /// `nil` for a query the public database would refuse.
-    private static func matcher(for query: CKQuery) -> ((CKRecord) -> Bool)? {
-        let recordType = query.recordType
-        let isOfType: (CKRecord) -> Bool = { $0.recordType == recordType }
-        switch recordType {
-        case CommunitySchema.noticeType:
-            return query.predicate.predicateFormat == "TRUEPREDICATE" ? isOfType : nil
-        case CommunitySchema.listingType:
-            return referenceMatcher(for: query, field: CommunitySchema.Listing.submission, isOfType)
-        case CommunitySchema.contributionType:
-            return referenceMatcher(for: query, field: CommunitySchema.Contribution.photoSubmission, isOfType)
-                ?? targetMatcher(for: query, isOfType)
-        default:
-            return nil
+    /// Every request so far, refused ones included.
+    var requests: [Request] {
+        state.withLock { $0.requests }
+    }
+
+    /// The query of every page so far, a continuation's included.
+    var queries: [CKQuery] {
+        state.withLock { $0.queries }
+    }
+
+    /// Every new record or rewritten one that `save` was asked for, in order,
+    /// refused ones included.
+    var saved: [Saved] {
+        state.withLock { $0.saved }
+    }
+
+    /// The names a delete was asked for, in order, refused ones included.
+    var deletions: [String] {
+        requests.compactMap { request in
+            guard case .delete(let recordName) = request else { return nil }
+            return recordName
         }
     }
 
-    /// A published record by the submission it names: one of several, as the
-    /// queue asks, or one alone, as an author's device does.
-    private static func referenceMatcher(
-        for query: CKQuery,
-        field: String,
-        _ isOfType: @escaping (CKRecord) -> Bool
-    ) -> ((CKRecord) -> Bool)? {
-        guard let comparison = query.predicate as? NSComparisonPredicate,
-              comparison.leftExpression.keyPath == field
-        else { return nil }
-        let asked = comparison.rightExpression.constantValue
-        let wanted: Set<CKRecord.ID>
-        if comparison.predicateOperatorType == .in, let references = asked as? [CKRecord.Reference] {
-            wanted = Set(references.map(\.recordID))
-        } else if comparison.predicateOperatorType == .equalTo, let reference = asked as? CKRecord.Reference {
-            wanted = [reference.recordID]
-        } else {
-            return nil
-        }
-        return { record in
-            guard isOfType(record), let reference = record[field] as? CKRecord.Reference else { return false }
-            return wanted.contains(reference.recordID)
+    func contains(_ recordName: String) -> Bool {
+        state.withLock { held in held.records.contains { $0.recordID.recordName == recordName } }
+    }
+
+    /// Oldest first.
+    func recordNames(of recordType: String) -> [String] {
+        state.withLock { held in
+            held.records.filter { $0.recordType == recordType }.map(\.recordID.recordName)
         }
     }
 
-    /// The contributions published onto one hike.
-    private static func targetMatcher(
-        for query: CKQuery,
-        _ isOfType: @escaping (CKRecord) -> Bool
-    ) -> ((CKRecord) -> Bool)? {
-        let field = CommunitySchema.Contribution.listing
-        guard let comparison = query.predicate as? NSComparisonPredicate,
-              comparison.predicateOperatorType == .equalTo,
-              comparison.leftExpression.keyPath == field,
-              let listingID = comparison.rightExpression.constantValue as? String
-        else { return nil }
-        return { isOfType($0) && $0[field] as? String == listingID }
+    func record(named recordName: String) -> CKRecord? {
+        state.withLock { held in
+            held.records.first { $0.recordID.recordName == recordName }?.copy() as? CKRecord
+        }
+    }
+
+    func forgetRequests() {
+        state.withLock { $0.requests = [] }
     }
 }
