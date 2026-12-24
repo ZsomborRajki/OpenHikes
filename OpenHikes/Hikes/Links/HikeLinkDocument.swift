@@ -124,7 +124,8 @@ nonisolated extension HikeLinkDocument {
         /// The line as the hike's screen read it: see ``ShownLine``.
         var route: [RouteCoordinate]
         var distanceMeters: Double
-        /// In the order the hike's screen lists them.
+        /// As ``Hike/places`` gives them. ``make(from:)`` orders them, for the
+        /// reason ``GPXExport/Track/places`` gives.
         var places: [TrailPlace]
         /// Where the hike's day is read: the phone's.
         var timeZone: TimeZone = .autoupdatingCurrent
@@ -138,6 +139,9 @@ nonisolated extension HikeLinkDocument {
         guard route.count >= 2 else { throw .nothingToShare }
         let statistics = HikeRouteStatistics(distanceMeters: source.distanceMeters, route: route)
         let kind: Kind = statistics.duration == nil ? .trail : .walk
+        // Along the whole line, as the hike's screen orders them: another order
+        // is another digest, and a second link.
+        let ordered = TrailPlaceOrder.ordered(source.places, along: source.route).map(\.place)
         var document = Self(
             title: title(source.title),
             date: day(of: source.date, in: source.timeZone),
@@ -148,7 +152,7 @@ nonisolated extension HikeLinkDocument {
             tint: tint(source.tintHex),
             line: HikeLinkLine(route: route, kind: kind),
             figures: figures(distanceMeters: source.distanceMeters, statistics: statistics, kind: kind),
-            places: fitted(places(source.places))
+            places: fitted(places(ordered))
         )
         let data = try fitted(&document, route: route)
         return (data, digest(of: data))

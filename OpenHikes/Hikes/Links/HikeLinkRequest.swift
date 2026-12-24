@@ -132,8 +132,8 @@ final class HikeLinkRequest {
 }
 
 extension HikeLinkDocument.Source {
-    /// What `hike` is shared as, with the line and places its screen read.
-    init(hike: Hike, route: [RouteCoordinate], distanceMeters: Double, places: [TrailPlace]) {
+    /// What `hike` is shared as, with the line its screen read.
+    init(hike: Hike, route: [RouteCoordinate], distanceMeters: Double) {
         self.init(
             title: hike.displayTitle,
             date: hike.date,
@@ -141,7 +141,7 @@ extension HikeLinkDocument.Source {
             tintHex: hike.tintHex,
             route: route,
             distanceMeters: distanceMeters,
-            places: places
+            places: hike.places
         )
     }
 }

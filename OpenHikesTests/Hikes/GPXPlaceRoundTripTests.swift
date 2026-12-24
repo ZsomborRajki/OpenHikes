@@ -166,11 +166,8 @@ struct GPXPlaceRoundTripTests {
             longitude: Line.longitude,
             name: "Near"
         )
-        // Handed over in along-route order, which is what ``Hike/orderedPlaces``
-        // produces and what `Track(hike:)` passes.
-        let ordered = TrailPlaceOrder.ordered([far, near], along: Self.track(places: []).route)
 
-        let read = try GPXImport.track(reimporting: Self.track(places: ordered.map(\.place)))
+        let read = try GPXImport.track(reimporting: Self.track(places: [far, near]))
 
         #expect(read.places.map(\.name) == ["Near", "Far"])
     }
