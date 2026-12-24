@@ -115,9 +115,7 @@ struct CommunitySharePhotoViewer: View {
             Label {
                 Text(Self.title(of: choice, alreadySent: photo.hasBeenSentToCommunity))
             } icon: {
-                Image(systemName: CommunitySharePhotoStrip.symbol(for: choice))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, choice == .shared ? Color.accentColor : Color.secondary)
+                CommunitySharePhotoStrip.glyph(for: choice)
             }
             .contentTransition(.symbolEffect(.replace))
             .padding(.horizontal, 4)

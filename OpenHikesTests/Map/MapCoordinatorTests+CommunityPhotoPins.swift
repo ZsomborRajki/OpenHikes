@@ -132,4 +132,42 @@ extension MapCoordinatorTests {
             }
         }
     }
+
+    /// The hiker can change the map's style with the pins up, and nothing
+    /// furnishes them again for that.
+    @Test(
+        "the camera on a photograph's pin stands off it, whichever accent the map is showing",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func photoPinGlyphStandsOffItsPin(style: UIUserInterfaceStyle) throws {
+        let photo = try #require(Self.previewPhotos(1).first)
+        let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let window = UIWindow(frame: map.frame)
+        window.addSubview(map)
+        defer { map.removeFromSuperview() }
+        map.overrideUserInterfaceStyle = style == .dark ? .light : .dark
+        let pin = try #require(
+            MapView.Coordinator().communityPhotoAnnotationView(
+                for: CommunityPhotoMapAnnotation(photo: photo),
+                on: map
+            ) as? MKMarkerAnnotationView
+        )
+        map.addSubview(pin)
+        map.updateTraitsIfNeeded()
+        #expect(try Self.glyphContrast(of: pin) >= 3)
+
+        map.overrideUserInterfaceStyle = style
+        map.updateTraitsIfNeeded()
+
+        #expect(pin.traitCollection.userInterfaceStyle == style)
+        #expect(try Self.glyphContrast(of: pin) >= 3)
+    }
+
+    /// The contrast between a pin's glyph and its balloon as the map shows them.
+    /// A glyph with no color of its own is MapKit's white.
+    private static func glyphContrast(of pin: MKMarkerAnnotationView) throws -> Double {
+        let balloon = try #require(pin.markerTintColor).resolvedColor(with: pin.traitCollection)
+        let glyph = (pin.glyphTintColor ?? .white).resolvedColor(with: pin.traitCollection)
+        return VectorTileFixture.contrast(glyph.cgColor, balloon.cgColor)
+    }
 }

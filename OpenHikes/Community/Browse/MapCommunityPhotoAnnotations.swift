@@ -185,6 +185,8 @@ extension MapView.Coordinator {
         #if os(iOS)
         view.glyphImage = UIImage(systemName: "camera.fill")
         view.markerTintColor = .tintColor
+        // Not MapKit's white: see ``MapView/Coordinator/trailDraftInk(on:)``.
+        view.glyphTintColor = .systemBackground
         let preview = view.detailCalloutAccessoryView as? CommunityPhotoCalloutPreview
             ?? CommunityPhotoCalloutPreview()
         preview.galleryAnchor.sources = community?.gallerySources

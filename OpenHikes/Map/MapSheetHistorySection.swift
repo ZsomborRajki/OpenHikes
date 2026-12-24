@@ -32,7 +32,7 @@ extension MapSheetHikes {
         } label: {
             Label("History", systemImage: "clock.arrow.circlepath")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+                .foregroundStyle(isOn ? AnyShapeStyle(GlassSurface.inkOnAccent) : AnyShapeStyle(.tint))
                 .padding(.horizontal, SortMenuMetrics.horizontalPadding)
                 .frame(height: SortMenuMetrics.height)
                 .glassSurface(.regular.tint(isOn ? .accentColor : nil).interactive(), in: .capsule)
