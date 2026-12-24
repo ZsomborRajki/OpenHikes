@@ -240,6 +240,51 @@ struct TrailStopNamerChainTests {
         #expect(described.names == ["Rinnkendlsteig"])
     }
 
+    /// The first look reads no graph, and the leg that brings one lands before
+    /// that answer is back. No other leg may ever land at the stop, so this one
+    /// has to count.
+    @Test("a leg that lands while the first look is out has the path asked about again")
+    func aLegDuringTheFirstLookCounts() async {
+        let geocoder = SilentGeocoder()
+        let ground = StubTrailStopGround(trail: .unread, height: 1420)
+        let gate = TestGate()
+        ground.holdTrail(at: gate)
+        let (namer, described) = Self.namer(ground, geocoder)
+        let stops = [TrailWaypoint(coordinate: Self.spot)]
+        namer.nameUnnamed(in: stops)
+        await settleDelegateHop(until: "the first look to be out") { gate.isHolding }
+
+        ground.setTrail(.named("Rinnkendlsteig"))
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
+        gate.open()
+
+        await settleDelegateHop(until: "the path to name the stop") { !described.names.isEmpty }
+        #expect(described.names == ["Rinnkendlsteig"])
+        #expect(ground.trailAsks == 2)
+        #expect(geocoder.asked == 1, "the second look is at the path alone")
+        #expect(described.heights == [1420])
+    }
+
+    @Test("two legs that land while a second look is out have the path asked about once more")
+    func legsDuringASecondLookAreOneQuestion() async {
+        let ground = StubTrailStopGround(trail: .unread, height: 1420)
+        let (namer, described) = Self.namer(ground)
+        let stops = [TrailWaypoint(coordinate: Self.spot)]
+        namer.nameUnnamed(in: stops)
+        await settleDelegateHop(until: "the first look to end with the height") { described.heights == [1420] }
+        let gate = TestGate()
+        ground.holdTrail(at: gate)
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
+        await settleDelegateHop(until: "the second look to be out") { gate.isHolding }
+
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.far, Ridge.south))
+        gate.open()
+
+        await Self.measureAFollowingStop(namer, ground, described)
+        #expect(ground.trailAsks == 3)
+    }
+
     @Test("a leg that lands elsewhere asks nothing of a stop it does not end at")
     func aLegElsewhereAsksNothing() async {
         let ground = StubTrailStopGround(trail: .unread)
@@ -270,5 +315,33 @@ struct TrailStopNamerChainTests {
         await Self.measureAFollowingStop(namer, ground, described)
         #expect(ground.trailAsks == 1)
         #expect(described.names.isEmpty)
+    }
+
+    // MARK: - Closing
+
+    /// The reader holds the namer while a question is out, so a namer that is
+    /// gone is a reader that has ended.
+    @Test("an answer that comes after the maker closed is dropped, and ends the reader")
+    func anAnswerAfterClosingIsDropped() async {
+        let ground = StubTrailStopGround(trail: .named("Rinnkendlsteig"), height: 1420)
+        let gate = TestGate()
+        ground.holdTrail(at: gate)
+        weak var closed: TrailStopNamer?
+        let answers: Described
+        do {
+            let (namer, described) = Self.namer(ground)
+            closed = namer
+            answers = described
+            namer.nameUnnamed(in: [Ridge.south, Ridge.north].map { TrailWaypoint(coordinate: Self.coordinate($0)) })
+            await settleDelegateHop(until: "the first stop's question to be out") { gate.isHolding }
+            namer.clear()
+        }
+
+        gate.open()
+
+        await settleDelegateHop(until: "the reader to have ended") { closed == nil }
+        #expect(answers.names.isEmpty)
+        #expect(answers.heights.isEmpty)
+        #expect(ground.trailAsks == 1, "the second stop was given up with the first")
     }
 }
