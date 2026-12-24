@@ -184,8 +184,10 @@ extension MapView.Coordinator {
         view.animatesWhenAdded = true
         #if os(iOS)
         view.glyphImage = UIImage(systemName: "camera.fill")
-        view.markerTintColor = .tintColor
-        // Not MapKit's white: see ``MapView/Coordinator/trailDraftInk(on:)``.
+        // Not `.tintColor`, which a sheet over the map grays, nor MapKit's white
+        // glyph: see ``MapView/Coordinator/trailDraftTint(on:)`` and
+        // ``MapView/Coordinator/trailDraftInk(on:)``.
+        view.markerTintColor = Self.accentAsset
         view.glyphTintColor = .systemBackground
         let preview = view.detailCalloutAccessoryView as? CommunityPhotoCalloutPreview
             ?? CommunityPhotoCalloutPreview()
