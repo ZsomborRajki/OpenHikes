@@ -85,8 +85,8 @@ enum SheetRoute: Hashable {
     }
 
     /// Takes a deleted hike out of the sheet's selection and navigation stack.
-    /// The path is cleared whatever is selected, because a widget deep link
-    /// can push a trail that is not.
+    /// The path is cleared whatever is selected, because a recording that
+    /// starts takes the selection and can leave the hike's screen up.
     ///
     /// - Returns: `true` when the deleted hike was the selected one, so the
     ///   caller knows to clear the map highlight with it.
@@ -119,9 +119,9 @@ enum SheetRoute: Hashable {
         return removeHike(hikeID, selectedHike: &selectedHike, from: &path)
     }
 
-    /// Whether this route is a preview opened from a pin on the *Community*
-    /// tab's map. ``SheetPresentation/showCommunityHike(_:)`` clears these, so
-    /// one preview replaces the last rather than stacking onto it.
+    /// Whether this route is one of the *Community* tab's previews.
+    /// ``SheetPresentation/showCommunityPreview(_:)`` puts the next one in
+    /// their place, not on top of them.
     var isCommunityPreview: Bool {
         switch self {
         case .commonsPhoto, .commonsPhotos, .communityHike: true

@@ -2,8 +2,7 @@
 //  Dismissal.swift
 //  OpenHikes
 //
-//  The two ways a screen closes itself, each as its own boundary: a button
-//  that dismisses, and a condition that does.
+//  How a screen closes itself, each way a boundary of its own.
 //
 //  A screen must not declare `@Environment(\.dismiss)` itself: SwiftUI hands
 //  out a new action on every presentation pass, and a scene-phase transition

@@ -2,10 +2,11 @@
 //  StoredSettingsTests.swift
 //  OpenHikesTests
 //
-//  `StoredSettings` stands in for five `@AppStorage`s, so it has to read what
-//  they read — the same fallbacks for a key nothing has written — and follow
-//  every writer they followed, while waking its readers only for the key that
-//  changed. Why it exists at all is `AppStorageInvalidationTests`.
+//  `StoredSettings` stands in for `@AppStorage`, so it has to read what one
+//  would, with the same fallback for a key nothing has written, and follow every
+//  writer, while waking its readers only for the key that changed. Its map is
+//  the one drawn, which can differ from the one stored: see ``MapChoice``. Why
+//  it exists at all is `AppStorageInvalidationTests`.
 //
 
 import Foundation

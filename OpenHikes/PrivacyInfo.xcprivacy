@@ -175,8 +175,9 @@
 	<array>
 		<dict>
 			<!--
-			  Settings, the last-known map entitlement, and the UI-testing and
-			  test-host suites. Every one of them is this app's own domain:
+			  What the app keeps between launches (`SettingsKey`,
+			  `SettingsSwitch`), and the UI-testing and test-host suites.
+			  Every one of them is this app's own domain:
 			  `CA92.1` and not `1C8F.1`, because nothing is read or written
 			  through an App Group defaults suite — the App Group carries a
 			  file (`SharedStore`), not preferences.
