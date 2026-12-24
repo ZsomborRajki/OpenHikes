@@ -25,7 +25,7 @@ struct StartHikeRecordingIntent: AppIntent, ForegroundContinuableIntent, HikeCoo
     @Dependency var appCoordinator: HikeIntentCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        if await coordinator.authorization.needsForeground {
+        if try await coordinator.startNeedsForeground() {
             try await askToContinueInForeground(
                 IntentDialog("OpenHikes needs your location before it can record a hike.")
             )

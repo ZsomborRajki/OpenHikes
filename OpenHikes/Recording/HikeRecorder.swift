@@ -604,7 +604,9 @@ extension HikeRecorder {
         customName: String? = nil,
         offeredTitle: String? = nil
     ) async throws -> Hike {
-        guard isStoppable else { throw RecordingFailure.save(String(
+        // Nor while a Discard is taking the journal: the walk would be reported
+        // as saved, and on temporary storage have nothing left to save it from.
+        guard isStoppable, !isDiscarding else { throw RecordingFailure.save(String(
             localized: "No active recording is ready to stop."
         )) }
         self.offeredTitle = HikeTitle.bounded(offeredTitle)
@@ -666,9 +668,9 @@ extension HikeRecorder {
 
     func discard() async {
         // An answer to a question put up before the journal was asked for
-        // again: the recovery has it now. Nor is one left where the walk is
-        // finished, and its journal kept.
-        guard phase != .recovering, keptForNextLaunch == nil else { return }
+        // again: the recovery has it now. Nor is one left where a Stop from
+        // elsewhere is saving the walk, or has, and its journal is kept.
+        guard phase != .recovering, phase != .saving, keptForNextLaunch == nil else { return }
         guard !isJournalUnreadable else {
             await discardUnreadableJournal()
             return

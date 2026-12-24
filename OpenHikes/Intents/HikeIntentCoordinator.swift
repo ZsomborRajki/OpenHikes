@@ -76,6 +76,20 @@ extension HikeIntentCoordinator {
         }
     }
 
+    /// Whether a Start has to go on in the app, where location's prompts can be
+    /// shown. One that a kept walk stands in the way of is refused first, so that
+    /// nobody is asked to open the app for it.
+    func startNeedsForeground() async throws(HikeIntentFailure) -> Bool {
+        await settleRecorder()
+        try throwIfWalkIsKept()
+        return authorization.needsForeground
+    }
+
+    /// See ``HikeRecorder/refusesStartOverKeptWalk()``.
+    private func throwIfWalkIsKept() throws(HikeIntentFailure) {
+        guard recorder.keptForNextLaunch == nil else { throw .recording(.lastRecordingUnsaved) }
+    }
+
     /// Switched over the phase and not gated on `isActive`, which is true for a
     /// failed session too. No default, so that a new phase fails to compile here
     /// and is not reported as a success.
@@ -94,7 +108,7 @@ extension HikeIntentCoordinator {
         case .unreadableJournal: throw .recordingUnreadable
         }
         // Ahead of the walk, which the hiker would end for nothing.
-        guard recorder.keptForNextLaunch == nil else { throw .recording(.lastRecordingUnsaved) }
+        try throwIfWalkIsKept()
         // After the phase, so that a recording already running is reported as that.
         // A walk is not ended from here, because Siri and Control Center cannot ask
         // the hiker whether they mean to.
@@ -346,6 +360,7 @@ extension HikeIntentCoordinator: HikeRecordingControlHandling {
         await settleRecorder()
         switch recorder.phase {
         case .idle, .failed:
+            try throwIfWalkIsKept()
             // Both prompts, the location one and the precise one, can only be shown in
             // front. Skipped once the intent has brought the app forward.
             guard canPromptForLocation || !authorization.needsForeground else {

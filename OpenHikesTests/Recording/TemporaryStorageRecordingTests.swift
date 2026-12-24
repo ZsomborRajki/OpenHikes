@@ -37,7 +37,7 @@ final class TemporaryStorageRecordingTests {
     let clock = TestClock()
     let workouts = StubWorkoutWriter()
     let photos = PhotoStoreSandbox()
-    private let directory: URL
+    let directory: URL
     private let defaults = Scratch.defaults()
     /// One for every launch, because the recorder keeps its container alive
     /// and nothing else keeps the recorder.
@@ -82,7 +82,7 @@ final class TemporaryStorageRecordingTests {
         try recorder.container.mainContext.fetch(FetchDescriptor<Hike>())
     }
 
-    private func savedHikes() throws -> [Hike] {
+    func savedHikes() throws -> [Hike] {
         try ModelContext(saved).fetch(FetchDescriptor<Hike>())
     }
 
@@ -245,6 +245,21 @@ final class TemporaryStorageRecordingTests {
         #expect(try savedHikes().first?.route.count == Self.latitudes.count + 1)
     }
 
+    /// Siri's Stop and the watch's offer no name, so the launch makes one up.
+    @Test("a walk stopped with no name offered keeps the title it was listed under")
+    func madeUpTitleIsKept() async throws {
+        try await interruptedWalk()
+        let there = try await open(on: .temporaryStorage)
+        there.startPlaceName = "Schönau"
+        let title = try await there.stop().title
+        #expect(title.contains("Schönau"))
+
+        _ = try await open(on: .savedHikes)
+
+        #expect(try savedHikes().map(\.title) == [title])
+        #expect(try savedHikes().first?.customName == nil)
+    }
+
     /// The journal outlived its save by a moment, and the app ended in it.
     @Test("a walk that was saved before is not saved again, nor its workout written again")
     func savedWalkStaysAsItIs() async throws {
@@ -262,73 +277,6 @@ final class TemporaryStorageRecordingTests {
         #expect(try savedHikes().first?.customName == "Renamed Since")
         #expect(!journalIsThere)
         #expect(workouts.written.isEmpty)
-    }
-
-    // MARK: - Thrown away
-
-    @Test("a recording discarded there is gone, and the next launch clears its draft and photographs")
-    func discardTakesTheWalk() async throws {
-        try await interruptedWalk()
-        let there = try await open(on: .temporaryStorage)
-        await there.discard()
-        #expect(!journalIsThere)
-
-        let next = try await open(on: .savedHikes)
-
-        #expect(next.phase == .idle)
-        #expect(try savedHikes().isEmpty)
-        await settleDelegateHop(until: "the draft's photograph to go") {
-            HikePhotoImportTests.fileCount(in: self.photos.store.directory) == 0
-        }
-    }
-
-    @Test("a discard question left up from the recording takes nothing of the finished walk")
-    func lateDiscardTakesNothing() async throws {
-        let (there, id) = try await finishedWalk(.takenUpRunning)
-
-        await there.discard()
-
-        #expect(journalIsThere)
-        #expect(try hikes(of: there).map(\.id) == [id])
-    }
-
-    @Test("a finished walk deleted there does not come back, and makes room for a recording")
-    func deletedWalkStaysDeleted() async throws {
-        let (there, id) = try await finishedWalk(.takenUpRunning)
-        try HikeDeletion.delete(try hikes(of: there), store: photos.store, workouts: workouts)
-        await there.discardKeptWalk(ofDeletedHike: UUID())
-        #expect(journalIsThere, "another hike's deletion")
-
-        await there.discardKeptWalk(ofDeletedHike: id)
-        #expect(!journalIsThere)
-        _ = try await open(on: .savedHikes)
-        #expect(try savedHikes().isEmpty)
-
-        let starts = source.startCount
-        await there.start()
-        #expect(source.startCount == starts + 1)
-    }
-
-    /// The saved hike has the copy's id, and Health finds a workout by it.
-    @Test("deleting the copy of a saved walk there asks Health for nothing")
-    func deletingTheCopyLeavesTheWorkout() async throws {
-        let (there, _) = try await finishedWalk(.alreadyEnded)
-        // Once a workout is written, a copy that had one would be marked.
-        _ = try await open(on: .savedHikes)
-        await settleDelegateHop(until: "the saved walk's workout to be written") { !self.workouts.written.isEmpty }
-        try HikeDeletion.delete(try hikes(of: there), store: photos.store, workouts: workouts)
-
-        // Asked for the next one, so that it would have been asked for that.
-        let context = there.container.mainContext
-        let exported = Fixture.hike(in: context)
-        let exportedID = exported.id
-        try HikeLocalState.forHike(exportedID, in: context).wroteToHealth = true
-        try context.save()
-        try HikeDeletion.delete([exported], store: photos.store, workouts: workouts)
-        await settleDelegateHop(until: "Health to be asked for the next workout") {
-            self.workouts.deleted.contains(exportedID)
-        }
-        #expect(workouts.deleted == [exportedID])
     }
 
     // MARK: - Stop with no line

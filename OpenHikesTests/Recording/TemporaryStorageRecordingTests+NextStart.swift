@@ -66,12 +66,14 @@ extension TemporaryStorageRecordingTests {
         #expect(try saved.mainContext.fetch(.init(predicate: #Predicate<Hike> { $0.id == id })).count == 1)
     }
 
-    /// Siri and Shortcuts, *Record Along a Trail* and the watch by the first,
-    /// Control Center by the second. A walk is not what stands in the way.
+    /// Siri and Shortcuts, *Record Along a Trail* among them, by the first,
+    /// Control Center by the second. A walk is not what stands in the way, nor
+    /// Precise Location, which would first ask to open the app.
     @Test("an intent is told that the last recording has to be saved first", arguments: [true, false])
     func intentsAreRefused(byControl: Bool) async throws {
         let (there, _) = try await finishedWalk(.takenUpPaused)
         let starts = source.startCount
+        source.hasFullAccuracy = false
         let intents = HikeIntentCoordinator(
             recorder: there,
             container: there.container,
@@ -82,10 +84,13 @@ extension TemporaryStorageRecordingTests {
 
         await #expect(throws: HikeIntentFailure.recording(.lastRecordingUnsaved)) {
             if byControl {
-                _ = try await intents.toggleHikeRecording(canPromptForLocation: true)
+                _ = try await intents.toggleHikeRecording(canPromptForLocation: false)
             } else {
-                _ = try await intents.startRecording()
+                _ = try await intents.startNeedsForeground()
             }
+        }
+        await #expect(throws: HikeIntentFailure.recording(.lastRecordingUnsaved)) {
+            _ = try await intents.startRecording()
         }
 
         #expect(source.startCount == starts)

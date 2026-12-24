@@ -435,17 +435,19 @@ extension HikeRecorder {
         await clearSharedRecordingState(
             sessionID: session.metadata.sessionID
         )
-        if storageIsDurable {
-            do {
+        do {
+            if storageIsDurable {
                 try await journal.discard()
-            } catch {
-                Self.logger.error(
-                    """
-                    Saved hike but could not remove its finished journal: \
-                    \(error.localizedDescription, privacy: .public)
-                    """
-                )
+            } else if let title = try existingHike(sessionID: session.metadata.sessionID)?.title {
+                try await journal.keepTitle(title)
             }
+        } catch {
+            Self.logger.error(
+                """
+                Saved hike but could not settle its finished journal: \
+                \(error.localizedDescription, privacy: .public)
+                """
+            )
         }
         resetSession()
     }
