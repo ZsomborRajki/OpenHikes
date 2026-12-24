@@ -16,8 +16,8 @@ import OpenHikesShared
 import SwiftUI
 import WidgetKit
 
-/// How many stat chips each surface has room for. The chips come most useful
-/// first, so a lower limit drops the least useful.
+/// How many stat chips each surface has room for, at the default text size. The
+/// chips come most useful first, so a lower limit drops the least useful.
 enum HikeActivityLayout {
     /// The Lock Screen banner is the full width of the display.
     static let lockScreenMetricLimit = 3
@@ -27,6 +27,9 @@ enum HikeActivityLayout {
     static let smallMetricLimit = 0
 
     static let progressBarPadding: Double = 2
+    /// Keeps the first chip's glyph out of the corner the system cuts off the
+    /// expanded island's bottom region.
+    static let expandedBottomPadding: Double = 8
     /// How far a figure may shrink before it truncates: "12.3 km" and "123 km"
     /// share one slot.
     static let figureScaleFloor: Double = 0.7
@@ -182,6 +185,46 @@ struct HikeActivitySecondaryFigure: View {
     }
 }
 
+/// The stat chips side by side, as many as fit: one there is no room for is left
+/// out, the least useful first, because the panel has no height for a second line
+/// and a number cut short reads as another number.
+struct HikeActivityMetricRow: View {
+    let metrics: [TrailWidgetMetric]
+
+    private enum Metrics {
+        static let spacing: Double = 9
+        static let glyphSpacing: Double = 2.5
+    }
+
+    var body: some View {
+        if !metrics.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                ForEach(metrics.indices.reversed(), id: \.self) { last in
+                    chips(metrics[...last])
+                }
+            }
+            .font(.caption2.weight(.medium))
+            .lineLimit(1)
+            // For the one chip left, which is drawn whether it fits or not.
+            .minimumScaleFactor(HikeActivityLayout.figureScaleFloor)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func chips(_ metrics: ArraySlice<TrailWidgetMetric>) -> some View {
+        HStack(spacing: Metrics.spacing) {
+            ForEach(metrics) { metric in
+                TrailWidgetChip(
+                    symbolName: metric.symbolName,
+                    value: metric.value,
+                    spacing: Metrics.glyphSpacing
+                )
+            }
+        }
+    }
+}
+
 /// The panel's pause and resume, its Stop, and what the last tap could not do.
 ///
 /// Every surface keeps it outside its combined accessibility element, or
@@ -261,19 +304,19 @@ struct HikeActivityLockScreenView: View {
     let state: HikeActivityAttributes.ContentState
     let isStale: Bool
 
-    /// Resolved once in ``body``, because each read formats every figure again.
-    private var resolved: HikeActivityPresentation {
-        attributes.presentation(
-            for: state,
-            isStale: isStale,
-            metricLimit: HikeActivityLayout.lockScreenMetricLimit
-        )
-    }
-
     var body: some View {
-        let presentation = resolved
         HStack(alignment: .bottom, spacing: 12) {
-            figures(presentation)
+            HikeActivitySummary(
+                presentation: attributes.presentation(
+                    for: state,
+                    isStale: isStale,
+                    metricLimit: HikeActivityLayout.lockScreenMetricLimit
+                ),
+                tint: attributes.tint
+            )
+            // Laid out in its own height, the lines share it a hair short, and a
+            // figure that may shrink to its width shrinks to that.
+            .fixedSize(horizontal: false, vertical: true)
             HikeActivityControls(
                 subject: attributes.subject,
                 state: state,
@@ -282,31 +325,35 @@ struct HikeActivityLockScreenView: View {
         }
         .padding(.horizontal, 4)
     }
+}
 
-    /// Everything the panel says, as one element, with the buttons beside it.
-    private func figures(_ presentation: HikeActivityPresentation) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HikeActivityHeader(presentation: presentation, tint: attributes.tint)
+/// Everything the activity says on the banner and in the Smart Stack's cell, as
+/// one element, with the banner's buttons beside it.
+struct HikeActivitySummary: View {
+    let presentation: HikeActivityPresentation
+    let tint: Color
+    /// The Smart Stack's cell: closer together, with no caption under the clock.
+    var isSmall = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: isSmall ? 4 : 8) {
+            HikeActivityHeader(presentation: presentation, tint: tint)
 
             HStack(alignment: .firstTextBaseline) {
                 HikeActivityFigure(
                     value: presentation.primaryValue,
                     caption: presentation.primaryCaption
                 )
-                Spacer(minLength: 12)
-                HikeActivitySecondaryFigure(presentation: presentation, captionsClock: true)
+                Spacer(minLength: isSmall ? 8 : 12)
+                HikeActivitySecondaryFigure(presentation: presentation, captionsClock: !isSmall)
             }
 
             if let progress = presentation.progress {
-                TrailWidgetProgressBar(
-                    fraction: progress,
-                    tint: attributes.tint,
-                    onMap: false
-                )
-                .padding(.vertical, HikeActivityLayout.progressBarPadding)
+                TrailWidgetProgressBar(fraction: progress, tint: tint, onMap: false)
+                    .padding(.vertical, isSmall ? 0 : HikeActivityLayout.progressBarPadding)
             }
 
-            TrailWidgetMetricRow(metrics: presentation.metrics, onMap: false)
+            HikeActivityMetricRow(metrics: presentation.metrics)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
@@ -348,31 +395,14 @@ struct HikeActivitySmallView: View {
     let isStale: Bool
 
     var body: some View {
-        let presentation = attributes.presentation(
-            for: state,
-            isStale: isStale,
-            metricLimit: HikeActivityLayout.smallMetricLimit
+        HikeActivitySummary(
+            presentation: attributes.presentation(
+                for: state,
+                isStale: isStale,
+                metricLimit: HikeActivityLayout.smallMetricLimit
+            ),
+            tint: attributes.tint,
+            isSmall: true
         )
-        VStack(alignment: .leading, spacing: 4) {
-            HikeActivityHeader(presentation: presentation, tint: attributes.tint)
-            HStack(alignment: .firstTextBaseline) {
-                HikeActivityFigure(
-                    value: presentation.primaryValue,
-                    caption: presentation.primaryCaption
-                )
-                Spacer(minLength: 8)
-                HikeActivitySecondaryFigure(presentation: presentation)
-            }
-            if let progress = presentation.progress {
-                TrailWidgetProgressBar(
-                    fraction: progress,
-                    tint: attributes.tint,
-                    onMap: false
-                )
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(presentation.accessibilityLabel)
-        .accessibilityValue(presentation.accessibilityValue)
     }
 }
