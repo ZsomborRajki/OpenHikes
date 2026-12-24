@@ -57,7 +57,7 @@ struct TilePreviewRendererTests {
         let keys = try frame.tiles.map { try #require(terrain.cacheKey(for: $0)) }
         let flat = Self.picture(.red)
         for key in keys {
-            let token = sandbox.cache.mutationToken(forKey: key)
+            let token = sandbox.cache.takeToken(forKey: key)
             try #require(sandbox.cache.publishStaleCoverage(flat, forKey: key, token: token))
         }
         let first = await renderer.image(for: terrain, in: frame, style: .light, side: 84)
@@ -70,6 +70,27 @@ struct TilePreviewRendererTests {
         #expect(try VectorTileFixture.image(second, has: "#00FF00"))
         #expect(try !VectorTileFixture.image(second, has: "#FF0000"))
         #expect(renderer.lastImage(for: terrain, in: frame, style: .light, side: 84) === second)
+    }
+
+    @Test(
+        "a card is drawn though the hiker deletes other tiles as its own are fetched, and not without one of them",
+        arguments: [false, true]
+    )
+    func deletionDuringTheRequests(takesATile: Bool) async throws {
+        let sandbox = TileSandbox(scripted: true)
+        defer { sandbox.tearDown() }
+        let cache = sandbox.cache
+        let keys = try frame.tiles.map { try #require(source.cacheKey(for: $0)) }
+        StubTileProtocol.alwaysRespond(with: .tile())
+        StubTileProtocol.holdResponses()
+        let card = Task { await TilePreviewRenderer.composite(source, in: frame, cache: cache) }
+        await StubTileProtocol.waitForRequest(count: keys.count)
+
+        await offMain { cache.removeTiles(forKeys: takesATile ? [keys[0]] : ["osm/14/1/1@2.0"]) }
+        StubTileProtocol.releaseResponses()
+
+        #expect((await card.value == nil) == takesATile)
+        #expect(keys.map(sandbox.isBrowsed) == keys.map { !takesATile || $0 != keys[0] })
     }
 
     @Test("a card whose tiles are gone is shown as it was last drawn")

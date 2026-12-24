@@ -12,8 +12,7 @@
 //
 //  An extension of `TileRendererSavedTileTests` rather than a suite of its
 //  own, because `StubTileProtocol`'s response script is process-wide and the
-//  parent suite is `.serialized` for exactly that reason, as
-//  `TileTransportTests+Deletion.swift` explains.
+//  parent suite is `.serialized` for exactly that reason.
 //
 
 import Foundation

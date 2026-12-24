@@ -8,9 +8,8 @@
 //  actually consulting it are two different claims and only the second one
 //  saves a hiker any battery.
 //
-//  An extension of `TileTransportTests` for the reason given in
-//  `TileTransportTests+Deletion.swift`: `StubTileProtocol` is process-wide and
-//  the parent suite is `.serialized` to keep it that way.
+//  An extension of `TileTransportTests` because `StubTileProtocol` is
+//  process-wide and the parent suite is `.serialized` for that.
 //
 
 import Foundation

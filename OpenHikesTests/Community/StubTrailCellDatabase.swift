@@ -33,6 +33,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
         var failure: (any Error)?
         var cancelsCaller = false
         var answersCancelledCaller = false
+        var whileOut: (@Sendable () -> Void)?
     }
 
     private let state: Mutex<State>
@@ -54,6 +55,11 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
     /// with no signal makes one fail.
     func fail(with error: any Error) {
         state.withLock { $0.failure = error }
+    }
+
+    /// Runs `work` in every request from here on, before it is answered.
+    func whileRequestsAreOut(_ work: @escaping @Sendable () -> Void) {
+        state.withLock { $0.whileOut = work }
     }
 
     /// Changes what the server holds under `name`, as a new archive would.
@@ -87,6 +93,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
             state.requests.append(names)
             return state
         }
+        asked.whileOut?()
         await Task.yield()
         if asked.cancelsCaller {
             withUnsafeCurrentTask { $0?.cancel() }

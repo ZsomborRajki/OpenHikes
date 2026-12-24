@@ -23,7 +23,7 @@ nonisolated extension TileCache {
     ///
     /// Returns whether it did. `false`, also when either date cannot be read,
     /// leaves both files as they were, for the caller to resolve. Call with
-    /// ``mutationVersions`` held.
+    /// ``mutationTokens`` held.
     func adoptNewerCachedCopy(cached: URL, durable: URL) -> Bool {
         guard let cachedAt = modificationDate(of: cached),
               let durableAt = modificationDate(of: durable),
@@ -62,7 +62,7 @@ nonisolated extension TileCache {
     func reconcileStaleDuplicate(forKey key: String) {
         let paths = filePaths(forKey: key)
         guard FileManager.default.fileExists(atPath: paths.cached.path) else { return }
-        mutationVersions.withLock { _ in
+        mutationTokens.withLock { _ in
             guard !adoptNewerCachedCopy(cached: paths.cached, durable: paths.durable) else {
                 return
             }

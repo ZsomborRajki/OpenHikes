@@ -116,6 +116,27 @@ struct OfflineCountryTerrainMapTests {
         }
     }
 
+    @Test(
+        "a deletion turns away a country's tile whose heights are being fetched if it takes the tile, and no other",
+        arguments: [false, true]
+    )
+    func deletionWhileTheHeightsAreFetched(takesTheTile: Bool) async throws {
+        let (library, database) = ReliefFixture.library(holding: Self.ground)
+
+        try await withSlovenia(relief: ReliefSquares(library: library)) { stub async in
+            let cache = stub.cache
+            let name = Self.key
+            let deleted = takesTheTile ? name : "osm/14/1/1@2.0"
+            database.whileRequestsAreOut { cache.removeTiles(forKeys: [deleted]) }
+
+            let loaded = await cache.loadTileResult(forKey: name, url: rasterURL)
+
+            #expect(loaded.disposition == (takesTheTile ? .failed : .loaded))
+            #expect((cache.memoryImage(forKey: name) == nil) == takesTheTile)
+            #expect(stub.isBrowsed(name) != takesTheTile)
+        }
+    }
+
     @Test("heights that will not come leave the country's tile drawn flat and kept in no tier")
     func unfetchedHeightsLeaveTheTileProvisional() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
