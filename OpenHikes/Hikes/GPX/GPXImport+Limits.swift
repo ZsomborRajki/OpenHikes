@@ -51,8 +51,8 @@ nonisolated extension GPXImport {
         case noUsablePoints
         /// Past one of ``Limits``.
         case tooLarge
-        /// One usable point, which has no length and nothing to draw. The
-        /// import's policy: ``loadAll(from:limits:)`` still returns such a track.
+        /// No track in it has more than one usable point, so there is no length
+        /// and nothing to draw.
         case tooShort
         /// Not there, or not well-formed XML.
         case unreadable

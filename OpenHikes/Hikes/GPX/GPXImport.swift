@@ -45,12 +45,11 @@ nonisolated enum GPXImport {
         let route: [RouteCoordinate]
         let distanceMeters: Double
         let photographs: [Photograph]
-        /// Every other `<wpt>`, whichever app wrote the file.
-        let places: [TrailPlace]
-        /// Where each of ``places`` stands among the file's places, rising.
-        /// ``GPXImport/placesKept(of:)`` needs it to keep the file's first ones
-        /// once they are shared out among several tracks.
-        let placeOffsets: [Int]
+        /// Every other `<wpt>`, whichever app wrote the file, by where it stands
+        /// among the file's places, rising. ``GPXImport/placesKept(of:)`` keeps
+        /// the file's first ones once several tracks have shared them out.
+        let numberedPlaces: [(offset: Int, element: TrailPlace)]
+        var places: [TrailPlace] { numberedPlaces.map(\.element) }
 
         init(
             name: String?,
@@ -68,8 +67,7 @@ nonisolated enum GPXImport {
             self.keywords = keywords
             self.startTime = startTime
             self.photographs = photographs
-            self.places = places.map(\.element)
-            placeOffsets = places.map(\.offset)
+            numberedPlaces = places
             self.route = route
             distanceMeters = route.lengthMeters
         }
@@ -134,9 +132,7 @@ nonisolated enum GPXImport {
     /// Each becomes its own hike, never one line joined across the gaps, and
     /// the file's loose `<wpt>`s go to the track they lie on
     /// (``GPXTrackSplit``). Past ``Limits/maximumTrackCount`` the file is
-    /// refused as ``ImportFailure/tooLarge``. A one-point file parses
-    /// *successfully*: refusing it is the import's call
-    /// (``ImportFailure/tooShort``).
+    /// refused as ``ImportFailure/tooLarge``.
     static func loadAll(from url: URL, limits: Limits = .standard) throws(ImportFailure) -> Contents {
         try contents(of: try document(at: url, limits: limits), limits: limits)
     }
@@ -174,14 +170,14 @@ nonisolated enum GPXImport {
         // usable point neither becomes a hike nor stops the others.
         let grouped: [(container: Int, segments: [[Point]])] = usable.chunked(on: \.container)
             .map { container, segments in (container, segments.map(\.points)) }
-        // A `<trk>` of fewer than two points is left out whenever another has a
-        // line. Counted, a stray one-point track beside a real one would make
-        // the file a split, which drops the waypoints off the line and the
-        // file's own words. A file whose every track is a single point keeps
-        // them all, so that the import still refuses it as too short.
-        let isLine = { (segments: [[Point]]) in segments.reduce(0) { $0 + $1.count } >= 2 }
-        let containers = grouped.contains { isLine($0.segments) } ? grouped.filter { isLine($0.segments) } : grouped
-        guard containers.count <= limits.maximumTrackCount else { throw .tooLarge }
+        // A `<trk>` of one point is left out. Counted, a stray one beside a
+        // real track would make the file a split, which drops the waypoints off
+        // the line and the file's own words.
+        let containers = grouped.filter { $0.segments.reduce(0) { $0 + $1.count } >= 2 }
+        // Without a line in the file, its single points are what is counted:
+        // ``ImportFailure/tooShort`` says there is only one.
+        guard (containers.isEmpty ? grouped : containers).count <= limits.maximumTrackCount else { throw .tooLarge }
+        guard !containers.isEmpty else { throw .tooShort }
         guard containers.count > 1 else {
             let only = containers[0]
             let track = singleTrack(
@@ -203,22 +199,10 @@ nonisolated enum GPXImport {
         segments: [[Point]],
         hasGeometryOfItsOwn: Bool
     ) -> Track {
-        Track(
-            name: nonEmpty(words.name)
-                ?? nonEmpty(document.fileWords.chosen.name),
-            // Bounded here, where the file enters (``BoundedText``);
-            // ``HikeImport`` bounds the name. Whichever source wins is picked
-            // first and cut second.
-            trackDescription: BoundedText.bounded(
-                nonEmpty(words.description)
-                    ?? nonEmpty(words.comment)
-                    ?? nonEmpty(document.fileWords.chosen.description),
-                to: .notes
-            ),
-            author: BoundedText.bounded(document.fileWords.chosen.author, to: .credit),
-            keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
-            // The file's `<time>` only for a line with no clock of its own.
-            startTime: firstStamp(of: segments) ?? document.fileWords.chosen.time,
+        track(
+            words,
+            of: document.fileWords.chosen,
+            segments: segments,
             route: Track.route(of: segments),
             // Only when the route came from somewhere else: a file whose
             // waypoints *are* its geometry would have a photograph or a place
@@ -230,16 +214,14 @@ nonisolated enum GPXImport {
             // could count what it left out.
             places: hasGeometryOfItsOwn
                 ? Array(document.waypoints.compactMap(place).enumerated())
-                : []
+                : [],
+            isAlone: true
         )
     }
 
-    /// One hike per track of a file that holds several.
-    ///
-    /// Each keeps its own `<name>`, `<desc>` and start. The file's own name and
-    /// `<time>` belong to no one day, so no track is given them. The author and
-    /// keywords go with every one. The loose `<wpt>`s are shared out by
-    /// ``GPXTrackSplit``, and one that lies on no track is dropped.
+    /// One hike per track of a file that holds several. The loose `<wpt>`s are
+    /// shared out by ``GPXTrackSplit``, and one that lies on no track is
+    /// dropped.
     ///
     /// Each track is measured as the line its hike will store. Joined flat, the
     /// leg between two `<trkseg>`s would be measured as trail, and take a
@@ -259,22 +241,49 @@ nonisolated enum GPXImport {
         let photographsByTrack = split.assign(photographs, at: \.coordinate)
         let placed = placesByTrack.joined().count + photographsByTrack.joined().count
         let tracks = containers.enumerated().map { offset, container in
-            let own = words.of(container.container)
-            return Track(
-                name: nonEmpty(own.name),
-                trackDescription: BoundedText.bounded(
-                    nonEmpty(own.description) ?? nonEmpty(own.comment),
-                    to: .notes
-                ),
-                author: BoundedText.bounded(document.fileWords.chosen.author, to: .credit),
-                keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
-                startTime: firstStamp(of: container.segments),
+            track(
+                words.of(container.container),
+                of: document.fileWords.chosen,
+                segments: container.segments,
                 route: routes[offset],
                 photographs: photographsByTrack[offset],
                 places: placesByTrack[offset]
             )
         }
         return Contents(tracks: tracks, unplacedWaypoints: places.count + photographs.count - placed)
+    }
+
+    /// The hike of one `<trk>` or `<rte>`, by its own words, with the file's
+    /// author and keywords.
+    ///
+    /// - Parameter isAlone: The file's name, notes and `<time>` stand in for
+    ///   what the track lacks. Beside other tracks they belong to no one day.
+    private static func track(
+        _ words: ContainerWords.Entry,
+        of file: FileWords,
+        segments: [[Point]],
+        route: [RouteCoordinate],
+        photographs: [Photograph],
+        places: [(offset: Int, element: TrailPlace)],
+        isAlone: Bool = false
+    ) -> Track {
+        let standIn = isAlone ? file : FileWords()
+        return Track(
+            name: nonEmpty(words.name) ?? nonEmpty(standIn.name),
+            // Bounded here, where the file enters (``BoundedText``);
+            // ``HikeImport`` bounds the name. Whichever source wins is picked
+            // first and cut second.
+            trackDescription: BoundedText.bounded(
+                nonEmpty(words.description) ?? nonEmpty(words.comment) ?? nonEmpty(standIn.description),
+                to: .notes
+            ),
+            author: BoundedText.bounded(file.author, to: .credit),
+            keywords: BoundedText.bounded(file.keywords, to: .keywords),
+            startTime: firstStamp(of: segments) ?? standIn.time,
+            route: route,
+            photographs: photographs,
+            places: places
+        )
     }
 
     /// The first time among `segments`' points: when a timed track began, and
@@ -435,10 +444,7 @@ nonisolated private extension GPXImport {
             static let root = "gpx"
             static let track = "trk"
             static let trackSegment = "trkseg"
-            static let trackPoint = "trkpt"
             static let route = "rte"
-            static let routePoint = "rtept"
-            static let waypoint = "wpt"
             static let metadata = "metadata"
             static let author = "author"
             static let name = "name"
@@ -453,14 +459,17 @@ nonisolated private extension GPXImport {
             static let foreign = "#foreign"
         }
 
-        private enum PointKind {
-            case track
-            case route
-            case waypoint
+        /// The three elements that are a point, by name.
+        private enum PointKind: String {
+            case track = "trkpt"
+            case route = "rtept"
+            case waypoint = "wpt"
         }
 
         private struct PendingPoint {
             let kind: PointKind
+            /// ``kind``'s name. Kept, because every tag of the file is compared
+            /// with it and a raw value is worked out at each read.
             let element: String
             var value: ParsedPoint
         }
@@ -518,6 +527,9 @@ nonisolated private extension GPXImport {
             // No `lowercased()`: it would allocate a `String` for every tag of
             // names that are lower case already.
             path.append(elementName)
+            if let kind = PointKind(rawValue: elementName) {
+                pendingPoint = PendingPoint(kind: kind, element: elementName, value: point(from: attributeDict))
+            }
 
             switch elementName {
             case Element.track:
@@ -532,26 +544,10 @@ nonisolated private extension GPXImport {
                 currentRouteIndex += 1
                 hasOpenRouteSegment = false
                 openRouteSegment()
-            case Element.trackPoint: pendingPoint = PendingPoint(
-                kind: .track,
-                element: elementName,
-                value: point(from: attributeDict)
-            )
-            case Element.routePoint: pendingPoint = PendingPoint(
-                kind: .route,
-                element: elementName,
-                value: point(from: attributeDict)
-            )
-            case Element.waypoint: pendingPoint = PendingPoint(
-                kind: .waypoint,
-                element: elementName,
-                value: point(from: attributeDict)
-            )
-            // A waypoint's own `<link>`. The element is already on `path`, so
-            // its parent is one further back.
+            // A waypoint's own `<link>`.
             case Element.link:
                 guard var point = pendingPoint, point.kind == .waypoint,
-                      path.dropLast().last == point.element,
+                      isDirectChild(of: point.element),
                       let href = attributeDict["href"], let url = URL(string: href),
                       let osm = TrailPlaceOSM(url: url) else { break }
                 point.value.osm = osm
@@ -603,8 +599,7 @@ nonisolated private extension GPXImport {
             element: String,
             value: String
         ) {
-            guard var point = pendingPoint,
-                  path.dropLast().last == point.element else { return }
+            guard var point = pendingPoint, isDirectChild(of: point.element) else { return }
             switch element {
             case Element.elevation: point.value.elevation = Double(value)
             case Element.time:
@@ -622,7 +617,7 @@ nonisolated private extension GPXImport {
 
         private func apply(value: String, for element: String) {
             switch element {
-            case Element.trackPoint, Element.routePoint, Element.waypoint: finishPoint(element)
+            case pendingPoint?.element: finishPoint()
             case Element.name where isMetadataAuthorChild: document.fileWords.metadata.author = value
             // GPX 1.0's `<author>` is the name itself; 1.1's only holds elements.
             case Element.author where isRootChild: document.fileWords.root.author = value
@@ -648,7 +643,7 @@ nonisolated private extension GPXImport {
             }
         }
 
-        /// The element being closed sits directly inside `parent`. Asked for
+        /// The last element of ``path`` sits directly inside `parent`. Asked for
         /// every tag of the file, so it compares one name and builds no array.
         private func isDirectChild(of parent: String) -> Bool {
             path.dropLast().last == parent
@@ -698,8 +693,8 @@ nonisolated private extension GPXImport {
             hasOpenRouteSegment = true
         }
 
-        private func finishPoint(_ element: String) {
-            guard let point = pendingPoint, point.element == element else { return }
+        private func finishPoint() {
+            guard let point = pendingPoint else { return }
             switch point.kind {
             case .track:
                 if !hasOpenTrackSegment { openTrackSegment() }

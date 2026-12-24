@@ -95,8 +95,8 @@ struct GPXMultiTrackPlaceCapTests {
         let contents = try GPXImport.contents(in: Self.file(places: [limit, 50], offTrack: 3))
 
         #expect(contents.tracks.map(\.places.count) == [limit, 50])
-        #expect(contents.tracks[0].placeOffsets == Array(3..<(limit + 3)))
-        #expect(contents.tracks[1].placeOffsets == Array((limit + 3)..<(limit + 53)))
+        #expect(contents.tracks[0].numberedPlaces.map(\.offset) == Array(3..<(limit + 3)))
+        #expect(contents.tracks[1].numberedPlaces.map(\.offset) == Array((limit + 3)..<(limit + 53)))
         #expect(contents.unplacedWaypoints == 3)
     }
 

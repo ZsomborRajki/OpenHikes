@@ -127,16 +127,12 @@ enum HikeImport {
         }
 
         let contents = try await parsed(url)
-        let chosen: [(number: Int, track: GPXImport.Track)]
-        if contents.tracks.count == 1, let only = contents.tracks.first {
-            chosen = [(1, only)]
-        } else {
-            let picks = await choosing(contents.tracks, contents.unplacedWaypoints)
-            guard !picks.isEmpty else { return Imported(hikes: [], unannouncedPlacesPastLimit: 0) }
-            chosen = Set(picks).sorted()
-                .filter { contents.tracks.indices.contains($0) }
-                .map { ($0 + 1, contents.tracks[$0]) }
-        }
+        let asks = contents.tracks.count > 1
+        let picks = asks ? await choosing(contents.tracks, contents.unplacedWaypoints) : [0]
+        guard !picks.isEmpty else { return Imported(hikes: [], unannouncedPlacesPastLimit: 0) }
+        let chosen = Set(picks).sorted()
+            .filter { contents.tracks.indices.contains($0) }
+            .map { (number: $0 + 1, track: contents.tracks[$0]) }
         let placesKept = GPXImport.placesKept(of: chosen.map(\.track))
         let rows = zip(chosen, placesKept).map { pick, kept in
             let (number, track) = pick
@@ -145,9 +141,9 @@ enum HikeImport {
                 places: Array(track.places.prefix(kept)),
                 // Both settled here, on the actor that owns the UI types they
                 // reach: the tint is mixed through SwiftUI's `Color`.
-                title: chosen.count == 1 && contents.tracks.count == 1
-                    ? HikeTitle.imported(trackName: track.name, fileURL: url)
-                    : HikeTitle.imported(trackName: track.name, fileURL: url, trackNumber: number),
+                title: asks
+                    ? HikeTitle.imported(trackName: track.name, fileURL: url, trackNumber: number)
+                    : HikeTitle.imported(trackName: track.name, fileURL: url),
                 tintHex: Hike.randomTintHex()
             )
         }
@@ -156,9 +152,8 @@ enum HikeImport {
         for id in ids { hikes.append(try imported(id, into: modelContext)) }
         // Counted only when nothing asked: the confirmation has already said
         // what the cap would cut.
-        let asked = contents.tracks.count != 1
         let pastLimit = rows.reduce(0) { $0 + $1.track.places.count - $1.places.count }
-        return Imported(hikes: hikes, unannouncedPlacesPastLimit: asked ? 0 : pastLimit)
+        return Imported(hikes: hikes, unannouncedPlacesPastLimit: asks ? 0 : pastLimit)
     }
 
     struct Imported {
@@ -260,20 +255,17 @@ enum HikeImport {
         return hike
     }
 
-    private static func parsed(
-        _ url: URL
-    ) async throws(HikeImportFailure) -> GPXImport.Contents {
-        var contents: GPXImport.Contents
+    /// The file read off the main actor, but inside the importing task, whose
+    /// priority it keeps. Cancelling that task does not stop it, because
+    /// `XMLParser.parse()` checks nothing: ``GPXImport/Limits`` is what bounds
+    /// a parse.
+    @concurrent
+    nonisolated static func parsed(_ url: URL) async throws(HikeImportFailure) -> GPXImport.Contents {
+        assertOffMainThread("GPX parsing and route preparation must stay off the main thread")
         do throws(GPXImport.ImportFailure) {
-            contents = try await GPXImport.loadAllOffMain(from: url)
+            return try GPXImport.loadAll(from: url)
         } catch {
             throw .file(error)
         }
-        // Refusing a one-point track is the import's policy. The parse already
-        // leaves one out beside a track with a line, so what is left here is a
-        // file whose every track is a single point.
-        contents.tracks.removeAll { $0.route.count < 2 }
-        guard !contents.tracks.isEmpty else { throw .file(.tooShort) }
-        return contents
     }
 }

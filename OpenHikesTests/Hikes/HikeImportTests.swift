@@ -43,7 +43,7 @@ struct HikeImportTests {
     </gpx>
     """
 
-    /// One point: a pin, and the file the import's own policy refuses.
+    /// One point: a pin rather than a route.
     private static let singlePointGPX = """
     <?xml version="1.0" encoding="UTF-8"?>
     <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
@@ -311,7 +311,6 @@ struct HikeImportTests {
         #expect(!FileManager.default.fileExists(atPath: copied.path))
     }
 
-    /// The parser hands such a track back, so it is the import that refuses it.
     @Test("a one-point file is refused as a file failure")
     func onePointFileIsTooShort() async throws {
         let sandbox = try Scratch.folder()

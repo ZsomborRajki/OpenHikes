@@ -41,7 +41,7 @@ struct ImportWorkloadTests {
     /// ``gpx(pointCount:)`` written to a file and imported off the main thread.
     private func longTrack(pointCount: Int) async throws -> GPXImport.Track {
         try await withGPXFile(gpx(pointCount: pointCount)) { url in
-            try #require(await GPXImport.loadAllOffMain(from: url).tracks.first)
+            try #require(await HikeImport.parsed(url).tracks.first)
         }
     }
 
@@ -61,11 +61,8 @@ struct ImportWorkloadTests {
     /// dropped frames at 60 Hz, and a 100,000-point multi-day export is
     /// several times that again.
     ///
-    /// The fix is structural rather than clever: `GPXImport` is `nonisolated`
-    /// and takes a `URL`, so `loadAllOffMain` parses on the concurrent executor
-    /// (`@concurrent`) and only the `Hike` construction and insert need the
-    /// main actor. It asserts it is off the main thread, so awaiting it from
-    /// this main-actor-isolated suite is the check.
+    /// `HikeImport.parsed` asserts that it is off the main thread, so awaiting
+    /// it from this main-actor-isolated suite is the check.
     @Test("importing a long recording doesn't block the main thread")
     func longImportStaysOffTheMainThread() async throws {
         let observed = try await longTrack(pointCount: 18_000)

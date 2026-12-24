@@ -56,8 +56,6 @@ nonisolated struct GPXTrackSplit {
     }
 
     private static func blocks(of route: [RouteCoordinate]) -> [Block] {
-        // The import leaves a one-point track out after this split, and a
-        // waypoint handed to it would go with it, uncounted.
         guard route.count > 1 else { return [] }
         let runs = route.trailRuns
         let pieces = runs.walkedLegs.map { Piece(start: route[$0].clCoordinate, end: route[$0 + 1].clCoordinate) }
