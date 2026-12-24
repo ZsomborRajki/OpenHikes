@@ -826,6 +826,9 @@ extension OpenHikesView {
         guard let name = AppLaunchEnvironment.launch.seededRecordingFixtureName,
               let directory = AppLaunchEnvironment.recordingJournalDirectory(),
               await SeededRecordingFixture.write(fixture: name, into: directory) else { return }
+        if AppLaunchEnvironment.launch.leavesRecordingUnreadable {
+            SeededRecordingFixture.makeUnreadable(in: directory)
+        }
         await appModel.hikeRecorder.recoverOpenSession(automaticallyResume: true)
     }
     #endif

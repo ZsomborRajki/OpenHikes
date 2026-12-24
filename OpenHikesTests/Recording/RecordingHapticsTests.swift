@@ -11,7 +11,7 @@ import Testing
 ///
 /// The table itself is pinned in the shared package by `HapticWalkStateTests`,
 /// on states with names of their own. What is only true *here* is the
-/// projection: which of this recorder's eight phases becomes which state, and
+/// projection: which of this recorder's phases becomes which state, and
 /// therefore which of its real transitions a hiker feels. That is what these
 /// assert, in terms of `HikeRecorder.Phase` rather than of the shared enum, so
 /// a phase renamed or re-pointed fails here rather than silently changing what
@@ -70,6 +70,9 @@ struct RecordingHapticsTests {
         #expect(moment(.recovering, .waitingForFix) == nil)
         #expect(moment(.recovering, .paused) == nil)
         #expect(moment(.recovering, .failed(.storageUnavailable)) == .walkFailed)
+        #expect(moment(.recovering, .unreadableJournal()) == .walkFailed)
+        #expect(moment(.unreadableJournal(), .recovering) == nil)
+        #expect(moment(.unreadableJournal(), .unreadableJournal(discardRefused: true)) == nil)
     }
 
     /// `waitingForFix` and `recovering` are different phases and the same

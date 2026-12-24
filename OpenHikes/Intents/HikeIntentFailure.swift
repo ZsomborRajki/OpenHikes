@@ -46,6 +46,12 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     /// The whole sentence is the description, as for
     /// ``needsLocationPermission``.
     case recordingNeedsDiscardChoice
+    /// An interrupted recording that cannot be read, which nothing may start
+    /// over and only the recording screen can discard.
+    ///
+    /// The whole sentence is the description, as for
+    /// ``needsLocationPermission``.
+    case recordingUnreadable
     /// The store could not be read. The error's own text is logged.
     case storage
     /// Asked to start a recording while a walk is under way along `trail`, which
@@ -72,6 +78,9 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
                 Open OpenHikes to discard it or keep recording.
                 """
         )
+        case .recordingUnreadable: String(
+            localized: "Your interrupted recording can’t be read right now. Open OpenHikes to try again or discard it."
+        )
         case .recording(let failure): failure.errorDescription
         case .hikeNotFound: String(localized: "That hike isn’t in OpenHikes any more.")
         case .noHikesYet: String(localized: "There aren’t any hikes in OpenHikes yet.")
@@ -83,7 +92,7 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     var recoverySuggestion: String? {
         switch self {
         case .alreadyRecording, .hikeNotFound, .noActiveRecording, .notPaused, .noHikesYet, .nothingWalkedYet,
-            .needsLocationPermission, .recordingNeedsDiscardChoice, .walking:
+            .needsLocationPermission, .recordingNeedsDiscardChoice, .recordingUnreadable, .walking:
             nil
         case .busyFinishing: String(localized: "Try again in a moment.")
         case .recording(let failure): failure.recoverySuggestion

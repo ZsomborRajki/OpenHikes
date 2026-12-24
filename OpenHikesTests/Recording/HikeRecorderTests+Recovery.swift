@@ -68,17 +68,12 @@ extension HikeRecorderTests {
         #expect(!FileManager.default.fileExists(atPath: journal.journalURL.path))
     }
 
-    /// A start deletes the journal and its draft, so one that nobody has been
-    /// told about yet is explained first.
-    @Test("a recording the launch could not read back is shown from the Home Screen, not started over")
-    func unreadableJournalIsNotStartedOver() async throws {
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.close()
-        let points = try Data(contentsOf: journal.journalURL)
-        let damaged = Data("not a recording".utf8)
-        try damaged.write(to: journal.metadataURL)
-        let recorder = makeRecorder(automaticallyRecovers: true)
+    @Test("a location refusal is asked about again from the Home Screen, not shown in place of a start")
+    func locationRefusalIsAskedAgain() async {
+        source.authorization = .denied
+        let recorder = makeRecorder()
+        await recorder.start()
+        #expect(recorder.phase == .failed(.locationDenied))
         let requests = HikeOpenRequests()
         let sent = FeedReader(requests.links())
         let entry = RecordingEntry(
@@ -87,31 +82,11 @@ extension HikeRecorderTests {
             openRequests: requests
         )
 
+        source.authorization = .authorized
         entry.requestFromHomeScreen()
         await settleDelegateHop(until: "the screen to be asked for") { sent.received.count == 1 }
 
-        #expect(sent.received.last == TrailWidgetDeepLink.recordingURL())
-        #expect(recorder.hasStorageFailureToShow)
-        #expect(recorder.hasScreenToShow, "the screen is where the failure is explained")
-        #expect(source.startCount == 0)
-        #expect(try Data(contentsOf: journal.metadataURL) == damaged)
-        #expect(try Data(contentsOf: journal.journalURL) == points)
-
-        // Told, the hiker may start over.
-        recorder.dismissFailure()
-        entry.requestFromHomeScreen()
-        await settleDelegateHop(until: "the screen to be asked for again") { sent.received.count == 2 }
         #expect(source.startCount == 1)
-    }
-
-    @Test("a location refusal is asked about again, not shown in place of a start")
-    func locationRefusalIsNotAStorageFailure() async {
-        source.authorization = .denied
-        let recorder = makeRecorder()
-        await recorder.start()
-
-        #expect(recorder.phase == .failed(.locationDenied))
-        #expect(!recorder.hasStorageFailureToShow)
     }
 
     @Test("an explicitly paused session stays paused after relaunch")

@@ -50,6 +50,15 @@ nonisolated enum SeededRecordingFixture {
         }
     }
 
+    /// Takes the permissions off the recording's files, which can then be
+    /// deleted and not read, as before the phone's first unlock.
+    static func makeUnreadable(in directory: URL) {
+        let journal = TrackJournal(directory: directory)
+        for url in [journal.journalURL, journal.metadataURL] {
+            try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        }
+    }
+
     /// The route's points up to `meters` along it, each moved by the same
     /// amount so the last of them was taken at `end`.
     ///

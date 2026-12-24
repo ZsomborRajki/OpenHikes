@@ -81,7 +81,7 @@ enum HikeRowActivity {
         case .recording: TrailListBadge(title: String(localized: "Recording"), tint: .red)
         case .paused: TrailListBadge(title: String(localized: "Paused"), tint: .secondary)
         case .saving: TrailListBadge(title: String(localized: "Saving"), tint: .orange)
-        case .failed: TrailListBadge(title: String(localized: "Needs Attention"), tint: .red)
+        case .unreadableJournal, .failed: TrailListBadge(title: String(localized: "Needs Attention"), tint: .red)
         }
     }
 }

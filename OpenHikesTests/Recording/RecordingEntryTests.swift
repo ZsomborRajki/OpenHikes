@@ -221,6 +221,29 @@ struct RecordingEntryTests {
         #expect(!entry.walkEndRefused)
     }
 
+    /// An interrupted recording that cannot be read holds every Start: ended
+    /// first, the walk would have had no recording to go into.
+    @Test("recording instead of a walk leaves it under way while another recording is in the way")
+    func recordInsteadKeepsTheWalkBesideARecording() async {
+        let requests = HikeOpenRequests()
+        let sent = FeedReader(requests.links())
+        let entry = RecordingEntry(
+            isLive: { true },
+            start: { _ in Issue.record("nothing may start over a recording") },
+            walkUnderWay: { "Ridge Loop" },
+            takeOverWalk: {
+                Issue.record("the walk has no recording to go into")
+                return .refused
+            },
+            openRequests: requests
+        )
+
+        entry.recordInsteadOfWalk()
+        await settleDelegateHop(until: "the screen to be asked for") { sent.received.count == 1 }
+
+        #expect(sent.received.last == TrailWidgetDeepLink.recordingURL())
+    }
+
     /// Two taps are two requests, for the reason ``HikeOpenRequests`` sends
     /// each one: a recording screen closed and asked for again has to open.
     @Test("each tap is its own request")

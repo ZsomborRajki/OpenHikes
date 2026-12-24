@@ -156,6 +156,10 @@ nonisolated enum AppLaunchEnvironment {
         /// ``SeededRecordingFixture``.
         var seededRecordingFixtureName: String? { name(after: "--ui-test-seed-recording=") }
 
+        /// Whether that recording cannot be read by this launch: see
+        /// ``SeededRecordingFixture/makeUnreadable(in:)``.
+        var leavesRecordingUnreadable: Bool { has("--ui-test-unreadable-recording") }
+
         // MARK: - Stand-ins for a server
 
         // A launch under test that names none of these has no such source at

@@ -52,6 +52,7 @@ struct MapActivityCapsuleTests {
         #expect(MapActivityCapsule.pause(for: .idle, hasSession: false) == nil)
         #expect(MapActivityCapsule.pause(for: .recovering, hasSession: false) == nil)
         #expect(MapActivityCapsule.pause(for: .saving, hasSession: true) == nil)
+        #expect(MapActivityCapsule.pause(for: .unreadableJournal(), hasSession: false) == nil)
         #expect(MapActivityCapsule.pause(for: .failed(.tooShort), hasSession: true) == nil)
     }
 

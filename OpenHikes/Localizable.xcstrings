@@ -139484,6 +139484,118 @@
         }
       }
     },
+    "The recording couldn’t be discarded. Try again later." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam se nepodařilo zahodit. Zkuste to znovu později."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufzeichnung konnte nicht verworfen werden. Versuche es später erneut."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η απόρριψη της εγγραφής. Δοκιμάστε ξανά αργότερα."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido descartar la grabación. Inténtalo de nuevo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de supprimer l’enregistrement. Réessayez plus tard."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snimka se nije mogla odbaciti. Pokušajte ponovno kasnije."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rögzítést nem sikerült elvetni. Próbálja újra később."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile scartare la registrazione. Riprova più tardi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を破棄できませんでした。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De opname kon niet worden verwijderd. Probeer het later opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się odrzucić nagrania. Spróbuj ponownie później."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível descartar a gravação. Tente novamente mais tarde."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível eliminar a gravação. Volte a tentar mais tarde."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înregistrarea nu a putut fi abandonată. Reîncercați mai târziu."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось удалить запись. Повторите попытку позже."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen kunde inte kastas. Försök igen senare."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt silinemedi. Daha sonra yeniden deneyin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося видалити запис. Спробуйте ще раз пізніше."
+          }
+        }
+      }
+    },
     "The recording has not been finished yet." : {
       "localizations" : {
         "cs" : {
@@ -162924,6 +163036,230 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сховище iCloud заповнено. Звільніть місце, щоб продовжити синхронізацію походів."
+          }
+        }
+      }
+    },
+    "Your interrupted recording can’t be read right now. Open OpenHikes to try again or discard it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Váš přerušený záznam teď nelze načíst. Otevřete OpenHikes a zkuste to znovu, nebo ho zahoďte."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine unterbrochene Aufzeichnung kann gerade nicht gelesen werden. Öffne OpenHikes, um es erneut zu versuchen oder sie zu verwerfen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν είναι δυνατή η ανάγνωση της διακοπείσας εγγραφής σας αυτήν τη στιγμή. Ανοίξτε το OpenHikes για να δοκιμάσετε ξανά ή να την απορρίψετε."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu grabación interrumpida no se puede leer en este momento. Abre OpenHikes para volver a intentarlo o descartarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire votre enregistrement interrompu pour le moment. Ouvrez OpenHikes pour réessayer ou le supprimer."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaša se prekinuta snimka trenutačno ne može pročitati. Otvorite OpenHikes kako biste pokušali ponovno ili je odbacili."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A megszakadt rögzítését most nem lehet beolvasni. Nyissa meg az OpenHikest az újrapróbáláshoz vagy az elvetéséhez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere la tua registrazione interrotta in questo momento. Apri OpenHikes per riprovare o scartarla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中断された記録を現在読み込めません。もう一度試すか破棄するには、OpenHikesを開いてください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je onderbroken opname kan nu niet worden gelezen. Open OpenHikes om het opnieuw te proberen of haar te verwijderen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można teraz odczytać Twojego przerwanego nagrania. Otwórz OpenHikes, aby spróbować ponownie lub je odrzucić."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler sua gravação interrompida agora. Abra o OpenHikes para tentar novamente ou descartá-la."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler a sua gravação interrompida neste momento. Abra o OpenHikes para voltar a tentar ou para a eliminar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înregistrarea dvs. întreruptă nu poate fi citită acum. Deschideți OpenHikes pentru a reîncerca sau a o abandona."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас не удается прочитать вашу прерванную запись. Откройте OpenHikes, чтобы повторить попытку или удалить ее."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din avbrutna inspelning kan inte läsas just nu. Öppna OpenHikes för att försöka igen eller kasta den."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kesintiye uğrayan kaydınız şu anda okunamıyor. Yeniden denemek ya da onu silmek için OpenHikes’ı açın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз не вдається прочитати ваш перерваний запис. Відкрийте OpenHikes, щоб спробувати ще раз або видалити його."
+          }
+        }
+      }
+    },
+    "Your interrupted recording can’t be read right now. Try again, or discard it to start a new one." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Váš přerušený záznam teď nelze načíst. Zkuste to znovu, nebo ho zahoďte a začněte nový."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine unterbrochene Aufzeichnung kann gerade nicht gelesen werden. Versuche es erneut oder verwirf sie, um eine neue zu starten."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν είναι δυνατή η ανάγνωση της διακοπείσας εγγραφής σας αυτήν τη στιγμή. Δοκιμάστε ξανά ή απορρίψτε την για να ξεκινήσετε νέα."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu grabación interrumpida no se puede leer en este momento. Inténtalo de nuevo o descártala para empezar una nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire votre enregistrement interrompu pour le moment. Réessayez, ou supprimez-le pour en commencer un nouveau."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaša se prekinuta snimka trenutačno ne može pročitati. Pokušajte ponovno ili je odbacite kako biste započeli novu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A megszakadt rögzítését most nem lehet beolvasni. Próbálja újra, vagy vesse el, és indítson újat."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere la tua registrazione interrotta in questo momento. Riprova, oppure scartala per iniziarne una nuova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中断された記録を現在読み込めません。もう一度試すか、破棄して新しい記録を開始してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je onderbroken opname kan nu niet worden gelezen. Probeer het opnieuw, of verwijder haar om een nieuwe te starten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można teraz odczytać Twojego przerwanego nagrania. Spróbuj ponownie lub odrzuć je, aby rozpocząć nowe."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler sua gravação interrompida agora. Tente novamente ou descarte-a para começar uma nova."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler a sua gravação interrompida neste momento. Volte a tentar ou elimine-a para começar uma nova."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înregistrarea dvs. întreruptă nu poate fi citită acum. Reîncercați sau abandonați-o pentru a începe una nouă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас не удается прочитать вашу прерванную запись. Повторите попытку или удалите ее, чтобы начать новую."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din avbrutna inspelning kan inte läsas just nu. Försök igen, eller kasta den för att starta en ny."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kesintiye uğrayan kaydınız şu anda okunamıyor. Yeniden deneyin ya da yeni bir kayıt başlatmak için onu silin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз не вдається прочитати ваш перерваний запис. Спробуйте ще раз або видаліть його, щоб почати новий."
           }
         }
       }

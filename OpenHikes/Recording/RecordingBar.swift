@@ -63,8 +63,9 @@ private struct RecordingBarStatus: View {
     }
 }
 
-/// The recording's clock and how far it has come. Its own view because the
-/// distance moves per fix. Drawn by the bar and by the map's capsule alike.
+/// The recording's clock and how far it has come, and nothing of one that
+/// cannot be read. Its own view because the distance moves per fix. Drawn by
+/// the bar and by the map's capsule alike.
 struct RecordingClockAndDistance: View {
     let recorder: HikeRecorder
 
@@ -74,7 +75,9 @@ struct RecordingClockAndDistance: View {
                 ActivityClock(elapsed: recorder.elapsedSeconds(), isRunning: true)
                 Text(verbatim: "·").accessibilityHidden(true)
             }
-            Text(HikeFormat.length(recorder.stats.distanceMeters))
+            if !recorder.isJournalUnreadable {
+                Text(HikeFormat.length(recorder.stats.distanceMeters))
+            }
         }
     }
 }
@@ -95,15 +98,15 @@ private struct RecordingPauseButton: View {
             Button("Resume", systemImage: "play.fill") {
                 Task { await recorder.resume() }
             }
-        case .idle, .recovering, .saving, .failed:
+        case .idle, .recovering, .saving, .unreadableJournal, .failed:
             EmptyView()
         }
     }
 }
 
 /// Stop while there is a recording to stop, Start while there is none, and a
-/// spinner while one is being recovered or saved. A failed save says what it
-/// needs in ``RecordingCard``.
+/// spinner while one is being recovered or saved. A failed save, and a
+/// recording that cannot be read, say what they need in ``RecordingCard``.
 private struct RecordingBarAction: View {
     let recorder: HikeRecorder
     let entry: RecordingEntry
@@ -122,7 +125,7 @@ private struct RecordingBarAction: View {
             .prominentGlassButtonStyle()
             .tint(.red)
             .accessibilityIdentifier("recording-stop")
-        case .failed:
+        case .unreadableJournal, .failed:
             EmptyView()
         }
     }

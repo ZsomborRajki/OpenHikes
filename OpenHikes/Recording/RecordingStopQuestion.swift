@@ -73,8 +73,9 @@ final class RecordingStopQuestion {
         }
     }
 
-    /// Asks whether to throw the recording away: a failed save's *Discard
-    /// Recording*, on the screen of the recording it is about.
+    /// Asks whether to throw the recording away: the *Discard Recording* of a
+    /// failed save or an unreadable recording, on the screen of the recording
+    /// it is about.
     func confirmDiscard() {
         askedSession = recorder.sessionID
         isConfirmingDiscard = true

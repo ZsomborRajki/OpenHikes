@@ -2,17 +2,18 @@
 //  RecordingCard.swift
 //  OpenHikes
 //
-//  The recording screen's card: the trail underfoot, what a failed save needs,
-//  the notices, and the numbers. The phase and the controls are the bar's,
-//  which is on screen at every detent: see ``RecordingBar``.
+//  The recording screen's card: the trail underfoot, what a failed save or an
+//  unreadable recording needs, the notices, and the numbers. The phase and the
+//  controls are the bar's, which is on screen at every detent: see
+//  ``RecordingBar``.
 
 import Foundation
 import SwiftUI
 
 struct RecordingCard: View {
     let recorder: HikeRecorder
-    /// Asked when a failed save's recording is to be thrown away, and what
-    /// saves it again.
+    /// Asked when a recording that failed to save or cannot be read is to be
+    /// thrown away, and what saves it again.
     let question: RecordingStopQuestion
 
     /// Reads only what moves a handful of times a session. What moves per fix
@@ -25,10 +26,13 @@ struct RecordingCard: View {
             // First under the trail, so that a failed save is in view at the
             // sheet's middle height.
             phaseContent
-            RecordingRecoveryNotice(recorder: recorder)
-            RecordingConditionsNotice(recorder: recorder)
-            RecordingStatsSection(recorder: recorder)
-            RecordingSegmentSection(stats: recorder.stats)
+            // None of it is known of a recording that cannot be read.
+            if !recorder.isJournalUnreadable {
+                RecordingRecoveryNotice(recorder: recorder)
+                RecordingConditionsNotice(recorder: recorder)
+                RecordingStatsSection(recorder: recorder)
+                RecordingSegmentSection(stats: recorder.stats)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -63,9 +67,30 @@ struct RecordingCard: View {
                 .prominentGlassButtonStyle()
                 .frame(maxWidth: .infinity)
             }
+        case .unreadableJournal(let discardRefused):
+            unreadableContent(discardRefused: discardRefused)
         default:
             EmptyView()
         }
+    }
+
+    private func unreadableContent(discardRefused: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Your interrupted recording can’t be read right now. Try again, or discard it to start a new one.")
+            .accessibilityIdentifier("recording-unreadable")
+            if discardRefused {
+                Text("The recording couldn’t be discarded. Try again later.")
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("recording-discard-refused")
+            }
+            Button("Try Again") { recorder.retryRecovery() }
+                .prominentGlassButtonStyle()
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("recording-read-again")
+            discardButton
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var discardButton: some View {
