@@ -194,6 +194,25 @@ struct TrailStopNamerChainTests {
         #expect(ground.heightAsks == 3, "the spot was asked about once, and the stop after it once")
     }
 
+    @Test("a stop nothing had named is told its spot's name again too, without asking")
+    func aSpotsNameIsKept() async {
+        let ground = StubTrailStopGround(trail: .named("Rinnkendlsteig"), height: 1420)
+        let (namer, described) = Self.namer(ground)
+        let id = UUID()
+        namer.nameUnnamed(in: [TrailWaypoint(coordinate: Self.spot, id: id)])
+        await settleDelegateHop(until: "the first spot's height") { described.heights.count == 1 }
+        ground.setTrail(.named("Königsweg"))
+        namer.nameUnnamed(in: [TrailWaypoint(coordinate: Self.coordinate(Ridge.north), id: id)])
+        await settleDelegateHop(until: "the second spot's height") { described.heights.count == 2 }
+
+        namer.nameUnnamed(in: [TrailWaypoint(coordinate: Self.spot, id: id)])
+
+        #expect(described.names == ["Rinnkendlsteig", "Königsweg", "Rinnkendlsteig"])
+        #expect(described.heights == [1420, 1420, 1420])
+        await Self.measureAFollowingStop(namer, ground, described)
+        #expect(ground.trailAsks == 2)
+    }
+
     // MARK: - The second look at the path
 
     /// The start goes down before the leg that fetches the graph under it, so
@@ -259,10 +278,11 @@ struct TrailStopNamerChainTests {
         gate.open()
 
         await settleDelegateHop(until: "the path to name the stop") { !described.names.isEmpty }
+        await Self.measureAFollowingStop(namer, ground, described)
         #expect(described.names == ["Rinnkendlsteig"])
         #expect(ground.trailAsks == 2)
         #expect(geocoder.asked == 1, "the second look is at the path alone")
-        #expect(described.heights == [1420])
+        #expect(described.heights == [1420, Self.followingHeight])
     }
 
     @Test("two legs that land while a second look is out have the path asked about once more")
