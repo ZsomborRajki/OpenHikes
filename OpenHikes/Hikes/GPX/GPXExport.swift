@@ -26,7 +26,9 @@ nonisolated enum GPXExport {
         /// The hike's anchored photographs, in its own order. See
         /// ``Photograph``.
         var photographs: [Photograph] = []
-        /// The places marked along the trail, in along-route order.
+        /// The places marked along the trail, as ``Hike/places`` gives them. The
+        /// writer orders them along ``route``: the rows a screen holds can lack
+        /// one that is still being measured (``HikePlaceRows``).
         var places: [TrailPlace] = []
     }
 
@@ -238,7 +240,7 @@ nonisolated private extension GPXExport {
     /// place the hiker called *Photo* from a photograph
     /// (``GPXImport/isPhotograph(symbol:name:isTimed:hasUnusableTime:photographName:)``).
     static func appendPlaces(_ track: Track, to xml: inout String) {
-        for place in track.places {
+        for place in TrailPlaceOrder.ordered(track.places, along: track.route).map(\.place) {
             let latitude = place.latitude.formatted(coordinateStyle)
             let longitude = formattedLongitude(place.longitude)
             xml += "  <wpt lat=\"\(latitude)\" lon=\"\(longitude)\">\n"
@@ -529,13 +531,12 @@ extension GPXExport.Track {
     /// route would not say whose it is. A file's own author wins where both
     /// exist.
     init(hike: Hike) {
-        self.init(hike: hike, route: hike.route, places: hike.orderedPlaces.map(\.place))
+        self.init(hike: hike, route: hike.route)
     }
 
-    /// The same, along `route` and with `places` in its order, as a hike's
-    /// screen holds them: reading the hike's own line here would decode all of
-    /// it on the main actor.
-    init(hike: Hike, route: [RouteCoordinate], places: [TrailPlace]) {
+    /// The same, along `route` as a hike's screen holds it: reading the hike's
+    /// own line here would decode all of it on the main actor.
+    init(hike: Hike, route: [RouteCoordinate]) {
         self.init(
             name: hike.displayTitle,
             trackDescription: hike.trackDescription,
@@ -551,7 +552,7 @@ extension GPXExport.Track {
                     credit: CommonsPhotoCredit(photo)
                 )
             },
-            places: places
+            places: hike.places
         )
     }
 }

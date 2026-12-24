@@ -183,11 +183,10 @@ nonisolated extension HikeArchive {
 
 @MainActor
 extension HikeArchive {
-    /// Reads `hike` where its SwiftData context lives. `route` and `places` are
-    /// the ones the hike's screen holds: see
-    /// ``GPXExport/Track/init(hike:route:places:)``.
-    init(hike: Hike, route: [RouteCoordinate], places: [TrailPlace]) {
-        var track = GPXExport.Track(hike: hike, route: route, places: places)
+    /// Reads `hike` where its SwiftData context lives. `route` is the one the
+    /// hike's screen holds: see ``GPXExport/Track/init(hike:route:)``.
+    init(hike: Hike, route: [RouteCoordinate]) {
+        var track = GPXExport.Track(hike: hike, route: route)
         track.photographs = []
         self.init(
             track: track,

@@ -53,7 +53,7 @@ struct HikeDeletionTests {
         try HikeDeletion.delete([hike], store: sandbox.store)
 
         #expect(hike.modelContext == nil, "the save detached it")
-        let payload = GPXExport.Track(hike: hike, route: Fixture.ridgeRoute, places: [])
+        let payload = GPXExport.Track(hike: hike, route: Fixture.ridgeRoute)
         #expect(payload.photographs.count == 1, "the Share tile's payload, built as the pop draws the screen")
         #expect(hike.orderedPhotos.count == 1, "the gallery")
         #expect(hike.surfaceMetersByCategory == ["paved": 400], "the surface section")

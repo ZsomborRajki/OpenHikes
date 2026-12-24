@@ -23,8 +23,6 @@ struct HikeActionRow<OfflineTile: View>: View {
     let hike: Hike
     /// The tiles that need a line wait for it to land.
     let line: ShownLine
-    /// `nil` where there is no map: see ``HikePlaceRows``.
-    var placeRows: HikePlaceRows?
     /// `nil` for a launch that must not reach the public database: see
     /// ``OpenHikesModel/makeHikeLinkPublisher()``.
     let hikeLinks: HikeLinkSharing?
@@ -50,7 +48,6 @@ struct HikeActionRow<OfflineTile: View>: View {
         hike: Hike,
         line: ShownLine,
         share: WalkShareSession,
-        placeRows: HikePlaceRows? = nil,
         hikeLinks: HikeLinkSharing? = nil,
         watch: WatchSessionCoordinator? = nil,
         onZoom: @escaping () -> Void,
@@ -58,7 +55,6 @@ struct HikeActionRow<OfflineTile: View>: View {
     ) {
         self.hike = hike
         self.line = line
-        self.placeRows = placeRows
         self.hikeLinks = hikeLinks
         self.watch = watch
         self.share = share
@@ -196,11 +192,7 @@ struct HikeActionRow<OfflineTile: View>: View {
         @ViewBuilder label: () -> some View
     ) -> some View {
         ShareLink(
-            item: HikeGPXFile(track: GPXExport.Track(
-                hike: hike,
-                route: route,
-                places: hike.orderedPlaces(along: route, preparedBy: placeRows).map(\.place)
-            )),
+            item: HikeGPXFile(track: GPXExport.Track(hike: hike, route: route)),
             preview: SharePreview(
                 hike.displayTitle,
                 icon: Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
@@ -233,12 +225,10 @@ struct HikeActionRow<OfflineTile: View>: View {
     @ViewBuilder
     private func linkButtons(through sharing: HikeLinkSharing) -> some View {
         Button {
-            let route = line.current?.route ?? []
             let source = HikeLinkDocument.Source(
                 hike: hike,
-                route: route,
-                distanceMeters: line.current?.distanceMeters ?? hike.distanceMeters,
-                places: hike.orderedPlaces(along: route, preparedBy: placeRows).map(\.place)
+                route: line.current?.route ?? [],
+                distanceMeters: line.current?.distanceMeters ?? hike.distanceMeters
             )
             linkRequest.share(hike, source: source, through: sharing)
         } label: {

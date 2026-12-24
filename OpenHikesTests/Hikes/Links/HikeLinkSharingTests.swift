@@ -34,7 +34,7 @@ struct HikeLinkSharingTests {
     }
 
     private func source() -> HikeLinkDocument.Source {
-        HikeLinkDocument.Source(hike: hike, route: hike.route, distanceMeters: hike.distanceMeters, places: [])
+        HikeLinkDocument.Source(hike: hike, route: hike.route, distanceMeters: hike.distanceMeters)
     }
 
     private func rows() throws -> [HikeShareLink] {

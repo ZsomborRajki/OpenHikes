@@ -22,11 +22,7 @@ extension HikeActionRow {
     /// Nothing is copied or zipped until a destination is picked.
     func archiveLink(_ route: [RouteCoordinate]) -> some View {
         ShareLink(
-            item: HikeArchiveFile(archive: HikeArchive(
-                hike: hike,
-                route: route,
-                places: hike.orderedPlaces(along: route, preparedBy: placeRows).map(\.place)
-            )),
+            item: HikeArchiveFile(archive: HikeArchive(hike: hike, route: route)),
             preview: SharePreview(
                 hike.displayTitle,
                 icon: Image(systemName: "photo.on.rectangle.angled")
