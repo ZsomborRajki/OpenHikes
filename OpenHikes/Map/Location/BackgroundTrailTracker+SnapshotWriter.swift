@@ -49,7 +49,10 @@ extension BackgroundTrailTracker {
             return generation.matches(revision)
         }
 
-        /// A launch sweep's static route, unless this feed owns the trail.
+        /// A sweep's static route, unless this feed owns the trail, whose own
+        /// copy is filed where its mirror is missing: the launch's prune keeps
+        /// the selected trail's, and a walk holds this feed while another trail
+        /// is selected.
         ///
         /// Asked after the route is built, because ownership can change
         /// meanwhile, and on this actor: `SharedStore.save` writes the per-hike
@@ -57,8 +60,11 @@ extension BackgroundTrailTracker {
         /// see the former selection and overwrite the live copy.
         func savePinned(_ snapshot: SharedTrailSnapshot) {
             assertOffMainThread("Pinned widget snapshot writes must stay off the main thread")
-            guard !ownsTrail(snapshot.hikeID) else { return }
-            SharedStore.saveTrailSnapshot(snapshot)
+            guard let live = SharedStore.load(), live.hikeID == snapshot.hikeID else {
+                SharedStore.saveTrailSnapshot(snapshot)
+                return
+            }
+            if !SharedStore.hasTrailSnapshot(for: live.hikeID) { SharedStore.saveTrailSnapshot(live) }
         }
 
         /// Whether the selected file holds `hikeID`'s trail. Each write of that

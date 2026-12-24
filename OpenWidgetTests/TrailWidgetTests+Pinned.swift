@@ -63,6 +63,14 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         let entry = TrailWidgetProvider.currentEntry(pinnedTo: UUID())
 
         #expect(entry.snapshot == nil)
+        #expect(entry.isPinned)
+    }
+
+    @Test("a widget following the selection is not pinned, with a trail selected or none")
+    func aFollowingWidgetIsNotPinned() {
+        #expect(!TrailWidgetProvider.currentEntry().isPinned)
+        SharedStore.save(Self.snapshot(title: "Selected Trail"))
+        #expect(!TrailWidgetProvider.currentEntry().isPinned)
     }
 
     // MARK: A pinned trail nobody is walking

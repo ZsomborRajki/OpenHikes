@@ -21,12 +21,14 @@ nonisolated final class SerialAsyncQueue: Sendable {
 
     private let continuation: AsyncStream<Operation>.Continuation
 
-    init() {
+    /// - Parameter priority: what the operations run at, or `nil` for the
+    ///   priority of whoever makes the queue.
+    init(priority: TaskPriority? = nil) {
         let (stream, streamContinuation) = AsyncStream<Operation>.makeStream(
             bufferingPolicy: .unbounded
         )
         continuation = streamContinuation
-        Task {
+        Task(priority: priority) {
             for await operation in stream {
                 await operation()
             }

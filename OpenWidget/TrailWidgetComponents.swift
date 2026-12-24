@@ -208,24 +208,53 @@ struct TrailWidgetProgressBar: View {
     }
 }
 
-/// What both Home Screen widgets show until a trail is selected in the app.
+/// What both Home Screen widgets show with no trail to draw: none is selected
+/// in the app, or the app has filed nothing for the one the widget is set to.
+///
+/// **The second has to be true of a deleted hike too.** The widget cannot tell
+/// one from a trail the app has yet to file, because ``SharedHikeCatalog`` goes
+/// on listing it until the next launch. So it never promises that opening the
+/// app is enough.
 struct TrailWidgetEmptyState: View {
-    private static let spacing: Double = 6
+    let isPinned: Bool
+
+    private enum Metrics {
+        static let spacing: Double = 6
+        static let lineSpacing: Double = 2
+        static let minimumScale: Double = 0.75
+    }
 
     var body: some View {
-        VStack(spacing: Self.spacing) {
-            Image(systemName: "figure.hiking")
-                .font(.title2)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text("Select a trail in OpenHikes")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        // The longest translations fill the smallest widget without the glyph.
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: Metrics.spacing) {
+                Image(systemName: "figure.hiking")
+                    .font(.title2)
+                    .accessibilityHidden(true)
+                message
+            }
+            message
         }
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .minimumScaleFactor(Metrics.minimumScale)
+        .accessibilityElement(children: .combine)
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    private var message: some View {
+        VStack(spacing: Metrics.lineSpacing) {
+            if isPinned {
+                Text("Trail not loaded")
+                    .fontWeight(.semibold)
+                Text("Open OpenHikes or choose another trail")
+            } else {
+                Text("Select a trail in OpenHikes")
+            }
+        }
+        .font(.caption)
     }
 }
 

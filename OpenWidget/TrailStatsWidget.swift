@@ -64,7 +64,7 @@ struct TrailStatsEntryView: View {
                 family: family
             )
         } else {
-            TrailWidgetEmptyState()
+            TrailWidgetEmptyState(isPinned: entry.isPinned)
         }
     }
 }

@@ -26,6 +26,8 @@ enum TrailWidgetAccessorySubject: Equatable {
     case empty
     case recording(SharedRecordingSnapshot)
     case trail(SharedTrailSnapshot)
+    /// Set to a trail the app has filed nothing for: ``TrailWidgetEmptyState``.
+    case unloaded
 
     init(entry: TrailWidgetEntry) {
         if let recording = entry.recordingSnapshot {
@@ -33,7 +35,7 @@ enum TrailWidgetAccessorySubject: Equatable {
         } else if let snapshot = entry.snapshot {
             self = .trail(snapshot)
         } else {
-            self = .empty
+            self = entry.isPinned ? .unloaded : .empty
         }
     }
 
@@ -41,7 +43,7 @@ enum TrailWidgetAccessorySubject: Equatable {
     /// one trail's name and speak another's.
     var title: String {
         switch self {
-        case .empty: String(localized: "OpenHikes")
+        case .empty, .unloaded: String(localized: "OpenHikes")
         case let .recording(recording): recording.title
         case let .trail(trail): trail.title
         }
@@ -52,6 +54,7 @@ enum TrailWidgetAccessorySubject: Equatable {
         case .empty: String(localized: "Select a trail")
         case let .recording(recording): recording.statusText
         case let .trail(trail): trail.statusText
+        case .unloaded: String(localized: "Trail not loaded")
         }
     }
 }

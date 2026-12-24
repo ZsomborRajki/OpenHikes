@@ -44,6 +44,17 @@ struct SerialAsyncQueueTests {
         #expect(await recorder.values == Array(0..<50))
     }
 
+    @Test("operations run at the priority the queue was made with")
+    func runsAtItsPriority() async {
+        let queue = SerialAsyncQueue(priority: .utility)
+
+        let priority = await withCheckedContinuation { continuation in
+            queue.enqueue { continuation.resume(returning: Task.currentPriority) }
+        }
+
+        #expect(priority == .utility)
+    }
+
     @Test("only one operation runs at a time")
     func runsOneAtATime() async {
         let queue = SerialAsyncQueue()

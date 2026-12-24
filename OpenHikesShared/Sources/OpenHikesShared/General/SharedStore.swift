@@ -103,6 +103,12 @@ public enum SharedStore {
         return snapshot?.hikeID == hikeID ? snapshot : nil
     }
 
+    /// Whether one hike has a snapshot, without reading it: the app asks for
+    /// every pinned trail each time it comes to the front.
+    public static func hasTrailSnapshot(for hikeID: UUID) -> Bool {
+        url(File.ofHike(hikeID), in: Directory.trails).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
     public static func saveTrailSnapshot(_ snapshot: SharedTrailSnapshot) {
         write(snapshot, to: File.ofHike(snapshot.hikeID), in: Directory.trails)
     }

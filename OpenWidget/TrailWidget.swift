@@ -32,6 +32,9 @@ struct TrailWidgetEntry: TimelineEntry {
     /// (``SharedWeatherReading/Subject``), and a widget pinned to another trail
     /// draws none: its corner has no room to name the place.
     var weather: SharedWeatherReading?
+    /// Whether the widget is set to a trail of its own, which words what it
+    /// says with nothing to draw.
+    var isPinned = false
 
     /// Pairs a stored snapshot with the basemaps rendered for its hike, and
     /// settles which of the two subjects the widget shows.
@@ -220,19 +223,21 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     ///   `nil` to follow the app's selection, which is what a widget placed before
     ///   there was a choice decodes as.
     ///
-    /// **A pinned widget whose trail has no snapshot draws nothing**, and not the
-    /// selected trail, which would be a different hike from the one its settings
-    /// name, without saying so. A recording is read whatever is pinned: a pin is
+    /// **A pinned widget whose trail has no snapshot says so**, and does not draw
+    /// the selected trail, which would be a different hike from the one its
+    /// settings name. A recording is read whatever is pinned: a pin is
     /// no exemption from ``TrailWidgetEntry/init``'s rule.
     static func currentEntry(
         date: Date = .now,
         pinnedTo pinnedHikeID: UUID? = nil
     ) -> TrailWidgetEntry {
-        TrailWidgetEntry(
+        var entry = TrailWidgetEntry(
             date: date,
             snapshot: pinnedHikeID.map(SharedStore.loadTrailSnapshot(for:)) ?? SharedStore.load(),
             recordingSnapshot: SharedStore.loadRecording()
         )
+        entry.isPinned = pinnedHikeID != nil
+        return entry
     }
 
     /// The gallery entry and the redacted placeholder, with the basemaps shipped
@@ -460,7 +465,7 @@ struct TrailWidgetEntryView: View {
                 now: entry.date
             )
         } else {
-            TrailWidgetEmptyState()
+            TrailWidgetEmptyState(isPinned: entry.isPinned)
         }
     }
 }

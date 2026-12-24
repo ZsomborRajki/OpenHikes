@@ -45,17 +45,21 @@ struct PinnedTrailSweepTests {
         }
     }
 
-    /// - Parameter gone: the pins whose hike the store no longer holds, which
-    ///   publication answers by letting their files go.
+    /// - Parameters:
+    ///   - gone: the pins whose hike the store no longer holds, which
+    ///     publication answers by letting their files go.
+    ///   - missing: the pins with no snapshot until the sweep publishes one.
     private static func sweep(
         answering answer: PinnedTrails,
         selected: Set<UUID>,
         into log: WriteLog,
-        gone: Set<UUID> = []
+        gone: Set<UUID> = [],
+        missing: Set<UUID> = []
     ) -> SharedHikeCatalogPublisher.PinnedTrailSweep {
         SharedHikeCatalogPublisher.PinnedTrailSweep(
             pinnedTrails: { answer },
             selectedHikeIDs: { selected },
+            hasTrailSnapshot: { !missing.contains($0) || log.recorded.published.contains($0) },
             publishTrail: { hikeID in
                 guard !gone.contains(hikeID) else { return .discard }
                 log.record { $0.published.append(hikeID) }
@@ -153,5 +157,64 @@ struct PinnedTrailSweepTests {
         )
 
         #expect(log.recorded == Writes(keptSnapshots: [[]], keptBasemaps: [[]], reloads: 1))
+    }
+
+    /// The widget's own next reload can be six hours away, and a map that asks
+    /// for one needs the network.
+    @Test("a launch that files a pinned trail for the first time has the widgets redraw")
+    func aFirstSnapshotRedraws() async {
+        let pinned = UUID()
+        let log = WriteLog()
+
+        await SharedHikeCatalogPublisher.publishPinnedTrails(
+            Self.sweep(answering: .known([pinned]), selected: [], into: log, missing: [pinned])
+        )
+
+        #expect(
+            log.recorded == Writes(
+                published: [pinned],
+                keptSnapshots: [[pinned]],
+                keptBasemaps: [[pinned]],
+                reloads: 1
+            )
+        )
+    }
+
+    // MARK: Coming to the front
+
+    @Test("coming to the front publishes only the pins that have no snapshot, and prunes nothing")
+    func newPinsArePublished() async {
+        let filed = UUID()
+        let new = UUID()
+        let log = WriteLog()
+
+        await SharedHikeCatalogPublisher.publishNewPins(
+            Self.sweep(answering: .known([filed, new]), selected: [], into: log, missing: [new])
+        )
+
+        #expect(log.recorded == Writes(published: [new], reloads: 1))
+    }
+
+    @Test("coming to the front does nothing with every pin filed, with none, or with no answer", arguments: [
+        PinnedTrails.known([UUID(), UUID()]), .known([]), .unknown,
+    ])
+    func nothingNewDoesNothing(answer: PinnedTrails) async {
+        let log = WriteLog()
+
+        await SharedHikeCatalogPublisher.publishNewPins(Self.sweep(answering: answer, selected: [], into: log))
+
+        #expect(log.recorded == Writes())
+    }
+
+    @Test("coming to the front leaves a pin whose hike is gone to the launch")
+    func aGonePinIsLeftToTheLaunch() async {
+        let gone = UUID()
+        let log = WriteLog()
+
+        await SharedHikeCatalogPublisher.publishNewPins(
+            Self.sweep(answering: .known([gone]), selected: [], into: log, gone: [gone], missing: [gone])
+        )
+
+        #expect(log.recorded == Writes())
     }
 }

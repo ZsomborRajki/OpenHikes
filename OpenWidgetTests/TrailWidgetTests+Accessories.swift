@@ -34,6 +34,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
             .recording(Self.recordingSnapshot()),
             .recording(Self.recordingSnapshot(isCapturingFixes: false)),
             .empty,
+            .unloaded,
         ]
 
         for subject in subjects {
@@ -83,5 +84,13 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
 
         #expect(subject == .empty)
         #expect(subject.status.localizedCaseInsensitiveContains("trail"))
+    }
+
+    @Test("an accessory set to a trail the app has not filed does not ask for one to be selected")
+    func accessorySubjectOfAnUnfiledPin() {
+        let subject = TrailWidgetAccessorySubject(entry: TrailWidgetProvider.currentEntry(pinnedTo: UUID()))
+
+        #expect(subject == .unloaded)
+        #expect(subject.status == "Trail not loaded")
     }
 }

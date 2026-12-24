@@ -152,6 +152,75 @@ extension PinnedTrailSweepTests {
         }
     }
 
+    /// A launch and two returns to the front, one after another as the app
+    /// queues them.
+    @Test("sweeps asked for together write a new pin once, and redraw once")
+    func sweepsTogetherWriteOnce() async throws {
+        let here = try Fixture.modelContainer()
+        let hike = try Self.savedHike(in: here, title: "Just pinned")
+        let log = WriteLog()
+        try await withStore {
+            let sweep = Self.storeSweep(pinning: [hike.hikeID], in: here, writer: Self.writer(log), into: log)
+            let queue = SerialAsyncQueue()
+            queue.enqueue { await SharedHikeCatalogPublisher.publishPinnedTrails(sweep) }
+            queue.enqueue { await SharedHikeCatalogPublisher.publishNewPins(sweep) }
+            queue.enqueue { await SharedHikeCatalogPublisher.publishNewPins(sweep) }
+            await queue.drain()
+
+            #expect(SharedStore.loadTrailSnapshot(for: hike.hikeID)?.title == "Just pinned")
+            #expect(log.recorded == Writes(published: [hike.hikeID], keptBasemaps: [[hike.hikeID]], reloads: 1))
+        }
+    }
+
+    @Test("while a recording owns the widget, a new pin is filed without a redraw")
+    func aRecordingHoldsBackTheRedraw() async throws {
+        let here = try Fixture.modelContainer()
+        let hike = try Self.savedHike(in: here, title: "Pinned while recording")
+        let log = WriteLog()
+        try await withStore {
+            try SharedStore.saveRecording(Self.recording(along: hike))
+
+            await SharedHikeCatalogPublisher.publishNewPins(
+                Self.storeSweep(pinning: [hike.hikeID], in: here, writer: Self.writer(log), into: log)
+            )
+
+            #expect(SharedStore.loadTrailSnapshot(for: hike.hikeID)?.title == "Pinned while recording")
+            #expect(log.recorded == Writes(published: [hike.hikeID]))
+        }
+    }
+
+    /// The launch's prune takes the mirror of a walked trail that is neither
+    /// pinned nor selected, and the walk's next write can be a long pause away.
+    @Test("pinning the trail the live feed holds files the feed's own copy", arguments: [false, true])
+    func theLiveFeedsMirrorIsPutBack(atLaunch: Bool) async throws {
+        let here = try Fixture.modelContainer()
+        let hike = try Self.savedHike(in: here, title: "Walked, then pinned")
+        let log = WriteLog()
+        try await withStore {
+            let writer = Self.writer(log)
+            var live = try await Self.snapshot(of: hike)
+            live.walk = SharedTrailSnapshot.Walk(
+                state: .paused,
+                coveredFraction: 0.5,
+                furthestDistanceMeters: 500,
+                activeSeconds: 300,
+                startedAt: Date(timeIntervalSince1970: 1_750_000_000)
+            )
+            #expect(await writer.save(live, ifCurrent: 0))
+            SharedStore.pruneTrailSnapshots(keeping: [])
+
+            let sweep = Self.storeSweep(pinning: [hike.hikeID], in: here, writer: writer, into: log)
+            if atLaunch {
+                await SharedHikeCatalogPublisher.publishPinnedTrails(sweep)
+            } else {
+                await SharedHikeCatalogPublisher.publishNewPins(sweep)
+            }
+
+            #expect(SharedStore.loadTrailSnapshot(for: hike.hikeID) == live)
+            #expect(log.recorded.reloads == 1)
+        }
+    }
+
     /// The live sweep's own parts, but for the map lane, which logs; and the
     /// live feed's writer, whose redraws the log counts.
     private static func storeSweep(
@@ -176,6 +245,7 @@ extension PinnedTrailSweepTests {
         return SharedHikeCatalogPublisher.PinnedTrailSweep(
             pinnedTrails: { .known(pinned) },
             selectedHikeIDs: { [] },
+            hasTrailSnapshot: { SharedStore.hasTrailSnapshot(for: $0) },
             publishTrail: { hikeID in
                 await SharedHikeCatalogPublisher.publishTrail(hikeID, writer: writer, publication: publication)
             },
