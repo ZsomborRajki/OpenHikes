@@ -114,9 +114,12 @@ struct RecordingPlaceSheet: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("recording-place-added")
                 } else {
-                    Button { add(entry.row.place) } label: { mappedRow(entry, from: coordinate) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("recording-place-suggestion")
+                    Button { add(entry.row.place) } label: {
+                        // Or a tap between the name and the distance is lost.
+                        mappedRow(entry, from: coordinate).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("recording-place-suggestion")
                 }
             }
             if !finder.offersPlace { searchRow }
