@@ -2,9 +2,9 @@
 //  PlaceSquareLibraryDownloadTests.swift
 //  OpenHikesTests
 //
-//  A place search over ground the hiker downloaded: inside the download it is
-//  answered with no signal, past it is no answer, and what the device offers
-//  before any search answers includes the download.
+//  A place search over ground the hiker downloaded, with no signal: one inside
+//  the download is answered, one that reaches past it is not, and what the
+//  device offers before any search answers includes the download.
 //
 
 import Foundation

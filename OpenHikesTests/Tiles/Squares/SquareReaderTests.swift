@@ -114,21 +114,25 @@ struct SquareReaderTests {
             #expect(reading.files == ["brought": "hill", "kept": "wood", "asked": "lake"])
             #expect(reading.shortfall == nil)
             #expect(database.requests == [["asked"]])
+            #expect(store.bytes(ofCellNamed: "brought") == nil)
         }
     }
 
-    @Test("a kept empty square is read as one, and a download's blank one is asked for")
-    func blankDownloadIsNotEmpty() async throws {
+    @Test("a kept empty square is read as one, and a download's blank or broken one is asked for")
+    func unreadableDownloadIsNotEmpty() async throws {
         try await Self.withStore { store in
             store.save([(name: "sea", bytes: Data())])
-            let database = StubTrailCellDatabase(cells: ["blank": .found(Data("hill".utf8))])
-            let downloads = StubDownloadedSquares(["blank": Data()])
+            let database = StubTrailCellDatabase(cells: [
+                "blank": .found(Data("hill".utf8)), "broken": .found(Data("lake".utf8)),
+            ])
+            let downloads = StubDownloadedSquares(["blank": Data(), "broken": Self.broken])
 
-            let reading = try await Self.reader(database, downloads: downloads, store: store).read(["sea", "blank"])
+            let reading = try await Self.reader(database, downloads: downloads, store: store)
+                .read(["sea", "blank", "broken"])
 
-            #expect(reading.files == ["sea": nil, "blank": "hill"])
+            #expect(reading.files == ["sea": nil, "blank": "hill", "broken": "lake"])
             #expect(reading.shortfall == nil)
-            #expect(database.requests == [["blank"]])
+            #expect(database.requests == [["blank", "broken"]])
         }
     }
 

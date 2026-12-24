@@ -2,9 +2,9 @@
 //  TrailCellLibraryDownloadTests.swift
 //  OpenHikesTests
 //
-//  A search over ground the hiker downloaded: inside the download it is
-//  answered with no signal, and past it offers the download's routes as a
-//  part.
+//  A search over ground the hiker downloaded, with nothing to be had from the
+//  server: one inside the download is answered, and one that reaches past it
+//  offers the download's routes as a part.
 //
 
 import Foundation

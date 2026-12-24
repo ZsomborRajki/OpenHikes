@@ -2,9 +2,9 @@
 //  ElevationSquareLibraryDownloadTests.swift
 //  OpenHikesTests
 //
-//  A line over ground the hiker downloaded: inside the download it is given
-//  its heights with no signal, and past it reads the posts of the rest from
-//  the server, or has no heights.
+//  A line over ground the hiker downloaded: one inside the download is given
+//  its heights with no signal, and one that reaches past it only where the
+//  server can be asked for the rest.
 //
 
 import CoreLocation
