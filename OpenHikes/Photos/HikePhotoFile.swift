@@ -52,25 +52,18 @@ nonisolated struct HikePhotoFile: Transferable, Sendable {
 }
 
 nonisolated extension HikePhotoFile {
-    /// A credited copy of `source`, staged where a later share's purge sweeps
-    /// it.
+    /// A credited copy of `source`, for the share sheet to read.
     @concurrent
     static func credited(
         _ source: URL,
         with credit: CommonsPhotoCredit,
         named name: String
     ) async throws -> URL {
-        let directory = GPXExport.stagingDirectory
-        StagedFiles.purge(in: directory, before: .now - StagedFiles.shareLifetime)
-        return try stageCredited(
-            source,
-            with: credit,
-            named: name,
-            in: directory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        )
+        try stageCredited(source, with: credit, named: name, in: StagedFiles.shareDirectory())
     }
 
     /// Apart from the staging, so a suite can read what a share would send.
+    /// `directory` has to be there already.
     ///
     /// - Throws: ``CreditNotWritten`` when the bytes cannot carry the credit.
     static func stageCredited(
@@ -83,7 +76,6 @@ nonisolated extension HikePhotoFile {
         guard let credited = PhotoMetadataStamp.credited(try Data(contentsOf: source), with: credit) else {
             throw CreditNotWritten()
         }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let destination = directory.appending(path: name, directoryHint: .notDirectory)
         try credited.write(to: destination, options: .atomic)
         return destination

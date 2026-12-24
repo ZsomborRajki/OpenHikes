@@ -117,6 +117,7 @@ struct AttributedPhotoExportTests {
         let stored = sandbox.store.url(for: photo)
         let before = try Data(contentsOf: stored)
         let output = sandbox.output
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
         let sent = try await offMain {
             try HikePhotoFile.stageCredited(stored, with: Self.credit, named: "Thumsee-1.jpeg", in: output)

@@ -2,8 +2,9 @@
 //  StagedFilesTests.swift
 //  OpenHikesTests
 //
-//  The launch sweep the Commons photographs' two controllers share: what it
-//  removes, and the one directory it has to leave alone.
+//  The directory a share writes into, and the launch sweep the Commons
+//  photographs' two controllers share: what each removes, and what it has to
+//  leave alone.
 //
 //  Each controller's own suite holds it to its own parent and its own kept
 //  directory. What neither can show is the keeping itself, because there the
@@ -34,6 +35,28 @@ struct StagedFilesTests {
         #expect(first.deletingLastPathComponent().standardizedFileURL == parent.standardizedFileURL)
         #expect(first != second)
         #expect(!FileManager.default.fileExists(atPath: first.path))
+    }
+
+    /// Dated a minute either side of the lifetime, after the file is in: writing
+    /// it dates the directory.
+    @Test("a share gets an empty directory, and clears only what was shared too long ago to be read still")
+    func shareClearsWhatEarlierSharesLeft() throws {
+        let files = FileManager.default
+        let stale = try Self.directory(holdingAFileIn: StagedFiles.shareParent)
+        let recent = try Self.directory(holdingAFileIn: StagedFiles.shareParent)
+        for (directory, age) in [(stale, StagedFiles.shareLifetime + 60), (recent, StagedFiles.shareLifetime - 60)] {
+            try files.setAttributes([.modificationDate: Date.now - age], ofItemAtPath: directory.path)
+        }
+
+        let shared = try StagedFiles.shareDirectory()
+        defer {
+            for directory in [stale, recent, shared] { try? files.removeItem(at: directory) }
+        }
+
+        #expect(shared.deletingLastPathComponent().lastPathComponent == "GPXExports")
+        #expect(try files.contentsOfDirectory(atPath: shared.path).isEmpty)
+        #expect(!files.fileExists(atPath: stale.path))
+        #expect(files.fileExists(atPath: recent.appendingPathComponent("photo.jpeg").path))
     }
 
     /// The sweep runs off the main actor, so a search can be writing into the

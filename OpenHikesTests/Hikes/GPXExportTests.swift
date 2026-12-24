@@ -315,7 +315,7 @@ struct GPXExportTests {
 
         let parent = url.deletingLastPathComponent().deletingLastPathComponent()
 
-        #expect(parent.standardizedFileURL == GPXExport.stagingDirectory.standardizedFileURL)
+        #expect(parent.standardizedFileURL == StagedFiles.shareParent.standardizedFileURL)
     }
 
     /// In one directory the second would overwrite the first, or be renamed to

@@ -2,17 +2,17 @@
 //  StagedFiles.swift
 //  OpenHikes
 //
-//  The sweeps that clear up a staging directory in `tmp` nobody came back for,
-//  and the deletion of one its owner lets go of. Every owner removes its own
-//  files, but on a path that never runs when the system kills the app in the
-//  background.
+//  The directory a share writes into, the sweeps that clear up a staging
+//  directory in `tmp` nobody came back for, and the deletion of one its owner
+//  lets go of. Every owner but a share removes its own files, but on a path
+//  that never runs when the system kills the app in the background.
 //
 //  What another launch may still be reading is swept by age
 //  (``purge(in:before:)``). What no later launch can want is swept whole, but
 //  for the directory this launch is using (``sweep(_:keeping:)``).
 //
-//  A failure here is silent, because it is housekeeping and must not fail a
-//  share or blank a preview.
+//  A failure to remove something is silent, because it is housekeeping and must
+//  not fail a share or blank a preview.
 //
 
 import Foundation
@@ -22,6 +22,23 @@ nonisolated enum StagedFiles {
     /// share removes it. The sheet copies it within seconds, so this is slack
     /// for a slow destination.
     static let shareLifetime: TimeInterval = 3600
+
+    /// Where a share writes what it hands over: a directory of the app's own,
+    /// so that ``purge(in:before:)`` sweeps nothing else out of `tmp`. The
+    /// name is the one earlier builds gave it, so what they left goes too.
+    static var shareParent: URL {
+        FileManager.default.temporaryDirectory
+            .appending(path: "GPXExports", directoryHint: .isDirectory)
+    }
+
+    /// An empty directory for one share to write into, made once whatever
+    /// earlier shares left there for longer than ``shareLifetime`` is gone.
+    static func shareDirectory() throws -> URL {
+        purge(in: shareParent, before: .now - shareLifetime)
+        let directory = freshDirectory(in: shareParent)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
 
     /// Removes everything in `parent` last written before `cutoff`.
     ///

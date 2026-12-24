@@ -452,14 +452,6 @@ nonisolated extension GPXExport {
 // MARK: - Staging
 
 nonisolated extension GPXExport {
-    /// Where a share writes the file it hands over: a directory of the app's
-    /// own, so that ``StagedFiles/purge(in:before:)`` sweeps nothing else out
-    /// of `tmp`.
-    static var stagingDirectory: URL {
-        FileManager.default.temporaryDirectory
-            .appending(path: "GPXExports", directoryHint: .isDirectory)
-    }
-
     /// Writes the document to a file and returns its URL.
     ///
     /// A file, because a share sheet builds its "Copy to <App>" row by matching
@@ -469,21 +461,11 @@ nonisolated extension GPXExport {
     /// whatever an earlier export left.
     ///
     /// Not cancellable: the markup and the write check nothing, so a dismissed
-    /// share leaves a staged file for ``StagedFiles/purge(in:before:)``.
+    /// share leaves a staged file for ``StagedFiles/shareDirectory()``.
     @concurrent
     static func writeTemporaryFile(for track: Track) async throws -> URL {
         assertOffMainThread("GPX serialization must stay off the main thread")
-        let directory = stagingDirectory
-        StagedFiles.purge(in: directory, before: .now - StagedFiles.shareLifetime)
-        let staged = directory.appending(
-            path: UUID().uuidString,
-            directoryHint: .isDirectory
-        )
-        try FileManager.default.createDirectory(
-            at: staged,
-            withIntermediateDirectories: true
-        )
-        let url = staged.appending(
+        let url = try StagedFiles.shareDirectory().appending(
             path: fileName(for: track),
             directoryHint: .notDirectory
         )
