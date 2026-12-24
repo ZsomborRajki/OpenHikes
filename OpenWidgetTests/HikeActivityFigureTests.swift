@@ -35,8 +35,13 @@ struct HikeActivityFigureTests {
         TrailWidgetMetric(kind: .currentElevation, value: "10,000 ft"),
     ]
 
-    private static func image(of view: some View, width: CGFloat? = nil) throws -> UIImage {
-        try #require(ImageRenderer(content: view.frame(width: width, alignment: .leading)).uiImage)
+    private static func image(
+        of view: some View,
+        width: CGFloat? = nil,
+        height: CGFloat? = nil
+    ) throws -> UIImage {
+        let framed = view.frame(width: width, height: height, alignment: .leading)
+        return try #require(ImageRenderer(content: framed).uiImage)
     }
 
     private static func banner(_ state: State, typeSize: DynamicTypeSize) -> some View {
@@ -45,33 +50,37 @@ struct HikeActivityFigureTests {
     }
 
     /// The system cuts off a panel that is too tall.
-    @Test("the banner is no taller for three small figures than for one", arguments: widths, typeSizes)
-    func smallFiguresTakeOneLine(width: CGFloat, typeSize: DynamicTypeSize) throws {
-        let one = State(distanceMeters: 4200, elevationGainMeters: 320)
-        let three = State(
-            distanceMeters: 4200,
-            elevationGainMeters: 320,
-            averageSpeedMetersPerSecond: 1.17,
-            pointCount: 812
+    @Test("the banner is no taller for wide figures, and more of them", arguments: widths, typeSizes)
+    func figuresKeepToTheirLines(width: CGFloat, typeSize: DynamicTypeSize) throws {
+        let short = State(distanceMeters: 4200, elevationGainMeters: 320)
+        let long = State(
+            distanceMeters: 123_400,
+            elevationGainMeters: 3048,
+            averageSpeedMetersPerSecond: 3.4,
+            pointCount: 98_765,
+            elapsedSeconds: 100_000
         )
-        let expected = try Self.image(of: Self.banner(one, typeSize: typeSize), width: width).size.height
-        let height = try Self.image(of: Self.banner(three, typeSize: typeSize), width: width).size.height
+        let expected = try Self.image(of: Self.banner(short, typeSize: typeSize), width: width).size.height
+        let height = try Self.image(of: Self.banner(long, typeSize: typeSize), width: width).size.height
         #expect(height == expected)
     }
 
     /// Cut short, "10,000 ft" reads as another height.
-    @Test("a row with no room for its last figures draws the ones before them, whole", arguments: 1...3)
+    @Test("a row with no room for its last figures draws the ones before them, whole", arguments: 0..<3)
     func smallFiguresAreWholeOrLeftOut(count: Int) throws {
-        let fitting = HikeActivityMetricRow(metrics: Array(Self.figures.prefix(count)))
-        var room = try Self.image(of: fitting).size.width
-        if count < Self.figures.count {
-            // A point short of what the next figure needs.
-            let next = HikeActivityMetricRow(metrics: Array(Self.figures.prefix(count + 1)))
-            room = try Self.image(of: next).size.width - 1
-        }
         let row = HikeActivityMetricRow(metrics: Self.figures)
-        let drawn = try Self.image(of: row, width: room).pngData()
-        #expect(try drawn == Self.image(of: fitting, width: room).pngData())
+        let fitting = HikeActivityMetricRow(metrics: Array(Self.figures.prefix(count)))
+        let next = HikeActivityMetricRow(metrics: Array(Self.figures.prefix(count + 1)))
+        let room = try Self.image(of: next).size.width
+
+        // With all the room the next figure needs it is drawn, and a point short of
+        // that it is not.
+        let height: CGFloat = 40
+        let whole = try Self.image(of: row, width: room, height: height).pngData()
+        #expect(try whole == Self.image(of: next, width: room, height: height).pngData())
+        #expect(try whole != Self.image(of: fitting, width: room, height: height).pngData())
+        let short = try Self.image(of: row, width: room - 1, height: height).pngData()
+        #expect(try short == Self.image(of: fitting, width: room - 1, height: height).pngData())
     }
 
     /// Offered no more than its own height, the headline shrank to fit it.
