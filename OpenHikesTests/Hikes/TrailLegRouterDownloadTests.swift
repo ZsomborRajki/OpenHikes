@@ -297,7 +297,7 @@ struct TrailLegRouterDownloadTests {
         let router = OverpassTrailLegRouter(provider: provider)
         let ends = Self.ends(Ground.start, Ground.north)
         _ = try #require(await router.route(ends))
-        for step in 0..<TrailLegMemo.capacity {
+        for step in 0..<TrailLegAnswerCache<TrailLegRoute>().capacity {
             let far = CLLocationCoordinate2D(latitude: 48 + Double(step) / 1000, longitude: Ground.start.longitude)
             _ = try #require(await router.route(Self.ends(Ground.start, far)))
         }

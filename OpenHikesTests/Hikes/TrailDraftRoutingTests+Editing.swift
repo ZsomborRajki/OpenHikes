@@ -9,15 +9,14 @@
 //  them: a reorder that keyed legs on their position rather than on their two
 //  ends would ask about every leg after the one that moved, a drag that asked
 //  per frame would spend a request a sixtieth of a second, and putting a
-//  deleted stop back would ask for its legs again if nothing remembered them.
+//  deleted stop back would read its legs' graph again if no router kept them.
 //
 //  None of those is visible on screen — the line ends up right either way —
 //  and all of them are visible to a volunteer-run API that has already
 //  rate-limited this app in the field. So they are pinned here, by *which*
 //  legs were asked about rather than only by how many.
 //
-//  ``TrailDraftEditingTests`` owns what each operation does to the list, and
-//  ``TrailLegMemoTests`` owns the memo these claims rest on.
+//  ``TrailDraftEditingTests`` owns what each operation does to the list.
 //
 
 import CoreLocation
@@ -53,7 +52,7 @@ extension TrailDraftRoutingTests {
     /// A maker with `latitudes` drawn on it, every leg already answered.
     private static func drawn(
         _ latitudes: [Double],
-        over router: StubTrailLegRouter
+        over router: any TrailLegRouting
     ) async -> TrailDraftController {
         let maker = TrailDraftController(router: router)
         maker.setEditing(true)
@@ -126,26 +125,32 @@ extension TrailDraftRoutingTests {
         )
     }
 
-    /// The shapes come back from the drawing's own memory, so a hiker who puts
+    /// The shapes come back from the router's own answers, so a hiker who puts
     /// a deleted stop back where it was does not pay for those legs again —
     /// which on a server that has just started refusing is the difference
     /// between a line that comes back and one that comes back straight.
-    @Test("putting a deleted stop back where it was asks for nothing")
-    func puttingAStopBackAsksNothing() async {
-        let router = StubTrailLegRouter(answering: .snapped)
-        let maker = await Self.drawn([Trail.first, Trail.second, Trail.third], over: router)
+    @Test("putting a deleted stop back where it was reads no graph again")
+    func puttingAStopBackReadsNothing() async {
+        let nodes = TrailGraphNode.numbered(Trail.all.map(Self.place))
+        let provider = CountingTrailGraphProvider(
+            graph: TrailGraph(nodes: nodes, ways: [FixtureWay(id: 1, through: nodes.map(\.id))])
+        )
+        let maker = await Self.drawn(
+            [Trail.first, Trail.second, Trail.third],
+            over: OverpassTrailLegRouter(provider: provider)
+        )
+        let drawn = maker.draft.legs.map(\.coordinates)
         maker.removeStop(id: maker.draft.waypoints[1].id)
         await settleDelegateHop(until: "the rejoined leg to settle") {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
-        let beforeRestoring = await router.askedCount()
+        let beforeRestoring = await provider.fetchCount()
 
         maker.addStop(at: Self.place(Trail.second), preferringLeg: Self.ends(Trail.first, Trail.third))
 
-        #expect(maker.draft.legs.count == 2)
-        #expect(maker.draft.legs.allSatisfy { $0.snap == .snapped })
         await Self.routeAFollowingLeg(to: Self.place(Trail.fourth), on: maker)
-        #expect(await router.askedCount() == beforeRestoring + 1, "only the leg drawn after it")
+        #expect(maker.draft.legs.prefix(2).map(\.coordinates) == drawn)
+        #expect(await provider.fetchCount() == beforeRestoring + 1, "only for the leg drawn after it")
     }
 
     /// A leg whose question is still out can be taken away by one edit and

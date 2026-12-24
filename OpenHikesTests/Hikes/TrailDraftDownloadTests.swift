@@ -143,6 +143,23 @@ struct TrailDraftDownloadTests {
         await Self.settle(maker, on: .snapped)
     }
 
+    @Test("a leg taken away and put back once an area has come down follows the area's path")
+    func aLegPutBackAfterTheArea() async throws {
+        let ground = Ground()
+        let maker = ground.maker()
+        Self.draw(on: maker)
+        await Self.settle(maker, on: .unmapped(.noPathBetween))
+        let last = try #require(maker.draft.waypoints.last)
+        maker.removeStop(id: last.id)
+        #expect(maker.draft.legs.isEmpty)
+
+        ground.install()
+        maker.downloadsDidChange()
+        maker.appendWaypoint(at: Ground.end)
+
+        await Self.settle(maker, on: .snapped)
+    }
+
     // MARK: The legs that are left alone
 
     @Test("with nothing downloaded, a leg with no mapped path is not asked about again, nor drawn as if it were")
