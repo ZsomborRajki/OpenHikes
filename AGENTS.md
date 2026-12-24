@@ -57,8 +57,8 @@ xcodebuild test -project OpenHikes.xcodeproj -scheme OpenHikes \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath DerivedData \
   -only-testing:OpenHikesTests -only-testing:OpenWidgetTests
 # Narrow it to one suite, or to one method (a Swift Testing method needs its trailing ()):
-#   -only-testing:OpenHikesTests/HikeStatisticsTests
-#   -only-testing:'OpenHikesTests/HikeStatisticsTests/elevationGainAndLoss()'
+#   -only-testing:OpenHikesTests/GPXImportTests
+#   -only-testing:'OpenHikesTests/GPXImportTests/loadsTrackPoints()'
 
 # The two local packages, on the macOS host, with warnings as errors as CI runs
 # them (CI repeats both with --configuration release). Add --filter <Suite> for
