@@ -6098,19 +6098,31 @@ if expect_status 1 && expect_contains "$output" "the trail maker's graph was not
     fi
 fi
 
-# A tool that is killed cannot take away what it staged, here by a limit on a
-# file's size that every archive passes. The script does: the planet's is
-# gigabytes, beside the next build's.
-STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
-    STUB_OSMIUM_RELATIONS="$cells_work/graph-relations.opl" \
-    STUB_OSMIUM_TIMESTAMP="2026-11-22T00:00:00Z" \
-    run_script "trail-cells build-routing leaves no part of an archive behind when the tool is killed" \
-    bash -c 'ulimit -f 12; exec "$@"' _ \
-    "$trail_cells" build-routing "$cells_work/extract.osm.pbf" --out "$cells_work/routing-killed" --world
-if expect_status 1 && expect_contains "$output" "the trail maker's graph was not built" "the error"; then
-    routing_left="$(find "$cells_work"/routing-killed* -name '*.pmtiles' -o -name '*.spool' -o -name '*.json' ! -name bands.json)"
-    if [[ -n "$routing_left" ]]; then
-        fail "the tool's files were left behind" "$routing_left"
+# A tool that is killed cannot take away its staging and its spool, gigabytes for
+# the planet. The script does, and clears what an earlier run left before the
+# tool starts. This one stands in for the tool, names them as it does, and
+# prints what it found there.
+routing_killed="$cells_work/routing-killed"
+mkdir -p "$cells_work/killed-tool" "$routing_killed.work/build.spool"
+cat > "$cells_work/killed-tool/trail-cells" <<'TOOL'
+#!/bin/bash
+[[ "$1" != routing-filters ]] || { echo r/route=hiking; exit; }
+cat > /dev/null
+while [[ "$1" != --out ]]; do shift; done
+ls -d "$2"* 2>/dev/null
+mkdir -p "$2.spool" "$2.staging-1"
+touch "$2.spool/548_357.spool" "$2.staging-1/routing-20261122-00.pmtiles"
+kill -9 $$
+TOOL
+chmod +x "$cells_work/killed-tool/trail-cells"
+OPENHIKES_TRAIL_CELLS_BUILD="$cells_work/killed-tool" \
+    run_script "trail-cells build-routing leaves nothing of a tool that was killed, nor of an earlier one" \
+    "$trail_cells" build-routing "$cells_work/extract.osm.pbf" --out "$routing_killed" --world
+if expect_status 1 \
+    && expect_contains "$output" "the trail maker's graph was not built" "the error" \
+    && expect_absent "$output" "$routing_killed.work/build" "what the tool found"; then
+    if [[ -e "$routing_killed" ]] || compgen -G "$routing_killed.work/build*" > /dev/null; then
+        fail "the tool's files were left behind" "$(ls -R "$routing_killed"*)"
     else
         pass
     fi
@@ -6529,6 +6541,22 @@ if expect_status 1; then
         fail "a record was left for upload-archive to go by" "$(ls "$cells_work/stopped")"
     else
         pass
+    fi
+fi
+
+# Nor does it go on past a record it cannot delete, which would then vouch for
+# an archive it is not of.
+cp -R "$cells_squares.archive" "$cells_work/locked"
+mv "$cells_work/locked/trails-20261112-21.pmtiles" "$cells_work/locked/trails-20261105-00.pmtiles"
+chflags uchg "$cells_work/locked/archive-build.json"
+run_script "trail-cells pack leaves an earlier pack as it was when its record cannot be deleted" \
+    "$trail_cells" pack "$cells_squares" --out "$cells_work/locked"
+chflags nouchg "$cells_work/locked/archive-build.json"
+if expect_status 1; then
+    if [[ "$(ls "$cells_work/locked" | tr '\n' ' ')" == "archive-build.json trails-20261105-00.pmtiles " ]]; then
+        pass
+    else
+        fail "the earlier archive was replaced under its record" "$(ls "$cells_work/locked")"
     fi
 fi
 

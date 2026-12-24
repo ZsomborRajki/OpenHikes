@@ -60,7 +60,7 @@ struct ArchiveOutput {
 
         let outputRecord = directory.appendingPathComponent(SquarePack.recordFileName)
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? manager.removeItem(at: outputRecord)
+        if manager.fileExists(atPath: outputRecord.path) { try manager.removeItem(at: outputRecord) }
         for file in try manager.contentsOfDirectory(atPath: directory.path) where file.hasSuffix(".pmtiles") {
             try manager.removeItem(at: directory.appendingPathComponent(file))
         }

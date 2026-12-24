@@ -435,18 +435,17 @@ earlier archive to replace. Name an empty directory, or a previous build's. $for
 
     # Staged in the work directory, and in --out only once both sides of the
     # pipe succeeded: a band osmium gave up on ends the tool's input as the last
-    # band would, so the tool writes a build missing it. The directory around
-    # the build is what is deleted, because a tool that was killed leaves its
-    # own staging and its spool beside its output.
-    local staging="$work/staging"
-    local staged="$staging/build"
-    rm -rf "$staging"
+    # band would, so the tool writes a build missing it. A tool that was killed
+    # leaves its own staging and its spool beside that, under the same name and
+    # more, so everything that begins with it is deleted.
+    local staged="$work/build"
+    rm -rf "$staged"*
     local arguments=(build-routing --relations "$work/relations.opl" --ways - --out "$staged")
     [[ "$world" == false ]] || arguments+=(--world)
     [[ -z "$timestamp" ]] || arguments+=(--osm-timestamp "$timestamp")
     echo "Putting positions on their ways a band at a time, and filing them …"
     if ! located_bands "$work/bands" "$bands" "$keep_work" | "$tool" "${arguments[@]}"; then
-        rm -rf "$staging"
+        rm -rf "$staged"*
         die "the trail maker's graph was not built."
     fi
 
