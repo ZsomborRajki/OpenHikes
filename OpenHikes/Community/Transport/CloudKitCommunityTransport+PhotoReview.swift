@@ -97,16 +97,6 @@ nonisolated extension CloudKitCommunityTransport {
     func publishPhotos(
         _ pending: CommunityPendingPhotos
     ) async throws -> CommunityPhotoContribution {
-        try await Self.publishPhotos(pending, in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier))
-    }
-
-    /// ``publishPhotos(_:)`` against `database`: the public one in the app, a
-    /// script in a suite.
-    @concurrent
-    static func publishPhotos(
-        _ pending: CommunityPendingPhotos,
-        in database: some CommunityReviewDatabase
-    ) async throws -> CommunityPhotoContribution {
         let record = CKRecord(
             recordType: CommunitySchema.contributionType,
             recordID: CKRecord.ID(
@@ -133,8 +123,7 @@ nonisolated extension CloudKitCommunityTransport {
                 record,
                 of: pending.photoSubmissionID,
                 through: CommunitySchema.Contribution.photoSubmission,
-                corrections: [CommunitySchema.Contribution.photoCount],
-                in: database
+                corrections: [CommunitySchema.Contribution.photoCount]
             )
         } catch {
             throw Self.thrown(from: error, while: "publishing contributed photos")
@@ -178,23 +167,12 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func declinePhotos(_ pending: CommunityPendingPhotos) async throws {
-        try await Self.declinePhotos(pending, in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier))
-    }
-
-    /// ``declinePhotos(_:)`` against `database`: the public one in the app, a
-    /// script in a suite.
-    @concurrent
-    static func declinePhotos(
-        _ pending: CommunityPendingPhotos,
-        in database: some CommunityReviewDatabase
-    ) async throws {
         do {
             try await deleteDeclined(
                 pending.photoSubmissionID,
                 publishedAs: CommunitySchema.Contribution.recordName(forSubmission: pending.photoSubmissionID),
                 ofType: CommunitySchema.contributionType,
-                through: CommunitySchema.Contribution.photoSubmission,
-                in: database
+                through: CommunitySchema.Contribution.photoSubmission
             )
         } catch {
             throw Self.thrown(from: error, while: "declining contributed photos")
@@ -203,24 +181,10 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
-        // Taken here, so that the closure does not capture this struct.
-        let publicDatabase = database
-        return try await Self.takeDownPhotos(contribution, deleting: { id in
-            _ = try await publicDatabase.deleteRecord(withID: id)
-        })
-    }
-
-    /// ``takeDownPhotos(_:)`` with the delete passed in, which is what a suite
-    /// calls.
-    static func takeDownPhotos(
-        _ contribution: CommunityPhotoAttribution,
-        deleting delete: (CKRecord.ID) async throws -> Void
-    ) async throws -> CommunityTakedownOutcome {
         try await takeDown(
             published: contribution.contributionID,
             submission: contribution.photoSubmissionID,
-            describing: "contributed photos",
-            deleting: delete
+            describing: "contributed photos"
         )
     }
 
@@ -283,8 +247,8 @@ nonisolated extension CloudKitCommunityTransport {
         }
 
         do {
-            // `.changedKeys`, because this copy has one field: any policy that
-            // sent the whole record would erase the rest.
+            // `.changedKeys`, so that the cheap field is not written back over
+            // what somebody has made of it since the fetch.
             let (saved, _) = try await database.modifyRecords(
                 saving: [record],
                 deleting: [],

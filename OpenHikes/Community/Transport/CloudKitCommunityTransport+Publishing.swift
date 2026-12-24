@@ -35,25 +35,23 @@ nonisolated extension CloudKitCommunityTransport {
     ///   - corrections: The fields a reviewer can have changed between two
     ///     attempts. The record that is there takes them from `record`, or the
     ///     second *Publish* would report a title that is not the live one.
-    static func savePublication(
+    func savePublication(
         _ record: CKRecord,
         of submissionID: String,
         through field: CKRecord.FieldKey,
-        corrections: [CKRecord.FieldKey],
-        in database: some CommunityReviewDatabase
+        corrections: [CKRecord.FieldKey]
     ) async throws -> CKRecord {
         do {
             return try await database.save(record)
-        } catch where isAlreadySaved(error, recordID: record.recordID) {
+        } catch where Self.isAlreadySaved(error, recordID: record.recordID) {
             guard let live = try await publication(
                 named: record.recordID,
                 ofType: record.recordType,
                 of: submissionID,
                 through: field,
-                reading: record.allKeys(),
-                in: database
+                reading: record.allKeys()
             ) else { throw error }
-            logger.info("Already published by an earlier attempt: \(submissionID, privacy: .public)")
+            Self.logger.info("Already published by an earlier attempt: \(submissionID, privacy: .public)")
             let changed = corrections.filter { (live[$0] as? NSObject) != (record[$0] as? NSObject) }
             guard !changed.isEmpty else { return live }
             for key in changed { live[key] = record[key] }
@@ -65,12 +63,11 @@ nonisolated extension CloudKitCommunityTransport {
     /// an attempt with a lost answer may have left: a listing whose submission
     /// is gone fails for everybody who opens it. A read that fails stops the
     /// decline.
-    static func deleteDeclined(
+    func deleteDeclined(
         _ submissionID: String,
         publishedAs name: String,
         ofType recordType: CKRecord.RecordType,
-        through field: CKRecord.FieldKey,
-        in database: some CommunityReviewDatabase
+        through field: CKRecord.FieldKey
     ) async throws {
         let publishedID = CKRecord.ID(recordName: name)
         let live = try await publication(
@@ -78,14 +75,13 @@ nonisolated extension CloudKitCommunityTransport {
             ofType: recordType,
             of: submissionID,
             through: field,
-            reading: [field],
-            in: database
+            reading: [field]
         )
         if live != nil {
             do {
                 _ = try await database.deleteRecord(withID: publishedID)
-            } catch where isAlreadyGone(error) {
-                logger.info("Already unlisted: \(name, privacy: .public)")
+            } catch where Self.isAlreadyGone(error) {
+                Self.logger.info("Already unlisted: \(name, privacy: .public)")
             }
         }
         // One delete for both records: the notice holds a `.deleteSelf`
@@ -96,19 +92,18 @@ nonisolated extension CloudKitCommunityTransport {
 
     /// The record under `id`, if it is the publication of `submissionID`, and
     /// `nil` when there is none or it is something else.
-    private static func publication(
+    private func publication(
         named id: CKRecord.ID,
         ofType recordType: CKRecord.RecordType,
         of submissionID: String,
         through field: CKRecord.FieldKey,
-        reading keys: [CKRecord.FieldKey],
-        in database: some CommunityReviewDatabase
+        reading keys: [CKRecord.FieldKey]
     ) async throws -> CKRecord? {
         let record: CKRecord
         do {
             guard let result = try await database.records(for: [id], desiredKeys: keys)[id] else { return nil }
             record = try result.get()
-        } catch where isAlreadyGone(error) {
+        } catch where Self.isAlreadyGone(error) {
             return nil
         }
         guard record.recordType == recordType,
@@ -118,17 +113,6 @@ nonisolated extension CloudKitCommunityTransport {
         return record
     }
 
-    @concurrent
-    func holdsSubmission(_ submissionID: String) async throws -> Bool {
-        try await Self.holdsSubmission(
-            submissionID,
-            in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier)
-        )
-    }
-
-    /// ``holdsSubmission(_:)`` against `database`: the public one in the app, a
-    /// script in a suite.
-    ///
     /// By record name and never a query, which can lag behind a save. The two
     /// names a publication takes are asked for as well, so that a published
     /// record standing without its submission is not read as nothing.
@@ -136,10 +120,7 @@ nonisolated extension CloudKitCommunityTransport {
     /// Only a record's own `unknownItem` counts as *not there*. An error for the
     /// whole request is no answer, whatever its code.
     @concurrent
-    static func holdsSubmission(
-        _ submissionID: String,
-        in database: some CommunityReviewDatabase
-    ) async throws -> Bool {
+    func holdsSubmission(_ submissionID: String) async throws -> Bool {
         let ids = [
             submissionID,
             CommunitySchema.Listing.recordName(forSubmission: submissionID),

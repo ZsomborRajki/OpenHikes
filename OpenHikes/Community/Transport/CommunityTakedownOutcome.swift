@@ -13,7 +13,7 @@
 //  failure *before* the first delete is a throw: nothing has changed.
 //
 //  The order is
-//  ``CloudKitCommunityTransport/takeDown(published:submission:describing:deleting:)``'s.
+//  ``CloudKitCommunityTransport/takeDown(published:submission:describing:)``'s.
 //
 
 import Foundation

@@ -20,7 +20,7 @@ import Testing
 /// leftovers buys another, within a budget.
 ///
 /// These run the real queue read, and the real publication where one is part
-/// of the story, over ``ScriptedReviewDatabase``. No suite may reach the
+/// of the story, over ``ScriptedCommunityDatabase``. No suite may reach the
 /// public database.
 @MainActor
 @Suite("Review queue: paging past leftovers")
@@ -41,7 +41,7 @@ struct CloudKitReviewQueuePagingTests {
 
     /// The pages of the notice query one look asked for, by how many rows each
     /// asked for.
-    private static func noticePages(in database: ScriptedReviewDatabase) -> [Int] {
+    private static func noticePages(in database: ScriptedCommunityDatabase) -> [Int] {
         database.requests.compactMap { request in
             guard case .query(CommunitySchema.noticeType, let resultsLimit) = request else { return nil }
             return resultsLimit
@@ -54,15 +54,15 @@ struct CloudKitReviewQueuePagingTests {
     @Test("a first page of published hikes does not hide the submission behind it")
     func publishedPageDoesNotHideWork() async throws {
         let published = Self.hikeIDs(1...50)
-        let database = ScriptedReviewDatabase(records: Self.queued(published))
+        let database = ScriptedCommunityDatabase(records: Self.queued(published))
         database.refuseDeletes(of: published.map(ReviewQueueFixture.noticeName), with: CKError(.networkFailure))
-        for row in try await CloudKitCommunityTransport.reviewQueue(in: database).hikes {
-            _ = try await CloudKitCommunityTransport.publish(ReviewQueueFixture.stamped(row), in: database)
+        for row in try await database.transport.reviewQueue().hikes {
+            _ = try await database.transport.publish(ReviewQueueFixture.stamped(row))
         }
         #expect(database.recordNames(of: CommunitySchema.noticeType).count == 50, "every cleanup was refused")
 
         database.insert(ReviewQueueFixture.hike("hike-51"))
-        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        let queue = try await database.transport.reviewQueue()
 
         #expect(queue.hikes.map(\.submissionID) == ["hike-51"])
     }
@@ -70,13 +70,13 @@ struct CloudKitReviewQueuePagingTests {
     @Test("a first page of published photographs does not hide the hike behind it")
     func publishedPhotosDoNotHideWork() async throws {
         let published = (1...50).map { "photos-\($0)" }
-        let database = ScriptedReviewDatabase(
+        let database = ScriptedCommunityDatabase(
             records: published.flatMap { ReviewQueueFixture.photos($0) }
                 + published.map(ReviewQueueFixture.contribution(publishing:))
                 + ReviewQueueFixture.hike("hike-1")
         )
 
-        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        let queue = try await database.transport.reviewQueue()
 
         #expect(queue.photographs.isEmpty)
         #expect(queue.hikes.map(\.submissionID) == ["hike-1"])
@@ -86,11 +86,11 @@ struct CloudKitReviewQueuePagingTests {
     /// holds and nothing newer can take an older entry's place.
     @Test("the ceiling is fifty entries to act on, the oldest fifty")
     func ceilingCountsWorkOldestFirst() async throws {
-        let database = ScriptedReviewDatabase(
+        let database = ScriptedCommunityDatabase(
             records: Self.leftovers(Self.hikeIDs(1...10)) + Self.queued(Self.hikeIDs(11...70))
         )
 
-        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        let queue = try await database.transport.reviewQueue()
 
         #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(11...60))
         #expect(Self.noticePages(in: database) == [50, 10])
@@ -100,9 +100,9 @@ struct CloudKitReviewQueuePagingTests {
     /// answer however much is behind it, and nothing asks for a second.
     @Test("a queue with nothing to skip costs one page", arguments: [30, 50, 60])
     func nothingToSkipCostsOnePage(queued count: Int) async throws {
-        let database = ScriptedReviewDatabase(records: Self.queued(Self.hikeIDs(1...count)))
+        let database = ScriptedCommunityDatabase(records: Self.queued(Self.hikeIDs(1...count)))
 
-        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        let queue = try await database.transport.reviewQueue()
 
         #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(1...min(count, 50)))
         #expect(Self.noticePages(in: database) == [50])
@@ -114,11 +114,11 @@ struct CloudKitReviewQueuePagingTests {
     @Test("the page budget bounds a queue of nothing but leftovers")
     func budgetBoundsLeftovers() async throws {
         let pages = CloudKitCommunityTransport.queuePages
-        let database = ScriptedReviewDatabase(
+        let database = ScriptedCommunityDatabase(
             records: Self.leftovers(Self.hikeIDs(1...(pages * 50))) + Self.queued(["hike-late"])
         )
 
-        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        let queue = try await database.transport.reviewQueue()
 
         #expect(queue.isEmpty)
         #expect(Self.noticePages(in: database) == Array(repeating: 50, count: pages))
@@ -128,14 +128,14 @@ struct CloudKitReviewQueuePagingTests {
     /// one failing is not a refusal, and what was already found is real work.
     @Test("a later page that fails keeps what the earlier pages found")
     func laterFailureKeepsEarlierPages() async throws {
-        let database = ScriptedReviewDatabase(
+        let database = ScriptedCommunityDatabase(
             records: Self.queued(Self.hikeIDs(1...5))
                 + Self.leftovers(Self.hikeIDs(6...50))
                 + Self.queued(Self.hikeIDs(51...60))
         )
         database.refuseNoticePage(1, with: CKError(.networkFailure))
 
-        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        let queue = try await database.transport.reviewQueue()
 
         #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(1...5))
     }
@@ -144,11 +144,11 @@ struct CloudKitReviewQueuePagingTests {
     /// not turned into an empty queue. See ``CommunityReviewQueue/isReviewer``.
     @Test("a refused first page is still a refusal")
     func refusedFirstPageThrows() async throws {
-        let database = ScriptedReviewDatabase(records: Self.queued(Self.hikeIDs(1...3)))
+        let database = ScriptedCommunityDatabase(records: Self.queued(Self.hikeIDs(1...3)))
         database.refuseNoticePage(0, with: CKError(.permissionFailure))
 
         await #expect(throws: CommunityFailure.notPermitted) {
-            try await CloudKitCommunityTransport.reviewQueue(in: database)
+            try await database.transport.reviewQueue()
         }
     }
 
@@ -157,13 +157,13 @@ struct CloudKitReviewQueuePagingTests {
     /// missing index is what keeps pending uploads from being listed.
     @Test("paging queries only the notices and the published types")
     func pagingQueriesNoSubmissionType() async throws {
-        let database = ScriptedReviewDatabase(
+        let database = ScriptedCommunityDatabase(
             records: Self.leftovers(Self.hikeIDs(1...50))
                 + ReviewQueueFixture.photos("photos-1")
                 + Self.queued(["hike-51"])
         )
 
-        _ = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        _ = try await database.transport.reviewQueue()
 
         let queried = Set(database.requests.compactMap { request -> String? in
             guard case .query(let recordType, _) = request else { return nil }

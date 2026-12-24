@@ -28,7 +28,7 @@ struct CloudKitHikeLinkTransportTests {
 
     /// What the check throws for one answer.
     private func failure(for account: Result<CKAccountStatus, CKError>) async -> HikeLinkFailure? {
-        let transport = CloudKitHikeLinkTransport(account: ScriptedRecordWriter(account: account))
+        let transport = CloudKitHikeLinkTransport(account: ScriptedCommunityDatabase(account: account))
         do throws(HikeLinkFailure) {
             try await transport.checkAccount()
             return nil

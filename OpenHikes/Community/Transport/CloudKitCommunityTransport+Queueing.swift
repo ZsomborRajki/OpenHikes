@@ -13,22 +13,13 @@ import os
 
 nonisolated extension CloudKitCommunityTransport {
 
-    /// The seam for a suite: a transport whose two saves go through `writer`
-    /// and not the public database. The queries still read ``database``, so a
-    /// suite may call only ``submit(_:)``, ``submitPhotos(_:)`` and the two
-    /// queue writes.
-    init(writer: any CommunityRecordWriting) {
-        containerIdentifier = CloudSyncCoordinator.containerIdentifier
-        self.writer = writer
-    }
-
     /// Saves a submission and returns its name. A failure that leaves open
     /// whether the record is there is a ``CommunityUnansweredUpload``, a
     /// cancellation once the save has begun included.
     @concurrent
     func saveSubmission(_ record: CKRecord, while reason: String) async throws -> String {
         do {
-            return try await writer.save(record).recordID.recordName
+            return try await database.save(record).recordID.recordName
         } catch {
             let failure = Self.hikerWriteFailure(from: error, while: reason)
             switch CommunityUploadAnswer(error, savingUnder: record.recordID) {
@@ -112,7 +103,7 @@ nonisolated extension CloudKitCommunityTransport {
             action: .deleteSelf
         )
         do {
-            _ = try await writer.save(notice)
+            _ = try await database.save(notice)
         } catch where Self.isAlreadySaved(error, recordID: noticeID) {
             Self.logger.info(
                 "The notice for a submission was already saved: \(submissionID, privacy: .private)"

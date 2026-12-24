@@ -3,8 +3,9 @@
 //  OpenHikes
 //
 //  How every query of the public database is paged, browsing, contributed
-//  photographs and the review queue alike: over ``CommunityReviewDatabase``, so
-//  that a suite can script the pages (`CommunityBudgetedQueryTests`).
+//  photographs and the review queue alike. Generic over the database, because
+//  a page's cursor is of its type: Swift opens the transport's own when it is
+//  passed in.
 //
 
 import CloudKit
@@ -21,7 +22,7 @@ nonisolated extension CloudKitCommunityTransport {
     /// `CKError.operationCancelled` is thrown as `CancellationError`, so that
     /// no caller reads a cancellation as the database failing
     /// (``RequestCancellation``).
-    static func page<Database: CommunityReviewDatabase>(
+    static func page<Database: CommunityDatabase>(
         of query: CKQuery,
         after cursor: Database.Cursor?,
         resultsLimit: Int,
@@ -53,7 +54,7 @@ nonisolated extension CloudKitCommunityTransport {
     ///   - reason: What the query is for, for the log.
     ///   - decode: The row a record stands for, or `nil` for one that came
     ///     back whole and still cannot be drawn.
-    static func collect<Database: CommunityReviewDatabase, Row: CommunityBlockableRow>(
+    static func collect<Database: CommunityDatabase, Row: CommunityBlockableRow>(
         _ query: CKQuery,
         limit: Int,
         excluding: Set<String>,

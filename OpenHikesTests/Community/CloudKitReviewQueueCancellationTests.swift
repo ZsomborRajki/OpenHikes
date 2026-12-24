@@ -15,7 +15,7 @@ import Testing
 /// read as one, a reviewer who left the tab would be handed a short queue
 /// that looks whole, and a request on the wire when they left would go on
 /// spending the shared quota on the fetches its page names. These run the
-/// real queue read over ``ScriptedReviewDatabase``; no suite may reach the
+/// real queue read over ``ScriptedCommunityDatabase``; no suite may reach the
 /// public database.
 @MainActor
 @Suite("Review queue: cancellation")
@@ -31,31 +31,31 @@ struct CloudKitReviewQueueCancellationTests {
 
     @Test("CloudKit's cancellation of a later page is a cancellation, not a short queue")
     func cloudKitCancelledLaterPage() async throws {
-        let database = ScriptedReviewDatabase(records: Self.leftoversThenWork())
+        let database = ScriptedCommunityDatabase(records: Self.leftoversThenWork())
         database.refuseNoticePage(1, with: CKError(.operationCancelled))
 
         await #expect(throws: CancellationError.self) {
-            try await CloudKitCommunityTransport.reviewQueue(in: database)
+            try await database.transport.reviewQueue()
         }
     }
 
     @Test("a cancelled fetch of the submissions is a cancellation, not a failure")
     func cancelledSubmissionFetch() async throws {
-        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("hike-1"))
         database.refuseFetches(with: CancellationError())
 
         await #expect(throws: CancellationError.self) {
-            try await CloudKitCommunityTransport.reviewQueue(in: database)
+            try await database.transport.reviewQueue()
         }
     }
 
     @Test("a page that arrives after its task was cancelled fetches nothing it names")
     func cancelledWhileQueryWasOnTheWire() async throws {
-        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("hike-1"))
         database.cancelDuringNoticeQueries()
 
         await #expect(throws: CancellationError.self) {
-            try await Task { try await CloudKitCommunityTransport.reviewQueue(in: database) }.value
+            try await Task { try await database.transport.reviewQueue() }.value
         }
         #expect(database.requests == [.query(recordType: CommunitySchema.noticeType, resultsLimit: 50)])
     }

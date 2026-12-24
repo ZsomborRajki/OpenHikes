@@ -1355,8 +1355,8 @@ world-readable: browsing needs no account.
   - Two server answers are assumed and not yet observed: `.serverRecordChanged`
     for a re-save without a change tag, and `.referenceViolation` for a notice
     about a deleted submission. Check both against the development container
-    before a promote, never from a test (`CommunityRecordWriting` and
-    `CommunityReviewDatabase` are the seams the suites script).
+    before a promote, never from a test (`CommunityDatabase` is the seam the
+    suites script).
 - **Photos can be added to an already-listed trail** as a second pair of record
   types, not as an edit. Contributions load when a hike opens, never for a
   list.

@@ -22,7 +22,7 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
 
     /// What ``checkAccount()`` asks, which a suite scripts. No link is saved
     /// through it.
-    private let account: any CommunityRecordWriting
+    private let account: any CommunityDatabase
 
     /// What makes ``HikeLinkSharing/settleSeconds`` a bound rather than a
     /// guess: a save that was sent is answered or abandoned within this.
@@ -31,10 +31,10 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
 
     init(
         containerIdentifier: String = CloudSyncCoordinator.containerIdentifier,
-        account: (any CommunityRecordWriting)? = nil
+        account: (any CommunityDatabase)? = nil
     ) {
         self.containerIdentifier = containerIdentifier
-        self.account = account ?? CloudKitRecordWriter(containerIdentifier: containerIdentifier)
+        self.account = account ?? CloudKitCommunityDatabase(containerIdentifier: containerIdentifier)
     }
 
     @concurrent
