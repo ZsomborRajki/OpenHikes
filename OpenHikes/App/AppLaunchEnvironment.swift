@@ -289,13 +289,9 @@ nonisolated enum AppLaunchEnvironment {
         return defaults
     }
 
-    /// A per-launch, empty directory for the tips' store, for a launch that
-    /// asked for them.
-    ///
-    /// Per launch rather than per simulator, so every scenario starts from a
-    /// first launch whatever the one before it closed, and the simulator app's
-    /// own tips — kept in TipKit's default store — are never what a scenario
-    /// reads or writes.
+    /// A new, empty directory for the tips' store, for a launch that asked for
+    /// them: each starts as a first launch does, and none reads or writes
+    /// TipKit's default store.
     static func tipDatastoreDirectory() -> URL? {
         guard isUITesting else { return nil }
         let directory = FileManager.default.temporaryDirectory
