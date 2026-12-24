@@ -136,15 +136,21 @@ check 1 \
 
 # No script looks at the project's settings. Xcode's editor writes one into the
 # target it was opened on, and that target, left behind by the next change to
-# the project's own, still builds.
+# the project's own, still builds. So does a Release left behind by Debug.
 plutil -convert json -o "$work/project.json" "$repository_root/OpenHikes.xcodeproj/project.pbxproj"
-run_script "no target has its own copy of a setting the project has" jq -r '
+run_script "every target builds with the project's settings, and Release with Debug's floors and Swift" jq -r '
     .objects as $o
     | def configurations: $o[.buildConfigurationList].buildConfigurations[] | $o[.];
     $o[.rootObject] as $project
-    | [$project | configurations | .buildSettings | keys[]] as $shared
-    | $project.targets[] | $o[.] | .name as $target
-    | configurations | .name as $configuration | .buildSettings | keys[]
-    | select(IN($shared[])) | "\($target) has its own \(.) in \($configuration)"
+    | [$project | configurations | .buildSettings] as $shared
+    | ("IPHONEOS_DEPLOYMENT_TARGET", "WATCHOS_DEPLOYMENT_TARGET", "SWIFT_VERSION",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION", "SWIFT_APPROACHABLE_CONCURRENCY",
+        "SWIFT_TREAT_WARNINGS_AS_ERRORS", "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY"
+        | select([$shared[][.]] | unique | length != 1 or .[0] == null)
+        | "wrong: the project does not set \(.) alike in Debug and Release"),
+      ($project.targets[] | $o[.] | .name as $target
+        | configurations | .name as $configuration | .buildSettings | keys[]
+        | select(sub("\\[.*"; "") | IN($shared[] | keys[]))
+        | "wrong: \($target) has its own \(.) in \($configuration)")
 ' "$work/project.json"
-check 0 output- "has its own"
+check 0 output- "wrong:"
