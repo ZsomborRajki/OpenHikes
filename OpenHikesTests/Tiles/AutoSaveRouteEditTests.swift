@@ -169,8 +169,11 @@ struct AutoSaveRouteEditTests {
 
     /// The scene's return looks at the line once more. The store must claim
     /// nothing along the old line while it does.
-    @Test("a line read as too short while the scene is away claims nothing as it comes back")
-    func lineTooShortWhileAwayClaimsNothing() async throws {
+    @Test(
+        "a line read as too short while the scene is away claims nothing as it comes back",
+        arguments: [false, true]
+    )
+    func lineTooShortWhileAwayClaimsNothing(announcedAgain: Bool) async throws {
         let held = HeldLineFetch(holding: 2)
         defer { held.open() }
         let controller = AutoSaveController(
@@ -187,6 +190,7 @@ struct AutoSaveRouteEditTests {
         try context.save()
         controller.hikeSelectionChanged(to: hike)
         controller.sceneWillResignActive { /* nothing to save */ }
+        if announcedAgain { controller.reannounceSelection(hike) }
         held.open()
         await controller.waitForActivation()
 
@@ -196,6 +200,47 @@ struct AutoSaveRouteEditTests {
         await controller.waitForActivation()
         #expect(!sandbox.isSaved(key))
         #expect(!controller.isSaving(for: hike))
+    }
+
+    @Test("a line read as too short while the scene is away keeps the tiles a failed save left waiting")
+    func lineTooShortWhileAwayKeepsWaitingTiles() async throws {
+        let controller = makeController()
+        let hike = Fixture.hike(in: context)
+        controller.hikeSelectionChanged(to: hike)
+        await controller.waitForActivation()
+        let key = "autosave-route-edit/17/waiting@2.0"
+        try await persist(key: key, on: Fixture.ridgeRoute[2])
+
+        hike.replaceRoute(with: Array(Fixture.ridgeRoute.prefix(1)))
+        // The store answers neither the save nor the manifest's row.
+        let refusal = CocoaError(.fileReadUnknown)
+        HikeLocalState.$lookupFault.withValue(.init(refusal)) {
+            controller.hikeSelectionChanged(to: hike)
+            controller.sceneWillResignActive { throw refusal }
+        }
+        await controller.waitForActivation()
+
+        controller.sceneWillResignActive { try context.save() }
+        #expect(hike.autoSavedTileKeys == [key])
+    }
+
+    @Test("a short line written over before it was read leaves the corridor up while the scene is away")
+    func shortLineWrittenOverWhileAwayKeepsTheCorridor() async throws {
+        let controller = makeController()
+        let hike = Fixture.hike(in: context)
+        controller.hikeSelectionChanged(to: hike)
+        await controller.waitForActivation()
+
+        hike.replaceRoute(with: Array(Fixture.ridgeRoute.prefix(1)))
+        controller.hikeSelectionChanged(to: hike)
+        controller.sceneWillResignActive { /* nothing to save */ }
+        hike.replaceRoute(with: Fixture.ridgeRoute)
+        await controller.waitForActivation()
+
+        controller.sceneDidBecomeActive()
+        let key = "autosave-route-edit/17/restored@2.0"
+        try await persist(key: key, on: Fixture.ridgeRoute[2])
+        #expect(sandbox.isSaved(key))
     }
 
     /// A second edit landing before the first one's corridor is ready: only
