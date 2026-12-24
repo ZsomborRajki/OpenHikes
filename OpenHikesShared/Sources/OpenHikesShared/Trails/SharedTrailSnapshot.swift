@@ -46,8 +46,8 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
     /// ``line(of:cutAt:maxPoints:pauseBudget:coordinate:)``.
     public var polyline: [CodableCoordinate]
     /// The indices into ``polyline`` of the points a pause arrives at, in
-    /// order. A pause the decimation could not keep both ends of is not named
-    /// at all, rather than folded into a leg with walking in it.
+    /// order. A pause the decimation folded into a leg with walking in it is
+    /// not named.
     public var pauseIndices: [Int]
     public var liveFix: LiveFix?
     /// The walk under way along this trail, if there is one. While it is
