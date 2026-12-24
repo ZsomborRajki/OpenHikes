@@ -496,7 +496,6 @@ extension HikeRecorder {
     /// field is cleared here alone.
     func clearSessionScopedState() {
         cancelTrailGraphPrefetches()
-        energyProfile = .precise
         recoveryState = .absent
         pendingPreparedSave = nil
         lastAcceptedPoint = nil
