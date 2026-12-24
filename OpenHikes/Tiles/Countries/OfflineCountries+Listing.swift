@@ -148,8 +148,11 @@ extension OfflineCountries {
 
     /// Each named once rather than at every comparison: a name is a `Locale`
     /// lookup, and the list sorts hundreds of areas.
-    nonisolated static func sortedByName(_ countries: [Country]) -> [Country] {
-        countries.map { (name: name(of: $0), country: $0) }
+    nonisolated static func sortedByName(
+        _ countries: [Country],
+        language: String = VectorTileLabels.appLocalization
+    ) -> [Country] {
+        countries.map { (name: name(of: $0, language: language), country: $0) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             .map(\.country)
     }

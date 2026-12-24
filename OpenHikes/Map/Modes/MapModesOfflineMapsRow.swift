@@ -64,11 +64,20 @@ struct MapModesOfflineMapsRow: View {
 
     /// The countries downloaded and what they take, or what the row is for.
     private var summary: String {
-        let names = countries.installed.values.map { OfflineCountries.name(of: $0.country) }.sorted()
+        let names = Self.names(of: countries.installed.values.map(\.country))
         guard !names.isEmpty else {
             return String(localized: "Download a country to use the OpenHikes map with no signal.")
         }
         let size = countries.installedByteCount.fileSizeText
         return String(localized: "\(names.formatted(.list(type: .and))) · \(size)")
+    }
+
+    /// What `countries` are called, in the order *Offline Maps* lists them.
+    static func names(
+        of countries: [OfflineCountryManifest.Country],
+        language: String = VectorTileLabels.appLocalization
+    ) -> [String] {
+        OfflineCountries.sortedByName(countries, language: language)
+            .map { OfflineCountries.name(of: $0, language: language) }
     }
 }

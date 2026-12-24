@@ -34,7 +34,7 @@ struct HikeSearchTests {
         #expect(matches == ["Ridge Loop", "High Ridge Traverse", "Zermatt Ridge"])
     }
 
-    /// Ties inside a rank are broken by the folded title, so the order doesn't
+    /// Ties inside a rank are broken by the title, so the order doesn't
     /// depend on the order the store happened to hand the hikes over in.
     @Test("case and accents don't decide whether a trail matches")
     func matchingIsCaseAndDiacriticInsensitive() throws {
