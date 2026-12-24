@@ -87,44 +87,21 @@ private struct PhotoCaptureSubject: ViewModifier {
     let placeRequest: (() -> Void)?
     let anchor: PhotoCaptureController.Anchor
 
-    @State private var token: Int?
-    @Environment(\.sheetDepth) private var depth
-
     func body(content: Content) -> some View {
-        content
-            // On every appearance: a screen pushed over this one makes it
-            // disappear, and the pill has to be back when that one pops.
-            .onAppear { claim() }
-            .onDisappear { release() }
-            // A place's screen can be replaced by another's on the same hike.
-            .onChange(of: place) { _, _ in
-                release()
-                claim()
-            }
-            .onChange(of: hike?.id) { _, _ in
-                release()
-                claim()
-            }
-    }
-
-    private func claim() {
-        guard let controller, let hike else { return }
-        // A screen SwiftUI appears twice without a disappear between holds one
-        // claim, not two.
-        if let token { controller.detach(token: token) }
-        token = controller.attach(
-            to: hike,
-            place: place,
-            placeAnchor: placeAnchor,
-            placeRequest: placeRequest,
-            depth: depth,
-            anchor: anchor
-        )
-    }
-
-    private func release() {
-        guard let controller, let token else { return }
-        controller.detach(token: token)
-        self.token = nil
+        // Read here and not in the screen's body: `id` is a column, and every
+        // save to the row would draw the screen again.
+        content.screenClaim(on: [hike?.id, place]) { depth in
+            guard let hike else { return nil }
+            return controller?.attach(
+                to: hike,
+                place: place,
+                placeAnchor: placeAnchor,
+                placeRequest: placeRequest,
+                depth: depth,
+                anchor: anchor
+            )
+        } detach: { token in
+            controller?.detach(token: token)
+        }
     }
 }

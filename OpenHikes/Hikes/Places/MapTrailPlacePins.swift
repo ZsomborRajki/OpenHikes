@@ -182,45 +182,20 @@ extension View {
         placeholder: TrailPlaceRow? = nil,
         onOpen: ((UUID) -> Void)? = nil
     ) -> some View {
-        modifier(
-            TrailPlacePinsModifier(controller: controller, rows: rows, placeholder: placeholder, onOpen: onOpen)
-        )
+        screenClaim(on: TrailPlacePins(rows: rows, placeholder: placeholder)) { depth in
+            controller?.attach(rows, placeholder: placeholder, depth: depth, onOpen: onOpen)
+        } update: { token in
+            controller?.update(rows, token: token, placeholder: placeholder)
+        } detach: { token in
+            controller?.detach(token: token)
+        }
     }
 }
 
-/// The claim, as a modifier, because the token has to outlive the body that
-/// created it.
-private struct TrailPlacePinsModifier: ViewModifier {
-    let controller: TrailPlacePinController?
+/// What a screen's place pins are claimed on.
+private struct TrailPlacePins: Equatable {
     let rows: [TrailPlaceRow]
     let placeholder: TrailPlaceRow?
-    let onOpen: ((UUID) -> Void)?
-
-    @State private var token: Int?
-    @Environment(\.sheetDepth) private var depth
-
-    func body(content: Content) -> some View {
-        content
-            .onAppear {
-                // A screen that appears twice without disappearing holds one
-                // claim.
-                if let token { controller?.detach(token: token) }
-                token = controller?.attach(rows, placeholder: placeholder, depth: depth, onOpen: onOpen)
-            }
-            .onChange(of: rows) { _, updated in
-                guard let token else { return }
-                controller?.update(updated, token: token, placeholder: placeholder)
-            }
-            .onChange(of: placeholder) { _, updated in
-                guard let token else { return }
-                controller?.update(rows, token: token, placeholder: updated)
-            }
-            .onDisappear {
-                guard let token else { return }
-                controller?.detach(token: token)
-                self.token = nil
-            }
-    }
 }
 
 /// A hike's places on the map, claimed for a whole screen. It hangs off the
