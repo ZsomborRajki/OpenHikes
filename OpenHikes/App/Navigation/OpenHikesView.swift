@@ -689,8 +689,7 @@ private extension OpenHikesView {
     /// ``HikeImportOutcome/discardsSourceCopy``.
     private func openImportedFile(_ url: URL) {
         Task {
-            let outcome = await performImport(from: url)
-            if outcome.discardsSourceCopy {
+            for outcome in await importFiles([url]) where outcome.discardsSourceCopy {
                 await GPXInbox.discardCopy(at: url)
             }
         }
@@ -771,7 +770,7 @@ extension OpenHikesView {
     /// Gives the imported hike the photos a walk would have come home with.
     ///
     /// After the import rather than inside it, because the selection race
-    /// `performImport` arbitrates is about which hike owns the map — a hike
+    /// ``HikeImportBatch`` arbitrates is about which hike owns the map — a hike
     /// that lost it still persisted, and is still the one to photograph. Which
     /// is why the hike is passed in: reading the selection here would
     /// photograph whatever won that race, and on a launch where the import

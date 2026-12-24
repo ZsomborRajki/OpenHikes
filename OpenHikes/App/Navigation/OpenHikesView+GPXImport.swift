@@ -2,8 +2,8 @@
 //  OpenHikesView+GPXImport.swift
 //  OpenHikes
 //
-//  A picked or opened .gpx file becoming hikes, and the selection that race
-//  competes for.
+//  Picked and opened .gpx files becoming hikes, and the alerts that say what
+//  did not come along.
 //
 
 import OpenHikesData
@@ -12,15 +12,14 @@ import SwiftUI
 // MARK: - GPX import
 
 extension OpenHikesView {
-    /// Imports the picked .gpx files one after another, and leaves the last of
-    /// them on the map. The ones that could not become a hike, and the ones
-    /// kept without every place, are each reported once for the lot.
+    /// Imports the picked .gpx files. The ones that could not become a hike,
+    /// and the ones kept without every place, are each reported once for the
+    /// lot.
     func importGPX(from urls: [URL]) {
         Task {
             var failures: [HikeImportFailure.FileFailure] = []
             var cut: [HikeImportPlaceNotice.File] = []
-            for url in urls {
-                let outcome = await performImport(from: url, reportsOutcome: urls.count == 1)
+            for (url, outcome) in zip(urls, await importFiles(urls)) {
                 if outcome.placesPastLimit > 0 {
                     cut.append(.init(fileName: url.lastPathComponent, placesPastLimit: outcome.placesPastLimit))
                 }
@@ -46,27 +45,32 @@ extension OpenHikesView {
             importReport.failure = .file(.unreadable)
             return
         }
-        let outcome = await performImport(from: url)
-        await seedRequestedPhotos(for: outcome.hike)
-        seedRequestedWalks(for: outcome.hike)
+        let hike = await importFiles([url]).first?.hike
+        await seedRequestedPhotos(for: hike)
+        seedRequestedWalks(for: hike)
     }
 
-    /// Imports `url`, and hands back the hike it persisted, whether or not
-    /// that hike won the selection: reading the selection afterwards would
-    /// give a caller whatever won the race.
+    /// Imports the files of one act of the hiker's, and leaves the map on the
+    /// last hike they became: see ``HikeImportBatch``.
     ///
-    /// Canceled when the hiker chose none of a file's tracks, which is nothing
-    /// to report. A failure is carried out as well as shown, because what a
-    /// caller may do with the file next depends on which it was: see
-    /// ``HikeImportOutcome``.
-    ///
-    /// - Parameter reportsOutcome: whether a refusal or a cut raises its alert
-    ///   here, or is left to a caller that is gathering several into one.
-    func performImport(from url: URL, reportsOutcome: Bool = true) async -> HikeImportOutcome {
-        let selectionToken = importSelectionGate.token(
-            selectedHikeID: selectedHike?.id,
-            path: sheet.path
+    /// Hands back what became of each, whether or not a hike of theirs won the
+    /// selection: reading the selection afterwards would give a caller whatever
+    /// won the race. A lone file's refusal or cut is reported here, and those
+    /// of several are left to the caller, which gathers them into one alert.
+    func importFiles(_ urls: [URL]) async -> [HikeImportOutcome] {
+        await HikeImportBatch(
+            sheet: sheet,
+            selectedHike: $selectedHike,
+            gate: { importSelectionGate },
+            currentRecordingHikeID: { currentRecordingHikeID },
+            importFile: { await performImport(from: $0, reportsOutcome: urls.count == 1) }
         )
+        .run(urls)
+    }
+
+    /// Canceled when the hiker chose none of a file's tracks, which is nothing
+    /// to report.
+    private func performImport(from url: URL, reportsOutcome: Bool) async -> HikeImportOutcome {
         let importedHike: Hike
         let placesPastLimit: Int
         // Typed, so that the catch below cannot quietly widen to `any Error`.
@@ -87,20 +91,6 @@ extension OpenHikesView {
                 files: [.init(fileName: url.lastPathComponent, placesPastLimit: placesPastLimit)]
             )
         }
-        let outcome = HikeImportOutcome.imported(importedHike, placesPastLimit: placesPastLimit)
-
-        // The imported row stays when another action won the selection race.
-        // Only its attempt to take over the map and the sheet is dropped.
-        guard importSelectionGate.permits(
-            token: selectionToken,
-            selectedHikeID: selectedHike?.id,
-            path: sheet.path,
-            currentRecordingHikeID: currentRecordingHikeID,
-            recordingPresented: sheet.isRecordingPresented
-        ) else { return outcome }
-        selectedHike = importedHike
-        // The selection draws the imported route; expanding reveals it.
-        sheet.makeRoomForTheMap()
-        return outcome
+        return .imported(importedHike, placesPastLimit: placesPastLimit)
     }
 }
