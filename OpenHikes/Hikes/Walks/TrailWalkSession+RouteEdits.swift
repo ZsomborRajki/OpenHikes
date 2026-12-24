@@ -41,8 +41,8 @@ extension TrailWalkSession {
     /// hand.
     ///
     /// One read at a time, made again if a write overtook it. An answer about a
-    /// walk that has since ended says nothing about the next one, and a missing
-    /// row is ``discardWalkIfHikeGone()``'s to act on.
+    /// walk that has since ended says nothing about the next one, and one with
+    /// no line asks whether the hike is still there.
     func checkWalkedLine(at now: Date? = nil) {
         guard lineLooks.inFlight == nil, let started = record?.startedAt, let walkedHike, walkedHike.isAttached
         else { return }
@@ -58,7 +58,11 @@ extension TrailWalkSession {
                 return
             }
             lineLooks.last = WalkedLineLooks.Look(read: read, walkStartedAt: started, at: lookedAt)
-            if let revision { endIfRouteChanged(knowing: (walkedHikeID, revision), at: now) }
+            if let revision {
+                endIfRouteChanged(knowing: (walkedHikeID, revision), at: now)
+            } else {
+                await discardWalkIfHikeGone()
+            }
         }
     }
 

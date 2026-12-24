@@ -366,8 +366,12 @@ extension Hike {
 }
 
 public extension Hike {
-    /// Whether this hike is still part of a store. A write to a detached model
-    /// succeeds and persists nothing.
+    /// Whether this hike is still part of its context: false once it was deleted
+    /// there. A write to a detached model succeeds and persists nothing.
+    ///
+    /// It says nothing of a deletion by another context, as one made on another
+    /// device arrives: the row is gone, and this stays true. Only the store can
+    /// be asked about that.
     ///
     /// Both halves are needed: `isDeleted` is true between `delete(_:)` and the
     /// save, then goes *back* to false once the save detaches the object, and

@@ -61,6 +61,7 @@ final class TrailWalkSession {
     /// follow loop hands one in.
     @ObservationIgnored private(set) var walkedProfile: RouteProfile?
     @ObservationIgnored var lineLooks = WalkedLineLooks()
+    @ObservationIgnored var hikeWatch = WalkedHikeWatch()
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let tracker: BackgroundTrailTracker?
     @ObservationIgnored let clock: @Sendable () -> Date
@@ -164,7 +165,11 @@ final class TrailWalkSession {
     /// An End leaves its closing figures on the Lock Screen, and the fixes that
     /// keep arriving carry no walk. A feed that does not ask this puts a second
     /// panel beside that result.
-    func hasEndedWalk(hikeID: UUID) -> Bool { endedHikeIDs.contains(hikeID) }
+    ///
+    /// Always so for a hike found deleted: its screen can still be up.
+    func hasEndedWalk(hikeID: UUID) -> Bool {
+        endedHikeIDs.contains(hikeID) || hikeWatch.gone.values.contains(hikeID)
+    }
 
     func payload(for hikeID: UUID) -> SharedTrailSnapshot.Walk? {
         guard let record, record.hikeID == hikeID else { return nil }
@@ -195,7 +200,6 @@ final class TrailWalkSession {
         at timestamp: Date
     ) -> Bool {
         let settled = settleOwedLaunchRestore()
-        discardWalkIfHikeGone()
         endIfRouteChanged(knowing: (hike.id, revision))
         // Asked of the clock rather than of the fix: a walk must not outlive
         // its bound because the fix that closed it was taken early.
@@ -215,7 +219,6 @@ final class TrailWalkSession {
         hikeID: UUID, distance: Double, accuracy: Double, at timestamp: Date, revision: String
     ) -> Bool {
         let settled = settleOwedLaunchRestore()
-        discardWalkIfHikeGone()
         endIfRouteChanged(knowing: (hikeID, revision))
         endIfAbandoned(at: clock())
         if settled, record == nil {
@@ -300,17 +303,13 @@ final class TrailWalkSession {
 
     /// Whether a matched fix may start a walk on `hike` right now.
     func canStart(_ hike: Hike) -> Bool {
-        record == nil
-            && !isRecording
-            && !endedHikeIDs.contains(hike.id)
-            && hike.autoFollowEnabled
-            && hike.isAttached
-            && !hike.belongsToActiveRecording(currentHikeID: activeRecordingHikeID())
+        canStartByHand(hike) && !endedHikeIDs.contains(hike.id) && hike.autoFollowEnabled
     }
 
     /// Makes `walk` this session's walk and takes it up.
     private func adopt(_ walk: TrailWalkRecord, hike: Hike) {
         restore(walk, hike: hike)
+        watchForDeletion(of: hike)
         // A walk adopted at launch is often a paused one, and that is the pause
         // a hiker forgets.
         updateReminder(for: walk)
@@ -397,16 +396,14 @@ final class TrailWalkSession {
         tracker?.walkDidEnd(final: nil)
     }
 
-    /// The same, for a hike whose deletion was mirrored from another device,
-    /// which tells nobody. Asked on every fix, because until the walk is
-    /// cleared no trail can start one.
-    ///
-    /// Nothing is written: the hike is detached, and
-    /// ``OpenHikesModel/runLaunchSweeps(in:files:)`` takes the row at
-    /// launch.
-    private func discardWalkIfHikeGone() {
-        guard let record, walkedHike?.isAttached == false else { return }
-        discardWalk(forDeletedHike: record.hikeID)
+    /// The same, for a hike the store was found without: see
+    /// ``discardWalkIfHikeGone()``. An open walk this fails to clear is cleared
+    /// by the next launch.
+    func discardWalk(ofGoneRow row: PersistentIdentifier) {
+        guard let hikeID = record?.hikeID else { return }
+        discardWalk(forDeletedHike: hikeID)
+        hikeWatch.gone[row] = hikeID
+        if let state = HikeLocalState.existing(for: hikeID, in: context) { clearOrphanedWalk(on: state) }
     }
 
     /// Closes the walk under way and writes what it came to.
@@ -415,7 +412,7 @@ final class TrailWalkSession {
     /// accepted the row and the cleared column together. A refusal puts both
     /// edits back and leaves the walk under way, its warnings still standing.
     @discardableResult func finish(reason: TrailWalkEndReason, at now: Date) -> TrailWalkEnd {
-        guard let closing = record else { return .discarded }
+        guard let closing = record, !discardEndingWalkIfHikeGone() else { return .discarded }
         // An abandonment is noticed hours after it happened, so it ends when
         // the walk was last on the route, or the idle hours are banked as
         // active time.
@@ -462,6 +459,7 @@ final class TrailWalkSession {
         reminders?.walkDidResumeOrEnd()
         record = nil
         walkedHike = nil
+        hikeWatch.saves = nil
         walkedProfile = nil
         lastPersistedAt = nil
         lastPersistenceAttemptAt = nil
@@ -566,7 +564,7 @@ extension TrailWalkSession {
     func canStartByHand(_ hike: Hike) -> Bool {
         record == nil
             && !isRecording
-            && hike.isAttached
+            && !isGone(hike)
             && !hike.belongsToActiveRecording(currentHikeID: activeRecordingHikeID())
     }
 
@@ -579,7 +577,6 @@ extension TrailWalkSession {
     @discardableResult func start(hike: Hike, profile: RouteProfile, revision: String) -> Bool {
         let now = clock()
         guard settleOwedLaunchRestore() else { return false }
-        discardWalkIfHikeGone()
         endIfAbandoned(at: now)
         endIfRouteChanged(knowing: (hike.id, revision))
         guard canStartByHand(hike), profile.totalDistanceMeters > 0 else { return false }
@@ -714,7 +711,7 @@ private extension TrailWalkSession {
     ///   committed.
     @discardableResult func persist(_ walk: TrailWalkRecord, at now: Date) -> Bool {
         guard let walkedHike, walkedHike.isAttached else {
-            // The hike is gone, and the walk goes with it at the next fix: see
+            // The hike is gone, and the walk goes with it: see
             // ``discardWalkIfHikeGone()``. Not a refusal.
             return true
         }

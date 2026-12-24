@@ -262,5 +262,28 @@ final class TrailWalkEndBoundaryTests {
         #expect(controller.activeSubject == .following(hikeID: hike.id))
     }
 
+    /// The boundary holds for good where the hike is gone. Its screen can still
+    /// be up, taking the fixes.
+    @Test("a hike deleted on another device starts no new activity, off the trail and back on it")
+    func hikeDeletedElsewhereStartsNothing() async throws {
+        let hike = try await selectedHike()
+        let profile = RouteProfile(route: hike.route)
+        try await startWalk(hike, profile: profile)
+        try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { stored in
+            stored.modelContext?.delete(stored)
+        }
+        await settleDelegateHop(until: "the walk has ended") { [session] in session.walkedHikeID == nil }
+
+        clock.advance(by: Self.fixInterval)
+        session.recordOffRoute(hikeID: hike.id)
+        tracker.publishLiveFix(hike: hike, profile: profile, match: nil, walk: nil)
+        await tracker.waitForLiveFixPublish()
+        try await match(hike, profile: profile, at: 3)
+        try await match(hike, profile: profile, at: 4)
+
+        #expect(SharedStore.load()?.liveFix != nil, "precondition: the fix was matched and published")
+        #expect(presenter.startedSubjects == [.following(hikeID: hike.id)], "the walk's own start, and no other")
+        #expect(controller.activeSubject == nil)
+    }
 }
 }

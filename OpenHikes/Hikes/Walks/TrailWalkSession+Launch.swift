@@ -37,6 +37,7 @@ extension TrailWalkSession {
         }
         guard let found else {
             clearOrphanedWalk(on: state)
+            tracker?.walkDidEnd(final: nil)
             return nil
         }
         return found
@@ -68,6 +69,5 @@ extension TrailWalkSession {
     func clearOrphanedWalk(on state: HikeLocalState) {
         state.walkInProgress = nil
         save(reason: "clearing an orphaned walk")
-        tracker?.walkDidEnd(final: nil)
     }
 }
