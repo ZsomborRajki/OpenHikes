@@ -44,7 +44,8 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     /// No Apple Account on the device, or iCloud is off for it. Raised by a
     /// write, and by the review queue, the one read that needs an account.
     case notSignedIn
-    /// ``noLongerAvailable`` as a reviewer is told it (``inReview``).
+    /// ``noLongerAvailable`` where it is a submission that is not there
+    /// (``aboutSubmission``).
     case submissionGone
     /// Everything else, with the diagnostic kept for the log.
     case unavailable(String)
@@ -113,10 +114,10 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
             )
         case .noLongerAvailable:
             String(localized: """
-            It may have been taken down. Tap Search this area on the map to refresh the community list.
+            It may have been taken down. In Community, tap Search this area on the map to refresh the list.
             """)
         case .submissionGone:
-            String(localized: "It may have been declined already.")
+            String(localized: "It may have been removed already.")
         case .uploadGone:
             String(localized: "It may have been declined. You can send it again.")
         case .uploadNeverArrived:
@@ -145,10 +146,10 @@ nonisolated extension CommunityFailure {
         }
     }
 
-    /// The failure as a review screen says it. The words of
+    /// The failure as a reviewer is told it about a submission. The words of
     /// ``noLongerAvailable`` are about a published hike and the community list,
     /// and refreshing that list does not read the review queue again.
-    var inReview: Self { self == .noLongerAvailable ? .submissionGone : self }
+    var aboutSubmission: Self { self == .noLongerAvailable ? .submissionGone : self }
 }
 
 /// What the community feature needs from a backend.

@@ -108,7 +108,7 @@ enum CommunityUploadQueueing {
     ///   - photoIDs: The pictures whose files are in the upload.
     ///   - uploading: The transport's call. Returns the submission's name.
     /// - Returns: ``CommunitySendOutcome/refused(_:)`` when nothing was
-    ///   uploaded, with nothing left on the hike.
+    ///   uploaded or the upload is gone again, with nothing left on the hike.
     static func send(
         _ kind: CommunityUploadKind,
         submissionID: String,
@@ -148,7 +148,7 @@ enum CommunityUploadQueueing {
             let landed = try await uploading()
             record(kind, submissionID: landed, photoIDs: photoIDs, isQueued: true, on: hike, save: save)
             return .submitted
-        } catch let unqueued as CommunityQueueingFailure {
+        } catch let unqueued as CommunityQueueingFailure where unqueued.failure != .uploadGone {
             log(unqueued.failure, as: kind == .route
                 ? "Shared a hike but could not queue it for review"
                 : "Contributed photos but could not queue them for review")
@@ -364,7 +364,10 @@ enum CommunityUploadQueueing {
             let failure = CommunityFailure(error)
             if failure == .uploadGone {
                 abandon(kind, submissionID: submissionID, on: hike, save: save)
-                return .refused(failure)
+                // Another device's copy stays, and a hike with one cannot be
+                // sent again. Photographs can.
+                let isSharedElsewhere = kind == .route && hike.isAttached && hike.communitySubmissionID != nil
+                return .refused(isSharedElsewhere ? .alreadyShared : failure)
             }
             log(failure, as: "Could not queue an upload for review")
             return .unfinished(failure)

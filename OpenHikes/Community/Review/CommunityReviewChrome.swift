@@ -68,7 +68,7 @@ struct CommunityReviewChrome: ViewModifier {
     }
 
     private var shownFailure: Binding<CommunityFailure?> {
-        Binding { decisionFailure?.inReview } set: { decisionFailure = $0 }
+        Binding { decisionFailure?.aboutSubmission } set: { decisionFailure = $0 }
     }
 }
 

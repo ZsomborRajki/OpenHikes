@@ -61450,118 +61450,6 @@
         }
       }
     },
-    "It may have been declined already." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Možná už byl zamítnut."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Möglicherweise wurde sie bereits abgelehnt."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Μπορεί να έχει ήδη απορριφθεί."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puede que ya se haya rechazado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elle a peut-être déjà été refusée."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Možda je već odbijena."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lehet, hogy már elutasították."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Potrebbe essere già stato rifiutato."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すでに却下された可能性があります。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ze is mogelijk al afgewezen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Możliwe, że już go odrzucono."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Talvez já tenha sido recusado."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pode já ter sido recusado."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este posibil să fi fost deja refuzată."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Возможно, ее уже отклонили."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det kan redan ha avvisats."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaten reddedilmiş olabilir."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Можливо, її вже відхилили."
-          }
-        }
-      }
-    },
     "It may have been declined. You can send it again." : {
       "localizations" : {
         "cs" : {
@@ -61674,114 +61562,226 @@
         }
       }
     },
-    "It may have been taken down. Tap Search this area on the map to refresh the community list." : {
+    "It may have been removed already." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Možná bylo zveřejnění zrušeno. Seznam komunity obnovíte klepnutím na Hledat v této oblasti na mapě."
+            "value" : "Možná už byl odstraněn."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Wanderung wurde möglicherweise entfernt. Tippe auf der Karte auf „In diesem Bereich suchen“, um die Community-Liste zu aktualisieren."
+            "value" : "Möglicherweise wurde sie bereits entfernt."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Μπορεί να έχει αφαιρεθεί. Πατήστε «Αναζήτηση σε αυτήν την περιοχή» στον χάρτη για να ανανεωθεί η λίστα της κοινότητας."
+            "value" : "Μπορεί να έχει ήδη αφαιρεθεί."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puede que se haya retirado. Toca «Buscar en esta zona» en el mapa para actualizar la lista de la comunidad."
+            "value" : "Puede que ya se haya retirado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette randonnée a peut-être été retirée. Touchez « Rechercher dans cette zone » sur la carte pour actualiser la liste de la communauté."
+            "value" : "Elle a peut-être déjà été retirée."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Možda je uklonjena. Dodirnite “Pretraži ovo područje” na karti kako biste osvježili popis zajednice."
+            "value" : "Možda je već uklonjena."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lehet, hogy eltávolították. A közösségi lista frissítéséhez koppintson a térképen a Keresés ezen a területen gombra."
+            "value" : "Lehet, hogy már eltávolították."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Potrebbe essere stata rimossa. Tocca «Cerca in questa zona» sulla mappa per aggiornare l’elenco della community."
+            "value" : "Potrebbe essere già stato rimosso."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取り下げられた可能性があります。マップの“このエリアを検索”をタップすると、コミュニティのリストが更新されます。"
+            "value" : "すでに削除された可能性があります。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ze is mogelijk offline gehaald. Tik op de kaart op ‘Zoek in dit gebied’ om de communitylijst te vernieuwen."
+            "value" : "Ze is mogelijk al verwijderd."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Możliwe, że publikacja została wycofana. Stuknij „Szukaj tutaj” na mapie, aby odświeżyć listę społeczności."
+            "value" : "Możliwe, że już go usunięto."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Talvez tenha sido retirada. Toque em Buscar nesta área no mapa para atualizar a lista da comunidade."
+            "value" : "Talvez já tenha sido removido."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pode ter sido retirada. Toque em Pesquisar nesta zona no mapa para atualizar a lista da comunidade."
+            "value" : "Pode já ter sido removido."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este posibil să fi fost retrasă. Apăsați „Căutați în această zonă” pe hartă pentru a reîmprospăta lista comunității."
+            "value" : "Este posibil să fi fost deja eliminată."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Возможно, публикация снята. Коснитесь «Искать здесь» на карте, чтобы обновить список сообщества."
+            "value" : "Возможно, ее уже удалили."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den kan ha tagits ned. Tryck på Sök i det här området på kartan för att uppdatera communitylistan."
+            "value" : "Det kan redan ha tagits bort."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yayından kaldırılmış olabilir. Topluluk listesini yenilemek için haritadaki “Bu bölgede ara” düğmesine dokunun."
+            "value" : "Zaten kaldırılmış olabilir."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Можливо, похід знято з публікації. Торкніть «Шукати тут» на карті, щоб оновити список спільноти."
+            "value" : "Можливо, її вже видалили."
+          }
+        }
+      }
+    },
+    "It may have been taken down. In Community, tap Search this area on the map to refresh the list." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možná bylo zveřejnění zrušeno. Seznam obnovíte tak, že v Komunitě klepnete na Hledat v této oblasti na mapě."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wanderung wurde möglicherweise entfernt. Tippe in der Community auf der Karte auf „In diesem Bereich suchen“, um die Liste zu aktualisieren."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μπορεί να έχει αφαιρεθεί. Στην Κοινότητα, πατήστε «Αναζήτηση σε αυτήν την περιοχή» στον χάρτη για να ανανεωθεί η λίστα."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que se haya retirado. En «Comunidad», toca «Buscar en esta zona» en el mapa para actualizar la lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette randonnée a peut-être été retirée. Dans l’onglet « Communauté », touchez « Rechercher dans cette zone » sur la carte pour actualiser la liste."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možda je uklonjena. U Zajednici dodirnite “Pretraži ovo područje” na karti kako biste osvježili popis."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lehet, hogy eltávolították. A lista frissítéséhez a Közösségben koppintson a térképen a Keresés ezen a területen gombra."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrebbe essere stata rimossa. Nella Community, tocca «Cerca in questa zona» sulla mappa per aggiornare l’elenco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り下げられた可能性があります。“コミュニティ”でマップの“このエリアを検索”をタップすると、リストが更新されます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze is mogelijk offline gehaald. Tik in Community op ‘Zoek in dit gebied’ op de kaart om de lijst te vernieuwen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Możliwe, że publikacja została wycofana. W Społeczności stuknij „Szukaj tutaj” na mapie, aby odświeżyć listę."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talvez tenha sido retirada. Na Comunidade, toque em Buscar nesta área no mapa para atualizar a lista."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pode ter sido retirada. Na Comunidade, toque em Pesquisar nesta zona no mapa para atualizar a lista."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este posibil să fi fost retrasă. În Comunitate, apăsați „Căutați în această zonă” pe hartă pentru a reîmprospăta lista."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, публикация снята. В «Сообществе» коснитесь «Искать здесь» на карте, чтобы обновить список."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den kan ha tagits ned. I Community trycker du på Sök i det här området på kartan för att uppdatera listan."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yayından kaldırılmış olabilir. Listeyi yenilemek için Topluluk’ta haritadaki “Bu bölgede ara” düğmesine dokunun."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можливо, похід знято з публікації. У «Спільноті» торкніть «Шукати тут» на карті, щоб оновити список."
           }
         }
       }
