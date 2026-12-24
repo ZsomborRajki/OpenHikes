@@ -77,6 +77,11 @@ extension TrailDraft {
         heldLines[index].found = trace
     }
 
+    /// Forgets what the lines still held were found to be.
+    func forgetFoundLines() {
+        for index in heldLines.indices { heldLines[index].found = nil }
+    }
+
     /// Puts what the held lines were found to be on the route, in place of each
     /// as it was drawn. Lets go of every line the hiker has changed.
     func settleFoundLines() {

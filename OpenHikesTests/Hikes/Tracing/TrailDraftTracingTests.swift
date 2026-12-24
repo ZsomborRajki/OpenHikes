@@ -34,6 +34,8 @@ struct TrailDraftTracingTests {
     private static func maker(tracer: StubTrailStrokeTracer?) -> TrailDraftController {
         let maker = TrailDraftController(
             router: StubTrailLegRouter(answering: .snapped),
+            travelRouters: [.driving: StubTrailLegRouter(answering: .snapped)],
+            photos: TrailDraftPhotos(root: Scratch.path()),
             tracing: TrailDraftTracing(tracer: tracer)
         )
         maker.setEditing(true)
@@ -161,6 +163,29 @@ struct TrailDraftTracingTests {
         #expect(maker.draft.waypoints.first?.routeCoordinate == RouteCoordinate(lettingGo ? moved : start))
         #expect(maker.draft.legs.suffix(2).map(\.snap) == [.snapped, .snapped])
         #expect(tracer.asked.map(\.stroke) == [Self.first, Self.second])
+    }
+
+    @Test("an answer waiting for a finger is read again if the mode or the switch changes", arguments: [true, false])
+    func answersWaitingAreReadAgain(_ becomingADrive: Bool) async {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        let maker = Self.maker(tracer: tracer)
+        maker.trace(Self.first)
+        maker.trace(Self.second)
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
+        #expect(maker.beginDrag(ofWaypointAt: 0))
+        tracer.releaseOne()
+        await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
+
+        if becomingADrive { maker.setTravelMode(.driving) } else { maker.setSnapsToPaths(false) }
+        tracer.release()
+        await settleDelegateHop(until: "both lines to be read again") { tracer.askedCount == 4 }
+        maker.endDrag()
+        await settleDelegateHop(until: "both lines to settle") { Self.held(maker).isEmpty }
+
+        #expect(tracer.asked.map(\.stroke) == [Self.first, Self.second, Self.first, Self.second])
+        #expect(tracer.asked.map(\.followingPaths) == [true, true, false, false])
+        #expect(maker.draft.waypoints.count == 3)
+        #expect(maker.draft.chosenLegs.isEmpty, "no footpath is kept")
     }
 
     @Test("turning drawing off leaves a line already drawn to settle")
