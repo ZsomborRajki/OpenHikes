@@ -211,8 +211,7 @@ private struct WeatherDayRow: View {
 /// lies across the whole track, so a color means the same temperature on every
 /// row.
 private struct WeatherRangeBar: View {
-    private static let thickness: CGFloat = 5
-    private static let markerRing: CGFloat = 2
+    private static let thickness = WeatherCardMetrics.barThickness
     private static let trackOpacity = 0.22
 
     /// The stretch of the scale this day covers, 0…1.
@@ -241,12 +240,8 @@ private struct WeatherRangeBar: View {
                     // can be a degree outside the forecast's range.
                     let inset = Self.thickness / 2
                     let center = min(max(marker * width, start + inset), start + length - inset)
-                    let diameter = Self.thickness + Self.markerRing
-                    Circle()
-                        .fill(.white)
-                        .stroke(.black.opacity(Self.trackOpacity * 2), lineWidth: Self.markerRing)
-                        .frame(width: diameter, height: diameter)
-                        .offset(x: center - diameter / 2)
+                    WeatherBarMarker()
+                        .offset(x: center - WeatherBarMarker.diameter / 2)
                 }
             }
         }

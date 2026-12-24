@@ -12,8 +12,6 @@
 //  (``ReverseGeocode``).
 //
 
-import CoreLocation
-import Foundation
 import MapKit
 import os
 
@@ -28,31 +26,12 @@ protocol CommunityAreaNaming: AnyObject {
 /// MapKit's own answer.
 @MainActor
 final class GeocodedAreaNames: CommunityAreaNaming {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
-
-    /// The last request, cancelled when another is made: there is only one
-    /// heading.
-    private var request: ReverseGeocode?
+    private let geocode = LatestReverseGeocode(logger: Logger(subsystem: "OpenHikes", category: "Community"))
 
     func name(for area: CommunitySearchArea) async -> String? {
-        request?.cancel()
-        let location = CLLocation(latitude: area.latitude, longitude: area.longitude)
-        guard let pending = ReverseGeocode(location: location) else { return nil }
-        request = pending
-        do {
-            let items = try await pending.mapItems
-            guard request === pending else { return nil }
-            request = nil
-            // The city rather than the address: a street is a smaller thing
-            // than the area this describes.
-            return items.first.flatMap { item in
-                item.cityName ?? item.name
-            }
-        } catch {
-            Self.logger.debug(
-                "Naming a searched area failed: \(error.localizedDescription, privacy: .public)"
-            )
-            return nil
-        }
+        let item = await geocode.mapItem(at: area.coordinate)
+        // The city rather than the address: a street is a smaller thing than
+        // the area this describes.
+        return item?.cityName ?? item?.name
     }
 }

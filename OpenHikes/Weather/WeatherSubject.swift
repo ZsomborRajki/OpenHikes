@@ -15,6 +15,7 @@
 
 import CoreLocation
 import Foundation
+import OpenHikesData
 
 /// The place a reading belongs to. Everything but ``me`` has a name, for the
 /// detail sheet to say where its forecast is for.
@@ -251,8 +252,8 @@ final class WeatherFocus {
         case .me:
             return .me(coordinate)
         case .trail(let anchor, _, _):
-            guard Self.distance(from: anchor, to: coordinate) <= Self.trailFollowRadius else { return nil }
-            return subject.moved(to: coordinate)
+            let meters = RouteGeometry.distanceMeters(from: anchor, to: coordinate)
+            return meters <= Self.trailFollowRadius ? subject.moved(to: coordinate) : nil
         case .place:
             return nil
         }
@@ -269,15 +270,5 @@ final class WeatherFocus {
             _ = self.isPinnedToHiker
             return self.subject
         }
-    }
-
-    nonisolated static func distance(
-        from origin: CLLocationCoordinate2D,
-        to destination: CLLocationCoordinate2D
-    ) -> CLLocationDistance {
-        CLLocation(latitude: origin.latitude, longitude: origin.longitude)
-            .distance(
-                from: CLLocation(latitude: destination.latitude, longitude: destination.longitude)
-            )
     }
 }

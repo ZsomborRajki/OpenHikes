@@ -65,21 +65,24 @@ nonisolated enum WeatherReadingFormat {
         )
     }
 
-    /// A wind speed in whole units, in the one the reader's region uses. That
-    /// takes `usage: .general`: `.asProvided` would keep the provider's.
+    /// A wind speed in whole units, in the one the reader's region uses.
     static func windSpeed(
         _ measurement: Measurement<UnitSpeed>,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
         guard measurement.value.isFinite else { return "\u{2014}" }
-        return measurement.formatted(
-            .measurement(
-                width: .abbreviated,
-                usage: .general,
-                numberFormatStyle: .number.precision(.fractionLength(0))
-            )
-            .locale(locale)
+        return measurement.formatted(windSpeedStyle(in: locale))
+    }
+
+    /// `usage: .general` for the region's own unit: `.asProvided` would keep
+    /// the provider's.
+    private static func windSpeedStyle(in locale: Locale) -> Measurement<UnitSpeed>.FormatStyle {
+        .measurement(
+            width: .abbreviated,
+            usage: .general,
+            numberFormatStyle: .number.precision(.fractionLength(0))
         )
+        .locale(locale)
     }
 
     /// Which way the wind comes from, as one of sixteen compass points. Eight
@@ -117,15 +120,7 @@ nonisolated enum WeatherReadingFormat {
         locale: Locale = .autoupdatingCurrent
     ) -> (figure: String, unit: String) {
         guard measurement.value.isFinite else { return ("\u{2014}", "") }
-        let formatted = measurement.formatted(
-            .measurement(
-                width: .abbreviated,
-                usage: .general,
-                numberFormatStyle: .number.precision(.fractionLength(0))
-            )
-            .locale(locale)
-            .attributed
-        )
+        let formatted = measurement.formatted(windSpeedStyle(in: locale).attributed)
         var figure = ""
         var unit = ""
         for run in formatted.runs {
