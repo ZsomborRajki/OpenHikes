@@ -83,10 +83,9 @@ extension TrailWalkSessionTests {
         #expect(!session.canStart(hike))
 
         hike.autoFollowEnabled = false
-        session.autoFollowDidChange(hikeID: hike.id, enabled: false)
         #expect(session.hasEndedWalk(hikeID: hike.id), "turning following off must preserve the End boundary")
         hike.autoFollowEnabled = true
-        session.autoFollowDidChange(hikeID: hike.id, enabled: true)
+        session.rearmStart(hikeID: hike.id)
 
         #expect(session.canStart(hike))
     }
@@ -121,7 +120,7 @@ extension TrailWalkSessionTests {
         session.recordingDidSave(hikeID: hike.id)
         #expect(!session.canStart(hike))
 
-        session.autoFollowDidChange(hikeID: hike.id, enabled: true)
+        session.rearmStart(hikeID: hike.id)
 
         #expect(session.canStart(hike))
     }

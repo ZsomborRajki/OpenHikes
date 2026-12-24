@@ -21,7 +21,6 @@ extension TrailWalkSessionTests {
             saves += 1
         })
         let hike = hike()
-        let other = self.hike(title: "Other")
         let profile = RouteProfile(route: hike.route)
         walk(session, hike: hike, profile: profile, from: 0, through: 3)
         let before = try #require(session.record)
@@ -29,9 +28,7 @@ extension TrailWalkSessionTests {
         let savesBefore = saves
         #expect(savesBefore > 0)
 
-        session.autoFollowDidChange(hikeID: other.id, enabled: false)
         hike.autoFollowEnabled = false
-        session.autoFollowDidChange(hikeID: hike.id, enabled: false)
         #expect(session.phase == .following)
         #expect(session.record == before)
         #expect(hike.walkInProgress == written)
@@ -48,7 +45,7 @@ extension TrailWalkSessionTests {
         let extended = session.record
         let extendedSaves = saves
         hike.autoFollowEnabled = true
-        session.autoFollowDidChange(hikeID: hike.id, enabled: true)
+        session.rearmStart(hikeID: hike.id)
         #expect(session.phase == .following)
         #expect(session.record == extended)
         #expect(saves == extendedSaves)
@@ -65,7 +62,7 @@ extension TrailWalkSessionTests {
 
         for enabled in [false, true, false] {
             hike.autoFollowEnabled = enabled
-            session.autoFollowDidChange(hikeID: hike.id, enabled: enabled)
+            if enabled { session.rearmStart(hikeID: hike.id) }
             #expect(session.phase == .paused)
             #expect(session.record == paused)
         }

@@ -176,8 +176,9 @@ struct HikeDetailView: View {
         // At once, not at the next fix, which a hiker standing still never
         // sends.
         .onChange(of: hike.autoFollowEnabled) { _, enabled in
-            walkSession.autoFollowDidChange(hikeID: hike.id, enabled: enabled)
-            if !enabled {
+            if enabled {
+                walkSession.rearmStart(hikeID: hike.id)
+            } else {
                 tracker.clearLiveMatch()
                 // A walk keeps its feeds, as it does when this screen closes.
                 // Only a plain follow loses its panel.

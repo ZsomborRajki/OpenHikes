@@ -57,16 +57,6 @@ nonisolated enum TrailJunctionFinder {
     /// bounded number of cells.
     private static let minimumLongitudeScale = 0.01
 
-    /// The junctions along `profile`. Throws when the graph could not be had,
-    /// which is not a line without junctions and is worth asking again.
-    @concurrent
-    static func junctions(
-        along profile: RouteProfile,
-        from provider: (any TrailGraphProviding)?
-    ) async throws -> [TrailJunction] {
-        try await find(along: profile, from: provider).junctions
-    }
-
     struct Found: Sendable {
         let junctions: [TrailJunction]
         /// Whether the graph lacked ground the line crosses. A junction there
@@ -77,8 +67,8 @@ nonisolated enum TrailJunctionFinder {
         let awaitsNetwork: Bool
     }
 
-    /// ``junctions(along:from:)`` for a caller that reads the line again when
-    /// the rest could be had (``JunctionGuide``).
+    /// The junctions along `profile`. Throws when the graph could not be had,
+    /// which is not a line without junctions and is worth asking again.
     ///
     /// - Parameter earlier: what an earlier read of the same line found. Those
     ///   not found again are kept where they stand on ground this read could

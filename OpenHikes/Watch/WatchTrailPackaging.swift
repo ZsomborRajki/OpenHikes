@@ -133,7 +133,7 @@ nonisolated enum WatchTrailPackaging {
         let distances = profile.distances
         // Without a graph the trail is still worth sending, and the next
         // request asks again.
-        let found = (try? await TrailJunctionFinder.junctions(along: profile, from: graph)) ?? []
+        let found = (try? await TrailJunctionFinder.find(along: profile, from: graph))?.junctions ?? []
         var leg = 0
         return found.compactMap { junction in
             // Both are in order along the line, so the leg only moves on.

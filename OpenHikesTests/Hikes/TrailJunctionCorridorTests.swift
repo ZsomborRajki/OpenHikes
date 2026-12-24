@@ -56,7 +56,7 @@ struct TrailJunctionCorridorTests {
         let line = RouteProfile(route: JunctionFixture.line([start, end]))
         let provider = GridTrailGraphProvider(graphs: [TrailGraphRegion(zoom: Self.zoom, x: 0, y: row): fork])
 
-        let junctions = try await TrailJunctionFinder.junctions(along: line, from: provider)
+        let junctions = try await TrailJunctionFinder.find(along: line, from: provider).junctions
 
         #expect(junctions.map(\.towardsEnd) == [.keepRight])
         let expected = RouteGeometry.distanceMeters(from: start, to: middle)

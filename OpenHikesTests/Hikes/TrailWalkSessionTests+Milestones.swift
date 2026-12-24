@@ -75,7 +75,6 @@ extension TrailWalkSessionTests {
         let profile = RouteProfile(route: hike.route)
         walk(session, hike: hike, profile: profile, from: 0, through: 5)
         hike.autoFollowEnabled = false
-        session.autoFollowDidChange(hikeID: hike.id, enabled: false)
         #expect(session.pause())
         let paused = try #require(hike.walkInProgress)
         #expect(paused.phase == .paused, "precondition: the pause was written")

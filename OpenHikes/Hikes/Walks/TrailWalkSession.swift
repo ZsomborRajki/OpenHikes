@@ -233,10 +233,12 @@ final class TrailWalkSession {
         if pendingStart?.walk.hikeID == hikeID { pendingStart = nil }
     }
 
-    /// How far an accepted fix fell from the route, whether or not it matched:
-    /// being *back* on the line is what re-arms the reminder. Forwarded only
-    /// while following. A fix can arrive minutes late, and one taken before a
-    /// Resume counts from the Resume, or the rest would be time off the trail.
+    /// How far an accepted fix fell from the route. Both feeds report every fix,
+    /// on the route as well: being *back* on the line is what re-arms the
+    /// reminder. `nil` is a fix that could not be matched, which is no evidence
+    /// either way: see ``OffTrailWatch``. Forwarded only while following. A fix
+    /// can arrive minutes late, and one taken before a Resume counts from the
+    /// Resume, or the rest would be time off the trail.
     func recordRouteDistance(hikeID: UUID, offRouteMeters: Double?, at date: Date) {
         guard let record, record.hikeID == hikeID, record.phase == .following, let walkedHike else { return }
         reminders?.walkObserved(
@@ -248,7 +250,10 @@ final class TrailWalkSession {
         )
     }
 
-    private func rearmStart(hikeID: UUID) {
+    /// Lets a walk along this hike start on its own again after an End: the
+    /// hiker left its route, or turned Follow This Trail back on. Changes
+    /// nothing of a walk already under way.
+    func rearmStart(hikeID: UUID) {
         endedHikeIDs.remove(hikeID)
     }
 
@@ -301,12 +306,7 @@ final class TrailWalkSession {
 
     /// Whether a matched fix may start a walk on `hike` right now.
     func canStart(_ hike: Hike) -> Bool {
-        record == nil
-            && !isRecording
-            && !endedHikeIDs.contains(hike.id)
-            && hike.autoFollowEnabled
-            && hike.isAttached
-            && !hike.belongsToActiveRecording(currentHikeID: activeRecordingHikeID())
+        canStartByHand(hike) && !endedHikeIDs.contains(hike.id) && hike.autoFollowEnabled
     }
 
     /// Makes `walk` this session's walk and takes it up.
@@ -371,12 +371,6 @@ final class TrailWalkSession {
         reminders?.walkDidResumeOrEnd()
         publishState()
         return true
-    }
-
-    /// Enabling Follow This Trail rearms auto-start after an End. Neither
-    /// direction changes a walk already under way.
-    func autoFollowDidChange(hikeID: UUID, enabled: Bool) {
-        if enabled { rearmStart(hikeID: hikeID) }
     }
 
     private func publishState() {
