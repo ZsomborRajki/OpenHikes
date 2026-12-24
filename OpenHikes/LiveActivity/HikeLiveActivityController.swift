@@ -275,19 +275,15 @@ final class HikeLiveActivityController {
     /// the tracker adopts it at its next matched fix. A walk of this process's
     /// own goes through `end`, which can leave a final panel.
     ///
-    /// The system is asked what it shows inside the chain, because an `end`
-    /// queued ahead of this has not run yet. Not gated on ``isEnabled``:
-    /// ``reconcileWithPreferences()`` runs when that is false.
+    /// Not gated on ``isEnabled``: ``reconcileWithPreferences()`` runs when that
+    /// is false.
     ///
     /// A refused start of `kind` is forgotten first. With no panel to its name,
     /// this is the only end it gets.
     func endUnowned(_ kind: HikeActivityKind) {
         if kind.matches(refusedStart?.request.attributes.subject) { refusedStart = nil }
         guard !kind.matches(activeSubject) else { return }
-        presenterCalls.append { [presenter] in
-            guard kind.matches(presenter.activeSubject) else { return }
-            await presenter.endUnowned(kind)
-        }
+        presenterCalls.append { [presenter] in await presenter.endUnowned(kind) }
     }
 
     /// Takes everything down once either switch is off.
@@ -409,6 +405,10 @@ final class HikeLiveActivityController {
             // and a recording has to replace a follow, not join it.
             if replacesPanel {
                 await presenter.end(finalState: nil, dismissAfter: nil)
+            }
+            // The follow can also be one an earlier launch left.
+            if request.attributes.subject.isRecording {
+                await presenter.endUnowned(.following)
             }
             let isRunning = await presenter.start(
                 request.attributes,

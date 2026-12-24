@@ -68,5 +68,6 @@ extension TrailWalkSession {
     func clearOrphanedWalk(on state: HikeLocalState) {
         state.walkInProgress = nil
         save(reason: "clearing an orphaned walk")
+        tracker?.walkDidEnd(final: nil)
     }
 }

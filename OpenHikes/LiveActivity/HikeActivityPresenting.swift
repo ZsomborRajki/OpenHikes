@@ -35,13 +35,6 @@ protocol HikeActivityPresenting: AnyObject {
     /// The per-app Live Activities switch in Settings, which the app only reads.
     var areActivitiesEnabled: Bool { get }
 
-    /// What the *system* is showing for this app, or `nil` for nothing.
-    ///
-    /// The system's answer and never the held handle's, because a panel outlives
-    /// the process that started it. ``HikeLiveActivityController/activeSubject``
-    /// is what this process is presenting, and the two differ after a relaunch.
-    var activeSubject: HikeActivityAttributes.Subject? { get }
-
     /// Requests a new activity, or adopts the one already running for the same
     /// walk, and answers whether one is running for it now.
     ///
@@ -73,9 +66,10 @@ protocol HikeActivityPresenting: AnyObject {
 
     /// Ends every activity of `kind` the system is showing for this app,
     /// including ones this process never started, which
-    /// `end(finalState:dismissAfter:)` has no handle to reach.
+    /// `end(finalState:dismissAfter:)` has no handle to reach. Nothing when there
+    /// is none.
     ///
-    /// It leaves no final state, because this process cannot describe the walk
-    /// the figures belong to.
+    /// Each is removed at once, without closing figures. One that has ended and
+    /// is still showing its own stays.
     func endUnowned(_ kind: HikeActivityKind) async
 }

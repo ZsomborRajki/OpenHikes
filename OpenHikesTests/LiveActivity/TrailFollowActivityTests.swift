@@ -30,12 +30,12 @@ import UIKit
 extension WidgetFeedSuites {
 @Suite("Trail follow Live Activity", .serialized)
 final class TrailFollowActivityTests {
-    private let container: ModelContainer
-    private let context: ModelContext
-    private let tracker: BackgroundTrailTracker
-    private let controller: HikeLiveActivityController
-    private let presenter: StubHikeActivityPresenter
-    private let defaults: UserDefaults
+    let container: ModelContainer
+    let context: ModelContext
+    let tracker: BackgroundTrailTracker
+    let controller: HikeLiveActivityController
+    let presenter: StubHikeActivityPresenter
+    let defaults: UserDefaults
     private let lifecycleCenter = NotificationCenter()
 
     init() throws {
@@ -61,7 +61,7 @@ final class TrailFollowActivityTests {
         SharedStore.clear()
     }
 
-    private func hike() -> Hike {
+    func hike() -> Hike {
         Fixture.hike(in: context)
     }
 

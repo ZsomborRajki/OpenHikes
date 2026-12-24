@@ -411,7 +411,12 @@ final class BackgroundTrailTracker: NSObject {
     ///   `HikeLiveActivityController.finishedDismissAfter`. `nil` for a walk
     ///   abandoned or not kept, which leaves nothing.
     func walkDidEnd(final: SharedTrailSnapshot.Walk?) {
-        guard let hikeID = walkedHikeID else { return }
+        guard let hikeID = walkedHikeID else {
+            // The launch closed a walk it never took up. The panel is one an
+            // earlier launch left.
+            liveActivityController?.endUnowned(.following)
+            return
+        }
         walkedHikeID = nil
         // The proximity gate decides again from here.
         syncMonitoring()

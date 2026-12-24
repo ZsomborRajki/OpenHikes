@@ -31,7 +31,7 @@ struct OrphanedActivityTests {
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.recording])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
     @Test("nothing running is not swept")
@@ -58,7 +58,7 @@ struct OrphanedActivityTests {
 
         #expect(harness.presenter.calls.isEmpty)
         #expect(
-            harness.presenter.activeSubject == .following(hikeID: LiveActivityHarness.hikeID)
+            harness.presenter.shownSubjects == [.following(hikeID: LiveActivityHarness.hikeID)]
         )
     }
 
@@ -73,7 +73,38 @@ struct OrphanedActivityTests {
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.following])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
+    }
+
+    @Test("a followed trail is swept from beside a recording")
+    func followIsSweptFromBesideARecording() async {
+        let harness = LiveActivityHarness.harness()
+        let recording = HikeActivityAttributes.Subject.recording(sessionID: LiveActivityHarness.sessionID)
+        harness.presenter.simulatePreviousLaunch(recording)
+        harness.presenter.simulatePreviousLaunch(
+            .following(hikeID: LiveActivityHarness.hikeID)
+        )
+
+        harness.controller.endUnowned(.following)
+        await harness.controller.settle()
+
+        #expect(harness.presenter.shownSubjects == [recording])
+    }
+
+    @Test("a recording replaces a followed trail left by a previous launch")
+    func recordingReplacesAnOrphanedFollow() async {
+        let harness = LiveActivityHarness.harness()
+        harness.presenter.simulatePreviousLaunch(
+            .following(hikeID: LiveActivityHarness.hikeID)
+        )
+
+        harness.controller.update(LiveActivityHarness.recordingRequest())
+        await harness.controller.settle()
+
+        #expect(
+            harness.presenter.shownSubjects
+                == [.recording(sessionID: LiveActivityHarness.sessionID)]
+        )
     }
 
     /// `end(subject:finalState:dismissAfter:)` can leave a finished walk's totals
@@ -90,8 +121,8 @@ struct OrphanedActivityTests {
 
         #expect(harness.presenter.endUnownedKinds.isEmpty)
         #expect(
-            harness.presenter.activeSubject
-                == .recording(sessionID: LiveActivityHarness.sessionID)
+            harness.presenter.shownSubjects
+                == [.recording(sessionID: LiveActivityHarness.sessionID)]
         )
     }
 
@@ -124,8 +155,8 @@ struct OrphanedActivityTests {
         #expect(harness.presenter.endUnownedKinds == [.recording])
     }
 
-    @Test("sweeping twice calls the framework once")
-    func sweepingTwiceCallsTheFrameworkOnce() async {
+    @Test("sweeping twice takes a panel down once")
+    func sweepingTwiceTakesAPanelDownOnce() async {
         let harness = LiveActivityHarness.harness()
         harness.presenter.simulatePreviousLaunch(
             .recording(sessionID: LiveActivityHarness.sessionID)

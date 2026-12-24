@@ -21,20 +21,13 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
     )
 
     private var activity: Activity<HikeActivityAttributes>?
+    /// The activities this process has ended. The framework's `end` can return
+    /// while they still say `.active`, and a sweep queued right behind it would
+    /// take a walk's closing figures down as a live panel.
+    private var endedIDs: Set<String> = []
 
     var areActivitiesEnabled: Bool {
         ActivityAuthorizationInfo().areActivitiesEnabled
-    }
-
-    var activeSubject: HikeActivityAttributes.Subject? {
-        if let activity, Self.isLive(activity) { return activity.attributes.subject }
-        // After a relaunch only the system's own list knows what is on screen.
-        // Recordings first, as everywhere: a recording outranks a follow.
-        let running = Activity<HikeActivityAttributes>.activities.filter { candidate in
-            Self.isLive(candidate)
-        }
-        let preferred = running.first(where: \.attributes.subject.isRecording)
-        return (preferred ?? running.first)?.attributes.subject
     }
 
     func start(
@@ -48,7 +41,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         if let existing = Activity<HikeActivityAttributes>.activities.first(
             where: { candidate in
                 candidate.attributes.describesSameWalk(as: attributes)
-                    && Self.isLive(candidate)
+                    && isLive(candidate)
             }
         ) {
             activity = existing
@@ -78,7 +71,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         _ state: HikeActivityAttributes.ContentState,
         staleAfter: TimeInterval
     ) async {
-        guard let activity, Self.isLive(activity) else { return }
+        guard let activity, isLive(activity) else { return }
         await Self.apply(
             Self.content(state, staleAfter: staleAfter),
             to: Handle(activity)
@@ -91,6 +84,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
     ) async {
         guard let activity else { return }
         self.activity = nil
+        endedIDs.insert(activity.id)
         let content = finalState.map { state in
             Self.content(state, staleAfter: nil)
         }
@@ -108,7 +102,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
     /// accepts an `update` to an ended activity in silence.
     func endUnowned(_ kind: HikeActivityKind) async {
         let doomed = Activity<HikeActivityAttributes>.activities.filter { candidate in
-            Self.isLive(candidate) && kind.matches(candidate.attributes.subject)
+            isLive(candidate) && kind.matches(candidate.attributes.subject)
         }
         guard !doomed.isEmpty else { return }
         if let activity, doomed.contains(where: { candidate in candidate.id == activity.id }) {
@@ -165,8 +159,9 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
 
     /// Whether the system still accepts updates for an activity. Handles to
     /// `.dismissed` and `.ended` ones linger, and updating one is a silent no-op.
-    private static func isLive(_ activity: Activity<HikeActivityAttributes>) -> Bool {
-        switch activity.activityState {
+    private func isLive(_ activity: Activity<HikeActivityAttributes>) -> Bool {
+        guard !endedIDs.contains(activity.id) else { return false }
+        return switch activity.activityState {
         // `.pending` is accepted and waiting to be shown. Read as dead, it would
         // have the app request a second one.
         case .pending, .active, .stale: true

@@ -38,7 +38,7 @@ struct LiveActivityRefusedStartTests {
     func refusalClearsThePanel() async {
         let harness = await refusedFirstStart()
         #expect(harness.presenter.startedSubjects == [recording])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
         #expect(harness.controller.activeSubject == nil)
     }
 
@@ -52,7 +52,7 @@ struct LiveActivityRefusedStartTests {
 
         #expect(harness.presenter.startedSubjects == [recording, recording])
         #expect(harness.presenter.updatedStates.isEmpty)
-        #expect(harness.presenter.activeSubject == recording)
+        #expect(harness.presenter.shownSubjects == [recording])
         #expect(harness.controller.activeSubject == recording)
         #expect(harness.presenter.startedStates.last?.distanceMeters == 1100)
     }
