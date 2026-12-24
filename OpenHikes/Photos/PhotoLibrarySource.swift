@@ -18,8 +18,9 @@ import Foundation
 nonisolated enum PhotoLibrarySource {
     static func reader() -> any PhotoLibraryReading {
         #if DEBUG
-        if let count = AppLaunchEnvironment.launch.stubbedLibraryPhotoCount {
-            return StubPhotoLibrary(assetCount: count)
+        let launch = AppLaunchEnvironment.launch
+        if let count = launch.stubbedLibraryPhotoCount {
+            return StubPhotoLibrary(assetCount: count, sharedCount: launch.sharedLibraryPhotoCount)
         }
         #endif
         return PhotosLibraryReader()
@@ -27,42 +28,53 @@ nonisolated enum PhotoLibrarySource {
 }
 
 #if DEBUG
+import Synchronization
 #if os(iOS)
 import OpenHikesData
 import UIKit
 #endif
 
-nonisolated struct StubPhotoLibrary: PhotoLibraryReading {
-    let assetCount: Int
-    /// Answered instead of prompting, so no system alert is raised.
-    var access = PhotoLibraryAccess.granted
+nonisolated final class StubPhotoLibrary: PhotoLibraryReading {
+    private let assetCount: Int
+    /// How many of them, from the first, the hiker shares. `nil` is full
+    /// access.
+    private let sharedCount: Mutex<Int?>
 
     /// Small, so that a dozen cost nothing to make.
     private static let pixelSide: CGFloat = 640
     private static let quality = 0.8
     private static let hueCount = 8.0
 
+    init(assetCount: Int, sharedCount: Int?) {
+        self.assetCount = assetCount
+        self.sharedCount = Mutex(sharedCount)
+    }
+
     // Async because the protocol is.
     // swiftlint:disable async_without_await
-    func requestAccess() async -> PhotoLibraryAccess { access }
+    /// Answered instead of prompting, so no system alert is raised.
+    func requestAccess() async -> PhotoLibraryAccess { currentAccess() }
 
-    func currentAccess() -> PhotoLibraryAccess { access }
+    func currentAccess() -> PhotoLibraryAccess {
+        sharedCount.withLock { $0 == nil ? .granted : .limited }
+    }
 
-    /// Nothing to present: a stub that answers ``PhotoLibraryAccess/granted``
-    /// never reaches the state that offers this picker.
+    /// Shares the rest, and only from a screen the system's picker could have
+    /// come up on.
     @MainActor
-    func presentLimitedLibraryPicker(from _: LimitedLibraryPresenter) async {
-        // Deliberately empty; see above.
+    func presentLimitedLibraryPicker(from presenter: LimitedLibraryPresenter) async {
+        guard presenter.presentingViewController != nil else { return }
+        sharedCount.withLock { $0 = assetCount }
     }
 
     /// Spread evenly across the window, so each lands on a different part of
     /// the route. With no coordinate, the commonest case in a real library, so
     /// that the timeline alone places it.
     func assets(takenIn window: ClosedRange<Date>) async -> [PhotoLibraryAsset] {
-        guard assetCount > 0 else { return [] }
+        let visibleCount = min(sharedCount.withLock(\.self) ?? assetCount, assetCount)
         let span = window.upperBound.timeIntervalSince(window.lowerBound)
         let step = span / Double(assetCount + 1)
-        return (0..<assetCount).map { index in
+        return (0..<visibleCount).map { index in
             PhotoLibraryAsset(
                 localIdentifier: "stub-asset-\(index)",
                 createdAt: window.lowerBound.addingTimeInterval(

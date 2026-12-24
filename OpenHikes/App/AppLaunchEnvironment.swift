@@ -193,6 +193,10 @@ nonisolated enum AppLaunchEnvironment {
         /// see ``PhotoLibrarySource``.
         var stubbedLibraryPhotoCount: Int? { count(after: "--ui-test-photo-library=", limit: 24) }
 
+        /// How many of those the hiker has shared with the app, until *Select
+        /// More Photos* shares the rest. `nil` is access to all of them.
+        var sharedLibraryPhotoCount: Int? { count(after: "--ui-test-shared-library-photos=", limit: 24) }
+
         // MARK: - Refused saves
 
         // No sequence of taps makes the store or the disk refuse, and a test

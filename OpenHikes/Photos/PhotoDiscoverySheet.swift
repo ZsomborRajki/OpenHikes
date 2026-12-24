@@ -5,7 +5,7 @@
 //  The review screen for photographs the app found but did not take: a grid of
 //  what a walk's own timestamps say belongs to it.
 //
-//  Everything is ticked when the grid arrives, and nothing is attached until
+//  A photograph is ticked as it first arrives, and nothing is attached until
 //  the button is pressed, because the match is a guess. Each cell says *how* it
 //  was placed: the camera's own position is a stronger claim than a clock four
 //  minutes off the nearest fix.

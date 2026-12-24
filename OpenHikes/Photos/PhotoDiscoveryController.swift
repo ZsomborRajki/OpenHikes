@@ -71,8 +71,8 @@ final class PhotoDiscoveryController {
     private(set) var libraryAccess: PhotoLibraryAccess?
     /// Everything the search turned up, oldest first.
     private(set) var matches: [LibraryPhotoMatch] = []
-    /// Which of them the user wants, by local identifier. Everything is
-    /// selected when the results arrive.
+    /// Which of them the user wants, by local identifier. A photo is selected
+    /// as it first arrives.
     var selection: Set<String> = []
     /// Set when at least one chosen photo could not be copied. The rest still
     /// landed.
@@ -282,14 +282,15 @@ final class PhotoDiscoveryController {
     /// searches again with whatever it left the app able to see.
     ///
     /// The search runs whether or not the picker reports a change: it reports
-    /// additions only, and can take access away as well.
+    /// additions only, and can take access away as well. Not under an import,
+    /// which works through ``matches`` and closes the sheet on an empty one.
     func selectMorePhotos(
         in hike: Hike,
         from presenter: LimitedLibraryPresenter
     ) async {
         guard canSelectMorePhotos else { return }
         await reader.presentLimitedLibraryPicker(from: presenter)
-        guard !Task.isCancelled, hike.isAttached else { return }
+        guard !Task.isCancelled, !isImporting, hike.isAttached else { return }
         await searchKeepingReview(in: hike)
     }
 
