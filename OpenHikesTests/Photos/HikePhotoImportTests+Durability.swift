@@ -38,7 +38,7 @@ extension HikePhotoImportTests {
         var mirrorsAtSave: Int?
         let photo = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 mirroredBy: writer,
@@ -72,7 +72,7 @@ extension HikePhotoImportTests {
         let hike = Fixture.hike(in: context)
 
         let photo = await HikePhotoImport.add(
-            Self.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: nil,
             mirroredBy: writer,
@@ -105,7 +105,7 @@ extension HikePhotoImportTests {
 
         var photosOnDiskWhenAsked: Int?
         let photo = await HikePhotoImport.add(
-            Self.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: nil,
             pinStillHolds: {
@@ -143,7 +143,7 @@ extension HikePhotoImportTests {
             // make one of its own, there is nothing on disk to reopen.
             let photo = try #require(
                 await HikePhotoImport.add(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     to: hike,
                     coordinate: nil,
                     store: sandbox.store

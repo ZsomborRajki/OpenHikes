@@ -17,10 +17,6 @@ import Foundation
 import OpenHikesData
 import Synchronization
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 nonisolated final class CommonsRefetchStub: Sendable {
     static let author = "A hiker"
     static let licenseName = "CC BY-SA 4.0"
@@ -28,7 +24,6 @@ nonisolated final class CommonsRefetchStub: Sendable {
     private static let answered = 200
     private static let notFound = 404
     private static let unavailable = 503
-    private static let quality = 0.9
 
     private let asked = Mutex<[URL]>([])
     private let goneNames = Mutex<Set<String>>([])
@@ -54,18 +49,7 @@ nonisolated final class CommonsRefetchStub: Sendable {
     }
 
     /// A small JPEG, the format every Commons copy is saved in.
-    static let thumbnail: Data = {
-        #if canImport(UIKit)
-        let size = CGSize(width: 8, height: 8)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemTeal.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.jpegData(compressionQuality: quality) ?? Data()
-        #else
-        return Data()
-        #endif
-    }()
+    static let thumbnail = SamplePhoto.jpeg
 
     /// The hash the stub gives the current revision of the file `name`.
     static func currentSHA1(of name: String) -> String { "current-\(name)" }

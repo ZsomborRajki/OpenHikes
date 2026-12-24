@@ -117,7 +117,7 @@ nonisolated final class HikeCommonsStub: CommonsPhotoSourcing, @unchecked Sendab
                     )
                 )
             )
-            if written { try PhotoDiscoveryFixture.sampleImageData().write(to: photo.fileURL) }
+            if written { try SamplePhoto.png.write(to: photo.fileURL) }
             return photo
         }
     }

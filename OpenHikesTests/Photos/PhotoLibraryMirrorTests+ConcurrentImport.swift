@@ -26,7 +26,7 @@ extension PhotoLibraryMirrorTests {
             #expect(hike.photos.count == 1)
             #expect(hike.photos.first?.assetLocalIdentifier == nil)
             imported = await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 assetLocalIdentifier: asset,
@@ -40,7 +40,7 @@ extension PhotoLibraryMirrorTests {
 
         let captured = try #require(
             await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 mirroredBy: writer,
@@ -72,7 +72,7 @@ extension PhotoLibraryMirrorTests {
         var imported: HikePhoto?
         let writer = StubPhotoLibraryWriter { asset in
             imported = await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 assetLocalIdentifier: asset,
@@ -82,7 +82,7 @@ extension PhotoLibraryMirrorTests {
         var commits = 0
         let captured = try #require(
             await HikePhotoImport.add(
-                PhotoDiscoveryFixture.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 mirroredBy: writer,

@@ -87,7 +87,7 @@ struct WikimediaCommonsCacheTests {
                 if text.contains("prop=imageinfo") {
                     return (Answers.imageInfo(silentAbout: silent.withLock { $0 }), 200)
                 }
-                return (PhotoDiscoveryFixture.sampleImageData(), 200)
+                return (SamplePhoto.png, 200)
             }
         }
     }

@@ -45,7 +45,7 @@ struct CommunityImportCommonsTests {
 
         func file(_ name: String, written: Bool = true) -> URL {
             let url = directory.appendingPathComponent("\(name).jpeg", isDirectory: false)
-            if written { try? PhotoDiscoveryFixture.sampleImageData().write(to: url) }
+            if written { try? SamplePhoto.png.write(to: url) }
             return url
         }
     }
@@ -192,7 +192,7 @@ struct CommunityImportCommonsTests {
         let (hike, first) = try await imported(detail, in: sandbox)
         #expect(first.failed.count == 1)
 
-        try PhotoDiscoveryFixture.sampleImageData().write(to: missing)
+        try SamplePhoto.png.write(to: missing)
         let retried = await CommunityImport.copyPhotos(
             of: detail,
             onto: hike,
@@ -306,7 +306,7 @@ struct CommunityImportCommonsTests {
             .init(contributionID: CommunityPhotoCopy.commonsSet, index: 1),
         ])
 
-        for url in missing { try PhotoDiscoveryFixture.sampleImageData().write(to: url) }
+        for url in missing { try SamplePhoto.png.write(to: url) }
         let second = await CommunityImport.copyPhotos(
             of: detail,
             onto: hike,

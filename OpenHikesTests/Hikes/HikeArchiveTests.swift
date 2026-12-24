@@ -23,59 +23,19 @@ import Foundation
 import OpenHikesData
 import Testing
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
-/// A store and an output directory, both removed when the test that made them
-/// ends. A class so `deinit` can do the cleanup.
-nonisolated private final class ArchiveSandbox: Sendable {
-    let root: URL
-    let output: URL
-    let store: HikePhotoStore
-
-    init() {
-        let base = FileManager.default.temporaryDirectory
-            .appendingPathComponent("archive-sandbox-\(UUID().uuidString)", isDirectory: true)
-        root = base.appendingPathComponent("store", isDirectory: true)
-        output = base.appendingPathComponent("out", isDirectory: true)
-        store = HikePhotoStore(storageRoot: root)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
-    }
-}
-
 @Suite("Hike archive")
 struct HikeArchiveTests {
-    nonisolated private static let side = 8
     private static let date = Date(timeIntervalSince1970: 1_750_000_000)
     private static let latitude = 47.6301234
     private static let longitude = 12.9901234
 
-    /// A genuinely decodable PNG, because the store asks ImageIO what the
-    /// bytes are rather than trusting the caller — see ``ImageDataFormat``.
-    nonisolated private static func imageData() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: side, height: side)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemTeal.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.pngData() ?? Data()
-        #else
-        return Data()
-        #endif
-    }
-
     /// A photo whose pixels are really on disk in `sandbox`.
     private static func storedPhoto(
-        in sandbox: ArchiveSandbox,
+        in sandbox: PhotoStoreSandbox,
         anchored: Bool,
         capturedAt: Date
     ) async throws -> HikePhoto {
-        let data = imageData()
+        let data = SamplePhoto.png
         try #require(!data.isEmpty)
         let coordinate = anchored
             ? CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -123,7 +83,7 @@ struct HikeArchiveTests {
 
     @Test("the archive carries every photograph's original bytes")
     func carriesOriginals() async throws {
-        let sandbox = ArchiveSandbox()
+        let sandbox = PhotoStoreSandbox()
         let first = try await Self.storedPhoto(in: sandbox, anchored: true, capturedAt: Self.date)
         let second = try await Self.storedPhoto(
             in: sandbox,
@@ -152,7 +112,7 @@ struct HikeArchiveTests {
 
     @Test("the document inside is named after the archive and links its photographs")
     func documentLinksPhotographs() async throws {
-        let sandbox = ArchiveSandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try await Self.storedPhoto(in: sandbox, anchored: true, capturedAt: Self.date)
         let archive = Self.archive([photo])
 
@@ -176,7 +136,7 @@ struct HikeArchiveTests {
 
     @Test("a photograph this device does not have gets a waypoint but no link")
     func absentPhotographIsNotLinked() async throws {
-        let sandbox = ArchiveSandbox()
+        let sandbox = PhotoStoreSandbox()
         let here = try await Self.storedPhoto(in: sandbox, anchored: true, capturedAt: Self.date)
         let elsewhere = Self.absentPhoto(capturedAt: Self.date.addingTimeInterval(600))
         let archive = Self.archive([here, elsewhere])
@@ -203,7 +163,7 @@ struct HikeArchiveTests {
 
     @Test("an unanchored photograph is in the archive and not in the document")
     func unanchoredPhotographIsCarriedNotWritten() async throws {
-        let sandbox = ArchiveSandbox()
+        let sandbox = PhotoStoreSandbox()
         let unanchored = try await Self.storedPhoto(in: sandbox, anchored: false, capturedAt: Self.date)
         let archive = Self.archive([unanchored])
 
@@ -250,7 +210,7 @@ struct HikeArchiveTests {
 
     @Test("what the share sheet is handed is a real zip")
     func writeProducesAZip() async throws {
-        let sandbox = ArchiveSandbox()
+        let sandbox = PhotoStoreSandbox()
         let photo = try await Self.storedPhoto(in: sandbox, anchored: true, capturedAt: Self.date)
         let archive = Self.archive([photo])
 

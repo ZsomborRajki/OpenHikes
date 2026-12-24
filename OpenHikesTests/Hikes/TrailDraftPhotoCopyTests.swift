@@ -55,7 +55,7 @@ struct TrailDraftPhotoCopyTests {
                     )
                 )
             )
-            try PhotoDiscoveryFixture.sampleImageData().write(to: photo.fileURL)
+            try SamplePhoto.png.write(to: photo.fileURL)
             return photo
         }
         return TrailDraftPhotoHandOff(photos: photos, directory: directory)
@@ -242,7 +242,7 @@ struct TrailDraftPhotoCopyTests {
         #expect(hike.photos.count == 1)
         let missed = try #require(copy.missed)
         #expect(missed.photos.photos.map(\.fileURL) == [file])
-        try PhotoDiscoveryFixture.sampleImageData().write(to: file)
+        try SamplePhoto.png.write(to: file)
         await copy.retry()?.value
 
         #expect(hike.photos.count == 2)

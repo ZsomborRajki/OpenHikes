@@ -72,7 +72,7 @@ struct CommunitySharePhotoLookupTests {
     /// A photograph whose file is on this device, written the way an import
     /// writes one: before any row points at it.
     private static func storedPhoto(at index: Int, in sandbox: PhotoStoreSandbox) async -> HikePhoto? {
-        let data = PhotoDiscoveryFixture.sampleImageData()
+        let data = SamplePhoto.png
         let store = sandbox.store
         let captured = Date(timeIntervalSince1970: 1_700_000_000 + Double(index) * 60)
         return await Task.detached(priority: .userInitiated) {

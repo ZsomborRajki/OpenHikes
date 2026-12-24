@@ -60,7 +60,7 @@ struct CommunityCommonsPhotosTests {
             }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let photo = CommunityCommonsPhotosTests.photo(at: area.coordinate, in: directory)
-            try PhotoDiscoveryFixture.sampleImageData().write(to: photo.fileURL)
+            try SamplePhoto.png.write(to: photo.fileURL)
             return [photo]
         }
 
@@ -147,7 +147,7 @@ struct CommunityCommonsPhotosTests {
         let root = Scratch.path()
         let earlier = root.appendingPathComponent("earlier", isDirectory: true)
         try FileManager.default.createDirectory(at: earlier, withIntermediateDirectories: true)
-        try PhotoDiscoveryFixture.sampleImageData().write(to: earlier.appendingPathComponent("left.jpeg"))
+        try SamplePhoto.png.write(to: earlier.appendingPathComponent("left.jpeg"))
 
         let photos = CommunityCommonsPhotos(source: StubSource(), root: root)
         photos.search(in: Self.area(latitude: 47.6))

@@ -24,9 +24,6 @@ import OpenHikesData
 import SwiftData
 import Testing
 import UniformTypeIdentifiers
-#if canImport(UIKit)
-import UIKit
-#endif
 
 @MainActor
 @Suite("Add Place's held photographs")
@@ -48,28 +45,10 @@ struct HikePlaceStagedPhotoTests {
     nonisolated private static let offset = "+05:45"
     private static let takenAt = Date(timeIntervalSince1970: 1_592_217_000) // 2020-06-15T10:30:00Z
 
-    /// A small JPEG, drawn here rather than through ``HikePhotoStore/encode(_:)``,
-    /// which asserts it is off the main actor these tests run on.
-    nonisolated private static func jpeg() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: 32, height: 32)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor.systemTeal.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.jpegData(compressionQuality: 0.8) ?? Data()
-        #else
-        return Data()
-        #endif
-    }
-
     /// The same picture as a camera writes it: its wall clock with the offset
     /// beside it, and a GPS block when the camera had a position.
     nonisolated private static func exifJPEG(cameraAt camera: CLLocationCoordinate2D? = nil) throws -> Data {
-        let source = try #require(CGImageSourceCreateWithData(jpeg() as CFData, nil))
+        let source = try #require(CGImageSourceCreateWithData(SamplePhoto.jpeg as CFData, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         var properties: [String: Any] = [
             kCGImagePropertyExifDictionary as String: [
@@ -122,7 +101,7 @@ struct HikePlaceStagedPhotoTests {
         let context = try Fixture.modelContext()
         let (hike, place) = Self.hikeWithPlace(in: context)
         let staged = HikePlaceStagedPhoto(
-            source: .picked(Self.jpeg(), assetLocalIdentifier: "asset-7"),
+            source: .picked(SamplePhoto.jpeg, assetLocalIdentifier: "asset-7"),
             thumbnail: nil
         )
 
@@ -182,7 +161,7 @@ struct HikePlaceStagedPhotoTests {
         let context = try Fixture.modelContext()
         let (hike, place) = Self.hikeWithPlace(in: context)
         let staged = HikePlaceStagedPhoto(
-            source: .picked(Self.jpeg(), assetLocalIdentifier: "asset-7"),
+            source: .picked(SamplePhoto.jpeg, assetLocalIdentifier: "asset-7"),
             thumbnail: nil
         )
         let before = Date.now

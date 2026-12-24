@@ -10,9 +10,6 @@ import OpenHikesData
 import RealModule
 import SwiftData
 import Testing
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// The failure a `ModelContext` cannot be made to produce on demand — a fetch
 /// against a schema it does not know returns an empty result rather than an
@@ -23,28 +20,6 @@ private struct LibraryReadFailure: Error {}
 @MainActor
 @Suite("Community import")
 struct CommunityImportTests {
-    nonisolated private static let sampleSide = 32
-    nonisolated private static let sampleQuality = 0.8
-
-    /// A real JPEG, because the import path detects the format from the bytes
-    /// themselves — see ``ImageDataFormat/detect(in:)``, which refuses
-    /// anything that is not a decodable image.
-    nonisolated private static func sampleJPEG() -> Data {
-        #if canImport(UIKit)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let size = CGSize(width: sampleSide, height: sampleSide)
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor.systemGreen.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.jpegData(compressionQuality: sampleQuality) ?? Data()
-        #else
-        return Data()
-        #endif
-    }
-
     private static func detail(
         listing: CommunityListing = .stub(),
         route: [RouteCoordinate] = Fixture.ridgeRoute,
@@ -169,7 +144,7 @@ struct CommunityImportTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let url = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
-        try Self.sampleJPEG().write(to: url)
+        try SamplePhoto.jpeg.write(to: url)
 
         let pinned = CLLocationCoordinate2D(latitude: 47.6305, longitude: 12.8605)
         let outcome = await CommunityImport.importHike(
@@ -200,7 +175,7 @@ struct CommunityImportTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let url = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
-        try Self.sampleJPEG().write(to: url)
+        try SamplePhoto.jpeg.write(to: url)
 
         let outcome = await CommunityImport.importHike(
             Self.detail(
@@ -234,8 +209,8 @@ struct CommunityImportTests {
 
         let first = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
         let second = directory.appendingPathComponent("photo-1.jpeg", isDirectory: false)
-        try Self.sampleJPEG().write(to: first)
-        try Self.sampleJPEG().write(to: second)
+        try SamplePhoto.jpeg.write(to: first)
+        try SamplePhoto.jpeg.write(to: second)
 
         // One pin for two files: `zip` would silently hand the first file the
         // first pin and drop the second file altogether.
@@ -287,7 +262,7 @@ struct CommunityImportTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let url = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
-        try Self.sampleJPEG().write(to: url)
+        try SamplePhoto.jpeg.write(to: url)
 
         let outcome = await CommunityImport.importHike(
             Self.detail(pins: [], photoURLs: [url]),

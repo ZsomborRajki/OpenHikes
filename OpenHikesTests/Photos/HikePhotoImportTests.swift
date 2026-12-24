@@ -28,13 +28,8 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 @Suite("Hike photo import")
 struct HikePhotoImportTests {
-    nonisolated private static let sampleSide = 8
     private static let latitude: Double = 47.63
     private static let longitude: Double = 12.86
     /// Fixed, so nothing here depends on when it is run.
@@ -43,38 +38,7 @@ struct HikePhotoImportTests {
     /// tapped. Arbitrary, and that is the point: nothing bounds it.
     private static let reviewInterval: TimeInterval = 90
 
-    /// A genuinely decodable PNG — the store asks ImageIO what the bytes are,
-    /// so filler wouldn't get past it.
-    nonisolated static func sampleImageData() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: sampleSide, height: sampleSide)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemGreen.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.pngData() ?? Data()
-        #else
-        return Data()
-        #endif
-    }
-
-    /// A frame the way the camera hands one over: pixels, plus whatever the
-    /// camera reported about when they were taken.
-    ///
-    /// `nil` off UIKit, where there is no `PhotoImage` to build and no camera
-    /// path to test.
-    nonisolated private static func sampleFrame(capturedAt: Date?) -> CapturedFrame? {
-        #if canImport(UIKit)
-        let size = CGSize(width: sampleSide, height: sampleSide)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemTeal.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return CapturedFrame(image: image, capturedAt: capturedAt)
-        #else
-        return nil
-        #endif
-    }
+    nonisolated static func sampleImageData() -> Data { SamplePhoto.png }
 
     @Test("adding a photo writes the file first and then attaches it")
     func addWritesFileAndAttaches() async throws {
@@ -84,7 +48,7 @@ struct HikePhotoImportTests {
 
         let photo = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 store: sandbox.store
@@ -111,7 +75,7 @@ struct HikePhotoImportTests {
 
         let photo = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: coordinate,
                 store: sandbox.store
@@ -147,7 +111,7 @@ struct HikePhotoImportTests {
         let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let data = Self.sampleImageData()
+        let data = SamplePhoto.png
 
         // Deleted while the bytes are being written: the `await` inside `add`
         // is the window, and an unstructured task on this same actor is what
@@ -195,7 +159,7 @@ struct HikePhotoImportTests {
 
         let first = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 assetLocalIdentifier: "asset-1",
@@ -203,7 +167,7 @@ struct HikePhotoImportTests {
             )
         )
         let second = await HikePhotoImport.add(
-            Self.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: nil,
             assetLocalIdentifier: "asset-1",
@@ -229,7 +193,7 @@ struct HikePhotoImportTests {
 
         for _ in 0..<2 {
             _ = await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 store: sandbox.store
@@ -249,7 +213,7 @@ struct HikePhotoImportTests {
         let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let frame = try #require(Self.sampleFrame(capturedAt: Self.shutter))
+        let frame = CapturedFrame(image: SamplePhoto.image(), capturedAt: Self.shutter)
 
         let photo = try #require(
             await HikePhotoImport.add(
@@ -273,7 +237,7 @@ struct HikePhotoImportTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let accepted = Self.shutter.addingTimeInterval(Self.reviewInterval)
-        let frame = try #require(Self.sampleFrame(capturedAt: nil))
+        let frame = CapturedFrame(image: SamplePhoto.image())
 
         let photo = try #require(
             await HikePhotoImport.add(

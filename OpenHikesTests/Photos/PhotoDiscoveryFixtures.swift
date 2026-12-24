@@ -16,10 +16,6 @@ import SwiftData
 import Synchronization
 import Testing
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 nonisolated enum PhotoDiscoveryFixture {
     static let latitude: Double = 47.6300
     static let longitude: Double = 12.8600
@@ -34,7 +30,6 @@ nonisolated enum PhotoDiscoveryFixture {
     static let spot = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8) // swiftlint:disable:this no_magic_numbers
     private static let firstCaptureSeconds: TimeInterval = 1_700_000_000
 
-    private static let sampleSide = 8
     /// Degrees: a tenth of a millimetre, far under a fixture's step.
     private static let pinTolerance = 1e-9
 
@@ -136,19 +131,7 @@ nonisolated enum PhotoDiscoveryFixture {
         )
     }
 
-    /// Decodable, because the store asks ImageIO what the bytes are.
-    static func sampleImageData() -> Data {
-        #if canImport(UIKit)
-        let size = CGSize(width: sampleSide, height: sampleSide)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.systemTeal.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        return image.pngData() ?? Data()
-        #else
-        return Data()
-        #endif
-    }
+    static func sampleImageData() -> Data { SamplePhoto.png }
 }
 
 /// How a hike's line is replaced under a photo search.
@@ -287,7 +270,7 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         calls.withLock { $0.dataReads += 1 }
         if dataGateIdentifier == nil || dataGateIdentifier == localIdentifier { await dataGate?.wait() }
         guard !unreadable.contains(localIdentifier) else { return nil }
-        return PhotoDiscoveryFixture.sampleImageData()
+        return SamplePhoto.png
     }
     // swiftlint:enable async_without_await
 }
@@ -296,6 +279,8 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
 /// writes into `HikePhotoStore.shared`.
 nonisolated struct PhotoStoreSandbox: Sendable {
     let root = Scratch.path()
+    /// Where a test puts what it exports, apart from the store.
+    let output = Scratch.path()
     let store: HikePhotoStore
 
     init() {
@@ -310,7 +295,7 @@ nonisolated struct PhotoStoreSandbox: Sendable {
         at coordinate: (Int) -> CLLocationCoordinate2D? = { _ in PhotoDiscoveryFixture.spot },
         origin: HikePhoto.Origin = .own
     ) async -> [HikePhoto] {
-        let data = PhotoDiscoveryFixture.sampleImageData()
+        let data = SamplePhoto.png
         var added: [HikePhoto] = []
         for (index, captured) in times.enumerated() {
             let spot = coordinate(index)

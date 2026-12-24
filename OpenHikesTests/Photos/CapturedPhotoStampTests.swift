@@ -16,7 +16,6 @@ import OpenHikesData
 import RealModule
 import Synchronization
 import Testing
-import UIKit
 import UniformTypeIdentifiers
 
 @Suite("Captured photo stamp")
@@ -59,7 +58,7 @@ struct CapturedPhotoStampTests {
         let context = try Fixture.modelContext()
         let photo = try #require(
             await HikePhotoImport.add(
-                captured: CapturedFrame(image: try Self.image()),
+                captured: CapturedFrame(image: SamplePhoto.image()),
                 to: Fixture.hike(in: context),
                 coordinate: Self.spot,
                 mirroredBy: nil,
@@ -82,7 +81,7 @@ struct CapturedPhotoStampTests {
 
         let photo = try #require(
             await HikePhotoImport.add(
-                captured: CapturedFrame(image: try Self.image(), capturedAt: Self.shutter),
+                captured: CapturedFrame(image: SamplePhoto.image(), capturedAt: Self.shutter),
                 to: hike,
                 coordinate: Self.spot,
                 mirroredBy: writer,
@@ -112,7 +111,7 @@ struct CapturedPhotoStampTests {
         let threads = Mutex<[Bool]>([])
 
         _ = await HikePhotoImport.add(
-            captured: CapturedFrame(image: try Self.image(), capturedAt: Self.shutter),
+            captured: CapturedFrame(image: SamplePhoto.image(), capturedAt: Self.shutter),
             to: Fixture.hike(in: context),
             coordinate: nil,
             mirroredBy: nil,
@@ -289,16 +288,12 @@ struct CapturedPhotoStampTests {
     ) async throws -> HikePhoto {
         try #require(
             await HikePhotoImport.add(
-                captured: CapturedFrame(image: try Self.image(), capturedAt: Self.shutter),
+                captured: CapturedFrame(image: SamplePhoto.image(), capturedAt: Self.shutter),
                 to: hike,
                 coordinate: coordinate,
                 mirroredBy: writer,
                 store: sandbox.store
             )
         )
-    }
-
-    private static func image() throws -> PhotoImage {
-        try #require(PhotoImage(data: PhotoDiscoveryFixture.sampleImageData()))
     }
 }

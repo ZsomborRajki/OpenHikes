@@ -25,7 +25,7 @@ struct TrailDraftPlanToPhotoTests {
         let found = root.appending(path: "found")
         try FileManager.default.createDirectory(at: found, withIntermediateDirectories: true)
         let file = found.appendingPathComponent("commons-1.jpeg")
-        try PhotoDiscoveryFixture.sampleImageData().write(to: file)
+        try SamplePhoto.png.write(to: file)
         return CommonsPhoto(
             pin: CommunityPhotoPin(capturedAt: Date(timeIntervalSince1970: 1_600_000_000), coordinate: camera),
             fileURL: file,

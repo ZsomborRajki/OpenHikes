@@ -45,7 +45,7 @@ extension HikePhotoImportTests {
         let hike = Self.hikeWithAPlace(in: context)
         let existing = try #require(
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 assetLocalIdentifier: Refiling.asset,
@@ -54,7 +54,7 @@ extension HikePhotoImportTests {
         )
 
         let again = await HikePhotoImport.add(
-            Self.sampleImageData(),
+            SamplePhoto.png,
             to: hike,
             coordinate: nil,
             assetLocalIdentifier: Refiling.asset,
@@ -91,7 +91,7 @@ extension HikePhotoImportTests {
         let existing = try #require(
             await Task.detached {
                 sandbox.store.store(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     capturedAt: Date(timeIntervalSince1970: 0),
                     coordinate: nil,
                     origin: origin
@@ -102,7 +102,7 @@ extension HikePhotoImportTests {
         var saves = 0
         let importing = Task.immediate { @MainActor in
             await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 assetLocalIdentifier: Refiling.asset,
@@ -154,7 +154,7 @@ extension HikePhotoImportTests {
             let hike = Self.hikeWithAPlace(in: context)
             let photo = try #require(
                 await HikePhotoImport.add(
-                    Self.sampleImageData(),
+                    SamplePhoto.png,
                     to: hike,
                     coordinate: nil,
                     assetLocalIdentifier: Refiling.asset,
@@ -162,7 +162,7 @@ extension HikePhotoImportTests {
                 )
             )
             let again = await HikePhotoImport.add(
-                Self.sampleImageData(),
+                SamplePhoto.png,
                 to: hike,
                 coordinate: nil,
                 assetLocalIdentifier: Refiling.asset,
