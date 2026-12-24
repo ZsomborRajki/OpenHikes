@@ -123,6 +123,30 @@ extension HikeRecorderTests {
         }
     }
 
+    /// The journal was read, and says that the draft is this phone's.
+    @Test("discarding a recording whose claim was refused takes its draft")
+    func discardTakesADraftWhoseClaimWasRefused() async throws {
+        let (localID, _) = try foreignDraft(withLocalTiles: false)
+        let journal = TrackJournal(directory: directory, clock: clock.read)
+        try await journal.start(sessionID: localID, startedAt: clock.now)
+        try await journal.close()
+        var refuses = true
+        let hikeRecorder = makeRecorder(saveModelContext: { context in
+            if refuses { throw InjectedPersistenceError() }
+            try context.save()
+        })
+        await hikeRecorder.recoverOpenSession(automaticallyResume: false)
+        #expect(hikeRecorder.phase == .unreadableJournal())
+        #expect(hikeRecorder.currentHike?.id == localID)
+        refuses = false
+
+        await hikeRecorder.discard()
+
+        #expect(hikeRecorder.phase == .idle)
+        #expect(hikeRecorder.currentHike == nil)
+        #expect(try ModelContext(container).fetch(FetchDescriptor<Hike>()).isEmpty)
+    }
+
     @Test("a refused new recording leaves no ownership claim")
     func failedStartRemovesOwnershipClaim() async throws {
         let hikeRecorder = makeRecorder(saveModelContext: { _ in throw InjectedPersistenceError() })

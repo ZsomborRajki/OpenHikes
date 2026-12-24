@@ -74,6 +74,7 @@ extension HikeRecorderTests {
         let recorder = makeRecorder()
         await recorder.start()
         #expect(recorder.phase == .failed(.locationDenied))
+        #expect(!recorder.hasStorageFailureToShow)
         let requests = HikeOpenRequests()
         let sent = FeedReader(requests.links())
         let entry = RecordingEntry(

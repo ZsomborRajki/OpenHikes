@@ -61,6 +61,9 @@ final class HikeRecorder: NSObject {
     /// Where a discarded draft's photo files are erased from, so that a suite
     /// never writes in the host app's photo directory.
     @ObservationIgnored let photoStore: HikePhotoStore
+    /// False for a launch on the in-memory fallback: see
+    /// ``OpenHikesModel/storageIsDurable`` and ``retryRecovery()``.
+    @ObservationIgnored let storageIsDurable: Bool
     @ObservationIgnored let source: any RecordingLocationSource
     @ObservationIgnored let elevationSource: (any RecordingElevationSource)?
     @ObservationIgnored let motionSource: (any RecordingMotionSource)?
@@ -324,6 +327,7 @@ final class HikeRecorder: NSObject {
         weatherState: @escaping () -> WeatherBadgeState = { .idle },
         placeNames: (any RecordingPlaceNaming)? = nil,
         journalDirectory: URL? = nil,
+        storageIsDurable: Bool = true,
         openJournalHandle: @escaping @Sendable (URL) throws -> any TrackJournalHandle = { url in
             try FileHandle(forWritingTo: url)
         },
@@ -343,6 +347,7 @@ final class HikeRecorder: NSObject {
         self.container = container
         self.saveModelContext = saveModelContext
         self.photoStore = photoStore
+        self.storageIsDurable = storageIsDurable
         self.source = source ?? SystemRecordingLocationSource()
         self.elevationSource = elevationSource
         self.motionSource = motionSource
@@ -694,7 +699,9 @@ extension HikeRecorder {
     }
 
     func sceneWillResignActive() {
-        guard isActive, !isJournalUnreadable else { return }
+        // A recovery has nothing here to write, and a flush it fails would
+        // report over the unreadable journal, whose phase holds every Start.
+        guard isActive, phase != .recovering, !isJournalUnreadable else { return }
         publishSharedRecordingSnapshot(force: true)
         journalFlushTask?.cancel()
         journalFlushTask = nil

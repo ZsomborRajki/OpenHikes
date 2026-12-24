@@ -43,6 +43,29 @@ extension HikeRecorderTests {
         #expect(host.statusButton?.isAccessibilityElement == true)
     }
 
+    @Test("the capsule speaks no figures of a recording that cannot be read")
+    func unreadableRecordingHasNoFigures() async throws {
+        let journal = TrackJournal(directory: directory, clock: clock.read)
+        try await journal.start(sessionID: UUID(), startedAt: clock.now)
+        try await journal.close()
+        try Data("not a recording".utf8).write(to: journal.metadataURL)
+        let recorder = makeRecorder()
+        let walk = TrailWalkSession(context: container.mainContext)
+        let capsule = MapActivityCapsule(
+            recorder: recorder,
+            walk: walk,
+            recordingStop: RecordingStopQuestion(recorder: recorder, endings: EventFeed()),
+            walkEnd: WalkEndQuestion(session: walk, endings: EventFeed()),
+            openRequests: HikeOpenRequests()
+        )
+
+        await recorder.recoverOpenSession()
+
+        #expect(capsule.activity == .recording)
+        #expect(capsule.statusTitle == "Needs Attention")
+        #expect(capsule.statusFigures == nil)
+    }
+
     /// The capsule stands down for VoiceOver the moment it is withdrawn,
     /// ahead of the fade that hides it — see `MapCoordinator+ActivityCapsule.swift`.
     @Test("a withdrawn capsule's status leaves accessibility before its fade is over")

@@ -273,11 +273,19 @@ extension HikeIntentCoordinator {
     /// The recording as it stands. One still waiting for its first fix counts,
     /// because the hiker has started it. A failed one is reported as the failure:
     /// its distance is no longer being added to.
-    ///
-    /// One that cannot be read is not asked for again here: the watch's mirror
-    /// calls this every few seconds.
     func currentRecording() async throws(HikeIntentFailure) -> LiveRecordingReport {
+        await settleRecorder()
+        return try reportedRecording()
+    }
+
+    /// ``currentRecording()`` for the watch's mirror. It asks every few seconds,
+    /// so a recording that cannot be read is not read again for it.
+    func mirroredRecording() async throws(HikeIntentFailure) -> LiveRecordingReport {
         await recorder.settleAutomaticRecovery()
+        return try reportedRecording()
+    }
+
+    private func reportedRecording() throws(HikeIntentFailure) -> LiveRecordingReport {
         switch recorder.phase {
         case .waitingForFix, .recording, .paused: return liveReport()
         case .unreadableJournal: throw .recordingUnreadable

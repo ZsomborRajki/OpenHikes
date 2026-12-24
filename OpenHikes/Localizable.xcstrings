@@ -162368,6 +162368,118 @@
         }
       }
     },
+    "Your interrupted recording can’t be read right now. Quit and reopen OpenHikes, or discard the recording to start a new one." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Váš přerušený záznam teď nelze načíst. Ukončete OpenHikes a znovu ji otevřete, nebo záznam zahoďte a začněte nový."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine unterbrochene Aufzeichnung kann gerade nicht gelesen werden. Beende OpenHikes und öffne es erneut, oder verwirf die Aufzeichnung, um eine neue zu starten."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν είναι δυνατή η ανάγνωση της διακοπείσας εγγραφής σας αυτήν τη στιγμή. Κλείστε και ανοίξτε ξανά το OpenHikes ή απορρίψτε την εγγραφή για να ξεκινήσετε νέα."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu grabación interrumpida no se puede leer en este momento. Cierra y vuelve a abrir OpenHikes, o descarta la grabación para empezar una nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire votre enregistrement interrompu pour le moment. Quittez et rouvrez OpenHikes, ou supprimez l’enregistrement pour en commencer un nouveau."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaša se prekinuta snimka trenutačno ne može pročitati. Zatvorite i ponovno otvorite OpenHikes ili odbacite snimku kako biste započeli novu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A megszakadt rögzítését most nem lehet beolvasni. Lépjen ki az OpenHikesból, és nyissa meg újra, vagy vesse el a rögzítést, és indítson újat."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere la tua registrazione interrotta in questo momento. Chiudi e riapri OpenHikes, oppure scarta la registrazione per iniziarne una nuova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中断された記録を現在読み込めません。OpenHikesを終了してもう一度開くか、記録を破棄して新しい記録を開始してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je onderbroken opname kan nu niet worden gelezen. Stop OpenHikes en open de app opnieuw, of verwijder de opname om een nieuwe te starten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można teraz odczytać Twojego przerwanego nagrania. Zamknij i ponownie otwórz OpenHikes lub odrzuć nagranie, aby rozpocząć nowe."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler sua gravação interrompida agora. Feche e reabra o OpenHikes ou descarte a gravação para começar uma nova."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler a sua gravação interrompida neste momento. Feche e volte a abrir o OpenHikes ou elimine a gravação para começar uma nova."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înregistrarea dvs. întreruptă nu poate fi citită acum. Închideți și redeschideți OpenHikes sau abandonați înregistrarea pentru a începe una nouă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас не удается прочитать вашу прерванную запись. Закройте и снова откройте OpenHikes или удалите запись, чтобы начать новую."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din avbrutna inspelning kan inte läsas just nu. Avsluta och öppna OpenHikes igen, eller kasta inspelningen för att starta en ny."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kesintiye uğrayan kaydınız şu anda okunamıyor. OpenHikes’tan çıkıp yeniden açın ya da yeni bir kayıt başlatmak için kaydı silin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз не вдається прочитати ваш перерваний запис. Закрийте й знову відкрийте OpenHikes або видаліть запис, щоб почати новий."
+          }
+        }
+      }
+    },
     "Your interrupted recording can’t be read right now. Try again, or discard it to start a new one." : {
       "localizations" : {
         "cs" : {

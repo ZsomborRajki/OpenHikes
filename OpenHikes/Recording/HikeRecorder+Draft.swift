@@ -69,10 +69,15 @@ extension HikeRecorder {
         }
     }
 
+    /// The draft of the recording `sessionID`, and never the hike it was saved
+    /// as, which has the same id.
+    func recordingDraft(sessionID: UUID) throws(RecordingFailure) -> Hike? {
+        guard let hike = try existingHike(sessionID: sessionID), hike.isRecording else { return nil }
+        return hike
+    }
+
     func deleteRecordingHike(sessionID: UUID?) throws(RecordingFailure) {
-        guard let sessionID,
-              let hike = try existingHike(sessionID: sessionID),
-              hike.isRecording else { return }
+        guard let sessionID, let hike = try recordingDraft(sessionID: sessionID) else { return }
         // Deleted as a saved hike is, sidecar and photo files included: the
         // camera attaches photos to a draft, and `AutoSaveController` files
         // browsed tiles under it.

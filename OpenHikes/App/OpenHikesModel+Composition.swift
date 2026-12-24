@@ -61,7 +61,9 @@ extension OpenHikesModel {
 
         self.init(
             container: load.container,
-            parts: Self.makeDependencies(container: load.container, defaults: launchDefaults),
+            parts: Self.makeDependencies(
+                container: load.container, defaults: launchDefaults, storageIsDurable: load.startupIssue == nil
+            ),
             defaults: launchDefaults,
             startupIssue: load.startupIssue,
             isSyncingThisLaunch: syncsToCloud
@@ -330,6 +332,7 @@ private extension OpenHikesModel {
     /// tile network policy.
     static func makeRecorder(
         container: ModelContainer,
+        storageIsDurable: Bool,
         source: any RecordingLocationSource,
         trailGraphProvider: any TrailGraphProviding,
         defaults: UserDefaults,
@@ -358,6 +361,7 @@ private extension OpenHikesModel {
             weatherState: weatherState,
             // Not under test, for the reason ``makeTrailStopNaming()`` gives.
             placeNames: AppLaunchEnvironment.isRunningTests ? nil : GeocodedRecordingPlaceNames(),
+            storageIsDurable: storageIsDurable,
             autoPauseEvidence: makeAutoPauseEvidence()
         )
     }
@@ -525,7 +529,8 @@ private extension OpenHikesModel {
 
     static func makeDependencies(
         container: ModelContainer,
-        defaults: UserDefaults
+        defaults: UserDefaults,
+        storageIsDurable: Bool
     ) -> LaunchDependencies {
         let shared = SharedDependencies(container: container, defaults: defaults)
         let graphs = Self.makeTrailGraphProviders(retryDeadline: shared.overpassDeadline)
@@ -549,6 +554,7 @@ private extension OpenHikesModel {
         )
         let recorder = Self.makeRecorder(
             container: container,
+            storageIsDurable: storageIsDurable,
             source: SystemRecordingLocationSource(registration: shared.significantLocationRegistration),
             trailGraphProvider: graphs.trails,
             defaults: defaults,
