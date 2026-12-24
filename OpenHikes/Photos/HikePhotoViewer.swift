@@ -84,7 +84,7 @@ struct HikePhotoViewer: View {
         }
         .onChange(of: gallery?.step) { _, request in
             guard let request else { return }
-            step(from: currentIndex, by: request.offset, in: photos)
+            step(by: request.offset, in: photos)
         }
         // A viewer with nothing left to view is a dead end.
         .onChange(of: photos.isEmpty) { _, isEmpty in
@@ -183,8 +183,12 @@ struct HikePhotoViewer: View {
         return photos.indices.contains(target) ? target : nil
     }
 
-    private func step(from index: Int?, by offset: Int, in photos: [HikePhoto]) {
-        guard let target = destination(from: index, by: offset, in: photos) else { return }
+    /// From the page as it is now, which a swipe still settling can have turned
+    /// since the body read it.
+    private func step(by offset: Int, in photos: [HikePhoto]) {
+        let currentID = page.current(opening: startID)
+        let currentIndex = photos.firstIndex { $0.id == currentID }
+        guard let target = destination(from: currentIndex, by: offset, in: photos) else { return }
         withAnimation { page.reported = photos[target].id }
     }
 
