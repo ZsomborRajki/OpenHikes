@@ -11,7 +11,6 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import SwiftData
 import Testing
 
 /// Stands in for the app's second `CLLocationManager`, the significant-change
@@ -81,24 +80,13 @@ final class StubLocationMonitor: SignificantLocationMonitor {
 /// publish, so they need no App Group.
 @Suite("Background tracking authorization")
 final class BackgroundTrackingAuthorizationTests {
-    private let container: ModelContainer
-    private let defaults: UserDefaults
-    private let monitor = StubLocationMonitor()
-    // periphery:ignore - assigned and never read on purpose; it is the strong
-    // reference that keeps the tracker alive.
-    /// Held for the length of the test: the monitor holds its delegate weakly,
-    /// as CoreLocation does.
-    private var retainedTracker: BackgroundTrailTracker?
+    private let fixture: TrackerFixture
+
+    private var defaults: UserDefaults { fixture.defaults }
+    private var monitor: StubLocationMonitor { fixture.monitor }
 
     init() throws {
-        container = try Fixture.modelContainer()
-        defaults = Scratch.defaults()
-    }
-
-    @discardableResult private func makeTracker() -> BackgroundTrailTracker {
-        let newTracker = BackgroundTrailTracker(container: container, monitor: monitor, defaults: defaults)
-        retainedTracker = newTracker
-        return newTracker
+        fixture = try TrackerFixture()
     }
 
     /// Records a selection as a previous launch would have left one.
@@ -112,7 +100,7 @@ final class BackgroundTrackingAuthorizationTests {
     func enablingWhenAuthorizedStarts() {
         monitor.authorization = .always
         seedSelection()
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         tracker.setEnabled(true)
 
@@ -121,20 +109,18 @@ final class BackgroundTrackingAuthorizationTests {
     }
 
     @Test("turning tracking on without Always asks for it rather than starting")
-    func enablingWithoutAlwaysAsks() {
+    func enablingWithoutAlwaysAsks() throws {
         for authorization in [StubLocationMonitor.Authorization.notDetermined, .whenInUse] {
-            let localMonitor = StubLocationMonitor()
-            localMonitor.authorization = authorization
-            let localTracker = BackgroundTrailTracker(container: container, monitor: localMonitor, defaults: defaults)
-            retainedTracker = localTracker
+            let install = try TrackerFixture()
+            install.monitor.authorization = authorization
 
-            localTracker.setEnabled(true)
+            install.launch().setEnabled(true)
 
             // Nothing is selected here and the prompt still goes up: answering
             // it is a trip out of the app that should not be repeated for each
             // trail.
-            #expect(localMonitor.alwaysAccessRequests == 1, "\(authorization)")
-            #expect(!localMonitor.isMonitoring, "monitoring without Always would never deliver anything")
+            #expect(install.monitor.alwaysAccessRequests == 1, "\(authorization)")
+            #expect(!install.monitor.isMonitoring, "monitoring without Always would never deliver anything")
         }
     }
 
@@ -142,7 +128,7 @@ final class BackgroundTrackingAuthorizationTests {
     @Test("a refused app asks for nothing and starts nothing")
     func deniedAuthorizationDoesNothing() {
         monitor.authorization = .denied
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         tracker.setEnabled(true)
 
@@ -154,7 +140,7 @@ final class BackgroundTrackingAuthorizationTests {
     func disablingStops() {
         monitor.authorization = .always
         seedSelection()
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
         tracker.setEnabled(true)
         // Not zero: the launch found the toggle off and stood monitoring down,
         // which cancels a registration left by a previous launch.
@@ -170,7 +156,7 @@ final class BackgroundTrackingAuthorizationTests {
     func grantingAlwaysLaterStarts() {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         seedSelection()
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
         tracker.setEnabled(true)
         #expect(!monitor.isMonitoring, "precondition: the prompt is still open")
 
@@ -182,7 +168,7 @@ final class BackgroundTrackingAuthorizationTests {
     @Test("granting Always with the feature off starts nothing")
     func grantingAlwaysWhileDisabledStartsNothing() {
         defaults.set(false, forKey: SettingsSwitch.backgroundTracking.key)
-        makeTracker()
+        fixture.launch()
 
         monitor.grantAlways()
 
@@ -198,7 +184,7 @@ final class BackgroundTrackingAuthorizationTests {
         monitor.authorization = .always
         seedSelection()
 
-        makeTracker()
+        fixture.launch()
 
         #expect(monitor.isMonitoring, "the wake-up is wasted otherwise")
     }
@@ -207,7 +193,7 @@ final class BackgroundTrackingAuthorizationTests {
     func launchWithoutTrackingDoesNotArm() {
         monitor.authorization = .always
         seedSelection()
-        makeTracker()
+        fixture.launch()
         #expect(!monitor.isMonitoring)
     }
 
@@ -219,7 +205,7 @@ final class BackgroundTrackingAuthorizationTests {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         monitor.authorization = .always
 
-        makeTracker()
+        fixture.launch()
 
         #expect(monitor.startCount == 0, "there is no trail to match a fix against")
     }
@@ -227,7 +213,7 @@ final class BackgroundTrackingAuthorizationTests {
     @Test("granting Always with nothing selected starts nothing")
     func grantingAlwaysWithoutSelectionStartsNothing() {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
-        makeTracker()
+        fixture.launch()
 
         monitor.grantAlways()
 

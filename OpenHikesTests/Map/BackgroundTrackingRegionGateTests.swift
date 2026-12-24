@@ -19,7 +19,6 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import OpenHikesShared
-import SwiftData
 import Testing
 
 // Nested in the widget-feed group for the reason `BackgroundTrackingProximityTests`
@@ -28,46 +27,19 @@ import Testing
 extension WidgetFeedSuites {
 @Suite("Background tracking region gate", .serialized)
 final class BackgroundTrackingRegionGateTests {
-    private let container: ModelContainer
-    private let context: ModelContext
-    private let defaults: UserDefaults
-    private let monitor = StubLocationMonitor()
-    // periphery:ignore - assigned and never read on purpose; it is the strong
-    // reference that keeps the tracker alive.
-    /// Held for the length of the test: the monitor references its delegate
-    /// weakly, exactly as CoreLocation does.
-    private var retainedTracker: BackgroundTrailTracker?
+    private let fixture: TrackerFixture
+
+    private var defaults: UserDefaults { fixture.defaults }
+    private var monitor: StubLocationMonitor { fixture.monitor }
 
     init() throws {
-        container = try Fixture.modelContainer()
-        context = ModelContext(container)
-        defaults = Scratch.defaults()
+        fixture = try TrackerFixture()
         monitor.authorization = .always
         SharedStore.clear()
     }
 
     deinit {
         SharedStore.clear()
-    }
-
-    private func tracker(
-        regionMonitor: FakeTrailRegionMonitor
-    ) -> BackgroundTrailTracker {
-        let newTracker = BackgroundTrailTracker(
-            container: container,
-            monitor: monitor,
-            regionMonitor: regionMonitor,
-            defaults: defaults
-        )
-        retainedTracker = newTracker
-        return newTracker
-    }
-
-    @discardableResult private func seedSelection() throws -> Hike {
-        let hike = Fixture.hike(in: context, route: Fixture.ridgeRoute)
-        try context.save()
-        defaults.set(hike.id.uuidString, forKey: SettingsKey.lastSelectedHikeID)
-        return hike
     }
 
     /// A region a build that registered one regardless of the toggle left
@@ -86,11 +58,11 @@ final class BackgroundTrackingRegionGateTests {
     /// take it away.
     @Test("a launch with the feature off removes a condition an earlier build left")
     func launchWithTheFeatureOffRemovesAnInheritedCondition() async throws {
-        try seedSelection()
+        try fixture.selectHike()
         let regionMonitor = await inheritedCondition()
         let registrationsBefore = await regionMonitor.setRegionCount
 
-        await tracker(regionMonitor: regionMonitor).waitForTrailRegionWatch()
+        await fixture.launch(regionMonitor: regionMonitor).waitForTrailRegionWatch()
 
         #expect(await regionMonitor.registeredRegion == nil)
         #expect(await regionMonitor.setRegionCount == registrationsBefore + 1)
@@ -102,11 +74,11 @@ final class BackgroundTrackingRegionGateTests {
     /// connection on every launch for an answer that cannot change.
     @Test("a later launch with the feature off does not open the monitor at all")
     func aClearedLaunchAsksNothing() async throws {
-        try seedSelection()
+        try fixture.selectHike()
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         let regionMonitor = FakeTrailRegionMonitor()
 
-        await tracker(regionMonitor: regionMonitor).waitForTrailRegionWatch()
+        await fixture.launch(regionMonitor: regionMonitor).waitForTrailRegionWatch()
 
         #expect(await regionMonitor.setRegionCount == 0)
         #expect(await regionMonitor.observerCount == 0)
@@ -118,9 +90,8 @@ final class BackgroundTrackingRegionGateTests {
     func selectionWithTheFeatureOffRegistersNothing() async throws {
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         let regionMonitor = FakeTrailRegionMonitor()
-        let tracker = tracker(regionMonitor: regionMonitor)
-        let hike = Fixture.hike(in: context, route: Fixture.ridgeRoute)
-        try context.save()
+        let tracker = fixture.launch(regionMonitor: regionMonitor)
+        let hike = try fixture.saveHike()
 
         tracker.hikeSelectionChanged(to: hike)
         await tracker.waitForSelectionPublish()
@@ -138,9 +109,8 @@ final class BackgroundTrackingRegionGateTests {
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         monitor.authorization = .whenInUse
         let regionMonitor = FakeTrailRegionMonitor()
-        let tracker = tracker(regionMonitor: regionMonitor)
-        let hike = Fixture.hike(in: context, route: Fixture.ridgeRoute)
-        try context.save()
+        let tracker = fixture.launch(regionMonitor: regionMonitor)
+        let hike = try fixture.saveHike()
 
         tracker.hikeSelectionChanged(to: hike)
         await tracker.waitForSelectionPublish()
@@ -154,9 +124,8 @@ final class BackgroundTrackingRegionGateTests {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         let regionMonitor = FakeTrailRegionMonitor()
-        let tracker = tracker(regionMonitor: regionMonitor)
-        let hike = Fixture.hike(in: context, route: Fixture.ridgeRoute)
-        try context.save()
+        let tracker = fixture.launch(regionMonitor: regionMonitor)
+        let hike = try fixture.saveHike()
 
         tracker.hikeSelectionChanged(to: hike)
         await tracker.waitForSelectionPublish()
@@ -176,7 +145,7 @@ final class BackgroundTrackingRegionGateTests {
     func turningTheFeatureOffRemovesTheCondition() async {
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         let regionMonitor = await inheritedCondition()
-        let tracker = tracker(regionMonitor: regionMonitor)
+        let tracker = fixture.launch(regionMonitor: regionMonitor)
         await tracker.waitForTrailRegionWatch()
         #expect(await regionMonitor.registeredRegion != nil, "precondition")
 
@@ -194,11 +163,11 @@ final class BackgroundTrackingRegionGateTests {
     /// second has to wait for it and look again.
     @Test("a launch told its authorization twice removes the condition once")
     func aSecondSyncDoesNotRemoveAgain() async throws {
-        try seedSelection()
+        try fixture.selectHike()
         let regionMonitor = await inheritedCondition()
         let registrationsBefore = await regionMonitor.setRegionCount
 
-        let tracker = tracker(regionMonitor: regionMonitor)
+        let tracker = fixture.launch(regionMonitor: regionMonitor)
         monitor.reportAuthorizationUnchanged()
         await tracker.waitForTrailRegionWatch()
 
@@ -212,11 +181,11 @@ final class BackgroundTrackingRegionGateTests {
     /// question is the answer to the first.
     @Test("a launch told its authorization twice watches the region once")
     func aSecondSyncDoesNotWatchAgain() async throws {
-        try seedSelection()
+        try fixture.selectHike()
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         let regionMonitor = FakeTrailRegionMonitor()
 
-        let tracker = tracker(regionMonitor: regionMonitor)
+        let tracker = fixture.launch(regionMonitor: regionMonitor)
         monitor.reportAuthorizationUnchanged()
         await tracker.waitForTrailRegionWatch()
 
@@ -227,11 +196,11 @@ final class BackgroundTrackingRegionGateTests {
     /// and the selection that follows registers.
     @Test("a launch with the feature on watches the region")
     func launchWithTheFeatureOnWatches() async throws {
-        try seedSelection()
+        try fixture.selectHike()
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         let regionMonitor = FakeTrailRegionMonitor()
 
-        await tracker(regionMonitor: regionMonitor).waitForTrailRegionWatch()
+        await fixture.launch(regionMonitor: regionMonitor).waitForTrailRegionWatch()
 
         #expect(await regionMonitor.observerCount == 1)
         #expect(await regionMonitor.setRegionCount == 0, "a launch watches; a selection registers")

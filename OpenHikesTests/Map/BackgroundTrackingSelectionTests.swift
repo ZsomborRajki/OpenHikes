@@ -3,12 +3,9 @@
 //  OpenHikesTests
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
-import OpenHikesData
 import OpenHikesShared
-import SwiftData
 import Testing
 
 extension WidgetFeedSuites {
@@ -19,18 +16,17 @@ extension WidgetFeedSuites {
 /// asserts on it.
 @Suite("Background tracking selection arming", .serialized)
 final class BackgroundTrackingSelectionTests {
-    private let container: ModelContainer
-    private let context: ModelContext
-    private let defaults: UserDefaults
-    private let monitor = StubLocationMonitor()
-    // periphery:ignore - assigned and never read on purpose; it is the strong
-    // reference that keeps the tracker alive.
-    private var retainedTracker: BackgroundTrailTracker?
+    private let fixture: TrackerFixture
 
+    private var defaults: UserDefaults { fixture.defaults }
+    private var monitor: StubLocationMonitor { fixture.monitor }
+
+    /// The state a user who has turned the feature on and answered the prompt
+    /// is in: everything armed except for the selection each test supplies.
     init() throws {
-        container = try Fixture.modelContainer()
-        context = ModelContext(container)
-        defaults = Scratch.defaults()
+        fixture = try TrackerFixture()
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
+        monitor.authorization = .always
         SharedStore.clear()
     }
 
@@ -38,28 +34,12 @@ final class BackgroundTrackingSelectionTests {
         SharedStore.clear()
     }
 
-    /// The state a user who has turned the feature on and answered the prompt
-    /// is in: everything armed except for the selection each test supplies.
-    private func makeTracker(selecting hike: Hike? = nil) -> BackgroundTrailTracker {
-        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
-        monitor.authorization = .always
-        if let hike { defaults.set(hike.id.uuidString, forKey: SettingsKey.lastSelectedHikeID) }
-        let newTracker = BackgroundTrailTracker(container: container, monitor: monitor, defaults: defaults)
-        retainedTracker = newTracker
-        return newTracker
-    }
-
-    private func hike() -> Hike {
-        let newHike = Fixture.hike(in: context)
-        try? context.save()
-        return newHike
-    }
-
     /// Monitoring left armed by a closed trail would stay armed until the user
     /// turned the settings switch off.
     @Test("deselecting the trail stops monitoring")
-    func deselectingStops() {
-        let tracker = makeTracker(selecting: hike())
+    func deselectingStops() throws {
+        try fixture.selectHike()
+        let tracker = fixture.launch()
         #expect(monitor.isMonitoring, "precondition: a launch with a selection arms")
 
         tracker.hikeSelectionChanged(to: nil)
@@ -72,11 +52,11 @@ final class BackgroundTrackingSelectionTests {
     /// picking a trail again has to arm monitoring without the user going
     /// back to Settings.
     @Test("selecting a trail with tracking already on arms monitoring")
-    func selectingArms() {
-        let tracker = makeTracker()
+    func selectingArms() throws {
+        let tracker = fixture.launch()
         #expect(monitor.startCount == 0, "precondition: nothing selected, nothing armed")
 
-        tracker.hikeSelectionChanged(to: hike())
+        tracker.hikeSelectionChanged(to: try fixture.saveHike())
 
         #expect(monitor.startCount == 1)
         #expect(monitor.isMonitoring)
@@ -85,11 +65,11 @@ final class BackgroundTrackingSelectionTests {
     /// The selection is one condition among several, not a replacement for
     /// the others.
     @Test("selecting a trail with tracking off arms nothing")
-    func selectingWithTrackingOffArmsNothing() {
-        let tracker = makeTracker()
+    func selectingWithTrackingOffArmsNothing() throws {
+        let tracker = fixture.launch()
         defaults.set(false, forKey: SettingsSwitch.backgroundTracking.key)
 
-        tracker.hikeSelectionChanged(to: hike())
+        tracker.hikeSelectionChanged(to: try fixture.saveHike())
 
         #expect(monitor.startCount == 0)
     }
@@ -97,10 +77,11 @@ final class BackgroundTrackingSelectionTests {
     /// Swapping one trail for another is a selection the feed can serve, so
     /// it must not stand monitoring down on the way through.
     @Test("swapping one trail for another leaves monitoring armed")
-    func swappingTrailsStaysArmed() {
-        let tracker = makeTracker(selecting: hike())
+    func swappingTrailsStaysArmed() throws {
+        try fixture.selectHike()
+        let tracker = fixture.launch()
 
-        tracker.hikeSelectionChanged(to: hike())
+        tracker.hikeSelectionChanged(to: try fixture.saveHike())
 
         #expect(monitor.isMonitoring)
         #expect(monitor.stopCount == 0)

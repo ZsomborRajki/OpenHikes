@@ -6,31 +6,17 @@
 //  CoreLocation calls the tracker makes is `BackgroundTrackingTests`'s.
 //
 
-import CoreLocation
-import Foundation
 @testable import OpenHikes
-import SwiftData
 import Testing
 
 @Suite("Background tracking outcome")
 final class BackgroundTrackingOutcomeTests {
-    private let container: ModelContainer
-    private let defaults: UserDefaults
-    private let monitor = StubLocationMonitor()
-    // periphery:ignore - assigned and never read on purpose; it is the strong
-    // reference that keeps the tracker alive while the monitor holds its
-    // delegate weakly, exactly as CoreLocation does.
-    private var retainedTracker: BackgroundTrailTracker?
+    private let fixture: TrackerFixture
+
+    private var monitor: StubLocationMonitor { fixture.monitor }
 
     init() throws {
-        container = try Fixture.modelContainer()
-        defaults = Scratch.defaults()
-    }
-
-    private func makeTracker() -> BackgroundTrailTracker {
-        let newTracker = BackgroundTrailTracker(container: container, monitor: monitor, defaults: defaults)
-        retainedTracker = newTracker
-        return newTracker
+        fixture = try TrackerFixture()
     }
 
     // MARK: The refusal the switch has to report
@@ -40,7 +26,7 @@ final class BackgroundTrackingOutcomeTests {
     @Test("a refused install says so")
     func deniedNeedsSettings() {
         monitor.authorization = .denied
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         #expect(tracker.setEnabled(true) == .needsSettings)
     }
@@ -48,7 +34,7 @@ final class BackgroundTrackingOutcomeTests {
     @Test("a refused install is not asked again")
     func deniedDoesNotRequest() {
         monitor.authorization = .denied
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         tracker.setEnabled(true)
 
@@ -62,7 +48,7 @@ final class BackgroundTrackingOutcomeTests {
     @Test("an unanswered install waits for the prompt")
     func notDeterminedAwaitsPrompt() {
         monitor.authorization = .notDetermined
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         #expect(tracker.setEnabled(true) == .awaitingPrompt)
         #expect(monitor.alwaysAccessRequests == 1)
@@ -71,7 +57,7 @@ final class BackgroundTrackingOutcomeTests {
     @Test("a When In Use install waits for the upgrade prompt")
     func whenInUseAwaitsPrompt() {
         monitor.authorization = .whenInUse
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         #expect(tracker.setEnabled(true) == .awaitingPrompt)
         #expect(monitor.alwaysAccessRequests == 1)
@@ -80,7 +66,7 @@ final class BackgroundTrackingOutcomeTests {
     @Test("an install that already granted Always is settled")
     func alwaysIsSettled() {
         monitor.authorization = .always
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         #expect(tracker.setEnabled(true) == .settled)
     }
@@ -88,7 +74,7 @@ final class BackgroundTrackingOutcomeTests {
     @Test("turning it off settles even with no grant at all")
     func disablingAlwaysSettles() {
         monitor.authorization = .denied
-        let tracker = makeTracker()
+        let tracker = fixture.launch()
 
         #expect(tracker.setEnabled(false) == .settled)
     }

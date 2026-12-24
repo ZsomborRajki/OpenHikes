@@ -56,6 +56,19 @@ extension MapCoordinatorTests {
         return browser
     }
 
+    /// The coordinator holds the browser weakly, so it is handed back too.
+    private func mapWithOneSharedLine() async -> (
+        browser: CommunityBrowser, coordinator: MapView.Coordinator, map: MKMapView
+    ) {
+        let browser = await browserWithLines([.stub(id: "ridge")], outlines: ["ridge": Self.line()])
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(community: browser), coordinator)
+        await settle(until: "the line to reach the map") {
+            !coordinator.communityRoutes.isEmpty
+        }
+        return (browser, coordinator, map)
+    }
+
     // MARK: - Drawing them
 
     @Test("published hikes become lines on the map")
@@ -111,20 +124,12 @@ extension MapCoordinatorTests {
 
     @Test("a shared hike's line is drawn faded")
     func aSharedLineIsFaded() async throws {
-        let browser = await browserWithLines(
-            [.stub(id: "ridge")],
-            outlines: ["ridge": Self.line()]
-        )
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
-        defer { detach(map) }
-        await settle(until: "the line to reach the map") {
-            !coordinator.communityRoutes.isEmpty
-        }
+        let stage = await mapWithOneSharedLine()
+        defer { detach(stage.map) }
 
-        let polyline = try #require(coordinator.communityRoutes.first?.polyline)
+        let polyline = try #require(stage.coordinator.communityRoutes.first?.polyline)
         let renderer = try #require(
-            coordinator.mapView(map, rendererFor: polyline) as? MKPolylineRenderer
+            stage.coordinator.mapView(stage.map, rendererFor: polyline) as? MKPolylineRenderer
         )
         #if os(iOS)
         let alpha = try #require(renderer.strokeColor?.cgColor.alpha)
@@ -300,20 +305,12 @@ extension MapCoordinatorTests {
     /// above and is painted over.
     @Test("shared lines are drawn above the tiles that replace the base map")
     func sharedLinesAreAboveTheBaseMap() async throws {
-        let browser = await browserWithLines(
-            [.stub(id: "ridge")],
-            outlines: ["ridge": Self.line()]
-        )
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
-        defer { detach(map) }
-        await settle(until: "the line to reach the map") {
-            !coordinator.communityRoutes.isEmpty
-        }
+        let stage = await mapWithOneSharedLine()
+        defer { detach(stage.map) }
 
-        let tiles = try #require(coordinator.tileOverlay)
-        let shared = try #require(coordinator.communityRoutes.first?.polyline)
-        let drawn = map.overlays(in: .aboveLabels)
+        let tiles = try #require(stage.coordinator.tileOverlay)
+        let shared = try #require(stage.coordinator.communityRoutes.first?.polyline)
+        let drawn = stage.map.overlays(in: .aboveLabels)
         let tilesIndex = try #require(drawn.firstIndex { $0 === tiles })
         let sharedIndex = try #require(
             drawn.firstIndex { $0 === shared },
@@ -346,72 +343,48 @@ extension MapCoordinatorTests {
 
     @Test("republishing the same lines rebuilds nothing")
     func identicalLinesAreNotRebuilt() async throws {
-        let browser = await browserWithLines(
-            [.stub(id: "ridge")],
-            outlines: ["ridge": Self.line()]
-        )
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
-        defer { detach(map) }
-        await settle(until: "the line to reach the map") {
-            !coordinator.communityRoutes.isEmpty
-        }
-        let first = try #require(coordinator.communityRoutes.first?.polyline)
+        let stage = await mapWithOneSharedLine()
+        defer { detach(stage.map) }
+        let first = try #require(stage.coordinator.communityRoutes.first?.polyline)
 
-        coordinator.applyCommunityRoutes(browser.routeLines, on: map)
+        stage.coordinator.applyCommunityRoutes(stage.browser.routeLines, on: stage.map)
 
-        #expect(coordinator.communityRoutes.first?.polyline === first)
+        #expect(stage.coordinator.communityRoutes.first?.polyline === first)
     }
 
     // MARK: - Tapping one
 
     @Test("a tap on a line finds the hike it belongs to")
     func aTapOnALineFindsItsHike() async {
-        let browser = await browserWithLines(
-            [.stub(id: "ridge")],
-            outlines: ["ridge": Self.line()]
-        )
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
-        defer { detach(map) }
-        await settle(until: "the line to reach the map") {
-            !coordinator.communityRoutes.isEmpty
-        }
+        let stage = await mapWithOneSharedLine()
+        defer { detach(stage.map) }
         // A screen point means nothing until the map looks at the line, and
         // nothing has moved the camera here.
-        map.setRegion(communityRegion(), animated: false)
-        let onTheLine = map.convert(
+        stage.map.setRegion(communityRegion(), animated: false)
+        let onTheLine = stage.map.convert(
             CLLocationCoordinate2D(latitude: Area.latitude, longitude: Area.longitude),
-            toPointTo: map
+            toPointTo: stage.map
         )
 
-        let listing = coordinator.communityListing(forTapAt: onTheLine, in: map)
+        let listing = stage.coordinator.communityListing(forTapAt: onTheLine, in: stage.map)
 
         #expect(listing?.id == "ridge")
     }
 
     @Test("a tap away from every line finds nothing")
     func aTapOnEmptyMapFindsNothing() async {
-        let browser = await browserWithLines(
-            [.stub(id: "ridge")],
-            outlines: ["ridge": Self.line()]
-        )
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
-        defer { detach(map) }
-        await settle(until: "the line to reach the map") {
-            !coordinator.communityRoutes.isEmpty
-        }
-        map.setRegion(communityRegion(), animated: false)
-        let wellAway = map.convert(
+        let stage = await mapWithOneSharedLine()
+        defer { detach(stage.map) }
+        stage.map.setRegion(communityRegion(), animated: false)
+        let wellAway = stage.map.convert(
             CLLocationCoordinate2D(
                 latitude: Area.latitude,
                 longitude: Area.longitude + communityRegion().span.longitudeDelta
             ),
-            toPointTo: map
+            toPointTo: stage.map
         )
 
-        #expect(coordinator.communityListing(forTapAt: wellAway, in: map) == nil)
+        #expect(stage.coordinator.communityListing(forTapAt: wellAway, in: stage.map) == nil)
     }
 
     @Test("a tap finds nothing when no lines are drawn")

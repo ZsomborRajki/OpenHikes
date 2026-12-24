@@ -24,7 +24,7 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
         arguments: StationaryResume.allCases, [false, true]
     )
     func backgroundFixOnAStationaryPiece(piece: StationaryResume, carriesACourse: Bool) async throws {
-        let hike = selectedHike(route: piece.route)
+        let hike = try fixture.selectHike(route: piece.route)
         let profile = RouteProfile(route: hike.route)
         let resumedAt = StationaryResume.resumedAt
         let beside = CLLocationCoordinate2D(latitude: resumedAt.latitude, longitude: resumedAt.longitude + 0.0001)
@@ -33,7 +33,7 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
             let resume = profile.distances[StationaryResume.beforeThePause.count - 1]
             defaults.set(resume, forKey: SettingsKey.lastMatchedDistance)
         }
-        relaunchedTracker()
+        fixture.launch()
 
         await deliver(carriesACourse ? fix(at: beside, course: 0, speed: 1.2) : fix(at: beside))
 
