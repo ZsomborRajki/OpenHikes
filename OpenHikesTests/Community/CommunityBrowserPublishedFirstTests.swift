@@ -181,6 +181,7 @@ struct CommunityBrowserPublishedFirstTests {
         await gate.open()
         await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.count == 2)
+        #expect(transport.recording.nearbyOverlap.most == 1)
     }
 
     /// A published half whose lines failed is not a published half with

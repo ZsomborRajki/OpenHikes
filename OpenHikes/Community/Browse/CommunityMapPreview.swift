@@ -8,9 +8,10 @@
 //  ``CommunityBrowser`` holds the one there is. A screen writes it and never
 //  reads it, which keeps the screen out of the map's redraws.
 //
-//  **The calls are matched on the listing.** A screen replaced by another push
-//  goes away *after* the new one appears, and a fetch can land after its screen
-//  has gone. Unmatched, either would write over the new preview.
+//  **A call that carries a listing is matched on it.** A screen replaced by
+//  another push goes away *after* the new one appears, and a fetch can land
+//  after its screen has gone. Unmatched, either would write over the new
+//  preview.
 //
 
 import CoreLocation

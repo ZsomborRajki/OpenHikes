@@ -30,6 +30,8 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         /// The area each title search carried, `nil` where the map had
         /// reported none.
         var titleAreas: [CommunitySearchArea?] = []
+        var nearbyOverlap = Overlap()
+        var titleOverlap = Overlap()
         var detailRequests: [String] = []
         /// The submission ids publication checks asked about.
         var publicationChecks: [String] = []
@@ -208,7 +210,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
             recording.nearbyLimits.append(limit)
             recording.exclusions.append(excluding)
             recording.nearbyScopes.append(scope)
+            recording.nearbyOverlap.enter()
         }
+        defer { state.withLock { $0.nearbyOverlap.leave() } }
         await beforeListingsReturn?()
         let published = CommunityNearbyAnswer(
             listings: try answer(excluding: excluding),
@@ -574,6 +578,21 @@ extension CommunityReviewBatch {
 
 // An extension rather than more of the class, which is at its length limit.
 extension StubCommunityTransport {
+    /// How many searches of one kind were out at once. A count of requests
+    /// cannot say it: a second one can start before the first has returned and
+    /// still be counted after it.
+    struct Overlap: Sendable {
+        private var out = 0
+        private(set) var most = 0
+
+        mutating func enter() {
+            out += 1
+            most = max(most, out)
+        }
+
+        mutating func leave() { out -= 1 }
+    }
+
     /// The scripted rows with ``titleOutcome`` beside them, after handing up
     /// ``titleFirstHalf`` when a suite has armed it.
     @concurrent
@@ -588,7 +607,9 @@ extension StubCommunityTransport {
             recording.titleQueries.append(query)
             recording.titleAreas.append(area)
             recording.exclusions.append(excluding)
+            recording.titleOverlap.enter()
         }
+        defer { state.withLock { $0.titleOverlap.leave() } }
         await beforeListingsReturn?()
         let rows = try answer(excluding: excluding)
         if let titleFirstHalf {
