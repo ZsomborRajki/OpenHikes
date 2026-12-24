@@ -140,6 +140,25 @@ struct RouteTrimSessionTests {
         #expect(session.endMeters.isApproximatelyEqual(to: total * 0.8, absoluteTolerance: 2))
     }
 
+    @Test("a handle is called by what it marks, and says how far along the line it stands, pauses left out")
+    func whatAHandleSays() async {
+        var paused = Self.route
+        paused[5].boundary = .paused
+        let session = await Self.loaded(paused)
+        // Nine of the ten legs were walked.
+        let walked = HikeFormat.length(Array(Self.route[0...9]).lengthMeters)
+
+        #expect(session.accessibilityLabel(of: .start) == "Start of route")
+        #expect(session.accessibilityLabel(of: .end) == "End of route")
+        #expect(session.accessibilityValue(of: .end) == walked)
+
+        await session.beginStretch()
+
+        #expect(session.accessibilityLabel(of: .start) == "Start of stretch")
+        #expect(session.accessibilityLabel(of: .end) == "End of stretch")
+        #expect(session.accessibilityValue(of: .start) == HikeFormat.length(session.totalMeters / 3))
+    }
+
     // MARK: A drive on an end
 
     /// The walk, then the drive home with the recording paused through it,

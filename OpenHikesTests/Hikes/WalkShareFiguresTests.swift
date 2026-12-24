@@ -95,7 +95,7 @@ struct WalkShareFiguresTests {
         }
     }
 
-    @Test("the box is read as the figures it prints, in order, each by its name")
+    @Test("the box is read as it is printed: the hike's name, the day if it is shown, then each figure by its name")
     func spokenSummaryNamesWhatIsPrinted() throws {
         let card = figures(ascentMeters: nil)
         let distance = try #require(card.value(of: .distance, locale: Self.metric))
@@ -105,7 +105,11 @@ struct WalkShareFiguresTests {
         // left off the card.
         #expect(
             card.spokenSummary(of: [.distance, .ascent, .speed], locale: Self.metric)
-                == "Distance \(distance), Average Speed \(speed)"
+                == "Ridge Loop, Distance \(distance), Average Speed \(speed)"
+        )
+        #expect(
+            card.spokenSummary(of: [.distance], showsDate: true, locale: Self.metric)
+                == "Ridge Loop, \(card.dateText(locale: Self.metric)), Distance \(distance)"
         )
     }
 

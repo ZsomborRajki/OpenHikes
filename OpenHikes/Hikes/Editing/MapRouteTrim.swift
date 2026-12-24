@@ -314,10 +314,13 @@ extension MapView.Coordinator {
         view.isAccessibilityElement = true
         view.accessibilityTraits = .adjustable
         view.accessibilityIdentifier = handle.handle == .start ? "route-trim-start-handle" : "route-trim-end-handle"
-        view.accessibilityLabel = handle.handle == .start
-            ? String(localized: "Start of route")
-            : String(localized: "End of route")
+        // Set once: the handles are new ones each time picking a stretch out
+        // begins or ends.
+        view.accessibilityLabel = routeTrimMap.session?.accessibilityLabel(of: handle.handle)
         #endif
+        view.spokenValue = { [weak self] in
+            self?.routeTrimMap.session?.accessibilityValue(of: handle.handle)
+        }
         view.onAdjust = { [weak self] direction in
             self?.adjustRouteTrim(handle.handle, by: direction)
         }
@@ -339,8 +342,16 @@ final class RouteTrimHandleView: MKAnnotationView {
     /// Called with 1 for a step towards the line's end and -1 for one
     /// towards its start.
     var onAdjust: ((Double) -> Void)?
+    /// Where the handle stands. Asked when VoiceOver asks, because kept up to
+    /// date it would be written at drag frequency.
+    var spokenValue: (() -> String?)?
 
     #if canImport(UIKit)
+    override var accessibilityValue: String? {
+        get { spokenValue?() }
+        set { /* read from the session */ }
+    }
+
     override func accessibilityIncrement() { onAdjust?(1) }
 
     override func accessibilityDecrement() { onAdjust?(-1) }

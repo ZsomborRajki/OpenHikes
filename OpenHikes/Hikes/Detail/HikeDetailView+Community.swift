@@ -324,7 +324,7 @@ extension HikeDetailView {
         Button("Add More Photos", systemImage: "photo.badge.plus") {
             contributionTarget = target
         }
-        Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
+        Button("Ask for Photo Removal", systemImage: "envelope", role: .destructive) {
             isWithdrawingPhotosFromCommunity = true
         }
         .accessibilityIdentifier("community-photo-withdraw-button")

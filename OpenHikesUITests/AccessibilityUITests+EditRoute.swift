@@ -29,6 +29,10 @@ extension AccessibilityUITests {
         XCTAssertTrue(end.exists)
         XCTAssertEqual(end.label, "End of route")
         XCTAssertFalse((end.value as? String ?? "").isEmpty, "a handle says how far along the route it stands")
+        let onTheMap = element("route-trim-end-handle", in: app)
+        XCTAssertTrue(onTheMap.waitForExistence(timeout: UITestTimeout.existence))
+        XCTAssertEqual(onTheMap.label, end.label)
+        XCTAssertEqual(onTheMap.value as? String, end.value as? String, "the same handle on the map says the same")
 
         try audit(app)
     }
