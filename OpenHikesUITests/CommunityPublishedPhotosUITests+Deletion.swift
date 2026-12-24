@@ -15,16 +15,17 @@ extension CommunityPublishedPhotosUITests {
     @MainActor
     func testTheDeleteQuestionOpensEachRemovalRequestAndKeepsTheHike() {
         let app = shareTheImportedHike(scenario: .published, extraArguments: ["--ui-test-seed-photos=2"])
-        // Out and in again, which is what finds the hike published.
+        // Out and in again, which is what asks whether it has been published.
         popScreen(in: app)
         openHikeDetail(in: app)
+        let shareButton = element("community-share-button", in: app)
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.existence) { shareButton.label == "Published to the community" },
+            "the hike should be published before more photographs can join it"
+        )
         sendOnePhotographAgain(in: app)
 
         scrollToTap(element("hike-delete", in: app), in: app, attempts: 15)
-        XCTAssertTrue(
-            app.buttons["Ask for Removal First"].waitForExistence(timeout: UITestTimeout.navigation),
-            "a published hike should be offered its own removal before it is deleted"
-        )
         openAndCloseRequest("Ask for Photo Removal", in: app)
         XCTAssertTrue(
             app.navigationBars[UITestFixture.importedHikeTitle].exists,
@@ -62,10 +63,16 @@ extension CommunityPublishedPhotosUITests {
         app.buttons["community-send-dismiss"].tap()
     }
 
-    /// Taps the question's button for the request, and closes the form it opens.
+    /// Taps one of the question's two requests, and closes the form it opens.
     @MainActor
     private func openAndCloseRequest(_ title: String, in app: XCUIApplication) {
-        tapWhenReady(app.buttons["\(title) First"])
+        for offered in ["Ask for Removal First", "Ask for Photo Removal First"] {
+            XCTAssertTrue(
+                app.buttons[offered].waitForExistence(timeout: UITestTimeout.navigation),
+                "a hike that sent both should be offered \(offered)"
+            )
+        }
+        app.buttons["\(title) First"].tap()
         let form = app.navigationBars[title]
         XCTAssertTrue(
             form.waitForExistence(timeout: UITestTimeout.navigation),

@@ -120,6 +120,19 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         )
     }
 
+    /// This request with what the hike says by now, or as it was once the hike no
+    /// longer has the upload. A check can find the listing while the delete
+    /// question is up, and a reviewer told of the submission alone would leave
+    /// the listing standing.
+    func current(on hike: Hike) -> Self {
+        guard hike.isAttached else { return self }
+        let latest = isAboutPhotographs
+            ? Self(contributedPhotosOf: hike, note: note)
+            : Self(hike: hike, note: note)
+        guard let latest, latest.submissionID == submissionID else { return self }
+        return latest
+    }
+
     /// Whether a reviewer has published this.
     var isPublished: Bool { listingID != nil }
 

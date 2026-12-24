@@ -6,6 +6,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import SwiftData
 import Testing
 
 /// What a reviewer receives when a hiker asks for their own hike back. The
@@ -259,6 +260,48 @@ struct CommunityWithdrawalTests {
         #expect(photos.statusValue == "Not yet sent for review")
         #expect(!photos.body.contains("awaiting review"), "no reviewer has been told of it")
         #expect(photos.body.contains("the upload never arrived"))
+    }
+
+    /// The delete question is up for as long as the hiker reads it, and the
+    /// check that finds the listing can answer in between.
+    @Test("a request asked again names the listing found since")
+    @MainActor
+    func currentRequestNamesTheListingFoundSince() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.communitySubmissionID = "submission-1"
+        hike.communityPhotoSubmissionID = "photo-submission-9"
+        let own = try #require(CommunityWithdrawal(hike: hike))
+        let photos = try #require(CommunityWithdrawal(contributedPhotosOf: hike))
+
+        hike.communityListingID = "listing-1"
+        hike.communityPhotoContributionID = "contribution-9"
+
+        #expect(own.current(on: hike).listingID == "listing-1")
+        #expect(photos.current(on: hike).listingID == "contribution-9")
+    }
+
+    /// Reset, sent again or deleted, on this device or another. The names in the
+    /// request may be the last there are.
+    @Test("a request stays as it was once the hike no longer has the upload")
+    @MainActor
+    func currentRequestOutlivesTheUploadOnTheHike() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.communitySubmissionID = "submission-1"
+        hike.communityListingID = "listing-1"
+        let request = try #require(CommunityWithdrawal(hike: hike))
+
+        hike.communitySubmissionID = "submission-2"
+        hike.communityListingID = nil
+        #expect(request.current(on: hike) == request)
+
+        hike.communitySubmissionID = nil
+        #expect(request.current(on: hike) == request)
+
+        context.delete(hike)
+        try context.save()
+        #expect(request.current(on: hike) == request)
     }
 
     // MARK: - What the form says
