@@ -423,13 +423,14 @@ final class TrailDraftController {
     }
 
     /// Draws another of the routes found for a leg: a tap on a grey line.
-    func chooseRoute(_ alternative: Int, forLegAt legIndex: Int) {
-        guard isEditing else { return }
-        draft.chooseAlternative(alternative, forLegAt: legIndex)
+    /// Answers whether the leg still had it.
+    @discardableResult func chooseRoute(_ alternative: Int, forLegAt legIndex: Int) -> Bool {
+        guard isEditing, draft.chooseAlternative(alternative, forLegAt: legIndex) else { return false }
         // Written down, because the router cannot work the choice out again.
         // And a different shape has a different climb.
         persist()
         lineDidChange()
+        return true
     }
 
     /// The address at a coordinate, or `nil` when there is none or no way to

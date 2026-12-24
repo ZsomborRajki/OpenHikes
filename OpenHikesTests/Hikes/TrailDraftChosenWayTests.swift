@@ -132,6 +132,17 @@ struct TrailDraftChosenWayTests {
         #expect(maker.draft.legs.first?.coordinates == Self.east.coordinates)
     }
 
+    /// The map is drawn a moment after the line changes, so a tap can name a way
+    /// that has gone. The tip about that tap waits for one that was taken.
+    @Test("choosing a way answers whether the leg still had it")
+    func choosingSaysWhetherTheWayWasThere() async throws {
+        let maker = try await Self.drawnEast()
+        #expect(maker.chooseRoute(0, forLegAt: 0), "the router's own way, on offer beside the one chosen")
+
+        maker.setSnapsToPaths(false)
+        #expect(!maker.chooseRoute(0, forLegAt: 0), "a straight line has no other way")
+    }
+
     // MARK: Laying a choice over an answer
 
     /// A choice the router no longer offers is still the hiker's: it is drawn,
