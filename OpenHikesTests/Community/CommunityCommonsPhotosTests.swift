@@ -142,9 +142,9 @@ struct CommunityCommonsPhotosTests {
         #expect(FileManager.default.fileExists(atPath: first.fileURL.path))
 
         filter.setPhotosShown(true)
-        photos.search(in: Self.area(latitude: 47.7))
+        photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
-        #expect(photos.photos.count == 1, "and back on, the next search is shown")
+        #expect(photos.photos == [first], "and back on, the same area gives the same photograph")
     }
 
     /// Gives a deletion asked for before this the time to run, since
