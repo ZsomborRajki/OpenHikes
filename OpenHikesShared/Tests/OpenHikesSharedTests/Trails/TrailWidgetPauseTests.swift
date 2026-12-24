@@ -2,13 +2,9 @@
 //  TrailWidgetPauseTests.swift
 //  OpenHikesSharedTests
 //
-//  The trail widget's line, cut at its pauses (#1034). The snapshot carried
-//  one flat line decimated by index, so the widget drew a drive between two
-//  walked pieces as trail, in the same cased stroke, and the stride could drop
-//  either end of the paused leg, so the straight line drawn might not even be
-//  the pause. These hold the three halves of the fix: the decimation keeps
-//  both ends of a pause within a bound, the snapshot names exactly those legs,
-//  and the stroke draws them apart from the trail.
+//  The trail widget's line, cut at its pauses: the decimation keeps both ends
+//  of a pause within a bound, the snapshot names every leg nothing was walked
+//  on, and the stroke draws those apart from the trail.
 //
 
 import CoreGraphics
@@ -158,6 +154,21 @@ struct TrailWidgetPauseTests {
 
         #expect(kept.named == legs.filter { kept.indices.contains($0) && kept.indices.contains($0 + 1) })
         #expect(kept.named.count > SharedTrailSnapshot.pauseBudget)
+    }
+
+    /// The stride can drop the point between two pauses in a row that are past
+    /// the budget, and nothing was walked on the leg that is left either.
+    @Test("pauses in a row are named wherever nothing between the kept points was walked", arguments: [181, 240, 600])
+    func pausesInARowAreNamed(count: Int) throws {
+        let legs = (0..<(count - 1)).filter { $0 % 12 > 3 }
+        let paused = Set(legs)
+        let kept = Self.kept(count: count, legs: legs)
+        let spans = zip(kept.indices, kept.indices.dropFirst()).filter { from, to in
+            (from..<to).allSatisfy(paused.contains)
+        }
+
+        try #require(spans.contains { $1 > $0 + 1 }, "the stride dropped no point between two pauses")
+        #expect(kept.named == spans.map(\.0))
     }
 
     /// A pause named on the first point has nothing before it to have been

@@ -35,12 +35,12 @@ public extension SharedTrailSnapshot {
                 longitude: end.longitude
             )
         }.routeIndices
-        // Every pause that kept both its ends, and not the budget's alone: one
-        // left unnamed is drawn as trail. A leg the stride drew across a pause
-        // also has walking in it, and is drawn as the line.
+        // Every leg nothing was walked on, and not the budget's pauses alone:
+        // one left unnamed is drawn as trail. A leg the stride drew across a
+        // pause and some walking is drawn as the line.
         let paused = Set(runs.pausedLegs)
         let pauseIndices = kept.indices.dropFirst().filter { position in
-            kept[position] == kept[position - 1] + 1 && paused.contains(kept[position - 1])
+            (kept[position - 1]..<kept[position]).allSatisfy(paused.contains)
         }
         return (kept.map { coordinate(route[$0]) }, pauseIndices)
     }

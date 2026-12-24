@@ -54,6 +54,13 @@ struct TrailWidgetKeptIndicesPinTests {
         #expect(Self.kept(count: 40, legs: [10, 20, 30], pauseBudget: 2) == [0, 7, 10, 11, 16, 20, 21, 25, 32, 39])
     }
 
+    /// Four pauses in a row have five ends, which three pauses' budget of
+    /// points would pay for.
+    @Test("pauses that share an end count one each against the pause budget")
+    func adjacentPausesPastTheBudget() {
+        #expect(Self.kept(count: 40, legs: [10, 11, 12, 13]) == [0, 7, 10, 11, 12, 13, 18, 25, 32, 39])
+    }
+
     @Test("a pause on the first or last leg shares the route's own end")
     func pausesAtTheEnds() {
         #expect(Self.kept(count: 40, legs: [38]) == [0, 5, 11, 16, 21, 26, 32, 37, 38, 39])
