@@ -19,8 +19,8 @@ struct RecordingStartFollow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: recorder.sessionStartedAt) { _, startedAt in
-                if startedAt != nil, presentation.isRecordingPresented { mapController.followUser() }
+            .onChange(of: recorder.sessionsBegun) {
+                if presentation.isRecordingPresented { mapController.followUser() }
             }
     }
 }

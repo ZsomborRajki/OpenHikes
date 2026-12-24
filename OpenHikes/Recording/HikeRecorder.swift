@@ -51,6 +51,9 @@ final class HikeRecorder: NSObject {
     var phase: Phase = .idle
     var recoveryState: RecoveryState = .absent
     var sessionStartedAt: Date?
+    /// How many recordings this launch has begun. One it recovered had begun
+    /// before.
+    var sessionsBegun = 0
     var currentHike: Hike?
 
     let stats = RecordingStats()

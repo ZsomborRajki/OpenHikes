@@ -17,9 +17,9 @@ import UIKit
 
 extension MapView {
     final class Coordinator: NSObject, MKMapViewDelegate {
-        /// Whether the first fix has had its one chance, by centering the map or by
-        /// leaving it to a selected route. Spent either way, so a later deselection
-        /// doesn't hand the next fix a recenter nobody asked for.
+        /// Whether the first fix has had its one chance: see
+        /// ``centerOnUser(_:on:)``. Spent whichever way it goes, so a later
+        /// deselection doesn't hand the next fix a recenter nobody asked for.
         var hasHandledFirstFix = false
         /// Where a UI-test launch asked the map to start, handled as the first fix.
         /// A property so a suite can hand one over; see
