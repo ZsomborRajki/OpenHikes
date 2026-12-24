@@ -2,7 +2,7 @@
 //  WeatherLastEveningTests.swift
 //  OpenHikesTests
 //
-//  What a reading asked for after midnight still knows of last evening's sun.
+//  What a reading fetched after midnight still knows of last evening's sun.
 //  ``Place`` answers as WeatherKit's documentation says
 //  `daily(startDate:endDate:)` does: with the days whose midnight there is in
 //  the span, and no more than ten.
@@ -34,7 +34,7 @@ struct WeatherLastEveningTests {
         private let days: [WeatherDaySummary]
 
         init(_ zone: String, evening: DateComponents, sun: Sun) throws {
-            let local = WeatherForecastDay.calendar(in: try #require(TimeZone(identifier: zone)))
+            let local = try gregorian(zone)
             let first = try #require(local.date(from: evening))
             let starts = try (0..<30).map { offset in
                 try #require(local.date(byAdding: .day, value: offset - Self.evening, to: first))
@@ -58,46 +58,58 @@ struct WeatherLastEveningTests {
         }
 
         var evening: WeatherDaySummary { days[Self.evening] }
-        /// The seven days a reading asked for after midnight lists.
+        /// The seven days the sheet lists after midnight.
         var week: [WeatherDaySummary] { Array(days[(Self.evening + 1)...].prefix(7)) }
 
         func afterMidnight(_ minutes: Double) -> Date {
             days[Self.evening + 1].date.addingTimeInterval(minutes * minute)
         }
 
-        func reading(askedAt now: Date, takenAt: Date, by reader: Calendar) -> WeatherSnapshot {
-            let span = WeatherDailyPolicy.spanToAsk(at: now)
+        /// What is fetched, with every time in minutes after midnight.
+        func reading(_ fetch: Fetch, by reader: Calendar) -> WeatherSnapshot {
+            let span = WeatherDailyPolicy.spanToAsk(at: afterMidnight(fetch.asked))
             let answer = days.filter { span.contains($0.date) }.prefix(Self.mostDays)
             return .clear(
                 celsius: 12,
-                takenAt: takenAt,
-                days: WeatherDaySummary.kept(of: Array(answer), asOf: now, calendar: reader)
+                takenAt: afterMidnight(fetch.taken),
+                days: WeatherDaySummary.kept(of: Array(answer), asOf: afterMidnight(fetch.arrived), calendar: reader)
             )
         }
     }
 
-    private func calendar(_ zone: String) throws -> Calendar {
-        WeatherForecastDay.calendar(in: try #require(TimeZone(identifier: zone)))
+    private typealias Fetch = (asked: Double, taken: Double, arrived: Double)
+
+    /// Gregorian whatever the device's is, for a date to be of that year.
+    private static func gregorian(_ zone: String) throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: zone))
+        return calendar
     }
 
-    /// Asked for at 0:20, with a sunset at 0:40. Santiago's sun never does
-    /// that, but its clocks change at that midnight: in April the evening has
-    /// 25 hours, and in September the new day begins at 1:00.
+    /// The sun sets at 0:40. Santiago's never does that, but its clocks change
+    /// at that midnight: in April the evening has 25 hours, and in September
+    /// the new day begins at 1:00 and has 23.
     @Test("the sun stays up until last evening's sunset, and all else is as without that evening", arguments: [
-        ("Atlantic/Reykjavik", DateComponents(year: 2026, month: 6, day: 20)),
-        ("America/Nome", DateComponents(year: 2026, month: 6, day: 20)),
-        ("Antarctica/Rothera", DateComponents(year: 2026, month: 1, day: 10)),
-        ("America/Santiago", DateComponents(year: 2026, month: 4, day: 4)),
-        ("America/Santiago", DateComponents(year: 2026, month: 9, day: 5)),
+        ("Atlantic/Reykjavik", DateComponents(year: 2026, month: 6, day: 20), 48.0),
+        ("America/Nome", DateComponents(year: 2026, month: 6, day: 20), 48.0),
+        ("Antarctica/Rothera", DateComponents(year: 2026, month: 1, day: 10), 48.0),
+        ("America/Santiago", DateComponents(year: 2026, month: 4, day: 4), 49.0),
+        ("America/Santiago", DateComponents(year: 2026, month: 9, day: 5), 47.0),
     ], ["Atlantic/Reykjavik", "Pacific/Honolulu", "Pacific/Kiritimati"])
-    func sunStillUp(place: (zone: String, evening: DateComponents), readerZone: String) throws {
+    func sunStillUp(
+        place: (zone: String, evening: DateComponents, hoursInTwoDays: Double),
+        readerZone: String
+    ) throws {
         let there = try Place(place.zone, evening: place.evening, sun: Sun(rises: -1270, sets: 40))
-        let reader = try calendar(readerZone)
+        let reader = try Self.gregorian(readerZone)
+        #expect(there.week[1].date.timeIntervalSince(there.evening.date) == place.hoursInTwoDays * 3600)
 
-        // An answer can be a little old, and so from before midnight.
-        for takenAt in [there.afterMidnight(20), there.afterMidnight(-2)] {
-            let reading = there.reading(askedAt: there.afterMidnight(20), takenAt: takenAt, by: reader)
-            let without = WeatherSnapshot.clear(celsius: 12, takenAt: takenAt, days: there.week)
+        // An answer can be a little old, and midnight can pass while it is on
+        // its way.
+        let fetches: [Fetch] = [(20, 20, 20), (5, -2, 5), (-1, 1, 1), (-1, -1, 1)]
+        for fetch in fetches {
+            let reading = there.reading(fetch, by: reader)
+            let without = WeatherSnapshot.clear(celsius: 12, takenAt: reading.capturedAt, days: there.week)
 
             for (minutes, isUp) in [(20.0, true), (30, true), (39, true), (40, false), (60, false)] {
                 let now = there.afterMidnight(minutes)
@@ -128,11 +140,10 @@ struct WeatherLastEveningTests {
     ])
     func keptWhileItsLightLasts(evening: Sun, isKept: Bool) throws {
         let there = try Place("Europe/Oslo", evening: DateComponents(year: 2026, month: 7, day: 20), sun: evening)
-        let now = there.afterMidnight(20)
-        let reading = there.reading(askedAt: now, takenAt: now, by: there.calendar)
+        let reading = there.reading((20, 20, 20), by: there.calendar)
 
         #expect(reading.days == (isKept ? [there.evening] : []) + there.week)
-        let today = try #require(WeatherToday(reading, asOf: now, calendar: there.calendar))
+        let today = try #require(WeatherToday(reading, asOf: there.afterMidnight(20), calendar: there.calendar))
         #expect(today.daylight == (isKept ? there.evening : there.week[0]).daylight)
     }
 
@@ -144,7 +155,7 @@ struct WeatherLastEveningTests {
         "Antarctica/Troll", "Australia/Lord_Howe",
     ])
     func spanHoldsTheDays(zone: String) throws {
-        let calendar = try calendar(zone)
+        let calendar = try Self.gregorian(zone)
         let first = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
         let midnights = try (0..<385).map { try #require(calendar.date(byAdding: .day, value: $0, to: first)) }
 

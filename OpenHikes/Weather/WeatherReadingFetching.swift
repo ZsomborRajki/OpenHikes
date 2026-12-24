@@ -19,8 +19,7 @@ protocol WeatherReadingFetching {
 struct WeatherKitReadings: WeatherReadingFetching {
     func reading(at coordinate: CLLocationCoordinate2D) async throws -> WeatherSnapshot {
         let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        let now = Date.now
-        let span = WeatherDailyPolicy.spanToAsk(at: now)
+        let span = WeatherDailyPolicy.spanToAsk(at: .now)
         // One request, four datasets: the hours, the week and the alerts cost
         // nothing beyond the badge's own reading while they are asked for
         // here.
@@ -37,9 +36,9 @@ struct WeatherKitReadings: WeatherReadingFetching {
                 from: forecast,
                 notBefore: reading.metadata.date
             ),
-            // As of the request and not of the reading, which can be from
-            // before midnight, when the week would end a day early.
-            days: WeatherDaySummary.summaries(from: daily, asOf: now),
+            // As of now: the reading or the request can be from before a
+            // midnight that has passed, and the week would end a day early.
+            days: WeatherDaySummary.summaries(from: daily, asOf: .now),
             // `nil` where nobody watches the place, which is not the same as
             // no alerts (``WeatherAlerts``).
             alerts: WeatherAlerts(alerts)
