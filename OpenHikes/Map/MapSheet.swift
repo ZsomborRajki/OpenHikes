@@ -173,6 +173,11 @@ struct MapSheet: View {
             placePins: placePins,
             trailMaker: trailMaker
         ))
+        .modifier(RecordingStartFollow(
+            recorder: hikeRecorder,
+            presentation: presentation,
+            mapController: mapController
+        ))
         .onTopEdgeChange(perform: onSheetTopChange)
         .onChange(of: presentation.isAtMiddleDetent) { _, atMiddle in
             onSheetDetentCommitted(atMiddle)
@@ -371,6 +376,7 @@ private extension MapSheet {
             entry: appModel.recordingEntry,
             stopQuestion: appModel.recordingStop,
             mapController: mapController,
+            claimsFirstFraming: { presentation.claimsFirstFraming(of: .recording) },
             photoCapture: photoCapture,
             photoPins: photoPins,
             onOpenPhoto: { hike, photo in openGallery(of: hike, at: photo.id) },

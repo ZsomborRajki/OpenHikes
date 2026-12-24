@@ -27,6 +27,9 @@ struct SheetFirstFramingTests {
     private let presentation = SheetPresentation(detent: .medium)
     private let mapController = MapController()
     private let maker = TrailDraftController()
+    /// Follows every recording that begins, whatever is on the sheet. So once
+    /// it has, the sheet has heard of the start as well.
+    private let witness = MapController()
 
     init() throws {
         container = try Fixture.modelContainer()
@@ -38,7 +41,12 @@ struct SheetFirstFramingTests {
                 defaults: Scratch.defaults()
             ),
             autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
+            hikeRecorder: HikeRecorder(
+                container: container,
+                source: StubRecordingLocationSource(),
+                journalDirectory: Scratch.path(),
+                automaticallyRecovers: false
+            ),
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
             defaults: Scratch.defaults()
@@ -58,7 +66,14 @@ struct SheetFirstFramingTests {
             placePins: TrailPlacePinController(),
             trailMaker: maker
         )
-        return try HostedWindow(sheet.modelContainer(container).environment(model))
+        let onRecording = SheetPresentation(detent: .medium)
+        onRecording.path = [.recording]
+        let witnessed = sheet.modifier(RecordingStartFollow(
+            recorder: model.hikeRecorder,
+            presentation: onRecording,
+            mapController: witness
+        ))
+        return try HostedWindow(witnessed.modelContainer(container).environment(model))
     }
 
     /// Waits for the screen titled `title` to be the one that has appeared on
@@ -162,6 +177,94 @@ struct SheetFirstFramingTests {
         presentation.path = [.placesAround(hike)]
         await settle(turned, on: "Places Around Trail")
         #expect(mapController.fitRouteRequest == 2, "opened again, it frames the trail again")
+    }
+
+    /// The recording is under way before the screen is pushed, as from the
+    /// map's record button.
+    @Test("the recording's screen has the map follow once a push, through a turn and Back from Add Place")
+    func theRecordingIsFollowedOncePerPush() async throws {
+        await model.hikeRecorder.start()
+        let hike = try #require(model.hikeRecorder.currentHike)
+        presentation.path = [.recording]
+        let upright = try host()
+        defer { upright.dismiss() }
+        await settle(upright, on: "Record Hike")
+        #expect(mapController.followUserRequest == 1, "precondition: the map follows as the screen opens")
+        upright.dismiss()
+
+        presentation.layout = .sidePanel
+        let turned = try host()
+        defer { turned.dismiss() }
+        await settle(turned, on: "Record Hike")
+        #expect(mapController.followUserRequest == 1, "a turn must leave the map where the hiker has it")
+
+        // What *Places Nearby* and a press on its map do: see
+        // `MapSheet+Places.swift`.
+        presentation.path.append(.placesNearby(hike))
+        await settle(turned, on: "Places Nearby")
+        let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47, longitude: 13))
+        presentation.path.append(.newPlace(hike, spot))
+        await settle(turned, on: "New Place")
+        #expect(mapController.followUserRequest == 1, "the map must stay under the new place's pin")
+        presentation.path.removeLast()
+        await settle(turned, on: "Places Nearby")
+        presentation.path.removeLast()
+        await settle(turned, on: "Record Hike")
+        #expect(mapController.followUserRequest == 1, "Back must leave the map where the hiker has it")
+
+        presentation.path.removeAll()
+        await turned.settle(until: "the screen is popped") {
+            Self.stack(in: turned.root)?.viewControllers.count == 1
+        }
+        presentation.path = [.recording]
+        await settle(turned, on: "Record Hike")
+        #expect(mapController.followUserRequest == 2, "opened again, it has the map follow again")
+    }
+
+    @Test("a recording that begins on its screen is followed, and not again at a Resume")
+    func aRecordingBegunOnItsScreenIsFollowed() async throws {
+        let recorder = model.hikeRecorder
+        presentation.path = [.recording]
+        let window = try host()
+        defer { window.dismiss() }
+        await settle(window, on: "Record Hike")
+        let onOpening = mapController.followUserRequest
+
+        await recorder.start()
+        #expect(recorder.phase == .waitingForFix, "precondition: the recording has begun")
+        await window.settle(until: "the map is asked to follow the recording") {
+            mapController.followUserRequest == onOpening + 1
+        }
+
+        recorder.pause()
+        await recorder.resume()
+        #expect(recorder.phase == .waitingForFix, "precondition: the recording has resumed")
+        window.render()
+        await settleDelegateHop()
+        #expect(mapController.followUserRequest == onOpening + 1, "a Resume must leave the map where the hiker has it")
+    }
+
+    /// As Control Center can begin one, with *Add Place* still open for the
+    /// walk it has just stopped.
+    @Test("a recording that begins under another screen leaves the map alone")
+    func aRecordingBegunUnderAnotherScreenIsNotFollowed() async throws {
+        let hike = Fixture.hike(in: container.mainContext)
+        presentation.path = [.recording]
+        let window = try host()
+        defer { window.dismiss() }
+        await settle(window, on: "Record Hike")
+        let onOpening = mapController.followUserRequest
+
+        let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47, longitude: 13))
+        presentation.path.append(.newPlace(hike, spot))
+        await settle(window, on: "New Place")
+        await model.hikeRecorder.start()
+        await window.settle(until: "the window hears of the start") { witness.followUserRequest == 1 }
+        #expect(mapController.followUserRequest == onOpening, "the map must stay under the new place's pin")
+
+        presentation.path.removeLast()
+        await settle(window, on: "Record Hike")
+        #expect(mapController.followUserRequest == onOpening, "Back must leave the map where the hiker has it")
     }
 
     @Test("the trail maker frames its drawing once a push, through a turn")
