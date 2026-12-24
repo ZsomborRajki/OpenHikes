@@ -28,6 +28,23 @@ nonisolated final class PlaceUITests: XCTestCase {
         XCTAssertFalse(element("trail-place-osm-link", in: app).exists)
     }
 
+    /// Cancel drops what was typed, and the next *Edit* starts from the place.
+    @MainActor
+    func testCancellingThePlaceEditorDropsWhatWasTyped() {
+        let app = launchApp(arguments: ["--ui-test-import-gpx=\(Self.fixture)"])
+        openHikeDetail(in: app, titled: Self.hikeTitle)
+        openPlace(named: PlaceFixture.ownPlace, in: app)
+        tapWhenReady(app.buttons["hike-place-edit"])
+        let name = app.textFields["hike-place-name-field"]
+        XCTAssertTrue(replaceText(of: name, with: "Ferry"), "precondition: a name is typed")
+
+        tapWhenReady(app.buttons["hike-place-edit-cancel"])
+        XCTAssertTrue(name.waitForNonExistence(timeout: UITestTimeout.navigation), "Cancel closes the form")
+        tapWhenReady(app.buttons["hike-place-edit"])
+        XCTAssertTrue(name.waitForExistence(timeout: UITestTimeout.navigation))
+        XCTAssertEqual(name.value as? String, PlaceFixture.ownPlace)
+    }
+
     @MainActor
     func testAnOpenStreetMapPlaceTakesPhotographsOnly() {
         let app = launchApp(arguments: ["--ui-test-import-gpx=\(Self.fixture)"])

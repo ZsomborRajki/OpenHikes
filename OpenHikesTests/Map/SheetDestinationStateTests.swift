@@ -165,14 +165,14 @@ struct SheetDestinationStateTests {
         let place = TrailPlace(latitude: 47.6, longitude: 12.9, name: "Boathouse", symbol: .shelter)
         let form = HikePlaceDraft(editing: place)
         session.edit = form
+        form.name = "Ferry"
+        form.symbol = .viewpoint
         form.note = "Locked in winter"
-        session.refusal = .notEdited
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
             #expect(kept().edit === form, "the form is presented again, on the same draft")
-            #expect(form.note == "Locked in winter")
-            #expect(kept().refusal == .notEdited, "and so is the alert that says it is not saved")
+            #expect(form.name == "Ferry" && form.symbol == .viewpoint && form.note == "Locked in winter")
         }
 
         // A pin tapped from place to place puts one screen in the other's stead.
