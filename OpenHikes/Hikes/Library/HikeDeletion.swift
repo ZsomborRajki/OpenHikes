@@ -44,7 +44,8 @@ nonisolated enum HikeDeletion {
         case refused
     }
 
-    /// Deletes one hike out of the list, with auto-save and its tiles:
+    /// Deletes one hike out of the list, with auto-save, its tiles and what the
+    /// widgets drew of it:
     ///
     /// - Auto-save stands down *first*. That folds its pending tiles into the
     ///   manifest, so none outlives the hike with nothing pointing at it.
@@ -56,7 +57,9 @@ nonisolated enum HikeDeletion {
     ///
     /// - Parameter storageIsDurable: `false` on the in-memory fallback, whose
     ///   `hikes` lack every saved one. Any of those can claim the same tiles, so
-    ///   none is freed.
+    ///   none is freed. One of them can have this hike's id, where its recording
+    ///   was recovered a second time, so the widgets' files stay for the next
+    ///   launch's sweep of the pinned trails.
     /// - Parameter workouts: Where a hike's workout is removed from. `nil`, on
     ///   a launch with no Health writer, deletes none.
     @MainActor
@@ -64,11 +67,12 @@ nonisolated enum HikeDeletion {
         _ hike: Hike,
         among hikes: [Hike],
         autoSave: AutoSaveController,
-        storageIsDurable: Bool = true,
+        storageIsDurable: Bool,
         store: HikePhotoStore = .shared,
         workouts: (any HikeWorkoutWriting)? = nil,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> Outcome {
+        let hikeID = hike.id
         let standDown = autoSave.standDown(for: hike)
         // The hike that is auto-saving may be another one, and `standDown`
         // covers only this one. Unfolded, its newest tiles would be missing
@@ -84,6 +88,12 @@ nonisolated enum HikeDeletion {
                 autoSave.restoreAfterRefusal(standDown, for: hike)
             }
             return .refused
+        }
+        // A widget pinned to a hike keeps its copy of the trail through a
+        // deselection, so only the deletion can say otherwise.
+        if storageIsDurable {
+            SharedStore.clearTrailSnapshot(for: hikeID)
+            SharedStore.clearBasemaps(for: hikeID)
         }
         return .committed(freeing: plan)
     }
@@ -164,12 +174,6 @@ nonisolated enum HikeDeletion {
         }
         HikePhotoImport.discardFiles(files, from: store)
         remove(healthHikeIDs, from: workouts)
-        // A widget pinned to a hike keeps its copy of the trail through a
-        // deselection, so only the deletion can say otherwise.
-        for hikeID in deletedIDs {
-            SharedStore.clearTrailSnapshot(for: hikeID)
-            SharedStore.clearBasemaps(for: hikeID)
-        }
     }
 
     /// A hike's walks and places, deleted by hand ahead of the hike itself.

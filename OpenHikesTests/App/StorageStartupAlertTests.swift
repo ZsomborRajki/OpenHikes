@@ -41,7 +41,11 @@ final class StartupModelProbe {
             // one property, and a timer draining an empty store until the test
             // ends is work nothing here observes.
             autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
+            hikeRecorder: HikeRecorder(
+                container: container,
+                photoStore: HikePhotoStore(storageRoot: Scratch.path()),
+                journalDirectory: Scratch.path()
+            ),
             locationManager: LocationManager(),
             weatherManager: WeatherManager(widgetPublisher: .inert),
             defaults: modelDefaults,

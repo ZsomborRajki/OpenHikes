@@ -277,7 +277,15 @@ extension PinnedTrailSweepTests {
         do {
             let context = ModelContext(container)
             let hike = try #require(try SharedHikeCatalogPublisher.fetchHike(context, hikeID))
-            try HikeDeletion.delete([hike], store: HikePhotoStore(storageRoot: Scratch.path()))
+            let tiles = TileSandbox()
+            let outcome = HikeDeletion.delete(
+                hike,
+                among: [hike],
+                autoSave: AutoSaveController(store: tiles.store, drainInterval: nil),
+                storageIsDurable: true,
+                store: HikePhotoStore(storageRoot: Scratch.path())
+            )
+            guard case .committed = outcome else { throw StoreRefusal() }
         } catch {
             Issue.record(error)
         }

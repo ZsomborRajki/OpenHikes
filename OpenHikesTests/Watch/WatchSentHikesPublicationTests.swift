@@ -61,6 +61,23 @@ struct WatchSentHikesPublicationTests {
         #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).sent.isEmpty)
     }
 
+    /// A recording recovered a second time on that launch has the id of the hike
+    /// it was saved as, and deleting it asks for this.
+    @Test("a launch on the in-memory store takes no hike off the watch")
+    func inMemoryLaunchTakesNothingOff() throws {
+        let defaults = Scratch.defaults()
+        let container = try Fixture.modelContainer()
+        let hike = Self.row()
+        WatchSessionCoordinator(container: container, defaults: defaults).sendToWatch(hike)
+
+        let fallback = WatchSessionCoordinator(container: container, defaults: defaults, storageIsDurable: false)
+        fallback.removeFromWatch(hike.id)
+
+        #expect(fallback.sentHikeIDs == [hike.id])
+        let catalog = SharedHikeCatalog(hikes: [hike])
+        #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).sent.map(\.id) == [hike.id])
+    }
+
     @Test("a deleted hike leaves the library once a sweep after the send no longer holds it")
     func deletedHikeLeavesTheLibrary() throws {
         let defaults = Scratch.defaults()
