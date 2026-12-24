@@ -70,14 +70,20 @@ struct CloudSyncAccountRetryTests {
         await coordinator.accountCheckLanded()
     }
 
-    /// Asks every question there is, and has each answered `.unknown`.
+    /// Has every question there is answered `.unknown`.
     private func runOutOfQuestions(asking account: ScriptedAccount, of coordinator: CloudSyncCoordinator) async {
-        coordinator.start()
         for delay in CloudSyncCoordinator.accountRetryDelays {
             await settleIntoRetry(coordinator)
             #expect(coordinator.status.title == "Checking iCloud…", "a question is still owed")
             await elapse(delay, asking: account, of: coordinator)
         }
+    }
+
+    /// An export that goes through.
+    private func sync(_ coordinator: CloudSyncCoordinator) {
+        let pass = CloudSyncPass(id: UUID(), startDate: .now)
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .began))
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .succeeded))
     }
 
     @Test("an account that comes back unknown is asked about again, and the row leaves Checking iCloud…")
@@ -91,9 +97,7 @@ struct CloudSyncAccountRetryTests {
 
         // Mirroring finishing an import is not what the row answers from while
         // the account is unknown.
-        let pass = CloudSyncPass(id: UUID(), startDate: .now)
-        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .began))
-        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .succeeded))
+        sync(coordinator)
         #expect(coordinator.status.title == "Checking iCloud…")
 
         await elapse(CloudSyncCoordinator.accountRetryDelays[0], asking: account, of: coordinator)
@@ -109,6 +113,7 @@ struct CloudSyncAccountRetryTests {
         let account = ScriptedAccount([.unknown])
         let coordinator = coordinator(answering: account)
 
+        coordinator.start()
         await runOutOfQuestions(asking: account, of: coordinator)
 
         #expect(account.asked == CloudSyncCoordinator.accountRetryDelays.count + 1)
@@ -123,6 +128,7 @@ struct CloudSyncAccountRetryTests {
     func notReadyStandsUntilAnAnswer() async {
         let account = ScriptedAccount([.unknown, .unknown, .unknown, .unknown, .unknown, .available])
         let coordinator = coordinator(answering: account)
+        coordinator.start()
         await runOutOfQuestions(asking: account, of: coordinator)
 
         coordinator.sceneDidBecomeActive()
@@ -135,21 +141,41 @@ struct CloudSyncAccountRetryTests {
         #expect(coordinator.status.title == "Synced with iCloud")
     }
 
-    /// An export that went through is proof that the warning no longer holds.
-    @Test("a sync that goes through while iCloud is not ready asks about the account at once")
-    func syncWhileNotReadyAsksAgain() async {
-        let account = ScriptedAccount([.unknown, .unknown, .unknown, .unknown, .available])
-        let coordinator = coordinator(answering: account)
-        await runOutOfQuestions(asking: account, of: coordinator)
+    /// Where the next question about the account stands.
+    nonisolated enum Question: CaseIterable {
+        case notAsked, onItsWay, waiting
+    }
 
-        let pass = CloudSyncPass(id: UUID(), startDate: .now)
-        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .began))
-        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .succeeded))
-        #expect(coordinator.status.title == "iCloud Isn’t Ready", "only the account's own answer moves the row")
+    /// Only a usable account syncs, whatever its read says.
+    @Test("a sync that goes through takes the row off not ready, and ends the questions", arguments: Question.allCases)
+    func syncOutranksNotReady(question: Question) async {
+        let account = ScriptedAccount([.unknown])
+        let coordinator = coordinator(answering: account)
+        coordinator.start()
+        await runOutOfQuestions(asking: account, of: coordinator)
+        if question != .notAsked { coordinator.sceneDidBecomeActive() }
+        if question == .waiting { await settleIntoRetry(coordinator) }
+
+        sync(coordinator)
         await coordinator.accountCheckLanded()
 
         #expect(coordinator.status.title == "Synced with iCloud")
         #expect(coordinator.status.detail.contains("Last synced"))
+        #expect(!coordinator.isWaitingToAskAboutTheAccount, "another unknown answer would take the row back")
+    }
+
+    @Test("a sync that went through while the account was asked about counts once the questions run out")
+    func syncWhileAskingSettlesTheAccount() async {
+        let account = ScriptedAccount([.unknown])
+        let coordinator = coordinator(answering: account)
+        coordinator.start()
+        sync(coordinator)
+        await runOutOfQuestions(asking: account, of: coordinator)
+        #expect(coordinator.status.title == "Synced with iCloud")
+
+        coordinator.sceneDidBecomeActive()
+        await runOutOfQuestions(asking: account, of: coordinator)
+        #expect(coordinator.status.title == "iCloud Isn’t Ready", "that sync says nothing about the account by now")
     }
 
     @Test("turning the switch off ends the questions")
@@ -202,8 +228,18 @@ struct CloudSyncAccountRetryTests {
         #expect(coordinator.status.title == "Synced with iCloud")
     }
 
-    @Test("a foregrounding that still cannot tell keeps a problem mirroring raised")
-    func unknownRefreshKeepsAFailure() async {
+    @Test(
+        "a foregrounding keeps what mirroring raised, through an answer that cannot tell and one that can",
+        arguments: [
+            (CloudSyncOutcome.failed("iCloud storage is full."), "Sync Problem", "iCloud storage is full."),
+            (
+                .transientFailure("The Internet connection appears to be offline."),
+                "Waiting for iCloud",
+                "iCloud hasn’t finished this yet. It will catch up on its own."
+            ),
+        ]
+    )
+    func refreshKeepsAFailure(outcome: CloudSyncOutcome, title: String, detail: String) async {
         let account = ScriptedAccount([.unknown, .unknown, .available])
         let coordinator = coordinator(answering: account)
         coordinator.start()
@@ -211,12 +247,12 @@ struct CloudSyncAccountRetryTests {
 
         let pass = CloudSyncPass(id: UUID(), startDate: .now)
         coordinator.apply(CloudSyncEvent(pass: pass, outcome: .began))
-        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .failed("iCloud storage is full.")))
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: outcome))
         coordinator.sceneDidBecomeActive()
         await settleIntoRetry(coordinator)
         await elapse(CloudSyncCoordinator.accountRetryDelays[0], asking: account, of: coordinator)
 
-        #expect(coordinator.status.title == "Sync Problem")
-        #expect(coordinator.status.detail == "iCloud storage is full.")
+        #expect(coordinator.status.title == title)
+        #expect(coordinator.status.detail == detail)
     }
 }

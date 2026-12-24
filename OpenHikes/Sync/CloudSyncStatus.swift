@@ -18,8 +18,9 @@ import SwiftUI
 nonisolated enum CloudAccountStatus: Equatable, Sendable {
     case available
     case noAccount
-    /// Every question ``CloudSyncCoordinator`` had was asked, and the last
-    /// answer still could not tell. No single read says this.
+    /// Every question ``CloudSyncCoordinator`` had was asked, the last answer
+    /// still could not tell, and nothing has synced since the first. No single
+    /// read says this.
     case notReady
     case restricted
     /// No answer yet: before the first one, and after one that could not tell
