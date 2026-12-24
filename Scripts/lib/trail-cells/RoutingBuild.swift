@@ -30,20 +30,6 @@
 
 import Foundation
 
-struct RoutingBuildOptions {
-    var relationsPath: String
-    /// `-` for standard input.
-    var waysPath: String
-    var outputDirectory: URL
-    /// The archive's name on the server, which is its file's name without
-    /// `.pmtiles` — see `SquareArchive.isArchiveName(_:)`.
-    var name: String
-    /// Whether the extract was the whole planet, so a tile the archive does
-    /// not hold is ground with no ways on it. See `RoutingGraphBuild.Record`.
-    var coversTheWorld: Bool
-    var osmTimestamp: Date?
-}
-
 enum RoutingGraphBuild {
     /// The expressions `osmium tags-filter` is handed, one a line: every way
     /// the graph keeps, and the hiking relations whose names they carry.
@@ -51,31 +37,11 @@ enum RoutingGraphBuild {
         ["r/route=hiking", "w/highway=\(TrailGraphHighway.all.joined(separator: ","))"]
     }
 
-    /// What a build says of itself, beside its archive: what
-    /// `Scripts/trail-cells.sh upload-archive` reads before it sends one.
-    static let recordFileName = "routing-build.json"
-
     /// At most this many squares are read back and encoded at once, and no
     /// more than this many bytes of their spool: the square over Paris is
     /// tens of megabytes spooled and a few hundred decoded.
     static let batchSquares = 64
     static let batchSpoolBytes = 256 << 20
-
-    struct Record: Codable {
-        var name: String
-        var generation: Int
-        var zoom: Int
-        /// Whether the archive is every tile there is, so the app may read a
-        /// tile it does not hold as ground with no ways on it. A regional
-        /// build says no, and `upload-archive` refuses it.
-        var complete: Bool
-        var builtAt: Date
-        var osmTimestamp: Date?
-        var ways: Int
-        var nodes: Int
-        var tiles: Int
-        var bytes: UInt64
-    }
 
     struct Sizes {
         var count = 0
@@ -96,10 +62,13 @@ enum RoutingGraphBuild {
         var archive: URL?
     }
 
-    static func run(_ options: RoutingBuildOptions) async throws -> Summary {
-        guard SquareArchive.routing.isArchiveName(options.name) else {
-            throw RoutingBuildError.notAnArchiveName(options.name)
+    /// Reads the ways from standard input where `options` names them `-`.
+    static func run(_ options: BuildOptions) async throws -> Summary {
+        guard try ArchiveOutput.isReplaceable(options.outputDirectory) else {
+            throw PackError.outputIsNotAPack(options.outputDirectory.path)
         }
+        let builtAt = Date()
+        let set = SquareArchive.routing
         var summary = Summary()
         let names = try TrailGraphSquareBuild.hikingRouteNames(at: options.relationsPath)
         let spoolDirectory = options.outputDirectory.appendingPathExtension("spool")
@@ -134,9 +103,12 @@ enum RoutingGraphBuild {
         }
         try spool.flush()
 
-        try prepare(options.outputDirectory)
-        let archive = options.outputDirectory.appendingPathComponent("\(options.name).pmtiles")
-        let writer = try TileArchiveWriter(url: archive, zooms: RoutingGraphArchive.zoom...RoutingGraphArchive.zoom)
+        // An extract that does not say when it was current gives no hour, and
+        // `upload-archive` refuses the plain name.
+        let name = options.osmTimestamp.map(set.archiveName(forHourOf:)) ?? set.listName
+        let output = try ArchiveOutput(replacing: options.outputDirectory, name: name)
+        defer { output.discardStaging() }
+        let writer = try TileArchiveWriter(url: output.staged, zooms: set.zooms)
         var tileSizes: [(bytes: Int, ways: Int, tile: TrailGraphSquare)] = []
         let reader = spool.reader
         let squares = spool.squares.sorted { firstTileID(of: $0) < firstTileID(of: $1) }
@@ -163,26 +135,22 @@ enum RoutingGraphBuild {
 
         summary.archiveBytes = try writer.finish(metadata: metadata(options))
         summary.isClustered = writer.isClustered
-        summary.archive = archive
         summary.tiles = sizes(tileSizes.map { ($0.bytes, $0.ways, "z\(RoutingGraphArchive.zoom)/\($0.tile.x)/\($0.tile.y)") })
 
-        let record = Record(
-            name: options.name,
-            generation: RoutingGraphArchive.generation,
-            zoom: RoutingGraphArchive.zoom,
+        summary.archive = try output.replace(with: SquarePack.Record(
+            name: name,
+            list: set.listName,
+            generation: set.generation,
+            minimumZoom: set.zooms.lowerBound,
+            zoom: set.zoom,
             complete: options.coversTheWorld,
-            builtAt: Date(),
+            builtAt: builtAt,
+            packedAt: Date(),
             osmTimestamp: options.osmTimestamp,
-            ways: summary.ways,
-            nodes: summary.nodes,
-            tiles: summary.tiles.count,
+            squares: summary.tiles.count,
+            itemCount: summary.ways,
             bytes: summary.archiveBytes
-        )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(record)
-            .write(to: options.outputDirectory.appendingPathComponent(recordFileName), options: .atomic)
+        ))
         return summary
     }
 
@@ -285,24 +253,10 @@ private extension RoutingGraphBuild {
     }
 }
 
-// MARK: - The output
+// MARK: - What the archive and the summary say
 
 private extension RoutingGraphBuild {
-    /// An empty directory, or an earlier routing build's, emptied of it.
-    static func prepare(_ directory: URL) throws {
-        let manager = FileManager.default
-        let existing = ((try? manager.contentsOfDirectory(atPath: directory.path)) ?? [])
-            .filter { !$0.hasPrefix(".") }
-        if !existing.isEmpty {
-            guard existing.contains(recordFileName) else { throw RoutingBuildError.outputIsNotABuild(directory.path) }
-            for name in existing where name == recordFileName || name.hasSuffix(".pmtiles") {
-                try manager.removeItem(at: directory.appendingPathComponent(name))
-            }
-        }
-        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
-    }
-
-    static func metadata(_ options: RoutingBuildOptions) throws -> Data {
+    static func metadata(_ options: BuildOptions) throws -> Data {
         try TileArchiveMetadata(
             name: "OpenHikes routing graph",
             description: "Trails and the roads that join them, one OpenHikes trail graph file a tile "
@@ -326,21 +280,5 @@ private extension RoutingGraphBuild {
             sizes.largest = (largest.name, largest.bytes, largest.ways)
         }
         return sizes
-    }
-}
-
-enum RoutingBuildError: Error, CustomStringConvertible {
-    case notAnArchiveName(String)
-    case outputIsNotABuild(String)
-
-    var description: String {
-        switch self {
-        case .notAnArchiveName(let name):
-            "'\(name)' is not a name the app asks the tile server for: `routing`, then hyphenated parts of "
-                + "lower-case letters and digits."
-        case .outputIsNotABuild(let path):
-            "\(path) holds files and no \(RoutingGraphBuild.recordFileName), so it is not an earlier routing "
-                + "build to replace. Name an empty directory, or a previous build's."
-        }
     }
 }

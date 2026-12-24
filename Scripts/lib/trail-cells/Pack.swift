@@ -35,7 +35,7 @@ struct PackOptions {
 }
 
 enum SquarePack {
-    /// What a pack says of itself, beside its archive: what
+    /// What an archive's build says of it, beside it: what
     /// `Scripts/trail-cells.sh upload-archive` reads before it sends one.
     static let recordFileName = "archive-build.json"
 
@@ -48,15 +48,16 @@ enum SquarePack {
         var minimumZoom: Int
         /// The deepest zoom of its tiles, which the manifest lists it with.
         var zoom: Int
-        /// Whether the archive is every square there is. Always so: a build
-        /// that is not is refused.
+        /// Whether the archive is every square there is, so the app may read
+        /// one it does not hold as ground with nothing on it. `upload-archive`
+        /// refuses any other.
         var complete: Bool
         /// When the squares were built.
         var builtAt: Date
         var packedAt: Date
         var osmTimestamp: Date?
         var squares: Int
-        /// The routes or places the build filed, as its manifest counts them.
+        /// The routes, places, ways or degrees the build filed.
         var itemCount: Int
         var bytes: UInt64
     }

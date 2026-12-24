@@ -6038,7 +6038,7 @@ if expect_status 0 \
     && expect_contains "$output" "Filed 3 ways (6 nodes)" "the summary" \
     && expect_contains "$output" "in 3 tiles at zoom 12" "the summary" \
     && expect_contains "$output" "Marked complete" "the summary"; then
-    routing_record="$(cat "$routing_out/routing-build.json" 2>/dev/null)"
+    routing_record="$(cat "$routing_out/archive-build.json" 2>/dev/null)"
     if [[ "$(grep -c '^osmium add-locations-to-ways ' <<< "$calls")" != 9 ]]; then
         fail "the ways were not streamed a band at a time" "$calls"
     elif [[ ! -f "$routing_out/routing-20261122-00.pmtiles" ]]; then
@@ -6056,8 +6056,8 @@ fi
 # the tile server reads them: the trail and both roads, by id, and not the
 # private track, the motorway or the road closed to walkers.
 routing_expected='{"scale":1000000,"ways":[{"highway":"path","id":300,"nodes":[[1,47630000,12860000],[2,47631000,12860000]],"tags":{"hikingRoute":"Alpine Route","name":"Local Path","surface":"gravel"}},{"highway":"residential","id":303,"nodes":[[5,47630000,12860000],[6,47630000,12861000]],"tags":{}},{"highway":"service","id":307,"nodes":[[10,47630000,12800000],[11,47630000,12950000]],"tags":{}}]}'
-run_script "trail-cells routing-tile reads back the ways a tile of the archive was built from" \
-    "$trail_cells" routing-tile "$routing_out/routing-20261122-00.pmtiles" 2194 1430 --json
+run_script "trail-cells archive-tile reads back the ways a tile of the trail graph was built from" \
+    "$trail_cells" archive-tile "$routing_out/routing-20261122-00.pmtiles" routing1_z12_2194_1430 --json
 if expect_status 0; then
     if [[ "$output" == "$routing_expected" ]]; then
         pass
@@ -6066,18 +6066,17 @@ if expect_status 0; then
     fi
 fi
 
-run_script "trail-cells routing-tile finds no tile where no way is" \
-    "$trail_cells" routing-tile "$routing_out/routing-20261122-00.pmtiles" 2196 1430
+run_script "trail-cells archive-tile finds no tile of the trail graph where no way is" \
+    "$trail_cells" archive-tile "$routing_out/routing-20261122-00.pmtiles" routing1_z12_2196_1430
 if expect_status 0 && expect_contains "$output" "no tile 12/2196/1430" "the output"; then
     pass
 fi
 
 # 6290 is 2194 with a bit the zoom does not have, which would read that tile.
-for routing_tile_args in "-1 1430" "6290 1430" "2194 4096"; do
-    read -r routing_tile_x routing_tile_y <<< "$routing_tile_args"
-    run_script "trail-cells routing-tile refuses a tile off the grid, $routing_tile_x $routing_tile_y" \
-        "$trail_cells" routing-tile "$routing_out/routing-20261122-00.pmtiles" "$routing_tile_x" "$routing_tile_y"
-    if expect_status 2 && expect_contains "$output" "has an x and a y from 0 to 4095" "the error"; then
+for routing_tile in routing1_z12_-1_1430 routing1_z12_6290_1430 routing1_z12_2194_4096; do
+    run_script "trail-cells archive-tile refuses a tile off the trail graph's grid, $routing_tile" \
+        "$trail_cells" archive-tile "$routing_out/routing-20261122-00.pmtiles" "$routing_tile"
+    if expect_status 2 && expect_contains "$output" "'$routing_tile' is not the name of a square of any set" "the error"; then
         pass
     fi
 done
@@ -6091,9 +6090,27 @@ STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
     run_script "trail-cells build-routing leaves nothing to upload when a band fails" \
     "$trail_cells" build-routing "$cells_work/extract.osm.pbf" --out "$cells_work/routing-failed" --world
 if expect_status 1 && expect_contains "$output" "the trail maker's graph was not built" "the error"; then
-    if [[ -e "$cells_work/routing-failed/routing-build.json" \
+    if [[ -e "$cells_work/routing-failed/archive-build.json" \
         || -e "$cells_work/routing-failed/routing-20261122-00.pmtiles" ]]; then
         fail "a build missing a band was left to upload" "$(ls "$cells_work/routing-failed")"
+    else
+        pass
+    fi
+fi
+
+# A tool that is killed cannot take away what it staged, here by a limit on a
+# file's size that every archive passes. The script does: the planet's is
+# gigabytes, beside the next build's.
+STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
+    STUB_OSMIUM_RELATIONS="$cells_work/graph-relations.opl" \
+    STUB_OSMIUM_TIMESTAMP="2026-11-22T00:00:00Z" \
+    run_script "trail-cells build-routing leaves no part of an archive behind when the tool is killed" \
+    bash -c 'ulimit -f 12; exec "$@"' _ \
+    "$trail_cells" build-routing "$cells_work/extract.osm.pbf" --out "$cells_work/routing-killed" --world
+if expect_status 1 && expect_contains "$output" "the trail maker's graph was not built" "the error"; then
+    routing_left="$(find "$cells_work"/routing-killed* -name '*.pmtiles' -o -name '*.spool' -o -name '*.json' ! -name bands.json)"
+    if [[ -n "$routing_left" ]]; then
+        fail "the tool's files were left behind" "$routing_left"
     else
         pass
     fi
@@ -6103,7 +6120,7 @@ fi
 # it, archive and record together.
 routing_earlier="$cells_work/routing-earlier"
 mkdir -p "$routing_earlier"
-cp "$routing_out/routing-build.json" "$routing_earlier/routing-build.json"
+cp "$routing_out/archive-build.json" "$routing_earlier/archive-build.json"
 cp "$routing_out/routing-20261122-00.pmtiles" "$routing_earlier/routing-20261115-00.pmtiles"
 STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
     STUB_OSMIUM_RELATIONS="$cells_work/graph-relations.opl" \
@@ -6112,7 +6129,7 @@ STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
     "$trail_cells" build-routing "$cells_work/extract.osm.pbf" --out "$routing_earlier" --world
 if expect_status 1 && expect_contains "$output" "the trail maker's graph was not built" "the error"; then
     if ! cmp -s "$routing_earlier/routing-20261115-00.pmtiles" "$routing_out/routing-20261122-00.pmtiles" \
-        || ! cmp -s "$routing_earlier/routing-build.json" "$routing_out/routing-build.json"; then
+        || ! cmp -s "$routing_earlier/archive-build.json" "$routing_out/archive-build.json"; then
         fail "the earlier build was not kept as it was" "$(ls "$routing_earlier")"
     elif [[ -e "$routing_earlier/routing-20261122-00.pmtiles" ]]; then
         fail "the build missing a band was left beside it" "$(ls "$routing_earlier")"
@@ -6131,8 +6148,8 @@ if expect_status 0; then
         fail "the earlier archive was left beside the new one" "$(ls "$routing_earlier")"
     elif ! cmp -s "$routing_earlier/routing-20261122-00.pmtiles" "$routing_out/routing-20261122-00.pmtiles"; then
         fail "the new archive is not the build's" "$(ls "$routing_earlier")"
-    elif [[ "$(cat "$routing_earlier/routing-build.json")" != *'"name" : "routing-20261122-00"'* ]]; then
-        fail "the record is not the new build's" "$(cat "$routing_earlier/routing-build.json")"
+    elif [[ "$(cat "$routing_earlier/archive-build.json")" != *'"name" : "routing-20261122-00"'* ]]; then
+        fail "the record is not the new build's" "$(cat "$routing_earlier/archive-build.json")"
     else
         pass
     fi
@@ -6149,7 +6166,7 @@ STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
     run_script "trail-cells build-routing refuses a directory that is not an earlier build, and leaves it as it was" \
     "$trail_cells" build-routing "$cells_work/extract.osm.pbf" --out "$routing_foreign" --world
 if expect_status 1 \
-    && expect_contains "$output" "is not an earlier routing build to replace" "the error" \
+    && expect_contains "$output" "is not an earlier archive to replace" "the error" \
     && expect_absent "$calls" "osmium" "the recorded calls"; then
     if [[ "$(cat "$routing_foreign/routing-20261122-00.pmtiles" 2>/dev/null)" == "not ours" ]]; then
         pass
@@ -7032,8 +7049,8 @@ a3cbd4bdc3fc28c21905fffdd475e566705ca4529402974bd2c40fe7dfc6c9c9  places/places-
 1c8a923bbbd2922ca36f4bbb58e6e14007701c3421d70681ff427b162e3d95b9  graph/cells/graph1_z10_547_357.cell
 b3fc0f5a45124e1fec53e0beb99f6ce6a3ec64f02a3c1b079ca66544961f528f  graph/cells/graph1_z10_548_357.cell
 20cbf30f4b0812ce1322b3ca59114c7fbf864ffd2e45dda95e6ede3a8ce0de61  graph/graph-manifest.json
+6c7d12c3dfd1f05992d5995f8af3a5642cee215bd1c1315ba349e43404fff9b6  routing/archive-build.json
 b6ad1ea1d25e47a66d2bcabafa2fdc2a7086a1c37baba815e9eb1ce0d73353ab  routing/routing-20261122-00.pmtiles
-0d13c7bf13634bef8563752a051ed2fed91269edea1e743f79c91f9170c5dec6  routing/routing-build.json
 75c7174170a44959688a16a8a3225c42a4ec1317895eb76e79c7473742fc43c9  squares.archive/archive-build.json
 9259811a7d12a6b2112094cfac586aa2e9987500891297e56fd567a6a377e720  squares.archive/trails-20261112-21.pmtiles
 08e5b72a8017ac6e070a7bb6dfb36dcbdd973f36209eedd42427b5d7e5c21f33  routes.archive/archive-build.json
@@ -8244,7 +8261,9 @@ STUB_BUCKET="$routing_bucket" \
     run_script "trail-cells upload-archive refuses a directory that is no archive's, before sending anything" \
     "$trail_cells" upload-archive "$cells_squares"
 if expect_status 1 \
-    && expect_contains "$output" "holds no routing-build.json or archive-build.json" "the error" \
+    && expect_contains "$output" "holds no archive-build.json" "the error" \
+    && expect_contains "$output" "If it holds a routing-build.json, an earlier build-routing wrote that: rename it" \
+        "the error" \
     && expect_absent "$calls" "curl" "the requests"; then
     pass
 fi

@@ -42,14 +42,12 @@ enum TrailCellsTool {
                File every trail into the trail graph's squares under <dir>.
       graph-filters
                Print the expressions osmium tags-filter finds the trails with, one a line.
-      build-routing --relations <opl> --ways <opl|-> --out <dir> [--name <archive>] [--world]
-               [--osm-timestamp <ISO 8601>]
+      build-routing --relations <opl> --ways <opl|-> --out <dir> [--world] [--osm-timestamp <ISO 8601>]
                File every trail and the roads that join them into the trail maker's archive,
-               <dir>/<archive>.pmtiles (default routing). `--ways -` reads standard input.
+               <dir>/routing-YYYYMMDD-HH.pmtiles, for the hour the extract is current to, or
+               routing.pmtiles without one. `--ways -` reads standard input.
       routing-filters
                Print the expressions osmium tags-filter finds them with, one a line.
-      routing-tile <archive.pmtiles> <x> <y> [--json]
-               Print what a tile of the trail maker's archive holds.
       build-elevation --out <dir> [--area <south>,<west>,<north>,<east>] [--name <archive>]
                [--source <url|dir>] [--coarser <url|dir>] [--jobs <n>]
                File the Copernicus DEM's 30 m heights into the elevation squares,
@@ -119,8 +117,6 @@ enum TrailCellsTool {
         case "routing-filters":
             try options.finish()
             RoutingGraphBuild.osmiumFilters.forEach { print($0) }
-        case "routing-tile":
-            try routingTile(&options)
         case "build-elevation":
             try await buildElevation(&options)
         case "copernicus-tile":
@@ -179,7 +175,7 @@ private extension TrailCellsTool {
         }
     }
 
-    /// What `build` and `build-routes` both take.
+    /// What every build from an extract takes.
     static func buildOptions(_ options: inout Options) throws -> BuildOptions {
         let timestamp = try osmTimestamp(&options)
         let build = BuildOptions(
@@ -252,16 +248,7 @@ private extension TrailCellsTool {
     }
 
     static func buildRouting(_ options: inout Options) async throws {
-        let timestamp = try osmTimestamp(&options)
-        let build = RoutingBuildOptions(
-            relationsPath: try options.required("--relations"),
-            waysPath: try options.required("--ways"),
-            outputDirectory: URL(fileURLWithPath: try options.required("--out"), isDirectory: true),
-            name: try options.value("--name") ?? SquareArchive.routing.listName,
-            coversTheWorld: options.flag("--world"),
-            osmTimestamp: timestamp
-        )
-        try options.finish()
+        let build = try buildOptions(&options)
         let summary = try await RoutingGraphBuild.run(build)
         print("Filed \(summary.ways) ways (\(summary.nodes) nodes), trails and the roads that join them, in "
             + "\(summary.tiles.count) tiles at zoom \(RoutingGraphArchive.zoom), \(summary.tiles.bytes) bytes in all.")
@@ -282,36 +269,6 @@ private extension TrailCellsTool {
         print(build.coversTheWorld
             ? "Marked complete: a tile the archive does not hold is ground with no ways on it."
             : "Not marked complete: upload-archive refuses it. Pass --world for a build of the whole planet.")
-    }
-
-    static func routingTile(_ options: inout Options) throws {
-        let json = options.flag("--json")
-        let path = try options.positional("an archive")
-        guard let x = Int(try options.positional("a tile's x")), let y = Int(try options.positional("a tile's y")) else {
-            throw UsageError(description: "a tile's x and y are whole numbers.")
-        }
-        // A tile id is made of the bits of x and y the zoom has, so one past
-        // the grid would read another tile, and a negative one would trap.
-        let side = TrailGraphSquareGrid.tilesPerSide(atZoom: RoutingGraphArchive.zoom)
-        guard (0..<side).contains(x), (0..<side).contains(y) else {
-            throw UsageError(description: "a tile at zoom \(RoutingGraphArchive.zoom) has an x and a y from 0 to \(side - 1).")
-        }
-        try options.finish()
-        let reader = try TileArchiveReader(url: URL(fileURLWithPath: path))
-        guard let bytes = try reader.tile(z: RoutingGraphArchive.zoom, x: x, y: y) else {
-            print("no tile \(RoutingGraphArchive.zoom)/\(x)/\(y)")
-            return
-        }
-        let graph = try TrailGraphSquareFile(decoding: bytes)
-        if json {
-            print(try Inspection.json(of: graph))
-        } else {
-            print("scale \(graph.coordinateScale), \(graph.ways.count) ways, "
-                + "\(graph.ways.reduce(0) { $0 + $1.nodes.count }) nodes")
-            for way in graph.ways {
-                print("way/\(way.id)\t\(way.highway)\t\(way.nodes.count) nodes")
-            }
-        }
     }
 
     static func build(_ options: inout Options) throws {
@@ -363,7 +320,7 @@ private extension TrailCellsTool {
                 print(try Inspection.json(of: graph))
                 return
             }
-            print("scale \(graph.coordinateScale), \(graph.ways.count) trails, "
+            print("scale \(graph.coordinateScale), \(graph.ways.count) ways, "
                 + "\(graph.ways.reduce(0) { $0 + $1.nodes.count }) nodes")
             for way in graph.ways {
                 print("\(way.id)\t\(way.highway)\t\(way.nodes.count) nodes\t\(way.tags[.name] ?? "")")
