@@ -27,34 +27,17 @@ struct PausedLegEdgeTests {
         to: CLLocationCoordinate2D(latitude: 0, longitude: 0.001)
     )
 
-    /// Points along the equator, `longitudes` in thousandths of a degree, the
-    /// ones named in `resumed` arriving after a pause.
-    private static func route(
-        _ longitudes: [Double],
-        resumingAt resumed: Set<Int>,
-        elevations: [Double?] = []
-    ) -> [RouteCoordinate] {
-        longitudes.enumerated().map { index, longitude in
-            RouteCoordinate(
-                latitude: 0,
-                longitude: longitude / 1000,
-                elevation: elevations.isEmpty ? nil : elevations[index],
-                boundary: resumed.contains(index) ? .paused : nil
-            )
-        }
-    }
-
     private static func at(_ longitude: Double) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: 0, longitude: longitude / 1000)
+        CLLocationCoordinate2D(latitude: 0, longitude: longitude)
     }
 
     private static func place(at longitude: Double) -> TrailPlace {
-        TrailPlace(latitude: 0, longitude: longitude / 1000, name: "Bench")
+        TrailPlace(latitude: 0, longitude: longitude, name: "Bench")
     }
 
-    /// Walked from 0 to 1, a lone fix at 6 with a pause either side of it,
-    /// then walked from 9 to 10.
-    private static let loneFix = route([0, 1, 6, 9, 10], resumingAt: [2, 3])
+    /// In thousandths of a degree, walked from 0 to 1, a lone fix at 6 with a
+    /// pause either side of it, then walked from 9 to 10.
+    private static let loneFix = Fixture.equatorRoute([0, 0.001, 0.006, 0.009, 0.010], resumingAt: [2, 3])
 
     // MARK: - The route profile
 
@@ -63,33 +46,33 @@ struct PausedLegEdgeTests {
         let profile = RouteProfile(route: Self.loneFix)
 
         #expect(profile.totalDistanceMeters.isApproximatelyEqual(to: 2 * Self.step, absoluteTolerance: 0.01))
-        let match = try #require(profile.nearestPoint(to: Self.at(6)))
+        let match = try #require(profile.nearestPoint(to: Self.at(0.006)))
         #expect(match.offRouteMeters.isApproximatelyEqual(to: 3 * Self.step, absoluteTolerance: 0.01))
         #expect(match.distanceAlongRoute > Self.step, "on the piece after the pauses, past the join")
     }
 
     @Test("a pause on the first or the last leg leaves that end's fix unmatched")
     func pausesOnTheEndLegsLeaveTheirFixUnmatched() throws {
-        let profile = RouteProfile(route: Self.route([0, 5, 6, 7, 12], resumingAt: [1, 4]))
+        let profile = RouteProfile(route: Fixture.equatorRoute([0, 0.005, 0.006, 0.007, 0.012], resumingAt: [1, 4]))
 
         #expect(profile.totalDistanceMeters.isApproximatelyEqual(to: 2 * Self.step, absoluteTolerance: 0.01))
         let first = try #require(profile.nearestPoint(to: Self.at(0)))
         #expect(first.offRouteMeters.isApproximatelyEqual(to: 5 * Self.step, absoluteTolerance: 0.01))
-        let last = try #require(profile.nearestPoint(to: Self.at(12)))
+        let last = try #require(profile.nearestPoint(to: Self.at(0.012)))
         #expect(last.offRouteMeters.isApproximatelyEqual(to: 5 * Self.step, absoluteTolerance: 0.01))
     }
 
     @Test("a route of lone fixes has no length and nothing to match")
     func loneFixesAloneMatchNothing() {
-        let profile = RouteProfile(route: Self.route([0, 10, 20], resumingAt: [1, 2]))
+        let profile = RouteProfile(route: Fixture.equatorRoute([0, 0.010, 0.020], resumingAt: [1, 2]))
 
         #expect(profile.totalDistanceMeters == 0)
-        #expect(profile.nearestPoint(to: Self.at(10)) == nil)
+        #expect(profile.nearestPoint(to: Self.at(0.010)) == nil)
     }
 
     @Test("a pause named on the first point opens no leg")
     func pauseOnTheFirstPointIsIgnored() {
-        let route = Self.route([0, 1, 2], resumingAt: [0])
+        let route = Fixture.equatorRoute([0, 0.001, 0.002], resumingAt: [0])
 
         #expect(RouteProfile(route: route).totalDistanceMeters.isApproximatelyEqual(
             to: 2 * Self.step,
@@ -102,7 +85,7 @@ struct PausedLegEdgeTests {
 
     @Test("a place on a lone fix anchors to the nearest walked leg, not to the fix")
     func placeOnALoneFixAnchorsToAWalkedLeg() throws {
-        let bench = Self.place(at: 6)
+        let bench = Self.place(at: 0.006)
 
         let anchor = try #require(TrailPlaceOrder.anchors(of: [bench], along: Self.loneFix)[bench.id])
 
@@ -112,10 +95,11 @@ struct PausedLegEdgeTests {
 
     @Test("a route of lone fixes, or of one point, anchors nothing")
     func loneFixesAloneAnchorNothing() {
-        let bench = Self.place(at: 10)
+        let bench = Self.place(at: 0.010)
+        let loneFixes = Fixture.equatorRoute([0, 0.010, 0.020], resumingAt: [1, 2])
 
-        #expect(TrailPlaceOrder.anchors(of: [bench], along: Self.route([0, 10, 20], resumingAt: [1, 2])).isEmpty)
-        #expect(TrailPlaceOrder.anchors(of: [bench], along: Self.route([10], resumingAt: [])).isEmpty)
+        #expect(TrailPlaceOrder.anchors(of: [bench], along: loneFixes).isEmpty)
+        #expect(TrailPlaceOrder.anchors(of: [bench], along: Fixture.equatorRoute([0.010], resumingAt: [])).isEmpty)
         #expect(TrailPlaceOrder.anchors(of: [bench], along: []).isEmpty)
     }
 
@@ -133,8 +117,8 @@ struct PausedLegEdgeTests {
 
     @Test("a lone fix's height has no neighbours to be a spike between")
     func loneFixIsNeverASpike() {
-        let route = Self.route(
-            [0, 0.1, 0.2, 0.3, 0.4],
+        let route = Fixture.equatorRoute(
+            [0, 0.0001, 0.0002, 0.0003, 0.0004],
             resumingAt: [2, 3],
             elevations: [1000, 1000, 0, 1000, 1000]
         )

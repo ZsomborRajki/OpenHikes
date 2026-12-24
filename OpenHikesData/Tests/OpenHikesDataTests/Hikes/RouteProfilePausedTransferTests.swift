@@ -30,25 +30,8 @@ struct RouteProfilePausedTransferTests {
         to: CLLocationCoordinate2D(latitude: 0, longitude: 0.001)
     )
 
-    /// Points along the equator at `longitudes`, the ones named in `resumed`
-    /// arriving after a pause, carrying `elevations` when there are any.
-    private static func route(
-        _ longitudes: [Double],
-        resumingAt resumed: Set<Int>,
-        elevations: [Double?] = []
-    ) -> [RouteCoordinate] {
-        longitudes.enumerated().map { index, longitude in
-            RouteCoordinate(
-                latitude: 0,
-                longitude: longitude,
-                elevation: elevations.isEmpty ? nil : elevations[index],
-                boundary: resumed.contains(index) ? .paused : nil
-            )
-        }
-    }
-
     /// The issue's own case: 111 m walked, a kilometre driven, 111 m walked.
-    private static let transfer = route([0, 0.001, 0.010, 0.011], resumingAt: [2])
+    private static let transfer = Fixture.equatorRoute([0, 0.001, 0.010, 0.011], resumingAt: [2])
 
     private static func at(_ longitude: Double) -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: 0, longitude: longitude)
@@ -67,7 +50,7 @@ struct RouteProfilePausedTransferTests {
 
     @Test("a pause that moved nowhere marks the join and changes nothing else")
     func zeroDistancePause() {
-        let profile = RouteProfile(route: Self.route([0, 0.001, 0.001, 0.002], resumingAt: [2]))
+        let profile = RouteProfile(route: Fixture.equatorRoute([0, 0.001, 0.001, 0.002], resumingAt: [2]))
 
         #expect(profile.totalDistanceMeters.isApproximatelyEqual(to: 2 * Self.step, absoluteTolerance: 0.01))
         #expect(profile.pauseDistances.count == 1)
@@ -77,7 +60,7 @@ struct RouteProfilePausedTransferTests {
     @Test("every pause is left out, and each marks where its pieces meet")
     func multiplePauses() throws {
         let profile = RouteProfile(
-            route: Self.route([0, 0.001, 0.010, 0.011, 0.020, 0.021], resumingAt: [2, 4])
+            route: Fixture.equatorRoute([0, 0.001, 0.010, 0.011, 0.020, 0.021], resumingAt: [2, 4])
         )
 
         #expect(profile.totalDistanceMeters.isApproximatelyEqual(to: 3 * Self.step, absoluteTolerance: 0.01))
@@ -91,7 +74,7 @@ struct RouteProfilePausedTransferTests {
     /// not be listed twice.
     @Test("two pauses that meet at one distance are one rule")
     func pausesAtOneDistanceAreOneRule() {
-        let profile = RouteProfile(route: Self.route([0, 0.001, 0.010, 0.020, 0.021], resumingAt: [2, 3]))
+        let profile = RouteProfile(route: Fixture.equatorRoute([0, 0.001, 0.010, 0.020, 0.021], resumingAt: [2, 3]))
 
         #expect(profile.pauseDistances.count == 1)
         #expect(profile.totalDistanceMeters.isApproximatelyEqual(to: 2 * Self.step, absoluteTolerance: 0.01))
@@ -200,7 +183,7 @@ struct RouteProfilePausedTransferTests {
         Set<Int>(), [2], [1, 3, 4, 6],
     ])
     func trailRunsAreTheRoutes(resumed: Set<Int>) {
-        let route = Self.route([0, 0.001, 0.010, 0.011, 0.020, 0.021, 0.030], resumingAt: resumed)
+        let route = Fixture.equatorRoute([0, 0.001, 0.010, 0.011, 0.020, 0.021, 0.030], resumingAt: resumed)
 
         #expect(RouteProfile(route: route).trailRuns == route.trailRuns)
     }
@@ -219,7 +202,7 @@ struct RouteProfilePausedTransferTests {
 
     @Test("a covered stretch with no pause in it is one piece through every point")
     func coveredStretchWithoutAPause() throws {
-        let profile = RouteProfile(route: Self.route([0, 0.001, 0.002, 0.003], resumingAt: []))
+        let profile = RouteProfile(route: Fixture.equatorRoute([0, 0.001, 0.002, 0.003], resumingAt: []))
 
         let pieces = profile.stretches(covering: (Self.step / 2)...(2.5 * Self.step))
 
@@ -237,7 +220,7 @@ struct RouteProfilePausedTransferTests {
     /// that covered the whole route is drawn across the drive.
     @Test("a route that ends on a pause ends where the walking did")
     func routeEndingOnAPause() throws {
-        let profile = RouteProfile(route: Self.route(
+        let profile = RouteProfile(route: Fixture.equatorRoute(
             [0, 0.001, 0.002, 0.010],
             resumingAt: [3],
             elevations: [100, 110, 120, 500]
@@ -262,7 +245,7 @@ struct RouteProfilePausedTransferTests {
 
     @Test("a route whose every leg is a pause has nothing to match against")
     func onlyPausedLegsMatchNothing() {
-        let profile = RouteProfile(route: Self.route([0, 0.010], resumingAt: [1]))
+        let profile = RouteProfile(route: Fixture.equatorRoute([0, 0.010], resumingAt: [1]))
 
         #expect(profile.nearestPoint(to: Self.at(0.005)) == nil)
     }
@@ -271,7 +254,7 @@ struct RouteProfilePausedTransferTests {
 
     @Test("the chart steps at the join, with both heights plotted and told apart")
     func chartStepsAtTheJoin() throws {
-        let profile = RouteProfile(route: Self.route(
+        let profile = RouteProfile(route: Fixture.equatorRoute(
             [0, 0.001, 0.010, 0.011],
             resumingAt: [2],
             elevations: [100, 110, 500, 510]
