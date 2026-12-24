@@ -277,10 +277,13 @@ struct RouteEditStepsTests {
 
         session.move(.start, to: 0)
         await session.beginStretch()
+        #expect(session.isSelectingStretch)
         await session.endStretch()
 
+        #expect(!session.isSelectingStretch)
         #expect(session.steps == saved, "with nothing cut there is no cut to give back")
-        #expect(session.trim == nil)
+        #expect(session.startMeters == 0)
+        #expect(session.endMeters == session.totalMeters)
     }
 
     // MARK: A pull
