@@ -61,7 +61,7 @@ struct HikeLinkThinningTests {
             title: "Many Stops",
             date: start,
             recorded: true,
-            tintHex: HikeLinkDocument.defaultTint,
+            tintHex: Hike.defaultTintHex,
             route: route,
             distanceMeters: route.lengthMeters,
             places: [],

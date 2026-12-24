@@ -38,7 +38,7 @@ public final class Hike {
     public var date = Date.distantPast
     /// Route tint, stored as "#RRGGBB" or "#RRGGBBAA". The alpha is used only for
     /// the map polyline; other UI reads ``tintOpaque``.
-    public var tintHex: String = "#1B7F3B"
+    public var tintHex: String = Hike.defaultTintHex
     /// Map polyline width, in points.
     public var routeWidth: Double = 3
     /// ``RouteLinePattern``'s stable string id rather than the enum, so that an
@@ -48,7 +48,7 @@ public final class Hike {
     /// ``tintHex``. Empty until the hiker picks one, which the app draws in the
     /// border that stands off the map. "No border" is a colour faded to zero
     /// opacity.
-    public var routeBorderHex: String = ""
+    public var routeBorderHex: String = RouteBorder.noneHex
     /// The ordered track points. External so that mirroring carries them as a
     /// `CKAsset`: a day's recording is some twenty thousand points, a couple of
     /// megabytes encoded, and a `CKRecord`'s own fields have to stay under one,
@@ -204,40 +204,26 @@ public final class Hike {
         distanceMeters: Double,
         id: UUID = UUID(),
         date: Date = .now,
-        tintHex: String = "#1B7F3B",
-        routeWidth: Double = 3,
-        routeLinePatternID: String = RouteLinePattern.default.rawValue,
-        routeBorderHex: String = RouteBorder.noneHex,
+        tintHex: String = Hike.defaultTintHex,
         route: [RouteCoordinate] = [],
         rawRoute: [RouteCoordinate] = [],
         isRecording: Bool = false,
-        autoFollowEnabled: Bool = true,
         trackDescription: String? = nil,
         author: String? = nil,
-        keywords: String? = nil,
-        surfaceMetersByCategory: [String: Double] = [:],
-        difficultyMetersByGrade: [String: Double] = [:],
-        photos: [HikePhoto] = []
+        keywords: String? = nil
     ) {
         self.id = id
         self.title = title
         self.distanceMeters = distanceMeters
         self.date = date
         self.tintHex = tintHex
-        self.routeWidth = routeWidth
-        self.routeLinePatternID = routeLinePatternID
-        self.routeBorderHex = routeBorderHex
         self.route = route
         durationSeconds = HikeRouteStatistics.duration(of: route)
         self.rawRoute = rawRoute
         self.isRecording = isRecording
-        self.autoFollowEnabled = autoFollowEnabled
         self.trackDescription = trackDescription
         self.author = author
         self.keywords = keywords
-        self.surfaceMetersByCategory = surfaceMetersByCategory
-        self.difficultyMetersByGrade = difficultyMetersByGrade
-        self.photos = photos
     }
 }
 

@@ -132,7 +132,9 @@ final class HikeDetailLineTests {
         let id = UUID()
         let elsewhere = ModelContext(container)
         let length = RouteProfile(route: route).totalDistanceMeters
-        elsewhere.insert(Hike(title: "Long", distanceMeters: length, id: id, route: route, autoFollowEnabled: false))
+        let hike = Hike(title: "Long", distanceMeters: length, id: id, route: route)
+        hike.autoFollowEnabled = false
+        elsewhere.insert(hike)
         try elsewhere.save()
         let descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
         return try #require(try container.mainContext.fetch(descriptor).first)
