@@ -117,7 +117,7 @@ starts() {
         # app compiles none of theirs, and no hosted test reads them. The rest
         # of Scripts/lib is not here, because scripts share it and hosted
         # tests read the extras' schema and filter there.
-        Scripts/run-script-tests.sh|Scripts/lint.sh|Scripts/check-resolved-pins.sh \
+        Scripts/run-script-tests.sh|Scripts/tests/*|Scripts/lint.sh|Scripts/check-resolved-pins.sh \
             |Scripts/cancel-branch-runs.sh|Scripts/carto-points.sh|Scripts/duo-pose.sh \
             |Scripts/install-git-hooks.sh|Scripts/offline-countries.sh|Scripts/periphery.sh \
             |Scripts/placeholder-basemaps.sh|Scripts/render-trace.sh|Scripts/screenshots.sh \

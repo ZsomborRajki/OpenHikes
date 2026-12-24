@@ -68,6 +68,8 @@ swift test --package-path OpenHikesData -Xswiftc -warnings-as-errors
 
 # The shell scripts, against stubbed xcrun, xcodebuild, swiftlint, periphery, osmium and pyosmium
 Scripts/run-script-tests.sh
+# Narrow it to the scripts you name, each a file of Scripts/tests:
+#   Scripts/run-script-tests.sh lint sim-pool
 
 # The watch app alone: the fast loop. The OpenHikes scheme already builds it,
 # because the app embeds it.
@@ -163,9 +165,9 @@ tests` (with strict suite preconditions and the coverage floor),
   `-skipPackagePluginValidation`.** Add it to any new call too: SwiftLint
   plugin trust is stored per user, and a fresh runner has none.
 - **A program inside YAML is a program nothing checks.** Logic beyond a shell
-  conditional goes in a script under `Scripts/`, where
-  `Scripts/run-script-tests.sh` exercises it. The thresholds it enforces stay
-  in the workflow as environment variables.
+  conditional goes in a script under `Scripts/`, with its cases in the file of
+  its name under `Scripts/tests/`, which `Scripts/run-script-tests.sh` runs. The
+  thresholds it enforces stay in the workflow as environment variables.
 
 ### A second session on this machine
 

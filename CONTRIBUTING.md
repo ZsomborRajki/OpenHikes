@@ -41,8 +41,9 @@ simulator back with `Scripts/sim-pool.sh release` when you are done testing.
 linter for you.
 
 Changing something under `Scripts/` rather than the app? CI runs the shell
-scripts' own tests too (`Scripts/run-script-tests.sh`), and nothing above
-touches them.
+scripts' own tests too, and nothing above touches them:
+`Scripts/run-script-tests.sh <name>` runs one script's, and all of them without
+a name.
 
 The functional UI automation stays out of CI because a shared runner makes real
 gestures and timing-sensitive waits slow and unreliable. Run
