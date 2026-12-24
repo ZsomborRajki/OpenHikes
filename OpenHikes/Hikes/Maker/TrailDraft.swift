@@ -684,13 +684,16 @@ extension TrailDraft {
 
     /// Draws alternative `index` for the leg at `legIndex`, and offers the
     /// shape it replaces in its place: a tap on a grey route on the map.
-    func chooseAlternative(_ index: Int, forLegAt legIndex: Int) {
+    /// Answers whether the leg still had it, because the map is drawn a moment
+    /// after the line changes.
+    @discardableResult func chooseAlternative(_ index: Int, forLegAt legIndex: Int) -> Bool {
         guard legs.indices.contains(legIndex),
-              let chosen = legs[legIndex].choosing(alternative: index) else { return }
+              let chosen = legs[legIndex].choosing(alternative: index) else { return false }
         choices[chosen.ends] = TrailLegChoice(chosen)
         var updated = legs
         updated[legIndex] = chosen
         publish(updated)
+        return true
     }
 
     /// Puts a drawn line's points on the route, with the ways drawn between

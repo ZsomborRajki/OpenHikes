@@ -165,9 +165,11 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
             forDuration: Self.strokeLiftDuration,
             thenDragTo: map.coordinate(withNormalizedOffset: Self.lineEnd)
         )
+        // The time comes once the line's own paths are found. A stop added
+        // before that hands the line to the router, and it is no chosen way.
         XCTAssertTrue(
-            element("trail-draft-point-2", in: app).waitForExistence(timeout: UITestTimeout.navigation),
-            "the line's two ends should be the start and the destination"
+            element("trail-draft-route-time", in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "the line should settle on its path"
         )
         draw.tap()
 

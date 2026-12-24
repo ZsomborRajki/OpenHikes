@@ -122,7 +122,7 @@ extension MapView.Coordinator {
     /// Draws the gray route the hiker tapped, on its line or on its time, and
     /// retires the tip that asks for that tap.
     private func takeTrailDraftRoute(_ choice: TrailDraftRouteChoice, of controller: TrailDraftController) {
-        controller.chooseRoute(choice.alternativeIndex, forLegAt: choice.legIndex)
+        guard controller.chooseRoute(choice.alternativeIndex, forLegAt: choice.legIndex) else { return }
         controlUsed(retiring: MakerRouteChoiceTip())
     }
 
