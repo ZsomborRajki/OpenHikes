@@ -20,15 +20,47 @@ import Testing
 struct SheetImportedListingTests {
     private static let listing = CommunityListing.stub(id: "pilis")
 
+    /// The selected hike, held outside the sheet as the map screen holds it.
+    private final class MapSelection {
+        var hike: Hike?
+
+        var binding: Binding<Hike?> {
+            Binding(get: { self.hike }, set: { self.hike = $0 })
+        }
+    }
+
+    /// What the map and the sheet held at each write of the sheet's path, read
+    /// as the write begins.
+    private final class PathWrites {
+        private(set) var selected: [Hike?] = []
+        private(set) var detents: [PresentationDetent] = []
+
+        init(of presentation: SheetPresentation, with map: MapSelection) {
+            watch(presentation, map)
+        }
+
+        private func watch(_ presentation: SheetPresentation, _ map: MapSelection) {
+            withObservationTracking {
+                _ = presentation.path
+            } onChange: {
+                MainActor.assumeIsolated {
+                    self.selected.append(map.hike)
+                    self.detents.append(presentation.detent)
+                    self.watch(presentation, map)
+                }
+            }
+        }
+    }
+
     @Test("a hike the hiker does not have opens its preview")
     func anUnimportedListingOpensThePreview() {
         let presentation = SheetPresentation(detent: .medium)
-        var selected: Hike?
+        let map = MapSelection()
 
-        presentation.open(Self.listing, importedAs: nil, selectedHike: &selected)
+        presentation.open(Self.listing, importedAs: nil, selectedHike: map.binding)
 
         #expect(presentation.path == [.communityHike(Self.listing)])
-        #expect(selected == nil, "nothing on the map belongs to a hike that is not there")
+        #expect(map.hike == nil, "nothing on the map belongs to a hike that is not there")
     }
 
     @Test("a hike already imported opens the hiker's own copy")
@@ -36,12 +68,29 @@ struct SheetImportedListingTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, title: "Pilis Ridge")
         let presentation = SheetPresentation(detent: .medium)
-        var selected: Hike?
+        let map = MapSelection()
 
-        presentation.open(Self.listing, importedAs: hike, selectedHike: &selected)
+        presentation.open(Self.listing, importedAs: hike, selectedHike: map.binding)
 
         #expect(presentation.path == [.hike(hike)])
-        #expect(selected === hike, "and it is the route the map draws")
+        #expect(map.hike === hike, "and it is the route the map draws")
+    }
+
+    /// A pin's tap comes from MapKit, outside a SwiftUI update: see
+    /// ``SheetPresentation/path``.
+    @Test("the hike is selected and the sheet moved before the path is written, once")
+    func thePathIsWrittenLast() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, title: "Pilis Ridge")
+        let presentation = SheetPresentation(detent: SheetPresentation.compactDetent)
+        let map = MapSelection()
+        map.hike = Fixture.hike(in: context, title: "Valley Walk")
+        let writes = PathWrites(of: presentation, with: map)
+
+        presentation.open(Self.listing, importedAs: hike, selectedHike: map.binding)
+
+        #expect(writes.selected == [hike])
+        #expect(writes.detents == [.medium])
     }
 
     /// The preview is replaced rather than left underneath. Backing out of a
@@ -53,10 +102,10 @@ struct SheetImportedListingTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, title: "Pilis Ridge")
         let presentation = SheetPresentation(detent: .medium)
-        var selected: Hike?
+        let map = MapSelection()
 
         presentation.showCommunityHike(Self.listing)
-        presentation.open(Self.listing, importedAs: hike, selectedHike: &selected)
+        presentation.open(Self.listing, importedAs: hike, selectedHike: map.binding)
 
         #expect(presentation.path == [.hike(hike)])
     }
@@ -70,9 +119,9 @@ struct SheetImportedListingTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, title: "Pilis Ridge")
         let presentation = SheetPresentation(detent: SheetPresentation.compactDetent)
-        var selected: Hike?
+        let map = MapSelection()
 
-        presentation.open(Self.listing, importedAs: hike, selectedHike: &selected)
+        presentation.open(Self.listing, importedAs: hike, selectedHike: map.binding)
 
         #expect(presentation.path == [.hike(hike)])
         #expect(!presentation.isCompact, "there is a hike to read down there")
@@ -85,10 +134,10 @@ struct SheetImportedListingTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, title: "Pilis Ridge")
         let presentation = SheetPresentation(detent: .medium)
-        var selected: Hike?
+        let map = MapSelection()
 
-        presentation.open(Self.listing, importedAs: hike, selectedHike: &selected)
-        presentation.open(Self.listing, importedAs: hike, selectedHike: &selected)
+        presentation.open(Self.listing, importedAs: hike, selectedHike: map.binding)
+        presentation.open(Self.listing, importedAs: hike, selectedHike: map.binding)
 
         #expect(presentation.path == [.hike(hike)])
     }
@@ -101,10 +150,10 @@ struct SheetImportedListingTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, title: "Pilis Ridge")
         let presentation = SheetPresentation(detent: .medium)
-        var selected: Hike?
+        let map = MapSelection()
 
         presentation.path = [.hike(hike), .place(hike, UUID())]
-        presentation.open(Self.listing, importedAs: hike, selectedHike: &selected)
+        presentation.open(Self.listing, importedAs: hike, selectedHike: map.binding)
 
         #expect(presentation.path == [.hike(hike)])
     }

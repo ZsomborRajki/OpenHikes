@@ -226,17 +226,18 @@ final class SheetPresentation {
     /// - Parameters:
     ///   - imported: The hiker's copy, which the caller looks up.
     ///   - selectedHike: Set to that copy, because the selection is what draws
-    ///     its route on the map.
+    ///     its route on the map. A binding, because an `inout` is written back
+    ///     only as this returns, which is after ``path``.
     func open(
         _ listing: CommunityListing,
         importedAs imported: Hike?,
-        selectedHike: inout Hike?
+        selectedHike: Binding<Hike?>
     ) {
         guard let imported else {
             showCommunityHike(listing)
             return
         }
-        selectedHike = imported
+        selectedHike.wrappedValue = imported
         showDrawnRoute(imported)
     }
 
