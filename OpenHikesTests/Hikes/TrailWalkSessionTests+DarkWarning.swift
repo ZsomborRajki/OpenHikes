@@ -124,18 +124,43 @@ extension TrailWalkSessionTests {
         let walked = try Fixture.hike(id, in: first.session.context)
         startLateWalk(first, along: walked)
         refusing = true
+        clock.advance(by: 2)
         await first.reminders.controller.settle()
         #expect(first.posted == [.afterDark])
         #expect(walked.walkInProgress?.warnedOfDarkAt == nil, "precondition: the store refused it")
 
         refusing = false
-        clock.advance(by: 1)
         let profile = RouteProfile(route: walked.route)
-        first.session.recordForegroundMatch(hike: walked, profile: profile, distance: profile.distances[3])
+        first.session.recordForegroundMatch(
+            hike: walked,
+            profile: profile,
+            distance: profile.distances[3],
+            at: clock.now.addingTimeInterval(-1)
+        )
 
         let next = launch()
         next.session.restoreAtLaunch()
         try await walkOn(next, along: id)
+        #expect(next.posted.isEmpty)
+    }
+
+    @Test("a stale walk whose end the store refused is not warned again when it is resumed")
+    func aStaleWalkLeftOpenIsNotWarnedAgain() async throws {
+        let first = launch()
+        let id = try await warnedWalk(in: first)
+        #expect(first.session.pause())
+        clock.advance(by: TrailWalkPolicy.staleAtLaunchAfter + 60)
+
+        var refusing = true
+        let next = launch { store in
+            if refusing { throw CocoaError(.fileWriteUnknown) }
+            try store.save()
+        }
+        next.session.restoreAtLaunch()
+        refusing = false
+        #expect(next.session.resume(), "precondition: the walk was left under way")
+        try await walkOn(next, along: id)
+
         #expect(next.posted.isEmpty)
     }
 
