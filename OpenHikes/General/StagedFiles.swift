@@ -33,9 +33,10 @@ nonisolated enum StagedFiles {
 
     /// An empty directory for one share to write into, made once whatever
     /// earlier shares left there for longer than ``shareLifetime`` is gone.
-    static func shareDirectory() throws -> URL {
-        purge(in: shareParent, before: .now - shareLifetime)
-        let directory = freshDirectory(in: shareParent)
+    /// Only a suite names another `parent` or `now`.
+    static func shareDirectory(in parent: URL = shareParent, now: Date = .now) throws -> URL {
+        purge(in: parent, before: now - shareLifetime)
+        let directory = freshDirectory(in: parent)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }

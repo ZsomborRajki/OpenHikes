@@ -116,12 +116,13 @@ struct AttributedPhotoExportTests {
         let photo = try await Self.storedPhoto(in: sandbox, data: SamplePhoto.jpeg)
         let stored = sandbox.store.url(for: photo)
         let before = try Data(contentsOf: stored)
-        let output = sandbox.output
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
-        let sent = try await offMain {
-            try HikePhotoFile.stageCredited(stored, with: Self.credit, named: "Thumsee-1.jpeg", in: output)
-        }
+        let sent = try await HikePhotoFile.credited(
+            stored,
+            with: Self.credit,
+            named: "Thumsee-1.jpeg",
+            in: sandbox.output
+        )
 
         #expect(sent.lastPathComponent == "Thumsee-1.jpeg")
         #expect(Self.copyright(of: try Data(contentsOf: sent)) == Self.credit.notice)

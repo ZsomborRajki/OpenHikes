@@ -52,14 +52,16 @@ nonisolated struct HikePhotoFile: Transferable, Sendable {
 }
 
 nonisolated extension HikePhotoFile {
-    /// A credited copy of `source`, for the share sheet to read.
+    /// A credited copy of `source`, for the share sheet to read. Only a suite
+    /// names another `parent` for its directory.
     @concurrent
     static func credited(
         _ source: URL,
         with credit: CommonsPhotoCredit,
-        named name: String
+        named name: String,
+        in parent: URL = StagedFiles.shareParent
     ) async throws -> URL {
-        try stageCredited(source, with: credit, named: name, in: StagedFiles.shareDirectory())
+        try stageCredited(source, with: credit, named: name, in: StagedFiles.shareDirectory(in: parent))
     }
 
     /// Apart from the staging, so a suite can read what a share would send.
