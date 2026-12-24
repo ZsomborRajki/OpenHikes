@@ -18,6 +18,7 @@
 //
 
 import OpenHikesData
+import OpenHikesShared
 import SwiftUI
 
 struct HikeOfflineCountryTile: View {
@@ -92,7 +93,7 @@ struct HikeOfflineCountryTile: View {
         -> some View {
         if let download, !download.hasFailed {
             ActionTile(
-                title: Text(download.fraction.formatted(.percent.precision(.fractionLength(0)))),
+                title: Text(WidgetFormat.percent(download.fraction)),
                 mark: .progress
             )
         } else if saving == .whole {
@@ -112,7 +113,7 @@ struct HikeOfflineCountryTile: View {
 
     private func accessibilityValue(download: OfflineCountryDownload?, saving: OfflineRouteSaving) -> String {
         if let download, !download.hasFailed {
-            return download.fraction.formatted(.percent.precision(.fractionLength(0)))
+            return WidgetFormat.percent(download.fraction)
         }
         if saving != .whole, let failure = Self.failure(of: download) {
             return OfflineCountryRow.message(for: failure)

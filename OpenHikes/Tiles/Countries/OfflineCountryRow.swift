@@ -10,6 +10,7 @@
 //  under its name, as offers (`OfflineCountries+Extras.swift`).
 //
 
+import OpenHikesShared
 import SwiftUI
 
 struct OfflineCountryRow: View {
@@ -136,7 +137,7 @@ struct OfflineCountryRow: View {
             .buttonStyle(.plain)
             .minimumTapTarget()
             .accessibilityLabel("Cancel Download")
-            .accessibilityValue(download.fraction.formatted(.percent.precision(.fractionLength(0))))
+            .accessibilityValue(WidgetFormat.percent(download.fraction))
         case .checking:
             ProgressView()
                 .minimumTapTarget()
