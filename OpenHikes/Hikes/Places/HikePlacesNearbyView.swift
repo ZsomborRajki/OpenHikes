@@ -38,13 +38,11 @@ struct HikePlacesNearbyView: View {
     private var filter: TrailPlaceFilter { around.finder.filter }
 
     var body: some View {
+        let held = hike.orderedPlaces(preparedBy: placePins?.placeRows)
         // Measured again only when a place or the origin has changed: see
         // ``HikePlacesNearbySession``.
-        let candidates = session.candidates(showing: filter.shown, held: hike.places)
-        let entries = session.entries(
-            held: hike.orderedPlaces(preparedBy: placePins?.placeRows),
-            candidates: candidates
-        )
+        let candidates = session.candidates(showing: filter.shown, held: held.map(\.place))
+        let entries = session.entries(held: held, candidates: candidates)
         PlacesAroundScreen(
             hike: hike,
             line: nil,

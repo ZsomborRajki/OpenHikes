@@ -33,11 +33,9 @@ struct HikePlacesAroundView: View {
     private var route: [RouteCoordinate] { line.current?.route ?? [] }
 
     var body: some View {
-        let candidates = search.candidates(showing: filter.shown, held: hike.places)
-        let listing = TrailPlaceAroundListing(
-            held: hike.orderedPlaces(on: line, preparedBy: placePins?.placeRows),
-            candidates: candidates
-        )
+        let held = hike.orderedPlaces(on: line, preparedBy: placePins?.placeRows)
+        let candidates = search.candidates(showing: filter.shown, held: held.map(\.place))
+        let listing = TrailPlaceAroundListing(held: held, candidates: candidates)
         PlacesAroundScreen(
             hike: hike,
             line: line,
