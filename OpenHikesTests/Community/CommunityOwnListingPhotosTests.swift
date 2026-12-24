@@ -195,8 +195,8 @@ struct CommunityOwnListingPhotosTests {
         let sent = Date(timeIntervalSince1970: 1_700_001_000)
         let later = Date(timeIntervalSince1970: 1_700_009_000)
 
-        CommunityPublisher.markSent([first.id], on: hike, at: sent)
-        CommunityPublisher.markSent([first.id, second.id], on: hike, at: later)
+        CommunityPublisher.markSent([first.id], by: "set-1", on: hike, at: sent)
+        CommunityPublisher.markSent([first.id, second.id], by: "set-2", on: hike, at: later)
 
         let stamps = Dictionary(
             uniqueKeysWithValues: hike.photos.map { ($0.id, $0.sentToCommunityAt) }
@@ -211,7 +211,7 @@ struct CommunityOwnListingPhotosTests {
         let hike = Fixture.hike(in: context, title: "Almbachklamm")
         hike.photos.append(HikePhoto(capturedAt: Date(timeIntervalSince1970: 1_700_000_000)))
 
-        CommunityPublisher.markSent([UUID()], on: hike)
+        CommunityPublisher.markSent([UUID()], by: "set-1", on: hike, at: .now)
 
         #expect(CommunityPublisher.alreadySentPhotoIDs(of: hike).isEmpty)
     }

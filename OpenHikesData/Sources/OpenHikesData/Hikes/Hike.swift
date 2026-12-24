@@ -355,6 +355,11 @@ extension Hike {
         set { mutableLocalState?.unansweredPhotoUpload = newValue }
     }
 
+    public var sentCommunityPhotos: [SentCommunityPhotos] {
+        get { localState?.sentCommunityPhotos ?? [] }
+        set { mutableLocalState?.sentCommunityPhotos = newValue }
+    }
+
     /// For a hike on its way out of the store. Explicit because nothing
     /// cascades between two stores, and a sidecar left behind would claim this
     /// hike's tiles forever.
