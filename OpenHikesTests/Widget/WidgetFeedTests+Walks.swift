@@ -16,11 +16,13 @@ import Testing
 extension WidgetFeedSuites.WidgetFeedTests {
     /// An import can take the selection with a followed hike's screen still up,
     /// whose next fix can start its walk.
-    @Test("a walk that starts while another hike is being published gets its fixes through")
+    @Test("a walk that starts while another hike is being published gets its fixes through, and the hike its turn")
     func walkStartsDuringAnotherPublication() async throws {
         let walked = Fixture.hike(in: context, title: "Walked")
+        let selected = Fixture.hike(in: context, title: "Selected", route: Fixture.loopRoute)
+        try context.save()
         let profile = RouteProfile(route: walked.route)
-        tracker.hikeSelectionChanged(to: Fixture.hike(in: context, title: "Selected", route: Fixture.loopRoute))
+        tracker.hikeSelectionChanged(to: selected)
         try #require(tracker.isPublishingSelection)
 
         tracker.walkDidStart(hikeID: walked.id)
@@ -31,6 +33,11 @@ extension WidgetFeedSuites.WidgetFeedTests {
         let snapshot = try #require(SharedStore.load())
         #expect(snapshot.hikeID == walked.id)
         #expect(snapshot.liveFix != nil)
+
+        tracker.walkDidEnd(final: nil)
+        await tracker.waitForLiveFixPublish()
+        await tracker.waitForSelectionPublish()
+        #expect(SharedStore.load()?.hikeID == selected.id)
     }
 
     @Test("a walk on the selected hike leaves that hike's publication to finish")

@@ -1,0 +1,136 @@
+//
+//  BackgroundDeliveryTests+WalkEnds.swift
+//  OpenHikesTests
+//
+//  What the widget and the fixes go back to when a walk that a launch took up
+//  ends. A launch has the selection as an id alone, and one the system made
+//  has no screen to select it again.
+//
+
+import CoreLocation
+import Foundation
+@testable import OpenHikes
+import OpenHikesData
+import OpenHikesShared
+import SwiftData
+import Testing
+
+private struct UnreadableHike: Error {}
+
+extension WidgetFeedSuites.BackgroundDeliveryTests {
+    /// A launch that finds a walk along `walked` open, after one fix on it: the
+    /// widget holds its trail. Background tracking is on, and `region` still
+    /// has what an earlier launch registered.
+    private func relaunch(
+        walking walked: Hike,
+        region: FakeTrailRegionMonitor = FakeTrailRegionMonitor()
+    ) async throws -> (tracker: BackgroundTrailTracker, session: TrailWalkSession) {
+        walked.walkInProgress = TrailWalkRecord(
+            hikeID: walked.id,
+            routeDistanceMeters: walked.distanceMeters,
+            startedAt: .now
+        )
+        try fixture.context.save()
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
+        fixture.monitor.authorization = .always
+        await region.setRegion(TrailRegion(route: Fixture.ridgeRoute.map(\.clCoordinate)))
+
+        let tracker = fixture.launch(regionMonitor: region)
+        let session = TrailWalkSession(context: fixture.context, tracker: tracker)
+        session.restoreAtLaunch()
+        await deliver(fix(at: try #require(walked.route.dropFirst().first).clCoordinate))
+        try #require(tracker.trackedHikeID == walked.id)
+        try #require(SharedStore.load()?.hikeID == walked.id)
+        return (tracker, session)
+    }
+
+    /// Everything a walk's end sets going, in its order.
+    private func settle(_ tracker: BackgroundTrailTracker) async {
+        await tracker.waitForLiveFixPublish()
+        await tracker.waitForSelectionPublish()
+    }
+
+    @Test("a walk taken up at launch gives everything back to the selection as it ends", arguments: [true, false])
+    func walkEndReturnsToTheSelection(hasSelection: Bool) async throws {
+        let selected = hasSelection ? try fixture.selectHike(route: Fixture.loopRoute) : nil
+        let region = FakeTrailRegionMonitor()
+        let (tracker, session) = try await relaunch(walking: try fixture.saveHike(), region: region)
+
+        session.end()
+        await settle(tracker)
+
+        #expect(tracker.trackedHikeID == selected?.id)
+        #expect(SharedStore.load()?.hikeID == selected?.id)
+        #expect(fixture.monitor.isMonitoring == hasSelection, "nothing selected, nothing for a wake-up to do")
+        #expect(await region.registeredRegion == selected.flatMap { hike in
+            TrailRegion(route: hike.route.map(\.clCoordinate))
+        })
+    }
+
+    /// Published again, it would lose its fix and spend a reload.
+    @Test("a walk on the selected hike leaves its trail on the widget as it is")
+    func walkOnTheSelectionPublishesNothing() async throws {
+        let selected = try fixture.selectHike()
+        let (tracker, session) = try await relaunch(walking: selected)
+
+        session.end()
+        await settle(tracker)
+
+        let snapshot = try #require(SharedStore.load())
+        #expect(snapshot.hikeID == selected.id)
+        #expect(snapshot.walk == nil)
+        #expect(snapshot.liveFix != nil)
+    }
+
+    /// The second start finds the first walk's trail tracked, which is only
+    /// sometimes the selection.
+    @Test("two walks back to back give the widget back to the selection", arguments: [true, false])
+    func backToBackWalksReturnToTheSelection(firstIsOnTheSelection: Bool) async throws {
+        let selected = try fixture.selectHike(route: Fixture.loopRoute)
+        let first = firstIsOnTheSelection ? selected : try fixture.saveHike()
+        let (tracker, session) = try await relaunch(walking: first)
+
+        session.end()
+        tracker.walkDidStart(hikeID: try fixture.saveHike().id)
+        await settle(tracker)
+        #expect(SharedStore.load()?.liveFix != nil, "the selection waits for the second walk too")
+        tracker.walkDidEnd(final: nil)
+        await settle(tracker)
+
+        #expect(tracker.trackedHikeID == selected.id)
+        let snapshot = try #require(SharedStore.load())
+        #expect(snapshot.hikeID == selected.id)
+        #expect(snapshot.liveFix == nil, "published as a new selection")
+    }
+
+    @Test("a selected hike deleted during the walk reads as no selection")
+    func deletedSelectionReadsAsNone() async throws {
+        let selected = try fixture.selectHike(route: Fixture.loopRoute)
+        let (tracker, session) = try await relaunch(walking: try fixture.saveHike())
+        fixture.context.delete(selected)
+        try fixture.context.save()
+
+        session.end()
+        await settle(tracker)
+
+        #expect(tracker.trackedHikeID == nil)
+        #expect(SharedStore.load() == nil)
+        #expect(!fixture.monitor.isMonitoring)
+    }
+
+    @Test("a selection that cannot be read as the walk ends is kept, and drawn with the next fix")
+    func unreadableSelectionIsKept() async throws {
+        let selected = try fixture.selectHike(route: Fixture.loopRoute)
+        let (tracker, session) = try await relaunch(walking: try fixture.saveHike())
+        tracker.fetchSelectedHike = { _, _ in throw UnreadableHike() }
+
+        session.end()
+        await settle(tracker)
+        #expect(tracker.trackedHikeID == selected.id)
+        #expect(SharedStore.load() != nil, "unread is not deselected")
+        #expect(fixture.monitor.isMonitoring)
+
+        await deliver(fix(at: Fixture.loopRoute[1].clCoordinate))
+        #expect(SharedStore.load()?.hikeID == selected.id)
+    }
+}

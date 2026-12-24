@@ -216,8 +216,8 @@ final class BackgroundTrackingProximityTests {
         #expect(!monitor.isMonitoring)
     }
 
-    /// Left registered, it would stand monitoring down for the walked trail
-    /// once that walk is over.
+    /// The deselection is cut off before it has taken anything down, and waits
+    /// for the walk to end.
     @Test("a walk that starts during a deselection leaves no region behind")
     func walkDuringADeselectionRemovesTheRegion() async throws {
         let hike = try fixture.selectHike()
@@ -228,9 +228,13 @@ final class BackgroundTrackingProximityTests {
 
         tracker.hikeSelectionChanged(to: nil)
         tracker.walkDidStart(hikeID: try fixture.saveHike(route: Fixture.loopRoute).id)
-        await tracker.waitForTrailRegionWatch()
+        tracker.walkDidEnd(final: nil)
+        await tracker.waitForLiveFixPublish()
+        await tracker.waitForSelectionPublish()
 
         #expect(await region.registeredRegion == nil)
+        #expect(!monitor.isMonitoring)
+        #expect(SharedStore.load() == nil)
     }
 }
 }
