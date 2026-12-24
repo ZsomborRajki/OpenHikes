@@ -29,7 +29,8 @@ struct LibraryTotalsOverlapTests {
     }
 
     private static func recording(_ start: Int, _ end: Int) -> LibraryHikeFacts {
-        .hike(on: at(start), lasting: TimeInterval((end - start) * 60))
+        let seconds = TimeInterval((end - start) * 60)
+        return .hike(on: at(start), lasting: seconds, moving: seconds)
     }
 
     private static func walk(_ start: Int, _ end: Int) -> LibraryWalkFacts {

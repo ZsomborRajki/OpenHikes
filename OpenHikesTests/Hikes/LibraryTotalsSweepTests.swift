@@ -98,15 +98,14 @@ struct LibraryTotalsSweepTests {
         )
     }
 
-    /// What *Totals* counts and *History* lists of a read, once ``track`` has
-    /// been walked.
+    /// What *Totals* counts and *History* lists of a read.
     private static func counted(
-        _ read: (hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts], rows: Set<PersistentIdentifier>)
-    ) -> (totals: LibraryTotals.Figures, listed: [LibraryHistory.Entry]) {
-        let date = trackedAt.addingTimeInterval(hour)
+        _ read: (hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts], rows: Set<PersistentIdentifier>),
+        asOf date: Date = trackedAt
+    ) -> (totals: LibraryTotals, listed: [LibraryHistory.Entry]) {
         let history = LibraryHistory(hikes: read.hikes, walks: read.walks, asOf: date, calendar: .current)
         return (
-            LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: date).allTime,
+            LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: date),
             history.months.flatMap(\.entries)
         )
     }
@@ -139,16 +138,21 @@ struct LibraryTotalsSweepTests {
         #expect(try await LibraryTotalsSweep.listRows(in: container) == read.rows)
 
         let counted = Self.counted(read)
-        #expect(counted.totals.outings == 1)
-        #expect(counted.totals.distanceMeters == 2000)
+        #expect(counted.totals.allTime.outings == 1)
+        #expect(counted.totals.allTime.distanceMeters == 2000)
         #expect(counted.listed.map(\.hikeID) == [hike.id])
         #expect(counted.listed.first?.walk == nil, "the row opens the hike")
     }
 
     /// Its stamps are its author's, so they count for nothing, and take
-    /// nothing from the hiker's own walk along it in those same hours.
-    @Test("a trail saved from the community is not walked, even with a clock, and a walk along it is")
-    func aCommunityCopyCountsByItsWalksAlone() async throws {
+    /// nothing from the hiker's own walk along it, in those same hours or years
+    /// after them.
+    @Test(
+        "a trail saved from the community is not walked, even with a clock, and a walk along it is",
+        arguments: [0, 730 * 86_400] as [TimeInterval]
+    )
+    func aCommunityCopyCountsByItsWalksAlone(after seconds: TimeInterval) async throws {
+        let walkedAt = Self.trackedAt.addingTimeInterval(seconds)
         let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
         let context = ModelContext(container)
         let copy = Hike(title: "Saved", distanceMeters: 2000, route: Self.track)
@@ -158,13 +162,13 @@ struct LibraryTotalsSweepTests {
 
         let unwalked = try await LibraryTotalsSweep.read(from: container)
         #expect(unwalked.hikes.map(\.clock) == [nil])
-        #expect(Self.counted(unwalked).totals.outings == 0)
-        #expect(Self.counted(unwalked).listed.isEmpty)
+        #expect(Self.counted(unwalked, asOf: walkedAt).totals.allTime.outings == 0)
+        #expect(Self.counted(unwalked, asOf: walkedAt).listed.isEmpty)
 
         let walk = HikeWalk(
             hikeID: copy.id,
-            startedAt: Self.trackedAt,
-            endedAt: Self.trackedAt.addingTimeInterval(Self.hour),
+            startedAt: walkedAt,
+            endedAt: walkedAt.addingTimeInterval(Self.hour),
             activeSeconds: Self.hour,
             coveredIntervals: [0, 1500],
             furthestDistanceMeters: 1500,
@@ -175,9 +179,9 @@ struct LibraryTotalsSweepTests {
         context.insert(walk)
         try context.save()
 
-        let walked = Self.counted(try await LibraryTotalsSweep.read(from: container))
-        #expect(walked.totals.outings == 1)
-        #expect(walked.totals.distanceMeters == 1500)
+        let walked = Self.counted(try await LibraryTotalsSweep.read(from: container), asOf: walkedAt)
+        #expect(walked.totals.allTime.outings == 1)
+        #expect(walked.totals.thisYear.distanceMeters == 1500)
         #expect(walked.listed.map(\.walk?.id) == [walk.id])
     }
 

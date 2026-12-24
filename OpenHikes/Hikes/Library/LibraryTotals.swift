@@ -388,8 +388,9 @@ nonisolated enum LibraryTotalsSweep {
         )
     }
 
-    /// Every hike and walk in `container`, read once in a context of its own,
-    /// as values, with the rows they were made from.
+    /// Every hike in `container` and every walk along a saved trail, read once
+    /// in a context of its own, as values, with the rows they hang on. A
+    /// recording's own walk is among the rows alone.
     ///
     /// Throws when either fetch does: a library that could not be read is not
     /// an empty one, and a walk read without its hikes loses the clocks that
@@ -440,8 +441,8 @@ nonisolated enum LibraryTotalsSweep {
         return (hikeFacts, followed.map { facts(of: $0, along: lines[$0.hikeID]) }, rows)
     }
 
-    /// Every row ``read(from:using:)`` makes facts of. Identifiers alone, so no
-    /// route is read.
+    /// The rows ``read(from:using:)`` gives. Identifiers alone, so no route is
+    /// read.
     @concurrent
     static func listRows(in container: ModelContainer) async throws -> Set<PersistentIdentifier> {
         assertOffMainThread("Listing the library must stay off the main thread")
@@ -520,18 +521,17 @@ nonisolated enum LibraryTotalsSweep {
         return (library.hikes, LibraryTotals.outings(hikes: library.hikes, walks: library.walks, asOf: date))
     }
 
-    /// The line a followed trail draws now, measured once for all its walks.
-    private struct TrailLine {
+    /// The line a followed trail draws now, measured once for all the walks
+    /// along it, and never for a trail redrawn since every one of them.
+    private final class TrailLine {
         let route: [RouteCoordinate]
         let revision: String
-        let profile: RouteProfile
-        let loneFixes: Set<Int>
+        private(set) lazy var profile = RouteProfile(route: route)
+        private(set) lazy var loneFixes = Set(profile.trailRuns.loneFixes)
 
         init(_ route: [RouteCoordinate]) {
             self.route = route
             revision = TrailWalkRecord.routeRevision(of: route)
-            profile = RouteProfile(route: route)
-            loneFixes = Set(profile.trailRuns.loneFixes)
         }
     }
 

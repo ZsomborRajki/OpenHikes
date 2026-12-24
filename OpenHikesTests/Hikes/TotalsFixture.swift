@@ -27,7 +27,8 @@ extension Calendar {
 
 extension LibraryHikeFacts {
     /// A hike whose clock began at `start`, or one with no clock when that is
-    /// `nil`. Its moving time is an hour whatever its clock says.
+    /// `nil`. It moved for less of its clock than it lasted, so that neither
+    /// passes for the other.
     static func hike(
         on start: Date?,
         meters: Double = 8000,
@@ -35,7 +36,8 @@ extension LibraryHikeFacts {
         title: String = "Walk",
         climb: Double? = 100,
         highest: Double? = 1000,
-        lasting seconds: TimeInterval = 3600,
+        lasting seconds: TimeInterval = 3 * 3600,
+        moving: TimeInterval = 3600,
         lying footprint: LibraryFootprint? = nil
     ) -> LibraryHikeFacts {
         LibraryHikeFacts(
@@ -44,7 +46,7 @@ extension LibraryHikeFacts {
             distanceMeters: meters,
             climbMeters: climb,
             highestMeters: highest,
-            movingSeconds: start.map { _ in 3600 },
+            movingSeconds: start.map { _ in moving },
             clock: start.map { DateInterval(start: $0, duration: seconds) },
             footprint: footprint
         )
