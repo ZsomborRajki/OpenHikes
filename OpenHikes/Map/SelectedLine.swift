@@ -211,7 +211,7 @@ final class SelectedLine {
     /// A read's own watch does not hear refreshes: the refresh that installs a
     /// read is not a change to the line that read holds.
     private func trackLine(of hike: Hike, hearingRefreshes: Bool) {
-        hike.trackLineReplacements()
+        _ = hike.lineRevision
         if hearingRefreshes { _ = refreshes }
     }
 

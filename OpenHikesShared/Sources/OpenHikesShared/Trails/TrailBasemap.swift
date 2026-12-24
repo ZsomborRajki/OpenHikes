@@ -294,13 +294,11 @@ public struct TrailBasemapSet: Codable, Sendable, Equatable {
     /// longer matches, the images are rendered again.
     public var coverage: UnitMercatorRect
     public var images: [TrailBasemap]
-    public var generatedAt: Date
 
-    public init(hikeID: UUID, coverage: UnitMercatorRect, images: [TrailBasemap], generatedAt: Date = .now) {
+    public init(hikeID: UUID, coverage: UnitMercatorRect, images: [TrailBasemap]) {
         self.hikeID = hikeID
         self.coverage = coverage
         self.images = images
-        self.generatedAt = generatedAt
     }
 
     /// The best image for a view of `aspectRatio` in `appearance`, falling back

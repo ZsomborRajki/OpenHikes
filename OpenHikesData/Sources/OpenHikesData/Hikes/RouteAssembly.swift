@@ -114,8 +114,6 @@ nonisolated public struct RouteCheck: Codable, Equatable, Identifiable, Sendable
         case .gap: isBridged ? [.matched, .gps] : [.gps]
         }
     }
-
-    public var isQuestion: Bool { availableChoices.count > 1 }
 }
 
 nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {

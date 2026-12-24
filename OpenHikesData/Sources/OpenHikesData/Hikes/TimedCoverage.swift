@@ -30,6 +30,13 @@ nonisolated struct TimedCoverage: Sendable, Equatable {
     private var timedMeters = 0.0
     private var pendingMeters = 0.0
 
+    /// From the first stamp to the last, or `nil` unless the clock ran forward
+    /// between them.
+    var seconds: TimeInterval? {
+        guard let firstTimestamp, let lastTimestamp, lastTimestamp > firstTimestamp else { return nil }
+        return lastTimestamp.timeIntervalSince(firstTimestamp)
+    }
+
     /// The share of the length between the first stamp and the last: 1 where
     /// both ends are stamped, and for a line with no length.
     var fraction: Double {

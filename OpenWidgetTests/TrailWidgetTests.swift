@@ -102,7 +102,6 @@ struct TrailWidgetTests {
         // Not part of `clear()`: deselection spares a pinned trail's map.
         SharedStore.clearBasemaps()
         try? SharedStore.clearRecording()
-        try? SharedStore.clearPendingRecordingFixes()
         // A reading the weather suite left could add an entry to the timelines
         // counted here.
         SharedStore.clearWeatherReading()

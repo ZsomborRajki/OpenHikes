@@ -105,7 +105,10 @@ struct PendingRecordingFixStoreTests {
             )
         )
 
-        try store.clear(sessionID: sessionID)
+        try store.clearRecordingState(
+            recordingURL: directory.appendingPathComponent("recording-snapshot.json"),
+            sessionID: sessionID
+        )
 
         #expect(
             try store.claimSample(

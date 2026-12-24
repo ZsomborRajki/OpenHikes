@@ -216,8 +216,7 @@ final class TrailBasemapRendererTests {
     @discardableResult private static func seedPublishedSet(
         hikeID: UUID,
         coverage: UnitMercatorRect,
-        holding combinations: [Image] = everyImage,
-        generatedAt: Date = Date(timeIntervalSince1970: 1_750_000_000)
+        holding combinations: [Image] = everyImage
     ) -> TrailBasemapSet {
         let images = combinations.map { image in
             basemap(
@@ -228,12 +227,7 @@ final class TrailBasemapRendererTests {
         for image in images {
             SharedStore.writeBasemapImage(imageBytes, named: image.fileName)
         }
-        let set = TrailBasemapSet(
-            hikeID: hikeID,
-            coverage: coverage,
-            images: images,
-            generatedAt: generatedAt
-        )
+        let set = TrailBasemapSet(hikeID: hikeID, coverage: coverage, images: images)
         SharedStore.saveBasemapSet(set)
         return set
     }
@@ -359,9 +353,9 @@ extension TrailBasemapRendererTests {
         #expect(Self.Container.fileNames == Set(seeded.images.map(\.fileName)))
     }
 
-    /// The common case: every foreground and every selection change asks.
-    /// `generatedAt` is compared too, because rendering the same pixels again
-    /// still costs six snapshots and a widget reload.
+    /// The common case: every foreground and every selection change asks, and
+    /// rendering the same pixels again still costs six snapshots and a widget
+    /// reload.
     @Test("a trail the stored manifest already frames is left exactly as it is")
     func coveredTrailIsLeftExactlyAsItIs() async throws {
         let hikeID = UUID()

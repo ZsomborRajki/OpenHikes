@@ -122,7 +122,6 @@ struct SharedPayloadShapeTests {
                 "coverage.originX: number",
                 "coverage.originY: number",
                 "coverage.width: number",
-                "generatedAt: number",
                 "hikeID: string",
                 "images[].appearance: string",
                 "images[].fileName: string",

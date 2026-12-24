@@ -145,7 +145,6 @@ struct RouteAssemblyTests {
         )
 
         #expect(check.availableChoices == [.gps])
-        #expect(!check.isQuestion)
     }
 
     @Test("two stretches that meet share the point they meet at")
