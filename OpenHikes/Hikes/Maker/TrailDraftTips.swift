@@ -30,21 +30,21 @@ struct TrailDraftTips: View {
     }
 
     /// The tip whose turn it is. The second waits for a gray route to be on the
-    /// map.
+    /// map, and the tap that takes one retires it
+    /// (`MapTrailDraftSelection.swift`). Not any way chosen: a line drawn with a
+    /// finger is one too.
     @ViewBuilder
     private func tip(of tips: AppTips) -> some View {
-        let hasChosenAWay = !draft.chosenLegs.isEmpty
+        // Read on every pass, not only in the second tip's turn. The stop that
+        // retires the first tip also brings the gray route, a moment later, and
+        // legs first read in between never ran this body again for it.
+        let offersAnotherWay = draft.legs.contains { !$0.alternatives.isEmpty }
         if let stops = tips.maker.currentTip as? MakerMapStopsTip {
             TipView(stops)
                 .tipImageStyle(Color.primary)
-        } else if let choice = tips.maker.currentTip as? MakerRouteChoiceTip,
-                  hasChosenAWay || draft.legs.contains(where: { !$0.alternatives.isEmpty }) {
+        } else if let choice = tips.maker.currentTip as? MakerRouteChoiceTip, offersAnotherWay {
             TipView(choice)
                 .tipImageStyle(Color.primary)
-                // Retired by the tap it describes, whichever leg it lands on.
-                .onChange(of: hasChosenAWay, initial: true) { _, chosen in
-                    if chosen { tips.used(MakerRouteChoiceTip()) }
-                }
         }
     }
 }

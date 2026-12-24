@@ -56,7 +56,7 @@ extension MapView.Coordinator {
         guard let controller = trailDraftController, controller.isEditing else { return false }
         guard !isTapClaimed(at: point, in: mapView) else { return false }
         if let alternative = trailDraftAlternative(at: point, in: mapView) {
-            controller.chooseRoute(alternative.alternativeIndex, forLegAt: alternative.legIndex)
+            takeTrailDraftRoute(alternative, of: controller)
             HapticMoment.targetHit.play()
         } else if isNamedTrailDraftPin(near: point, in: mapView) {
             // The label under this touch was selected first and opened its card
@@ -101,7 +101,7 @@ extension MapView.Coordinator {
             controller.select(.photo(photo.photo.fileURL))
         case let time as TrailDraftTravelTimeAnnotation:
             guard let choice = time.choice else { break }
-            controller.chooseRoute(choice.alternativeIndex, forLegAt: choice.legIndex)
+            takeTrailDraftRoute(choice, of: controller)
         case is TrailDraftRoutingAnnotation:
             // It says something and does nothing. Taken, because a bubble left
             // selected would not hear a second tap, but with no haptic, which
@@ -117,6 +117,13 @@ extension MapView.Coordinator {
         mapView.deselectAnnotation(annotation, animated: false)
         HapticMoment.targetHit.play()
         return true
+    }
+
+    /// Draws the gray route the hiker tapped, on its line or on its time, and
+    /// retires the tip that asks for that tap.
+    private func takeTrailDraftRoute(_ choice: TrailDraftRouteChoice, of controller: TrailDraftController) {
+        controller.chooseRoute(choice.alternativeIndex, forLegAt: choice.legIndex)
+        controlUsed(retiring: MakerRouteChoiceTip())
     }
 
     /// Puts the dropped pin where the controller says, or takes it away.

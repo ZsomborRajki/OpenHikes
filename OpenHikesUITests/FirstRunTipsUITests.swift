@@ -23,6 +23,18 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
     /// Saving writes the route and its widget payload, as in `RecordingUITests`.
     private static let saveTimeout: TimeInterval = 20
 
+    /// A path due north from ``waysRoundMapStart``, up the middle of the map,
+    /// with a way round every 200 m of it.
+    private static let waysRoundGraphName = "ThumseeWaysRound"
+    private static let waysRoundMapStart = "47.7184,12.8317"
+    /// A line drawn along that path, and a stop on it further on, as fractions
+    /// of the map.
+    private static let lineStart = CGVector(dx: 0.5, dy: 0.18)
+    private static let lineEnd = CGVector(dx: 0.5, dy: 0.31)
+    private static let furtherStop = CGVector(dx: 0.5, dy: 0.42)
+    /// As in `TrailMakerUITests+Drawing.swift`.
+    private static let strokeLiftDuration: TimeInterval = 0.1
+
     /// One at a time, each waiting for the one before it: the two about the
     /// map's buttons, the *Community* tab's under the picker, and its pill's
     /// once the tab has answered.
@@ -134,6 +146,52 @@ nonisolated final class FirstRunTipsUITests: XCTestCase {
         XCTAssertFalse(
             around.waitForExistence(timeout: UITestTimeout.brief) || markAPlace.exists,
             "and neither comes back"
+        )
+    }
+
+    /// *Take Another Way* is for a gray route on the map, and goes with the tap
+    /// that takes one. A line drawn with a finger first is neither, though its
+    /// way is a chosen one as well.
+    @MainActor
+    func testADrawnLineLeavesTheGrayRouteTipItsTurn() {
+        let (app, map) = launchTrailMaker(arguments: [
+            "--ui-test-tips",
+            "--ui-test-trail-graph=\(Self.waysRoundGraphName)",
+            "--ui-test-map-start=\(Self.waysRoundMapStart)",
+        ])
+        let draw = element("map-draw-route-button", in: app)
+        tapWhenReady(draw)
+        map.coordinate(withNormalizedOffset: Self.lineStart).press(
+            forDuration: Self.strokeLiftDuration,
+            thenDragTo: map.coordinate(withNormalizedOffset: Self.lineEnd)
+        )
+        XCTAssertTrue(
+            element("trail-draft-point-2", in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "the line's two ends should be the start and the destination"
+        )
+        draw.tap()
+
+        // The stop's leg is the router's. Adding it is what the maker's first
+        // tip asks for, so the second is next.
+        dropPin(at: Self.furtherStop, on: map)
+        tapInPlaceSheet("trail-place-add-stop", in: app)
+        let grayRoute = element("trail-draft-alternative-time", in: app)
+        XCTAssertTrue(
+            grayRoute.waitForExistence(timeout: UITestTimeout.navigation),
+            "the leg to the new stop should offer a way round"
+        )
+        // The tip is in the route list, below the fold of the sheet's middle
+        // height, which is the one that leaves the map in reach.
+        dragSheet(to: .full, in: app)
+        let anotherWay = app.staticTexts["Take Another Way"]
+        awaitTip(anotherWay, in: app, "the gray route is still to be explained")
+
+        dragSheet(to: .middle, in: app)
+        grayRoute.tap()
+        dragSheet(to: .full, in: app)
+        XCTAssertTrue(
+            anotherWay.waitForNonExistence(timeout: UITestTimeout.existence),
+            "taking one is what the tip was asking for"
         )
     }
 }
