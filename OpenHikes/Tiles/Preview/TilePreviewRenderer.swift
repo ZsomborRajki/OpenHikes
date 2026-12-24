@@ -14,57 +14,50 @@ import UIKit
 /// not a map anybody browsed.
 @MainActor
 enum TilePreviewRenderer {
-    /// Finished cards, so reopening *Map Modes* or scrolling back costs
-    /// nothing. Emptied outright past ``finishedLimit``.
-    private static var finished: [String: UIImage] = [:]
-    private static let finishedLimit = 24
+    /// Apple's cards, which are slow to make and kept nowhere else. Emptied
+    /// outright past ``snapshotLimit``.
+    private static var snapshots: [String: UIImage] = [:]
+    private static let snapshotLimit = 24
 
     /// The card for `source` over `frame`, or `nil` when it cannot be drawn. A
     /// partly loaded block is `nil` too: a card with a hole in it reads as a
     /// broken map, where the placeholder reads as "not loaded".
     ///
+    /// A card of tiles is drawn at every call and never kept here, because the
+    /// cache gives some tiles out only for now, such as one still without its
+    /// relief.
+    ///
     /// - Parameters:
     ///   - style: for the system maps only; tiles are the same in both.
     ///   - side: the card's edge in points, for the snapshotter.
     ///   - cache: injectable for tests, like ``TileOverlay``'s.
+    ///   - snapshotter: injectable too, because MapKit's asks Apple's servers.
     static func image(
         for source: TilePreviewSource,
         in frame: TilePreviewFrame,
         style: UIUserInterfaceStyle,
         side: CGFloat,
-        cache: TileCache = .shared
+        cache: TileCache = .shared,
+        snapshotter: (SystemMapStyle, TilePreviewFrame, UIUserInterfaceStyle, CGFloat) async -> UIImage? = snapshot
     ) async -> UIImage? {
-        let key = finishedKey(for: source, in: frame, style: style, side: side)
-        if let key, let image = finished[key] { return image }
-
-        let image: UIImage? = switch source {
-        case let .systemMap(map): await snapshot(map, over: frame, style: style, side: side)
-        case .tiles: await composite(source, in: frame, cache: cache)
+        guard case let .systemMap(map) = source else {
+            return await composite(source, in: frame, cache: cache)
         }
-        if let key, let image {
-            if finished.count >= finishedLimit { finished.removeAll() }
-            finished[key] = image
-        }
-        return image
-    }
-
-    private static func finishedKey(
-        for source: TilePreviewSource,
-        in frame: TilePreviewFrame,
-        style: UIUserInterfaceStyle,
-        side: CGFloat
-    ) -> String? {
-        let block = "\(frame.z)/\(frame.x)/\(frame.y)"
-        return switch source {
-        // The snapshot is drawn at the card's size, which Dynamic Type
+        // The snapshot is taken at the card's size, which Dynamic Type
         // changes; one taken at a smaller size would be stretched.
-        case let .systemMap(map): "system/\(map.rawValue)/\(style.rawValue)/\(Int(side.rounded()))/\(block)"
-        case let .tiles(providerID, _): "\(providerID)/\(block)"
-        }
+        let key = "\(map.rawValue)/\(style.rawValue)/\(Int(side.rounded()))/\(frame.z)/\(frame.x)/\(frame.y)"
+        if let kept = snapshots[key] { return kept }
+        guard let taken = await snapshotter(map, frame, style, side) else { return nil }
+        if snapshots.count >= snapshotLimit { snapshots.removeAll() }
+        snapshots[key] = taken
+        return taken
     }
 
-    /// Four tiles drawn into one square at their own pixel size.
-    static func composite(
+    /// Four tiles drawn into one square at their own pixel size. Off the main
+    /// actor, because every opening of *Map Modes* draws all its cards, and
+    /// decoding their tiles can take 50 ms.
+    @concurrent
+    nonisolated static func composite(
         _ source: TilePreviewSource,
         in frame: TilePreviewFrame,
         cache: TileCache

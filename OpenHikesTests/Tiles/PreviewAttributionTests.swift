@@ -18,8 +18,8 @@ struct PreviewAttributionTests {
         TileAttribution.mapModes(selected: selected, showsHikingRoutes: showsHikingRoutes, cards: TileProvider.all)
     }
 
-    /// A sixth map arriving in the catalog gets a card, so it has to arrive
-    /// credited too — whichever map is selected when its card is drawn.
+    /// A map added to the catalog gets a card, so it has to arrive credited
+    /// too, whichever map is selected when its card is drawn.
     @Test("every card's provider is credited, whichever map is selected", arguments: TileProvider.all)
     func everyCardIsCredited(selected: TileProvider) {
         let footer = Self.footer(selected: selected)
