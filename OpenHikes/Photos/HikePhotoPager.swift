@@ -85,7 +85,7 @@ struct HikePhotoPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: Attempt(photo: photo.id, count: attempt)) {
+        .task(id: HikePhotoLoader.Attempt(photo: photo.id, count: attempt)) {
             display = .loading
             // Nothing is reported while the load is in flight: the lazy stack
             // brings a page in again as a swipe lands on it, and a *no* here
@@ -98,7 +98,20 @@ struct HikePhotoPage: View {
                 display = answer
                 onFileFound(Self.hasFile(answer))
             }
+            await fillPlaceholders()
         }
+    }
+
+    /// Has the tiles with no picture of this photograph read its file, if it is
+    /// here now. Asked of the disk rather than of this page's answer, which a
+    /// page closed or swiped past never gets: its download goes on without it.
+    private func fillPlaceholders() async {
+        let source = PhotoGallerySource.hike(photo.id)
+        guard let sources = gallery?.sources,
+              !sources.placeholders(for: source).isEmpty,
+              await HikePhotoLoader.isOnThisDevice(photo, in: store)
+        else { return }
+        for tile in sources.placeholders(for: source) { tile.onFileFound?() }
     }
 
     /// While it is decoded, the thumbnail its tile already has, which is the
@@ -120,11 +133,6 @@ struct HikePhotoPage: View {
         case .unavailable(.notOnThisDevice), .unavailable(.notDownloaded), .unavailable(.goneFromCommons): false
         case .loading, .unavailable(.placeOnly): false
         }
-    }
-
-    private struct Attempt: Hashable {
-        let photo: UUID
-        let count: Int
     }
 
     /// VoiceOver cannot describe a photograph, so it gets what the app knows.

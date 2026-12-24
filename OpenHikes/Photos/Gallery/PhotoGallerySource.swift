@@ -63,6 +63,9 @@ final class PhotoGalleryAnchorView: UIView {
     /// Told when the photograph leaves its tile and when it is back, so the
     /// tile can stand empty while its picture is in the air.
     var onEmptied: ((Bool) -> Void)?
+    /// Told while this has no picture and a page of the gallery has found that
+    /// the file is on this device after all.
+    var onFileFound: (() -> Void)?
 
     weak var sources: PhotoGallerySources? {
         didSet { sources?.add(self) }
@@ -146,6 +149,11 @@ final class PhotoGallerySources {
         anchors.allObjects.first { $0.source == source && $0.image != nil }?.image
     }
 
+    /// The places that name `source` and draw a placeholder for it.
+    func placeholders(for source: PhotoGallerySource) -> [PhotoGalleryAnchorView] {
+        anchors.allObjects.filter { $0.source == source && $0.image == nil }
+    }
+
     func forgetTouch() {
         touched = nil
     }
@@ -162,10 +170,24 @@ extension View {
     /// Marks this as where `source` is drawn, so the full-screen gallery flies
     /// out of it and back into it.
     ///
-    /// - Parameter image: The picture as this view has it, or `nil` while it
-    ///   draws something else.
-    func photoGallerySource(_ source: PhotoGallerySource, image: UIImage?, cornerRadius: CGFloat) -> some View {
-        modifier(PhotoGallerySourceModifier(source: source, image: image, cornerRadius: cornerRadius))
+    /// - Parameters:
+    ///   - image: The picture as this view has it, or `nil` while it draws
+    ///     something else.
+    ///   - onFileFound: See ``PhotoGalleryAnchorView/onFileFound``.
+    func photoGallerySource(
+        _ source: PhotoGallerySource,
+        image: UIImage?,
+        cornerRadius: CGFloat,
+        onFileFound: (() -> Void)? = nil
+    ) -> some View {
+        modifier(
+            PhotoGallerySourceModifier(
+                source: source,
+                image: image,
+                cornerRadius: cornerRadius,
+                onFileFound: onFileFound
+            )
+        )
     }
 
     /// Keeps the photograph the gallery is on in view in this strip, under the
@@ -182,6 +204,7 @@ private struct PhotoGallerySourceModifier: ViewModifier {
     let source: PhotoGallerySource
     let image: UIImage?
     let cornerRadius: CGFloat
+    let onFileFound: (() -> Void)?
 
     @Environment(\.photoGallery) private var gallery
     /// The tile's own rather than the gallery's, so a flight redraws the one
@@ -207,7 +230,8 @@ private struct PhotoGallerySourceModifier: ViewModifier {
                         image: image,
                         cornerRadius: cornerRadius,
                         sources: gallery.sources,
-                        onEmptied: empty
+                        onEmptied: empty,
+                        onFileFound: onFileFound
                     )
                 }
             }
@@ -220,6 +244,7 @@ private struct PhotoGalleryAnchor: UIViewRepresentable {
     let cornerRadius: CGFloat
     let sources: PhotoGallerySources
     let onEmptied: (Bool) -> Void
+    let onFileFound: (() -> Void)?
 
     func makeUIView(context: Context) -> PhotoGalleryAnchorView {
         let view = PhotoGalleryAnchorView()
@@ -232,6 +257,7 @@ private struct PhotoGalleryAnchor: UIViewRepresentable {
         view.image = image
         view.cornerRadius = cornerRadius
         view.onEmptied = onEmptied
+        view.onFileFound = onFileFound
     }
 }
 
