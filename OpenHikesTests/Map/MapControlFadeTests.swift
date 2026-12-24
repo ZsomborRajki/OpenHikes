@@ -15,12 +15,13 @@ import UIKit
 struct MapControlFadeTests {
     /// A control in a window, because a view in none is not animated and no two
     /// fades of it overlap.
-    private struct Stage {
-        let control = UIView()
+    struct Stage {
+        let control: UIView
         private let hosted: HostedWindow
         private let witness = UIView()
 
-        init() throws {
+        init(_ control: UIView = UIView()) throws {
+            self.control = control
             hosted = try HostedWindow(controller: UIViewController())
             let root = try #require(hosted.root).view
             root?.addSubview(control)

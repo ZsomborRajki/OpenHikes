@@ -23,7 +23,9 @@ extension UIView {
     /// - Parameters:
     ///   - visible: Whether the control should be there.
     ///   - alpha: The opacity it rests at when it is.
-    ///   - animated: `false` for a first pass, on a control nobody has seen yet.
+    ///   - animated: `false` for a first pass alone, on a control nobody has seen
+    ///     yet. Repeated as the observation is renewed, it hides a control in the
+    ///     first frame of its fade-out.
     func fadeMapControl(visible: Bool, restingAlpha alpha: CGFloat, animated: Bool) {
         isUserInteractionEnabled = visible
         if visible { isHidden = false }

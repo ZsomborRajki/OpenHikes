@@ -36,8 +36,6 @@ extension MapView.Coordinator {
         trackJunctionGuide(guide)
     }
 
-    /// Applied once a change, animated. Applied again unanimated as the observation
-    /// is renewed, the button stops fading and vanishes.
     private func trackJunctionGuide(_ guide: JunctionGuide) {
         reobserving(self, guide) {
             _ = guide.isOffered
