@@ -84,15 +84,33 @@ struct WeatherSkyTests {
     }
 
     /// WeatherKit names the sun or the moon wherever either can be seen, and
-    /// that word is about the sky the reading was taken under.
-    @Test("the sun or the moon in a symbol outranks the clock")
-    func symbolDecidesDayOrNight() {
+    /// that word is about the sky the reading was taken under, not today's.
+    @Test("sunrise and sunset outrank the sun or the moon in a symbol")
+    func daylightOutranksTheSymbol() {
         let midnight = Self.noon.addingTimeInterval(12 * 3600)
 
-        #expect(Self.sky("moon.stars.fill", asOf: Self.noon).isDaylight == false)
-        #expect(Self.sky("cloud.moon.rain.fill", asOf: Self.noon).isDaylight == false)
-        #expect(Self.sky("sun.max.fill", asOf: midnight).isDaylight)
-        #expect(Self.sky("cloud.sun.fill", asOf: midnight).isDaylight)
+        #expect(Self.sky("moon.stars.fill", asOf: Self.noon).isDaylight)
+        #expect(Self.sky("cloud.moon.rain.fill", asOf: Self.noon).isDaylight)
+        #expect(Self.sky("sun.max.fill", asOf: midnight).isDaylight == false)
+        #expect(Self.sky("cloud.sun.fill", asOf: midnight).isDaylight == false)
+    }
+
+    /// No day in progress, a day with no sunrise or sunset, and one whose
+    /// sunset is dated before its sunrise, by which it would be night at noon.
+    @Test("where the Daylight card has no sun, the one in the symbol decides")
+    func symbolDecidesDayOrNight() {
+        let midnight = Self.noon.addingTimeInterval(12 * 3600)
+        let outOfOrder = WeatherDaylight(
+            sunrise: Self.noon.addingTimeInterval(-9 * 3600),
+            sunset: Self.noon.addingTimeInterval(-11 * 3600)
+        )
+
+        for light in [nil, WeatherDaylight(), outOfOrder] {
+            #expect(Self.sky("moon.stars.fill", daylight: light, asOf: Self.noon).isDaylight == false)
+            #expect(Self.sky("cloud.moon.rain.fill", daylight: light, asOf: Self.noon).isDaylight == false)
+            #expect(Self.sky("sun.max.fill", daylight: light, asOf: midnight).isDaylight)
+            #expect(Self.sky("cloud.sun.fill", daylight: light, asOf: midnight).isDaylight)
+        }
     }
 
     @Test("under cloud, sunrise and sunset decide")

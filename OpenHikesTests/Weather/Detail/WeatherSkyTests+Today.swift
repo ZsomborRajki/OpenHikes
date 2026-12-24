@@ -2,11 +2,11 @@
 //  WeatherSkyTests+Today.swift
 //  OpenHikesTests
 //
-//  The sky of a sheet opened over an old reading. Under cloud the sun's times
-//  decide day or night, and they are those of the day in progress, which the
-//  *Daylight* card draws, never those of the day the reading was taken on: on
-//  every later day its sunset has passed, so the sky was a night until the
-//  next reading came (#2167).
+//  The sky of a sheet opened over an old reading. The sun's times decide day
+//  or night, and they are those of the day in progress, which the *Daylight*
+//  card draws. The moon in the reading's symbol is last night's, and the
+//  sunset of the day it was taken on has passed on every later one, so by
+//  either the sky would be a night until the next reading came.
 //
 //  Each sky here is asked for as the sheet asks: the week trimmed to the
 //  moment, ``WeatherToday`` out of that, and the sky from both.
@@ -21,6 +21,8 @@ extension WeatherSkyTests {
     /// Eight hours ahead of ``vienna`` in November.
     private static let tokyo = "Asia/Tokyo"
     private static let cloudy = "cloud.fill"
+    private static let clearNight = "moon.stars.fill"
+    private static let clearDay = "sun.max.fill"
 
     private struct DrawnSheet {
         let sky: WeatherSky
@@ -95,6 +97,8 @@ extension WeatherSkyTests {
         ("cloud.fill", "4D6278"),
         ("cloud.rain.fill", "3C4E63"),
         ("cloud.fog.fill", "59636E"),
+        ("moon.stars.fill", "1E5FAE"),
+        ("cloud.moon.fill", "3A6EA8"),
     ])
     func morningAfter(symbolName: String, zenith: String) throws {
         let calendar = try Self.calendar()
@@ -107,7 +111,8 @@ extension WeatherSkyTests {
     }
 
     /// The same reading, drawn again and again until the next night: the sky
-    /// turns when the card's sun does, and midnight turns nothing.
+    /// turns when the card's sun does, and midnight turns nothing. Nor does
+    /// what the symbol names.
     @Test("the sky turns at the day's own sunrise and sunset", arguments: [
         (0, 21, 30, false),
         (0, 23, 59, false),
@@ -121,10 +126,12 @@ extension WeatherSkyTests {
     func bothEndsOfTheDay(day: Int, hour: Int, minute: Int, isDaylight: Bool) throws {
         let calendar = try Self.calendar()
         let now = try Self.time(day: day, DateComponents(hour: hour, minute: minute), in: calendar)
-        let sheet = Self.drawn(try Self.eveningReading(Self.cloudy, in: calendar), asOf: now, in: calendar)
+        for symbolName in [Self.cloudy, Self.clearNight, Self.clearDay] {
+            let sheet = Self.drawn(try Self.eveningReading(symbolName, in: calendar), asOf: now, in: calendar)
 
-        #expect(sheet.sky.isDaylight == isDaylight)
-        #expect(sheet.cardHasSunUp(at: now) == isDaylight)
+            #expect(sheet.sky.isDaylight == isDaylight, "\(symbolName)")
+            #expect(sheet.cardHasSunUp(at: now) == isDaylight)
+        }
     }
 
     /// Ten in the morning in Tokyo is two at night in Vienna, and Tokyo's
