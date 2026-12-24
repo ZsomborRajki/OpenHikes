@@ -70,10 +70,7 @@ nonisolated struct OfflineCountryStore: Sendable {
     func prepare() throws {
         for url in [directory, stagingDirectory] {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            var excluded = url
-            try excluded.setResourceValues(values)
+            try url.excludeFromBackup()
         }
     }
 

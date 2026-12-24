@@ -580,7 +580,8 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// must not fail the fetch.
     private func write(_ cached: CachedGraph, for key: TrailGraphRegion) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        Self.excludeFromBackup(directory)
+        // On every write, because a write is what makes the directory.
+        try? directory.excludeFromBackup()
         try? JSONEncoder().encode(cached).write(to: fileURL(for: key), options: .atomic)
     }
 
@@ -641,16 +642,6 @@ extension OverpassTrailGraphProvider {
 }
 
 private extension OverpassTrailGraphProvider {
-    /// Leaves `directory` out of the device's backups, because a missing
-    /// region is downloaded again. Asked on every write, because a write is
-    /// what makes the directory.
-    nonisolated static func excludeFromBackup(_ directory: URL) {
-        var excluded = directory
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? excluded.setResourceValues(values)
-    }
-
     nonisolated static func regionKey(
         for coordinate: CLLocationCoordinate2D
     ) -> TrailGraphRegion {
