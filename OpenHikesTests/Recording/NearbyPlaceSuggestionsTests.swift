@@ -214,8 +214,9 @@ struct NearbyPlaceSuggestionsTests {
         #expect(offered.compactMap(\.row.place.osm?.elementID) == Array(1...cap))
     }
 
-    /// The walk has the nearest few and one past the last that can be added,
-    /// where the list has ended.
+    /// The walk has the nearest three, the first after the last that is
+    /// offered, and the farthest. The list ends before the next that could be
+    /// added, so only the farthest is off it.
     @Test("held elements do not use up the short list")
     func heldElementsDoNotSpendTheCap() {
         let found = (1...20).map { Self.place(Int64($0), metersNorth: Double($0)) }
@@ -224,11 +225,14 @@ struct NearbyPlaceSuggestionsTests {
         let offered = NearbyPlaceSuggestions.suggestions(
             from: found,
             around: Self.here,
-            held: Array(found.prefix(3) + found.suffix(1))
+            held: Array(found.prefix(3)) + [found[3 + cap], found[19]]
         )
 
-        #expect(offered.compactMap(\.row.place.osm?.elementID) == Array(1...Int64(3 + cap)))
-        #expect(offered.map(\.isAdded) == Array(repeating: true, count: 3) + Array(repeating: false, count: cap))
+        #expect(offered.compactMap(\.row.place.osm?.elementID) == Array(1...Int64(4 + cap)))
+        #expect(
+            offered.map(\.isAdded)
+                == Array(repeating: true, count: 3) + Array(repeating: false, count: cap) + [true]
+        )
     }
 
     // MARK: The finder

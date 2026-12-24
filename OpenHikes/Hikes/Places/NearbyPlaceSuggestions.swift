@@ -54,7 +54,8 @@ nonisolated enum NearbyPlaceSuggestions {
             }
             .sorted { $0.distance < $1.distance }
             .map(\.entry)
-        // Only what can be added counts toward the maximum.
+        // Only what can be added counts toward the maximum, so the list ends
+        // before the first of those past it.
         var room = maximumSuggestions
         return Array(nearest.prefix { entry in
             if !entry.isAdded { room -= 1 }
