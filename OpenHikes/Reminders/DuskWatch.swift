@@ -17,7 +17,7 @@
 import Foundation
 
 nonisolated struct DuskWatch: Equatable {
-    private var hasReported = false
+    private(set) var hasReported = false
 
     /// Records one estimate, and answers whether the hiker should be told now.
     mutating func observed(finishAt: Date, civilDusk: Date?, now: Date) -> Bool {

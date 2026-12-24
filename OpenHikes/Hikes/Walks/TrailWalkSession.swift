@@ -127,6 +127,7 @@ final class TrailWalkSession {
         self.daylight = daylight
         tracker?.walkSession = self
         listenForOffTrailQuestion()
+        reminders?.darkWarningWasGiven = { [weak self] in self?.keepDarkWarning() }
     }
 
     // MARK: Questions
@@ -311,6 +312,7 @@ final class TrailWalkSession {
     /// Makes `walk` this session's walk and takes it up.
     private func adopt(_ walk: TrailWalkRecord, hike: Hike) {
         restore(walk, hike: hike)
+        if walk.warnedOfDarkAt != nil { reminders?.walkWasWarnedOfDark() }
         // A walk adopted at launch is often a paused one, and that is the pause
         // a hiker forgets.
         updateReminder(for: walk)
@@ -729,6 +731,17 @@ private extension TrailWalkSession {
         lastPersistedAt = now
         persistenceFailures = 0
         return true
+    }
+
+    /// Written as the banner goes out rather than at the next milestone, or an
+    /// app ended before that would warn again. A refused write is made again
+    /// as any other is.
+    func keepDarkWarning() {
+        guard var current = record else { return }
+        let now = clock()
+        current.warnedOfDarkAt = now
+        record = current
+        persist(current, at: now)
     }
 }
 
