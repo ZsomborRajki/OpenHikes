@@ -123,12 +123,16 @@ cat > "$trace_fixture/activities.json" <<'JSON'
 JSON
 
 # The script compiles its report tool in every run. The first run's is kept, and
-# handed to the others.
+# handed to the others that ask for it in the same words.
 export STUB_REPORT_TOOL="$work/render-trace-report"
 cat > "$stub_bin/swiftc" <<'STUB'
 #!/usr/bin/env bash
 # Called as `swiftc <options and source> -o <output>`.
-[[ -x "$STUB_REPORT_TOOL" ]] || /usr/bin/swiftc "${@:1:$# - 1}" "$STUB_REPORT_TOOL" || exit
+asked="${*:1:$# - 1}"
+if [[ "$asked" != "$(cat "$STUB_REPORT_TOOL.asked" 2>/dev/null)" ]]; then
+    /usr/bin/swiftc "${@:1:$# - 1}" "$STUB_REPORT_TOOL" || exit
+    echo "$asked" > "$STUB_REPORT_TOOL.asked"
+fi
 cp "$STUB_REPORT_TOOL" "${!#}"
 STUB
 chmod +x "$stub_bin/swiftc"
