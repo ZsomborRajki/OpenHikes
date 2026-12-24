@@ -8,8 +8,8 @@
 //  sunset of the day it was taken on has passed on every later one, so by
 //  either the sky would be a night until the next reading came.
 //
-//  Each sky here is asked for as the sheet asks: the week trimmed to the
-//  moment, ``WeatherToday`` out of that, and the sky from both.
+//  Each sky here is asked for as the sheet asks: ``WeatherToday`` out of the
+//  reading, and the sky from both.
 //
 
 import Foundation
@@ -88,8 +88,7 @@ extension WeatherSkyTests {
     /// `reading` as the sheet draws it at `now`, its days counted in
     /// `calendar`.
     private static func drawn(_ reading: WeatherSnapshot, asOf now: Date, in calendar: Calendar) -> DrawnSheet {
-        let days = WeatherDaySummary.upcoming(in: reading.days, asOf: now, calendar: calendar)
-        let today = WeatherToday(week: days, asOf: now, readingTakenAt: reading.capturedAt, calendar: calendar)
+        let today = WeatherToday(reading, asOf: now, calendar: calendar)
         return DrawnSheet(sky: WeatherSky(reading, today: today, asOf: now), today: today)
     }
 

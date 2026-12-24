@@ -193,7 +193,7 @@ extension WeatherForecastDayTests {
         let berlin = try gregorian("Europe/Berlin")
         let upcoming = WeatherDaySummary.upcoming(in: week, asOf: reading, calendar: berlin)
         #expect(upcoming.count == 7)
-        let today = WeatherToday(week: upcoming, asOf: reading, readingTakenAt: reading, calendar: berlin)
+        let today = WeatherToday(.clear(celsius: 12, takenAt: reading, days: week), asOf: reading, calendar: berlin)
         #expect(upcoming.map { $0.id == today?.day.id } == [true] + Array(repeating: false, count: 6))
     }
 
@@ -206,9 +206,10 @@ extension WeatherForecastDayTests {
         let starts = try midnights(7, in: "Asia/Tokyo", from: try instant("2026-10-23T10:00:00Z"))
 
         let berlin = try gregorian("Europe/Berlin")
-        let upcoming = WeatherDaySummary.upcoming(in: week(starts), asOf: reading, calendar: berlin)
+        let week = week(starts)
+        let upcoming = WeatherDaySummary.upcoming(in: week, asOf: reading, calendar: berlin)
         #expect(upcoming.first?.date == starts[1])
-        let today = WeatherToday(week: upcoming, asOf: reading, readingTakenAt: reading, calendar: berlin)
+        let today = WeatherToday(.clear(celsius: 12, takenAt: reading, days: week), asOf: reading, calendar: berlin)
         #expect(today?.day.date == starts[1])
     }
 

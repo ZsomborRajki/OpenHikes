@@ -37,21 +37,31 @@ nonisolated struct WeatherDaylight: Codable, Equatable, Sendable {
 }
 
 extension WeatherDaylight {
-    /// The light `week` has for a walk at `now`: that of the day in progress,
-    /// or of the day before while its dusk is still to come, because in a
-    /// northern summer civil dusk can come after midnight.
+    /// The light `week` has at `now`: last evening's until its sun has set and
+    /// its dusk has passed, then that of the day in progress. `nil` when no day
+    /// is.
     ///
-    /// Not simply the first day's: in an old reading that dusk has passed, and
-    /// ``DuskWatch`` says nothing of one that has. `nil` when no day is in
-    /// progress.
-    nonisolated static func forWalk(in week: [WeatherDaySummary], asOf now: Date) -> Self? {
+    /// Near the poles both can come after midnight in summer. WeatherKit files
+    /// them under the evening's day: its sunset is the first after the solar
+    /// noon nearest to twelve o'clock. A reading taken after midnight begins
+    /// with the new day, and does not say that the sun is still up.
+    nonisolated static func current(
+        in week: [WeatherDaySummary],
+        asOf now: Date,
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> Self? {
         guard let today = WeatherForecastDay.index(
             containing: now,
             startingAt: week.map(\.date),
-            calendar: .autoupdatingCurrent
+            calendar: calendar
         ) else { return nil }
-        let lastEvening = week[..<today].last?.daylight
-        return lastEvening?.remainingLight(asOf: now) == nil ? week[today].daylight : lastEvening
+        if let lastEvening = week[..<today].last?.daylight, !lastEvening.isOver(asOf: now) { return lastEvening }
+        return week[today].daylight
+    }
+
+    /// True of a day with neither a sunset nor a dusk.
+    nonisolated private func isOver(asOf now: Date) -> Bool {
+        [sunset, civilDusk].compactMap(\.self).allSatisfy { $0 <= now }
     }
 }
 

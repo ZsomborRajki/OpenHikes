@@ -131,7 +131,7 @@ struct WeatherDetailView: View {
 
 /// The sheet under its bar: the sky, and the panels on it.
 ///
-/// **One moment and one day for both.** The sky asks whether the sun is up and
+/// **One moment and one light for both.** The sky asks whether the sun is up and
 /// the *Daylight* card draws where it is, so read apart they can put a night
 /// sky over a card with the sun up. A view of its own, or a title moving into
 /// the bar would draw the sky at a later moment than the panels.
@@ -149,9 +149,7 @@ struct WeatherDetailPage: View {
         let calendar = WeatherForecastDay.calendar(in: clock.zone)
         let snapshot = weather.current
         let days = snapshot.map { WeatherDaySummary.upcoming(in: $0.days, asOf: now, calendar: calendar) } ?? []
-        let today = snapshot.flatMap { reading in
-            WeatherToday(week: days, asOf: now, readingTakenAt: reading.capturedAt, calendar: calendar)
-        }
+        let today = snapshot.flatMap { WeatherToday($0, asOf: now, calendar: calendar) }
         let sky = snapshot.map { WeatherSky($0, today: today, asOf: now) } ?? .unknown
         ScrollView {
             // Not a lazy stack: a panel below its fold is absent from the
@@ -213,8 +211,6 @@ private struct WeatherReading: View {
         )
         WeatherExposureTiles(temperature: snapshot.temperature, conditions: snapshot.conditions)
         WeatherWindCard(wind: snapshot.conditions.wind)
-        // Today's light and never the reading's own, whose sunset is last
-        // evening's once midnight has passed.
         if let daylight = today?.daylight, daylight.hasDaylightTimes {
             WeatherDaylightCard(daylight: daylight, now: now, clock: clock)
         }

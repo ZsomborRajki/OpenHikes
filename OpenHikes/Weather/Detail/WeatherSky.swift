@@ -10,8 +10,8 @@
 //  A variant this file has never seen (`.circle`, say) still lands on the sky
 //  its words describe, and a name with none of them on a clear one.
 //
-//  **Day or night** is the *Daylight* card's sun, up or down on the day in
-//  progress (``WeatherToday``), and not the symbol's, because an old reading's
+//  **Day or night** is the *Daylight* card's sun, up or down
+//  (``WeatherToday/daylight``), and not the symbol's, because an old reading's
 //  moon is last night's. Where the card has no sun, as in a polar summer, a
 //  moon in the symbol is a night and anything else is a day.
 //

@@ -6,7 +6,8 @@
 //  names a row *Today* and marks the reading's temperature on its bar, and
 //  its *Daylight* card gives the day's sun. All three read ``WeatherToday``,
 //  which is what keeps them on one day after midnight, while the newest
-//  reading is still yesterday's.
+//  reading is still yesterday's. Only the light can be a day behind: a sun
+//  that is still up after midnight is last evening's.
 //
 //  Built through a `Calendar` in a fixed zone, because the assertions are
 //  about which day an instant falls in, and a flat 86,400 seconds is not a
@@ -67,7 +68,7 @@ struct WeatherTodayTests {
         let takenAt = try time(day: 2, hour: 10, minute: 55, in: calendar)
 
         let today = try #require(
-            WeatherToday(week: week, asOf: now, readingTakenAt: takenAt, calendar: calendar)
+            WeatherToday(.clear(celsius: 12, takenAt: takenAt, days: week), asOf: now, calendar: calendar)
         )
         #expect(today.day == week[2])
         #expect(today.holdsReading)
@@ -82,29 +83,12 @@ struct WeatherTodayTests {
         let week = try week(in: calendar)
         let takenAt = try time(day: 0, hour: 23, minute: 50, in: calendar)
         let now = try time(day: 1, hour: 0, minute: 10, in: calendar)
-        let drawn = WeatherDaySummary.upcoming(in: week, asOf: now, calendar: calendar)
 
         let today = try #require(
-            WeatherToday(week: drawn, asOf: now, readingTakenAt: takenAt, calendar: calendar)
+            WeatherToday(.clear(celsius: 12, takenAt: takenAt, days: week), asOf: now, calendar: calendar)
         )
         #expect(today.day == week[1], "the head gives the day the Today row gives")
         #expect(!today.holdsReading, "yesterday's 23:50 is not where today stands")
-    }
-
-    /// The sheet hands over the week it has already trimmed, but the answer
-    /// does not lean on that: today is the day the moment falls in.
-    @Test("today is the day the moment falls in, trimmed week or not")
-    func untrimmedWeek() throws {
-        let calendar = try calendar()
-        let week = try week(in: calendar)
-        let takenAt = try time(day: 0, hour: 23, minute: 50, in: calendar)
-        let now = try time(day: 1, hour: 0, minute: 10, in: calendar)
-
-        let today = try #require(
-            WeatherToday(week: week, asOf: now, readingTakenAt: takenAt, calendar: calendar)
-        )
-        #expect(today.day == week[1])
-        #expect(!today.holdsReading)
     }
 
     /// A day lasts until the next one starts, and not a second longer.
@@ -115,15 +99,12 @@ struct WeatherTodayTests {
         let lastMinute = try time(day: 3, hour: 23, minute: 59, in: calendar)
         let midnight = try time(day: 4, hour: 0, minute: 0, in: calendar)
 
-        let before = try #require(
-            WeatherToday(week: week, asOf: lastMinute, readingTakenAt: lastMinute, calendar: calendar)
-        )
+        let reading = WeatherSnapshot.clear(celsius: 12, takenAt: lastMinute, days: week)
+        let before = try #require(WeatherToday(reading, asOf: lastMinute, calendar: calendar))
         #expect(before.day == week[3])
         #expect(before.holdsReading)
 
-        let after = try #require(
-            WeatherToday(week: week, asOf: midnight, readingTakenAt: lastMinute, calendar: calendar)
-        )
+        let after = try #require(WeatherToday(reading, asOf: midnight, calendar: calendar))
         #expect(after.day == week[4])
         #expect(!after.holdsReading)
     }
@@ -138,10 +119,9 @@ struct WeatherTodayTests {
         let week = try week(in: calendar)
         let takenAt = try time(day: 0, hour: 23, minute: 50, in: calendar)
         let now = try time(day: 1, hour: 0, minute: 10, in: calendar)
-        let drawn = WeatherDaySummary.upcoming(in: week, asOf: now, calendar: calendar)
 
         let today = try #require(
-            WeatherToday(week: drawn, asOf: now, readingTakenAt: takenAt, calendar: calendar)
+            WeatherToday(.clear(celsius: 12, takenAt: takenAt, days: week), asOf: now, calendar: calendar)
         )
         #expect(today.daylight == week[1].daylight)
         let newDusk = try #require(week[1].daylight.civilDusk)
@@ -169,9 +149,8 @@ struct WeatherTodayTests {
         )
 
         for calendar in [ahead, reader] {
-            let drawn = WeatherDaySummary.upcoming(in: week, asOf: now, calendar: calendar)
             let today = try #require(
-                WeatherToday(week: drawn, asOf: now, readingTakenAt: takenAt, calendar: calendar)
+                WeatherToday(.clear(celsius: 12, takenAt: takenAt, days: week), asOf: now, calendar: calendar)
             )
             #expect(today.daylight == week[1].daylight)
             #expect(today.daylight.remainingLight(asOf: now) != nil)
@@ -188,8 +167,118 @@ struct WeatherTodayTests {
         let dayBefore = try time(day: -1, hour: 12, minute: 0, in: calendar)
         let weekAfter = try time(day: WeatherDailyPolicy.horizon, hour: 12, minute: 0, in: calendar)
 
-        #expect(WeatherToday(week: week, asOf: dayBefore, readingTakenAt: dayBefore, calendar: calendar) == nil)
-        #expect(WeatherToday(week: week, asOf: weekAfter, readingTakenAt: weekAfter, calendar: calendar) == nil)
-        #expect(WeatherToday(week: [], asOf: dayBefore, readingTakenAt: dayBefore, calendar: calendar) == nil)
+        let reading = WeatherSnapshot.clear(celsius: 12, takenAt: dayBefore, days: week)
+        #expect(WeatherToday(reading, asOf: dayBefore, calendar: calendar) == nil)
+        #expect(WeatherToday(reading, asOf: weekAfter, calendar: calendar) == nil)
+        #expect(WeatherToday(.clear(celsius: 12), asOf: dayBefore, calendar: calendar) == nil)
+    }
+}
+
+// MARK: - A sun still up after midnight
+
+extension WeatherTodayTests {
+    private static let minute: TimeInterval = 60
+
+    /// When a day's sun rises and sets, and its light goes, in minutes from the
+    /// midnight a test is about.
+    struct Sun {
+        var rises: Double?
+        var sets: Double?
+        var dusk: Double?
+    }
+
+    /// A reading taken twenty minutes before `midnight`, on two days with the
+    /// sun of `evening` and of `next`.
+    private func reading(evening: Sun, next: Sun) throws -> (reading: WeatherSnapshot, midnight: Date) {
+        let calendar = try calendar()
+        let midnight = try time(day: 1, hour: 0, minute: 0, in: calendar)
+        let dayBefore = try time(day: 0, hour: 0, minute: 0, in: calendar)
+        let days = [(dayBefore, evening), (midnight, next)].map { Self.day(from: $0, sun: $1, midnight: midnight) }
+        return (.clear(celsius: 12, takenAt: midnight.addingTimeInterval(-20 * Self.minute), days: days), midnight)
+    }
+
+    private static func day(from start: Date, sun: Sun, midnight: Date) -> WeatherDaySummary {
+        let moment = { (minutes: Double?) in minutes.map { midnight.addingTimeInterval($0 * minute) } }
+        return WeatherDaySummary(
+            date: start,
+            symbolName: "sun.max.fill",
+            highTemperature: Measurement(value: 12, unit: UnitTemperature.celsius),
+            lowTemperature: Measurement(value: 6, unit: UnitTemperature.celsius),
+            precipitationChance: 0,
+            sunrise: moment(sun.rises),
+            sunset: moment(sun.sets),
+            civilDusk: moment(sun.dusk)
+        )
+    }
+
+    /// The sun rises at 2:50 and sets forty minutes into the next day. In
+    /// Santiago, where it never does, the clocks skip that midnight.
+    @Test("until a sunset after midnight the light is last evening's, and the day is the new one", arguments: [
+        ("Atlantic/Reykjavik", DateComponents(year: 2026, month: 6, day: 20)),
+        ("America/Nome", DateComponents(year: 2026, month: 6, day: 20)),
+        ("Antarctica/Rothera", DateComponents(year: 2026, month: 1, day: 10)),
+        ("America/Santiago", DateComponents(year: 2026, month: 9, day: 5)),
+    ])
+    func sunsetAfterMidnight(zone: String, evening: DateComponents) throws {
+        let there = try calendar(zone)
+        let first = try #require(there.date(from: evening))
+        let starts = try (0...3).map { try #require(there.date(byAdding: .day, value: $0, to: first)) }
+        let days = zip(starts, starts.dropFirst()).map { start, next in
+            Self.day(
+                from: start,
+                sun: Sun(rises: start.timeIntervalSince(next) / Self.minute + 170, sets: 40),
+                midnight: next
+            )
+        }
+        let reading = WeatherSnapshot.clear(
+            celsius: 12,
+            takenAt: starts[1].addingTimeInterval(-20 * Self.minute),
+            days: days
+        )
+
+        for (minutes, isUp) in [(0.0, true), (20, true), (39, true), (40, false), (60, false)] {
+            let now = starts[1].addingTimeInterval(minutes * Self.minute)
+            for calendar in [there, try calendar()] {
+                let today = try #require(WeatherToday(reading, asOf: now, calendar: calendar))
+                #expect(today.day == days[1])
+                #expect(!today.holdsReading)
+                #expect(today.daylight == days[isUp ? 0 : 1].daylight, "\(minutes) minutes in")
+                #expect(WeatherSunPath(today.daylight)?.isUp(at: now) == isUp)
+                #expect(WeatherSky(reading, today: today, asOf: now).isDaylight == isUp)
+            }
+        }
+    }
+
+    /// Where the midnight sun begins or ends, one of the two days has no
+    /// sunrise or no sunset. A day that never had a sunset or a dusk has no
+    /// evening to wait out.
+    @Test("a day without a sunset or a sunrise leaves the light to the right one", arguments: [
+        (evening: Sun(sets: 40), next: Sun(rises: 75, sets: 1460), isEvenings: true, isDaylight: true),
+        (evening: Sun(rises: -1365, sets: 40), next: Sun(), isEvenings: true, isDaylight: true),
+        (evening: Sun(), next: Sun(sets: 1480), isEvenings: false, isDaylight: true),
+        (evening: Sun(), next: Sun(rises: 690, sets: 750, dusk: 840), isEvenings: false, isDaylight: false),
+    ])
+    func missingTimes(evening: Sun, next: Sun, isEvenings: Bool, isDaylight: Bool) throws {
+        let (reading, midnight) = try reading(evening: evening, next: next)
+        let now = midnight.addingTimeInterval(20 * Self.minute)
+
+        let today = try #require(WeatherToday(reading, asOf: now, calendar: try calendar()))
+        #expect(today.day == reading.days[1])
+        #expect(today.daylight == reading.days[isEvenings ? 0 : 1].daylight)
+        #expect(WeatherSky(reading, today: today, asOf: now).isDaylight == isDaylight)
+    }
+
+    @Test("the light left after midnight is counted towards last evening's dusk until that has passed", arguments: [
+        Sun(rises: -1210, sets: -70, dusk: 25),
+        Sun(rises: -1270, sets: 5, dusk: 25),
+    ])
+    func duskAfterMidnight(evening: Sun) throws {
+        let (reading, midnight) = try reading(evening: evening, next: Sun(rises: 230, sets: 1370, dusk: 1464))
+        let left = try [0.0, 10, 24, 25].map { minutes in
+            let now = midnight.addingTimeInterval(minutes * Self.minute)
+            let today = try #require(WeatherToday(reading, asOf: now, calendar: try calendar()))
+            return today.daylight.remainingLight(asOf: now).map { $0 / Self.minute }
+        }
+        #expect(left == [25, 15, 1, 1439])
     }
 }

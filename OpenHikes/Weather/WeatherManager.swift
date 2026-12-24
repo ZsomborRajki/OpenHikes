@@ -437,7 +437,7 @@ final class WeatherManager {
             .filter { $0.subject.isAbout(walkOn: hikeID, at: coordinate) }
             .sorted { $0.snapshot.capturedAt > $1.snapshot.capturedAt }
             .lazy
-            .compactMap { WeatherDaylight.forWalk(in: $0.snapshot.days, asOf: now) }
+            .compactMap { WeatherDaylight.current(in: $0.snapshot.days, asOf: now) }
             .first
     }
 

@@ -43,15 +43,20 @@ nonisolated final class WeatherWidgetLog: @unchecked Sendable {
 extension WeatherSnapshot {
     private static let fixtureCapture: TimeInterval = 1_000_000
 
-    /// A clear sky at `celsius`, captured at one fixed moment, so two of the
-    /// same temperature are equal.
-    static func clear(celsius: Double) -> WeatherSnapshot {
+    /// A clear sky at `celsius`, captured at one fixed moment unless told
+    /// otherwise, so two of the same temperature are equal.
+    static func clear(
+        celsius: Double,
+        takenAt: Date = Date(timeIntervalSinceReferenceDate: fixtureCapture),
+        days: [WeatherDaySummary] = []
+    ) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "sun.max.fill",
             temperature: Measurement(value: celsius, unit: UnitTemperature.celsius),
             conditionDescription: "Clear",
-            capturedAt: Date(timeIntervalSinceReferenceDate: fixtureCapture),
-            conditions: .preview
+            capturedAt: takenAt,
+            conditions: .preview,
+            days: days
         )
     }
 }
