@@ -43,7 +43,11 @@ extension TrailWalkSessionTests {
 
     /// Dusk in eight minutes by default, which the rest of the fixture trail
     /// outlasts, and at the same time on every day the reading has.
-    private func reading(duskIn seconds: TimeInterval = 8 * 60, takenAgo age: TimeInterval = 0) -> WeatherSnapshot {
+    private func reading(
+        duskIn seconds: TimeInterval = 8 * 60,
+        takenAgo age: TimeInterval = 0,
+        daysAhead: Double = 0
+    ) -> WeatherSnapshot {
         let dayLength: TimeInterval = 24 * 3600
         return WeatherSnapshot(
             symbolName: "sun.max.fill",
@@ -51,15 +55,15 @@ extension TrailWalkSessionTests {
             conditionDescription: "Clear",
             capturedAt: clock.read().addingTimeInterval(-age),
             conditions: .preview,
-            // From the day it was taken on to the one that began an hour ago.
-            days: stride(from: (age / dayLength).rounded(.up), through: 0, by: -1).map { daysAgo in
+            // From the day it was taken on. Day 0 began an hour ago.
+            days: stride(from: -(age / dayLength).rounded(.up), through: daysAhead, by: 1).map { day in
                 WeatherDaySummary(
-                    date: clock.read().addingTimeInterval(-daysAgo * dayLength - 3600),
+                    date: clock.read().addingTimeInterval(day * dayLength - 3600),
                     symbolName: "sun.max.fill",
                     highTemperature: Measurement(value: 16, unit: UnitTemperature.celsius),
                     lowTemperature: Measurement(value: 4, unit: UnitTemperature.celsius),
                     precipitationChance: 0,
-                    civilDusk: clock.read().addingTimeInterval(seconds - daysAgo * dayLength)
+                    civilDusk: clock.read().addingTimeInterval(day * dayLength + seconds)
                 )
             }
         )
@@ -196,6 +200,41 @@ extension TrailWalkSessionTests {
 
         walk(session, hike: walked, profile: RouteProfile(route: walked.route), from: 0, through: 3)
         await harness.controller.settle()
+        #expect(harness.notifier.postedKinds == [.afterDark])
+    }
+
+    /// The new day's dusk is another one to finish before, but the warning is
+    /// given once per walk.
+    @Test("a walk warned one evening and resumed the next day is not warned again")
+    func theNextDaysDuskIsNotSaid() async throws {
+        let harness = MovementReminderHarness.harness(clock: clock)
+        let walked = hike()
+        let start = try #require(walked.route.first)
+        let weather = WeatherManager(widgetPublisher: .inert)
+        weather.applyUITestSnapshot(
+            reading(daysAhead: 1),
+            subject: .trail(
+                CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude),
+                hikeID: walked.id,
+                name: walked.title
+            )
+        )
+        let session = weatherSession(harness, weather: weather)
+        let profile = RouteProfile(route: walked.route)
+        walk(session, hike: walked, profile: profile, from: 0, through: 3)
+        await harness.controller.settle()
+        #expect(harness.notifier.postedKinds == [.afterDark])
+
+        session.pause()
+        clock.advance(by: 24 * 3600 - 60)
+        session.resume()
+        walk(session, hike: walked, profile: profile, from: 3, through: 4)
+        await harness.controller.settle()
+
+        let now = clock.read()
+        let light = try #require(weather.daylight(forWalkOn: walked.id, at: nil, asOf: now))
+        let remaining = try #require(light.remainingLight(asOf: now), "the new day's dusk is still to come")
+        #expect(try #require(session.secondsLeft()) > remaining, "and the walk ends after it")
         #expect(harness.notifier.postedKinds == [.afterDark])
     }
 

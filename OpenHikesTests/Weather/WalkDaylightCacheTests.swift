@@ -241,6 +241,46 @@ extension WalkDaylightCacheTests {
         #expect(light?.civilDusk == (try week.dusk(on: 2)))
     }
 
+    /// A fix is matched a moment after it was taken, and a refresh can land
+    /// between the two.
+    @Test("a reading that begins after the fix does not hide the one that covers it")
+    func aReadingFromAfterTheFixIsPassedOver() throws {
+        let week = try Week(in: "Europe/Budapest")
+        let manager = WeatherManager(widgetPublisher: .inert)
+        let evening = Self.reading(capturedAt: try week.time(day: 0, hour: 21), days: try week.days())
+        manager.applyUITestSnapshot(evening, subject: .me(Self.budapest))
+        let midnight = try week.time(day: 1, hour: 0)
+        manager.applyUITestSnapshot(
+            Self.reading(capturedAt: midnight, days: try week.days(from: 1)),
+            subject: .trail(Self.budapest, hikeID: Self.walkedID, name: "Ridge Loop")
+        )
+
+        let fix = try week.time(day: 0, hour: 23, minute: 59)
+        let light = manager.daylight(forWalkOn: Self.walkedID, at: Self.budapest, asOf: fix)
+        #expect(light?.civilDusk == (try week.dusk(on: 0)))
+    }
+
+    /// Round midsummer in southern Finland the light goes at half past
+    /// midnight. The new day has begun, and its own dusk is a day away.
+    @Test("a dusk after midnight counts until it has passed", arguments: [
+        (minute: 10, day: 0),
+        (minute: 30, day: 1),
+    ])
+    func aDuskAfterMidnightCounts(asked: (minute: Int, day: Int)) throws {
+        let week = try Week(in: "Europe/Helsinki")
+        let dusks = try (0...1).map { try week.time(day: $0 + 1, hour: 0, minute: 25) }
+        let days = try dusks.indices.map { Self.day(from: try week.time(day: $0, hour: 0), dusk: dusks[$0]) }
+        let manager = WeatherManager(widgetPublisher: .inert)
+        manager.applyUITestSnapshot(
+            Self.reading(capturedAt: try week.time(day: 0, hour: 21), days: days),
+            subject: .me(Self.budapest)
+        )
+
+        let now = try week.time(day: 1, hour: 0, minute: asked.minute)
+        let light = manager.daylight(forWalkOn: Self.walkedID, at: Self.budapest, asOf: now)
+        #expect(light?.civilDusk == dusks[asked.day])
+    }
+
     /// Under the midnight sun or in the polar night a day has no dusk. That is
     /// its answer, and neither the next day nor an older reading gives another.
     @Test("a day with no dusk has none to give")

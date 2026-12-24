@@ -54,8 +54,8 @@ extension WeatherDaySummary {
     /// The days of `week` that have not ended as of `date`, the day in
     /// progress first.
     ///
-    /// Applied to a reading as it is fetched and again whenever it is read
-    /// (``WeatherToday``, ``WeatherManager/daylight(forWalkOn:at:asOf:)``).
+    /// Applied to a reading as it is fetched and again as it is drawn
+    /// (``WeatherToday``).
     ///
     /// A day is kept until it ends (``WeatherForecastDay``), never compared by
     /// calendar day: read from California, Tokyo's today can begin yesterday,
