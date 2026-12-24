@@ -129,7 +129,7 @@ nonisolated final class TileServerManifestReader: Sendable {
 
     var lastReadFailed: Bool { state.withLock { $0.lastReadFailed } }
 
-    var isReading: Bool { state.withLock { $0.reading != nil } }
+    var readUnderWay: Task<Void, Never>? { state.withLock { $0.reading } }
 
     /// The read under way, or one started unless the last ended within
     /// `interval`. A task of its own, which no caller's cancellation reaches:

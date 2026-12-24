@@ -29,7 +29,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
         var requests: [[String]] = []
         var manifest: TrailCellFetch.Manifest
         var cells: [String: TrailCellFetch.Cell]
-        let mayBeKept: Bool
+        let confirmation: Task<Bool, Never>?
         var failure: (any Error)?
         var cancelsCaller = false
         var answersCancelledCaller = false
@@ -42,9 +42,9 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
     init(
         manifest: TrailCellFetch.Manifest = .complete,
         cells: [String: TrailCellFetch.Cell] = [:],
-        mayBeKept: Bool = true
+        confirmation: Task<Bool, Never>? = nil
     ) {
-        state = Mutex(State(manifest: manifest, cells: cells, mayBeKept: mayBeKept))
+        state = Mutex(State(manifest: manifest, cells: cells, confirmation: confirmation))
     }
 
     /// The names each request asked about, in order.
@@ -97,7 +97,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
         for name in names {
             cells[name] = asked.cells[name] ?? .absent
         }
-        return TrailCellFetch(manifest: asked.manifest, cells: cells, mayBeKept: asked.mayBeKept)
+        return TrailCellFetch(manifest: asked.manifest, cells: cells, confirmation: asked.confirmation)
     }
 }
 

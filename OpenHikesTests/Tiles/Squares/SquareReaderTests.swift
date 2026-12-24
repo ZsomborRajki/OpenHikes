@@ -67,15 +67,26 @@ struct SquareReaderTests {
         }
     }
 
-    @Test("an answer a later build may be about to replace is read, and not kept")
-    func anAnswerNotToBeKept() async throws {
+    @Test(
+        "an answer a later build may be about to replace is read at once, and kept only if none does",
+        .timeLimit(.minutes(1)),
+        arguments: [true, false]
+    )
+    func anAnswerToBeConfirmed(isConfirmed: Bool) async throws {
         try await Self.withStore { store in
-            let database = StubTrailCellDatabase(mayBeKept: false)
+            let (gate, opener) = AsyncStream.makeStream(of: Void.self)
+            let database = StubTrailCellDatabase(confirmation: Task {
+                for await _ in gate { break }
+                return isConfirmed
+            })
 
             let reading = try await Self.reader(database, store: store).fetch(["sea"])
-
             #expect(reading.files == ["sea": nil])
             #expect(store.value(named: "sea") == nil)
+
+            opener.yield()
+            await reading.laterWrite?.value
+            #expect(store.value(named: "sea") == (isConfirmed ? Data() : nil))
         }
     }
 
