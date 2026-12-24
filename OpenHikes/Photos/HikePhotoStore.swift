@@ -195,17 +195,9 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     // MARK: - Reading
 
     func url(for photo: HikePhoto) -> URL {
-        directory.appendingPathComponent(photo.fileName, isDirectory: false)
+        url(for: PhotoFiles(photo))
     }
 
-    private func thumbnailURL(for photo: HikePhoto) -> URL {
-        thumbnailDirectory.appendingPathComponent(
-            photo.thumbnailFileName,
-            isDirectory: false
-        )
-    }
-
-    /// The same two paths from a snapshot of the names.
     private func url(for file: PhotoFiles) -> URL {
         directory.appendingPathComponent(file.fileName, isDirectory: false)
     }
@@ -226,7 +218,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         let key = photo.id.uuidString as NSString
         if let cached = thumbnails.object(forKey: key) { return cached }
 
-        let stored = thumbnailURL(for: photo)
+        let stored = thumbnailURL(for: PhotoFiles(photo))
         if let image = Self.decode(stored, maxPixelSize: Self.thumbnailMaxPixelSize) {
             cacheThumbnail(image, forKey: key)
             return image
