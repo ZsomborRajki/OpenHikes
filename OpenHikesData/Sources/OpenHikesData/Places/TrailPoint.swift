@@ -120,11 +120,16 @@ extension Hike {
         return TrailPlaceOrder.ordered(places, along: route)
     }
 
-    /// This hike's places, in no particular order. Empty for a hike that has
-    /// been deleted or detached.
+    /// This hike's places in the order they were marked, and by id where one
+    /// moment marked several, as an import does: the relationship has no order.
+    /// Sorted on every read. Empty for a hike that has been deleted or
+    /// detached.
     public var places: [TrailPlace] {
         guard isAttached else { return [] }
-        return (trailPoints ?? []).map(\.place)
+        return (trailPoints ?? [])
+            .map { (createdAt: $0.createdAt, place: $0.place) }
+            .sorted { ($0.createdAt, $0.place.id) < ($1.createdAt, $1.place.id) }
+            .map(\.place)
     }
 
     /// Replaces this hike's places with `places`: what a save and an import do.
