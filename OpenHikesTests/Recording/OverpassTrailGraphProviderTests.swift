@@ -16,32 +16,23 @@ private actor OverpassRequestRecorder {
     }
 }
 
-nonisolated private enum RateLimitFixture {
-    static let statusCode = 429
-    static let responseCount = 2
-}
-
+/// A `429` for every request, the first asking for a longer wait than the
+/// second, and each sent once its gate is open.
 private actor ConsecutiveRateLimitTransport {
+    private static let statusCode = 429
+
+    let longerWait = TestGate()
+    let shorterWait = TestGate()
     private(set) var requestCount = 0
 
     func response() async -> OverpassHTTPResponse {
         requestCount += 1
-        let requestIndex = requestCount
-        if requestIndex == 1 {
-            while requestCount < RateLimitFixture.responseCount {
-                await Task.yield()
-            }
-            return OverpassHTTPResponse(
-                data: Data(),
-                statusCode: RateLimitFixture.statusCode,
-                headers: ["retry-after": "120"]
-            )
-        }
-        try? await Task.sleep(for: .milliseconds(25))
+        let isFirst = requestCount == 1
+        await (isFirst ? longerWait : shorterWait).wait()
         return OverpassHTTPResponse(
             data: Data(),
-            statusCode: RateLimitFixture.statusCode,
-            headers: ["retry-after": "10"]
+            statusCode: Self.statusCode,
+            headers: ["retry-after": isFirst ? "120" : "10"]
         )
     }
 }
@@ -368,30 +359,22 @@ struct OverpassTrailGraphProviderTests {
         let firstRequest = Task {
             try await provider.prefetch(around: first)
         }
+        await settleDelegateHop(until: "the first request to go out") { transport.longerWait.isHolding }
         let secondRequest = Task {
             try await provider.prefetch(around: second)
         }
-        for request in [firstRequest, secondRequest] {
-            do {
-                try await request.value
-                Issue.record("A scripted 429 unexpectedly succeeded.")
-            } catch let error as TrailGraphProviderError {
-                guard case .rateLimited = error else {
-                    Issue.record("Expected a rate-limit error, got \(error).")
-                    continue
-                }
-            }
-        }
+        await settleDelegateHop(until: "the second request to go out") { transport.shorterWait.isHolding }
 
-        do {
+        // The shorter wait is sent once the longer one is on record: the other
+        // way round, a provider that keeps the latest would pass too.
+        let longest = TrailGraphProviderError.rateLimited(retryAfter: 120)
+        transport.longerWait.open()
+        await #expect(throws: longest) { try await firstRequest.value }
+        transport.shorterWait.open()
+        await #expect(throws: longest) { try await secondRequest.value }
+
+        await #expect(throws: longest, "the provider holds to the longer wait") {
             try await provider.prefetch(around: third)
-            Issue.record("The provider ignored its retry floor.")
-        } catch let error as TrailGraphProviderError {
-            guard case .rateLimited(let retryAfter) = error else {
-                Issue.record("Expected a rate-limit error, got \(error).")
-                return
-            }
-            #expect(retryAfter == 120)
         }
         #expect(await transport.requestCount == 2)
     }

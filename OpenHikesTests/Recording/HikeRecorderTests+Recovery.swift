@@ -259,24 +259,22 @@ extension HikeRecorderTests {
 
     @Test("a second Stop cannot start another persistence operation")
     func stopIsNotReentrant() async throws {
-        let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: .empty,
-                cachedGraphDelay: .milliseconds(100)
-            )
-        )
+        let recorder = makeRecorder(trailGraphProvider: StubTrailGraphProvider(graph: .empty))
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
         clock.advance(by: 10)
         source.deliver(fix(latitude: 47.6302))
+        let write = TestGate()
+        recorder.journalQueue.enqueue { await write.wait() }
 
         // The id rather than the hike: a model does not cross out of a task.
         let firstStop = Task { try await recorder.stop().id }
-        // A bare `while … { await Task.yield() }` has no deadline: if the
-        // phase never arrives the test hangs instead of failing.
-        await settleDelegateHop(until: "the first Stop to reach saving") {
+        await settleDelegateHop(until: "the first Stop to wait on the journal") {
             recorder.phase == .saving
         }
+        // Runs once this test waits, which a second Stop that is refused never
+        // makes it do. One let in would wait behind the gate as well.
+        Task { @MainActor in write.open() }
         do {
             _ = try await recorder.stop()
             Issue.record("a second Stop should be refused while saving")
@@ -289,6 +287,7 @@ extension HikeRecorderTests {
             Issue.record("the second Stop returned an unexpected error")
             return
         }
+        #expect(recorder.phase == .saving, "refused while the first was still saving")
         let savedID = try await firstStop.value
         let saved = try context.fetch(FetchDescriptor<Hike>())
         let hike = try #require(saved.first { $0.id == savedID })

@@ -50,13 +50,10 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
     private struct State {
         var responder: (@Sendable (URL) -> Response)?
         var requests: [URLRequest] = []
-        /// Held open until the test releases them, so two overlapping
-        /// requests for the same tile can be observed as overlapping.
-        var delay: Duration?
         /// Continuations waiting for the request count to reach a threshold.
         var requestWaiters: [(threshold: Int, continuation: CheckedContinuation<Void, Never>)] = []
         /// Set by ``holdResponses()``. While true, a response waits for
-        /// ``releaseResponses()`` instead of for a duration.
+        /// ``releaseResponses()``.
         var isHeld = false
         /// Responses parked by the gate above, resumed in order on release.
         var heldResponses: [CheckedContinuation<Void, Never>] = []
@@ -84,12 +81,8 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
         for continuation in staleHeld { continuation.resume() }
     }
 
-    /// Parks every response until ``releaseResponses()``.
-    ///
-    /// The alternative — ``setDelay(_:)`` — buys a test a fixed number of
-    /// milliseconds to do something before the response lands, which is a race
-    /// the test loses whenever the machine is busy enough. A gate has no such
-    /// window: the response cannot land until the test says so.
+    /// Parks every response until ``releaseResponses()``, so that what a test
+    /// does in between comes before the response on a busy machine too.
     static func holdResponses() {
         state.withLock { $0.isHeld = true }
     }
@@ -113,12 +106,6 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
     /// servers: a vector tile server and the raster template behind it.
     static func respond(_ responder: @escaping @Sendable (URL) -> Response) {
         state.withLock { $0.responder = responder }
-    }
-
-    /// Holds every response open for `duration`, so concurrent requests
-    /// genuinely overlap rather than completing one after another.
-    static func setDelay(_ duration: Duration?) {
-        state.withLock { $0.delay = duration }
     }
 
     static var requests: [URLRequest] { state.withLock { $0.requests } }
@@ -149,7 +136,7 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let request = request
-        let (response, delay, isHeld) = Self.state.withLock { state -> (Response?, Duration?, Bool) in
+        let (response, isHeld) = Self.state.withLock { state -> (Response?, Bool) in
             state.requests.append(request)
             let count = state.requests.count
             state.requestWaiters.removeAll { waiter in
@@ -159,7 +146,6 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
             }
             return (
                 state.responder.map { $0(request.url ?? URL(string: "https://example.invalid")!) },
-                state.delay,
                 state.isHeld
             )
         }
@@ -177,7 +163,6 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
 
         Task {
             if isHeld { await Self.waitForRelease() }
-            if let delay { try? await Task.sleep(for: delay) }
             self.deliver(response, for: url)
         }
     }
