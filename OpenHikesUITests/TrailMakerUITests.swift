@@ -261,7 +261,7 @@ extension TrailMakerUITests {
         let (app, map) = launchTrailMaker()
         let ends = Array(Self.trailSpots.prefix(2))
         drawTrailPoints(ends, on: map, in: app)
-        let length = element("trail-draft-length", in: app).label
+        let length = spokenTrailLength(in: app)
 
         // A third of the way along the straight leg between the two presses:
         // halfway is where the route's time bubble sits, which would take the
@@ -287,7 +287,7 @@ extension TrailMakerUITests {
             "a point appended to the end would have left row two at \(length)"
         )
         XCTAssertTrue(
-            (third.value as? String ?? "").contains(element("trail-draft-length", in: app).label),
+            (third.value as? String ?? "").contains(spokenTrailLength(in: app)),
             "the last row should sit at the trail's full length"
         )
     }

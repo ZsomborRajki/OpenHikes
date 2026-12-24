@@ -119,6 +119,22 @@ extension XCTestCase {
         }
     }
 
+    /// The route's length as VoiceOver hears it, which is how a stop's row says
+    /// its distance: the first figure of the header's value.
+    @MainActor
+    func spokenTrailLength(
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> String {
+        let header = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Route"))
+            .firstMatch
+        let length = (header.value as? String ?? "").components(separatedBy: ", ")[0]
+        XCTAssertFalse(length.isEmpty, "the header should say how long the route is", file: file, line: line)
+        return length
+    }
+
     /// Opens the trail maker and drops a pin, which opens its place card: a
     /// sheet that leaves the map and its controls live behind it.
     @MainActor

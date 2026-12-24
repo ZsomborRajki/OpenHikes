@@ -5,9 +5,9 @@
 //  What a stop says in words: its heading and the line under it, on its row,
 //  its card and its pin.
 //
-//  Every figure is compared with what the app's own formatters print, never
-//  with a literal: the simulator CI runs on measures in feet, and this
-//  machine's in metres.
+//  A figure is compared with what the app's own formatters print, or with a
+//  literal in a region the test names: the simulator CI runs on measures in
+//  feet, and this machine's in metres.
 //
 
 import CoreLocation
@@ -139,6 +139,46 @@ struct TrailStopLineTests {
         #expect(!numbered.contains("Stop 3"), "the heading has already said it")
     }
 
+    @Test("VoiceOver hears a stop's height and distance with their units in words", arguments: [
+        ("en_IE", 5400.0, "Stop 2, 1,420 metres, 5.4 kilometres"),
+        ("en_IE", 850.0, "Stop 2, 1,420 metres, 850 metres"),
+        ("en_US", 5400.0, "Stop 2, 4,659 feet, 3.4 miles"),
+        ("en_US", 100.0, "Stop 2, 4,659 feet, 350 feet"),
+    ])
+    func theSpokenLineSaysItsUnitsInWords(_ region: String, meters: Double, expected: String) {
+        let spoken = TrailStopLine.spokenDetail(
+            of: Self.stop(named: "Kühroint", height: 1420),
+            as: .stop(number: 2),
+            along: meters,
+            locale: Locale(identifier: region)
+        )
+        #expect(spoken == expected)
+    }
+
+    @Test("VoiceOver hears a heading made of a height with its unit in words", arguments: [
+        ("en_IE", "Point at 1,420 metres"),
+        ("en_US", "Point at 4,659 feet"),
+    ])
+    func theSpokenHeadingSaysItsUnitInWords(_ region: String, expected: String) {
+        let locale = Locale(identifier: region)
+        let unnamed = Self.stop(height: 1420)
+        #expect(TrailStopLine.spokenHeading(of: unnamed, as: .stop(number: 3), locale: locale) == expected)
+        #expect(TrailStopLine.spokenHeading(of: unnamed, as: .start, locale: locale) == "Start")
+        let named = Self.stop(named: "Kühroint", height: 1420)
+        #expect(TrailStopLine.spokenHeading(of: named, as: .stop(number: 3), locale: locale) == "Kühroint")
+    }
+
+    @Test("a pin is spoken as its row is")
+    func aPinIsSpokenAsItsRow() {
+        let stop = Self.stop(height: 1420)
+        let role = TrailStopRole.stop(number: 3)
+        let pin = TrailDraftWaypointAnnotation(
+            TrailDraftPinFacts(waypoint: stop, role: role, number: 3, distanceAlongLineMeters: 5400)
+        )
+        #expect(pin.title == TrailStopLine.spokenHeading(of: stop, as: role))
+        #expect(pin.subtitle == TrailStopLine.spokenDetail(of: stop, as: role, along: 5400))
+    }
+
     /// The card a tap on a stop's pin opens is headed like its row.
     @Test("a stop's card is headed like its row")
     func theCardAgreesWithTheRow() throws {
@@ -151,16 +191,14 @@ struct TrailStopLineTests {
 
         for (index, waypoint) in draft.waypoints.enumerated() {
             let role = draft.role(ofWaypointAt: index)
+            let along = draft.distanceAlongLine(toWaypointAt: index)
             let card = try #require(TrailPlaceCard(.stop(waypoint.id), in: draft, droppedPin: nil))
             #expect(card.title == TrailStopLine.heading(of: waypoint, as: role))
             #expect(
-                card.subtitle == TrailStopLine.detail(
-                    of: waypoint,
-                    as: role,
-                    along: draft.distanceAlongLine(toWaypointAt: index),
-                    saysStopNumber: true
-                )
+                card.subtitle == TrailStopLine.detail(of: waypoint, as: role, along: along, saysStopNumber: true)
             )
+            #expect(card.spokenTitle == TrailStopLine.spokenHeading(of: waypoint, as: role))
+            #expect(card.spokenSubtitle == TrailStopLine.spokenDetail(of: waypoint, as: role, along: along))
         }
     }
 }
