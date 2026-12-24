@@ -128,11 +128,10 @@ struct HikeLinkThinningTests {
         for (run, points) in runs.enumerated() {
             for point in points { runAt[Self.key(point.latitude)] = run }
         }
+        let runOf = drawn.points.map { runAt[Self.key($0.latitude)] }
+        #expect(!runOf.contains(nil))
+        // A break wherever the next point is another run's, and nowhere else.
+        #expect(drawn.breaks == runOf.indices.dropFirst().filter { runOf[$0] != runOf[$0 - 1] })
         #expect(!drawn.lines.isEmpty)
-        let joined = drawn.lines.filter { line in
-            let walked = Set(line.map { runAt[Self.key($0.latitude)] })
-            return walked.count != 1 || walked.contains(nil)
-        }
-        #expect(joined.isEmpty)
     }
 }
