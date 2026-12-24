@@ -324,13 +324,7 @@ extension RouteReviewPauseTests {
     }
 
     private var alternative: TrailMatchAlternative {
-        let points = [onTrail(fix(0)), onTrail(fix(1))]
-        return TrailMatchAlternative(
-            id: 0,
-            points: points,
-            distanceMeters: RouteGeometry.lengthMeters(of: points.map(\.coordinate)),
-            trailNames: ["North Fork"]
-        )
+        TrailMatchAlternative(id: 0, points: [onTrail(fix(0)), onTrail(fix(1))], trailNames: ["North Fork"])
     }
 
     @Test("a pause after an ambiguous leg starts no snapped section of its own")

@@ -122,9 +122,9 @@ struct TrailJunctionRealProviderTests {
         #expect(!found.isPartial)
         #expect(database.requests.isEmpty)
         // And a second read goes by the cache, whole.
-        #expect(await provider.hasCompleteCachedGraph(
-            covering: TrailJunctionFinder.corridor(along: Self.line, for: provider)
-        ))
+        let corridor = TrailJunctionFinder.corridor(along: Self.line, for: provider)
+        #expect(!corridor.isEmpty)
+        for coordinate in corridor { #expect(await provider.isKept(around: coordinate)) }
         let again = try await TrailJunctionFinder.find(along: Self.line, from: provider)
         #expect(again.junctions.count == 1)
     }

@@ -257,12 +257,12 @@ struct TrailMatcherJunctionTests {
         )
         let transition = try #require(scored)
 
-        #expect(transition.coordinates.contains { coordinate in
+        #expect(transition.path.coordinates.contains { coordinate in
             coordinate.latitude.isApproximatelyEqual(to: 47.6309, absoluteTolerance: 0.000001)
                 && coordinate.longitude.isApproximatelyEqual(to: 12.8600, absoluteTolerance: 0.000001)
         })
-        #expect(transition.distanceMeters.isApproximatelyEqual(to: 46.35, absoluteTolerance: 1.5))
-        #expect(transition.trailNames.sorted() == ["East Zag", "West Zag"])
+        #expect(transition.path.distanceMeters.isApproximatelyEqual(to: 46.35, absoluteTolerance: 1.5))
+        #expect(transition.path.trailNames.sorted() == ["East Zag", "West Zag"])
     }
 
     /// The same walk end to end still loses the apex — and now says so.
@@ -328,7 +328,8 @@ struct TrailMatcherJunctionTests {
                 && drawn.longitude.isApproximatelyEqual(to: 12.8600, absoluteTolerance: 0.000001)
         })
         #expect(alternative.trailNames == ["East Zag", "West Zag"])
-        #expect(alternative.distanceMeters.isApproximatelyEqual(to: 46.35, absoluteTolerance: 1.5))
+        let offeredMeters = RouteGeometry.lengthMeters(of: alternative.points.map(\.coordinate))
+        #expect(offeredMeters.isApproximatelyEqual(to: 46.35, absoluteTolerance: 1.5))
 
         // And the review screen presents it as a real choice: keep the GPS
         // line that is drawn today, or take the trail round the corner.

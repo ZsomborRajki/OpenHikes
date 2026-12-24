@@ -64,11 +64,7 @@ actor StubTrailGraphProvider: TrailGraphProviding {
         return graph
     }
 
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        true
-    }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
 
     func prefetches() -> [TrailGraphRegion] {
         prefetchedRegions
@@ -103,11 +99,7 @@ actor ScriptedTrailGraphProvider: TrailGraphProviding {
         .empty
     }
 
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        true
-    }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
 
     func attemptCount() -> Int {
         attempts
@@ -143,11 +135,7 @@ actor CancellingTrailGraphProvider: TrailGraphProviding {
         nil
     }
 
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        false
-    }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
 
     func attemptCount() -> Int {
         attempts
@@ -189,11 +177,7 @@ actor RefusingTrailGraphProvider: TrailGraphProviding {
         nil
     }
 
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        false
-    }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
 
     func attemptCount() -> Int {
         attempts
@@ -230,11 +214,7 @@ actor CountingTrailGraphProvider: TrailGraphProviding {
         return graph
     }
 
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        true
-    }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
 
     func fetchCount() -> Int {
         fetches
@@ -291,10 +271,9 @@ actor RegionalTrailGraphProvider: TrailGraphProviding {
         return merged
     }
 
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        Set(coordinates.compactMap(region(containing:))).isDisjoint(with: withheld)
+    func isKept(around coordinate: CLLocationCoordinate2D) -> Bool {
+        guard let region = region(containing: coordinate) else { return false }
+        return !withheld.contains(region)
     }
 
     /// The region arriving, as when the signal comes back.
@@ -332,9 +311,7 @@ actor ReconnectingTrailGraphProvider: TrailGraphProviding {
         nil
     }
 
-    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
-        false
-    }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
 
     func reconnect() {
         isConnected = true

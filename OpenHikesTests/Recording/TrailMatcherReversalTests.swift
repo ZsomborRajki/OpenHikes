@@ -129,9 +129,9 @@ struct TrailMatcherReversalTests {
         let scored = index.transition(from: from, to: to, parameters: parameters)
         let transition = try #require(scored)
 
-        #expect(transition.distanceMeters < 0.1)
-        #expect(transition.coordinates.count == 2)
-        for coordinate in transition.coordinates {
+        #expect(transition.path.distanceMeters < 0.1)
+        #expect(transition.path.coordinates.count == 2)
+        for coordinate in transition.path.coordinates {
             #expect(try distance(from: coordinate, toNode: 3, in: index) > 7.9)
         }
     }
@@ -184,8 +184,8 @@ struct TrailMatcherReversalTests {
         let across = index.transition(from: from, to: to, parameters: parameters)
         let scored = index.transition(from: from, to: along, parameters: parameters)
 
-        #expect(across.map(\.distanceMeters) == nil)
-        #expect(try #require(scored).distanceMeters < 0.1)
+        #expect(across.map(\.path.distanceMeters) == nil)
+        #expect(try #require(scored).path.distanceMeters < 0.1)
     }
 
     /// The recording of the second test over the stretch drawn twice: nothing
@@ -240,8 +240,8 @@ struct TrailMatcherReversalTests {
         let scored = index.transition(from: from, to: to, parameters: parameters)
         let transition = try #require(scored)
 
-        #expect(transition.distanceMeters.isApproximatelyEqual(to: 8, absoluteTolerance: 0.1))
-        for coordinate in transition.coordinates {
+        #expect(transition.path.distanceMeters.isApproximatelyEqual(to: 8, absoluteTolerance: 0.1))
+        for coordinate in transition.path.coordinates {
             #expect(try distance(from: coordinate, toNode: 3, in: index) > 7.9)
         }
     }

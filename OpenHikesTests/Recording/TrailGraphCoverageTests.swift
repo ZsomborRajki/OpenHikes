@@ -24,8 +24,8 @@ private actor GraphRequestRecorder {
 
 @Suite("Trail graph coverage")
 struct TrailGraphCoverageTests {
-    @Test("a route is complete only once every region it crosses is cached")
-    func completenessTracksEveryRegionOnTheRoute() async throws {
+    @Test("a region is kept once it is downloaded, until it expires, whatever is kept beside it")
+    func keptIsAskedOfOneRegion() async throws {
         let directory = Self.makeDirectory("coverage")
         defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = GraphRequestRecorder()
@@ -43,29 +43,26 @@ struct TrailGraphCoverageTests {
         }
         let (west, east) = try Self.adjacentRegionCoordinates(for: provider)
 
-        var complete = await provider.hasCompleteCachedGraph(
-            covering: [west, east]
-        )
-        #expect(!complete)
+        #expect(await !provider.isKept(around: west))
+        #expect(await !provider.isKept(around: east))
 
         try await provider.prefetch(around: west)
         // Half a route's worth of graph still merges into a usable match, but
         // it can't measure the half nobody downloaded.
-        complete = await provider.hasCompleteCachedGraph(covering: [west, east])
-        #expect(!complete)
+        #expect(await provider.isKept(around: west))
+        #expect(await !provider.isKept(around: east))
         #expect(await recorder.count == 1)
-        #expect(await provider.hasCompleteCachedGraph(covering: [west]))
 
         try await provider.prefetch(around: east)
-        complete = await provider.hasCompleteCachedGraph(covering: [west, east])
-        #expect(complete)
+        #expect(await provider.isKept(around: west))
+        #expect(await provider.isKept(around: east))
         #expect(await recorder.count == 2)
 
         // Matching falls back to an expired graph rather than losing the
         // trail; a measurement refetches instead of reporting stale tagging.
         clock.advance(by: Self.beyondCacheLifetime)
-        complete = await provider.hasCompleteCachedGraph(covering: [west, east])
-        #expect(!complete)
+        #expect(await !provider.isKept(around: west))
+        #expect(await !provider.isKept(around: east))
     }
 
     @Test("assembling a route's graph downloads each missing region once")

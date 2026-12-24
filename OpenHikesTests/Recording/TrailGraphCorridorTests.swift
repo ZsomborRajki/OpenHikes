@@ -264,7 +264,5 @@ private struct SlippyRegionProvider: TrailGraphProviding {
         covering coordinates: [CLLocationCoordinate2D]
     ) -> TrailGraph? { nil }
 
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool { true }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
 }

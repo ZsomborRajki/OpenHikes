@@ -9,7 +9,6 @@ import OpenHikesData
 nonisolated struct TrailMatchAlternative: Equatable, Sendable {
     let id: Int
     let points: [RecordingPoint]
-    let distanceMeters: Double
     let trailNames: [String]
 }
 
@@ -37,34 +36,14 @@ nonisolated struct TrailMatchLeg: Sendable {
     let trailNames: [String]
     /// Whether the ground this leg spans went unobserved, so every choice
     /// offered for it is an inference.
-    let isInferred: Bool
+    var isInferred = false
     /// How long the recording went without a fix across this leg. `nil` unless
     /// ``isInferred``.
-    let unobservedDuration: TimeInterval?
+    var unobservedDuration: TimeInterval?
     /// Whether the matcher found a mapped route across the leg. One that is
     /// `isInferred` and not bridged is a straight line through a stretch
     /// nothing is known about.
-    let isBridged: Bool
-
-    init(
-        index: Int,
-        defaultPoints: [RecordingPoint],
-        rawPoints: [RecordingPoint],
-        alternatives: [TrailMatchAlternative],
-        trailNames: [String],
-        isInferred: Bool = false,
-        unobservedDuration: TimeInterval? = nil,
-        isBridged: Bool = false
-    ) {
-        self.index = index
-        self.defaultPoints = defaultPoints
-        self.rawPoints = rawPoints
-        self.alternatives = alternatives
-        self.trailNames = trailNames
-        self.isInferred = isInferred
-        self.unobservedDuration = unobservedDuration
-        self.isBridged = isBridged
-    }
+    var isBridged = false
 }
 
 nonisolated struct TrailMatchResult: Sendable {

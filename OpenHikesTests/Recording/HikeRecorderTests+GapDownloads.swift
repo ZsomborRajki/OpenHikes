@@ -167,9 +167,7 @@ private actor PartlyDownloadedTrailGraphProvider: TrailGraphProviding {
         nil
     }
 
-    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
-        false
-    }
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
 
     func downloadedGraph(around coordinate: CLLocationCoordinate2D) -> TrailGraph? {
         guard let region = region(containing: coordinate), held.contains(region) else { return nil }

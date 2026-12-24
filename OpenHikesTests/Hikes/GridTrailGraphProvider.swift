@@ -56,8 +56,9 @@ actor GridTrailGraphProvider: TrailGraphProviding {
         return merged
     }
 
-    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
-        Set(coordinates.compactMap(region(containing:))).isSubset(of: fetched)
+    func isKept(around coordinate: CLLocationCoordinate2D) -> Bool {
+        guard let region = region(containing: coordinate) else { return false }
+        return fetched.contains(region)
     }
 
     func downloadedGraph(around coordinate: CLLocationCoordinate2D) -> TrailGraph? {

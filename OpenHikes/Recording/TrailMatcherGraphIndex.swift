@@ -46,18 +46,21 @@ nonisolated struct TrailMatcherCandidate: Comparable {
     }
 }
 
-nonisolated struct TrailMatcherTransitionAlternative {
+/// One path along the graph from one fix to the next.
+nonisolated struct TrailMatcherPath {
     let distanceMeters: Double
     let coordinates: [CLLocationCoordinate2D]
+    /// In the order they are walked, each once.
     let trailNames: [String]
+    /// The edges walked, which tell one path from another.
+    let signature: [TrailMatcherGraphIndex.Traversal]
 }
 
 nonisolated struct TrailMatcherTransition {
-    let distanceMeters: Double
-    let coordinates: [CLLocationCoordinate2D]
+    let path: TrailMatcherPath
     let likelihoodMargin: Double
-    let trailNames: [String]
-    let alternatives: [TrailMatcherTransitionAlternative]
+    /// ``path`` again and its runner-up, for a sparse transition only.
+    let alternatives: [TrailMatcherPath]
 }
 
 nonisolated struct TrailMatcherTransitionParameters {
@@ -82,13 +85,6 @@ nonisolated struct TrailMatcherGraphIndex {
     struct Traversal: Hashable {
         let edgeIndex: Int
         let isForward: Bool
-    }
-
-    struct PathOption {
-        let distance: Double
-        let coordinates: [CLLocationCoordinate2D]
-        let signature: [Traversal]
-        let trailNames: [String]
     }
 
     struct Endpoint {
@@ -210,21 +206,21 @@ nonisolated extension TrailMatcherGraphIndex {
         to end: TrailMatcherCandidate,
         parameters: TrailMatcherTransitionParameters
     ) -> TrailMatcherTransition? {
-        var options: [PathOption] = []
+        var options: [TrailMatcherPath] = []
         let startEdge = edges[start.edgeIndex]
         let endEdge = edges[end.edgeIndex]
         if start.edgeIndex == end.edgeIndex {
             options.append(
-                PathOption(
-                    distance: abs(end.offsetMeters - start.offsetMeters),
+                TrailMatcherPath(
+                    distanceMeters: abs(end.offsetMeters - start.offsetMeters),
                     coordinates: [start.projectedCoordinate, end.projectedCoordinate],
+                    trailNames: startEdge.displayName.map { [$0] } ?? [],
                     signature: [
                         Traversal(
                             edgeIndex: start.edgeIndex,
                             isForward: end.offsetMeters >= start.offsetMeters
                         ),
-                    ],
-                    trailNames: startEdge.displayName.map { [$0] } ?? []
+                    ]
                 )
             )
         }
@@ -235,10 +231,10 @@ nonisolated extension TrailMatcherGraphIndex {
             endEdge: endEdge,
             parameters: parameters
         ))
-        var unique: OrderedDictionary<[Traversal], PathOption> = [:]
-        for option in options where option.distance <= parameters.maximumDistance {
+        var unique: OrderedDictionary<[Traversal], TrailMatcherPath> = [:]
+        for option in options where option.distanceMeters <= parameters.maximumDistance {
             if let existing = unique[option.signature] {
-                if option.distance < existing.distance {
+                if option.distanceMeters < existing.distanceMeters {
                     unique[option.signature] = option
                 }
             } else {
@@ -246,14 +242,17 @@ nonisolated extension TrailMatcherGraphIndex {
             }
         }
         let ranked = unique.values.sorted { lhs, rhs in
-            let lhsError = abs(lhs.distance - parameters.expectedDistance)
-            let rhsError = abs(rhs.distance - parameters.expectedDistance)
-            if lhsError == rhsError { return lhs.distance < rhs.distance }
+            let lhsError = abs(lhs.distanceMeters - parameters.expectedDistance)
+            let rhsError = abs(rhs.distanceMeters - parameters.expectedDistance)
+            if lhsError == rhsError { return lhs.distanceMeters < rhs.distanceMeters }
             return lhsError < rhsError
         }
         guard let best = ranked.first else { return nil }
-        let margin = computeLikelihoodMargin(ranked: ranked, parameters: parameters)
-        return makeTransitionResult(best: best, ranked: ranked, likelihoodMargin: margin, parameters: parameters)
+        return TrailMatcherTransition(
+            path: best,
+            likelihoodMargin: computeLikelihoodMargin(ranked: ranked, parameters: parameters),
+            alternatives: parameters.isSparse ? Array(ranked.prefix(2)) : []
+        )
     }
 
     private mutating func collectNodePathOptions(
@@ -262,11 +261,11 @@ nonisolated extension TrailMatcherGraphIndex {
         startEdge: TrailGraphEdge,
         endEdge: TrailGraphEdge,
         parameters: TrailMatcherTransitionParameters
-    ) -> [PathOption] {
+    ) -> [TrailMatcherPath] {
         let startEndpoints = endpoints(ofEdge: start.edgeIndex, atOffset: start.offsetMeters)
         let endEndpoints = endpoints(ofEdge: end.edgeIndex, atOffset: end.offsetMeters)
         let optionLimit = parameters.isSparse ? 5 : 1
-        var options: [PathOption] = []
+        var options: [TrailMatcherPath] = []
         for startEndpoint in startEndpoints {
             for endEndpoint in endEndpoints {
                 let available = parameters.maximumDistance
@@ -297,9 +296,10 @@ nonisolated extension TrailMatcherGraphIndex {
                             + [endEdge.displayName]
                     ).compactMap(\.self)
                     options.append(
-                        PathOption(
-                            distance: startEndpoint.cost + path.distance + endEndpoint.cost,
+                        TrailMatcherPath(
+                            distanceMeters: startEndpoint.cost + path.distance + endEndpoint.cost,
                             coordinates: TrailMatcher.deduplicated(coordinates),
+                            trailNames: OrderedSet(names).elements,
                             signature: pathSignature(
                                 start: start,
                                 startEndpoint: startEndpoint,
@@ -310,8 +310,7 @@ nonisolated extension TrailMatcherGraphIndex {
                                     parameters.startEndpointTolerance,
                                     parameters.endEndpointTolerance
                                 )
-                            ),
-                            trailNames: OrderedSet(names).elements
+                            )
                         )
                     )
                 }
@@ -321,43 +320,19 @@ nonisolated extension TrailMatcherGraphIndex {
     }
 
     private func computeLikelihoodMargin(
-        ranked: [PathOption],
+        ranked: [TrailMatcherPath],
         parameters: TrailMatcherTransitionParameters
     ) -> Double {
         guard parameters.isSparse, ranked.count > 1,
               let best = ranked.first else { return .infinity }
-        let bestError = abs(best.distance - parameters.expectedDistance)
-        let nextError = abs(ranked[1].distance - parameters.expectedDistance)
+        let bestError = abs(best.distanceMeters - parameters.expectedDistance)
+        let nextError = abs(ranked[1].distanceMeters - parameters.expectedDistance)
         let similarlyLong = !parameters.hasDistanceEvidence
-            && abs(ranked[1].distance - best.distance)
-                <= max(ranked[1].distance, best.distance) * Self.similarityThresholdFraction
+            && abs(ranked[1].distanceMeters - best.distanceMeters)
+                <= max(ranked[1].distanceMeters, best.distanceMeters) * Self.similarityThresholdFraction
         return similarlyLong
             ? 0
             : max(0, (nextError - bestError) / parameters.beta)
-    }
-
-    private func makeTransitionResult(
-        best: PathOption,
-        ranked: [PathOption],
-        likelihoodMargin: Double,
-        parameters: TrailMatcherTransitionParameters
-    ) -> TrailMatcherTransition {
-        let alternatives: [TrailMatcherTransitionAlternative] = parameters.isSparse
-            ? ranked.prefix(2).map { alt in
-                TrailMatcherTransitionAlternative(
-                    distanceMeters: alt.distance,
-                    coordinates: alt.coordinates,
-                    trailNames: alt.trailNames.sorted()
-                )
-            }
-            : []
-        return TrailMatcherTransition(
-            distanceMeters: best.distance,
-            coordinates: best.coordinates,
-            likelihoodMargin: likelihoodMargin,
-            trailNames: best.trailNames,
-            alternatives: alternatives
-        )
     }
 
     /// The edges an option walks, in order and each in its direction, leaving

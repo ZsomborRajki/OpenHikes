@@ -44,32 +44,18 @@ nonisolated extension TrailMatcher {
     ) -> MatchLeg {
         let previousIndex = indexInPoints - 1
         let gap = isGap(from: points[previousIndex], to: points[indexInPoints])
-        guard let previous = selection.selected[previousIndex],
-              let current = selection.selected[indexInPoints],
-              selection.blockIDs[previousIndex] == selection.blockIDs[indexInPoints],
-              !points[indexInPoints].flags.contains(.resumed)
-        else {
-            return MatchLeg(
-                transition: nil,
-                isConfident: false,
-                isGap: gap
-            )
-        }
         let parameters = transitionParameters(
             from: points[previousIndex],
             to: points[indexInPoints],
             evidenceDistance: evidenceDistance
         )
-        guard let transition = index.transition(
-            from: previous,
-            to: current,
-            parameters: parameters
-        ) else {
-            return MatchLeg(
-                transition: nil,
-                isConfident: false,
-                isGap: gap
-            )
+        guard let previous = selection.selected[previousIndex],
+              let current = selection.selected[indexInPoints],
+              selection.blockIDs[previousIndex] == selection.blockIDs[indexInPoints],
+              !points[indexInPoints].flags.contains(.resumed),
+              let transition = index.transition(from: previous, to: current, parameters: parameters)
+        else {
+            return MatchLeg(transition: nil, isConfident: false, isGap: gap)
         }
         let confident =
             selection.scoreMargins[previousIndex] >= confidenceLogMargin
@@ -115,9 +101,9 @@ nonisolated extension TrailMatcher {
             let leg = legs[previousIndex]
             let coordinates: [CLLocationCoordinate2D]
             let trailNames: [String]
-            if leg.isConfident, let transition = leg.transition {
-                coordinates = transition.coordinates
-                trailNames = transition.trailNames
+            if leg.isConfident, let path = leg.transition?.path {
+                coordinates = path.coordinates
+                trailNames = path.trailNames
             } else {
                 coordinates = [
                     anchors[previousIndex].coordinate,
@@ -178,7 +164,7 @@ nonisolated extension TrailMatcher {
                 ? points[legIndex + 1].timestamp
                     .timeIntervalSince(points[legIndex].timestamp)
                 : nil,
-            isBridged: leg.isConfident && leg.transition != nil
+            isBridged: leg.isConfident
         )
     }
 
@@ -216,17 +202,16 @@ nonisolated extension TrailMatcher {
             toAnchor: toAnchor
         )
             .enumerated()
-            .map { alternativeIndex, alternative in
+            .map { alternativeIndex, path in
                 TrailMatchAlternative(
                     id: alternativeIndex,
                     points: recordingPoints(
-                        along: alternative.coordinates,
+                        along: path.coordinates,
                         from: fromAnchor,
                         to: toAnchor,
                         inferred: leg.isGap
                     ),
-                    distanceMeters: alternative.distanceMeters,
-                    trailNames: alternative.trailNames
+                    trailNames: path.trailNames.sorted()
                 )
             }
     }
@@ -238,21 +223,15 @@ nonisolated extension TrailMatcher {
         of transition: TrailMatcherTransition,
         fromAnchor: RecordingPoint,
         toAnchor: RecordingPoint
-    ) -> [TrailMatcherTransitionAlternative] {
+    ) -> [TrailMatcherPath] {
         guard transition.alternatives.isEmpty else { return transition.alternatives }
         let drawn = RouteGeometry.distanceMeters(
             from: fromAnchor.coordinate,
             to: toAnchor.coordinate
         )
-        guard transition.distanceMeters - drawn >= minimumDeclinedDetourMeters else {
+        guard transition.path.distanceMeters - drawn >= minimumDeclinedDetourMeters else {
             return []
         }
-        return [
-            TrailMatcherTransitionAlternative(
-                distanceMeters: transition.distanceMeters,
-                coordinates: transition.coordinates,
-                trailNames: transition.trailNames.sorted()
-            ),
-        ]
+        return [transition.path]
     }
 }

@@ -40,10 +40,6 @@ nonisolated struct BundledTrailGraphProvider: TrailGraphProviding {
         graph
     }
 
-    /// Always complete: the fixture is the whole world this provider knows.
-    func hasCompleteCachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> Bool {
-        true
-    }
+    /// Always: the fixture is the whole world this provider knows.
+    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
 }

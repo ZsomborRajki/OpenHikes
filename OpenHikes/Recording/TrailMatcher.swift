@@ -265,7 +265,7 @@ nonisolated private extension TrailMatcher {
                     else { continue }
                     let score = previousScores[previousIndex]
                         + transitionLogProbability(
-                            transition.distanceMeters,
+                            transition.path.distanceMeters,
                             parameters: parameters
                         )
                         + emissionLogProbability(

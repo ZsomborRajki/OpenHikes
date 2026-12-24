@@ -62,7 +62,7 @@ struct OverpassTrailGraphMemoryTests {
             try FileManager.default.removeItem(at: directory)
 
             for index in 0..<regionCount {
-                let held = await provider.hasCompleteCachedGraph(covering: [Self.coordinate(index)])
+                let held = await provider.isKept(around: Self.coordinate(index))
                 let shouldBeHeld = index >= regionCount - Self.memoryCapacity
                 #expect(held == shouldBeHeld, "region \(index) held: \(held)")
             }
@@ -80,10 +80,11 @@ struct OverpassTrailGraphMemoryTests {
             try await provider.prefetch(around: Self.coordinate(Self.memoryCapacity))
             try FileManager.default.removeItem(at: directory)
 
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate(0)]))
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate(1)]) == false)
-            let rest = (2...Self.memoryCapacity).map(Self.coordinate)
-            #expect(await provider.hasCompleteCachedGraph(covering: rest))
+            #expect(await provider.isKept(around: Self.coordinate(0)))
+            #expect(await provider.isKept(around: Self.coordinate(1)) == false)
+            for index in 2...Self.memoryCapacity {
+                #expect(await provider.isKept(around: Self.coordinate(index)), "region \(index) was let go of")
+            }
         }
     }
 
@@ -132,8 +133,8 @@ struct OverpassTrailGraphMemoryTests {
             try await provider.prefetch(around: Self.coordinate(Self.memoryCapacity))
             try FileManager.default.removeItem(at: directory)
 
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate(0)]))
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate(1)]) == false)
+            #expect(await provider.isKept(around: Self.coordinate(0)))
+            #expect(await provider.isKept(around: Self.coordinate(1)) == false)
         }
     }
 
@@ -143,12 +144,12 @@ struct OverpassTrailGraphMemoryTests {
             try await fill(provider)
             try await provider.prefetch(around: Self.coordinate(Self.memoryCapacity))
             try FileManager.default.removeItem(at: directory)
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate(0)]) == false)
+            #expect(await provider.isKept(around: Self.coordinate(0)) == false)
 
             try await provider.prefetch(around: Self.coordinate(0))
 
             #expect(await transport.callCount == Self.memoryCapacity + 2)
-            #expect(await provider.hasCompleteCachedGraph(covering: [Self.coordinate(0)]))
+            #expect(await provider.isKept(around: Self.coordinate(0)))
         }
     }
 
