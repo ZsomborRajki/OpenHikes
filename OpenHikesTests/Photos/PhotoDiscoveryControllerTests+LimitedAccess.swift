@@ -125,6 +125,43 @@ extension PhotoDiscoveryControllerTests {
         #expect(controller.selection == ["shared"])
     }
 
+    /// *Add* and *Select More Photos* are on one screen, so an import can be
+    /// running when the picker closes. A search would empty the list it works
+    /// through, and an import that ends on an empty list closes the sheet.
+    @Test("a picker closed during an import leaves its photos alone")
+    func pickerClosedDuringAnImport() async throws {
+        let gate = TestGate()
+        let sandbox = PhotoStoreSandbox()
+        let library = StubPhotoLibraryFixture(
+            access: .limited,
+            assets: [
+                PhotoDiscoveryFixture.asset("a", atStep: 2),
+                PhotoDiscoveryFixture.asset("b", atStep: 5),
+            ],
+            assetsSharedByPicker: [PhotoDiscoveryFixture.asset("shared", atStep: 4)],
+            dataGate: gate
+        )
+        let session = PhotoDiscoverySession(controller: PhotoDiscoveryController(reader: library))
+        let controller = session.controller
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
+        session.start()
+        await controller.searchUnlessAnswered(in: hike)
+        controller.toggle("b")
+        let importing = Task { @MainActor in await session.importChosen(into: hike, store: sandbox.store) }
+        await settleDelegateHop(until: "the import to reach its first photo") { gate.isHolding }
+
+        await controller.selectMorePhotos(in: hike, from: LimitedLibraryPresenter())
+
+        #expect(library.calls.withLock(\.limitedPickerPresentations) == 1)
+        #expect(controller.phase == .importing(completed: 0, total: 1))
+        gate.open()
+        await importing.value
+        #expect(library.calls.withLock(\.fetches) == 1)
+        #expect(controller.matches.map(\.id) == ["b"], "what was left out is still there to review")
+        #expect(session.isPresented)
+    }
+
     /// Closing the picker without sharing anything still costs a search, and
     /// that is the intended answer: what the picker reports is additions, and
     /// the same screen can take a photograph's access away, so only a fresh

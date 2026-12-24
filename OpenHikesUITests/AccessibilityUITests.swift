@@ -240,7 +240,8 @@ nonisolated final class AccessibilityUITests: XCTestCase {
 
     /// The photo-discovery sheet, a grid of pictures. A cell's label has to say
     /// when the photograph was taken and on what evidence it was placed,
-    /// because that is what a hiker decides on.
+    /// because that is what a hiker decides on. Under limited access, which
+    /// adds a sentence and a button to the grid.
     @MainActor
     func testPhotoDiscoveryIsReadable() throws {
         let app = launchApp(
@@ -248,6 +249,7 @@ nonisolated final class AccessibilityUITests: XCTestCase {
                 "--ui-test-expanded-sheet",
                 "--ui-test-import-gpx=\(UITestFixture.gpxName)",
                 "--ui-test-photo-library=3",
+                "--ui-test-shared-library-photos=2",
             ]
         )
         openHikeDetail(in: app)
@@ -280,6 +282,11 @@ nonisolated final class AccessibilityUITests: XCTestCase {
             cell.isSelected,
             "results arrive selected, and a tint is not something VoiceOver "
                 + "can see: the trait is what says so"
+        )
+
+        XCTAssertTrue(
+            element("photo-discovery-select-more-button", in: app).exists,
+            "a grid of the shared photos should offer to share more"
         )
 
         try audit(app)

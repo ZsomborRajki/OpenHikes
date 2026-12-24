@@ -49,6 +49,7 @@ extension AppLaunchEnvironmentTests {
         Argument(text: "--ui-test-seed-place-photos=1") { $0.seededPhotos.placeCount == 1 },
         Argument(text: "--ui-test-seed-recording=ThumseeLoop") { $0.seededRecordingFixtureName == "ThumseeLoop" },
         Argument(text: "--ui-test-seed-walks=HalfLoop") { $0.seededWalkFixtureName == "HalfLoop" },
+        Argument(text: "--ui-test-shared-library-photos=2") { $0.sharedLibraryPhotoCount == 2 },
         Argument(text: "--ui-test-tile-server") { $0.asksTileServer },
         Argument(text: "--ui-test-tips") { $0.showsTips },
         Argument(text: "--ui-test-trail-graph=ThumseeLoopTrails") { $0.trailGraphFixtureName == "ThumseeLoopTrails" },
@@ -99,6 +100,7 @@ extension AppLaunchEnvironmentTests {
         #expect(configuration.seededPhotos == SeededPhotoRequest())
         #expect(configuration.seededRecordingFixtureName == nil)
         #expect(configuration.seededWalkFixtureName == nil)
+        #expect(configuration.sharedLibraryPhotoCount == nil)
         #expect(configuration.stubbedLibraryPhotoCount == nil)
         #expect(configuration.trailGraphFixtureName == nil)
         #expect(configuration.trailPointScenarioName == nil)
