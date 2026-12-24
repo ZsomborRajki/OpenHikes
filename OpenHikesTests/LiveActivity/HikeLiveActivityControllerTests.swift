@@ -15,29 +15,33 @@ import Testing
 
 /// Records what the controller asked of ActivityKit.
 ///
-/// ``subject`` is what the *system* shows, not a memory of the calls made, so
-/// ``simulatePreviousLaunch(_:)`` leaves the app where a relaunch does: with a
-/// panel on screen that nothing in this process holds a handle to.
+/// ``shownSubjects`` is what the *system* shows, not a memory of the calls made,
+/// so ``simulatePreviousLaunch(_:)`` leaves the app where a relaunch does: with
+/// a panel on screen that nothing in this process holds a handle to.
 @MainActor
 final class StubHikeActivityPresenter: HikeActivityPresenting {
     enum Call: Equatable {
         case start(HikeActivityAttributes.Subject)
         case update(HikeActivityAttributes.ContentState)
         case end(finalState: HikeActivityAttributes.ContentState?, dismissAfter: TimeInterval?)
+        /// A sweep that took something down. One that found nothing changed
+        /// nothing, and is not recorded.
         case endUnowned(HikeActivityKind)
     }
 
     var areActivitiesEnabled = true
     private(set) var calls: [Call] = []
     private(set) var staleIntervals: [TimeInterval] = []
-    private var subject: HikeActivityAttributes.Subject?
-
-    var activeSubject: HikeActivityAttributes.Subject? { subject }
+    /// Every live panel, this process's and those an earlier one left. A walk's
+    /// closing figures are not live, and are not here.
+    private(set) var shownSubjects: [HikeActivityAttributes.Subject] = []
+    /// The panel this process has a handle to.
+    private var held: HikeActivityAttributes.Subject?
 
     /// Puts up a panel that this process never started. Not in ``calls``, because
     /// nothing here did it.
     func simulatePreviousLaunch(_ subject: HikeActivityAttributes.Subject) {
-        self.subject = subject
+        shownSubjects.append(subject)
     }
 
     var startedSubjects: [HikeActivityAttributes.Subject] {
@@ -87,7 +91,9 @@ final class StubHikeActivityPresenter: HikeActivityPresenting {
             refusesStarts -= 1
             return false
         }
-        subject = attributes.subject
+        held = attributes.subject
+        // One already up for the same walk is adopted.
+        if !shownSubjects.contains(attributes.subject) { shownSubjects.append(attributes.subject) }
         return true
     }
 
@@ -103,12 +109,15 @@ final class StubHikeActivityPresenter: HikeActivityPresenting {
         finalState: HikeActivityAttributes.ContentState?,
         dismissAfter: TimeInterval?
     ) {
-        subject = nil
+        shownSubjects.removeAll { $0 == held }
+        held = nil
         calls.append(.end(finalState: finalState, dismissAfter: dismissAfter))
     }
 
     func endUnowned(_ kind: HikeActivityKind) {
-        if kind.matches(subject) { subject = nil }
+        guard shownSubjects.contains(where: kind.matches) else { return }
+        shownSubjects.removeAll(where: kind.matches)
+        if kind.matches(held) { held = nil }
         calls.append(.endUnowned(kind))
     }
 }
@@ -156,7 +165,7 @@ struct HikeLiveActivityControllerTests {
         )
         controller.update(LiveActivityHarness.recordingRequest())
         await controller.settle()
-        #expect(presenter.activeSubject != nil)
+        #expect(!presenter.shownSubjects.isEmpty)
 
         defaults.set(false, forKey: SettingsSwitch.liveActivities.key)
         controller.update(LiveActivityHarness.recordingRequest(distanceMeters: 2000))

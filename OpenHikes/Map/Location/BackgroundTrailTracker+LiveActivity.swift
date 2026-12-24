@@ -37,8 +37,9 @@ extension BackgroundTrailTracker {
         )
     }
 
-    /// Takes a followed trail off the Lock Screen: at once, unless a walk that
-    /// ended passes its closing figures and how long they stay.
+    /// Takes a followed trail off the Lock Screen, one left behind by an earlier
+    /// launch included: at once, unless a walk that ended passes its closing
+    /// figures and how long they stay. An unowned panel always goes at once.
     func endFollowActivity(
         hikeID: UUID?,
         finalState: HikeActivityAttributes.ContentState? = nil,
@@ -47,14 +48,23 @@ extension BackgroundTrailTracker {
         guard let liveActivityController else { return }
         // Before the guard below: a refused follow has no active subject.
         liveActivityController.forgetRefusedFollow(hikeID: hikeID)
-        guard let active = liveActivityController.activeSubject,
-              !active.isRecording,
-              hikeID == nil || active.hikeID == hikeID
-        else { return }
+        guard let active = liveActivityController.activeSubject, !active.isRecording else {
+            if !mayShowAnotherWalk(than: hikeID) { liveActivityController.endUnowned(.following) }
+            return
+        }
+        guard hikeID == nil || active.hikeID == hikeID else { return }
         liveActivityController.end(
             subject: active,
             finalState: finalState,
             dismissAfter: dismissAfter
         )
+    }
+
+    /// Whether a panel this process does not hold may be that of a walk that
+    /// goes on: one along another trail than `hikeID`, or one the launch could
+    /// not read yet. The walk's next matched fix adopts it.
+    private func mayShowAnotherWalk(than hikeID: UUID?) -> Bool {
+        if walkSession?.owesLaunchRestore == true { return true }
+        return walkedHikeID != nil && walkedHikeID != hikeID
     }
 }

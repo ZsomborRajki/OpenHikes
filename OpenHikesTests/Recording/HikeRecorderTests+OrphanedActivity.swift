@@ -46,7 +46,7 @@ extension HikeRecorderTests {
 
         #expect(recorder.phase == .idle)
         #expect(harness.presenter.endUnownedKinds == [.recording])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
     @Test("a launch that finds no session and no panel does nothing")
@@ -65,8 +65,9 @@ extension HikeRecorderTests {
     /// its panel back at the next matched fix.
     @Test("a launch that finds no session leaves a followed trail's panel up")
     func missingSessionLeavesAFollowAlone() async {
+        let follow = HikeActivityAttributes.Subject.following(hikeID: UUID())
         let harness = orphanHarness(
-            leftBehind: .following(hikeID: UUID())
+            leftBehind: follow
         )
         let recorder = makeRecorder(liveActivityController: harness.controller)
 
@@ -74,7 +75,7 @@ extension HikeRecorderTests {
         await harness.controller.settle()
 
         #expect(harness.presenter.calls.isEmpty)
-        #expect(harness.presenter.activeSubject?.isRecording == false)
+        #expect(harness.presenter.shownSubjects == [follow])
     }
 
     /// Recovering publishes a snapshot, which makes the panel this process's own.
@@ -115,7 +116,7 @@ extension HikeRecorderTests {
 
         #expect(harness.presenter.calls.last == .end(finalState: nil, dismissAfter: nil))
         #expect(harness.presenter.endUnownedKinds.isEmpty)
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 
@@ -132,7 +133,7 @@ extension HikeRecorderTests {
 
         #expect(recorder.phase == .failed(.locationDenied))
         #expect(harness.presenter.endUnownedKinds == [.recording])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
     /// The start asked for here is an adoption in the real presenter: the
@@ -167,7 +168,7 @@ extension HikeRecorderTests {
             harness.presenter.startedSubjects == [.recording(sessionID: recoveredSessionID)]
         )
         #expect(
-            harness.presenter.activeSubject == .recording(sessionID: recoveredSessionID)
+            harness.presenter.shownSubjects == [.recording(sessionID: recoveredSessionID)]
         )
     }
 }

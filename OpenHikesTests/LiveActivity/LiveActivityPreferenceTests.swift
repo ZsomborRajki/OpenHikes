@@ -26,7 +26,7 @@ struct LiveActivityPreferenceTests {
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.recording])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
     /// Both kinds, where `HikeRecorder.endRecordingActivity(_:)` sweeps recordings
@@ -43,11 +43,11 @@ struct LiveActivityPreferenceTests {
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.following])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
-    @Test("turning the switch off with nothing running calls nothing")
-    func switchOffWithNothingRunningCallsNothing() async {
+    @Test("turning the switch off with nothing running takes nothing down")
+    func switchOffWithNothingRunningTakesNothingDown() async {
         let harness = LiveActivityHarness.harness()
 
         harness.defaults.set(false, forKey: SettingsSwitch.liveActivities.key)
@@ -68,7 +68,7 @@ struct LiveActivityPreferenceTests {
 
         #expect(harness.presenter.endCount == 1)
         #expect(harness.controller.activeSubject == nil)
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
     /// `UserDefaults.didChangeNotification` fires for every key in the suite, and
@@ -101,7 +101,7 @@ struct LiveActivityPreferenceTests {
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.recording])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
     /// The registration itself, which every other test here passes without: the
@@ -118,7 +118,7 @@ struct LiveActivityPreferenceTests {
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.recording])
-        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.presenter.shownSubjects.isEmpty)
     }
 
     /// Two assertions, because they fail for different reasons: a handler that
@@ -149,7 +149,7 @@ struct LiveActivityPreferenceTests {
         center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
 
         #expect(presenter.endUnownedKinds.isEmpty)
-        #expect(presenter.activeSubject != nil, "nothing is left to take the orphan down")
+        #expect(!presenter.shownSubjects.isEmpty, "nothing is left to take the orphan down")
     }
 
     /// An orphaned recording is what a resumed walk is about to adopt.
@@ -165,8 +165,8 @@ struct LiveActivityPreferenceTests {
 
         #expect(harness.presenter.calls.isEmpty)
         #expect(
-            harness.presenter.activeSubject
-                == .recording(sessionID: LiveActivityHarness.sessionID)
+            harness.presenter.shownSubjects
+                == [.recording(sessionID: LiveActivityHarness.sessionID)]
         )
     }
 }

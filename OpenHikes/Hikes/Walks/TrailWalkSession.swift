@@ -63,7 +63,7 @@ final class TrailWalkSession {
     @ObservationIgnored private(set) var walkedProfile: RouteProfile?
     @ObservationIgnored var lineLooks = WalkedLineLooks()
     @ObservationIgnored let context: ModelContext
-    @ObservationIgnored private let tracker: BackgroundTrailTracker?
+    @ObservationIgnored let tracker: BackgroundTrailTracker?
     @ObservationIgnored let clock: @Sendable () -> Date
     /// Which hike is the recorder's active draft. A closure, because the
     /// recorder is the one authority on that.
