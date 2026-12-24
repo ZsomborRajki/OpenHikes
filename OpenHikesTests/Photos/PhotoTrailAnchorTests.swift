@@ -29,41 +29,39 @@ struct PhotoTrailAnchorTests {
         // `HikeDetailView` parks the tracker at 0 when the profile is built,
         // before anything has been matched or dragged. Pinning to that would
         // put every photo at the trailhead.
-        #expect(PhotoTrailAnchor.distanceAlongRoute(live: nil, scrubbed: 0) == nil)
+        let profile = RouteProfile(route: Fixture.ridgeRoute)
+        #expect(PhotoTrailAnchor.coordinate(profile: profile, live: nil, scrubbed: 0) == nil)
     }
 
     @Test("a live match at the trailhead is a position")
-    func liveZeroIsAnAnchor() {
+    func liveZeroIsAnAnchor() throws {
         // The other side of the same coin: someone photographing the sign at
         // the start of the walk is at 0 for real.
-        #expect(PhotoTrailAnchor.distanceAlongRoute(live: 0, scrubbed: 0) == 0)
-    }
-
-    @Test("a scrub that has moved is a position")
-    func movedScrubIsAnAnchor() {
-        #expect(
-            PhotoTrailAnchor.distanceAlongRoute(
-                live: nil,
-                scrubbed: Self.scrubbedMeters
-            ) == Self.scrubbedMeters
-        )
+        let profile = RouteProfile(route: Fixture.ridgeRoute)
+        let trailhead = try #require(profile.coordinate(atDistance: 0))
+        let photo = try #require(PhotoTrailAnchor.coordinate(profile: profile, live: (0, trailhead), scrubbed: 0))
+        #expect(photo.latitude == trailhead.latitude)
+        #expect(photo.longitude == trailhead.longitude)
     }
 
     @Test("a live match outranks a scrub")
-    func liveWinsOverScrub() {
-        #expect(
-            PhotoTrailAnchor.distanceAlongRoute(
-                live: Self.liveMatchMeters,
-                scrubbed: Self.scrubbedMeters
-            ) == Self.liveMatchMeters
+    func liveWinsOverScrub() throws {
+        let profile = RouteProfile(route: Fixture.ridgeRoute)
+        let live = try Self.liveMatch(on: profile)
+        let photo = try #require(
+            PhotoTrailAnchor.coordinate(profile: profile, live: live, scrubbed: Self.scrubbedMeters)
         )
+        #expect(photo.latitude == live.coordinate.latitude)
+        #expect(photo.longitude == live.coordinate.longitude)
     }
 
     @Test("a nonsense distance anchors nothing")
-    func nonFiniteDistancesAreRefused() {
-        #expect(PhotoTrailAnchor.distanceAlongRoute(live: .nan, scrubbed: 0) == nil)
-        #expect(PhotoTrailAnchor.distanceAlongRoute(live: nil, scrubbed: .infinity) == nil)
-        #expect(PhotoTrailAnchor.distanceAlongRoute(live: -1, scrubbed: 0) == nil)
+    func nonFiniteDistancesAreRefused() throws {
+        let profile = RouteProfile(route: Fixture.ridgeRoute)
+        let point = try Self.liveMatch(on: profile).coordinate
+        #expect(PhotoTrailAnchor.coordinate(profile: profile, live: (.nan, point), scrubbed: 0) == nil)
+        #expect(PhotoTrailAnchor.coordinate(profile: profile, live: nil, scrubbed: .infinity) == nil)
+        #expect(PhotoTrailAnchor.coordinate(profile: profile, live: (-1, point), scrubbed: 0) == nil)
     }
 
     @Test("no profile means no coordinate")
@@ -113,21 +111,42 @@ struct PhotoTrailAnchorTests {
         #expect(RouteGeometry.distanceMeters(from: photo, to: readBack) < 0.01)
     }
 
-    /// The live point travels only with a distance a match could have. One
-    /// that fails the distance rule leaves the scrub in charge, read back
-    /// from its own distance, rather than lending its point to it.
-    @Test("a live match with no usable distance leaves the scrub its own point")
+    /// Matches nothing can be pinned to: two with a distance no match has, and
+    /// one whose point is no coordinate.
+    private static var unusableMatches: [PhotoTrailAnchor.LiveMatch] {
+        let stray = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)
+        return [(.nan, stray), (-1, stray), (liveMatchMeters, CLLocationCoordinate2D(latitude: 91, longitude: 0))]
+    }
+
+    /// Such a match leaves the scrub in charge, read back from its own
+    /// distance, rather than lending its point to it.
+    @Test("an unusable live match leaves the scrub its own point")
     func refusedLiveMatchLeavesTheScrub() throws {
         let profile = RouteProfile(route: Fixture.ridgeRoute)
-        let stray = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)
         let scrubbed = try #require(profile.coordinate(atDistance: Self.scrubbedMeters))
 
-        for distance in [Double.nan, -1] {
-            let photo = try #require(
-                PhotoTrailAnchor.coordinate(profile: profile, live: (distance, stray), scrubbed: Self.scrubbedMeters)
-            )
-            #expect(photo.latitude == scrubbed.latitude)
-            #expect(photo.longitude == scrubbed.longitude)
+        for live in Self.unusableMatches {
+            for pinned in [
+                PhotoTrailAnchor.coordinate(profile: profile, live: live, scrubbed: Self.scrubbedMeters),
+                PhotoTrailAnchor.placeCoordinate(profile: profile, live: live, scrubbed: Self.scrubbedMeters),
+            ] {
+                let point = try #require(pinned)
+                #expect(point.latitude == scrubbed.latitude)
+                #expect(point.longitude == scrubbed.longitude)
+            }
+        }
+    }
+
+    @Test("an unusable live match and an untouched tracker put a place at the trailhead, and a photo nowhere")
+    func refusedLiveMatchLeavesTheTrailhead() throws {
+        let profile = RouteProfile(route: Fixture.ridgeRoute)
+        let trailhead = try #require(profile.coordinate(atDistance: 0))
+
+        for live in Self.unusableMatches {
+            #expect(PhotoTrailAnchor.coordinate(profile: profile, live: live, scrubbed: 0) == nil)
+            let place = try #require(PhotoTrailAnchor.placeCoordinate(profile: profile, live: live, scrubbed: 0))
+            #expect(place.latitude == trailhead.latitude)
+            #expect(place.longitude == trailhead.longitude)
         }
     }
 
