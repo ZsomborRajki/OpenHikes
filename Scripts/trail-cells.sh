@@ -630,8 +630,8 @@ it needs $(( (needed + 1048575) / 1048576 )) GB free, and there are $(( availabl
     echo "$planet is current${timestamp:+ to $timestamp}."
 }
 
-# `upload` and `whoami`: the tool's own options, with the container and the key
-# filled in from where this machine keeps them.
+# `upload`, `prune` and `whoami`: the tool's own options, with the container and
+# the key filled in from where this machine keeps them.
 with_database() {
     local command="$1" has_key_id=false has_key_file=false argument environment="" previous=""
     shift

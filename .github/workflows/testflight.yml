@@ -109,7 +109,7 @@ jobs:
       - name: Require the CloudKit schema promote
         if: ${{ !inputs.cloudkit_promoted }}
         run: |
-          echo "::error::Promote the CloudKit schema to production first, then run this again with cloudkit_promoted ticked. A TestFlight build writes to the production container, which cannot add a field on save (see CloudKit in AGENTS.md)."
+          echo "::error::Promote the CloudKit schema to production first, then run this again with cloudkit_promoted ticked. A TestFlight build writes to the production container, which cannot add a field on save (see Promoting a CloudKit field in OPERATIONS.md)."
           exit 1
 
       # Every tag, because the build number counts up from its version's

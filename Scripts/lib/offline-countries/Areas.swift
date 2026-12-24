@@ -24,7 +24,7 @@ struct AreaChoice {
     let id: String
     /// The country a region is listed under; `nil` for a whole country.
     let group: String?
-    /// A region's name in each of the app's languages; none for a country.
+    /// A region's name in each of `Areas.languages`; none for a country.
     let names: [String: String]
     let rings: [Ring]
 }
@@ -48,7 +48,8 @@ struct AreaPlan: Decodable {
 }
 
 enum Areas {
-    /// The app's languages, whose names a region carries.
+    /// The app's languages that Natural Earth has names in: it has none in
+    /// Romanian, Croatian or Czech.
     static let languages = ["en", "de", "fr", "es", "it", "ru", "pl", "uk", "nl", "tr", "pt", "el", "hu", "sv", "ja"]
     /// Web Mercator's edge: Antarctica's outline reaches the pole, which no
     /// tile row does.

@@ -5496,7 +5496,7 @@ if expect_status 2 \
     pass
 fi
 
-echo "Trail squares"
+echo "Trail squares, vector extras, offline areas and the tile server's archives"
 
 # What trail-cells.sh hands osmium, and what the tool it compiles makes of the
 # answer, is asserted against an extract small enough to read: eight relations

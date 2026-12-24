@@ -4,7 +4,9 @@
 //
 //  Which squares of a grid of latitude and longitude an area's outline and a
 //  margin round it reach: the geometry the day hikes (Trails.swift) and the
-//  heights (Elevation.swift) are cut along, each on its own grid.
+//  heights (Elevation.swift) are cut along, each on its own grid, and the
+//  places (Places.swift) and the trail graph (Routing.swift) on one finer than
+//  theirs.
 //
 //  A grid here is `perDegree` squares to a degree each way, rows counted
 //  north from the South Pole and columns east from the antimeridian, which
