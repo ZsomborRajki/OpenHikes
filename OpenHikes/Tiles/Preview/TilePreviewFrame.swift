@@ -18,7 +18,7 @@ nonisolated struct TilePreviewFrame: Hashable, Sendable {
     /// Trail level: paths, contours and hillshading all draw.
     static let defaultZoom = 14
     /// Two by two: a 256-pixel tile is never stretched across a card, and a
-    /// source is asked at most four requests.
+    /// card waits for no more than four tiles.
     static let tilesPerSide = 2
 
     /// Where the cards are drawn when the hiker's position is unknown: the
