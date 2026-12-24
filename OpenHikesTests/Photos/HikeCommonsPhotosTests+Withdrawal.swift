@@ -48,6 +48,30 @@ extension HikeCommonsPhotosTests {
         #expect(!photos.isSearching)
     }
 
+    /// The hike is owed nothing once a photograph is on it, and the question
+    /// about the old line can still be out for the rest.
+    @Test("a new line withdraws the question about the old one with nothing asked in its place")
+    func newLineOfAHikeOwedNothing() async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let commons = HikeCommonsStub(.photos(2), hold: .afterFirst)
+        let opening = HikeCommonsOpening()
+        let photos = opening.photos(asking: commons)
+
+        let question = try #require(photos.searchIfOwed(hike, along: HikeCommonsOpening.line(of: hike)))
+        await settleDelegateHop(until: "the first photograph was copied") { hike.photos.count == 1 }
+        #expect(photos.searchIfOwed(hike, along: HikeCommonsOpening.line(of: hike, revision: 1)) == nil)
+
+        #expect(!photos.isSearching)
+        #expect(question.isCancelled)
+        // Released whatever happened, so a question that went on asking fails
+        // here rather than holding the suite.
+        commons.release()
+        await question.value
+        #expect(hike.photos.count == 1)
+        #expect(commons.calls == 1)
+    }
+
     @Test("an answer about a line the screen no longer shows is not written down")
     func answerAboutAnOldLineIsDropped() async throws {
         let context = try Fixture.modelContext()

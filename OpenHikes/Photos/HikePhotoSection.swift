@@ -67,17 +67,10 @@ struct HikePhotoSection: View {
                     .foregroundStyle(.secondary)
             }
         }
-        // Keyed on the question being owed, the line and the hiker's switch, so
-        // a new line or the switch turned off withdraws a question that is out.
         // The question is the session's, so a rotation that ends this task
         // leaves it running — see ``HikeCommonsPhotos``.
         .task(id: commonsRequest) {
-            guard commonsRequest.isEnabled else {
-                commons.withdraw()
-                return
-            }
-            commons.withdraw(unlessAbout: commonsRequest.lineRevision)
-            guard commonsRequest.isOwed, let shown = HikeCommonsPhotos.Line(shown: line) else { return }
+            guard let shown = HikeCommonsPhotos.Line(shown: line) else { return }
             commons.searchIfOwed(hike, along: shown) { [settings] in settings.addsCommonsPhotos }
         }
         // Told when the sheet has gone, which a rotation does too: the session
