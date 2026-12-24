@@ -66,11 +66,12 @@ struct SheetPoppedDestinationTests {
         let listing = CommunityListing.stub()
         expectKept(pushing: [.communityHike(listing)]) { $0.communityPreview(of: listing) }
 
+        let queue = CommunityReviewQueue(transport: nil)
         let submission = CommunityPendingSubmission.stub()
-        expectKept(pushing: [.pendingSubmission(submission)]) { $0.review(of: submission) }
+        expectKept(pushing: [.pendingSubmission(submission)]) { $0.review(of: submission, in: queue) }
 
         let photos = CommunityPendingPhotos.stub()
-        expectKept(pushing: [.pendingPhotos(photos)]) { $0.review(of: photos) }
+        expectKept(pushing: [.pendingPhotos(photos)]) { $0.review(of: photos, in: queue) }
 
         expectKept(.offlineCountries) { OfflineCountriesListState() }
     }

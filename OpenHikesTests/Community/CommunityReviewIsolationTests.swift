@@ -58,7 +58,6 @@ struct CommunityReviewIsolationTests {
         let session: CommunityHikeReviewSession
         let detail: CommunityHikeDetail
         let transport = StubCommunityTransport()
-        let queue = CommunityReviewQueue(transport: nil)
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
 
         /// The form, built anew each time as a turn of the phone builds it.
@@ -66,7 +65,6 @@ struct CommunityReviewIsolationTests {
             CommunityReviewView(
                 pending: pending,
                 transport: transport,
-                queue: queue,
                 browser: browser,
                 review: session,
                 onFinished: { /* nothing is decided here */ },
@@ -114,7 +112,11 @@ struct CommunityReviewIsolationTests {
 
     private func review(points: Int, places count: Int, placeRows: HikePlaceRows) async -> Review {
         let pending = CommunityPendingSubmission.stub()
-        let session = CommunityHikeReviewSession(pending: pending, placeRows: placeRows)
+        let session = CommunityHikeReviewSession(
+            pending: pending,
+            queue: CommunityReviewQueue(transport: nil),
+            placeRows: placeRows
+        )
         let route = Self.route(points: points)
         let detail = CommunityHikeDetail(
             listing: pending.prospectiveListing,

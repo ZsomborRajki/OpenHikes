@@ -158,6 +158,8 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     var beforeHoldsSubmissionReturns: (@Sendable () async -> Void)?
     /// Holds the review queue.
     var beforeQueueReturns: (@Sendable () async -> Void)?
+    /// Holds a publish, so that its review can be left while it is out.
+    var beforePublishReturns: (@Sendable () async -> Void)?
     /// Holds a hike's contributed photographs, so that they land after a
     /// curated route's first Commons photographs and move those along the
     /// gallery.
@@ -288,6 +290,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     @concurrent
     func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
         state.withLock { $0.published.append(pending) }
+        await beforePublishReturns?()
         if let publishResult { return try publishResult.get() }
         // Built from what went in, as the real transport reads its answer off
         // the record it wrote.
@@ -385,6 +388,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         _ pending: CommunityPendingPhotos
     ) async throws -> CommunityPhotoContribution {
         state.withLock { $0.publishedPhotos.append(pending) }
+        await beforePublishReturns?()
         if let publishPhotosResult { return try publishPhotosResult.get() }
         return CommunityPhotoContribution(
             id: "contribution-for-\(pending.photoSubmissionID)",

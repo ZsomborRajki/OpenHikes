@@ -23,7 +23,6 @@ import SwiftUI
 struct CommunityPhotoReviewView: View {
     let pending: CommunityPendingPhotos
     let transport: any CommunityTransporting
-    var queue: CommunityReviewQueue
     /// Written, never read: it puts these photographs' places on the map behind
     /// the sheet.
     var browser: CommunityBrowser
@@ -187,18 +186,10 @@ private extension CommunityPhotoReviewView {
             onOpen: nil
         )
     }
-
-    func decline() {
-        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
-            try await transport.declinePhotos(pending)
-        } thenForgetting: {
-            queue.forget(pending)
-        }
-    }
 }
 
+/// Not private, so that a suite can decide as the buttons do.
 extension CommunityPhotoReviewView {
-    /// Not private, so that a suite can publish as the button does.
     func publish() {
         guard canPublish, let contribution = decisions.subject else { return }
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
@@ -209,7 +200,15 @@ extension CommunityPhotoReviewView {
             decided.photoCount = count
             _ = try await transport.publishPhotos(decided)
         } thenForgetting: {
-            queue.forget(pending)
+            decisions.queue.forget(pending)
+        }
+    }
+
+    func decline() {
+        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
+            try await transport.declinePhotos(pending)
+        } thenForgetting: {
+            decisions.queue.forget(pending)
         }
     }
 }

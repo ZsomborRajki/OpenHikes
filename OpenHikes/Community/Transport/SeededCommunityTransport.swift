@@ -247,6 +247,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
+        // The one with photographs to upload is still on its way when a test
+        // ends, so that its row can be seen waiting.
+        if pending.title == Self.queuedPhotographedTitle { try await Task.sleep(for: .seconds(3600)) }
         return Self.publishedListing(of: pending.submissionID)
     }
 

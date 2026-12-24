@@ -48,7 +48,11 @@ struct CommunityReviewKeptPhotosTests {
     }
 
     private func expectKeptPhotos<Subject: CommunityReviewSubject>(of subject: Subject) async {
-        let decisions = CommunityReviewDecisions<Subject>(listing: .stub())
+        let decisions = CommunityReviewDecisions<Subject>(
+            submissionID: "submission-1",
+            listing: .stub(),
+            queue: CommunityReviewQueue(transport: nil)
+        )
         #expect(decisions.keptPhotoCount == 0, "nothing has arrived")
 
         decisions.begin(loading: { _ in subject }, thenShowing: { _ in /* no map behind this */ })

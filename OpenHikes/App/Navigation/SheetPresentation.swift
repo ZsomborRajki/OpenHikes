@@ -289,14 +289,24 @@ final class SheetPresentation {
     }
 
     /// The review of a queued hike.
-    func review(of pending: CommunityPendingSubmission) -> CommunityHikeReviewSession {
-        session(for: .pendingSubmission(pending)) { CommunityHikeReviewSession(pending: pending) }
+    func review(
+        of pending: CommunityPendingSubmission,
+        in queue: CommunityReviewQueue
+    ) -> CommunityHikeReviewSession {
+        session(for: .pendingSubmission(pending)) { CommunityHikeReviewSession(pending: pending, queue: queue) }
     }
 
     /// The same, for a queued set of contributed photographs.
-    func review(of pending: CommunityPendingPhotos) -> CommunityReviewDecisions<CommunityPhotoContribution> {
+    func review(
+        of pending: CommunityPendingPhotos,
+        in queue: CommunityReviewQueue
+    ) -> CommunityReviewDecisions<CommunityPhotoContribution> {
         session(for: .pendingPhotos(pending)) {
-            CommunityReviewDecisions(listing: pending.prospectiveListing)
+            CommunityReviewDecisions(
+                submissionID: pending.photoSubmissionID,
+                listing: pending.prospectiveListing,
+                queue: queue
+            )
         }
     }
 

@@ -19,11 +19,10 @@ extension MapSheet {
             CommunityReviewView(
                 pending: pending,
                 transport: transport,
-                queue: appModel.communityReview,
                 browser: appModel.community,
                 // Kept until the route is popped, so the screen a turn of the phone
                 // builds in the other host goes on with the same review.
-                review: presentation.review(of: pending),
+                review: presentation.review(of: pending, in: appModel.communityReview),
                 // Back to the list the row was on. The screen has told the queue
                 // already, so the row is gone.
                 onFinished: { presentation.path.removeAll() },
@@ -44,9 +43,8 @@ extension MapSheet {
             CommunityPhotoReviewView(
                 pending: pending,
                 transport: transport,
-                queue: appModel.communityReview,
                 browser: appModel.community,
-                decisions: presentation.review(of: pending),
+                decisions: presentation.review(of: pending, in: appModel.communityReview),
                 onFinished: { presentation.path.removeAll() },
                 remainsPushed: { presentation.path.contains(.pendingPhotos(pending)) }
             )

@@ -101,11 +101,10 @@ struct CommunityPublishedPhotosTests {
     func hikePublishedAgain(unanswered: Request) async {
         let transport = StubCommunityTransport()
         let pending = CommunityPendingSubmission.stub()
-        let session = CommunityHikeReviewSession(pending: pending)
+        let session = CommunityHikeReviewSession(pending: pending, queue: CommunityReviewQueue(transport: transport))
         let screen = CommunityReviewView(
             pending: pending,
             transport: transport,
-            queue: CommunityReviewQueue(transport: transport),
             browser: CommunityBrowser(transport: nil, blockList: .scratch()),
             review: session,
             onFinished: { /* no sheet behind this */ },
@@ -128,12 +127,15 @@ struct CommunityPublishedPhotosTests {
     func contributionPublishedAgain(unanswered: Request) async {
         let transport = StubCommunityTransport()
         let pending = CommunityPendingPhotos.stub()
-        let decisions = CommunityReviewDecisions<CommunityPhotoContribution>(listing: pending.prospectiveListing)
+        let decisions = CommunityReviewDecisions<CommunityPhotoContribution>(
+            submissionID: pending.photoSubmissionID,
+            listing: pending.prospectiveListing,
+            queue: CommunityReviewQueue(transport: transport)
+        )
         let hike = Review(onRecord: 3).subject
         let screen = CommunityPhotoReviewView(
             pending: pending,
             transport: transport,
-            queue: CommunityReviewQueue(transport: transport),
             browser: CommunityBrowser(transport: nil, blockList: .scratch()),
             decisions: decisions,
             onFinished: { /* no sheet behind this */ },
@@ -203,7 +205,11 @@ private final class Review {
     private static let files = (0..<4).map { URL(fileURLWithPath: "/tmp/community-review/photo-\($0).jpeg") }
 
     let subject: CommunityHikeDetail
-    private let decisions = CommunityReviewDecisions<CommunityHikeDetail>(listing: .stub())
+    private let decisions = CommunityReviewDecisions<CommunityHikeDetail>(
+        submissionID: "submission-1",
+        listing: .stub(),
+        queue: CommunityReviewQueue(transport: nil)
+    )
     /// The photographs each rewrite kept, by their place in the download.
     private(set) var rewrites: [[Int?]] = []
 

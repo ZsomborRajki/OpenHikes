@@ -117,9 +117,12 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// Whether a rewrite was sent, after which the record may hold fewer
     /// photographs than were downloaded.
     @ObservationIgnored private var hasRewritten = false
-    private(set) var isDeciding = false
     var isConfirmingDecline = false
     var decisionFailure: CommunityFailure?
+
+    /// The queue the row is in, which outlives this review.
+    let queue: CommunityReviewQueue
+    private let submissionID: String
 
     /// Where the downloads for this visit go. One a visit, because each visit
     /// deletes its own.
@@ -132,7 +135,9 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// Whether the route has left the path. Nothing starts after it has.
     @ObservationIgnored private(set) var hasEnded = false
 
-    init(listing: CommunityListing) {
+    init(submissionID: String, listing: CommunityListing, queue: CommunityReviewQueue) {
+        self.submissionID = submissionID
+        self.queue = queue
         staging = CommunityStaging.previewDirectory(of: listing, in: UUID())
     }
 
@@ -150,6 +155,9 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
 
     /// How many photographs would go, counted from what arrived.
     var keptPhotoCount: Int { (subject?.photoFileURLs.count ?? 0) - removedPhotos.count }
+
+    /// Whether a publish or a decline is on its way.
+    var isDeciding: Bool { queue.isDeciding(submissionID) }
 
     /// Loaded and not already deciding. Each screen adds its own condition.
     var canDecide: Bool { hasLoaded && !isDeciding }
@@ -231,7 +239,8 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
         subject.previewPhotos(startingAt: 0).filter { !removedPhotos.contains($0.index) }
     }
 
-    /// Runs a decision, and reports it.
+    /// Runs a decision, and reports it. Never while another about the same
+    /// submission is on its way (``CommunityReviewQueue/beginDecision(about:)``).
     ///
     /// A throw leaves the review as it was, though perhaps not the submission
     /// (``publishedPhotoCount(of:rewritingWith:)``). Trying again is safe: a
@@ -245,8 +254,7 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// - Parameters:
     ///   - leave: Pops the review's screen.
     ///   - remainsPushed: Whether the review's route is on the stack, asked as
-    ///     the decision lands. Not ``hasEnded``: a review opened again in the
-    ///     meantime is another one of these, about the same row.
+    ///     the decision lands.
     ///   - forget: Takes the row out of the queue.
     func decide(
         leaving leave: @escaping () -> Void,
@@ -254,19 +262,18 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
         _ work: @escaping @MainActor () async throws -> Void,
         thenForgetting forget: @escaping () -> Void
     ) {
-        isDeciding = true
+        guard queue.beginDecision(about: submissionID) else { return }
         decisionTask = Task { @MainActor in
+            defer { queue.endDecision(about: submissionID) }
             do {
                 try await work()
             } catch {
-                isDeciding = false
                 decisionFailure = CommunityFailure(error)
                 // Here, where both decisions pass, because the haptic is for
                 // the answer and not for the tap.
                 HapticMoment.outcomeFailed.play()
                 return
             }
-            isDeciding = false
             HapticMoment.outcomeSucceeded.play()
             forget()
             if remainsPushed() { leave() }

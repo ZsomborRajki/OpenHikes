@@ -38,6 +38,14 @@ final class CommunityReviewQueue {
     /// next open will not return them.
     private(set) var takenDownContributions: Set<String> = []
 
+    /// The submissions a decision is on its way about, by record name, which
+    /// no two submissions of either kind share.
+    ///
+    /// Here because the reviewer can leave the review while a publish uploads.
+    /// A decline sent from a second review meanwhile could leave a listing
+    /// whose submission is deleted.
+    private var deciding: Set<String> = []
+
     /// Whether there is anything at all to review, of either kind.
     var hasWork: Bool { !pending.isEmpty || !pendingPhotos.isEmpty }
 
@@ -153,6 +161,23 @@ final class CommunityReviewQueue {
             loadGeneration += 1
         }
         isLoading = false
+    }
+
+    /// Whether a decision about this submission is on its way. For the views
+    /// that draw it, and never for the list's body.
+    func isDeciding(_ submissionID: String) -> Bool {
+        deciding.contains(submissionID)
+    }
+
+    /// Says that a decision is on its way, or answers `false` where one is
+    /// already. ``endDecision(about:)`` has to follow however it ends, or the
+    /// row cannot be opened for the rest of the launch.
+    func beginDecision(about submissionID: String) -> Bool {
+        deciding.insert(submissionID).inserted
+    }
+
+    func endDecision(about submissionID: String) {
+        deciding.remove(submissionID)
     }
 
     /// Takes one entry out, because it has been published or declined. At once

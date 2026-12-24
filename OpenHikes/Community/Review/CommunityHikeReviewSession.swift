@@ -32,8 +32,16 @@ final class CommunityHikeReviewSession: SheetSession {
     /// Who ``placeRows`` keeps the anchors for.
     private let placeOwner = UUID()
 
-    init(pending: CommunityPendingSubmission, placeRows: HikePlaceRows = HikePlaceRows()) {
-        decisions = CommunityReviewDecisions(listing: pending.prospectiveListing)
+    init(
+        pending: CommunityPendingSubmission,
+        queue: CommunityReviewQueue,
+        placeRows: HikePlaceRows = HikePlaceRows()
+    ) {
+        decisions = CommunityReviewDecisions(
+            submissionID: pending.submissionID,
+            listing: pending.prospectiveListing,
+            queue: queue
+        )
         titleDraft = pending.title
         self.placeRows = placeRows
     }
