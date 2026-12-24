@@ -19,7 +19,7 @@ import Testing
 /// them — the submission is already in the public database and the notice is
 /// not.
 ///
-/// These suites run the real transport over a scripted writer, because the
+/// These suites run the real transport over a scripted database, because the
 /// boundary under test is inside it. A stub standing in for the whole
 /// transport can refuse an upload or accept one; it cannot refuse the second
 /// save and let the first land.
@@ -88,14 +88,14 @@ struct CloudKitCommunityTransportQueueingTests {
     func routeNoticeFailureNamesTheSubmission() async throws {
         let scratch = try UploadFolder()
         let draft = routeDraft(in: scratch)
-        let writer = ScriptedRecordWriter(script: [nil, CKError(.networkUnavailable)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(of: CommunitySchema.noticeType, with: CKError(.networkUnavailable))
 
         let failure = await #expect(throws: CommunityQueueingFailure.self) {
-            try await transport.submit(draft)
+            try await database.transport.submit(draft)
         }
 
-        let saved = writer.saved
+        let saved = database.saved
         #expect(saved.map(\.recordType) == [CommunitySchema.submissionType, CommunitySchema.noticeType])
         #expect(saved.first?.assetFields.contains(CommunitySchema.Submission.route) == true)
         #expect(failure?.submissionID == saved.first?.recordName)
@@ -106,14 +106,14 @@ struct CloudKitCommunityTransportQueueingTests {
     func photoNoticeFailureNamesTheSubmission() async throws {
         let scratch = try UploadFolder()
         let draft = try photoDraft(in: scratch)
-        let writer = ScriptedRecordWriter(script: [nil, CKError(.serviceUnavailable)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(of: CommunitySchema.noticeType, with: CKError(.serviceUnavailable))
 
         let failure = await #expect(throws: CommunityQueueingFailure.self) {
-            try await transport.submitPhotos(draft)
+            try await database.transport.submitPhotos(draft)
         }
 
-        let saved = writer.saved
+        let saved = database.saved
         #expect(saved.map(\.recordType) == [CommunitySchema.photoSubmissionType, CommunitySchema.noticeType])
         #expect(saved.first?.assetFields.contains(CommunitySchema.PhotoSubmission.photos) == true)
         #expect(failure?.submissionID == saved.first?.recordName)
@@ -126,13 +126,13 @@ struct CloudKitCommunityTransportQueueingTests {
     @Test("an upload that goes through queues itself in the same call")
     func uploadQueuesItself() async throws {
         let scratch = try UploadFolder()
-        let writer = ScriptedRecordWriter()
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
 
-        let submissionID = try await transport.submit(routeDraft(in: scratch))
+        let submissionID = try await database.transport.submit(routeDraft(in: scratch))
 
-        let saved = writer.saved
+        let saved = database.saved
         #expect(saved.map(\.recordType) == [CommunitySchema.submissionType, CommunitySchema.noticeType])
+        #expect(database.requests.first == .accountStatus, "asked before anything is saved")
         #expect(submissionID == saved.first?.recordName)
         #expect(saved.last?.recordName == CommunitySchema.Notice.recordName(forSubmission: submissionID))
         #expect(saved.last?.references == [CommunitySchema.Notice.submission: submissionID])
@@ -147,15 +147,15 @@ struct CloudKitCommunityTransportQueueingTests {
     func failedSubmissionLeavesNothingToQueue() async throws {
         let scratch = try UploadFolder()
         let draft = routeDraft(in: scratch)
-        let writer = ScriptedRecordWriter(script: [CKError(.networkUnavailable)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(of: CommunitySchema.submissionType, with: CKError(.networkUnavailable))
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await transport.submit(draft)
+            try await database.transport.submit(draft)
         }
 
         #expect(failure == .unreachable)
-        #expect(writer.saved.map(\.recordType) == [CommunitySchema.submissionType])
+        #expect(database.saved.map(\.recordType) == [CommunitySchema.submissionType])
     }
 
     /// A promote can downgrade a create grant, and then the server refuses the
@@ -166,36 +166,36 @@ struct CloudKitCommunityTransportQueueingTests {
     func refusedRouteSubmissionIsNotTheReviewerSentence() async throws {
         let scratch = try UploadFolder()
         let draft = routeDraft(in: scratch)
-        let writer = ScriptedRecordWriter(script: [CKError(.permissionFailure)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(of: CommunitySchema.submissionType, with: CKError(.permissionFailure))
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await transport.submit(draft)
+            try await database.transport.submit(draft)
         }
 
         guard case .unavailable? = failure else {
             Issue.record("expected .unavailable, got \(String(describing: failure))")
             return
         }
-        #expect(writer.saved.map(\.recordType) == [CommunitySchema.submissionType])
+        #expect(database.saved.map(\.recordType) == [CommunitySchema.submissionType])
     }
 
     @Test("a refused photo submission is an outage, not a claim about who may review")
     func refusedPhotoSubmissionIsNotTheReviewerSentence() async throws {
         let scratch = try UploadFolder()
         let draft = try photoDraft(in: scratch)
-        let writer = ScriptedRecordWriter(script: [CKError(.permissionFailure)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(of: CommunitySchema.photoSubmissionType, with: CKError(.permissionFailure))
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await transport.submitPhotos(draft)
+            try await database.transport.submitPhotos(draft)
         }
 
         guard case .unavailable? = failure else {
             Issue.record("expected .unavailable, got \(String(describing: failure))")
             return
         }
-        #expect(writer.saved.map(\.recordType) == [CommunitySchema.photoSubmissionType])
+        #expect(database.saved.map(\.recordType) == [CommunitySchema.photoSubmissionType])
     }
 
     // MARK: Nothing is saved
@@ -210,18 +210,17 @@ struct CloudKitCommunityTransportQueueingTests {
         in scratch: UploadFolder,
         account: Result<CKAccountStatus, CKError> = .success(.available)
     ) async throws -> CommunityFailure? {
-        let writer = ScriptedRecordWriter(account: account)
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase(account: account)
         let route = routeDraft(in: scratch)
         let photos = try photoDraft(in: scratch)
 
         let failure = await #expect(throws: CommunityFailure.self) {
             switch upload {
-            case .photos: try await transport.submitPhotos(photos)
-            case .route: try await transport.submit(route)
+            case .photos: try await database.transport.submitPhotos(photos)
+            case .route: try await database.transport.submit(route)
             }
         }
-        #expect(writer.saved.isEmpty)
+        #expect(database.saved.isEmpty)
         return failure
     }
 
@@ -275,12 +274,11 @@ struct CloudKitCommunityTransportQueueingTests {
     /// original bug with a longer name.
     @Test("finishing a hike saves the notice and uploads nothing")
     func routeRepairSavesOnlyTheNotice() async throws {
-        let writer = ScriptedRecordWriter()
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
 
-        try await transport.queueForReview(submissionID: "submission-7")
+        try await database.transport.queueForReview(submissionID: "submission-7")
 
-        let saved = writer.saved
+        let saved = database.saved
         #expect(saved.count == 1)
         #expect(saved.first?.recordType == CommunitySchema.noticeType)
         #expect(saved.first?.recordName == CommunitySchema.Notice.recordName(forSubmission: "submission-7"))
@@ -293,12 +291,11 @@ struct CloudKitCommunityTransportQueueingTests {
     /// reviewer's screen could open.
     @Test("finishing a contribution saves the notice through the photo field")
     func photoRepairSavesOnlyTheNotice() async throws {
-        let writer = ScriptedRecordWriter()
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
 
-        try await transport.queuePhotosForReview(submissionID: "photo-submission-7")
+        try await database.transport.queuePhotosForReview(submissionID: "photo-submission-7")
 
-        let saved = writer.saved
+        let saved = database.saved
         #expect(saved.count == 1)
         #expect(saved.first?.recordType == CommunitySchema.noticeType)
         #expect(saved.first?.references == [CommunitySchema.Notice.photoSubmission: "photo-submission-7"])
@@ -312,14 +309,13 @@ struct CloudKitCommunityTransportQueueingTests {
     /// untidy: a reviewer could publish the same set twice.
     @Test("every attempt at one submission's notice names the same record")
     func noticeNameIsDeterministic() async throws {
-        let writer = ScriptedRecordWriter()
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
 
-        try await transport.queueForReview(submissionID: "submission-7")
-        try await transport.queueForReview(submissionID: "submission-7")
-        try await transport.queueForReview(submissionID: "submission-8")
+        try await database.transport.queueForReview(submissionID: "submission-7")
+        try await database.transport.queueForReview(submissionID: "submission-7")
+        try await database.transport.queueForReview(submissionID: "submission-8")
 
-        let names = writer.saved.map(\.recordName)
+        let names = database.saved.map(\.recordName)
         #expect(names.count == 3)
         #expect(names[0] == names[1])
         #expect(names[1] != names[2])
@@ -332,12 +328,11 @@ struct CloudKitCommunityTransportQueueingTests {
     /// pressing a button that can never succeed.
     @Test("a notice that is already there counts as queued")
     func existingNoticeCountsAsQueued() async throws {
-        let writer = ScriptedRecordWriter(script: [CKError(.serverRecordChanged)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("submission-7"))
 
-        try await transport.queueForReview(submissionID: "submission-7")
+        try await database.transport.queueForReview(submissionID: "submission-7")
 
-        #expect(writer.saved.count == 1)
+        #expect(database.saved.count == 1)
     }
 
     /// The same conflict as the save reports it when it travels in a batch: the
@@ -346,14 +341,15 @@ struct CloudKitCommunityTransportQueueingTests {
     @Test("a conflict reported inside a partial failure counts as queued too")
     func existingNoticeInsidePartialFailureCountsAsQueued() async throws {
         let noticeID = CKRecord.ID(recordName: CommunitySchema.Notice.recordName(forSubmission: "photo-submission-7"))
-        let writer = ScriptedRecordWriter(script: [
-            CKError.partialFailure([noticeID: CKError(.serverRecordChanged)])
-        ])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(
+            of: CommunitySchema.noticeType,
+            with: CKError.partialFailure([noticeID: CKError(.serverRecordChanged)])
+        )
 
-        try await transport.queuePhotosForReview(submissionID: "photo-submission-7")
+        try await database.transport.queuePhotosForReview(submissionID: "photo-submission-7")
 
-        #expect(writer.saved.count == 1)
+        #expect(database.saved.count == 1)
     }
 
     /// A refusal is *not* read as "already queued", though it would be the
@@ -363,11 +359,11 @@ struct CloudKitCommunityTransportQueueingTests {
     /// strength of nothing.
     @Test("a refused notice is an outage, not a claim about who may review")
     func refusedNoticeIsNotTheReviewerSentence() async throws {
-        let writer = ScriptedRecordWriter(script: [CKError(.permissionFailure)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(of: CommunitySchema.noticeType, with: CKError(.permissionFailure))
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await transport.queueForReview(submissionID: "submission-7")
+            try await database.transport.queueForReview(submissionID: "submission-7")
         }
 
         guard case .unavailable? = failure else {
@@ -382,11 +378,11 @@ struct CloudKitCommunityTransportQueueingTests {
     /// network is down, which would have it retrying for good.
     @Test("a notice for a submission that no longer exists says so")
     func vanishedSubmissionIsReported() async throws {
-        let writer = ScriptedRecordWriter(script: [CKError(.referenceViolation)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.refuseSaves(of: CommunitySchema.noticeType, with: CKError(.referenceViolation))
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await transport.queueForReview(submissionID: "submission-7")
+            try await database.transport.queueForReview(submissionID: "submission-7")
         }
 
         #expect(failure == .noLongerAvailable)

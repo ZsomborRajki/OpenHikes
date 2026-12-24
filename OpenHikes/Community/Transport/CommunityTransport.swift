@@ -328,7 +328,7 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// ``decline(_:)`` gives.
     ///
     /// The listing goes first, and it may be repeated: see
-    /// ``CloudKitCommunityTransport/takeDown(published:submission:describing:deleting:)``.
+    /// ``CloudKitCommunityTransport/takeDown(published:submission:describing:)``.
     ///
     /// - Returns: ``CommunityTakedownOutcome/complete`` when both records are
     ///   gone, and ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` when

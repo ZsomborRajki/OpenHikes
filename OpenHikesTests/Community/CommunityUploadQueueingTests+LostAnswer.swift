@@ -59,25 +59,30 @@ extension CommunityUploadQueueingTests {
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
         await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(1), to: hike)
-        let writer = ScriptedRecordWriter(script: [CKError(.networkFailure)])
-        let transport = CloudKitCommunityTransport(writer: writer)
+        let database = ScriptedCommunityDatabase()
+        database.loseAnswer(toNextSaveOf: CommunitySchema.submissionType)
 
         let outcome = await CommunityPublisher.share(
             hike,
             authorName: "Anna",
-            transport: transport,
+            transport: database.transport,
             store: sandbox.store
         )
 
-        let sent = try #require(writer.saved.first?.recordName)
+        let sent = try #require(database.saved.first?.recordName)
         #expect(outcome == .unfinished(.unreachable))
         #expect(hike.pendingCommunityQueueing == sent)
         #expect(hike.communitySubmissionID == sent, "for the hiker's other devices")
         #expect(hike.photos.allSatisfy { $0.sentToCommunityAt == nil }, "nobody knows whether they arrived")
 
-        let again = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport, store: sandbox.store)
+        let again = await CommunityPublisher.share(
+            hike,
+            authorName: "Anna",
+            transport: database.transport,
+            store: sandbox.store
+        )
         #expect(again == .refused(.alreadyShared))
-        #expect(writer.saved.count == 1)
+        #expect(database.saved.count == 1)
     }
 
     @Test("a contribution whose upload got no answer keeps the name it was sent under")
@@ -86,17 +91,18 @@ extension CommunityUploadQueueingTests {
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
         await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(1), to: hike)
-        let writer = ScriptedRecordWriter(script: [CKError(.networkFailure)])
+        let database = ScriptedCommunityDatabase()
+        database.loseAnswer(toNextSaveOf: CommunitySchema.photoSubmissionType)
 
         let outcome = await CommunityPhotoPublisher.contribute(
             hike,
             to: Self.target,
             authorName: "Bern",
-            transport: CloudKitCommunityTransport(writer: writer),
+            transport: database.transport,
             store: sandbox.store
         )
 
-        let sent = try #require(writer.saved.first?.recordName)
+        let sent = try #require(database.saved.first?.recordName)
         #expect(outcome == .unfinished(.unreachable))
         #expect(hike.pendingCommunityPhotoQueueing == sent)
         #expect(hike.photos.allSatisfy { $0.sentToCommunityAt == nil })

@@ -175,7 +175,7 @@ nonisolated extension CloudKitCommunityTransport {
             query,
             limit: Self.maximumContributions,
             excluding: excluding,
-            in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier),
+            in: database,
             reason: "reading a hike's contributed photos",
             decoding: ContributionRecord.init(record:)
         )

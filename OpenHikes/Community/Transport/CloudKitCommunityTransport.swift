@@ -5,12 +5,6 @@
 //  Where the app talks to the public database, as raw `CKRecord`s: SwiftData
 //  mirrors only the private one, and nothing here touches its store.
 //
-//  The container is built inside each call and not held. The first
-//  `CKContainer(identifier:)` in a process loads CloudKit and shakes hands with
-//  its daemon synchronously, seconds on a fresh install, so it has to happen
-//  off the main thread, where every method runs. CloudKit hands back the same
-//  instance after that.
-//
 
 import CloudKit
 import CoreLocation
@@ -21,21 +15,12 @@ import os
 nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
     static let logger = Logger(subsystem: "OpenHikes", category: "Community")
 
-    /// The container the mirrored store uses too. Its public database is
-    /// another database, not another container.
-    let containerIdentifier: String
+    /// What every request goes through: the public database, or a suite's
+    /// script.
+    let database: any CommunityDatabase
 
-    /// What an upload's two saves go through. A suite names a scripted one
-    /// through the initializer in `CloudKitCommunityTransport+Queueing.swift`.
-    let writer: any CommunityRecordWriting
-
-    init(containerIdentifier: String = CloudSyncCoordinator.containerIdentifier) {
-        self.containerIdentifier = containerIdentifier
-        writer = CloudKitRecordWriter(containerIdentifier: containerIdentifier)
-    }
-
-    var database: CKDatabase {
-        CKContainer(identifier: containerIdentifier).publicCloudDatabase
+    init(database: any CommunityDatabase = CloudKitCommunityDatabase()) {
+        self.database = database
     }
 
     // MARK: - Submitting
@@ -202,7 +187,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
                 query,
                 limit: limit,
                 excluding: excluding,
-                in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier),
+                in: database,
                 reason: reason,
                 decoding: CommunityListing.init(record:)
             )
@@ -464,7 +449,7 @@ nonisolated extension CloudKitCommunityTransport {
     /// staged, because a write needs an account and browsing does not.
     func requireAccount() async throws {
         do {
-            if let refusal = try await writer.accountStatus().refusal { throw refusal }
+            if let refusal = try await database.accountStatus().refusal { throw refusal }
         } catch {
             if RequestCancellation.covers(error) { throw CancellationError() }
             throw Self.hikerWriteFailure(from: error, while: "asking for the account")

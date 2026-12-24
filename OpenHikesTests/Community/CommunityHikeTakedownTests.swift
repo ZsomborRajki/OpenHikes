@@ -7,11 +7,9 @@
 //
 //  The same two deletes in the same order as a contribution's takedown — the
 //  `CommunityHike` listing, then the `CommunityHikeSubmission` behind it — so
-//  the same ways to stop part way, told apart the same way. Driven through
-//  ``CloudKitCommunityTransport/takeDown(_:deleting:)``, which takes the
-//  delete as a closure because the real one is the public database, and a
-//  suite must never reach it. ``CommunityPhotoTakedownTests`` holds the
-//  spellings of an already-gone record that both share.
+//  the same ways to stop part way, told apart the same way.
+//  ``CommunityPhotoTakedownTests`` holds the spellings of an already-gone
+//  record that both share.
 //
 
 import CloudKit
@@ -58,18 +56,19 @@ struct CommunityHikeTakedownTests {
         listingError: (any Error)? = nil,
         submissionError: (any Error)? = nil
     ) async throws -> Run {
-        let refusals = ["listing-1": listingError, "submission-1": submissionError].compactMapValues { $0 }
-        var deleted: [String] = []
+        let database = ScriptedCommunityDatabase(records: [
+            CKRecord(recordType: CommunitySchema.listingType, recordID: CKRecord.ID(recordName: "listing-1")),
+            CKRecord(recordType: CommunitySchema.submissionType, recordID: CKRecord.ID(recordName: "submission-1")),
+        ])
+        if let listingError { database.refuseDeletes(of: ["listing-1"], with: listingError) }
+        if let submissionError { database.refuseDeletes(of: ["submission-1"], with: submissionError) }
         do {
-            let outcome = try await CloudKitCommunityTransport.takeDown(listing, deleting: { id in
-                deleted.append(id.recordName)
-                if let refusal = refusals[id.recordName] { throw refusal }
-            })
-            return (.success(outcome), deleted)
+            let outcome = try await database.transport.takeDown(listing)
+            return (.success(outcome), database.deletions)
         } catch let failure as CommunityFailure {
-            return (.failure(failure), deleted)
+            return (.failure(failure), database.deletions)
         } catch is CancellationError {
-            return (nil, deleted)
+            return (nil, database.deletions)
         }
     }
 

@@ -2,8 +2,7 @@
 //  CommunityQueueing.swift
 //  OpenHikes
 //
-//  How an upload can end half done, and what each of its two saves goes
-//  through.
+//  How an upload can end half done.
 //
 //  An upload is two saves the public database will not make atomic, the
 //  submission and then the notice that queues it. When only the second fails,
@@ -100,35 +99,6 @@ nonisolated enum CommunityUploadAnswer: Equatable, Sendable {
         @unknown default:
             .unknown
         }
-    }
-}
-
-/// The two things an upload asks CloudKit for, as a seam a suite can script. It
-/// sits under ``CloudKitCommunityTransport`` so that a suite can run the real
-/// `submit` and refuse only the second save.
-///
-/// The container is built inside each call and not held, for the reason
-/// `CloudKitCommunityTransport.swift`'s header gives.
-nonisolated protocol CommunityRecordWriting: Sendable {
-    @concurrent
-    func accountStatus() async throws -> CKAccountStatus
-
-    @concurrent
-    func save(_ record: CKRecord) async throws -> CKRecord
-}
-
-/// The public database of the app's container.
-nonisolated struct CloudKitRecordWriter: CommunityRecordWriting {
-    let containerIdentifier: String
-
-    @concurrent
-    func accountStatus() async throws -> CKAccountStatus {
-        try await CKContainer(identifier: containerIdentifier).accountStatus()
-    }
-
-    @concurrent
-    func save(_ record: CKRecord) async throws -> CKRecord {
-        try await CKContainer(identifier: containerIdentifier).publicCloudDatabase.save(record)
     }
 }
 

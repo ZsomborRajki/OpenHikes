@@ -14,7 +14,7 @@ import Testing
 /// What ``CloudKitCommunityTransport/collect(_:limit:excluding:in:reason:decoding:)``
 /// spends, which the answer alone cannot show: one request and four look the
 /// same from outside. ``CommunityPageBudgetTests`` holds the rule; these hold
-/// the loop that is meant to follow it, against ``ScriptedReviewDatabase``,
+/// the loop that is meant to follow it, against ``ScriptedCommunityDatabase``,
 /// since no suite may reach the public database.
 @Suite("Community: budgeted query paging")
 struct CommunityBudgetedQueryTests {
@@ -57,7 +57,7 @@ struct CommunityBudgetedQueryTests {
     private static func collect(
         limit: Int,
         excluding: Set<String>,
-        in database: ScriptedReviewDatabase
+        in database: ScriptedCommunityDatabase
     ) async throws -> [Row] {
         try await CloudKitCommunityTransport.collect(
             query,
@@ -71,7 +71,7 @@ struct CommunityBudgetedQueryTests {
 
     @Test("a hiker who blocked nobody pays one request")
     func oneRequestWithoutBlocks() async throws {
-        let database = ScriptedReviewDatabase(records: Self.records(by: "anna", count: 10))
+        let database = ScriptedCommunityDatabase(records: Self.records(by: "anna", count: 10))
 
         let rows = try await Self.collect(limit: 3, excluding: [], in: database)
 
@@ -81,7 +81,7 @@ struct CommunityBudgetedQueryTests {
 
     @Test("a first page of blocked authors with a cursor asks for the next one")
     func blockedPageBuysAnother() async throws {
-        let database = ScriptedReviewDatabase(
+        let database = ScriptedCommunityDatabase(
             records: Self.records(by: "blocked", count: 3) + Self.records(by: "anna", count: 2)
         )
 
@@ -95,7 +95,7 @@ struct CommunityBudgetedQueryTests {
     func stopsAtTheCeiling() async throws {
         let limit = 3
         let ceiling = CommunityPageBudget<Row>.maxRequests
-        let database = ScriptedReviewDatabase(
+        let database = ScriptedCommunityDatabase(
             records: Self.records(by: "blocked", count: limit * (ceiling + 2))
                 + Self.records(by: "anna", count: 1)
         )
@@ -112,7 +112,7 @@ struct CommunityBudgetedQueryTests {
             recordType: CommunitySchema.noticeType,
             recordID: CKRecord.ID(recordName: "no-author")
         )
-        let database = ScriptedReviewDatabase(records: [unreadable] + Self.records(by: "anna", count: 2))
+        let database = ScriptedCommunityDatabase(records: [unreadable] + Self.records(by: "anna", count: 2))
 
         let rows = try await Self.collect(limit: 3, excluding: [], in: database)
 
@@ -121,7 +121,7 @@ struct CommunityBudgetedQueryTests {
 
     @Test("a cancelled request asks the database for nothing")
     func cancelledRequestAsksNothing() async throws {
-        let database = ScriptedReviewDatabase(records: Self.records(by: "anna", count: 3))
+        let database = ScriptedCommunityDatabase(records: Self.records(by: "anna", count: 3))
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             return try await Self.collect(limit: 3, excluding: [], in: database)

@@ -49,13 +49,12 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func reviewQueue() async throws -> CommunityReviewBatch {
-        try await Self.reviewQueue(in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier))
+        try await reviewQueue(in: database)
     }
 
-    /// ``reviewQueue()`` against `database`: the public one in the app, a
-    /// script in a suite.
-    @concurrent
-    static func reviewQueue<Database: CommunityReviewDatabase>(
+    /// ``reviewQueue()``, with its ``database`` opened, because the loop holds
+    /// on to a page's cursor.
+    private func reviewQueue<Database: CommunityDatabase>(
         in database: Database
     ) async throws -> CommunityReviewBatch {
         let query = CKQuery(
@@ -104,7 +103,7 @@ nonisolated extension CloudKitCommunityTransport {
     /// - Parameter slots: How many entries the queue still has room for, and so
     ///   how many notices this page asks for. One notice makes one entry, so
     ///   the page cannot overfill the queue.
-    private static func queuePage<Database: CommunityReviewDatabase>(
+    private func queuePage<Database: CommunityDatabase>(
         of query: CKQuery,
         after cursor: Database.Cursor?,
         slots: Int,
@@ -113,7 +112,7 @@ nonisolated extension CloudKitCommunityTransport {
         let notices: [CKRecord]
         let next: Database.Cursor?
         do {
-            let (matches, following) = try await page(
+            let (matches, following) = try await Self.page(
                 of: query,
                 after: cursor,
                 resultsLimit: slots,
@@ -137,8 +136,8 @@ nonisolated extension CloudKitCommunityTransport {
             in: notices,
             field: CommunitySchema.Notice.photoSubmission
         )
-        async let hikes = pendingHikes(from: notices, ids: hikeIDs, in: database)
-        async let photographs = pendingPhotos(from: notices, ids: photoIDs, in: database)
+        async let hikes = pendingHikes(from: notices, ids: hikeIDs)
+        async let photographs = pendingPhotos(from: notices, ids: photoIDs)
         return (CommunityReviewBatch(hikes: try await hikes, photographs: try await photographs), next)
     }
 
@@ -149,10 +148,9 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     /// The hike half of one look at the queue.
-    private static func pendingHikes(
+    private func pendingHikes(
         from notices: [CKRecord],
-        ids: [CKRecord.ID],
-        in database: some CommunityReviewDatabase
+        ids: [CKRecord.ID]
     ) async throws -> [CommunityPendingSubmission] {
         guard !ids.isEmpty else { return [] }
         let submissions: [CKRecord.ID: Result<CKRecord, any Error>]
@@ -179,8 +177,7 @@ nonisolated extension CloudKitCommunityTransport {
         let alreadyPublished = await published(
             ids,
             as: CommunitySchema.listingType,
-            through: CommunitySchema.Listing.submission,
-            in: database
+            through: CommunitySchema.Listing.submission
         )
         return notices.compactMap { notice in
             Self.pending(from: notice, in: submissions, skipping: alreadyPublished)
@@ -193,10 +190,9 @@ nonisolated extension CloudKitCommunityTransport {
     /// would delete the submission the published set reads its photographs
     /// from, and publishing one that an earlier build published under a random
     /// name would put a second copy on the hike.
-    private static func pendingPhotos(
+    private func pendingPhotos(
         from notices: [CKRecord],
-        ids: [CKRecord.ID],
-        in database: some CommunityReviewDatabase
+        ids: [CKRecord.ID]
     ) async throws -> [CommunityPendingPhotos] {
         guard !ids.isEmpty else { return [] }
         let submissions: [CKRecord.ID: Result<CKRecord, any Error>]
@@ -218,8 +214,7 @@ nonisolated extension CloudKitCommunityTransport {
         let alreadyPublished = await published(
             ids,
             as: CommunitySchema.contributionType,
-            through: CommunitySchema.Contribution.photoSubmission,
-            in: database
+            through: CommunitySchema.Contribution.photoSubmission
         )
         return notices.compactMap { notice in
             Self.pendingPhotos(from: notice, in: submissions, skipping: alreadyPublished)
@@ -239,7 +234,7 @@ nonisolated extension CloudKitCommunityTransport {
             let record = try? submissions[reference.recordID]?.get(),
             let listingID = record[CommunitySchema.PhotoSubmission.listing] as? String,
             !listingID.isEmpty,
-            // Published already (``pendingPhotos(from:ids:in:)``).
+            // Published already (``pendingPhotos(from:ids:)``).
             !alreadyPublished.contains(reference.recordID)
         else { return nil }
 
@@ -320,12 +315,11 @@ nonisolated extension CloudKitCommunityTransport {
     ///
     /// A failure is logged and the queue is drawn with what may already be
     /// published. For photographs, whose screen does not say so, that is the
-    /// hazard ``pendingPhotos(from:ids:in:)`` names.
-    private static func published(
+    /// hazard ``pendingPhotos(from:ids:)`` names.
+    private func published(
         _ submissionIDs: [CKRecord.ID],
         as recordType: String,
-        through field: String,
-        in database: some CommunityReviewDatabase
+        through field: String
     ) async -> Set<CKRecord.ID> {
         let references = submissionIDs.map { CKRecord.Reference(recordID: $0, action: .none) }
         let query = CKQuery(
@@ -378,16 +372,6 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
-        try await Self.publish(pending, in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier))
-    }
-
-    /// ``publish(_:)`` against `database`: the public one in the app, a script
-    /// in a suite.
-    @concurrent
-    static func publish(
-        _ pending: CommunityPendingSubmission,
-        in database: some CommunityReviewDatabase
-    ) async throws -> CommunityListing {
         let record = CKRecord(
             recordType: CommunitySchema.listingType,
             recordID: CKRecord.ID(
@@ -419,8 +403,7 @@ nonisolated extension CloudKitCommunityTransport {
                 record,
                 of: pending.submissionID,
                 through: CommunitySchema.Listing.submission,
-                corrections: [CommunitySchema.Listing.title, CommunitySchema.Listing.photoCount],
-                in: database
+                corrections: [CommunitySchema.Listing.title, CommunitySchema.Listing.photoCount]
             )
         } catch {
             throw Self.thrown(from: error, while: "publishing a hike")
@@ -452,23 +435,12 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func decline(_ pending: CommunityPendingSubmission) async throws {
-        try await Self.decline(pending, in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier))
-    }
-
-    /// ``decline(_:)`` against `database`: the public one in the app, a script
-    /// in a suite.
-    @concurrent
-    static func decline(
-        _ pending: CommunityPendingSubmission,
-        in database: some CommunityReviewDatabase
-    ) async throws {
         do {
             try await deleteDeclined(
                 pending.submissionID,
                 publishedAs: CommunitySchema.Listing.recordName(forSubmission: pending.submissionID),
                 ofType: CommunitySchema.listingType,
-                through: CommunitySchema.Listing.submission,
-                in: database
+                through: CommunitySchema.Listing.submission
             )
         } catch {
             throw Self.thrown(from: error, while: "declining a submission")
@@ -477,23 +449,10 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
-        // Taken here, so that the closure does not capture this struct.
-        let publicDatabase = database
-        return try await Self.takeDown(listing, deleting: { id in
-            _ = try await publicDatabase.deleteRecord(withID: id)
-        })
-    }
-
-    /// ``takeDown(_:)`` with the delete passed in, which is what a suite calls.
-    static func takeDown(
-        _ listing: CommunityListing,
-        deleting delete: (CKRecord.ID) async throws -> Void
-    ) async throws -> CommunityTakedownOutcome {
         try await takeDown(
             published: listing.id,
             submission: listing.submissionID,
-            describing: "a hike",
-            deleting: delete
+            describing: "a hike"
         )
     }
 
@@ -509,16 +468,13 @@ nonisolated extension CloudKitCommunityTransport {
     ///   - submissionID: `nil` for a listing with no submission, whose
     ///     unlisting is the whole takedown.
     ///   - what: What is being taken down, for the log alone.
-    ///   - delete: The public database's delete in the app, a script in a
-    ///     suite.
-    static func takeDown(
+    func takeDown(
         published publishedID: String,
         submission submissionID: String?,
-        describing what: String,
-        deleting delete: (CKRecord.ID) async throws -> Void
+        describing what: String
     ) async throws -> CommunityTakedownOutcome {
         do {
-            try await delete(CKRecord.ID(recordName: publishedID))
+            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: publishedID))
         } catch let error where Self.isAlreadyGone(error) {
             Self.logger.info(
                 """
@@ -532,7 +488,7 @@ nonisolated extension CloudKitCommunityTransport {
         }
         guard let submissionID else { return .complete }
         do {
-            try await delete(CKRecord.ID(recordName: submissionID))
+            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: submissionID))
         } catch let error where Self.isAlreadyGone(error) {
             Self.logger.info(
                 """

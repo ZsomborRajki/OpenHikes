@@ -15,7 +15,7 @@ nonisolated extension SeededCommunityTransport {
     // A submission this stand-in makes is in the queue at once, so there is
     // nothing to repair, and it succeeds as the real one does for a submission
     // already queued. The failure between the two saves is scripted through
-    // ``CommunityRecordWriting``.
+    // ``CommunityDatabase``.
 
     @concurrent
     func queueForReview(submissionID: String) async throws {
