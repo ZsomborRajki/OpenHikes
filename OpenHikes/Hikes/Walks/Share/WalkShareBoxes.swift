@@ -182,10 +182,7 @@ struct WalkShareStatsBox: View {
     }
 }
 
-/// The trail's outline, faint, with the covered stretches over it, or firm
-/// when there are none: a trail edited since the walk. A dot where it starts
-/// and a ring where it ends. It has a thin casing rather than a shadow, which
-/// reads as a smudge under a line this thin.
+/// The trail's outline: ``WalkShareTrailLine``.
 struct WalkShareRouteBox: View {
     let shape: WalkShareRouteShape
     let style: WalkShareBoxStyle
@@ -195,14 +192,6 @@ struct WalkShareRouteBox: View {
 
     /// At a scale of 1.
     static let naturalSide: CGFloat = 150
-    private static let lineWidth: CGFloat = 4.5
-    static let casingWidth: CGFloat = 1.2
-    /// The outline under the walked stretches.
-    private static let outlineWidthShare: CGFloat = 0.6
-    private static let outlineOpacity: CGFloat = 0.4
-    /// Shares of the line's width and of the casing's.
-    private static let markShare: CGFloat = 1.1
-    private static let markRingShare: CGFloat = 1.25
 
     var body: some View {
         let side = Self.naturalSide * metric
@@ -216,62 +205,25 @@ struct WalkShareRouteBox: View {
     }
 
     private func draw(in context: inout GraphicsContext, size: CGSize) {
-        let line = Self.lineWidth * metric
-        let edge = Self.casingWidth * metric
         // So a stroke along the edge of the square is not cut in half.
-        let inset = line * 2
+        let inset = WalkShareTrailLine.lineWidth * metric * 2
         let box = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
-        // One stroke of a subpath per run, so nothing is drawn across a pause
-        // and the faint outline does not darken where its runs overlap.
-        func drawn(_ point: CGPoint) -> CGPoint {
-            CGPoint(x: box.minX + point.x * box.width, y: box.minY + point.y * box.height)
-        }
-        func path(_ lines: [[CGPoint]]) -> Path {
-            Path { path in
-                for points in lines {
-                    path.addLines(points.map(drawn))
-                }
+        func placed(_ lines: [[CGPoint]]) -> [[CGPoint]] {
+            lines.map { line in
+                line.map { CGPoint(x: box.minX + $0.x * box.width, y: box.minY + $0.y * box.height) }
             }
         }
-        func draw(_ path: Path, opacity: CGFloat, width: CGFloat) {
-            let cased = StrokeStyle(lineWidth: width + edge * 2, lineCap: .round, lineJoin: .round)
-            let round = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-            context.stroke(path, with: .color(casing.opacity(opacity)), style: cased)
-            context.stroke(path, with: .color(color.opacity(opacity)), style: round)
+        let environment = context.environment
+        context.withCGContext { context in
+            WalkShareTrailLine.box.draw(
+                trail: placed(shape.trail),
+                walked: placed(shape.walked),
+                color: color.resolve(in: environment).cgColor,
+                casing: casing.resolve(in: environment).cgColor,
+                unit: metric,
+                in: context
+            )
         }
-        if shape.walked.isEmpty {
-            draw(path(shape.trail), opacity: 1, width: line)
-        } else {
-            draw(path(shape.trail), opacity: Self.outlineOpacity, width: line * Self.outlineWidthShare)
-            draw(path(shape.walked), opacity: 1, width: line)
-        }
-        guard let start = shape.trail.first?.first, let finish = shape.trail.last?.last else { return }
-        let radius = line * Self.markShare
-        let solid = Self.solid(casing, in: context.environment)
-        func mark(at point: CGPoint, filled: Bool) {
-            let center = drawn(point)
-            let dot = Path(ellipseIn: CGRect(
-                x: center.x - radius,
-                y: center.y - radius,
-                width: radius * 2,
-                height: radius * 2
-            ))
-            context.fill(dot, with: .color(filled ? color : solid))
-            context.stroke(dot, with: .color(filled ? solid : color), lineWidth: edge * Self.markRingShare)
-        }
-        // A loop ends on its start, and one mark says both.
-        if hypot(drawn(finish).x - drawn(start).x, drawn(finish).y - drawn(start).y) > radius * 2 {
-            mark(at: finish, filled: false)
-        }
-        mark(at: start, filled: true)
-    }
-
-    /// `casing` made opaque: the picture must not show through the marks.
-    /// `opacity(1)` would multiply what the casing has, and keep it.
-    static func solid(_ casing: Color, in environment: EnvironmentValues) -> Color {
-        var resolved = casing.resolve(in: environment)
-        resolved.opacity = 1
-        return Color(resolved)
     }
 }
 
@@ -323,7 +275,7 @@ struct WalkShareElevationBox: View {
 
     private func draw(in context: inout GraphicsContext, size: CGSize) {
         let line = Self.lineWidth * metric
-        let edge = WalkShareRouteBox.casingWidth * metric
+        let edge = WalkShareTrailLine.box.casingWidth * metric
         let box = CGRect(origin: .zero, size: size).insetBy(dx: line, dy: line * Self.headroom)
         func drawn(_ point: CGPoint) -> CGPoint {
             CGPoint(x: box.minX + point.x * box.width, y: box.minY + point.y * box.height)

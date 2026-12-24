@@ -51,12 +51,6 @@ nonisolated enum WalkShareMap {
     /// one field is not a picture of a hedge.
     static let minimumSpanMeters = 600.0
 
-    private static let lineWidth: CGFloat = 4.5
-    private static let casingWidth: CGFloat = 1.5
-    private static let faintWidthShare: CGFloat = 0.7
-    private static let faintOpacity: CGFloat = 0.55
-    private static let dotRadiusShare: CGFloat = 1.25
-    private static let dotRingShare: CGFloat = 1.5
     private static let minimumStep: CGFloat = 0.75
 
     /// Apple's map, or nothing for a test launch, which gets the poster.
@@ -136,11 +130,11 @@ nonisolated enum WalkShareMap {
         let walked = placed(request.track.walked)
         return UIGraphicsImageRenderer(size: image.size, format: format).image { context in
             image.draw(at: .zero)
-            draw(
+            WalkShareTrailLine.map.draw(
                 trail: trail,
                 walked: walked,
-                line: request.tint,
-                casing: .white,
+                color: request.tint.cgColor,
+                casing: UIColor.white.cgColor,
                 unit: WalkShareMetrics.unit(for: image.size),
                 in: context.cgContext
             )
@@ -179,11 +173,11 @@ nonisolated enum WalkShareMap {
                     options: []
                 )
             }
-            draw(
+            WalkShareTrailLine.map.draw(
                 trail: placed(request.shape.trail),
                 walked: placed(request.shape.walked),
-                line: .white,
-                casing: UIColor.black.withAlphaComponent(posterCasingOpacity),
+                color: UIColor.white.cgColor,
+                casing: UIColor.black.withAlphaComponent(posterCasingOpacity).cgColor,
                 unit: WalkShareMetrics.unit(for: size),
                 in: context.cgContext
             )
@@ -198,54 +192,5 @@ nonisolated enum WalkShareMap {
         guard color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return color }
         let kept = 1 - amount
         return UIColor(red: red * kept, green: green * kept, blue: blue * kept, alpha: 1)
-    }
-
-    /// The trail as ``WalkShareRouteBox`` draws it: faint under the covered
-    /// stretches, and firm when there are none.
-    private static func draw(
-        trail: [[CGPoint]],
-        walked: [[CGPoint]],
-        line: UIColor,
-        casing: UIColor,
-        unit: CGFloat,
-        in context: CGContext
-    ) {
-        let width = lineWidth * unit
-        let edge = casingWidth * unit
-        context.setLineCap(.round)
-        context.setLineJoin(.round)
-        func stroke(_ lines: [[CGPoint]], _ color: UIColor, _ width: CGFloat) {
-            guard !lines.isEmpty else { return }
-            context.setStrokeColor(color.cgColor)
-            context.setLineWidth(width)
-            for points in lines {
-                context.addLines(between: points)
-            }
-            context.strokePath()
-        }
-        if walked.isEmpty {
-            stroke(trail, casing, width + edge * 2)
-            stroke(trail, line, width)
-        } else {
-            let faint = width * faintWidthShare
-            stroke(trail, casing.withAlphaComponent(faintOpacity), faint + edge * 2)
-            stroke(trail, line.withAlphaComponent(faintOpacity), faint)
-            stroke(walked, casing, width + edge * 2)
-            stroke(walked, line, width)
-        }
-        let radius = width * dotRadiusShare
-        func dot(at center: CGPoint, fill: UIColor, ring: UIColor) {
-            let rect = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-            context.setFillColor(fill.cgColor)
-            context.fillEllipse(in: rect)
-            context.setStrokeColor(ring.cgColor)
-            context.setLineWidth(edge * dotRingShare)
-            context.strokeEllipse(in: rect)
-        }
-        guard let start = trail.first?.first, let finish = trail.last?.last else { return }
-        if hypot(finish.x - start.x, finish.y - start.y) > radius * 2 {
-            dot(at: finish, fill: casing.withAlphaComponent(1), ring: line)
-        }
-        dot(at: start, fill: line, ring: casing.withAlphaComponent(1))
     }
 }
