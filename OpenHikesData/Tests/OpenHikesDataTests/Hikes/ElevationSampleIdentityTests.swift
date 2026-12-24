@@ -2,16 +2,12 @@
 //  ElevationSampleIdentityTests.swift
 //  OpenHikesDataTests
 //
-//  The elevation chart's two series hand `ElevationSample.id` to `ForEach`,
-//  and SwiftUI cannot tell two marks with one identity apart during an
-//  update. Distance alone is not unique: a route short enough to be drawn
-//  whole keeps every point it has, so two fixes recorded at one place, with
-//  no pause between them, stand at one distance, and so do the two halves of
-//  a pause's step. These pin that every plotted sample has an identity of its
-//  own, that the heights at a repeated distance and at a pause are all kept,
-//  and that an identity names one of the route's heights for good: through a
-//  rebuild, as a recording grows, and when a route outgrows the plotting
-//  budget and is thinned.
+//  The elevation chart's series hand `ElevationSample.id` to `ForEach`, and
+//  SwiftUI cannot tell two marks with one identity apart. These pin that every
+//  plotted sample has an identity of its own, that the heights at a repeated
+//  distance and at a pause are all kept, and that an identity goes on naming
+//  one of the route's heights: through a rebuild, as the route grows, and when
+//  it outgrows the plotting budget and is thinned.
 //
 
 import Foundation
@@ -40,22 +36,13 @@ struct ElevationSampleIdentityTests {
         }
     }
 
-    @Test("two fixes at one place are both plotted, each with its own identity")
+    @Test("fixes at one place are all plotted, each with its own identity")
     func repeatedFixesHaveDistinctIdentities() {
-        let profile = RouteProfile(route: Self.route([500, 510, 515, 520], stayingAt: [2]))
+        let profile = RouteProfile(route: Self.route([500, 510, 515, 517, 520], stayingAt: [2, 3]))
 
-        #expect(profile.samples.map(\.elevation) == [500, 510, 515, 520])
-        #expect(profile.samples[1].distanceMeters == profile.samples[2].distanceMeters)
+        #expect(profile.samples.map(\.elevation) == [500, 510, 515, 517, 520])
+        #expect(Set(profile.samples.dropFirst().prefix(3).map(\.distanceMeters)).count == 1)
         #expect(Set(profile.samples.map(\.id)).count == profile.samples.count)
-        #expect(profile.samples.map(\.repeatIndex) == [0, 0, 1, 0])
-    }
-
-    @Test("three fixes at one place count up from the first")
-    func everyRepeatCountsOn() {
-        let profile = RouteProfile(route: Self.route([500, 501, 502, 503], stayingAt: [1, 2, 3]))
-
-        #expect(profile.samples.map(\.repeatIndex) == [0, 1, 2, 3])
-        #expect(Set(profile.samples.map(\.id)).count == 4)
     }
 
     /// The step at a pause is a rise the chart draws at one distance, and it
@@ -73,12 +60,11 @@ struct ElevationSampleIdentityTests {
     }
 
     /// A resumed fix followed by more at the same place folds them into the
-    /// resume, as it always has, and the last height is the one plotted. The
-    /// sample is the last fix's, so it carries that fix's identity: the
-    /// resume's would name 900 m until the next fix came and 905 m after. And
-    /// each fix folded in counts on from the route's fixes before it, not
-    /// from the series' samples, which the fold left one fewer: counted from
-    /// those, 905 m and then 907 m would each be the third at the place.
+    /// resume, and the last height is the one plotted. The sample is the last
+    /// fix's, so it carries that fix's identity: the resume's would name 900 m
+    /// until the next fix came and 905 m after. Two are folded in, because a
+    /// fold makes the series no longer: numbered by its count, 905 m and then
+    /// 907 m would share one identity.
     @Test("a fix folded into a pause's resume brings its own identity")
     func foldedFixBringsItsOwnIdentity() {
         let route = Self.route([500, 900, 905, 907, 910], stayingAt: [1, 2, 3], resumingAt: [1])
@@ -86,7 +72,6 @@ struct ElevationSampleIdentityTests {
 
         #expect(profile.samples.map(\.elevation) == [500, 907, 910])
         #expect(profile.samples.map(\.resumesAfterPause) == [false, true, false])
-        #expect(profile.samples.map(\.repeatIndex) == [0, 3, 0])
         Self.expectEachIdentityNamesOneHeight(growing: route, through: 1...route.count)
     }
 
@@ -99,8 +84,6 @@ struct ElevationSampleIdentityTests {
         #expect(first.samples.map(\.id) == second.samples.map(\.id))
     }
 
-    /// A sample's identity must not move as a recording grows past it, or
-    /// every tick would diff the chart's existing marks as replaced.
     @Test("a sample keeps its identity as the route grows past it")
     func identityHoldsAsTheRouteGrows() {
         let full = Self.route([500, 510, 515, 520], stayingAt: [2])
@@ -170,7 +153,7 @@ struct ElevationSampleIdentityTests {
         through lengths: ClosedRange<Int>,
         sourceLocation: SourceLocation = #_sourceLocation
     ) -> [Int] {
-        var heights: [ElevationSample.Identity: Double] = [:]
+        var heights: [ElevationSample.ID: Double] = [:]
         var plotted: [Int] = []
         for length in lengths {
             let samples = RouteProfile(route: Array(route.prefix(length))).samples
