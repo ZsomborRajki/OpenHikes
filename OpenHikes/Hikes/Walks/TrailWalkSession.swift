@@ -312,7 +312,6 @@ final class TrailWalkSession {
     /// Makes `walk` this session's walk and takes it up.
     private func adopt(_ walk: TrailWalkRecord, hike: Hike) {
         restore(walk, hike: hike)
-        if walk.warnedOfDarkAt != nil { reminders?.walkWasWarnedOfDark() }
         // A walk adopted at launch is often a paused one, and that is the pause
         // a hiker forgets.
         updateReminder(for: walk)
@@ -335,6 +334,8 @@ final class TrailWalkSession {
         phase = walk.phase
         coveredFraction = walk.coveredFraction
         metersLeft = Self.metersLeft(of: walk)
+        // Of a stale walk too: it stays under way if the store refuses its end.
+        if walk.warnedOfDarkAt != nil { reminders?.walkWasWarnedOfDark() }
     }
 
     // MARK: Pause and resume
@@ -734,14 +735,14 @@ private extension TrailWalkSession {
     }
 
     /// Written as the banner goes out rather than at the next milestone, or an
-    /// app ended before that would warn again. A refused write is made again
-    /// as any other is.
+    /// app ended before that would warn again.
     func keepDarkWarning() {
         guard var current = record else { return }
-        let now = clock()
-        current.warnedOfDarkAt = now
+        current.warnedOfDarkAt = clock()
         record = current
-        persist(current, at: now)
+        // At the last fix's time and not the clock's, or a fix taken before
+        // the banner was out would not make a refused write again.
+        persist(current, at: current.lastActivityAt)
     }
 }
 
