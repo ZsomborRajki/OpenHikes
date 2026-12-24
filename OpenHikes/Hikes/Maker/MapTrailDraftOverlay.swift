@@ -328,9 +328,6 @@ extension MapView.Coordinator {
         trailDraftAnnotations = kept
         if !gone.isEmpty {
             mapView.removeAnnotations(gone)
-            // Removing a selected annotation takes its callout without MapKit
-            // reliably reporting a deselection, as in
-            // ``applyPhotoPins(_:on:)``.
             refreshOpenCallout(on: mapView)
         }
         if !added.isEmpty { mapView.addAnnotations(added) }

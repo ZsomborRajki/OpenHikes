@@ -65,8 +65,10 @@ final class TrailPlaceAnnotation: NSObject, MKAnnotation {
         rawValue: MKAnnotationViewZPriority.defaultUnselected.rawValue + 1
     )
 
-    func matches(_ row: TrailPlaceRow, belongsToDraft: Bool) -> Bool {
-        place == row.place && anchor == row.anchor && self.belongsToDraft == belongsToDraft
+    /// Not the whole row: how far off the line a place without an anchor is
+    /// changes with every leg drawn, and the pin does not say it.
+    func matches(_ row: TrailPlaceRow) -> Bool {
+        place == row.place && anchor == row.anchor
     }
 }
 

@@ -18,9 +18,8 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 
-/// One of the tab's photographs on the map. Its own class, because the maker
-/// finds its own annotations by class and must not open its card for one of
-/// these.
+/// One of the tab's photographs on the map. Its own class, because a tap finds
+/// the maker's by class and must not open the maker's card for one of these.
 final class CommunityCommonsPhotoAnnotation: CommonsPhotoAnnotation {
     static let reuseIdentifier = "communityCommonsPhoto"
     /// What MapKit groups overlapping thumbnails by.
@@ -42,9 +41,12 @@ final class CommunityCommonsPhotoAnnotation: CommonsPhotoAnnotation {
 }
 
 extension MapView.Coordinator {
-    /// Puts the tab's photographs on the map, leaving the maker's alone.
     func applyCommunityCommonsPhotos(_ photos: [CommonsPhoto], on mapView: MKMapView) {
-        applyCommonsPhotos(photos, as: CommunityCommonsPhotoAnnotation.self, on: mapView)
+        showPins(photos, in: \.communityCommonsPhotoAnnotations, on: mapView) { pin, photo in
+            pin.photo == photo
+        } make: { photo in
+            CommunityCommonsPhotoAnnotation(photo: photo)
+        }
     }
 
     /// The view for one of the maker's annotations, a community photograph or a

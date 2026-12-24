@@ -2,11 +2,9 @@
 //  MapCoordinatorTests+CommonsPhotoPins.swift
 //  OpenHikesTests
 //
-//  The one way both surfaces put Commons photographs on a real `MKMapView`
-//  (``MapView/Coordinator/applyCommonsPhotos(_:as:on:)``): each reads back
-//  and takes down only its own class of pin, so the *Community* tab's and the
-//  maker's stand side by side, the same photograph included, and an answer
-//  that changed nothing but its order moves nothing on either.
+//  Commons photographs on a real `MKMapView`: the *Community* tab's and the
+//  maker's stand side by side, the same photograph included, and an answer that
+//  changed nothing but its order moves nothing on either.
 //
 
 import CoreLocation
@@ -89,6 +87,29 @@ extension MapCoordinatorTests {
         coordinator.applyTrailDraftPhotos([], on: map)
         #expect(!map.annotations.contains { $0 is TrailDraftPhotoAnnotation })
         #expect(Self.drawn(CommunityCommonsPhotoAnnotation.self, on: map) == Set(replaced.map(ObjectIdentifier.init)))
+        #endif
+    }
+
+    /// A second search in the maker adds to the first.
+    @Test("a photograph that joins the others leaves their thumbnails standing")
+    func joiningCommonsPhotographLeavesTheOthers() {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        // One with no place is no pin, and no reason to draw the rest again.
+        let photos = [Self.pinnedPhoto(0), Self.pinnedPhoto(1, standing: false), Self.pinnedPhoto(2)]
+        coordinator.applyTrailDraftPhotos(photos, on: map)
+        let standing = Self.drawn(TrailDraftPhotoAnnotation.self, on: map)
+        #expect(standing.count == 2)
+
+        coordinator.applyTrailDraftPhotos(photos, on: map)
+        #expect(Self.drawn(TrailDraftPhotoAnnotation.self, on: map) == standing)
+
+        coordinator.applyTrailDraftPhotos(photos + [Self.pinnedPhoto(3)], on: map)
+        let joined = Self.drawn(TrailDraftPhotoAnnotation.self, on: map)
+        #expect(joined.count == 3)
+        #expect(joined.isSuperset(of: standing))
         #endif
     }
 
