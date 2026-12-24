@@ -80,15 +80,15 @@ struct StoredTileDeletionPlanTests {
         #expect(try await keysFreed(byDeleting: doomed, among: [bystander, doomed]) == [Self.near])
     }
 
-    @Test("a library's claim is every hike's")
-    func libraryClaimIsTheUnion() throws {
+    @Test("a library's claims are every hike's")
+    func libraryClaimsAreEveryHikes() throws {
         let hikes = [
             hike("Ridge", saving: Self.near, Self.shared),
             hike("Valley", saving: Self.elsewhere, Self.shared),
             Fixture.hike(in: context, title: "Never saved"),
         ]
         let claims = try OpenHikesModel.tileClaims { hikes }
-        #expect(Set(claims.joined()) == [Self.near, Self.shared, Self.elsewhere])
+        #expect(claims == [[Self.near, Self.shared], [Self.elsewhere, Self.shared], []])
     }
 
     /// The plan is made on the main actor and used off it — it has to keep

@@ -914,7 +914,7 @@ is promoted, and stamps the version at build time: the tags, not
 - **A tile is identified by provider plus z/x/y**, never by scale
   (`TileCacheKey`).
 - **Never turn a render miss into synchronous disk or network work**, and never
-  measure storage in a body. Delete durable tiles through
+  measure storage in a body. Delete a hike's durable tiles through
   `StoredTileDeletionPlan`.
 - **The memory tier holds every tile the map is drawing** (`TileMemoryBudget`),
   or a tilted map in a big window reloads without end. So a draw pass reports
