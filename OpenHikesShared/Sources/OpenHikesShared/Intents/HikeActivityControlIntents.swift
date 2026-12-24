@@ -5,8 +5,9 @@
 //  Pause and Resume, from the Live Activity that shows the recording.
 //
 //  The types are in this package because the widget extension that draws the
-//  buttons and the app that performs them both compile them. The protocol below
-//  leads back to the app's recorder, and nothing here holds recording state.
+//  buttons and the app that performs them both compile them. They reach the
+//  app's recorder through ``HikeRecordingControlHandling``, and nothing here
+//  holds recording state.
 //
 //  **Stop is a link, not an intent**, by the owner's decision. The app's Stop
 //  asks first, for a name or a discard, and a button on the Lock Screen can ask
@@ -49,18 +50,6 @@ public enum HikeActivityControlOutcome: Equatable, Sendable {
     case refused(HikeActivityControlRefusal)
 }
 
-/// The app's side of a panel button.
-@preconcurrency
-@MainActor
-public protocol HikeActivityControlHandling: Sendable {
-    /// Performs `action` against the recorder. It does not throw, because a
-    /// `LiveActivityIntent` has nowhere to show an error: every failure comes
-    /// back as something the panel can draw.
-    func performHikeActivityControl(
-        _ action: HikeActivityControlAction
-    ) async -> HikeActivityControlOutcome
-}
-
 // `LiveActivityIntent` is unavailable on macOS, where `swift test` compiles this
 // package, so everything a test can assert is above this line.
 #if os(iOS)
@@ -76,7 +65,7 @@ public struct PauseHikeActivityIntent: LiveActivityIntent {
     )
     public static let isDiscoverable = false
 
-    @Dependency private var activityControl: any HikeActivityControlHandling
+    @Dependency private var activityControl: any HikeRecordingControlHandling
 
     public init() {
         // Required for App Intents metadata construction.
@@ -99,7 +88,7 @@ public struct ResumeHikeActivityIntent: LiveActivityIntent {
     )
     public static let isDiscoverable = false
 
-    @Dependency private var activityControl: any HikeActivityControlHandling
+    @Dependency private var activityControl: any HikeRecordingControlHandling
 
     public init() {
         // Required for App Intents metadata construction.

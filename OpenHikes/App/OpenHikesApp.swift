@@ -70,6 +70,9 @@ struct OpenHikesApp: App {
                 storageIsDurable: appModel.storageIsDurable
             )
             AppDependencyManager.shared.add(dependency: coordinator)
+            // What the Control Center control and the Live Activity's buttons
+            // act through: the widget extension draws them, and their intents
+            // are performed here.
             let recordingControl: any HikeRecordingControlHandling = coordinator
             AppDependencyManager.shared.add(dependency: recordingControl)
             // The App Group's copy of the library, a trail snapshot for every
@@ -100,11 +103,6 @@ struct OpenHikesApp: App {
             // already use — see `WatchRecordingMirror`.
             appModel.watchLink?.register(coordinator)
             appModel.watchLink?.activate()
-            // The Live Activity's own buttons, registered the same way and for
-            // the same reason: the intent type is compiled into the widget
-            // extension and performed here.
-            let activityControl: any HikeActivityControlHandling = coordinator
-            AppDependencyManager.shared.add(dependency: activityControl)
             // The one intent that reaches the view tree rather than the store.
             // Registered from the model's instance rather than a fresh one,
             // because a request sent on a second object is a request nothing

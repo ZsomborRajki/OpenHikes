@@ -534,11 +534,11 @@ extension HikeIntentCoordinator {
 
 // MARK: - The panel's own buttons
 
-/// The Live Activity's buttons. Apart from ``HikeRecordingControlHandling``
-/// because a Lock Screen tap cannot go on in the foreground and ask Core
-/// Location, as a Control Center tap can: this never throws, and gives back a
-/// refusal the panel can draw (``HikeActivityControlRefusal``).
-extension HikeIntentCoordinator: HikeActivityControlHandling {
+/// The Live Activity's half of ``HikeRecordingControlHandling``. A Lock Screen
+/// tap cannot go on in the foreground and ask Core Location, as a Control Center
+/// tap can: this never throws, and gives back a refusal the panel can draw
+/// (``HikeActivityControlRefusal``).
+extension HikeIntentCoordinator {
     func performHikeActivityControl(
         _ action: HikeActivityControlAction
     ) async -> HikeActivityControlOutcome {
