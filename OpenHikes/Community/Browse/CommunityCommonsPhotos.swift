@@ -13,13 +13,11 @@
 //  (``TrailPlaceFilter/photosShown``): with it off, nothing is asked and
 //  nothing is drawn.
 //
-//  The files live under the temporary directory, a fresh directory per answer.
-//  The one before is kept until the next lands, because a photograph's screen
-//  may still be reading it. All of them are inside one directory of this
-//  launch's, the only one the sweep at launch keeps.
-//
-//  A screen can outlive two answers, and its file with them, so it asks
-//  ``usable(_:)`` again as each lands.
+//  The files live under the temporary directory, in one folder a launch, and
+//  only the next launch's sweep deletes them: a photograph's screen can outlive
+//  any number of answers. Each is named by its Commons page and written
+//  atomically (``WikimediaCommonsSource``), so searching the same area again
+//  replaces its files under an open screen and adds none.
 //
 
 import Foundation
@@ -36,11 +34,6 @@ final class CommunityCommonsPhotos {
     /// first.
     private(set) var photos: [CommonsPhoto] = []
 
-    /// Counts the answers that landed and the clears, each of which can delete
-    /// a file an open screen is showing. ``CommonsPhotoView`` runs
-    /// ``usable(_:)`` again when it changes.
-    private(set) var revision = 0
-
     /// Where a search asks, or `nil` for a launch that must not. See
     /// ``OpenHikesModel/makeTrailPhotoSource()``.
     @ObservationIgnored let source: (any CommonsPhotoSourcing)?
@@ -49,21 +42,8 @@ final class CommunityCommonsPhotos {
     /// Whether the maker is up, which draws photographs of its own.
     @ObservationIgnored private let isHidden: () -> Bool
     @ObservationIgnored private var task: Task<Void, Never>?
-    /// This launch's directory, which every answer's goes inside.
-    @ObservationIgnored private let launch: URL
-    /// The directory ``photos`` are in.
-    @ObservationIgnored private(set) var directory: URL
-    /// The answer before, kept until the next one lands.
-    @ObservationIgnored private var retired: URL?
-    /// Where ``usable(_:)`` downloads to. Deleted by ``clear()`` and by the
-    /// next launch's sweep, never by an answer landing.
-    @ObservationIgnored private var restored: URL
-    /// The downloads ``usable(_:)`` has out, by Commons page, so that asking
-    /// twice makes one request.
-    @ObservationIgnored private var restoring: [URL: Task<CommonsPhoto?, Never>] = [:]
-    /// What those downloads brought back, by Commons page. The files are in
-    /// ``restored`` and go with it.
-    @ObservationIgnored private var restoredCopies: [URL: CommonsPhoto] = [:]
+    /// This launch's directory, which every search downloads into.
+    @ObservationIgnored private let directory: URL
 
     /// - Parameters:
     /// - isHidden: Observed through whatever it reads, so the map hears about
@@ -80,12 +60,10 @@ final class CommunityCommonsPhotos {
         self.source = source
         self.filter = filter
         self.isHidden = isHidden
-        launch = StagedFiles.freshDirectory(in: root)
-        directory = StagedFiles.freshDirectory(in: launch)
-        restored = StagedFiles.freshDirectory(in: launch)
+        directory = StagedFiles.freshDirectory(in: root)
         // Not one with nowhere to ask, as every suite's browser is: it would
         // sweep the live one's files.
-        if source != nil { StagedFiles.sweep(root, keeping: launch) }
+        if source != nil { StagedFiles.sweep(root, keeping: directory) }
     }
 
     /// What the map draws: the photographs, while the *Photos* chip is on and
@@ -103,13 +81,10 @@ final class CommunityCommonsPhotos {
             return
         }
         task?.cancel()
-        // A directory per search, so that a superseded one still writing cannot
-        // put a file beside the answer that replaced it.
-        let target = StagedFiles.freshDirectory(in: launch)
-        task = Task { [weak self] in
+        task = Task { [weak self, directory] in
             let found: [CommonsPhoto]
             do {
-                found = try await source.photos(in: area, avoiding: [], downloadingInto: target)
+                found = try await source.photos(in: area, avoiding: [], downloadingInto: directory)
             } catch {
                 if !RequestCancellation.covers(error) {
                     Self.logger.info(
@@ -118,70 +93,24 @@ final class CommunityCommonsPhotos {
                 }
                 found = []
             }
-            guard let self, !Task.isCancelled else {
-                StagedFiles.remove(target)
-                return
-            }
-            receive(found, in: target)
+            guard let self, !Task.isCancelled else { return }
+            task = nil
+            // An empty answer replaces the last one too: the old pictures are
+            // of somewhere else.
+            photos = found
         }
     }
 
-    /// Forgets every photograph and deletes their files.
+    /// Forgets every photograph, and leaves their files for a screen that is
+    /// still showing one.
     func clear() {
         task?.cancel()
         task = nil
         photos = []
-        StagedFiles.remove(directory)
-        if let retired { StagedFiles.remove(retired) }
-        retired = nil
-        directory = StagedFiles.freshDirectory(in: launch)
-        for download in restoring.values { download.cancel() }
-        restoring = [:]
-        restoredCopies = [:]
-        StagedFiles.remove(restored)
-        restored = StagedFiles.freshDirectory(in: launch)
-        revision += 1
-    }
-
-    /// `photo` with a file that is still on disk, or `nil` when there is none
-    /// to be had: the same Commons page in the newest answer, a copy already
-    /// downloaded again, or the thumbnail downloaded again.
-    ///
-    /// Which files are gone is read off the directories this holds, not off the
-    /// disk: the deletes run off the main actor, so a file can still be there
-    /// for a moment.
-    func usable(_ photo: CommonsPhoto) async -> CommonsPhoto? {
-        let folder = photo.fileURL.deletingLastPathComponent().path
-        if [directory, retired, restored].contains(where: { $0?.path == folder }) { return photo }
-        let page = photo.credit.license.sourceURL
-        if let again = photos.first(where: { $0.credit.license.sourceURL == page }) { return again }
-        if let kept = restoredCopies[page] { return kept }
-        if let pending = restoring[page] { return await pending.value }
-        guard let source else { return nil }
-        let target = restored
-        let fetching = Task { try? await source.download(photo, into: target) }
-        restoring[page] = fetching
-        let fetched = await fetching.value
-        if restoring[page] == fetching { restoring[page] = nil }
-        // Cleared while it was out: the copy went with the directory.
-        guard target == restored else { return nil }
-        if let fetched { restoredCopies[page] = fetched }
-        return fetched
     }
 
     /// Waits for the search that is out, if any: what a suite waits on.
     func settle() async {
         await task?.value
-    }
-
-    private func receive(_ found: [CommonsPhoto], in target: URL) {
-        task = nil
-        // An empty answer replaces the last one too: the old pictures are of
-        // somewhere else.
-        if let retired { StagedFiles.remove(retired) }
-        retired = directory
-        directory = target
-        photos = found
-        revision += 1
     }
 }

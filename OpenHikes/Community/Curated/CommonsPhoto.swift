@@ -26,9 +26,6 @@ nonisolated struct CommonsPhoto: Hashable, Sendable {
     /// deletes.
     var fileURL: URL
     var credit: CommonsPhotoCredit
-    /// Where the copy at ``fileURL`` was downloaded from, so that one deleted
-    /// with its directory can be fetched again. `nil` for the seeded ones.
-    var thumbnailURL: URL?
 }
 
 /// Who took a Commons photograph, and what they shared it under. Carried onto

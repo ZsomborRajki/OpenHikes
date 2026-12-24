@@ -58,20 +58,6 @@ nonisolated protocol CommonsPhotoSourcing: Sendable {
         avoiding shown: Set<URL>,
         downloadingInto directory: URL
     ) async throws -> [CommonsPhoto]
-
-    /// `photo` with its thumbnail downloaded again into `directory`, or `nil`
-    /// when it has nowhere to be fetched from or did not arrive. For a
-    /// photograph whose copy went with the answer it came in.
-    @concurrent
-    func download(_ photo: CommonsPhoto, into directory: URL) async throws -> CommonsPhoto?
-}
-
-nonisolated extension CommonsPhotoSourcing {
-    /// Nothing, for a source with no address to fetch from.
-    @concurrent
-    func download(_ photo: CommonsPhoto, into directory: URL) async -> CommonsPhoto? {
-        nil
-    }
 }
 
 /// Why a route's question has no answer, as opposed to an answer of none, which
@@ -234,18 +220,6 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         )
         return try await download(chosen, described: files, into: directory)
     }
-
-    @concurrent
-    func download(_ photo: CommonsPhoto, into directory: URL) async throws -> CommonsPhoto? {
-        guard let thumbnail = photo.thumbnailURL,
-              // A name of its own, so that a copy fetched again never lands on
-              // a file a search may still be reading.
-              let url = try await fetch(thumbnail, into: directory, named: "commons-\(UUID().uuidString).jpeg")
-        else { return nil }
-        var again = photo
-        again.fileURL = url
-        return again
-    }
 }
 
 // MARK: - The three steps
@@ -350,34 +324,26 @@ nonisolated private extension WikimediaCommonsSource {
     }
 
     /// One thumbnail, written into `directory` and pinned at `spot`, or `nil`
-    /// when it did not arrive as an image or could not be written.
+    /// when it did not arrive as an image or could not be written. Throws only
+    /// a cancellation, and checks for one before the write, because a screen
+    /// that has gone has already deleted the directory.
     func photo(
         _ spot: CommonsPhotoCandidate,
         described file: CommonsFile,
         into directory: URL
     ) async throws -> CommonsPhoto? {
-        guard let url = try await fetch(file.thumbnailURL, into: directory, named: "commons-\(spot.pageID).jpeg")
-        else { return nil }
-        return CommonsPhoto(
-            pin: CommunityPhotoPin(capturedAt: file.capturedAt, coordinate: spot.coordinate),
-            fileURL: url,
-            credit: file.credit,
-            thumbnailURL: file.thumbnailURL
-        )
-    }
-
-    /// A thumbnail written into `directory` as `name`, or `nil`. Throws only a
-    /// cancellation, and checks for one before the write, because a screen that
-    /// has gone has already deleted the directory.
-    func fetch(_ thumbnail: URL, into directory: URL, named name: String) async throws -> URL? {
         try Task.checkCancellation()
-        guard let data = try? await once(CommonsPhotoQuery.download(thumbnail), reading: { $0 }),
+        guard let data = try? await once(CommonsPhotoQuery.download(file.thumbnailURL), reading: { $0 }),
               ImageDataFormat.detect(in: data) != nil
         else { return nil }
         try Task.checkCancellation()
-        let url = directory.appendingPathComponent(name, isDirectory: false)
+        let url = directory.appendingPathComponent("commons-\(spot.pageID).jpeg", isDirectory: false)
         guard (try? Self.write(data, to: url)) != nil else { return nil }
-        return url
+        return CommonsPhoto(
+            pin: CommunityPhotoPin(capturedAt: file.capturedAt, coordinate: spot.coordinate),
+            fileURL: url,
+            credit: file.credit
+        )
     }
 
     /// One Action API request read by `read`, asked once more after

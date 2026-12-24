@@ -26,7 +26,6 @@ extension MapSheet {
     func commonsPhotosDestination(_ photos: [CommonsPhoto], route: SheetRoute) -> some View {
         CommonsPhotoGroupView(
             photos,
-            among: appModel.community.areaPhotos,
             map: mapController,
             claimsFirstFraming: { presentation.claimsFirstFraming(of: route) },
             // Over the grid, so Back comes back to the group.

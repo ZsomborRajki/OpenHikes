@@ -120,10 +120,10 @@ final class TrailDraftPhotos {
     /// Takes a photograph the *Community* tab found onto this drawing's map
     /// (``TrailDraftController/plan(to:)``).
     ///
-    /// The file is copied into this drawing's directory, because the tab's next
-    /// search deletes the one it came from. Nothing happens for a photograph
-    /// already here, by its Commons page, or when the copy fails: the
-    /// destination is still set.
+    /// The file is copied into this drawing's directory, which a save takes
+    /// whole and deletes (``handOff()``), while the tab still shows the one it
+    /// came from. Nothing happens for a photograph already here, by its Commons
+    /// page, or when the copy fails: the destination is still set.
     @discardableResult func adopt(_ photo: CommonsPhoto) -> Task<Void, Never> {
         let page = photo.credit.license.sourceURL
         let target = directory
