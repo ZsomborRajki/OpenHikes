@@ -122,6 +122,17 @@ cat > "$trace_fixture/activities.json" <<'JSON'
 {"testIdentifier":"OpenHikesUITests/testOne()","testRuns":[{"activities":[{"title":"Start Test at 2026-10-08 20:33:03.000","startTime":1791484383.0},{"title":"Open tappium.com.OpenHikes","startTime":1791484384.0,"childActivities":[{"title":"Wait for tappium.com.OpenHikes to idle","startTime":1791484384.5}]},{"title":"Tap \"Done\" Button","startTime":1791484386.0}]}]}
 JSON
 
+# The script compiles its report tool in every run. The first run's is kept, and
+# handed to the others.
+export STUB_REPORT_TOOL="$work/render-trace-report"
+cat > "$stub_bin/swiftc" <<'STUB'
+#!/usr/bin/env bash
+# Called as `swiftc <options and source> -o <output>`.
+[[ -x "$STUB_REPORT_TOOL" ]] || /usr/bin/swiftc "${@:1:$# - 1}" "$STUB_REPORT_TOOL" || exit
+cp "$STUB_REPORT_TOOL" "${!#}"
+STUB
+chmod +x "$stub_bin/swiftc"
+
 trace_run="$trace_fixture/run"
 STUB_TRACE_DIR="$trace_fixture" \
     run_script "render-trace --report credits each body to its step and its cause" \
