@@ -302,6 +302,27 @@ struct TrailDraftChosenWayTests {
         #expect(draft.legs.first?.alternatives.map(\.coordinates) == [Self.west.coordinates])
     }
 
+    /// The missing path is about the straight line, and the access about the
+    /// way that is drawn.
+    @Test("a chosen way whose access is unchecked keeps saying so where the router finds no path")
+    func noPathKeepsTheAccessWarning() {
+        var choice = TrailLegChoice(Self.east, between: Self.ends)
+        choice.hasUncheckedAccess = true
+        let draft = TrailDraft()
+        draft.replace(with: .drawing(
+            waypoints: [Line.south, Line.north].map { TrailWaypoint(coordinate: Self.coordinate($0)) },
+            places: [],
+            snapsToPaths: true,
+            chosenLegs: [choice]
+        ))
+        draft.beginRouting([Self.ends])
+        draft.apply(.straight(along: Self.ends, .unmapped(.noPathBetween)), to: Self.ends)
+
+        #expect(draft.legs.map(\.snap) == [.unmapped(.endpointOffNetwork)])
+        #expect(draft.legs.map(\.coordinates) == [Self.east.coordinates])
+        #expect(draft.chosenLegs.map(\.hasUncheckedAccess) == [true])
+    }
+
     @Test("a new travel mode forgets the ways chosen for the old one")
     func aNewModeForgetsTheChoice() {
         let draft = Self.restored(choosing: Self.east)

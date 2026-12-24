@@ -27,6 +27,8 @@ struct TrailDraftDownloadTests {
         static let end = CLLocationCoordinate2D(latitude: 47.631, longitude: 12.86)
 
         let provider: OverpassTrailGraphProvider
+        /// The one the maker and *Edit Route* share.
+        let router: OverpassTrailLegRouter
         private let downloads = StubDownloadedSquares()
         private let clock = TestClock()
         private let directory = Scratch.path()
@@ -38,6 +40,7 @@ struct TrailDraftDownloadTests {
                 squares: TrailGraphSquareLibrary(server: server, downloads: downloads, clock: clock.read),
                 transport: { _ in throw URLError(.notConnectedToInternet) }
             )
+            router = OverpassTrailLegRouter(provider: provider)
         }
 
         /// The area comes down.
@@ -53,7 +56,7 @@ struct TrailDraftDownloadTests {
 
         /// A maker already open, drawing over this ground.
         func maker() -> TrailDraftController {
-            let maker = TrailDraftController(router: OverpassTrailLegRouter(provider: provider))
+            let maker = TrailDraftController(router: router)
             maker.setEditing(true)
             return maker
         }
@@ -81,6 +84,16 @@ struct TrailDraftDownloadTests {
         draw(on: maker)
         await settle(maker, on: snap)
         return maker
+    }
+
+    /// Has an open maker look for legs to ask about again both ways it does, as
+    /// an area opens and as it opens itself, and waits until it has looked.
+    private static func hearOfAnArea(_ maker: TrailDraftController) async {
+        maker.downloadsDidChange()
+        await maker.outdatedCheck?.value
+        maker.setEditing(false)
+        maker.setEditing(true)
+        await maker.outdatedCheck?.value
     }
 
     /// Draws one more leg, and waits for its answer. Every question goes
@@ -160,16 +173,48 @@ struct TrailDraftDownloadTests {
         await Self.settle(maker, on: .snapped)
     }
 
+    /// The router's answer is then about the area's ground, and the maker's is
+    /// not.
+    @Test("a leg with no mapped path follows the path Edit Route was told of between the same ends")
+    func editRouteAskedFirst() async throws {
+        let ground = Ground()
+        let maker = ground.maker()
+        Self.draw(on: maker)
+        await Self.settle(maker, on: .unmapped(.noPathBetween))
+        let ends = try #require(maker.draft.legs.first?.ends)
+        maker.setEditing(false)
+
+        ground.install()
+        try #require(await ground.router.route(ends)?.snap == .snapped)
+        maker.setEditing(true)
+
+        await Self.settle(maker, on: .snapped)
+    }
+
     // MARK: The legs that are left alone
+
+    /// Put back in a closed maker, it would be asked about at the next opening,
+    /// whatever has become of the area by then.
+    @Test("a maker that closes before it has heard which legs an area came down over leaves them as they are")
+    func closingGivesUpTheCheck() async {
+        let router = StubTrailLegRouter(answering: .unmapped(.noPathBetween))
+        let maker = await Self.maker(over: router, settledAs: .unmapped(.noPathBetween))
+        await router.download()
+
+        maker.downloadsDidChange()
+        let check = maker.outdatedCheck
+        maker.setEditing(false)
+        await check?.value
+
+        #expect(maker.draft.legs.map(\.snap) == [.unmapped(.noPathBetween)])
+    }
 
     @Test("with nothing downloaded, a leg with no mapped path is not asked about again, nor drawn as if it were")
     func nothingDownloadedAsksNothing() async {
         let router = StubTrailLegRouter(answering: .unmapped(.noPathBetween))
         let maker = await Self.maker(over: router, settledAs: .unmapped(.noPathBetween))
 
-        maker.downloadsDidChange()
-        maker.setEditing(false)
-        maker.setEditing(true)
+        await Self.hearOfAnArea(maker)
 
         #expect(maker.draft.legs.map(\.snap) == [.unmapped(.noPathBetween)])
         await Self.drawAFollowingLeg(on: maker, over: router)
@@ -192,9 +237,7 @@ struct TrailDraftDownloadTests {
         let maker = await Self.maker(over: router, settledAs: snap)
 
         await router.download()
-        maker.downloadsDidChange()
-        maker.setEditing(false)
-        maker.setEditing(true)
+        await Self.hearOfAnArea(maker)
 
         await Self.drawAFollowingLeg(on: maker, over: router)
         #expect(maker.draft.legs.first?.snap == snap)
@@ -210,7 +253,7 @@ struct TrailDraftDownloadTests {
         maker.downloadsDidChange()
         await settleDelegateHop(until: "the leg to be asked about again") { await router.askedCount() == 2 }
         await Self.settle(maker, on: .unmapped(.noPathBetween))
-        maker.downloadsDidChange()
+        await Self.hearOfAnArea(maker)
 
         await Self.drawAFollowingLeg(on: maker, over: router)
         #expect(maker.draft.legs.first?.snap == .unmapped(.noPathBetween))

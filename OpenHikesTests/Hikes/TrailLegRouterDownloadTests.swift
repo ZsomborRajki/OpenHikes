@@ -14,8 +14,6 @@
 //    be the one from before.
 //  - **A leg asked about once an area has opened is worked out over it**,
 //    and does not wait on a request for its region sent before.
-//  - **The router says which answers a download has put out of date**, and
-//    reads no graph to say it: the maker asks again about those alone.
 //  - **An area going leaves a leg as a router made afresh draws it**: the
 //    provider keeps what it read out of the newer build that went.
 //
@@ -265,7 +263,8 @@ struct TrailLegRouterDownloadTests {
 
     // MARK: Which answers are out of date
 
-    /// A leg in the western region, as areas come down and go.
+    /// A leg in the western region, as areas with no path for it come down and
+    /// go.
     @Test("an answer is out of date once an area comes down or is replaced over its ground, until asked again")
     func aDownloadOutdatesAnAnswer() async throws {
         let provider = DownloadedGroundProvider(graphs: [:])
@@ -278,11 +277,11 @@ struct TrailLegRouterDownloadTests {
         #expect(await router.outdated(among: [ends]).isEmpty, "an area came down elsewhere")
 
         for cameDown in [Self.arrival, Self.arrival.addingTimeInterval(60)] {
-            provider.install(Self.longWay, in: DownloadedGroundProvider.west, at: cameDown)
+            provider.install(Self.shortCut, in: DownloadedGroundProvider.west, at: cameDown)
             let reads = provider.reads
             #expect(await router.outdated(among: [ends]) == [ends])
             #expect(provider.reads == reads, "saying so reads no graph")
-            _ = try #require(await router.route(ends))
+            #expect(await router.route(ends)?.snap == .unmapped(.noPathBetween))
             #expect(await router.outdated(among: [ends]).isEmpty, "answered over the area")
         }
 
