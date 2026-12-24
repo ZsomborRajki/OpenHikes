@@ -2,47 +2,26 @@
 //  HikingRouteSquares.swift
 //  OpenHikes
 //
-//  The hiking-routes layer's squares, as the map draws them: held in memory,
-//  kept on disk, and fetched from the tile server by name for whatever
-//  ground the map is about to draw (see ``SquareArchive``).
+//  The hiking-routes layer's squares: held in memory, kept on disk, and
+//  fetched from the tile server for the ground the map is about to draw.
 //
-//  The renderer asks synchronously whether every square a tile needs is in
-//  memory — see ``drawable(_:)`` — and that is all it ever waits on. Anything
-//  else is ``request(_:for:whenDone:)``: the disk, then the network for the
-//  rest, off the main thread and off MapKit's drawing threads, after which
-//  the tile is drawn again. A tile that needs a square nobody can read stays
-//  empty rather than being drawn without it, so a line never stops at the
-//  edge of a square that failed.
+//  **MapKit's drawing threads wait for neither, and the disk does not wait for
+//  the network**, so a valley seen yesterday draws at once beside one that is
+//  still on its way.
 //
-//  **The disk never waits for the network.** A round reads what is kept,
-//  tells the tiles that were waiting, and queues the rest for a request it
-//  does not wait for, so a valley seen yesterday draws at once beside one
-//  that is still on its way over one bar of signal.
+//  **One request at a time.** A pan over unseen ground asks every few tiles,
+//  and a request for each would keep many open at once, each for up to
+//  ``resourceTimeout``.
 //
-//  **One request at a time.** Every tile's missing squares join one queue,
-//  and a request takes up to ``squaresPerRequest`` of them once the one
-//  before it has answered, so whatever queued meanwhile goes out together,
-//  and the server asks for a request's squares a few at a time
-//  (``SquareArchiveServer/concurrentRequests``). A pan over unseen ground
-//  asks every few tiles, and a request for each would keep many open at
-//  once, each for up to ``resourceTimeout``. The squares asked for most
-//  recently go first, because they are the ground the map is on now.
+//  **A request is refused as a tile's is**, by ``TileNetworkPolicy``, asked
+//  again before each. A square refused or failed is left for a minute, and
+//  then only the tiles that asked for it meanwhile are drawn again: nothing
+//  else would ask on a map nobody is moving, and a tile drawn whole is not to
+//  be stroked again every minute of an afternoon offline.
 //
-//  **A request is a tile's, and is refused like one.** Whether the network
-//  may be asked is ``TileNetworkPolicy``'s answer for a tile somebody is
-//  looking at, asked again before every request, so Low Data Mode stops the
-//  layer where it stops the map, even with a request out. A square that was
-//  refused, or that failed, is left for a minute, and then the tiles that
-//  asked for it meanwhile are drawn again — nothing else would ask, on a map
-//  nobody is moving. Only those: a tile already drawn whole is not stroked
-//  again every minute of an afternoon offline.
-//
-//  Like the day hikes' search, this draws only from squares that are the
-//  whole world — every archive the tile server lists is — see
-//  ``TrailCellFetch/Manifest``, because only then is a square with no tile a
-//  square with no routes rather than one not built. Until the server lists
-//  an archive of them this build reads, the layer draws nothing, and asks
-//  again after ``unavailableRetry``.
+//  **Nothing is drawn where the server lists no archive this build reads.** An
+//  archive it lists is the whole world, and only there is a square with no tile
+//  a square with no routes, rather than one nobody built.
 //
 
 import Algorithms
@@ -132,9 +111,6 @@ nonisolated final class HikingRouteSquares: Sendable {
     }
 
     private let state = Mutex(State())
-    private let server: any TrailCellFetching
-    /// Reads the squares kept on disk, and those an answer brought. What is
-    /// asked for, and when, is this type's own.
     private let reader: SquareReader<DrawnRouteSquare>
     private let clock: @Sendable () -> Date
     private let allowsFetching: @Sendable () -> Bool
@@ -159,7 +135,6 @@ nonisolated final class HikingRouteSquares: Sendable {
         allowsFetching: @escaping @Sendable () -> Bool = { true },
         pause: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
     ) {
-        self.server = server
         self.clock = clock
         self.allowsFetching = allowsFetching
         self.pause = pause
@@ -401,29 +376,13 @@ nonisolated private extension HikingRouteSquares {
     func fetch(_ squares: [RouteSquare]) async {
         let names = squares.map(RouteSquareGrid.recordName(for:))
         let started = ContinuousClock.now
-        let answer: TrailCellFetch
-        do {
-            answer = try await server.fetch(cellsNamed: names)
-        } catch {
-            Self.logger.error(
-                "Hiking route squares could not be reached: \(error.publicLogText, privacy: .public)"
-            )
-            fail(squares)
-            return
-        }
-        switch answer.manifest {
-        case .complete:
-            break
-        case .absent:
+        // Throws only where this task is cancelled, and nothing cancels it.
+        let arrived = (try? await reader.fetch(names)) ?? .init(shortfall: .unreachable)
+        guard arrived.shortfall != .uncovered else {
             Self.logger.notice("The server lists no hiking route squares this build reads, so the layer draws nothing.")
             state.withLock { $0.unavailableUntil = clock().addingTimeInterval(Self.unavailableRetry) }
             return
-        case .unread:
-            Self.logger.error("The hiking route squares' manifest could not be read, so the squares wait a minute.")
-            fail(squares)
-            return
         }
-        let arrived = reader.sort(answer, named: names)
         let read = zip(squares, names).compactMap { square, name in arrived.files[name].map { (square, $0) } }
         let failed = zip(squares, names).filter { arrived.files[$1] == nil }.map(\.0)
         hold(read)
