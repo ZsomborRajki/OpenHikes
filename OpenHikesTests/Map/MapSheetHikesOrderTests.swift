@@ -4,8 +4,8 @@
 //
 //  Whether the library's list is drawn in a new order when the figures it
 //  sorts by arrive. A climb is kept in the device-local store, which the
-//  list's `@Query` does not follow, so only the list's own revision says that
-//  one has.
+//  list's `@Query` does not follow, so only ``LibraryLines/reliefRevision``
+//  says that one has.
 //
 
 import Foundation
@@ -19,35 +19,76 @@ import UIKit
 @MainActor
 @Suite("The hikes list's order")
 struct MapSheetHikesOrderTests {
-    @Test("a list by climb is arranged again once the climbs are measured")
+    @Test("a list by climb is arranged again once the climbs are stored")
     func arrangesAgainWhenTheClimbsArrive() async throws {
-        let stage = try await HikeListElevationStage(hostingTheList: false)
-        defer { stage.close() }
-        // The highest climb on the oldest hike, so a list with nothing
-        // measured yet has it last.
-        let steepest = try #require(stage.hikes.last)
-        for (index, hike) in stage.hikes.enumerated() {
-            hike.date = Date(timeIntervalSinceReferenceDate: -Double(index) * 86_400)
+        let stage = try LibraryLinesStage()
+        // The highest climb on the oldest hike, so a list with nothing stored
+        // yet has it last.
+        let hikes = (0..<6).map { index in
+            Fixture.hike(
+                in: stage.container.mainContext,
+                title: "Trail \(index)",
+                route: Self.line(climbing: 100 + 10 * Double(index))
+            ) { hike in
+                hike.date = Date(timeIntervalSinceReferenceDate: -Double(index) * 86_400)
+            }
         }
+        let steepest = try #require(hikes.last)
         steepest.tintHex = "#FF0000"
         try stage.container.mainContext.save()
 
-        let hosted = try HostedWindow(list(selecting: steepest, in: stage.container))
+        let hosted = try HostedWindow(
+            list(by: .hilliest, selecting: steepest, over: stage).modelContainer(stage.container)
+        )
         defer { hosted.dismiss() }
-
-        await hosted.settle(until: "the climbs to be measured") {
-            stage.hikes.allSatisfy { $0.climbMeters != nil }
+        await hosted.settle(until: "the list to be drawn") {
+            (collectionView(in: hosted.window)?.visibleCells.count ?? 0) > 1
         }
+        #expect(selectedRow(in: hosted.window) != 0, "precondition: no climb is stored yet")
+
+        stage.start()
+        defer { stage.stop() }
         await hosted.settle(until: "the steepest hike to be drawn first") {
             selectedRow(in: hosted.window) == 0
         }
         #expect(selectedRow(in: hosted.window) == 0)
     }
 
-    private func list(selecting hike: Hike, in container: ModelContainer) -> some View {
+    /// The lines themselves land a few at a time, so a list that read them
+    /// would be drawn again by each batch.
+    @Test(
+        "new climbs draw a list by climb again once, and a list in any other order not at all",
+        arguments: HikeListSort.allCases
+    )
+    func onlyAListByClimbFollowsTheClimbs(sort: HikeListSort) async throws {
+        let stage = try LibraryLinesStage()
+        for index in 0...LibraryLines.batchSize {
+            _ = Fixture.hike(in: stage.container.mainContext, title: "Trail \(index)", route: Self.line(climbing: 100))
+        }
+        try stage.container.mainContext.save()
+        let list = list(by: sort, selecting: nil, over: stage)
+        let passes = ObservationCounter { _ = list.body }
+
+        stage.start()
+        defer { stage.stop() }
+        await settleDelegateHop(until: "the climbs are stored") { stage.library.reliefRevision == 1 }
+        await passes.settle()
+
+        #expect(passes.count == (sort == .hilliest ? 1 : 0))
+    }
+
+    private static func line(climbing climb: Double) -> [RouteCoordinate] {
+        [
+            RouteCoordinate(latitude: 47, longitude: 19, elevation: 100),
+            RouteCoordinate(latitude: 47.001, longitude: 19, elevation: 100 + climb),
+        ]
+    }
+
+    private func list(by sort: HikeListSort, selecting hike: Hike?, over stage: LibraryLinesStage) -> MapSheetHikes {
+        let container = stage.container
         let defaults = Scratch.defaults()
         let settings = StoredSettings(defaults: defaults)
-        settings.setHikeListSort(HikeListSort.hilliest.rawValue)
+        settings.setHikeListSort(sort.rawValue)
         return MapSheetHikes(
             searchText: "",
             isSearchFocused: false,
@@ -59,6 +100,7 @@ struct MapSheetHikesOrderTests {
             review: CommunityReviewQueue(transport: nil),
             settings: settings,
             history: ShownHistory(),
+            libraryLines: stage.library,
             selectedHike: hike,
             onOpen: { _ in /* unused */ },
             onSelectResult: { _ in /* unused */ },
@@ -68,7 +110,6 @@ struct MapSheetHikesOrderTests {
             onDelete: { _, _ in /* unused */ },
             onImport: { /* unused */ }
         )
-        .modelContainer(container)
     }
 
     /// Which row from the top is drawn as the selected one, read off the

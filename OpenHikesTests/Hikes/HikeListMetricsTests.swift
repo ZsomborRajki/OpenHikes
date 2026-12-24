@@ -31,7 +31,7 @@ struct HikeListMetricsTests {
         let hike = Fixture.hike(in: context, title: "Flat", route: Self.noisyFlatRoute)
         try context.save()
 
-        _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
+        _ = try await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
         let climb = try #require(try refetched(hike.id, in: container).climbMeters)
         #expect(climb < 10)
@@ -44,7 +44,7 @@ struct HikeListMetricsTests {
         let hike = Fixture.hike(in: context, title: "Up", route: Self.climbingRoute)
         try context.save()
 
-        _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
+        _ = try await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
         let saved = try refetched(hike.id, in: container)
         let climb = try #require(saved.climbMeters)
@@ -63,7 +63,7 @@ struct HikeListMetricsTests {
         let hike = Fixture.hike(in: context, title: "No Heights", route: Self.heightlessRoute)
         try context.save()
 
-        _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
+        _ = try await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
         let saved = try refetched(hike.id, in: container)
         #expect(saved.climbMeters == nil)

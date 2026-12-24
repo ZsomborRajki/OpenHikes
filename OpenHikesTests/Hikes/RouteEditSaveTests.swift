@@ -181,18 +181,12 @@ struct RouteEditSaveTests {
         let hike = Fixture.hike(in: context, route: Self.route) { hike in
             hike.surfaceMetersByCategory = ["paved": 400]
             hike.difficultyMetersByGrade = ["hiking": 400]
-            hike.climbMeters = 50
-            hike.descentMeters = 0
-            hike.elevationRouteRevision = "the-old-line"
         }
 
         RouteEditSave.write(try Self.edited(keeping: 0...6), to: hike, replacing: Self.route, in: context)
 
         #expect(hike.surfaceMetersByCategory.isEmpty)
         #expect(hike.difficultyMetersByGrade.isEmpty)
-        #expect(hike.climbMeters == nil)
-        #expect(hike.descentMeters == nil)
-        #expect(hike.elevationRouteRevision == nil)
     }
 
     @Test("cuts that leave no line make no edit")

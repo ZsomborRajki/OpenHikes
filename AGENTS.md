@@ -484,8 +484,10 @@ is promoted, and stamps the version at build time: the tags, not
   `AutoSaveTileStore`.
 - **Every hike in the library is on the map** (`LibraryLines`), in one overlay
   with one renderer. A line is read once, off the main actor, and again only
-  when its row is saved, never by observing `route`. A row's own leaf reads its
-  line (`LibraryLines.rowLine(of:)`, `CommunityRowMark`), never the list.
+  when its row is saved, never by observing `route`. The climb *Hilliest* sorts
+  by is added up in that read and stored (`HikeListMetrics`), so nothing else
+  reads the lines for it. A row's own leaf reads its line
+  (`LibraryLines.rowLine(of:)`, `CommunityRowMark`), never the list.
 - **The library's *History* lists what *Totals* counts**:
   `LibraryTotals.outings(hikes:walks:asOf:)` alone decides what counts as
   walked. History is a switch on the library's list, off at every launch, by

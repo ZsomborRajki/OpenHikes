@@ -24,9 +24,6 @@ struct MapSheetHikes: View, Equatable {
     /// Every hike this hiker has, newest first. Read by the community section
     /// too, for which published hikes are already in the library.
     @Query(sort: \Hike.date, order: .reverse) var hikes: [Hike]
-    /// Only for the container a background sweep opens its own context on: see
-    /// ``HikeListMetrics``. Nothing here writes through it.
-    @Environment(\.modelContext) private var modelContext
     /// The first-run tips, told whether ``hikes`` holds a hike.
     @Environment(\.appTips) var tips
     /// Keeps the matching-hike ranking across body passes.
@@ -65,6 +62,9 @@ struct MapSheetHikes: View, Equatable {
     var settings: StoredSettings
     /// Whether the list is the hiker's *History*. Only the switch is read here.
     var history: ShownHistory
+    /// Read for ``LibraryLines/reliefRevision`` alone: its lines land a few at
+    /// a time.
+    var libraryLines: LibraryLines
     /// The hike rather than its id, so the id is read here and not in
     /// `MapSheet`'s body: reading a `@Model` property depends on every write to
     /// that hike.
@@ -113,6 +113,7 @@ struct MapSheetHikes: View, Equatable {
             && lhs.review === rhs.review
             && lhs.settings === rhs.settings
             && lhs.history === rhs.history
+            && lhs.libraryLines === rhs.libraryLines
     }
 
     var body: some View {
@@ -323,8 +324,10 @@ private extension MapSheetHikes {
     func hikesList(positions: [UUID: Int]) -> some View {
         // Once per pass: inside the `ForEach` it would be asked per row.
         let activeID = activeHikeID
-        // Read so that a change to it arranges the list again.
+        // Read so that a change to either arranges the list again, and the
+        // climbs' only while they decide the order.
         _ = orderRevision
+        if sort == .hilliest, positions.isEmpty { _ = libraryLines.reliefRevision }
         let arranged = HikeListOrder.arrange(hikes, activeHikeID: activeID, sort: sort, positions: positions)
 
         return List {
@@ -361,22 +364,6 @@ private extension MapSheetHikes {
         .scrollContentBackground(.hidden)
         .fitsSidePanel(clearance: MapSidePanelLayout.listClearance)
         .environment(\.editMode, $editMode)
-        // Hilliest checks its cached relief when this task starts, and then
-        // only for a hike whose line may have been written, never on every
-        // save: see `HikeListMetrics+Observation.swift`. At `.utility`, which
-        // the measuring inherits, so it does not compete with taps.
-        .task(id: TaskKey(sort: sort, hikeIDs: hikes.map(\.id)), priority: .utility) {
-            await HikeListMetrics.observeElevation(in: hikes, sortedBy: sort, container: modelContext.container) {
-                orderRevision += 1
-            }
-        }
-    }
-
-    /// What restarts the elevation fill when it changes. No route in it, or a
-    /// tint slider would compare routes in body evaluation.
-    private struct TaskKey: Equatable {
-        let sort: HikeListSort
-        let hikeIDs: [UUID]
     }
 
     /// The hike being recorded or walked right now. Derived from the row's

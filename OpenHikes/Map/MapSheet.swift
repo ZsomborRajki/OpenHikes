@@ -96,6 +96,7 @@ struct MapSheet: View {
                         review: appModel.communityReview,
                         settings: appModel.storedSettings,
                         history: presentation.history,
+                        libraryLines: appModel.libraryLines,
                         selectedHike: selectedHike,
                         onOpen: open,
                         onSelectResult: select,

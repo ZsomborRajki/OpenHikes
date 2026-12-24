@@ -82,16 +82,11 @@ public final class HikeLocalState {
     /// list, and mirrored it would be fought over at every sync.
     public var listOrder: Int?
 
-    /// A cache ``HikeListMetrics`` fills, because sorting a library by climb
-    /// would otherwise walk every point of every route.
+    /// What the hike's line climbs and descends, or `nil` for one with no
+    /// heights. Kept so that a list in that order opens in it, and replaced
+    /// whenever the line is read (the app's `HikeListMetrics`).
     public var climbMeters: Double?
     public var descentMeters: Double?
-
-    /// The route those figures measure, heights and pauses included, compared
-    /// before they are reused: an editor on another device cannot clear this
-    /// cache. The walk's own revision ignores heights and cannot stand in for
-    /// it.
-    public var elevationRouteRevision: String?
 
     /// The community submission this device has uploaded and still owes a
     /// review-queue entry for, or `nil`. Read through
@@ -146,6 +141,18 @@ public extension HikeLocalState {
         )
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
+    }
+
+    /// The rows of `hikeIDs`, by hike, in one fetch. A hike left out has none.
+    static func fetchExisting(
+        among hikeIDs: Set<UUID>,
+        in context: ModelContext
+    ) throws -> [UUID: HikeLocalState] {
+        if let lookupFault { throw lookupFault.error }
+        let rows = try context.fetch(FetchDescriptor<HikeLocalState>(
+            predicate: #Predicate { hikeIDs.contains($0.hikeID) }
+        ))
+        return Dictionary(rows.map { ($0.hikeID, $0) }) { first, _ in first }
     }
 
     /// The row for `hikeID`, created and inserted by the first local write.

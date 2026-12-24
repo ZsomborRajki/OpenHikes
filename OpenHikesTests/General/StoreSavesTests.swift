@@ -3,10 +3,9 @@
 //  OpenHikesTests
 //
 //  What wakes a task kept true to the Hikes store, and what a look at its
-//  history names: see `StoreSaves.swift`. The two tasks built on it, the
-//  Hilliest list's and the library's lines, are held to their own effects in
-//  `HikeListElevationWatchTests` and `LibraryLinesTests`; this holds the part
-//  they share to its word.
+//  history names: see `StoreSaves.swift`. The tasks built on it are held to
+//  their own effects, the library's lines in `LibraryLinesTests`; this holds
+//  the part they share to its word.
 //
 //  A wake is counted through ``StoreSaves/wakes`` rather than read off the
 //  stream, which gathers the wakes that arrive together into one, so a wake
