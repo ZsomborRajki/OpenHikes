@@ -18,15 +18,6 @@ import Foundation
 import OpenHikesData
 import SwiftData
 
-/// Everything read off the `@Model` before any suspension, in one value that
-/// can cross to the encoding executor.
-nonisolated struct ContributedPhotoDetails: Sendable {
-    var hikeID: UUID
-    var target: CommunityPhotoTarget
-    var authorName: String
-    var takenOn: Date
-}
-
 nonisolated enum CommunityPhotoPublisher {
     /// Offers `hike`'s photographs to the hike `target` names, and records what
     /// came of it (``CommunityUploadQueueing``).
@@ -48,11 +39,16 @@ nonisolated enum CommunityPhotoPublisher {
         store: HikePhotoStore = .shared,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> CommunitySendOutcome {
-        let details = ContributedPhotoDetails(
-            hikeID: hike.id,
+        let workingDirectory = CommunityStaging.contributionDirectory(of: hike.id)
+        // The photographs are ``prepare(_:photos:store:)``'s.
+        let details = CommunityPhotoDraft(
             target: target,
+            hikeID: hike.id,
             authorName: authorName,
-            takenOn: hike.date
+            takenOn: hike.date,
+            photoPins: [],
+            photoFileURLs: [],
+            stagingDirectory: workingDirectory
         )
         let photos = await CommunityPublisher.sendablePhotos(
             of: hike,
@@ -63,11 +59,10 @@ nonisolated enum CommunityPhotoPublisher {
         // here and will not read.
         guard !photos.isEmpty else { return .refused(.noPhotosToShare) }
 
-        let workingDirectory = CommunityStaging.contributionDirectory(of: details.hikeID)
         CommunityStaging.sweep()
         defer { CommunityStaging.discard(workingDirectory) }
 
-        let staged = await prepare(details, photos: photos, in: workingDirectory, store: store)
+        let staged = await prepare(details, photos: photos, store: store)
         // An upload of nothing would still be a public record and a row in a
         // reviewer's queue.
         guard !staged.draft.photoFileURLs.isEmpty else { return .refused(.noPhotosToShare) }
@@ -83,24 +78,17 @@ nonisolated enum CommunityPhotoPublisher {
         }
     }
 
-    /// Re-encodes the photographs and assembles the draft.
+    /// Puts the re-encoded photographs into `draft`.
     @concurrent
     private static func prepare(
-        _ details: ContributedPhotoDetails,
+        _ draft: CommunityPhotoDraft,
         photos: [HikePhoto],
-        in directory: URL,
         store: HikePhotoStore
     ) async -> (draft: CommunityPhotoDraft, photoIDs: [UUID]) {
-        let staged = CommunityStaging.stagePhotos(photos, into: directory, store: store)
-        let draft = CommunityPhotoDraft(
-            target: details.target,
-            hikeID: details.hikeID,
-            authorName: details.authorName,
-            takenOn: details.takenOn,
-            photoPins: staged.pins,
-            photoFileURLs: staged.fileURLs,
-            stagingDirectory: directory
-        )
+        let staged = CommunityStaging.stagePhotos(photos, into: draft.stagingDirectory, store: store)
+        var draft = draft
+        draft.photoPins = staged.pins
+        draft.photoFileURLs = staged.fileURLs
         return (draft, staged.photoIDs)
     }
 }

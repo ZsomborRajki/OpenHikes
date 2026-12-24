@@ -48,6 +48,7 @@ struct CommunityPhotoPublisherTests {
         // The two record fields describe each other by index.
         #expect(draft.photoPins.count == draft.photoFileURLs.count)
         #expect(draft.takenOn == hike.date)
+        #expect(draft.hikeID == hike.id)
         #expect(transport.recording.submissions.isEmpty)
     }
 
