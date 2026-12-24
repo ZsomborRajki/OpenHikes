@@ -139,7 +139,8 @@ struct CommunityStagingTests {
         // Marked in the other order than they are met.
         hike.addPlace(hut, in: context)
         hike.addPlace(spring, in: context)
-        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
+        let photos = await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
+        try #require(photos.count == 2)
         hike.photos[1].placeID = hut.id
         let transport = StubCommunityTransport()
         let sent = Mutex<(route: Data?, pins: Data?)>((nil, nil))
