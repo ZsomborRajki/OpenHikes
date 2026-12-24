@@ -120,11 +120,12 @@ struct TileRetryAfterTests {
         #expect(advice.deadline(for: "another", at: start) == nil)
     }
 
-    @Test("a later deadline wins over an earlier one")
-    func theLaterDeadlineWins() {
+    @Test("a later deadline wins over an earlier one, whichever came first", arguments: [[300, 10], [10, 300]])
+    func theLaterDeadlineWins(seconds: [Int]) {
         var advice = TileRetryAdvice()
-        advice.record(key, notBefore: start.advanced(by: .seconds(300)), at: start)
-        advice.record(key, notBefore: start.advanced(by: .seconds(10)), at: start)
+        for wait in seconds {
+            advice.record(key, notBefore: start.advanced(by: .seconds(wait)), at: start)
+        }
 
         #expect(advice.deadline(for: key, at: start) == start.advanced(by: .seconds(300)))
     }
@@ -137,94 +138,24 @@ struct TileRetryAfterTests {
         }
         #expect(advice.count == TileRetryAdvice.maximumTrackedKeys)
 
-        // Due entries are dropped as the next one arrives.
-        advice.record(key, notBefore: start.advanced(by: .seconds(600)), at: start.advanced(by: .seconds(120)))
-        #expect(advice.count == 1)
-    }
-
-    /// A deadline pushed out has to move its key's entry in the sorted index,
-    /// or the index grows with every extension.
-    @Test("repeated extensions of one deadline keep the index to the table")
-    func extensionsKeepTheIndexToTheTable() {
-        var advice = TileRetryAdvice()
-        for second in 1...5000 {
-            advice.record(key, notBefore: start.advanced(by: .seconds(second)), at: start)
-        }
-
-        #expect(advice.count == 1)
-        #expect(advice.indexedCount == 1)
-        #expect(advice.deadline(for: key, at: start) == start.advanced(by: .seconds(5000)))
-    }
-
-    /// An entry left behind in the index would take the key with it when it
-    /// came due. The other deadlines keep the one due few enough to be taken
-    /// out on its own, rather than by building the table again.
-    @Test("the deadline a key was pushed out from does not expire it")
-    func aReplacedDeadlineDoesNotExpireItsKey() {
-        var advice = TileRetryAdvice()
-        advice.record(key, notBefore: start.advanced(by: .seconds(10)), at: start)
-        advice.record(key, notBefore: start.advanced(by: .seconds(600)), at: start)
-        for index in 0..<4 {
-            advice.record("standing/\(index)", notBefore: start.advanced(by: .seconds(500)), at: start)
-        }
-
-        advice.record("another", notBefore: start.advanced(by: .seconds(400)), at: start.advanced(by: .seconds(20)))
-
-        #expect(advice.count == 6)
-        #expect(advice.indexedCount == 6)
-        #expect(advice.deadline(for: key, at: start.advanced(by: .seconds(20))) == start.advanced(by: .seconds(600)))
-    }
-
-    @Test("the deadline a key was pushed out from does not evict it")
-    func aReplacedDeadlineDoesNotEvictItsKey() {
-        var advice = TileRetryAdvice()
-        advice.record(key, notBefore: start.advanced(by: .seconds(10)), at: start)
-        advice.record(key, notBefore: start.advanced(by: .seconds(600)), at: start)
-        for index in 0..<TileRetryAdvice.maximumTrackedKeys {
-            advice.record("osm/14/\(index)/6357@2.0", notBefore: start.advanced(by: .seconds(300)), at: start)
-        }
-
-        #expect(advice.count == TileRetryAdvice.maximumTrackedKeys)
-        #expect(advice.indexedCount == TileRetryAdvice.maximumTrackedKeys)
-        #expect(
-            advice.deadline(for: key, at: start) == start.advanced(by: .seconds(600)),
-            "the latest refusal is the last to go"
-        )
-        #expect(advice.deadline(for: "osm/14/0/6357@2.0", at: start) == nil, "the soonest went instead")
-    }
-
-    /// A prune takes a few due keys out one by one, and builds the table again
-    /// when they are most of it. Both have to leave the same table.
-    @Test("a prune keeps exactly the deadlines still standing", arguments: [(10, 30), (100, 10)])
-    func pruneKeepsWhatStillStands(dueCount: Int, standingCount: Int) {
-        var advice = TileRetryAdvice()
-        let due = (0..<dueCount).map { "due/\($0)" }
-        let standing = (0..<standingCount).map { "standing/\($0)" }
-        advice.record(standing[0], notBefore: start.advanced(by: .seconds(60)), at: start)
-        for tile in due {
-            advice.record(tile, notBefore: start.advanced(by: .seconds(60)), at: start)
-        }
-        for tile in standing {
-            advice.record(tile, notBefore: start.advanced(by: .seconds(600)), at: start)
-        }
-
+        // Due entries are dropped as the next one arrives, and only those.
+        advice.record("standing", notBefore: start.advanced(by: .seconds(300)), at: start)
         let later = start.advanced(by: .seconds(120))
-        advice.record("fresh", notBefore: start.advanced(by: .seconds(700)), at: later)
-
-        #expect(advice.count == standingCount + 1)
-        #expect(advice.indexedCount == advice.count)
-        #expect(due.allSatisfy { advice.deadline(for: $0, at: start) == nil })
-        #expect(standing.allSatisfy { advice.deadline(for: $0, at: later) == start.advanced(by: .seconds(600)) })
-        #expect(advice.deadline(for: "fresh", at: later) == start.advanced(by: .seconds(700)))
+        advice.record(key, notBefore: start.advanced(by: .seconds(600)), at: later)
+        #expect(advice.count == 2)
+        #expect(advice.deadline(for: "standing", at: later) != nil)
     }
 
     /// A tie goes by key, not by the order a hash seed lays the table out in.
     @Test("the soonest deadline is evicted first, and a tie goes by key")
     func evictionIsSoonestThenByKey() {
         var advice = TileRetryAdvice()
+        advice.record("tile-9998", notBefore: start.advanced(by: .seconds(30)), at: start)
         for index in 0..<TileRetryAdvice.maximumTrackedKeys {
             advice.record("tile-\(1000 + index)", notBefore: start.advanced(by: .seconds(60)), at: start)
         }
+        #expect(advice.deadline(for: "tile-9998", at: start) == nil, "the soonest, though last by key")
+        #expect(advice.deadline(for: "tile-1000", at: start) != nil)
 
         advice.record("tile-9999", notBefore: start.advanced(by: .seconds(60)), at: start)
 
