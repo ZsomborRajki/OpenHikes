@@ -11,7 +11,7 @@ import Foundation
 extension OpenHikesModel {
     static func makeTrailPhotoCopy() -> TrailDraftPhotoCopy {
         #if DEBUG
-        if AppLaunchEnvironment.refusesTrailPhotoCopy {
+        if AppLaunchEnvironment.launch.refusesTrailPhotoCopy {
             return TrailDraftPhotoCopy(save: { _ in throw CocoaError(.fileWriteUnknown) })
         }
         #endif
@@ -27,8 +27,9 @@ extension OpenHikesModel {
     /// ``SeededCommonsPhotoSource``.
     static func makeTrailPhotoSource() -> (any CommonsPhotoSourcing)? {
         #if DEBUG
-        if SeededTrailPointSource.Scenario(argument: AppLaunchEnvironment.trailPointScenarioName) == .seeded
-            || SeededCommunityTransport.Scenario(argument: AppLaunchEnvironment.communityScenarioName) == .commons {
+        let launch = AppLaunchEnvironment.launch
+        if SeededTrailPointSource.Scenario(argument: launch.trailPointScenarioName) == .seeded
+            || SeededCommunityTransport.Scenario(argument: launch.communityScenarioName) == .commons {
             return SeededCommonsPhotoSource()
         }
         #endif
@@ -44,7 +45,7 @@ extension OpenHikesModel {
     /// here only by naming `--ui-test-hike-commons`.
     static func makeHikeCommonsPhotoSource() -> (any CommonsPhotoSourcing)? {
         #if DEBUG
-        if AppLaunchEnvironment.seedsHikeCommonsPhotos {
+        if AppLaunchEnvironment.launch.seedsHikeCommonsPhotos {
             return SeededCommonsPhotoSource()
         }
         #endif

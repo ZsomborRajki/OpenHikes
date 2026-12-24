@@ -26,7 +26,7 @@ extension Hike {
     nonisolated static func randomTintHex() -> String {
         #if DEBUG
         // A launch that asked for one color gets it every time.
-        if let hue = AppLaunchEnvironment.routeHue {
+        if let hue = AppLaunchEnvironment.launch.routeHue {
             return RouteTint.color(hue: hue).hexRGBA
         }
         #endif

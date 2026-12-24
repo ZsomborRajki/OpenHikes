@@ -15,7 +15,7 @@ extension OpenHikesModel {
     /// ``SeededWikidataPlaceSource``.
     static func makeWikidataLookup() -> WikidataPlaceLookup? {
         #if DEBUG
-        if SeededTrailPointSource.Scenario(argument: AppLaunchEnvironment.trailPointScenarioName) == .seeded {
+        if SeededTrailPointSource.Scenario(argument: AppLaunchEnvironment.launch.trailPointScenarioName) == .seeded {
             return WikidataPlaceLookup(source: SeededWikidataPlaceSource())
         }
         #endif

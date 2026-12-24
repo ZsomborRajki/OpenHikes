@@ -57,9 +57,9 @@ final class HomeScreenSceneDelegate: NSObject, UIWindowSceneDelegate {
         hasBeenInBackground = true
     }
 
-    /// See ``AppLaunchEnvironment/returnsByQuickAction``.
+    /// See ``AppLaunchEnvironment/Configuration/returnsByQuickAction``.
     func sceneWillEnterForeground(_ scene: UIScene) {
-        guard AppLaunchEnvironment.returnsByQuickAction, hasBeenInBackground,
+        guard AppLaunchEnvironment.launch.returnsByQuickAction, hasBeenInBackground,
               let windowScene = scene as? UIWindowScene
         else { return }
         let type = HomeScreenQuickAction.recordHike.rawValue

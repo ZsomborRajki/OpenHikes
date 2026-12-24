@@ -25,7 +25,7 @@ extension OpenHikesModel {
         #if DEBUG
         // Asked for by name, and the only way past the guard below.
         if let scenario = SeededCommunityTransport.Scenario(
-            argument: AppLaunchEnvironment.communityScenarioName
+            argument: AppLaunchEnvironment.launch.communityScenarioName
         ) {
             let seeded = SeededCommunityTransport(scenario: scenario)
             guard scenario.servesCuratedTrails else { return seeded }

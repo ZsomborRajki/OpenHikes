@@ -3,8 +3,7 @@
 //  OpenHikesTests
 //
 //  What a UI-testing launch's arguments ask of the photographs it seeds — see
-//  ``SeededPhotoRequest``. That none of it reaches a launch that is not one is
-//  `AppLaunchEnvironmentTests`' with the rest of the arguments.
+//  ``SeededPhotoRequest``.
 //
 
 @testable import OpenHikes
@@ -18,24 +17,25 @@ struct SeededPhotoRequestTests {
         "--ui-test-seed-place-photos=1",
     ]
 
+    private static func request(_ arguments: [String]) -> SeededPhotoRequest {
+        AppLaunchEnvironment.Configuration(arguments: arguments).seededPhotos
+    }
+
     @Test("a request reads how many, and what is out of the ordinary about them")
     func readsTheRequest() {
-        let request = SeededPhotoRequest(arguments: Self.arguments, isUITesting: true)
+        let request = Self.request(["--ui-testing"] + Self.arguments)
 
         #expect(request == SeededPhotoRequest(count: 3, lastFile: .unreadable, placeCount: 1))
     }
 
     @Test("a launch that is not a UI test asks for nothing")
     func staysOffOnANormalLaunch() {
-        #expect(SeededPhotoRequest(arguments: Self.arguments, isUITesting: false) == SeededPhotoRequest())
+        #expect(Self.request(Self.arguments) == SeededPhotoRequest())
     }
 
     @Test("a file state nobody knows is no state, rather than a photograph nothing can draw")
     func refusesAnUnknownFileState() {
-        let request = SeededPhotoRequest(
-            arguments: ["--ui-test-seed-photos=1", "--ui-test-last-photo-file=torn"],
-            isUITesting: true
-        )
+        let request = Self.request(["--ui-testing", "--ui-test-seed-photos=1", "--ui-test-last-photo-file=torn"])
 
         #expect(request == SeededPhotoRequest(count: 1))
     }

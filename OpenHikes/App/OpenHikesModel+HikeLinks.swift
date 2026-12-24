@@ -16,7 +16,9 @@ extension OpenHikesModel {
     /// scenario named on the command line: see ``SeededHikeLinkTransport``.
     static func makeHikeLinkPublisher() -> (any HikeLinkPublishing)? {
         #if DEBUG
-        if let scenario = SeededHikeLinkTransport.Scenario(argument: AppLaunchEnvironment.hikeLinkScenarioName) {
+        if let scenario = SeededHikeLinkTransport.Scenario(
+            argument: AppLaunchEnvironment.launch.hikeLinkScenarioName
+        ) {
             return SeededHikeLinkTransport(scenario: scenario)
         }
         #endif

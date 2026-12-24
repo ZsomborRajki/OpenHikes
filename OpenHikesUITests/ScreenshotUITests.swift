@@ -206,15 +206,16 @@ extension ScreenshotUITests {
     static let routeTitle = "Königssee – Kühroint – Rinnkendlsteig – St. Bartholomä"
 
     /// One hue for the walk in every frame: indigo, which none of the route's
-    /// steepness colors come near. See `AppLaunchEnvironment.routeHue`.
+    /// steepness colors come near. See
+    /// `AppLaunchEnvironment.Configuration.routeHue`.
     static let routeHueArgument = "--ui-test-route-hue=0.68"
 
-    /// See `AppLaunchEnvironment.asksTileServer`. Without it no OpenHikes map
-    /// is drawn from its own tiles.
+    /// See `AppLaunchEnvironment.Configuration.asksTileServer`. Without it no
+    /// OpenHikes map is drawn from its own tiles.
     static let tileServerArgument = "--ui-test-tile-server"
 
-    /// See `AppLaunchEnvironment.asksHikingRoutes`. Without it no test launch
-    /// draws a route, whatever *Map Modes* has selected.
+    /// See `AppLaunchEnvironment.Configuration.asksHikingRoutes`. Without it no
+    /// test launch draws a route, whatever *Map Modes* has selected.
     static let hikingRoutesArgument = "--ui-test-hiking-routes"
 
     /// The middle of Schönau am Königssee, beside the landing at the foot of

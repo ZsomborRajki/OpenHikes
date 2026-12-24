@@ -15,7 +15,7 @@ extension ScreenshotUITests {
     /// **Walking, not Hiking.** A Hiking leg follows the trail graph, which no
     /// launch under automation is given. Walking asks Apple Maps, which
     /// `--ui-test-live-maker` lets this launch do: see
-    /// ``AppLaunchEnvironment/asksLiveMakerServices``.
+    /// ``AppLaunchEnvironment/Configuration/asksLiveMakerServices``.
     ///
     /// **The stops are searched for and not pressed.** A press lands wherever a
     /// camera still settling puts it, up to 0.28 of the screen from the tap.
