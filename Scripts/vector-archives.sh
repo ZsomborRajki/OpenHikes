@@ -95,18 +95,22 @@ is_square_list() {
 
 # `with_manifest <file> <what it is> <filter> [<jq option>…]`: what a jq filter
 # makes of a manifest, or a failure that says what is wrong with a file that is
-# not a whole one. The file is read as text, because jq takes an empty one for
-# no input at all and succeeds.
+# not a whole one. plutil reads it first: jq takes an empty file for no input
+# at all, and a number no app reads, such as 04, for 4, and succeeds on both.
 with_manifest() {
   local file="$1" what="$2" filter="$3"
   shift 3
   [[ -f "$file" ]] || die "no manifest at $file"
-  jq -Rrs --arg what "$what" --arg squares "${SQUARE_LISTS[*]}" "$@" '
+  plutil -extract version raw -o /dev/null "$file" >/dev/null 2>&1 || die "$what is not a version 1 manifest"
+  jq -r --arg what "$what" --arg squares "${SQUARE_LISTS[*]}" "$@" '
     def refuse($why): "vector-archives: \($why)\n" | halt_error(1);
     def square_lists: $squares | split(" ")[];
     def lists: "basemaps", "extras", square_lists;
-    ([fromjson?][0] | objects) // {}
-    | if .version != 1 then refuse("\($what) is not a version 1 manifest") else . end
+    def fields($list):
+      if $list == "basemaps" then "schema", "maximumZoom"
+      elif $list == "extras" then "generation", "minimumZoom"
+      else "generation", "zoom" end;
+    if .version != 1 then refuse("\($what) is not a version 1 manifest") else . end
     | if .revision | tojson | test("^[1-9][0-9]*$") then . else refuse("\($what) has no revision") end
     | (lists as $list
         | .[$list]
@@ -115,10 +119,15 @@ with_manifest() {
           elif . == [] and $list == "basemaps" then refuse("\($what) names no basemap")
           else to_entries[] end
         | .key as $index
-        | (.value | objects | .name) // null
-        | if type != "string" then refuse("\($list) \($index) in \($what) has no name")
-          elif test("^[a-z0-9]+(-[a-z0-9]+)*$") then empty
-          else refuse("\u0027\(.)\u0027 is not a name the app reads, in \($what)") end
+        | (.value | objects) // {}
+        | if .name | type != "string" then refuse("\($list) \($index) in \($what) has no name")
+          elif .name | test("^[a-z0-9]+(-[a-z0-9]+)*$") | not then
+            refuse("\u0027\(.name)\u0027 is not a name the app reads, in \($what)")
+          else
+            fields($list) as $field
+            | if .[$field] | tojson | test("^[0-9]+$") then empty
+              else refuse("\($list) \($index) in \($what) has no \($field)") end
+          end
       ), .
     | '"$filter" "$file"
 }
@@ -194,10 +203,11 @@ basemap() {
   schema="$(jq -er '.basemaps[0].schema' "$MANIFEST")" || die "$MANIFEST names no basemap to take the schema from"
   curl -sf -o "$SCRATCH/builds.json" "$PROTOMAPS_INDEX" || die "could not read $PROTOMAPS_INDEX"
   build="$(jq -er --arg day "$day" --arg schema "$schema" '
-    map(select(
-      if $day != "" then .key == "\($day).pmtiles"
-      else (.key // "" | test("^[0-9]{8}\\.pmtiles$")) and (.version // "" | split(".")[0]) == $schema end
-    ))
+    arrays
+    | map(objects | select(
+        if $day != "" then .key == "\($day).pmtiles"
+        else (.key | strings | test("^[0-9]{8}\\.pmtiles$")) and (.version | strings | split(".")[0]) == $schema end
+      ))
     | last
     | [.key, .version // "unknown", .size]
     | @tsv' "$SCRATCH/builds.json")" || die "$PROTOMAPS_INDEX is not a list of builds"
@@ -319,7 +329,9 @@ bring it up to the server's (curl -o '$MANIFEST' $SERVER/manifest.json), then us
   # earlier than its own: the builds that would draw the rest draw the new one
   # instead. An archive already first still drops what no build draws behind it,
   # and nothing is written where there is nothing to drop. The lists are laid
-  # out in one order, and a list the manifest does not have is left out of it.
+  # out in one order. A list of squares with no archive is left out, because an
+  # app keeps the archives it has of a list the manifest lacks, and gives up
+  # those of an empty one.
   with_manifest "$MANIFEST" "$MANIFEST" '
     (.[$list] // []) as $listed
     | (first($listed[] | select(.name == $name)) // $listed[0]) as $from
@@ -329,12 +341,10 @@ bring it up to the server's (curl -o '$MANIFEST' $SERVER/manifest.json), then us
     | .[$list] = reduce ($listed[] | select(.name != $name)) as $other ([$new];
         if any(.[]; .[$key] == $other[$key]) or ($list != "basemaps" and $other[$key] > $new[$key]) then .
         else . + [$other] end)
-    | if all(.[$list][] | .[$key], .[$zoom_key]; type == "number") then .
-      else refuse("an archive of the \($list) in \($what) has no \($key) or \($zoom_key)") end
     | if .[$list] == $listed then empty else . end
     | [lists as $list
         | .[$list]
-        | arrays
+        | select(. != null and (. != [] or $list == "extras"))
         | map("    { \(to_entries | map("\(.key | tojson): \(.value | tojson)") | join(", ")) }")
         | "  \($list | tojson): [\n\(join(",\n"))\n  ]"]
     | "{\n  \"version\": 1,\n  \"revision\": \($revision),\n\(join(",\n"))\n}"' \
