@@ -121,12 +121,7 @@ nonisolated extension TileCache {
                 at: url,
                 withIntermediateDirectories: true
             )
-            if excludeFromBackup {
-                var mutable = url
-                var values = URLResourceValues()
-                values.isExcludedFromBackup = true
-                try mutable.setResourceValues(values)
-            }
+            if excludeFromBackup { try url.excludeFromBackup() }
         } catch {
             logger.error(
                 // swiftlint:disable:next line_length
