@@ -66,8 +66,8 @@ struct CommunityShareSheet: View {
         self.store = store
         // SwiftUI takes these once, for the life of the form. Read again when it
         // comes back from under a photograph, they would replace what was typed.
-        _notes = State(initialValue: CommunityShareField(hike.trackDescription ?? "", bound: .notes))
-        _title = State(initialValue: CommunityShareField(hike.displayTitle, bound: .title))
+        _notes = State(initialValue: CommunityShareField(hike.trackDescription ?? ""))
+        _title = State(initialValue: CommunityShareField(hike.displayTitle))
         // Read here and not in a `.task`, so that an unfinished upload never shows
         // the form for a frame and offers to send it all again.
         _phase = State(initialValue: hike.pendingCommunityQueueing == nil ? .editing : .awaitingQueue(nil))
@@ -185,7 +185,7 @@ private extension CommunityShareSheet {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Title")
                 TextField("What was this hike?", text: $title.text)
-                    .follows({ hike.displayTitle }, in: $title)
+                    .follows({ hike.displayTitle }, in: $title, isSending: phase.isSending)
                     .disabled(phase.isSending)
                     .accessibilityLabel("Hike title")
                     .accessibilityIdentifier("community-share-title")
@@ -202,7 +202,7 @@ private extension CommunityShareSheet {
                     text: $notes.text,
                     axis: .vertical
                 )
-                .follows({ hike.trackDescription ?? "" }, in: $notes)
+                .follows({ hike.trackDescription ?? "" }, in: $notes, isSending: phase.isSending)
                 .lineLimit(3...8)
                 .disabled(phase.isSending)
                 .accessibilityLabel("Notes about this hike")
@@ -410,10 +410,10 @@ private extension CommunityShareSheet {
     /// only matches the title, and an emptied field goes back to what the hike
     /// was called.
     func commitTitle() {
-        guard case .renamed(let name) = HikeTitleEdit.of(title.text, against: hike.displayTitle)
-        else { return }
-        hike.customName = name
-        title.wasWritten()
+        if case .renamed(let name) = HikeTitleEdit.of(title.text, against: hike.displayTitle) {
+            hike.customName = name
+        }
+        title.wasCommitted()
     }
 
     /// Puts the notes on the hike, bounded. Clearing the box clears the
@@ -422,9 +422,8 @@ private extension CommunityShareSheet {
         let bounded = BoundedText.bounded(notes.text, to: .notes)
         // SwiftData mirrors this column, so a change to nothing would be a
         // sync.
-        guard hike.trackDescription != bounded else { return }
-        hike.trackDescription = bounded
-        notes.wasWritten()
+        if hike.trackDescription != bounded { hike.trackDescription = bounded }
+        notes.wasCommitted()
     }
 }
 

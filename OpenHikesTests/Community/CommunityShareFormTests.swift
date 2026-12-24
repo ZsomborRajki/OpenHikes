@@ -234,31 +234,29 @@ struct CommunityShareFormTests {
 
     @Test("a field the caret is in keeps its text until the caret leaves it")
     func aFieldInUseIsLeftAlone() async throws {
-        let (window, _, nameField) = try await openFilledForm()
+        let (window, _, nameField) = try await openFilledForm(line: await readLine())
         defer { window.dismiss() }
-        window.window.makeKey()
-        #expect(nameField.becomeFirstResponder(), "precondition: the field takes the caret")
-        window.render()
-
-        changeElsewhere()
-        await window.settle(until: "the notes are the hike's new ones") {
-            Self.texts(in: window.window).contains(Self.otherNotes)
-        }
-        #expect(nameField.text == Self.name)
+        _ = try await changeElsewhere(behindTheCaretIn: nameField, in: window)
 
         nameField.resignFirstResponder()
-        await window.settle(until: "the name is the hike's new one") { nameField.text == Self.otherName }
+        await window.settle(until: "the name is the hike's new one") { nameField.text == hike.displayTitle }
     }
 
-    @Test("a name typed back after a photograph was looked at goes back onto the hike")
-    func typingBackAfterAPhotograph() async throws {
+    @Test(
+        "a name typed back after a photograph was looked at goes back onto the hike",
+        arguments: [false, true]
+    )
+    func typingBackAfterAPhotograph(isSameNameTypedElsewhere: Bool) async throws {
         let (window, stack, nameField) = try await openFilledForm()
         defer { window.dismiss() }
 
         nameField.insertText("X")
         let typed = nameField.text
+        if isSameNameTypedElsewhere { hike.customName = typed }
         stack.pushViewController(UIViewController(), animated: false)
-        await window.settle(until: "the form left what was typed on the hike") { hike.displayTitle == typed }
+        await window.settle(until: "the form left what was typed on the hike") {
+            departures.count == 1 && hike.displayTitle == typed
+        }
         stack.popViewController(animated: false)
         await window.settle(until: "the form is back") { appearances.count == 2 }
         let field = try #require(Self.field(showing: typed ?? "", in: window.window))
@@ -288,29 +286,89 @@ struct CommunityShareFormTests {
 
     @Test("what goes up is what the form shows, not a name that came in behind the caret")
     func sendsWhatTheFormShows() async throws {
+        let (window, _, nameField) = try await openFilledForm(line: await readLine())
+        defer { window.dismiss() }
+        let shownName = try await changeElsewhere(behindTheCaretIn: nameField, in: window)
+
+        try Self.send(in: window)
+        await window.settle(until: "the hike went up") { !transport.recording.submissions.isEmpty }
+
+        let draft = try #require(transport.recording.submissions.first)
+        #expect(draft.title == shownName)
+        #expect(draft.trackDescription == Self.otherNotes)
+        #expect(hike.displayTitle == shownName)
+    }
+
+    @Test("the form shows what is going up until the send fails, and then what another device changed meanwhile")
+    func followsAgainAfterAFailedSend() async throws {
+        let gate = AsyncGate()
+        transport.beforeSubmissionReturns = { _ in await gate.wait() }
+        transport.submissionResult = .failure(.unreachable)
+        let (window, stack, nameField) = try await openFilledForm(line: await readLine())
+        defer { window.dismiss() }
+        let shownName = try await changeElsewhere(behindTheCaretIn: nameField, in: window)
+        try Self.send(in: window)
+        await window.settle(until: "the hike is going up") { !transport.recording.submissions.isEmpty }
+
+        let built = builds.count
+        hike.customName = "Renamed again"
+        hike.trackDescription = nil
+        await window.settle(until: "the form was built again") { builds.count > built }
+        window.render()
+        let shown = Set(Self.texts(in: window.window))
+        #expect(shown.isSuperset(of: [shownName, Self.otherNotes]), "the fields show \(shown)")
+
+        await gate.open()
+        await window.settle(until: "the fields show what the hike has") {
+            let texts = Self.texts(in: window.window)
+            return texts.contains("Renamed again") && !texts.contains(Self.otherNotes)
+        }
+        await close(stack, in: window)
+        #expect(hike.customName == "Renamed again", "the hiker typed nothing")
+        #expect(hike.trackDescription == nil)
+    }
+
+    /// The hike's line as its screen has read it, without which the form cannot
+    /// be sent.
+    private func readLine() async -> ShownLine {
         let selection = ShownLineTests.selection()
         let line = ShownLine()
         line.show(hike, selection: selection.lines, followedBy: selection.watch)
         await line.landing?.value
-        let (window, _, nameField) = try await openFilledForm(line: line)
-        defer { window.dismiss() }
+        return line
+    }
+
+    /// Renames the hike with the caret in the name, so that the form shows an
+    /// older name beside the new notes, and waits until it can be sent. Hands
+    /// back the name the form shows.
+    private func changeElsewhere(
+        behindTheCaretIn nameField: UITextField,
+        in window: HostedWindow
+    ) async throws -> String {
         window.window.makeKey()
         #expect(nameField.becomeFirstResponder(), "precondition: the field takes the caret")
-        window.render()
-        changeElsewhere()
+        hike.trackDescription = Self.otherNotes
+        // The form can hear of the caret a turn after UIKit, and until then the
+        // field takes each new name.
+        var renames = 0
+        await window.settle(until: "a new name no longer reaches the field the caret is in") {
+            guard nameField.text == hike.displayTitle else { return true }
+            renames += 1
+            hike.customName = "\(Self.otherName) \(renames)"
+            return false
+        }
+        let shown = try #require(nameField.text)
         await window.settle(until: "the notes are the hike's new ones, and the form can be sent") {
             Self.texts(in: window.window).contains(Self.otherNotes)
                 && Self.sendButton(in: window.window)?.isEnabled == true
         }
-        #expect(nameField.text == Self.name)
+        #expect(nameField.text == shown)
+        #expect(hike.displayTitle != shown)
+        return shown
+    }
 
-        let send = try #require(Self.sendButton(in: window.window))
-        UIApplication.shared.sendAction(try #require(send.action), to: send.target, from: send, for: nil)
-        await window.settle(until: "the hike went up") { !transport.recording.submissions.isEmpty }
-
-        let draft = try #require(transport.recording.submissions.first)
-        #expect(draft.title == Self.name)
-        #expect(draft.trackDescription == Self.otherNotes)
-        #expect(hike.displayTitle == Self.name)
+    private static func send(in window: HostedWindow) throws {
+        let button = try #require(sendButton(in: window.window))
+        UIApplication.shared.sendAction(try #require(button.action), to: button.target, from: button, for: nil)
     }
 }
