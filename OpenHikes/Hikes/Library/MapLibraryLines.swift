@@ -24,6 +24,7 @@
 
 import Algorithms
 import MapKit
+import OpenHikesShared
 import SwiftUI
 #if canImport(UIKit)
 import UIKit

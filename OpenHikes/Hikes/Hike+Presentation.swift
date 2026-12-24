@@ -7,6 +7,7 @@
 //
 
 import OpenHikesData
+import OpenHikesShared
 import SwiftUI
 
 extension Hike {

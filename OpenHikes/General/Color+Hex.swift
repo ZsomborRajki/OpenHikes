@@ -2,7 +2,9 @@
 //  Color+Hex.swift
 //  OpenHikes
 //
-//  Hex string <-> Color conversions, used to persist a Hike's tint.
+//  A color as the hex string a hike stores, and what is worked out from its
+//  components. `Color(hex:)`, which reads the string back, is in
+//  `OpenHikesShared`.
 //
 
 import OpenHikesData
@@ -13,8 +15,6 @@ import UIKit
 import AppKit
 #endif
 
-// `nonisolated`, because the callers include `Hike`'s SwiftData-generated
-// members.
 nonisolated extension Color {
     /// The resolved sRGB components (0…1) of this color.
     private struct RGBA {
@@ -35,7 +35,7 @@ nonisolated extension Color {
         #endif
     }
 
-    /// "#RRGGBBAA" for the resolved color, the inverse of `init?(hex:)`.
+    /// "#RRGGBBAA" for the resolved color, the inverse of `Color(hex:)`.
     var hexRGBA: String {
         let c = rgba
         return String(
@@ -57,31 +57,5 @@ nonisolated extension Color {
     var luminance: Double {
         let c = rgba
         return RouteChevronShade.luminance(red: c.r, green: c.g, blue: c.b)
-    }
-
-    /// Parses "#RRGGBB" or "#RRGGBBAA" (with or without the leading `#`).
-    init?(hex: String) {
-        var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
-        if s.hasPrefix("#") { s.removeFirst() }
-        guard let value = UInt32(s, radix: 16) else { return nil }
-        switch s.count {
-        case 6:
-            self.init(
-                .sRGB,
-                red: Double((value >> 16) & 0xFF) / 255,
-                green: Double((value >> 8) & 0xFF) / 255,
-                blue: Double(value & 0xFF) / 255,
-                opacity: 1
-            )
-        case 8:
-            self.init(
-                .sRGB,
-                red: Double((value >> 24) & 0xFF) / 255,
-                green: Double((value >> 16) & 0xFF) / 255,
-                blue: Double((value >> 8) & 0xFF) / 255,
-                opacity: Double(value & 0xFF) / 255
-            )
-        default: return nil
-        }
     }
 }

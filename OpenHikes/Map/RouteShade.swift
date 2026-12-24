@@ -8,6 +8,7 @@
 //  ``TrailDifficulty/shade``.
 //
 
+import OpenHikesShared
 import SwiftUI
 
 /// One step of the route color scale. The raw value is the step, easiest at

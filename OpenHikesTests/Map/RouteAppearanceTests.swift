@@ -12,25 +12,12 @@
 
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import SwiftUI
 import Testing
 
 @Suite("Route appearance")
 struct RouteAppearanceTests {
-    @Test("six-digit hex parses as a fully opaque colour", arguments: [
-        "#34C759", "34C759", "  #34C759  ", "#000000", "#FFFFFF"
-    ])
-    func parsesSixDigits(hex: String) throws {
-        let color = try #require(Color(hex: hex))
-        #expect(color.hexRGBA.hasSuffix("FF"))
-    }
-
-    @Test("eight-digit hex carries its alpha through")
-    func parsesEightDigits() throws {
-        let color = try #require(Color(hex: "#34C75980"))
-        #expect(color.hexRGBA == "#34C75980")
-    }
-
     /// The stored string is what a relaunch reads back, so a colour has to
     /// survive the trip unchanged.
     @Test("a colour round trips through its stored form", arguments: [
@@ -49,16 +36,6 @@ struct RouteAppearanceTests {
     func opaqueDropsAlpha() throws {
         let translucent = try #require(Color(hex: "#34C75910"))
         #expect(translucent.opaque.hexRGBA == "#34C759FF")
-    }
-
-    /// Garbage in a stored tint must not produce a colour — `Hike.tint` falls
-    /// back to green, which is a visible-but-harmless outcome; a crash or a
-    /// black route would not be.
-    @Test("malformed hex is refused", arguments: [
-        "", "#", "#12345", "#1234567", "#GGGGGG", "not a colour", "#34C759 34C759"
-    ])
-    func refusesMalformedHex(hex: String) {
-        #expect(Color(hex: hex) == nil)
     }
 
     /// The generated per-hike tint has to be storable — it goes straight into

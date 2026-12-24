@@ -2,16 +2,10 @@
 //  ColorHexTests.swift
 //  OpenHikesSharedTests
 //
-//  The package's `Color(hex:)` is a deliberate copy of the app target's, and
-//  its own doc claims it "mirrors the app target's own `Color.init?(hex:)`
-//  exactly". Nothing verified that until now: the app's suite
-//  (`RouteAppearanceTests`) checks the app's copy through `hexRGBA`, which is
-//  the one half this package does not carry, so the two could drift without a
-//  single test going red.
-//
-//  A widget reads `Hike.tintHex` and nothing else, so a drift here is not a
-//  crash — it is a route drawn in the wrong colour on someone's Home Screen,
-//  which is exactly the class of bug no one reports.
+//  Every target draws a hike in the colour `Color(hex:)` reads from its stored
+//  tint. A wrong one is not a crash but a route in the wrong colour, which no
+//  one reports. The way back, `hexRGBA`, is the app's alone, so the round trip
+//  is in `RouteAppearanceTests`.
 //
 
 import Foundation
@@ -51,7 +45,7 @@ struct ColorHexTests {
     }
 
     /// The app writes the leading `#`; a hand-edited store or a future writer
-    /// might not, and both halves of the duplicated parser accept either.
+    /// might not.
     @Test("the leading hash is optional")
     func hashIsOptional() throws {
         let withHash = try #require(Color(hex: "#34C759"))
@@ -59,14 +53,14 @@ struct ColorHexTests {
         #expect(withHash == without)
     }
 
-    @Test("surrounding whitespace is trimmed rather than refused")
-    func trimsWhitespace() throws {
-        let padded = try #require(Color(hex: "  #34C759\n"))
+    @Test("surrounding whitespace is trimmed rather than refused", arguments: ["  #34C759\n", "  #34C759  "])
+    func trimsWhitespace(hex: String) throws {
+        let padded = try #require(Color(hex: hex))
         #expect(padded == Color(hex: "#34C759"))
     }
 
-    /// A tint that cannot be parsed has to come back `nil` so the widget can
-    /// fall back, rather than resolving to some arbitrary colour.
+    /// A tint that cannot be parsed has to come back `nil`, so that whoever
+    /// draws it can fall back, rather than resolving to some arbitrary colour.
     @Test("anything that is not six or eight hex digits is refused", arguments: [
         "",
         "#",
@@ -76,6 +70,7 @@ struct ColorHexTests {
         "#FFFFFFFFF",
         "#GGGGGG",
         "not a colour",
+        "#34C759 34C759",
     ])
     func refusesMalformed(hex: String) {
         #expect(Color(hex: hex) == nil)

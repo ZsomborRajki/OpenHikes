@@ -16,6 +16,7 @@
 //
 
 import Foundation
+import OpenHikesShared
 import SwiftUI
 
 extension View {
