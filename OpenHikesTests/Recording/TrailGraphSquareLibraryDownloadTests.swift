@@ -5,9 +5,9 @@
 //  A region of the trail graph a downloaded area covers: read out of the
 //  download before the tile server is asked, an empty one as ground with
 //  nothing on it, so the recording's provider and the trail maker's have the
-//  graph there with no signal. A region no download covers, or whose bytes
-//  this build cannot read, is asked of the server as it was before there
-//  were downloads. The provider's side is ``OverpassTrailGraphDownloadsTests``.
+//  graph there with no signal. A region whose bytes this build cannot read is
+//  asked of the server. The provider's side, a region no download covers
+//  among it, is ``OverpassTrailGraphDownloadsTests``.
 //
 //  Asserted on requests, as the provider's squares are: the point of a
 //  download is the request that is not made.
@@ -56,18 +56,8 @@ struct TrailGraphSquareLibraryDownloadTests {
         #expect(database.requests.isEmpty)
     }
 
-    @Test("a region no download covers is asked of the server as it was before")
-    func uncoveredAsksTheServer() async {
-        let database = StubTrailCellDatabase(cells: [Self.name: Self.served])
-        let elsewhere = RoutingGraphArchive.squareName(for: TrailGraphSquare(x: Self.region.x + 1, y: Self.region.y))
-        let library = Self.library(database, downloading: [elsewhere: TrailGraphSquareFile(ways: []).encoded()])
-
-        let answer = await library.graph(for: Self.region)
-
-        #expect(answer?.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(database.requests == [[Self.name]])
-    }
-
+    /// Here and not the reader's to hold: this library goes from a download to
+    /// the server itself, and not through ``SquareReader/read(_:)``.
     @Test("a downloaded region this build cannot read is asked of the server instead")
     func unreadableDownload() async {
         let database = StubTrailCellDatabase(cells: [Self.name: Self.served])

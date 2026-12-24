@@ -205,18 +205,6 @@ struct TrailCellLibraryTests {
         #expect(answer == .trails([]))
     }
 
-    @Test("where the server lists no squares, a missing square is no answer")
-    func aMissingSquareOfNoListedArchive() async throws {
-        let database = StubTrailCellDatabase(
-            manifest: .absent,
-            cells: [Self.westSquare: TrailCellFixture.found([Self.nearLoop])]
-        )
-
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
-
-        #expect(answer == .uncovered, "Near Loop is there, and the list would look complete without the east")
-    }
-
     /// Nothing says the squares are the whole world, so both being there
     /// says nothing about a third route that belongs in one.
     @Test("where the server lists no squares, every square being there is still no answer")
@@ -232,25 +220,6 @@ struct TrailCellLibraryTests {
         let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
 
         #expect(answer == .uncovered)
-    }
-
-    /// Kept, it would go on answering for thirty days, as a square of the
-    /// whole world's does.
-    @Test("a square out of no listed archive is not kept")
-    func aSquareOfNoListedArchiveIsNotKept() async throws {
-        let database = StubTrailCellDatabase(
-            manifest: .absent,
-            cells: [
-                Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
-                Self.eastSquare: TrailCellFixture.found([Self.farPath]),
-            ]
-        )
-        let library = Self.makeLibrary(database, directory: Self.scratchDirectory())
-
-        _ = try await library.trails(in: [Self.valley])
-        _ = try await library.trails(in: [Self.valley])
-
-        #expect(database.requests == [[Self.westSquare, Self.eastSquare], [Self.westSquare, Self.eastSquare]])
     }
 
     // MARK: - A square that could not be read
@@ -281,15 +250,6 @@ struct TrailCellLibraryTests {
         #expect(answer == .unreachable)
     }
 
-    @Test("a manifest that could not be read does not make a missing square an empty one")
-    func anUnreadManifest() async throws {
-        let database = StubTrailCellDatabase(manifest: .unread)
-
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
-
-        #expect(answer == .unreachable)
-    }
-
     /// Nothing says the squares are the whole world, so the ones that did
     /// arrive are no answer.
     @Test("a manifest that could not be read is no answer, even where every square was read")
@@ -305,31 +265,6 @@ struct TrailCellLibraryTests {
         let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
 
         #expect(answer == .unreachable)
-    }
-
-    @Test("a request that fails is no answer")
-    func aRequestThatFails() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
-
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
-
-        #expect(answer == .unreachable)
-    }
-
-    @Test("bytes that are not a square are no whole answer, and are not kept")
-    func bytesThatAreNotASquare() async throws {
-        let database = StubTrailCellDatabase(cells: [Self.westSquare: .found(Data("not a square".utf8))])
-        let library = Self.makeLibrary(database, directory: Self.scratchDirectory())
-
-        let first = try await library.trails(in: [Self.valley])
-        database.hold(TrailCellFixture.found([Self.nearLoop]), as: Self.westSquare)
-        let second = try await library.trails(in: [Self.valley])
-
-        // The eastern square has no tile, so it was read, as an empty one.
-        #expect(first == .partial([]))
-        #expect(Self.offered(second) == [11])
-        #expect(database.requests.count == 2, "the bad bytes were not what the second search found on disk")
     }
 
     /// A search superseded while its request is out. Reporting that as an

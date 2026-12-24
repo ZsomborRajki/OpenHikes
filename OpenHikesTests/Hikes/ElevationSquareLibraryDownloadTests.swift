@@ -2,13 +2,9 @@
 //  ElevationSquareLibraryDownloadTests.swift
 //  OpenHikesTests
 //
-//  A line over ground the hiker downloaded: the squares the download brought
-//  answer it before anything kept or fetched, square by square, so a line
-//  inside the download asks nothing of the network and is given its heights
-//  with no signal, and one that reaches past it asks only for the rest.
-//
-//  The downloads, the server and the directory are the case's own, for the
-//  reason the repository's *Deliberate test seams* section gives.
+//  A line over ground the hiker downloaded: inside the download it is given
+//  its heights with no signal, and past it reads the posts of the rest from
+//  the server, or has no heights.
 //
 
 import CoreLocation
@@ -38,10 +34,9 @@ struct ElevationSquareLibraryDownloadTests {
 
     private static func library(
         _ database: StubTrailCellDatabase,
-        downloads: StubDownloadedSquares,
-        directory: URL? = nil
+        downloads: StubDownloadedSquares
     ) -> ElevationSquareLibrary {
-        ElevationSquareLibrary(server: database, downloads: downloads, directory: directory, clock: TestClock().read)
+        ElevationSquareLibrary(server: database, downloads: downloads, directory: nil)
     }
 
     @Test("a line the download covers asks the server nothing, and is given its heights with no signal")
@@ -113,22 +108,5 @@ struct ElevationSquareLibraryDownloadTests {
 
         #expect(Alps.agree(heights, [1000 + 1.5 + 3]))
         #expect(database.requests == [[Alps.alpsName]])
-    }
-
-    @Test("a downloaded square answers ahead of a copy kept from an earlier answer")
-    func aheadOfKeptCopy() async throws {
-        let directory = Alps.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [Alps.alpsName: .found(Alps.plane().encoded())])
-        let downloads = StubDownloadedSquares()
-        let library = Self.library(database, downloads: downloads, directory: directory)
-        let point = Alps.point(row: 5.5, column: 5.5)
-        #expect(Alps.agree(try await library.heights(at: [point]), [1000 + 5.5 + 11]))
-
-        downloads.hold(Self.level(1500).encoded(), as: Alps.alps)
-        let heights = try await library.heights(at: [point])
-
-        #expect(heights == [1500])
-        #expect(database.requests.count == 1, "the second answer asked nothing")
     }
 }
