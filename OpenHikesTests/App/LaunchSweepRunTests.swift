@@ -44,7 +44,8 @@ struct LaunchSweepRunTests {
     /// One appearance of the map, and whatever it set going finished: the photo
     /// sweep by its task, the tile trim by the serial queue it is on.
     ///
-    /// - Returns: whether the sweeps ran.
+    /// - Returns: whether there was a photo sweep, which only a refused run
+    ///   goes without here: this library can always be read.
     private func appear(_ model: OpenHikesModel, over files: UnclaimedFiles) async -> Bool {
         let sweep = model.runLaunchSweeps(in: model.container.mainContext, files: files.swept)
         await sweep?.value
