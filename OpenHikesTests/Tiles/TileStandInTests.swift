@@ -57,22 +57,7 @@ struct TileStandInTests {
         _ renderer: CachingTileOverlayRenderer,
         at path: MKTileOverlayPath = path
     ) throws -> Bool {
-        let side = 4
-        let mapRect = path.mapRect
-        let context = try #require(CGContext(
-            data: nil,
-            width: side,
-            height: side,
-            bitsPerComponent: 8,
-            bytesPerRow: side * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.scaleBy(x: Double(side) / mapRect.width, y: Double(side) / mapRect.height)
-        context.translateBy(x: -mapRect.minX, y: -mapRect.minY)
-        renderer.draw(mapRect, zoomScale: MKZoomScale(256 / mapRect.width), in: context)
-        let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
-        return pixels[side * side * 4 / 2 + 3] > 0
+        try !renderer.drawPass(columns: path.x...path.x, rows: path.y...path.y, zoom: path.z).isEmpty
     }
 
     private static func put(_ holding: Holding, key: String, in stub: TileSandbox) throws {

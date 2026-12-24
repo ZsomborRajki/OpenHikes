@@ -298,14 +298,7 @@ struct VectorTileLineLabelsTests {
     /// Pixels along the middle row darker than any road or fill the style
     /// uses: the ink of a name.
     private func darkPixels(_ layers: [VectorTileFixture.Layer]) throws -> Int {
-        let decoded = try VectorTileFixture.decoded(layers, language: "hu")
-        let image = try #require(VectorTileRasterizer.image(
-            of: decoded,
-            from: tile,
-            drawing: tile,
-            language: "hu",
-            height: VectorTileFixture.height
-        ))
+        let image = try VectorTileFixture.image(layers, from: tile, language: "hu")
         let width = image.width
         let pixels = try VectorTileFixture.rgba(of: image)
         let middle = image.height / 2

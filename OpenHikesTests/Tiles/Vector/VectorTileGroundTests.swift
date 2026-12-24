@@ -63,7 +63,7 @@ struct VectorTileGroundTests {
 
     private func draw(_ layers: [VectorTileFixture.Layer], z: Int) throws -> CGImage {
         let tile = VectorTileAddress(z: z, x: 1 << (z - 1), y: 1 << (z - 1))
-        return try #require(try VectorTileFixture.image([earth] + layers, from: tile, drawing: tile))
+        return try VectorTileFixture.image([earth] + layers, from: tile)
     }
 
     private func colors(_ layers: [VectorTileFixture.Layer], z: Int, in rect: CGRect) throws -> Set<Int> {
@@ -321,7 +321,7 @@ extension VectorTileGroundTests {
         let toothed = VectorTileFixture.Layer(name: VectorTileRasterizer.cliffsLayer, features: [line("cliff")])
         let tile = VectorTileAddress(z: 13, x: 1 << 12, y: 1 << 12)
         let image = { (layers: [VectorTileFixture.Layer]) in
-            try #require(try VectorTileFixture.image(layers, from: tile, drawing: tile))
+            try VectorTileFixture.image(layers, from: tile)
         }
 
         let alone = try image([plain])

@@ -41,15 +41,7 @@ struct VectorTileTerrainDarkMapTests {
     }
 
     private static func picture(relief: VectorTileRelief?) throws -> CGImage {
-        try #require(VectorTileRasterizer.image(
-            of: try VectorTileFixture.decoded([VectorTileFixture.land]),
-            from: tile,
-            drawing: tile,
-            language: "en",
-            height: VectorTileFixture.height,
-            palette: .dark,
-            relief: relief
-        ))
+        try VectorTileFixture.image([VectorTileFixture.land], from: tile, palette: .dark, relief: relief)
     }
 
     private static let whole = CGRect(

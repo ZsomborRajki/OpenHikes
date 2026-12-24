@@ -92,22 +92,42 @@ nonisolated enum VectorTileFixture {
         return (layout.count, room.taken)
     }
 
-    /// `layers`, decoded, drawn as `target` from the archive tile `source`,
-    /// in `palette`'s colors.
+    /// `layers`, and the vector extras' own, decoded and drawn as `target`
+    /// from the archive tile `source`, or as `source` itself.
     static func image(
         _ layers: [Layer],
         from source: VectorTileAddress,
-        drawing target: VectorTileAddress,
-        palette: VectorTilePalette = .carto
-    ) throws -> CGImage? {
-        VectorTileRasterizer.image(
-            of: try decoded(layers),
+        drawing target: VectorTileAddress? = nil,
+        extras: [Layer] = [],
+        language: String = "en",
+        points: VectorTilePointSet = .standard,
+        palette: VectorTilePalette = .carto,
+        relief: VectorTileRelief? = nil
+    ) throws -> CGImage {
+        try #require(VectorTileRasterizer.image(
+            of: try decoded(layers, language: language).merging(decoded(extras, language: language)),
             from: source,
-            drawing: target,
-            language: "en",
+            drawing: target ?? source,
+            language: language,
             height: height,
-            palette: palette
-        )
+            points: points,
+            palette: palette,
+            relief: relief
+        ))
+    }
+
+    /// A clear sRGB bitmap to draw on, its origin at the bottom left.
+    static func canvas(width: Int, height: Int) throws -> CGContext {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        return try #require(CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
     }
 
     /// A painter of `layers` on the tile `tile`, over a canvas too small to
@@ -119,18 +139,8 @@ nonisolated enum VectorTileFixture {
         relief: VectorTileRelief? = nil
     ) throws -> VectorTilePainter {
         let decoded = try decoded(layers)
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try #require(CGContext(
-            data: nil,
-            width: 8,
-            height: 8,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: space,
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
         return VectorTilePainter(
-            context: context,
+            context: try canvas(width: 8, height: 8),
             reading: decoded.read(at: tile),
             details: VectorTileAreaDetails(decoded),
             language: "en",

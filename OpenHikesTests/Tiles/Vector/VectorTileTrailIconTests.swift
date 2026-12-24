@@ -23,15 +23,12 @@ struct VectorTileTrailIconTests {
         at target: VectorTileAddress,
         icons: CatalogIcons = CatalogIcons()
     ) throws -> CGImage {
-        let tile = try VectorTileFixture.decoded([.init(name: "pois", features: features)])
-        return try #require(VectorTileRasterizer.image(
-            of: tile,
+        try VectorTileFixture.image(
+            [.init(name: "pois", features: features)],
             from: source,
             drawing: target,
-            language: "en",
-            height: VectorTileFixture.height,
             points: VectorTilePointSet(style: style, icons: icons)
-        ))
+        )
     }
 
     /// An unnamed bench in Stadtpark Kainzenhof, as the basemap gives it.

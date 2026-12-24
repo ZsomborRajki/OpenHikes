@@ -44,7 +44,7 @@ struct VectorTileWaysDrawingTests {
 
     private func draw(_ layers: [VectorTileFixture.Layer], z: Int) throws -> CGImage {
         let tile = VectorTileAddress(z: z, x: 1 << (z - 1), y: 1 << (z - 1))
-        return try #require(try VectorTileFixture.image([earth] + layers, from: tile, drawing: tile))
+        return try VectorTileFixture.image([earth] + layers, from: tile)
     }
 
     private func isLand(_ image: CGImage, _ rect: CGRect) throws -> Bool {

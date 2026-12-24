@@ -86,16 +86,10 @@ struct VectorTileTerrainDarkLightTests {
     /// `look`, no lines over it, or level where `look` is `nil`: each
     /// pixel's red, green and blue and a fourth byte, rows down the tile.
     private static func pixels(_ layers: [VectorTileFixture.Layer], look: ReliefShading.Look?) throws -> [UInt8] {
-        let image = try #require(VectorTileRasterizer.image(
-            of: try VectorTileFixture.decoded([VectorTileFixture.land] + layers),
-            from: tile,
-            drawing: tile,
-            language: "en",
-            height: VectorTileFixture.height,
-            palette: .dark,
-            relief: look.map { VectorTileRelief(heights: ground, shading: $0, contours: nil) }
-        ))
-        return try VectorTileFixture.rgba(of: image)
+        let relief = look.map { VectorTileRelief(heights: ground, shading: $0, contours: nil) }
+        return try VectorTileFixture.rgba(
+            of: VectorTileFixture.image([VectorTileFixture.land] + layers, from: tile, palette: .dark, relief: relief)
+        )
     }
 
     private static func luminance(_ pixels: [UInt8], x: Int, y: Int) -> Double {

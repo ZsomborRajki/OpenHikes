@@ -125,8 +125,8 @@ struct VectorTileHouseNumbersTests {
         let layers = [VectorTileFixture.land, .init(name: "buildings", features: [address("111")])]
         let wide = VectorTileAddress(z: 16, x: tile.x / 2, y: tile.y / 2)
 
-        let near = try #require(try VectorTileFixture.image(layers, from: tile, drawing: tile))
-        let wider = try #require(try VectorTileFixture.image(layers, from: wide, drawing: wide))
+        let near = try VectorTileFixture.image(layers, from: tile)
+        let wider = try VectorTileFixture.image(layers, from: wide)
 
         // Nothing else on the tile is near the number's gray.
         #expect(try VectorTileFixture.image(near, has: "#666666", tolerance: letterTolerance))

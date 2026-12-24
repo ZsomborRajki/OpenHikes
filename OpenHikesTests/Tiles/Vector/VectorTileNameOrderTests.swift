@@ -57,8 +57,7 @@ struct VectorTileNameOrderTests {
     }
 
     private func draw(_ layers: [VectorTileFixture.Layer], at address: VectorTileAddress? = nil) throws -> CGImage {
-        let drawn = address ?? tile
-        return try #require(try VectorTileFixture.image([VectorTileFixture.land] + layers, from: drawn, drawing: drawn))
+        try VectorTileFixture.image([VectorTileFixture.land] + layers, from: address ?? tile)
     }
 
     @Test("a lake is named where nothing has its room")

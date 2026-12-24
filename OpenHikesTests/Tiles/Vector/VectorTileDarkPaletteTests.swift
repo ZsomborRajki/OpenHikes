@@ -257,8 +257,8 @@ struct VectorTileDarkPaletteTests {
 
     @Test("a tile drawn in the dark palette is the dark map's picture, and in Carto's the light map's")
     func drawsDark() throws {
-        let light = try #require(try VectorTileFixture.image(layers, from: tile, drawing: tile))
-        let night = try #require(try VectorTileFixture.image(layers, from: tile, drawing: tile, palette: .dark))
+        let light = try VectorTileFixture.image(layers, from: tile)
+        let night = try VectorTileFixture.image(layers, from: tile, palette: .dark)
 
         #expect(try VectorTileFixture.image(light, has: "#F2EFE9"))
         #expect(try VectorTileFixture.image(light, has: "#FFFFFF"), "the street")
@@ -286,10 +286,8 @@ struct VectorTileDarkPaletteTests {
         )
         let drawn = [layers[0], .init(name: "pois", features: [cave])]
 
-        let light = try #require(try VectorTileFixture.image(drawn, from: pointTile, drawing: pointTile))
-        let night = try #require(
-            try VectorTileFixture.image(drawn, from: pointTile, drawing: pointTile, palette: .dark)
-        )
+        let light = try VectorTileFixture.image(drawn, from: pointTile)
+        let night = try VectorTileFixture.image(drawn, from: pointTile, palette: .dark)
 
         #expect(try VectorTileFixture.image(light, has: "#000000"))
         let icon = dark.color(VectorTileStyle.color("#000000"), as: .icon)
