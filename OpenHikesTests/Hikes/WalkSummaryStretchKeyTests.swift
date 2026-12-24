@@ -29,21 +29,9 @@ struct WalkSummaryStretchKeyTests {
     /// - Parameter isAlongTheLine: Whether the walk names the hike's line as
     ///   the one it was walked along, or one the hike had before an edit.
     private func walk(in context: ModelContext, isAlongTheLine: Bool = true) -> HikeWalk {
-        let hike = Fixture.hike(in: context) { $0.replaceRoute(with: Self.route) }
-        let length = RouteProfile(route: hike.route).totalDistanceMeters
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: Date(timeIntervalSince1970: 0),
-            endedAt: Date(timeIntervalSince1970: 3600),
-            activeSeconds: 3600,
-            coveredIntervals: [0, length / 2],
-            furthestDistanceMeters: length / 2,
-            routeDistanceMeters: length,
-            endReason: .ended,
-            routeRevision: isAlongTheLine ? TrailWalkRecord.routeRevision(of: hike.route) : "the line before an edit"
-        )
-        context.insert(walk)
-        walk.hike = hike
+        let hike = Fixture.hike(in: context, route: Self.route)
+        let walk = Fixture.walk(of: hike, from: Date(timeIntervalSince1970: 0), seconds: 3600, alongItsLine: true)
+        if !isAlongTheLine { walk.routeRevision = "the line before an edit" }
         return walk
     }
 

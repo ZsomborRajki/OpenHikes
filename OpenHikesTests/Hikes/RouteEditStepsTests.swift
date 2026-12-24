@@ -132,20 +132,7 @@ struct RouteEditStepsTests {
     func aStretchTakenOut() async throws {
         let context = try Fixture.modelContext()
         let hike = try savedHike(in: context)
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: Line.start,
-            endedAt: Line.start.addingTimeInterval(Line.walkSeconds),
-            activeSeconds: Line.walkSeconds,
-            coveredIntervals: [0, Self.distances[10]],
-            furthestDistanceMeters: Self.distances[10],
-            routeDistanceMeters: Self.distances[10],
-            endReason: .recorded,
-            routeRevision: TrailWalkRecord.routeRevision(of: Self.route)
-        )
-        context.insert(walk)
-        walk.hike = hike
-        try context.save()
+        let walk = try recordedWalk(of: hike, activeSeconds: Line.walkSeconds, in: context)
         let session = await visit(hike, in: context)
 
         await session.beginStretch()

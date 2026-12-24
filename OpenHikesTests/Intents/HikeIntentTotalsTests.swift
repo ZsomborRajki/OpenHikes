@@ -247,17 +247,12 @@ final class HikeIntentTotalsTests {
     }
 
     private func insertWalk(on trail: Hike, from start: Date, to end: Date, coveredMeters: Double) throws {
-        context.insert(
-            HikeWalk(
-                hikeID: trail.id,
-                startedAt: start,
-                endedAt: end,
-                activeSeconds: end.timeIntervalSince(start),
-                coveredIntervals: [0, coveredMeters],
-                furthestDistanceMeters: coveredMeters,
-                routeDistanceMeters: trail.distanceMeters,
-                endReason: .reachedEnd
-            )
+        Fixture.walk(
+            of: trail,
+            from: start,
+            seconds: end.timeIntervalSince(start),
+            covering: coveredMeters,
+            endReason: .reachedEnd
         )
         try context.save()
     }

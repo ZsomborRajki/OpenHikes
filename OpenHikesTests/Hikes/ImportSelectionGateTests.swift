@@ -7,7 +7,6 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import SwiftData
 import Testing
 
 @Suite("Import selection gate")
@@ -136,17 +135,9 @@ struct ImportSelectionGateTests {
     func aHikesScreensAreTheHikes() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let walk = HikeWalk(
-            hikeID: hike.id,
-            startedAt: .now,
-            endedAt: .now,
-            activeSeconds: 600,
-            coveredIntervals: [0, 500],
-            furthestDistanceMeters: 500,
-            routeDistanceMeters: 1000,
-            endReason: .ended
-        )
-        context.insert(walk)
+        let walk = Fixture.walk(of: hike)
+        // The route goes by the id the walk keeps, so its hike need not have arrived.
+        walk.hike = nil
         let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9))
         let screens: [SheetRoute] = [
             .hike(hike), .newPlace(hike, spot), .place(hike, UUID()), .placesAround(hike), .routeEdit(hike),

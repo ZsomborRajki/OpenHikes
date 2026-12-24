@@ -95,18 +95,7 @@ struct SelectedLineLocalStoreTests {
         walk.phase = .paused
         stage.hike.walkInProgress = walk
         try main.save()
-        let ended = HikeWalk(
-            hikeID: stage.hike.id,
-            startedAt: walk.startedAt,
-            endedAt: .now,
-            activeSeconds: 60,
-            coveredIntervals: [0, 300],
-            furthestDistanceMeters: 300,
-            routeDistanceMeters: 600,
-            endReason: .ended
-        )
-        main.insert(ended)
-        ended.hike = stage.hike
+        Fixture.walk(of: stage.hike, from: walk.startedAt)
         stage.hike.walkInProgress = nil
         try main.save()
         await settle(stage, after: checks)
