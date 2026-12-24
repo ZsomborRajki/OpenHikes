@@ -268,9 +268,7 @@ nonisolated extension VectorTileLabelStyle {
         let minimumZ: Int
         /// How far the name stands beside the line, below it as the name reads,
         /// so it does not hide a stream.
-        var offset: CGFloat = 0
-        /// The same where it changes with the zoom, as a path's does.
-        var offsets: ZoomCurve?
+        var offset = ZoomCurve([])
         /// Whether the offset is to the inside of the area the line goes round,
         /// whichever way the name reads. The archive winds every ring with the
         /// area on its right.
@@ -280,9 +278,6 @@ nonisolated extension VectorTileLabelStyle {
         /// marks measured from the line's middle.
         var gridSpacing: CGFloat?
 
-        func offset(at z: Int) -> CGFloat {
-            offsets?.value(at: z) ?? offset
-        }
         /// The least distance between two of the same name along a line; its
         /// marks stand one and a half of this apart.
         var repeatDistance: CGFloat = lineNameRepeat
@@ -312,14 +307,14 @@ nonisolated extension VectorTileLabelStyle {
         case .minorRoad:
             LineLook(size: minorRoadSize, color: roadInk, face: .regular, minimumZ: 15)
         case .path:
-            LineLook(size: pathSize, color: placeInk, face: .regular, minimumZ: 15, offsets: pathNameOffsets)
+            LineLook(size: pathSize, color: placeInk, face: .regular, minimumZ: 15, offset: pathNameOffset)
         case .minorRoadNumber, .trackNumber:
             LineLook(
                 size: pathSize,
                 color: roadInk,
                 face: .italic,
                 minimumZ: 15,
-                offset: category == .trackNumber ? trackNumberOffset : 0,
+                offset: category == .trackNumber ? trackNumberOffset : ZoomCurve([]),
                 repeatDistance: roadNumberRepeat
             )
         case .aerialway:
@@ -328,7 +323,7 @@ nonisolated extension VectorTileLabelStyle {
                 color: liftInk,
                 face: .regular,
                 minimumZ: 17,
-                offsets: ZoomCurve([(17, 4), (18, 4), (19, 5)]),
+                offset: ZoomCurve([(17, 4), (18, 4), (19, 5)]),
                 repeatDistance: liftNameRepeat
             )
         case .river, .canal:
@@ -373,7 +368,7 @@ nonisolated extension VectorTileLabelStyle {
         )
     }
 
-    private static let areaEdgeOffset: CGFloat = 10
+    private static let areaEdgeOffset = ZoomCurve([(0, 10)])
     static let areaEdgeSpacing: CGFloat = 750
     /// Carto's `text-repeat-distance` for a protected area's name.
     private static let areaEdgeRepeat: CGFloat = 250
@@ -382,15 +377,15 @@ nonisolated extension VectorTileLabelStyle {
     static let liftNameRepeat: CGFloat = 600
     /// A path's name beside its line (`text-dy` of `paths-text-name` in
     /// `roads.mss`).
-    private static let pathNameOffsets = ZoomCurve([(15, 5), (16, 7), (17, 9)])
+    private static let pathNameOffset = ZoomCurve([(15, 5), (16, 7), (17, 9)])
     /// A road's number about every 760 pixels, Carto's `text-spacing`, and a
     /// track's 5 beside it (`roads-text-ref-minor`).
     static let roadNumberRepeat: CGFloat = 500
-    private static let trackNumberOffset: CGFloat = 5
+    private static let trackNumberOffset = ZoomCurve([(0, 5)])
     /// A waterway's name every 500 pixels, Carto's `text-spacing` for one.
     static let waterNameRepeat: CGFloat = 1000 / 3
     /// Carto's `text-dy` for a stream's, a ditch's or a drain's name.
-    private static let smallWaterOffset: CGFloat = 8
+    private static let smallWaterOffset = ZoomCurve([(0, 8)])
 
     private static let majorRoadSize = ZoomCurve([(13, 8), (14, 9), (15, 10), (16, 10), (17, 11), (18, 11), (19, 12)])
     private static let minorRoadSize = ZoomCurve([(15, 8), (16, 9), (17, 11), (18, 11), (19, 12)])

@@ -226,7 +226,7 @@ nonisolated extension VectorTileShields {
                 let colors = line.road.colors
                 let palette = fonts.palette
                 let rows = InkedLines(line.numbers.map { number in
-                    InkedText(number, font: font, color: colors.ink, unit: unit, haloWidth: 0, palette: palette)
+                    InkedText(number, font: font, color: colors.ink, unit: unit, palette: palette, haloWidth: 0)
                 })
                 let size = CGSize(
                     width: rows.size.width + 2 * padding.width * unit,

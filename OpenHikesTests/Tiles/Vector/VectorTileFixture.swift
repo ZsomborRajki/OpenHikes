@@ -87,7 +87,7 @@ nonisolated enum VectorTileFixture {
         taken: [CGRect] = []
     ) -> (count: Int, boxes: [CGRect]) {
         var room = VectorTilePoints.Room(bounds: bounds, taken: taken)
-        var fonts = LabelFonts(language: language)
+        var fonts = LabelFonts(language: language, palette: .carto)
         let layout = VectorTileLineLabels.Layout(lines, target: target, unit: 2, room: &room, fonts: &fonts)
         return (layout.count, room.taken)
     }
@@ -110,8 +110,8 @@ nonisolated enum VectorTileFixture {
             drawing: target ?? source,
             language: language,
             height: height,
-            points: points,
             palette: palette,
+            points: points,
             relief: relief
         ))
     }

@@ -90,19 +90,21 @@ nonisolated final class VectorTileArchives: Sendable {
     private let mayAsk: @Sendable () -> Bool
     private let didMove: @Sendable () -> Void
 
-    private init(
+    /// `providerIDs` drawn from `source`, until a read of `manifests` moves
+    /// them. Keeps nothing on disk without a `file`.
+    init(
         source: VectorTileSource,
         providerIDs: Set<String>,
-        since: Date,
-        manifest: VectorTileArchiveManifest?,
-        written: Kept?,
-        language: String,
-        drawing: String,
-        server: URL,
-        manifests: TileServerManifestReader?,
-        file: URL?,
-        mayAsk: @escaping @Sendable () -> Bool,
-        didMove: @escaping @Sendable () -> Void
+        since: Date = .distantPast,
+        manifest: VectorTileArchiveManifest? = nil,
+        written: Kept? = nil,
+        language: String = VectorTileLabels.appLanguage,
+        drawing: String = VectorTileDrawing.current,
+        server: URL = VectorTileArchives.server,
+        manifests: TileServerManifestReader? = nil,
+        file: URL? = nil,
+        mayAsk: @escaping @Sendable () -> Bool = { true },
+        didMove: @escaping @Sendable () -> Void = { /* no-op default */ }
     ) {
         state = Mutex(State(source: source, manifest: manifest, since: since, written: written))
         self.providerIDs = providerIDs
@@ -113,32 +115,6 @@ nonisolated final class VectorTileArchives: Sendable {
         self.file = file
         self.mayAsk = mayAsk
         self.didMove = didMove
-    }
-
-    /// `providerIDs` drawn from `source`, until a read of `manifests` moves
-    /// them. Keeps nothing on disk.
-    convenience init(
-        source: VectorTileSource,
-        providerIDs: Set<String>,
-        language: String = VectorTileLabels.appLanguage,
-        server: URL = VectorTileArchives.server,
-        manifests: TileServerManifestReader? = nil,
-        didMove: @escaping @Sendable () -> Void = { /* no-op default */ }
-    ) {
-        self.init(
-            source: source,
-            providerIDs: providerIDs,
-            since: .distantPast,
-            manifest: nil,
-            written: nil,
-            language: language,
-            drawing: VectorTileDrawing.current,
-            server: server,
-            manifests: manifests,
-            file: nil,
-            mayAsk: { true },
-            didMove: didMove
-        )
     }
 
     /// What a launch draws `providerIDs` from, or `nil` where neither the

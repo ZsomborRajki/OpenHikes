@@ -370,7 +370,10 @@ nonisolated private extension VectorTileStyle {
     )
     static let minorTrackageWidth = ZoomCurve([(14, 0.5), (16, 0.5), (17, 1), (18, 1.5), (19, 2)])
     static let minorTrackage = Line(color: color("#6E6E6E"), width: minorTrackageWidth)
-    static let tramSiding = Line(color: color("#6E6E6E"), width: minorTrackageWidth.starting(at: 15))
+    static let tramSiding = Line(
+        color: color("#6E6E6E"),
+        width: ZoomCurve([(15, 0.5), (16, 0.5), (17, 1), (18, 1.5), (19, 2)])
+    )
     static let subwaySiding = Line(
         color: color("#999999"),
         width: ZoomCurve([(14, 0.75), (16, 0.75), (17, 1), (18, 1.5), (19, 2)])

@@ -81,7 +81,7 @@ struct VectorTileHouseNumbersTests {
     @Test("a number keeps Carto's margin from what was placed before it")
     func numbersKeepTheirMargin() throws {
         let numbers = try candidates([address("24")], at: tile)
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
         var measuring = VectorTilePoints.Room(bounds: bounds, taken: [])
         let alone = VectorTilePoints.Names(numbers, unit: unit, room: &measuring, fonts: &fonts)
         let frame = try #require(alone.frames.first)
@@ -151,7 +151,7 @@ struct VectorTileHouseNumbersTests {
     /// house numbers.
     private func placed(_ number: VectorTileFixture.Feature, at target: VectorTileAddress) throws -> CGRect {
         var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
         let names = VectorTilePoints.Names(
             try candidates([number], at: target),
             unit: unit,

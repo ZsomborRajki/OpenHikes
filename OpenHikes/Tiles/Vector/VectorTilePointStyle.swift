@@ -180,8 +180,6 @@ nonisolated struct VectorTilePointStyle: Sendable {
         return Set(bands.flatMap(\.icons).compactMap(\.asset))
     }
 
-    var kindCount: Int { entries.count }
-
     private struct Entry: Sendable {
         let detail: String?
         let trailIcon: TrailIcon?

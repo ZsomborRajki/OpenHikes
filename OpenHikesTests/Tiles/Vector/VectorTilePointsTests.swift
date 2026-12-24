@@ -122,7 +122,7 @@ struct VectorTilePointsTests {
         let points = try candidates([poi(["kind": .string("fuel"), "name": .string("MOL")], at: (2, grid / 2))])
         let halo = try #require(points.first?.look.text?.haloRadius) * unit
         var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
 
         let names = VectorTilePoints.Names(points, unit: unit, room: &room, fonts: &fonts)
 
@@ -135,7 +135,7 @@ struct VectorTilePointsTests {
     func nameUnderIcon() throws {
         let points = try candidates([poi(["kind": .string("fuel"), "name": .string("MOL")])])
         var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
 
         let icons = VectorTilePoints.Icons(points, unit: unit, room: &room)
         let names = VectorTilePoints.Names(points, unit: unit, room: &room, fonts: &fonts)
@@ -153,7 +153,7 @@ struct VectorTilePointsTests {
     func nameAboveAtTheFoot() throws {
         let points = try candidates([poi(["kind": .string("fuel"), "name": .string("MOL")], at: (grid / 2, grid - 2))])
         var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
 
         let icons = VectorTilePoints.Icons(points, unit: unit, room: &room)
         let names = VectorTilePoints.Names(points, unit: unit, room: &room, fonts: &fonts)
@@ -169,7 +169,7 @@ struct VectorTilePointsTests {
     func noRoomAboveEither() throws {
         let points = try candidates([poi(["kind": .string("fuel"), "name": .string("MOL")], at: (grid / 2, grid - 2))])
         var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
 
         let icons = VectorTilePoints.Icons(points, unit: unit, room: &room)
         let icon = try #require(icons.frames.first)
@@ -204,7 +204,7 @@ struct VectorTilePointsTests {
             poi(["kind": .string("subway_entrance")], at: (grid / 2, grid / 2 + underTheName)),
         ])
         var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
 
         let stations = VectorTilePoints.Stations(points, unit: unit, room: &room, fonts: &fonts)
 

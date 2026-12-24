@@ -89,8 +89,8 @@ nonisolated enum VectorTileRasterizer {
         drawing target: VectorTileAddress,
         language: String,
         height: @escaping (Double) -> String,
+        palette: VectorTilePalette,
         points: VectorTilePointSet = .standard,
-        palette: VectorTilePalette = .carto,
         relief: VectorTileRelief? = nil
     ) -> CGImage? {
         guard target.z >= source.z,

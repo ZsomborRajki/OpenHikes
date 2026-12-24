@@ -123,7 +123,7 @@ struct VectorTileAreaEdgeNamesTests {
         let scale = Int(pow(4, Double(firstZoom)))
 
         #expect(layer.contains("* \(scale).0 > \(VectorTileLineLabels.areaEdgeSize) }'\n        value: \(firstZoom)"))
-        #expect(layer.contains("value: \(firstZoom)\n      - else: \(VectorTileLineLabels.areaEdgeEveryAreaZ)\n"))
+        #expect(layer.contains("value: \(firstZoom)\n      - else: 14\n"))
         #expect(layer.hasPrefix("  buffer: \(Int(VectorTileLineLabels.areaEdgeBuffer))\n"))
         #expect(layer.contains("- key: area\n"))
         #expect(layer.contains("- key: name\n      min_zoom: *edge_name_zoom"))

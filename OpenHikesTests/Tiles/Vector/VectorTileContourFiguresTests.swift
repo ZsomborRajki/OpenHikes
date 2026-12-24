@@ -44,7 +44,7 @@ struct VectorTileContourFiguresTests {
         cover: () -> VectorTileGroundCover? = { open }
     ) -> Figures.Layout {
         var room = VectorTilePoints.Room(bounds: frame, taken: taken)
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
         return Figures.Layout(lines, target: tile, unit: unit, room: &room, fonts: &fonts, cover: cover)
     }
 
@@ -251,7 +251,7 @@ struct VectorTileContourFiguresTests {
     @Test("a figure takes the room it stands in, so nothing placed after it stands over it")
     func figureTakesItsRoom() throws {
         var room = VectorTilePoints.Room(bounds: Self.frame, taken: [])
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
 
         let layout = Figures.Layout(
             [try Self.line("780", below: 12)],

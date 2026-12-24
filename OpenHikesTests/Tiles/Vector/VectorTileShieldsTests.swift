@@ -171,7 +171,7 @@ struct VectorTileShieldsTests {
                     length: hypot(points[1].x - points[0].x, points[1].y - points[0].y)
                 )
                 var room = VectorTilePoints.Room(bounds: bounds, taken: [])
-                var fonts = LabelFonts(language: "en")
+                var fonts = LabelFonts(language: "en", palette: .carto)
                 return VectorTileShields.Layout(
                     [line],
                     target: VectorTileAddress(z: 12, x: column, y: 0),
@@ -207,7 +207,7 @@ struct VectorTileShieldsTests {
     ) throws -> VectorTileShields.Layout {
         let tile = try VectorTileFixture.decoded([.init(name: "roads", features: roads)])
         var room = VectorTilePoints.Room(bounds: bounds, taken: taken)
-        var fonts = LabelFonts(language: "en")
+        var fonts = LabelFonts(language: "en", palette: .carto)
         return VectorTileShields.Layout(
             VectorTileShields.lines(in: tile.read(at: address)),
             target: address,

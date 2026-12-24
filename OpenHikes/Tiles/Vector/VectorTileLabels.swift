@@ -252,9 +252,9 @@ nonisolated struct InkedText {
         font: CTFont,
         color: CGColor,
         unit: CGFloat,
+        palette: VectorTilePalette,
         halo haloColor: CGColor = VectorTileLabelStyle.halo,
-        haloWidth: CGFloat = VectorTileLabelStyle.haloWidth,
-        palette: VectorTilePalette = .carto
+        haloWidth: CGFloat = VectorTileLabelStyle.haloWidth
     ) {
         let size = CTFontGetSize(font)
         let key = { (name: CFString) in NSAttributedString.Key(name as String) }
@@ -304,7 +304,7 @@ nonisolated struct LabelFonts {
     let palette: VectorTilePalette
     private var made: [Key: CTFont] = [:]
 
-    init(language: String, palette: VectorTilePalette = .carto) {
+    init(language: String, palette: VectorTilePalette) {
         self.language = language
         self.palette = palette
     }

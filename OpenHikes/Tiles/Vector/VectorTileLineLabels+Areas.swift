@@ -27,10 +27,6 @@ import RealModule
 nonisolated extension VectorTileLineLabels {
     /// Carto names a protected area along its edge from this zoom.
     static let areaEdgeZ = 13
-    /// The zoom the extras give every protected area its size and its names at,
-    /// however small: the deepest zoom every offline download holds, which
-    /// deeper ones are then drawn from.
-    static let areaEdgeEveryAreaZ = 14
     /// The least size of an area named along its edge, in the square pixels
     /// of a 256-pixel tile at the zoom drawn: Carto's `way_pixels`.
     static let areaEdgeSize: Double = 192_000
