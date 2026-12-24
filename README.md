@@ -38,7 +38,7 @@ Every map and hiking feature is free. **OpenHikes Pro** is an optional monthly s
 
 ## Setup
 
-1. Open `OpenHikes.xcodeproj` and set your team on the four shipping targets: `OpenHikes`, `OpenWidgetExtension`, `OpenHikesWatch` and `OpenHikesWatchWidgets`. On a team other than the project's, also replace the `tappium.com.OpenHikes` prefix of their bundle identifiers and of `WKCompanionAppBundleIdentifier` in `OpenHikesWatch/Info.plist`.
+1. Open `OpenHikes.xcodeproj` and set your team once, as *Development Team* in the project's build settings. On a team other than the project's, also replace the `tappium.com.OpenHikes` prefix of the bundle identifiers of the four shipping targets (`OpenHikes`, `OpenWidgetExtension`, `OpenHikesWatch` and `OpenHikesWatchWidgets`) and of `WKCompanionAppBundleIdentifier` in `OpenHikesWatch/Info.plist`.
 2. Enable WeatherKit for the app's App ID under both **App Services** and **App Capabilities** in Certificates, Identifiers & Profiles, then refresh signing. Until then WeatherKit answers HTTP 401.
 3. If your team can't use the two App Groups, replace each one in its entitlements and its constant. A mismatch fails silently, leaving the widget or the complication nothing to draw.
    - `group.tappium.com.OpenHikes` (app and widget): `OpenHikes/OpenHikes.entitlements`, `OpenWidgetExtension.entitlements` and `SharedStore.appGroupID`

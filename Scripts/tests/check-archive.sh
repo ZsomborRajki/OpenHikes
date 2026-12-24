@@ -133,3 +133,18 @@ check 1 \
     output+ "missing $watch_widgets/hr.lproj" \
     output- "en.lproj" \
     output- "Base.lproj"
+
+# No script looks at the project's settings. Xcode's editor writes one into the
+# target it was opened on, and that target, left behind by the next change to
+# the project's own, still builds.
+plutil -convert json -o "$work/project.json" "$repository_root/OpenHikes.xcodeproj/project.pbxproj"
+run_script "no target has its own copy of a setting the project has" jq -r '
+    .objects as $o
+    | def configurations: $o[.buildConfigurationList].buildConfigurations[] | $o[.];
+    $o[.rootObject] as $project
+    | [$project | configurations | .buildSettings | keys[]] as $shared
+    | $project.targets[] | $o[.] | .name as $target
+    | configurations | .name as $configuration | .buildSettings | keys[]
+    | select(IN($shared[])) | "\($target) has its own \(.) in \($configuration)"
+' "$work/project.json"
+check 0 output- "has its own"
