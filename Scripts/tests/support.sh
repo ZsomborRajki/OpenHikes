@@ -513,13 +513,15 @@ check() {
     pass
 }
 
-# Every way out of a file. One that stopped part of the way, as `set -e` stops
-# it, has failed whatever it had passed. Scripts/run-script-tests.sh reads the
-# count from the file SCRIPT_TESTS_TALLY names.
+# Every way out of a file. One that stopped part of the way has failed whatever
+# it had passed. Its status does not say so by itself, because an unbound
+# variable ends macOS's bash with a 0 here: Scripts/run-script-tests.sh sets
+# `at_end` after a file's last line. It reads the count from the file
+# SCRIPT_TESTS_TALLY names.
 finish() {
     local ended=$?
     rm -rf "$work"
-    if (( ended != 0 )); then
+    if (( ended != 0 )) || [[ -n "${SCRIPT_TESTS_TALLY:-}" && "${at_end:-}" != true ]]; then
         fail "the file stopped here, with exit status $ended"
     fi
     [[ -z "${SCRIPT_TESTS_TALLY:-}" ]] || echo "$passes $failures" > "$SCRIPT_TESTS_TALLY"
