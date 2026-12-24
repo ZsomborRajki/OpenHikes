@@ -87,34 +87,6 @@ extension MapCoordinatorTests {
         #expect(session.endMeters.isApproximatelyEqual(to: session.totalMeters * 0.9, absoluteTolerance: 1))
     }
 
-    @Test("the handles say they mark a stretch while they pick one out, and the route again after")
-    func theHandlesSayWhatTheyPickOut() async throws {
-        let coordinator = MapView.Coordinator()
-        let (map, session) = await editing(coordinator)
-        defer { detach(map) }
-
-        await session.beginStretch()
-        await settle(until: "the stretch to be picked out on the map") {
-            coordinator.routeTrimMap.stretch.picked != nil
-        }
-
-        let startHandle = try #require(coordinator.routeTrimMap.startHandle)
-        let endHandle = try #require(coordinator.routeTrimMap.endHandle)
-        let start = try #require(coordinator.mapView(map, viewFor: startHandle))
-        let end = try #require(coordinator.mapView(map, viewFor: endHandle))
-        #expect(start.accessibilityLabel == "Start of stretch")
-        #expect(start.accessibilityValue == HikeFormat.length(session.startMeters))
-        #expect(end.accessibilityLabel == "End of stretch")
-        #expect(end.accessibilityValue == HikeFormat.length(session.endMeters))
-
-        await session.endStretch()
-        await settle(until: "the stretch to be let go") { coordinator.routeTrimMap.stretch.picked == nil }
-
-        let after = try #require(coordinator.routeTrimMap.endHandle)
-        #expect(after !== endHandle, "a handle is named as its view is made")
-        #expect(coordinator.mapView(map, viewFor: after)?.accessibilityLabel == "End of route")
-    }
-
     @Test("a finger held on the line takes hold of a stretch, and lifting it elsewhere redraws it through there")
     func pullingTheLine() async throws {
         #if os(iOS)

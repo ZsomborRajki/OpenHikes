@@ -56,9 +56,17 @@ extension AccessibilityUITests {
         )
         let end = element("route-trim-end", in: app)
         XCTAssertTrue(waitUntil { end.label == "End of stretch" })
-        XCTAssertFalse((end.value as? String ?? "").isEmpty, "a handle says how far along the route it stands")
+        let figure = end.value as? String ?? ""
+        XCTAssertFalse(figure.isEmpty, "a handle says how far along the route it stands")
 
         try audit(app)
+
+        // Scrolling down to the button can have raised the sheet over the map.
+        dragSheet(to: .middle, in: app)
+        let onTheMap = element("route-trim-end-handle", in: app)
+        XCTAssertTrue(onTheMap.waitForExistence(timeout: UITestTimeout.existence))
+        XCTAssertEqual(onTheMap.label, "End of stretch")
+        XCTAssertEqual(onTheMap.value as? String, figure, "the same handle on the map says the same")
     }
 
     /// The sections to check, where a decision is drawn as a checkmark. Two
