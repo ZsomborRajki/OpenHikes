@@ -253,6 +253,28 @@ final class TrailWalkActivityTests {
         #expect(controller.activeSubject == nil)
     }
 
+    @Test("a walk whose hike is deleted on another device leaves nothing on the Lock Screen or in the widget")
+    func aHikeDeletedElsewhereLeavesNothing() async throws {
+        let clock = TestClock()
+        let session = walkSession(clock: clock)
+        let hike = hike()
+        try context.save()
+        tracker.hikeSelectionChanged(to: hike)
+        await tracker.waitForSelectionPublish()
+        try await startWalk(session, hike: hike, profile: RouteProfile(route: hike.route), clock: clock)
+
+        try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { stored in
+            stored.modelContext?.delete(stored)
+        }
+        await settleDelegateHop(until: "the walk has ended") { session.walkedHikeID == nil }
+        await tracker.waitForLiveFixPublish()
+        await controller.settle()
+
+        #expect(presenter.calls.last == .end(finalState: nil, dismissAfter: nil))
+        #expect(SharedStore.load()?.walk == nil)
+        #expect(tracker.walkedHikeID == nil)
+    }
+
     /// Opening another trail to compare it is not leaving the walk: the
     /// tracked hike, the widget and the Lock Screen stay the walk's until it
     /// ends, and the new selection is applied then.

@@ -2,25 +2,17 @@
 //  TrailWalkSessionTests+Deletion.swift
 //  OpenHikesTests
 //
-//  What happens to a walk when its hike goes away.
-//
-//  Split from `TrailWalkSessionTests` the way `+Ends` was, and for the same
-//  reason: that suite had reached its length, and these ask a question of
-//  their own. A walk hangs off a hike, and there are exactly two ways the
-//  hike can stop being there — the swipe in `MapSheet`, which says so, and
-//  every other way, which does not. A deletion mirrored from the hiker's
-//  other device removes the row and calls nothing; the recorder's own
-//  deletions go through `HikeDeletion` and call nothing either. So the walk
-//  has to notice on its own, in the session while it is running and at the
-//  next launch in the sidecar column it left behind — and the column matters
-//  more than it looks, because `openWalkAtLaunch` returns exactly one open
-//  walk and an orphan is always the newest.
+//  What happens to a walk when its hike goes away. Deleted here, *Delete Hike*
+//  tells the session. Deleted on the hiker's other device, the row goes and
+//  nothing is told: the walk has to find out while it runs, and the next launch
+//  from the sidecar column it left behind.
 //
 
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import SwiftData
+import SwiftUI
 import Testing
 
 extension TrailWalkSessionTests {
@@ -37,29 +29,108 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).isEmpty)
     }
 
-    /// The swipe in `MapSheet` is the one deletion that says so. A hike
-    /// deleted on the hiker's other device arrives as a mirrored row
-    /// deletion and calls nothing, so the walk is noticed on the next fix —
-    /// without which no trail can start one, on any screen, until the app is
-    /// relaunched.
-    @Test("a hike that goes away underneath the walk is noticed on the next fix")
-    func vanishedHikeIsNoticedOnTheNextFix() throws {
+    /// As iCloud's import deletes one: by a context of its own, off the main
+    /// actor.
+    private func deleteElsewhere(_ hike: Hike) async throws {
+        try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: context.container) { stored in
+            stored.modelContext?.delete(stored)
+        }
+    }
+
+    /// As the store has it: a write the walk's own context has yet to commit
+    /// is not seen.
+    private func storedWalkInProgress(of hikeID: UUID) throws -> TrailWalkRecord? {
+        try HikeLocalState.fetchExisting(for: hikeID, in: ModelContext(context.container))?.walkInProgress
+    }
+
+    @Test("a hike deleted on another device ends its walk, with no fix to notice it by")
+    func aHikeDeletedElsewhereEndsItsWalk() async throws {
         let session = session()
         let walked = hike()
         let other = hike(title: "Still in the library")
         walk(session, hike: walked, profile: RouteProfile(route: walked.route), from: 0, through: 5)
-        #expect(session.walkedHikeID == walked.id)
+        #expect(try storedWalkInProgress(of: walked.id) != nil)
 
-        // No `deleteLocalState()`, no `discardWalk`: the row and nothing else,
-        // which is all a mirrored deletion can do to this store.
-        context.delete(walked)
-        try context.save()
-
-        let profile = RouteProfile(route: other.route)
-        startWalk(session, hike: other, profile: profile)
+        try await deleteElsewhere(walked)
+        #expect(walked.isAttached, "the walk's own hike is not told")
+        await settleDelegateHop(until: "the walk has ended") { session.walkedHikeID == nil }
 
         #expect(try walks(of: walked).isEmpty, "a walk with no hike left to hang off keeps no row")
-        #expect(session.walkedHikeID == other.id, "and the trail that is still here can be walked")
+        #expect(try storedWalkInProgress(of: walked.id) == nil, "and no launch finds it open")
+        startWalk(session, hike: other, profile: RouteProfile(route: other.route))
+        #expect(session.walkedHikeID == other.id, "the trail that is still here can be walked")
+    }
+
+    /// The deleted hike's screen can still be up, matching fixes and offering
+    /// Start.
+    @Test("a hike found deleted is not walked again, by a fix or by hand")
+    func aHikeFoundGoneIsNotWalkedAgain() async throws {
+        let session = session()
+        let walked = hike()
+        let profile = RouteProfile(route: walked.route)
+        walk(session, hike: walked, profile: profile, from: 0, through: 5)
+        try await deleteElsewhere(walked)
+        await settleDelegateHop(until: "the walk has ended") { session.walkedHikeID == nil }
+
+        // What lets a trail be walked again after an End.
+        session.recordOffRoute(hikeID: walked.id)
+        #expect(session.hasEndedWalk(hikeID: walked.id), "no plain follow takes the walk's place")
+        startWalk(session, hike: walked, profile: profile)
+        #expect(session.walkedHikeID == nil)
+        #expect(!session.canStartByHand(walked))
+        #expect(!session.start(hike: walked, profile: profile))
+    }
+
+    /// A walk whose hike is gone with no look having found it out: none that
+    /// was made could be answered, and no later save is heard.
+    private func walkMissingItsHike(_ session: TrailWalkSession) async throws -> Hike {
+        session.hikeWatch.fetch = { _, _ in throw CocoaError(.fileReadUnknown) }
+        let walked = hike()
+        walk(session, hike: walked, profile: RouteProfile(route: walked.route), from: 0, through: 5)
+        try await deleteElsewhere(walked)
+        await session.discardWalkIfHikeGone()
+        #expect(session.walkedHikeID == walked.id, "a look that fails leaves the walk alone")
+        session.hikeWatch.saves = nil
+        session.hikeWatch.fetch = SelectedLine.fetchHike
+        return walked
+    }
+
+    @Test("a look at the walked line that finds none ends the walk of a deleted hike")
+    func aLookAtTheLineEndsTheWalkOfADeletedHike() async throws {
+        let session = session()
+        _ = try await walkMissingItsHike(session)
+
+        session.checkWalkedLine()
+        await session.lineCheck?.value
+
+        #expect(session.walkedHikeID == nil)
+    }
+
+    @Test("an End says it kept nothing of a deleted hike's walk")
+    func anEndKeepsNothingOfADeletedHikesWalk() async throws {
+        let session = session()
+        let walked = try await walkMissingItsHike(session)
+
+        guard case .discarded = session.end() else {
+            Issue.record("the store holds no walk to have kept")
+            return
+        }
+        #expect(session.walkedHikeID == nil)
+        #expect(session.lastEndedWalk == nil)
+        #expect(try storedWalkInProgress(of: walked.id) == nil)
+    }
+
+    @Test("another trail's screen does not go on naming the walk of a deleted hike")
+    func anotherTrailsScreenAsksForTheWalkedHike() async throws {
+        let session = session()
+        _ = try await walkMissingItsHike(session)
+        let other = hike(title: "Still in the library")
+
+        let window = try HostedWindow(WalkControls(hike: other, session: session) { _ in /* nowhere to go */ })
+        defer { window.dismiss() }
+        await window.settle(until: "the walk has ended") { session.walkedHikeID == nil }
+
+        #expect(session.canStartByHand(other))
     }
 
     /// The `.resume` branch's own version of what the `.abandon` branch above

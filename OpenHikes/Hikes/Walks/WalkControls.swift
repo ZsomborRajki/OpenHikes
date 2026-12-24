@@ -32,6 +32,9 @@ struct WalkControls: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("walk-notice")
+                    // A walk of a hike deleted on another device keeps no
+                    // trail from being walked.
+                    .task { await session.discardWalkIfHikeGone() }
             }
         }
         // A walk that reached the end on its own has no tap to push its summary
