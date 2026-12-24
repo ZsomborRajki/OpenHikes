@@ -72,6 +72,7 @@ struct ElevationSampleIdentityTests {
 
         #expect(profile.samples.map(\.elevation) == [500, 907, 910])
         #expect(profile.samples.map(\.resumesAfterPause) == [false, true, false])
+        #expect(profile.samples.map(\.id) == [0, 3, 4])
         Self.expectEachIdentityNamesOneHeight(growing: route, through: 1...route.count)
     }
 

@@ -85,7 +85,7 @@ struct RouteProfileTests {
             RouteCoordinate(latitude: 47.65, longitude: 12.86, elevation: 700),
         ]
         let profile = RouteProfile(route: route)
-        #expect(profile.samples.count == 2)
+        #expect(profile.samples.map(\.id) == [0, 2])
         #expect(profile.distances.count == 3)
         let last = try #require(profile.samples.last)
         #expect(last.distanceMeters.isApproximatelyEqual(to: profile.distances.last ?? 0, absoluteTolerance: 0.001))
