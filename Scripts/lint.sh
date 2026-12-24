@@ -86,7 +86,7 @@ fi
 # Scripts/run-script-tests.sh reads a fixture through, which nothing else sets.
 resolved="OpenHikes.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 resolved="${OPENHIKES_SWIFTLINT_RESOLVED:-$resolved}"
-pinned="$(jq -er 'first(.pins[] | select(.identity == "swiftlintplugins")).state.version' "$resolved")" || pinned=""
+pinned="$(jq -er 'first(.pins[] | select(.identity == "swiftlintplugins")).state.version | strings' "$resolved")" || pinned=""
 if [[ -z "$pinned" ]]; then
     echo "error: $resolved pins no version of SwiftLintPlugins, and that pin is" >&2
     echo "       the SwiftLint version this lints with." >&2

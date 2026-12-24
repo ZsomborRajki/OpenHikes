@@ -53,13 +53,13 @@ template_prefix="OpenHikes Template"
 # 27.1 runtime runs the iPhone Duo and nothing else. A runtime whose listing
 # names no device types at all is not ruled out.
 newest_simulator_runtime() {
-    xcrun simctl list runtimes --json 2>/dev/null \
-        | jq -r --arg prefix "com.apple.CoreSimulator.SimRuntime.$1-" --arg type "${2:-}" '
-            .runtimes[]
-            | select(.identifier | startswith($prefix))
-            | select($type == "" or .supportedDeviceTypes == null or any(.supportedDeviceTypes[]; .name == $type))
-            | .identifier' \
-        | sort -V | tail -1 || true
+    local json
+    json="$(xcrun simctl list runtimes --json 2>/dev/null)" || return 0
+    jq -r --arg prefix "com.apple.CoreSimulator.SimRuntime.$1-" --arg type "${2:-}" '
+        .runtimes[]
+        | select(.identifier | startswith($prefix))
+        | select($type == "" or .supportedDeviceTypes == null or any(.supportedDeviceTypes[]; .name == $type))
+        | .identifier' <<< "$json" | sort -V | tail -1 || true
 }
 
 # The identifier `simctl` gives the device type with exactly this name, or
@@ -67,8 +67,9 @@ newest_simulator_runtime() {
 # (M5)` is `…SimDeviceType.iPad-Pro-13-inch-M5-12GB`, and the `iPad Pro 13-inch
 # (M5) (16GB)` listed beside it begins with the same name.
 simulator_device_type_identifier() {
-    xcrun simctl list devicetypes --json 2>/dev/null \
-        | jq -r --arg name "$1" 'first(.devicetypes[] | select(.name == $name)).identifier // empty' || true
+    local json
+    json="$(xcrun simctl list devicetypes --json 2>/dev/null)" || return 0
+    jq -r --arg name "$1" 'first(.devicetypes[] | select(.name == $name)).identifier // empty' <<< "$json" || true
 }
 
 # `OpenHikes Template (iPhone 18 Pro, iOS 27.0)` for an iPhone 18 Pro on

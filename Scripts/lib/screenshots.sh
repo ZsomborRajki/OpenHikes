@@ -330,12 +330,16 @@ set_location_access() {
     fi
 }
 
-# The identifiers of a result bundle's tests that passed every time they ran.
+# The identifiers of a result bundle's tests that passed every time they ran, as
+# a JSON array. With `-e`, results that are empty are a failure, and an empty
+# array is not.
 passed_screenshot_tests() {
-    xcrun xcresulttool get test-results tests --path "$1" | jq -r '
-        [.testNodes[] | recurse(.children[]?) | select(.nodeType == "Test Case" and .nodeIdentifier)]
-        | group_by(.nodeIdentifier)[]
-        | select(all(.result == "Passed"))[0].nodeIdentifier'
+    xcrun xcresulttool get test-results tests --path "$1" | jq -ec '
+        [(.testNodes | arrays) // error("no testNodes") | .[]
+            | recurse(.children | arrays | .[])
+            | select(.nodeType == "Test Case" and .nodeIdentifier)]
+        | group_by(.nodeIdentifier)
+        | map(select(all(.result == "Passed"))[0].nodeIdentifier)'
 }
 
 # Lifts the frames out of a result bundle into the output directory under their
@@ -349,7 +353,7 @@ export_screenshot_frames() {
         echo "Could not read screenshot test results from $result_bundle." >&2
         return 0
     fi
-    [[ -n "$passed" ]] || return 0
+    [[ "$passed" != "[]" ]] || return 0
     rm -rf "$staging"
     xcrun xcresulttool export attachments \
         --path "$result_bundle" \
@@ -368,11 +372,14 @@ export_screenshot_frames() {
                 printf '%s\n' "${frame%%-*}"
             fi
         fi
-    done < <(jq -r --arg passed "$passed" '
+    done < <(jq -r --argjson passed "$passed" '
         .[]
-        | select(.testIdentifier | IN($passed | split("\n")[]))
+        | objects
+        | select(.testIdentifier | IN($passed[]))
         | .attachments[]?
+        | objects
         | [.exportedFileName, .suggestedHumanReadableName]
+        | select(all(type == "string"))
         | @tsv' "$manifest")
     rm -rf "$staging"
 }
