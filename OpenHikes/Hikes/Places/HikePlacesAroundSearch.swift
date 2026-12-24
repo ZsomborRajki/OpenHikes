@@ -218,9 +218,9 @@ final class HikePlacesAroundSearch: SheetSession {
         TrailPlaceHolding.unheld(eligible(showing: symbols), by: held)
     }
 
-    /// ``candidates(showing:held:)`` before what the hike holds is taken out,
-    /// which measures each of these against each place it holds.
-    /// ``HikePlacesNearbySession`` keeps that answer.
+    /// ``candidates(showing:held:)`` before ``TrailPlaceHolding`` takes out
+    /// what the hike holds, which compares each of these with each place it
+    /// holds. ``HikePlacesNearbySession`` keeps that answer.
     func eligible(showing symbols: Set<TrailPlaceSymbol>) -> [TrailPlaceRow] {
         found.filter { row in
             let kind = row.place.symbol.map(symbols.contains) ?? true

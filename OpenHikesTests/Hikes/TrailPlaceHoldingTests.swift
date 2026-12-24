@@ -144,7 +144,7 @@ struct TrailPlaceHoldingTests {
         #expect(Self.offered(by: search, beside: hike) == ["Hut"])
     }
 
-    /// *Search This Area*, and every search of *Places Nearby*.
+    /// *Search This Area*, and what *Places Nearby* is handed.
     @Test("a search of an area offers the spring beside a hut on the hike")
     func anAreaOffersTheSpring() async throws {
         let (hike, context) = try hike()
@@ -160,11 +160,28 @@ struct TrailPlaceHoldingTests {
         #expect(finder.notice == nil)
     }
 
+    @Test("Places Nearby keeps the spring on offer once the hut beside it is added")
+    func placesNearbyKeepsTheSpring() async throws {
+        let (hike, context) = try hike()
+        let session = HikePlacesNearbySession()
+        await session.search.receiveArea(Self.answer(), along: []).value
+        let offered = { session.candidates(showing: Self.everything, held: hike.places).map(\.place.name) }
+        #expect(Set(offered()) == ["Hut", "Spring"])
+        let hut = try #require(session.search.found.first { $0.place.name == "Hut" })
+
+        #expect(try session.search.add(hut.id, to: hike, in: context))
+
+        #expect(offered() == ["Spring"])
+    }
+
     /// The drawing goes by distance alone. A spring its search offered and it
     /// then refused would leave the tap without an answer.
     @Test("the maker's search leaves out what its drawing refuses, and says every place is held")
     func theMakersSearchAgreesWithItsDrawing() async {
-        let maker = TrailDraftController(placeSource: AnsweringSource(answer: Self.answer))
+        let maker = TrailDraftController(
+            placeSource: AnsweringSource(answer: Self.answer),
+            photos: TrailDraftPhotos(root: Scratch.path())
+        )
         maker.setEditing(true)
         maker.draft.addPlaces([Self.found("Hut", "way", 42, at: Spot.hut)])
         maker.finder.regionDidSettle(
