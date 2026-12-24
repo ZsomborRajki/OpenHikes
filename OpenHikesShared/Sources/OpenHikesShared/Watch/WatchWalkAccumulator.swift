@@ -169,7 +169,6 @@ public struct WatchWalkAccumulator: Sendable, Equatable {
         sessionID: UUID,
         startedAt: Date,
         endedAt: Date,
-        trailHikeID: UUID? = nil,
         title: String? = nil
     ) -> WatchRecordedWalk? {
         let walk = WatchRecordedWalk(
@@ -179,7 +178,6 @@ public struct WatchWalkAccumulator: Sendable, Equatable {
             distanceMeters: distanceMeters,
             activeSeconds: activeSeconds,
             fixes: fixes,
-            trailHikeID: trailHikeID,
             title: title,
             // The phone hands these to Health as they are: `nil` together, as
             // in `HikeWorkoutRequest`, and 0 m for a level walk that was

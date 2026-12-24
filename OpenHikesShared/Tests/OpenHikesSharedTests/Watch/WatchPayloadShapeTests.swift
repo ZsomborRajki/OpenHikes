@@ -130,7 +130,6 @@ struct WatchPayloadShapeTests {
                 "sessionID: string",
                 "startedAt: number",
                 "title: string",
-                "trailHikeID: string",
             ]
         )
     }
@@ -329,7 +328,6 @@ struct WatchPayloadShapeTests {
                     resumesAfterPause: true
                 ),
             ],
-            trailHikeID: hikeID,
             title: "Thumsee Loop",
             elevationGainMeters: 512.5,
             elevationLossMeters: 498.5

@@ -293,7 +293,6 @@ struct WatchRecordingRecoveryTests {
                 sessionID: header.sessionID,
                 startedAt: header.startedAt,
                 endedAt: fix(step: steps).timestamp.addingTimeInterval(2),
-                trailHikeID: nil,
                 title: header.title
             )
         }

@@ -87,7 +87,6 @@ struct WatchRecordingJournalTests {
         #expect(walk.sessionID == Fixture.header.sessionID)
         #expect(walk.startedAt == Fixture.header.startedAt)
         #expect(walk.endedAt == Fixture.time(step: 5))
-        #expect(walk.trailHikeID == Fixture.header.trailHikeID)
         #expect(walk.title == Fixture.header.title)
         #expect(walk.fixes == live.fixes)
     }

@@ -48,7 +48,7 @@ struct InterruptedWalkPanel: View {
             }
             .tint(.green)
             Button("Save Hike") { Task { await model.recorder.saveInterrupted() } }
-            DiscardHikeButton(hidesRefusal: continueRefusal != nil) { model.recorder.discardInterrupted() }
+            DiscardHikeButton(hidesRefusal: continueRefusal != nil)
         }
     }
 
@@ -76,7 +76,7 @@ struct UnreadableJournalPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Try Again") { model.recorder.checkJournalAgain() }
-            DiscardHikeButton { model.recorder.discardInterrupted() }
+            DiscardHikeButton()
         }
     }
 }
@@ -89,9 +89,8 @@ struct UnreadableJournalPanel: View {
 struct DiscardHikeButton: View {
     /// Whether another button's refusal is the panel's news now.
     var hidesRefusal = false
-    /// Throws the walk away, and answers whether it went.
-    let discard: () -> Bool
 
+    @Environment(WatchModel.self) private var model
     @State private var isConfirming = false
     @State private var isRefused = false
 
@@ -102,7 +101,7 @@ struct DiscardHikeButton: View {
                 isPresented: $isConfirming,
                 titleVisibility: .visible
             ) {
-                Button("Discard Hike", role: .destructive) { isRefused = !discard() }
+                Button("Discard Hike", role: .destructive) { isRefused = !model.recorder.discard() }
             } message: {
                 Text("It hasn’t been saved anywhere, so it can’t be recovered.")
             }
