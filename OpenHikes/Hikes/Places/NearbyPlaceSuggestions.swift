@@ -34,9 +34,10 @@ nonisolated enum NearbyPlaceSuggestions {
     /// first, marked as added where `held` already has it. Left out instead, a
     /// spot whose only place is on the walk would read as having none.
     ///
-    /// *Already has* is the same element only, not the 25 m the other searches
-    /// use: a hiker between the hut and its spring wants to choose. One of each
-    /// is the first copy in `found`, picked before anything is measured.
+    /// *Already has* is the same element only. In the other searches a place of
+    /// the hiker's own leaves out what is beside it too
+    /// (``TrailPlaceHolding``), and here it does not. One of each is the first
+    /// copy in `found`, picked before anything is measured.
     static func suggestions(
         from found: [TrailPlace],
         around coordinate: CLLocationCoordinate2D,

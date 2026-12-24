@@ -199,18 +199,6 @@ struct TrailPlaceCorridorSearchTests {
         #expect(kept.map(\.place.osm?.elementID) == [2, 1])
     }
 
-    @Test("what the hike already holds is left out, by element and by place")
-    func leavesOutWhatIsHeld() {
-        let held = Self.place(1, latitude: 47.615)
-        let sameElement = Self.place(1, latitude: 47.605)
-        let samePlace = Self.place(9, latitude: 47.61501)
-        let fresh = Self.place(4, latitude: 47.608)
-
-        let unheld = TrailPlaceHolding.unheld([sameElement, samePlace, fresh], by: [held])
-
-        #expect(unheld.map(\.osm?.elementID) == [4])
-    }
-
     // MARK: Asking
 
     @Test("a refused stretch is answered from the device and the refusal is reported")

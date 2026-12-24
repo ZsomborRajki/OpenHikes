@@ -153,7 +153,7 @@ struct RefusedSaveScopeTests {
         let context = Self.mainContext(of: container)
         let photos = PhotoStoreSandbox()
         let doomed = Fixture.hike(in: context, title: "Walked")
-        doomed.addPlaces([TrailPlace(latitude: Line.middle, longitude: Line.longitude, name: "Spring")], in: context)
+        doomed.addPlace(TrailPlace(latitude: Line.middle, longitude: Line.longitude, name: "Spring"), in: context)
         let walk = HikeWalk(
             hikeID: doomed.id,
             startedAt: .now,
@@ -386,7 +386,7 @@ extension RefusedSaveScopeTests {
     private static func rollbackTakesBackWrites() throws -> Bool {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        hike.addPlaces([TrailPlace(latitude: Line.middle, longitude: Line.longitude, name: "Spring")], in: context)
+        hike.addPlace(TrailPlace(latitude: Line.middle, longitude: Line.longitude, name: "Spring"), in: context)
         try context.save()
         hike.customName = "Written"
         hike.trailPoints = []

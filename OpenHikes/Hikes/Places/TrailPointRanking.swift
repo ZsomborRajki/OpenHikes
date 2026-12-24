@@ -18,9 +18,10 @@ import Foundation
 import OpenHikesData
 
 nonisolated enum TrailPointRanking {
-    /// The whole choosing step: the places already marked taken out, and then
-    /// the nearest `limit` of what is left. In that order, or the hiker's own
-    /// hut would take one of the places on offer and then be removed.
+    /// The whole choosing step: the places already marked taken out
+    /// (``TrailPlaceHolding``), and then the nearest `limit` of what is left.
+    /// In that order, or the hiker's own hut would take one of the places on
+    /// offer and then be removed.
     ///
     /// - Parameter area: Where the map is looking, for a drawing with no line
     ///   yet. Not its center, because a `CLLocationCoordinate2D` is not
@@ -34,16 +35,15 @@ nonisolated enum TrailPointRanking {
         limit: Int = TrailPointQuery.maximumResults
     ) async -> [TrailPlace] {
         chosen(
-            from: excluding(placed, from: found),
+            from: TrailPlaceHolding.unheld(found, by: placed),
             along: route,
             around: area?.coordinate,
             limit: limit
         )
     }
 
-    /// `found` without the places the hiker already has. By where they are and
-    /// not by identity: a marked place and an Overpass answer never share an
-    /// id.
+    /// `found` without the places within ``TrailPlace/alreadyMarkedMeters`` of
+    /// one of `placed`.
     static func excluding(
         _ placed: [TrailPlace],
         from found: [TrailPlace]

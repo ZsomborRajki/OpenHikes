@@ -770,7 +770,11 @@ extension TrailDraftController {
     func searchNearbyPlaces() {
         guard isEditing, finder.filter.placesShown, canSearchArea else { return }
         if !finder.filter.shown.isEmpty {
-            finder.search(along: draft.routeCoordinates, avoiding: draft.places)
+            // Without their elements, so that the finder goes by distance
+            // alone, as ``TrailDraft/addPlaces(_:)`` does. A place offered here
+            // and refused there would be a tap that adds and says nothing.
+            let marked = draft.places.map { TrailPlace(coordinate: $0.clCoordinate) }
+            finder.search(along: draft.routeCoordinates, avoiding: marked)
         }
         if finder.filter.photosShown, let area = finder.searchableArea {
             photos.search(in: area)

@@ -62,10 +62,11 @@ nonisolated public enum TrailPlaceSymbol: String, CaseIterable, Codable, Hashabl
 /// Keyed on ``id`` and never on the coordinate: two places dropped on one spot
 /// are two rows.
 nonisolated public struct TrailPlace: Codable, Hashable, Identifiable, Sendable {
-    /// How close two places have to be to be the same place. A search in the
-    /// maker or around a saved hike leaves out what it finds this near a place
-    /// already marked, whatever it is called. ``Hike/addPlace(_:in:now:)`` does
-    /// not hold a new place to it.
+    /// How close a found place has to be to a marked one to be taken for it,
+    /// whatever it is called. The maker holds a search to it against every
+    /// place, and a hike's searches only against those with no OpenStreetMap
+    /// element (`TrailPlaceHolding`). ``Hike/addPlace(_:in:now:)`` does not
+    /// hold a new place to it.
     public static let alreadyMarkedMeters: Double = 25
 
     public let id: UUID
