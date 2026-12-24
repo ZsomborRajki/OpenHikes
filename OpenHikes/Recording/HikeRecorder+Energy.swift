@@ -29,6 +29,13 @@ extension HikeRecorder {
         return profile
     }
 
+    /// What the recording screen says about the track's feed, or `nil` while it
+    /// has none. An auto-pause keeps the feed, though ``isCapturingFixes`` is
+    /// false during one.
+    var energyNotice: String? {
+        isCapturingFixes || isAutoPaused ? energyProfile.reason : nil
+    }
+
     /// Re-evaluates and pushes the result at the location source, which
     /// returns without touching Core Location when nothing changed: see
     /// ``SystemRecordingLocationSource/apply(_:)``.

@@ -103,8 +103,8 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var downloadsOpened: (() async -> Void)?
     @ObservationIgnored let journal: TrackJournal?
     @ObservationIgnored let powerMonitor: PowerStateMonitor
-    /// The profile last asked of the source, kept so the recording screen can
-    /// explain it. Written only by ``resolvedEnergyProfile()``.
+    /// The profile a recording last asked of the source, which outlives the
+    /// feed it was for. The recording screen reads ``energyNotice``.
     var energyProfile: RecordingEnergyProfile = .precise
     @ObservationIgnored let clock: @Sendable () -> Date
     @ObservationIgnored let uptime: @Sendable () -> TimeInterval

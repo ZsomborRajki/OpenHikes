@@ -56,7 +56,7 @@ struct RecordingRecoveryNotice: View {
                 )
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-                Text("Resume it, stop to save it, or discard it below.")
+                Text("Resume it, or stop it if your hike is over.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -95,7 +95,7 @@ struct RecordingConditionsNotice: View {
         var warnings: [String] = []
         // The energy profile's own words, because a second message about the
         // same condition would contradict it.
-        if let reason = recorder.energyProfile.reason {
+        if let reason = recorder.energyNotice {
             warnings.append(reason)
         }
         if UIApplication.shared.backgroundRefreshStatus != .available {

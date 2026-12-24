@@ -117,7 +117,7 @@ extension HikeRecorderTests {
         #expect(source.currentProfile == RecordingEnergyPolicy.profile(for: .init(isAutoPaused: true)))
         #expect(source.currentProfile?.distanceFilter == RecordingEnergyPolicy.stationaryDistanceFilter)
         #expect(source.currentProfile?.desiredAccuracy == kCLLocationAccuracyBest)
-        #expect(hikeRecorder.energyProfile.reason != nil, "the recording screen says the app made the pause")
+        #expect(hikeRecorder.energyNotice != nil, "the recording screen says the app made the pause")
     }
 
     /// A recording forgotten after the hike is auto-paused too, and its feed
@@ -353,6 +353,7 @@ extension HikeRecorderTests {
         let harness = MovementReminderHarness.harness()
         let hikeRecorder = await autoPausedRecorder(movementReminders: harness.controller)
         #expect(source.movementWatchStarts == 0, "precondition: the app's own pause keeps the recording feed")
+        let notice = ObservationCounter { _ = hikeRecorder.energyNotice }
 
         hikeRecorder.pause()
         await hikeRecorder.journalQueue.drain()
@@ -360,7 +361,8 @@ extension HikeRecorderTests {
         #expect(hikeRecorder.phase == .paused)
         #expect(!hikeRecorder.isAutoPaused)
         #expect(source.movementWatchStarts == 1, "parked as a pause by hand is")
-        #expect(hikeRecorder.energyProfile.reason == nil, "nothing says the recording will resume by itself")
+        #expect(hikeRecorder.energyNotice == nil, "nothing says the recording will resume by itself")
+        await settleDelegateHop(until: "the notice to be drawn again") { notice.count > 0 }
 
         walk(from: Self.stopMeters + 20, fixes: 4)
         #expect(hikeRecorder.phase == .paused, "a hiker's pause is the hiker's to end")
