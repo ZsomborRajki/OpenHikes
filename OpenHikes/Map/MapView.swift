@@ -418,12 +418,13 @@ struct MapView: MapViewRepresentable, Equatable {
     ///
     /// The same line, not only the same hike: *Edit Route*, filled heights and
     /// mirroring all replace a hike's line under its id, and the polyline, the
-    /// cut at its pauses and its colored stretches must all follow. Only a new
-    /// hike is fitted to, because a new line for the one on screen can arrive
-    /// from another device mid-pan.
+    /// cut at its pauses and its colored stretches must all follow. Only a hike's
+    /// first drawn line is fitted to, because a new one for the line on screen
+    /// can arrive from another device mid-pan.
     private func updateRoute(_ mapView: MKMapView, _ coordinator: Coordinator) {
         let isNewHike = coordinator.routeID != route?.id
         guard isNewHike || coordinator.routeRevision != route?.revision else { return }
+        if isNewHike { coordinator.hasFittedRoute = false }
         coordinator.routeID = route?.id
         coordinator.routeRevision = route?.revision
         // Both follow the selection, and both are asked on every way out below,
@@ -483,7 +484,8 @@ struct MapView: MapViewRepresentable, Equatable {
             above: coordinator.inferredRouteOverlays.last ?? polyline
         )
 
-        if isNewHike {
+        if !coordinator.hasFittedRoute {
+            coordinator.hasFittedRoute = true
             coordinator.fitToCurrentRoute(mapView, animated: true)
         }
     }

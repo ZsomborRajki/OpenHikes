@@ -51,8 +51,8 @@ struct HikePlacesAroundView: View {
             onOpenPhoto: onOpenPhoto,
             onAddPlace: onAddPlace,
             onAttach: {
-                // This frames nothing while the line is still being read. The
-                // map frames a hike's line itself as it first draws it.
+                // Frames nothing while the line is still to be read: the map
+                // frames a hike itself as it first draws its line.
                 if claimsFirstFraming() { mapController.fitToRoute() }
                 searchIfNeeded()
             },
