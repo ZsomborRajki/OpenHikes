@@ -2,63 +2,24 @@
 //  CommunityPublicationCheck.swift
 //  OpenHikes
 //
-//  Where a hike is on the way from private to published: the two columns it is
-//  read from, the question that brings them up to date, and how a hiker forgets
-//  a listing that is gone.
-//
-//  What the app can know about an upload, and why there are three states, is in
-//  `CommunityUploadCheck.swift`.
+//  Whether a hike that was published still is, asked because the hiker tapped,
+//  and how they forget a listing that is gone.
 //
 
 import Foundation
 import OpenHikesData
 import SwiftData
 
-/// How far along a hike is towards being visible to other people:
-/// ``CommunityUploadState`` over ``Hike/communitySubmissionID`` and
-/// ``Hike/communityListingID``.
-nonisolated enum CommunityPublicationState: CommunityUploadState {
-    case awaitingReview
-    case notShared
-    case published
-
-    /// - Parameters:
-    ///   - submissionID: ``Hike/communitySubmissionID``.
-    ///   - listingID: ``Hike/communityListingID``.
-    init(submissionID: String?, listingID: String?) {
-        self.init(submissionID: submissionID, resultID: listingID)
-    }
-}
-
-/// Asks whether a submission has been published, and remembers a yes.
 @MainActor
 enum CommunityPublicationCheck {
-    /// Brings `hike`'s ``Hike/communityListingID`` up to date, by the rules of
-    /// ``CommunityUploadCheck/refreshUploadResult(of:on:asking:save:)``.
-    ///
-    /// - Returns: Whether anything was written.
-    @discardableResult static func refresh(
-        _ hike: Hike,
-        transport: any CommunityTransporting,
-        save: (ModelContext) throws -> Void = { try $0.save() }
-    ) async -> Bool {
-        await CommunityUploadCheck.refreshUploadResult(
-            of: .route,
-            on: hike,
-            // Only the id: the rest of the listing is the public copy's.
-            asking: { try await transport.publication(of: $0)?.id },
-            save: save
-        )
-    }
-
     /// Whether a listing still exists for `hike`'s submission, asked because
     /// the hiker tapped and never because a screen appeared, which would cost a
     /// request on every open.
     ///
     /// **A `nil` means taken down here, and does not in
-    /// ``refresh(_:transport:save:)``.** There it also covers a reviewer who
-    /// has not looked and one who declined. Here a listing was seen at least
-    /// once.
+    /// ``CommunityUploadCheck/refresh(_:of:transport:save:)``.** There it also
+    /// covers a reviewer who has not looked and one who declined. Here a listing
+    /// was seen at least once.
     ///
     /// Throws, because a hiker who asked is owed the failure. Writes nothing:
     /// queries are eventually consistent, so the screen confirms before

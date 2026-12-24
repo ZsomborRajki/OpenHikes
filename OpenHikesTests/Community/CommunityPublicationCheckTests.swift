@@ -2,11 +2,10 @@
 //  CommunityPublicationCheckTests.swift
 //  OpenHikesTests
 //
-//  What the app is allowed to conclude about its own submission, and how few
-//  requests it spends concluding it.
+//  What the app is allowed to conclude about something it sent, a hike and
+//  contributed photographs alike, and how few requests it spends concluding it.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -16,6 +15,31 @@ import Testing
 @MainActor
 @Suite("Community publication")
 struct CommunityPublicationCheckTests {
+    nonisolated private static let kinds: [CommunityUploadKind] = [.route, .photos]
+
+    private static func sentHike(_ kind: CommunityUploadKind, in context: ModelContext) -> Hike {
+        let hike = Fixture.hike(in: context)
+        hike[keyPath: kind.submission] = "sub-1"
+        return hike
+    }
+
+    /// Answers that an upload of `kind`, and no other, was published.
+    private static func publish(
+        _ kind: CommunityUploadKind,
+        through transport: StubCommunityTransport,
+        as resultID: String = "result-1"
+    ) {
+        switch kind {
+        case .route: transport.publicationResult = .success(listing(id: resultID))
+        case .photos: transport.contributionResult = .success(resultID)
+        }
+    }
+
+    /// The submissions a check asked about, of either kind.
+    private static func checks(on transport: StubCommunityTransport) -> [String] {
+        transport.recording.publicationChecks + transport.recording.contributionChecks
+    }
+
     private static func listing(id: String = "listing-1") -> CommunityListing {
         CommunityListing(
             id: id,
@@ -34,202 +58,141 @@ struct CommunityPublicationCheckTests {
 
     // MARK: The three states
 
-    @Test("a hike is unshared, waiting, or published — and never anything else")
-    func statesFollowTheTwoColumns() {
-        #expect(
-            CommunityPublicationState(submissionID: nil, listingID: nil) == .notShared
-        )
-        #expect(
-            CommunityPublicationState(submissionID: "s", listingID: nil) == .awaitingReview
-        )
-        #expect(
-            CommunityPublicationState(submissionID: "s", listingID: "l") == .published
-        )
-        #expect(
-            CommunityPublicationState(submissionID: nil, listingID: "l") == .published,
-            "a listing is positive evidence; a missing submission id is only an absence"
-        )
-    }
+    /// Each kind reads its own two columns: a hike can have sent both.
+    @Test("an upload is unshared, waiting, or published — and never anything else", arguments: kinds)
+    func statesFollowTheTwoColumns(kind: CommunityUploadKind) throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let other: CommunityUploadKind = kind == .route ? .photos : .route
+        #expect(kind.state(of: hike) == .notShared)
 
-    /// A submission cannot be amended, so a second share is a second hike in
-    /// the list.
-    @Test("sharing again would duplicate in both states that already sent one")
-    func duplicateWarningCoversBothSentStates() {
-        #expect(!CommunityPublicationState.notShared.wouldDuplicate)
-        #expect(CommunityPublicationState.awaitingReview.wouldDuplicate)
-        #expect(CommunityPublicationState.published.wouldDuplicate)
+        hike[keyPath: kind.submission] = "sub-1"
+        #expect(kind.state(of: hike) == .awaitingReview)
+
+        hike[keyPath: kind.result] = "result-1"
+        #expect(kind.state(of: hike) == .published)
+
+        hike[keyPath: kind.submission] = nil
+        #expect(
+            kind.state(of: hike) == .published,
+            "a published record is positive evidence; a missing submission id is only an absence"
+        )
+        #expect(other.state(of: hike) == .notShared)
     }
 
     // MARK: The check
 
-    @Test("a published submission is recorded on the hike")
-    func publishedSubmissionIsRecorded() async throws {
+    @Test("a published submission is recorded on the hike", arguments: kinds)
+    func publishedSubmissionIsRecorded(kind: CommunityUploadKind) async throws {
         let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        hike.communitySubmissionID = "submission-1"
+        let hike = Self.sentHike(kind, in: context)
         let transport = StubCommunityTransport()
-        transport.publicationResult = .success(Self.listing())
+        Self.publish(kind, through: transport)
 
-        let changed = await CommunityPublicationCheck.refresh(hike, transport: transport)
+        let changed = await CommunityUploadCheck.refresh(kind, of: hike, transport: transport)
 
         #expect(changed)
-        #expect(hike.communityListingID == "listing-1")
-        #expect(transport.recording.publicationChecks == ["submission-1"])
+        #expect(hike[keyPath: kind.result] == "result-1")
+        #expect(Self.checks(on: transport) == ["sub-1"])
     }
 
-    /// No listing is not a refusal, so nothing written here may let the screen
-    /// say more than *waiting*.
-    @Test("no listing yet leaves the hike exactly as it was")
-    func pendingSubmissionRecordsNothing() async throws {
+    /// No published record is not a refusal, so nothing written here may let
+    /// the screen say more than *waiting*.
+    @Test("no published record yet leaves the hike exactly as it was", arguments: kinds)
+    func pendingSubmissionRecordsNothing(kind: CommunityUploadKind) async throws {
         let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        hike.communitySubmissionID = "submission-1"
-        let transport = StubCommunityTransport()
+        let hike = Self.sentHike(kind, in: context)
 
-        let changed = await CommunityPublicationCheck.refresh(hike, transport: transport)
+        let changed = await CommunityUploadCheck.refresh(kind, of: hike, transport: StubCommunityTransport())
 
         #expect(!changed)
-        #expect(hike.communityListingID == nil)
-        #expect(
-            CommunityPublicationState(
-                submissionID: hike.communitySubmissionID,
-                listingID: hike.communityListingID
-            ) == .awaitingReview
-        )
+        #expect(kind.state(of: hike) == .awaitingReview)
     }
 
-    /// This runs on every detail screen that appears.
-    @Test("an unshared hike costs no request")
-    func unsharedHikeAsksNothing() async throws {
+    /// This runs on every detail screen that appears, and publication is
+    /// one-way here (`Hike.communityListingID`).
+    @Test("a hike that sent nothing, or is known published, costs no request", arguments: kinds)
+    func settledHikesAskNothing(kind: CommunityUploadKind) async throws {
         let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
+        let never = Fixture.hike(in: context)
+        let live = Self.sentHike(kind, in: context)
+        live[keyPath: kind.result] = "result-1"
         let transport = StubCommunityTransport()
 
-        let changed = await CommunityPublicationCheck.refresh(hike, transport: transport)
-
-        #expect(!changed)
-        #expect(transport.recording.publicationChecks.isEmpty)
-    }
-
-    /// Publication is one-way here (`Hike.communityListingID`), so the answer
-    /// is not paid for again on every appearance.
-    @Test("a hike already known published is never asked about again")
-    func publishedHikeIsNotRechecked() async throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        hike.communitySubmissionID = "submission-1"
-        hike.communityListingID = "listing-1"
-        let transport = StubCommunityTransport()
-
-        let changed = await CommunityPublicationCheck.refresh(hike, transport: transport)
-
-        #expect(!changed)
-        #expect(transport.recording.publicationChecks.isEmpty)
+        for hike in [never, live] {
+            #expect(await !CommunityUploadCheck.refresh(kind, of: hike, transport: transport))
+        }
+        #expect(Self.checks(on: transport).isEmpty)
     }
 
     /// It runs because a screen appeared and nobody asked, so an offline phone
     /// says nothing.
-    @Test("a failed check changes nothing and raises nothing")
-    func failedCheckIsSilent() async throws {
+    @Test("a failed check changes nothing and raises nothing", arguments: kinds)
+    func failedCheckIsSilent(kind: CommunityUploadKind) async throws {
         let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        hike.communitySubmissionID = "submission-1"
+        let hike = Self.sentHike(kind, in: context)
         let transport = StubCommunityTransport()
         transport.publicationResult = .failure(.unreachable)
+        transport.contributionResult = .failure(.unreachable)
 
-        let changed = await CommunityPublicationCheck.refresh(hike, transport: transport)
-
-        #expect(!changed)
-        #expect(hike.communityListingID == nil)
-    }
-
-    /// The listing is real all the same, so a refused commit costs one more
-    /// check.
-    @Test("a refused local commit still leaves the listing known in memory")
-    func refusedCommitKeepsTheAnswer() async throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        hike.communitySubmissionID = "submission-1"
-        let transport = StubCommunityTransport()
-        transport.publicationResult = .success(Self.listing())
-
-        let changed = await CommunityPublicationCheck.refresh(
-            hike,
-            transport: transport,
-            save: { _ in throw CocoaError(.fileWriteNoPermission) }
-        )
-
-        #expect(changed)
-        #expect(hike.communityListingID == "listing-1")
-    }
-
-    // MARK: A submission that changed underneath the check
-
-    /// A re-share inside the await replaces the submission and clears the
-    /// listing beside it. The old answer written back would read *published* of
-    /// a copy no reviewer has seen, and the check skips a hike that has a
-    /// listing, so the new submission would never be asked about.
-    @Test("a re-share during the check is not overwritten by its answer")
-    func reshareDuringTheCheckKeepsItsOwnState() async throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        hike.communitySubmissionID = "submission-1"
-        let transport = StubCommunityTransport()
-        transport.publicationResult = .success(Self.listing())
-        let gate = AsyncGate()
-        transport.beforePublicationReturns = { await gate.wait() }
-
-        let check = Task { await CommunityPublicationCheck.refresh(hike, transport: transport) }
-        await settleDelegateHop(until: "the check reaches the transport") {
-            transport.recording.publicationChecks == ["submission-1"]
-        }
-        // In the shape `CommunityPublisher.share` writes it: a new submission,
-        // and the old listing cleared beside it.
-        hike.communitySubmissionID = "submission-2"
-        hike.communityListingID = nil
-        await gate.open()
-        let changed = await check.value
+        let changed = await CommunityUploadCheck.refresh(kind, of: hike, transport: transport)
 
         #expect(!changed)
-        #expect(hike.communityListingID == nil)
-        #expect(
-            CommunityPublicationState(
-                submissionID: hike.communitySubmissionID,
-                listingID: hike.communityListingID
-            ) == .awaitingReview
-        )
+        #expect(kind.state(of: hike) == .awaitingReview)
+        #expect(Self.checks(on: transport) == ["sub-1"])
     }
 
-    @Test("the submission that replaced it is still asked about")
-    func theReplacementSubmissionIsStillChecked() async throws {
+    /// The published record is real all the same, so a refused commit costs one
+    /// more check.
+    @Test("a refused local commit still leaves the published record known in memory", arguments: kinds)
+    func refusedCommitKeepsTheAnswer(kind: CommunityUploadKind) async throws {
         let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        hike.communitySubmissionID = "submission-1"
+        let hike = Self.sentHike(kind, in: context)
         let transport = StubCommunityTransport()
-        transport.publicationResult = .success(Self.listing())
-        let gate = AsyncGate()
-        transport.beforePublicationReturns = { await gate.wait() }
+        Self.publish(kind, through: transport)
 
-        let check = Task { await CommunityPublicationCheck.refresh(hike, transport: transport) }
-        await settleDelegateHop(until: "the check reaches the transport") {
-            transport.recording.publicationChecks == ["submission-1"]
+        let changed = await CommunityUploadCheck.refresh(kind, of: hike, transport: transport) { _ in
+            throw CocoaError(.fileWriteNoPermission)
         }
-        hike.communitySubmissionID = "submission-2"
-        await gate.open()
-        _ = await check.value
-
-        transport.beforePublicationReturns = nil
-        transport.publicationResult = .success(Self.listing(id: "listing-2"))
-        let changed = await CommunityPublicationCheck.refresh(hike, transport: transport)
 
         #expect(changed)
-        #expect(hike.communityListingID == "listing-2")
-        #expect(transport.recording.publicationChecks == ["submission-1", "submission-2"])
+        #expect(hike[keyPath: kind.result] == "result-1")
+    }
+
+    /// A second send inside the await replaces the submission. The old answer
+    /// written beside it would read *published* of a copy no reviewer has seen,
+    /// and the check skips a hike that has a result, so the new submission would
+    /// never be asked about.
+    @Test("a second send during the check is not overwritten by its answer", arguments: kinds)
+    func secondSendDuringTheCheckKeepsItsOwnState(kind: CommunityUploadKind) async throws {
+        let context = try Fixture.modelContext()
+        let hike = Self.sentHike(kind, in: context)
+        let transport = StubCommunityTransport()
+        Self.publish(kind, through: transport)
+        let gate = AsyncGate()
+        transport.beforePublicationReturns = { await gate.wait() }
+        transport.beforeContributionReturns = { await gate.wait() }
+
+        let check = Task { await CommunityUploadCheck.refresh(kind, of: hike, transport: transport) }
+        await settleDelegateHop(until: "the check reaches the transport") {
+            Self.checks(on: transport) == ["sub-1"]
+        }
+        hike[keyPath: kind.submission] = "sub-2"
+        await gate.open()
+
+        #expect(await !check.value)
+        #expect(kind.state(of: hike) == .awaitingReview)
+
+        Self.publish(kind, through: transport, as: "result-2")
+        #expect(await CommunityUploadCheck.refresh(kind, of: hike, transport: transport))
+        #expect(hike[keyPath: kind.result] == "result-2")
+        #expect(Self.checks(on: transport) == ["sub-1", "sub-2"])
     }
 
     // MARK: Asking again, because somebody asked
 
-    /// One `refresh` will not ask about.
+    /// One ``CommunityUploadCheck/refresh(_:of:transport:save:)`` will not ask
+    /// about.
     private static func publishedHike(in context: ModelContext) -> Hike {
         let hike = Fixture.hike(in: context)
         hike.communitySubmissionID = "submission-1"
@@ -255,8 +218,8 @@ struct CommunityPublicationCheckTests {
     }
 
     /// The `nil` that means *nobody has looked yet* to
-    /// ``CommunityPublicationCheck/refresh`` means *it went away* here, because
-    /// a listing was seen once.
+    /// ``CommunityUploadCheck/refresh(_:of:transport:save:)`` means *it went
+    /// away* here, because a listing was seen once.
     @Test("no listing, where one was seen before, reads as taken down")
     func missingListingReadsTakenDown() async throws {
         let context = try Fixture.modelContext()
@@ -314,12 +277,7 @@ struct CommunityPublicationCheckTests {
 
         #expect(hike.communitySubmissionID == nil)
         #expect(hike.communityListingID == nil)
-        #expect(
-            CommunityPublicationState(
-                submissionID: hike.communitySubmissionID,
-                listingID: hike.communityListingID
-            ) == .notShared
-        )
+        #expect(CommunityUploadKind.route.state(of: hike) == .notShared)
     }
 
     /// With its submission id a hike is still a retread candidate, so clearing

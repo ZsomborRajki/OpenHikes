@@ -30,8 +30,8 @@ struct HikeDeletionPrompt: Equatable {
         photoCount: Int,
         walkCount: Int,
         hasSharedLink: Bool,
-        publication: CommunityPublicationState,
-        contribution: CommunityContributionState,
+        publication: CommunityUploadState,
+        contribution: CommunityUploadState,
         removalRequests: [CommunityWithdrawal]
     ) {
         self.title = String(localized: "Delete “\(title)”?")
@@ -48,23 +48,24 @@ struct HikeDeletionPrompt: Equatable {
 
     /// Fetches the hike's links, so build it only once the question is asked.
     init(hike: Hike) {
-        let ownCopy = CommunityWithdrawal(hike: hike)
-        let photographs = CommunityWithdrawal(contributedPhotosOf: hike)
         self.init(
             title: hike.displayTitle,
             photoCount: hike.photos.count,
             walkCount: hike.walks?.count ?? 0,
             hasSharedLink: Self.hasSharedLink(hike),
-            publication: CommunityPublicationState(
-                submissionID: ownCopy?.submissionID,
-                listingID: hike.communityListingID
-            ),
-            contribution: CommunityContributionState(
-                submissionID: photographs?.submissionID,
-                contributionID: hike.communityPhotoContributionID
-            ),
-            removalRequests: [ownCopy, photographs].compactMap(\.self)
+            publication: Self.state(of: .route, on: hike),
+            contribution: Self.state(of: .photos, on: hike),
+            removalRequests: [
+                CommunityWithdrawal(hike: hike),
+                CommunityWithdrawal(contributedPhotosOf: hike),
+            ].compactMap(\.self)
         )
+    }
+
+    /// An unfinished upload may be up there before any column names it.
+    private static func state(of kind: CommunityUploadKind, on hike: Hike) -> CommunityUploadState {
+        let state = kind.state(of: hike)
+        return state == .notShared && kind.pendingSubmissionID(of: hike) != nil ? .awaitingReview : state
     }
 
     /// A link not yet confirmed was never handed out, so it is not one the
@@ -81,8 +82,8 @@ struct HikeDeletionPrompt: Equatable {
         photoCount: Int,
         walkCount: Int,
         hasSharedLink: Bool,
-        publication: CommunityPublicationState,
-        contribution: CommunityContributionState
+        publication: CommunityUploadState,
+        contribution: CommunityUploadState
     ) -> String {
         var sentences = [loss(photoCount: photoCount, walkCount: walkCount)]
         sentences.append(
@@ -107,8 +108,8 @@ struct HikeDeletionPrompt: Equatable {
     /// a trail shows them. A hike that sent both is told in one sentence, because
     /// the question is long already.
     private static func staying(
-        publication: CommunityPublicationState,
-        contribution: CommunityContributionState
+        publication: CommunityUploadState,
+        contribution: CommunityUploadState
     ) -> String? {
         switch (publication, contribution != .notShared) {
         case (.notShared, false):

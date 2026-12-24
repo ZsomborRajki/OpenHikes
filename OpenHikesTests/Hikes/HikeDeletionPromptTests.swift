@@ -24,8 +24,8 @@ struct HikeDeletionPromptTests {
         photos: Int = 0,
         walks: Int = 0,
         hasSharedLink: Bool = false,
-        publication: CommunityPublicationState = .notShared,
-        contribution: CommunityContributionState = .notShared
+        publication: CommunityUploadState = .notShared,
+        contribution: CommunityUploadState = .notShared
     ) -> HikeDeletionPrompt {
         HikeDeletionPrompt(
             title: title,
@@ -132,9 +132,9 @@ struct HikeDeletionPromptTests {
     /// review reads the same.
     @Test(
         "photographs sent to a trail are told to stay, reviewed or not",
-        arguments: [CommunityContributionState.awaitingReview, .published]
+        arguments: [CommunityUploadState.awaitingReview, .published]
     )
-    func sentPhotographsStay(contribution: CommunityContributionState) {
+    func sentPhotographsStay(contribution: CommunityUploadState) {
         #expect(
             Self.prompt(contribution: contribution).message == """
                 Its route and statistics are deleted for good. \
@@ -149,12 +149,12 @@ struct HikeDeletionPromptTests {
     /// is for either.
     @Test(
         "a hike shared with photographs sent after it is told both stay",
-        arguments: [CommunityPublicationState.awaitingReview, .published],
-        [CommunityContributionState.awaitingReview, .published]
+        arguments: [CommunityUploadState.awaitingReview, .published],
+        [CommunityUploadState.awaitingReview, .published]
     )
     func copyAndPhotographsStay(
-        publication: CommunityPublicationState,
-        contribution: CommunityContributionState
+        publication: CommunityUploadState,
+        contribution: CommunityUploadState
     ) {
         #expect(
             Self.prompt(publication: publication, contribution: contribution).message == """

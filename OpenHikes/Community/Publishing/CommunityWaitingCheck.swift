@@ -22,8 +22,9 @@ enum CommunityWaitingCheck {
     /// submission in place, so a hike published moments ago reads as waiting
     /// and never as gone.
     ///
-    /// Writes a *yes* down, as ``CommunityPublicationCheck/refresh(_:transport:save:)``
-    /// does, and nothing else.
+    /// Writes a *yes* down, as
+    /// ``CommunityUploadCheck/refresh(_:of:transport:save:)`` does, and nothing
+    /// else.
     ///
     /// - Throws: Whenever either question was not answered. A failure is never
     ///   read as gone.
@@ -37,7 +38,11 @@ enum CommunityWaitingCheck {
               hike[keyPath: kind.result] == nil
         else { return .notWaiting }
 
-        if let resultID = try await publishedRecord(of: kind, from: submissionID, through: transport) {
+        if let resultID = try await CommunityUploadCheck.publishedRecord(
+            of: kind,
+            from: submissionID,
+            through: transport
+        ) {
             let recorded = CommunityUploadCheck.record(resultID, of: submissionID, as: kind, on: hike, save: save)
             return recorded ? .published : .notWaiting
         }
@@ -63,17 +68,6 @@ enum CommunityWaitingCheck {
     ) -> Bool {
         guard kind.isWaiting(for: submissionID, on: hike) else { return false }
         return CommunityUploadCheck.forget(kind, of: hike, save: save)
-    }
-
-    private static func publishedRecord(
-        of kind: CommunityUploadKind,
-        from submissionID: String,
-        through transport: any CommunityTransporting
-    ) async throws -> String? {
-        switch kind {
-        case .route: try await transport.publication(of: submissionID)?.id
-        case .photos: try await transport.contribution(of: submissionID)
-        }
     }
 }
 

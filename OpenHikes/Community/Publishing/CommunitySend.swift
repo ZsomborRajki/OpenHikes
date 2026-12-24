@@ -6,8 +6,7 @@
 //  has got to, for both send forms.
 //
 //  **Neither says *published*.** An accepted send means that a record exists
-//  and nobody has looked at it yet (``CommunityPublicationCheck``,
-//  ``CommunityContributionCheck``).
+//  and nobody has looked at it yet (``CommunityUploadState``).
 //
 //  **An upload whose review notice failed, or whose answer was lost, is a state
 //  of its own.** Told it had been refused, a hiker would send it all again, so

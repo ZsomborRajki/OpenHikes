@@ -28,14 +28,12 @@ struct CommunityShareButtonAppearanceTests {
         authorName: nil
     )
 
-    private static let everyContribution: [CommunityContributionState] = [
-        .notShared, .awaitingReview, .published,
-    ]
+    private static let everyState: [CommunityUploadState] = [.notShared, .awaitingReview, .published]
 
     private static func appearance(
-        _ publication: CommunityPublicationState,
+        _ publication: CommunityUploadState,
         _ eligibility: CommunityPublishingEligibility,
-        _ contribution: CommunityContributionState = .notShared,
+        _ contribution: CommunityUploadState = .notShared,
         unfinished: CommunityUploadKind? = nil
     ) -> CommunityShareButtonAppearance {
         CommunityShareButtonAppearance(CommunityShareState(
@@ -90,7 +88,7 @@ struct CommunityShareButtonAppearanceTests {
 
     @Test("a hike waiting for review says waiting, whatever its photographs are doing")
     func hikeAwaitingReview() {
-        for contribution in Self.everyContribution {
+        for contribution in Self.everyState {
             let button = Self.appearance(.awaitingReview, .eligible, contribution)
             #expect(button.symbol == "hourglass", "contribution \(contribution) changed the route's own answer")
         }
@@ -98,7 +96,7 @@ struct CommunityShareButtonAppearanceTests {
 
     @Test("a published hike outranks its photographs, in all three of their states")
     func publishedOutranksPhotographs() {
-        for contribution in Self.everyContribution {
+        for contribution in Self.everyState {
             let button = Self.appearance(.published, .eligible, contribution)
             #expect(button.symbol == "person.2.fill", "contribution \(contribution) took the route's glyph")
         }
@@ -106,7 +104,7 @@ struct CommunityShareButtonAppearanceTests {
 
     @Test("a published hike's hint is the half that names whichever is waiting")
     func publishedHintFollowsThePhotographs() {
-        let hints = Self.everyContribution.map { contribution in
+        let hints = Self.everyState.map { contribution in
             Self.appearance(.published, .eligible, contribution).hint
         }
         #expect(
@@ -123,9 +121,9 @@ struct CommunityShareButtonAppearanceTests {
         // that drew `hourglass` would say a person was looking at something no
         // person has been shown.
         for kind in Self.everyUnfinished {
-            for publication in Self.everyPublication {
+            for publication in Self.everyState {
                 for eligibility in Self.everyEligibility {
-                    for contribution in Self.everyContribution {
+                    for contribution in Self.everyState {
                         let button = Self.appearance(
                             publication, eligibility, contribution, unfinished: kind
                         )
@@ -179,10 +177,6 @@ struct CommunityShareButtonAppearanceTests {
         }
     }
 
-    private static let everyPublication: [CommunityPublicationState] = [
-        .notShared, .awaitingReview, .published,
-    ]
-
     /// `nil` is the ordinary case, and is what every other test here is about.
     private static let everyUnfinished: [CommunityUploadKind] = [.route, .photos]
 
@@ -198,9 +192,9 @@ struct CommunityShareButtonAppearanceTests {
     /// two claims above claims about the type rather than about one branch.
     private static func everyMatrixEntry() -> [CommunityShareButtonAppearance] {
         let unfinished: [CommunityUploadKind?] = [nil] + everyUnfinished
-        return everyPublication.flatMap { publication in
+        return everyState.flatMap { publication in
             everyEligibility.flatMap { eligibility in
-                everyContribution.flatMap { contribution in
+                everyState.flatMap { contribution in
                     unfinished.map { appearance(publication, eligibility, contribution, unfinished: $0) }
                 }
             }

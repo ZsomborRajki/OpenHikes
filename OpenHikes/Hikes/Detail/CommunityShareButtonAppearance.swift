@@ -92,7 +92,7 @@ struct CommunityShareButtonAppearance {
     }
 
     /// A trail the list already has, which only the photographs can go to.
-    private static func photographs(_ contribution: CommunityContributionState) -> Self {
+    private static func photographs(_ contribution: CommunityUploadState) -> Self {
         switch contribution {
         case .notShared:
             Self(
@@ -126,7 +126,7 @@ struct CommunityShareButtonAppearance {
     }
 
     /// What the menu holds, which depends on the photographs alone.
-    private static func publishedHint(_ contribution: CommunityContributionState) -> String {
+    private static func publishedHint(_ contribution: CommunityUploadState) -> String {
         switch contribution {
         case .notShared:
             String(

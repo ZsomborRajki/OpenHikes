@@ -4,7 +4,7 @@
 //
 //  Whether a hike is this hiker's to publish, and whether it is worth
 //  publishing at all. Where an allowed hike is on its way to being published is
-//  ``CommunityPublicationState``'s.
+//  ``CommunityUploadState``'s.
 //
 //  Three rules, and the first that applies is the one a hiker is told about:
 //

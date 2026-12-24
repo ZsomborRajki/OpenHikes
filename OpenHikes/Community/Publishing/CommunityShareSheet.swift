@@ -8,7 +8,7 @@
 //
 //  - **It never says the hike is visible.** An upload waits for a person, so
 //    the success state says *sent*. Whether it was published is
-//    ``CommunityPublicationCheck``'s question, on the hike's own screen.
+//    ``CommunityUploadCheck``'s question, on the hike's own screen.
 //  - **The title and the notes are committed to the hike before the upload**,
 //    which reads them off it.
 //  - **A hike whose upload is unfinished opens on**

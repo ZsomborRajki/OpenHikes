@@ -24,10 +24,6 @@ extension HikeDetailView {
     /// Absent, not disabled, when this launch has no transport.
     @ViewBuilder var communityShareButton: some View {
         if let transport = communityTransport {
-            let publication = CommunityPublicationState(
-                submissionID: hike.communitySubmissionID,
-                listingID: hike.communityListingID
-            )
             // What this hike alone can answer. Whether it retraces a walk
             // already sent needs a fetch, so the share form asks that: see
             // ``CommunityPublishingCheck``. A refused hike keeps its button,
@@ -38,14 +34,10 @@ extension HikeDetailView {
                 distanceMeters: hike.distanceMeters,
                 title: hike.displayTitle
             )
-            let contribution = CommunityContributionState(
-                submissionID: hike.communityPhotoSubmissionID,
-                contributionID: hike.communityPhotoContributionID
-            )
             let state = CommunityShareState(
-                publication: publication,
+                publication: CommunityUploadKind.route.state(of: hike),
                 eligibility: eligibility,
-                contribution: contribution,
+                contribution: CommunityUploadKind.photos.state(of: hike),
                 unfinished: CommunityUploadKind.unfinished(of: hike)
             )
             let appearance = CommunityShareButtonAppearance(state)
@@ -58,12 +50,12 @@ extension HikeDetailView {
                 // Asks only for a hike that was sent and not yet seen live.
                 // Here, because this control alone reads the answer.
                 .task(id: hike.id) {
-                    await CommunityPublicationCheck.refresh(hike, transport: transport)
+                    await CommunityUploadCheck.refresh(.route, of: hike, transport: transport)
                 }
                 // The same about its photographs, which are another record
                 // type.
                 .task(id: hike.id) {
-                    await CommunityContributionCheck.refresh(hike, transport: transport)
+                    await CommunityUploadCheck.refresh(.photos, of: hike, transport: transport)
                 }
                 .sheet(isPresented: $isSharingToCommunity) {
                     CommunityShareSheet(hike: hike, line: line, transport: transport)
@@ -269,7 +261,7 @@ extension HikeDetailView {
     /// is a tap.
     @ViewBuilder
     private func publishedMenuItems(
-        _ contribution: CommunityContributionState,
+        _ contribution: CommunityUploadState,
         _ transport: any CommunityTransporting
     ) -> some View {
         // The listing still shows the line before the edit: see ``RouteEdit``.
@@ -393,10 +385,7 @@ extension HikeDetailView {
             wasRefused = !reset && kind.isWaiting(for: submissionID, on: hike)
         case .takenDown:
             let reset = CommunityPublicationCheck.forgetPublication(hike, save: Self.resetSave)
-            wasRefused = !reset && hike.isAttached && CommunityPublicationState(
-                submissionID: hike.communitySubmissionID,
-                listingID: hike.communityListingID
-            ) != .notShared
+            wasRefused = !reset && hike.isAttached && CommunityUploadKind.route.state(of: hike) != .notShared
         case .failed, .live, .published, .waiting:
             return
         }

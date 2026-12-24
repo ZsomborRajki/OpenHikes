@@ -17,9 +17,9 @@ struct CommunityShareStateTests {
     /// The four values, before anything is decided from them.
     struct Inputs: Equatable {
         var unfinished: CommunityUploadKind?
-        var publication: CommunityPublicationState
+        var publication: CommunityUploadState
         var eligibility: CommunityPublishingEligibility
-        var contribution: CommunityContributionState
+        var contribution: CommunityUploadState
 
         var state: CommunityShareState {
             CommunityShareState(
@@ -35,9 +35,9 @@ struct CommunityShareStateTests {
     struct Row: CustomTestStringConvertible {
         let testDescription: String
         var unfinished: CommunityUploadKind?
-        var publications = CommunityShareStateTests.everyPublication
+        var publications = CommunityShareStateTests.everyState
         var eligibilities = CommunityShareStateTests.everyEligibility
-        var contributions = CommunityShareStateTests.everyContribution
+        var contributions = CommunityShareStateTests.everyState
         let tap: CommunityShareTap
         let symbol: String
         let needsLine: Bool
@@ -58,8 +58,7 @@ struct CommunityShareStateTests {
         authorName: "Anna"
     )
 
-    private static let everyPublication: [CommunityPublicationState] = [.notShared, .awaitingReview, .published]
-    private static let everyContribution: [CommunityContributionState] = [.notShared, .awaitingReview, .published]
+    private static let everyState: [CommunityUploadState] = [.notShared, .awaitingReview, .published]
 
     private static let photographsOnly: [CommunityPublishingEligibility] = [
         .photographsOnly(target, because: .savedFromOpenStreetMap),
@@ -178,9 +177,9 @@ struct CommunityShareStateTests {
 
     private static func combinations(
         unfinished: [CommunityUploadKind?],
-        publications: [CommunityPublicationState],
+        publications: [CommunityUploadState],
         eligibilities: [CommunityPublishingEligibility],
-        contributions: [CommunityContributionState]
+        contributions: [CommunityUploadState]
     ) -> [Inputs] {
         unfinished.flatMap { kind in
             publications.flatMap { publication in
@@ -212,9 +211,9 @@ struct CommunityShareStateTests {
         let listed = Self.rows.flatMap(\.inputs)
         let all = Self.combinations(
             unfinished: [nil, .route, .photos],
-            publications: Self.everyPublication,
+            publications: Self.everyState,
             eligibilities: Self.everyEligibility,
-            contributions: Self.everyContribution
+            contributions: Self.everyState
         )
         #expect(listed.count == all.count)
         for inputs in all {
