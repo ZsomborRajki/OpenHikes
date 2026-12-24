@@ -63,13 +63,13 @@ extension WatchWalkHealthExportTests {
         let container = try WatchWalkImportTests.Fixture.modelContainer()
         let context = container.mainContext
         let writer = HeldWorkoutWriter()
-        let export = WatchWalkHealthExport(
+        let export = WatchWalkHealthExport(health: HikeWorkoutAccess(
             writer: writer,
             queue: HikeWorkoutQueue(),
             container: container,
             defaults: Harness.defaults(savesToHealth: .on),
             weatherState: { .idle }
-        )
+        ))
         let walk = WatchWalkImportTests.Fixture.walk()
         let outcome = await WatchWalkImport.store(walk, in: container)
         let hike = try Self.savedHike(from: outcome, in: context)

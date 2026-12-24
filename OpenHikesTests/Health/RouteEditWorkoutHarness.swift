@@ -58,12 +58,12 @@ struct RouteEditWorkoutHarness {
         try container.mainContext.save()
     }
 
-    var health: RouteEditWorkout.Health {
+    var health: HikeWorkoutAccess {
         health(writing: writer)
     }
 
-    func health(writing writer: any HikeWorkoutWriting) -> RouteEditWorkout.Health {
-        RouteEditWorkout.Health(writer: writer, queue: queue, container: container, defaults: defaults) { .idle }
+    func health(writing writer: any HikeWorkoutWriting) -> HikeWorkoutAccess {
+        HikeWorkoutAccess(writer: writer, queue: queue, container: container, defaults: defaults) { .idle }
     }
 
     /// Where *Edit Route* saves the hike, asking this harness's Health.

@@ -35,7 +35,7 @@ extension HikeHealthExportTests.Harness {
 
     /// What a return to the foreground makes, waited for.
     func retry() async {
-        guard let health = RouteEditWorkout.Health(
+        guard let health = HikeWorkoutAccess(
             recorder: recorder,
             container: context.container,
             defaults: defaults

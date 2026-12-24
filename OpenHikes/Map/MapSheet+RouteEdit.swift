@@ -18,7 +18,11 @@ extension MapSheet {
             line: line,
             session: presentation.session(for: route) { RouteTrimSession() },
             preview: appModel.routeTrim,
-            health: routeEditHealth,
+            health: HikeWorkoutAccess(
+                recorder: appModel.hikeRecorder,
+                container: appModel.container,
+                defaults: appModel.defaults
+            ),
             routing: RouteReroute.Services(
                 router: appModel.trailMaker.hikingRouter,
                 graph: appModel.trailGraphProvider
@@ -40,20 +44,5 @@ extension MapSheet {
             }
         )
         .showing(line, of: hike, in: appModel)
-    }
-
-    /// What an edit needs to replace a hike's workout, on a launch that has
-    /// Health at all — see ``RouteEditWorkout``.
-    private var routeEditHealth: RouteEditWorkout.Health? {
-        let recorder = appModel.hikeRecorder
-        return recorder.workoutWriter.map { writer in
-            RouteEditWorkout.Health(
-                writer: writer,
-                queue: recorder.workoutQueue,
-                container: appModel.container,
-                defaults: appModel.defaults,
-                weatherState: recorder.weatherState
-            )
-        }
     }
 }

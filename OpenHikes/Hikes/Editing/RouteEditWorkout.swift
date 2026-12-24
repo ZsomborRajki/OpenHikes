@@ -33,17 +33,6 @@ import SwiftData
 enum RouteEditWorkout {
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "Health")
 
-    /// `nil` for a launch with no Health: see
-    /// ``OpenHikesModel/makeWorkoutWriter()``.
-    struct Health {
-        let writer: any HikeWorkoutWriting
-        /// The recorder's, on which every path into Health takes its turn.
-        let queue: HikeWorkoutQueue
-        let container: ModelContainer
-        let defaults: UserDefaults
-        let weatherState: () -> WeatherBadgeState
-    }
-
     /// Whether an edit should replace this phone's workout of `hike`.
     static func isOwed(for hike: Hike, in defaults: UserDefaults) -> Bool {
         hike.localState?.wroteToHealth == true && HikeWorkoutExport.isEnabled(in: defaults)
@@ -53,7 +42,7 @@ enum RouteEditWorkout {
     /// for it already. Fired off, as the recorder's export is.
     ///
     /// - Returns: The task, for a suite to wait on.
-    @discardableResult static func replace(of hikeID: UUID, through health: Health) -> Task<Void, Never> {
+    @discardableResult static func replace(of hikeID: UUID, through health: HikeWorkoutAccess) -> Task<Void, Never> {
         health.queue.enqueue(for: hikeID) {
             await replaceInTurn(of: hikeID, through: health)
         }
@@ -63,7 +52,7 @@ enum RouteEditWorkout {
     /// write Health could not take.
     ///
     /// - Returns: The tasks, for a suite to wait on.
-    @discardableResult static func retryOwed(through health: Health) -> [Task<Void, Never>] {
+    @discardableResult static func retryOwed(through health: HikeWorkoutAccess) -> [Task<Void, Never>] {
         guard HikeWorkoutExport.isEnabled(in: health.defaults) else { return [] }
         let owed = FetchDescriptor<HikeLocalState>(predicate: #Predicate { $0.owedWorkoutFiling != nil })
         let hikeIDs: [UUID]
@@ -78,7 +67,7 @@ enum RouteEditWorkout {
         return hikeIDs.map { replace(of: $0, through: health) }
     }
 
-    private static func replaceInTurn(of hikeID: UUID, through health: Health) async {
+    private static func replaceInTurn(of hikeID: UUID, through health: HikeWorkoutAccess) async {
         guard HikeWorkoutExport.isEnabled(in: health.defaults),
               let owed = await owedLine(of: hikeID, in: health.container) else { return }
         guard let request = await request(for: hikeID, owed: owed, health) else {
@@ -111,7 +100,11 @@ enum RouteEditWorkout {
     }
 
     /// `nil` for a line with no clock.
-    private static func request(for hikeID: UUID, owed: OwedLine, _ health: Health) async -> HikeWorkoutRequest? {
+    private static func request(
+        for hikeID: UUID,
+        owed: OwedLine,
+        _ health: HikeWorkoutAccess
+    ) async -> HikeWorkoutRequest? {
         let route = owed.route
         guard let span = span(of: route) else { return nil }
         let relief = await relief(of: route)
@@ -251,19 +244,5 @@ enum RouteEditWorkout {
             )
             return nil
         }
-    }
-}
-
-extension RouteEditWorkout.Health {
-    /// `nil` on a launch with no Health.
-    init?(recorder: HikeRecorder, container: ModelContainer, defaults: UserDefaults) {
-        guard let writer = recorder.workoutWriter else { return nil }
-        self.init(
-            writer: writer,
-            queue: recorder.workoutQueue,
-            container: container,
-            defaults: defaults,
-            weatherState: recorder.weatherState
-        )
     }
 }

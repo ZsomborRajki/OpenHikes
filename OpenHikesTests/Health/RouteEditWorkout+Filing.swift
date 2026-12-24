@@ -20,7 +20,7 @@ extension RouteEditWorkout {
         _ hike: Hike,
         with route: [RouteCoordinate],
         distanceMeters: Double,
-        through health: Health
+        through health: HikeWorkoutAccess
     ) throws -> Task<Void, Never> {
         _ = file(route, distanceMeters: distanceMeters, for: hike, replacing: true)
         try health.container.mainContext.save()

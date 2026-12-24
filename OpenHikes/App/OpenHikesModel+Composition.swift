@@ -269,13 +269,13 @@ extension OpenHikesModel {
         storageIsDurable: Bool
     ) -> WatchSessionCoordinator? {
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
-        let healthExport = WatchWalkHealthExport(recorder: recorder, container: container, defaults: defaults)
+        let health = HikeWorkoutAccess(recorder: recorder, container: container, defaults: defaults)
         // The recorder's trail graph, which a walk's junction warnings read
         // too, so a trail's junctions on the watch are the phone's.
         return WatchSessionCoordinator(
             container: container,
             defaults: defaults,
-            healthExport: healthExport,
+            healthExport: health.map { WatchWalkHealthExport(health: $0) },
             trailGraph: recorder.trailGraphProvider,
             storageIsDurable: storageIsDurable
         )

@@ -49,7 +49,7 @@ extension OpenHikesModel {
         hikeRecorder.sceneDidBecomeActive()
         // A workout Health is owed is made again until it lands. In a task,
         // because finding one is a fetch. See ``RouteEditWorkout``.
-        if let health = RouteEditWorkout.Health(recorder: hikeRecorder, container: container, defaults: defaults) {
+        if let health = HikeWorkoutAccess(recorder: hikeRecorder, container: container, defaults: defaults) {
             Task { RouteEditWorkout.retryOwed(through: health) }
         }
         // A walk left in a pocket through the night, or whose route was edited
