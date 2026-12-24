@@ -192,18 +192,16 @@ struct TrailWidgetWeatherTests {
     func nothingIsSaidTwice() {
         let snapshot = TrailWidgetTests.snapshot()
         let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters, width: .wide)
+        let chips = TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 2))
 
         let spoken = TrailWidgetSpeech.spoken(
             status: snapshot.spokenProgressStatusText(),
-            metrics: TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 2)),
+            metrics: chips,
             weather: nil
         ).words
 
-        #expect(spoken.contains(length))
-        #expect(
-            spoken.components(separatedBy: length).count == 2,
-            "once, from the chip — the status line's fallback is the same number"
-        )
+        #expect(spoken == chips, "the status line's fallback is the length again, short or in words")
+        #expect(spoken.components(separatedBy: length).count == 2, "once, from the chip")
     }
 
     @Test("a recording's distance is spoken once, and its point count survives")
@@ -217,14 +215,15 @@ struct TrailWidgetWeatherTests {
             elevationGainMeters: 180
         )
         let walked = WidgetFormat.length(meters: 1400, width: .wide)
+        let chips = TrailWidgetMetric.accessibilityText(for: recording.metrics(limit: 2))
 
         let spoken = TrailWidgetSpeech.spoken(
             status: recording.pointCountText,
-            metrics: TrailWidgetMetric.accessibilityText(for: recording.metrics(limit: 2)),
+            metrics: chips,
             weather: nil
         ).words
 
-        #expect(spoken.contains("320 pts"))
+        #expect(spoken == "320 pts, \(chips)")
         #expect(spoken.components(separatedBy: walked).count == 2)
     }
 

@@ -166,6 +166,14 @@ struct CommunityPublishingEligibilityTests {
         #expect(explanation.contains(walked), "\(identifier) said \"\(explanation)\"")
     }
 
+    /// *Publish* checks the hike once more, so the refusal can arrive as a failure.
+    @Test("a refusal of an upload is said to VoiceOver in words too")
+    func aRefusedUploadIsSpokenInWords() {
+        let reason = CommunityPublishingEligibility.Reason.tooShort(meters: 300)
+        #expect(CommunityFailure.notEligible(reason).spokenSuggestion == reason.explanation(isSpoken: true))
+        #expect(CommunityFailure.unreachable.spokenSuggestion == CommunityFailure.unreachable.recoverySuggestion)
+    }
+
     /// A saved trail always has a listing for the photographs. A hike that was
     /// retraced may still be waiting for review, so that sentence must not
     /// promise them.
