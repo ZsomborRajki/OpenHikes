@@ -145,9 +145,7 @@ final class RouteShading {
         let line = lines.read(of: hike)
         start(for: hike.id) {
             let route = await line.route
-            return await HikeTrailAnalysis.difficultyRuns(route: route, provider: provider).compactMap { run in
-                run.category.shade.map { Stretch(shade: $0, coordinates: run.coordinates, meters: run.meters) }
-            }
+            return await HikeTrailAnalysis.difficultyRuns(route: route, provider: provider).compactMap(Stretch.init)
         }
     }
 
@@ -155,9 +153,7 @@ final class RouteShading {
         let line = lines.read(of: hike)
         start(for: hike.id) {
             let route = await line.route
-            return await RouteSteepness.measuredRuns(route: route).map { run in
-                Stretch(shade: run.shade, coordinates: run.coordinates, meters: run.meters)
-            }
+            return await RouteSteepness.measuredRuns(route: route).map(Stretch.init)
         }
     }
 
@@ -196,5 +192,17 @@ final class RouteShading {
         self.hikeID = hikeID
         self.stretches = stretches
         revision &+= 1
+    }
+}
+
+nonisolated extension RouteShading.Stretch {
+    init(_ run: RouteSteepness.Run) {
+        self.init(shade: run.shade, coordinates: run.coordinates, meters: run.meters)
+    }
+
+    /// `nil` where the way has no grade to color the line by.
+    init?(_ run: TrailCategoryRun<TrailDifficulty>) {
+        guard let shade = run.category.shade else { return nil }
+        self.init(shade: shade, coordinates: run.coordinates, meters: run.meters)
     }
 }
