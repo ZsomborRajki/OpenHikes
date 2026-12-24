@@ -31,19 +31,15 @@ written_log="$work/written.log"
 
 run_script "format_xcodebuild_stream reports a raw log it could not write" \
     "$work/format-stream.sh" "$repository_root" "$missing_log"
-if expect_status 0 \
-    && expect_contains "$output" "could not write the raw xcodebuild log to $missing_log" "the error" \
-    && expect_contains "$output" "log=1" "the reported statuses"; then
-    pass
-fi
+check 0 \
+    output+ "could not write the raw xcodebuild log to $missing_log" \
+    output+ "log=1"
 
 # The point of reading the two halves separately: a failed write must not be
 # read as a failed run, and a failed run must not be read as a failed write.
 run_script "format_xcodebuild_stream keeps xcodebuild's status while reporting the write" \
     "$work/format-stream.sh" "$repository_root" "$missing_log" 65
-if expect_status 0 && expect_contains "$output" "upstream=65 log=1" "the reported statuses"; then
-    pass
-fi
+check 0 output+ "upstream=65 log=1"
 
 # The fallback filter matches none of these lines and exits 1 for it, which
 # still has to pass as a written log.

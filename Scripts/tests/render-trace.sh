@@ -288,11 +288,9 @@ mv "$work/kdebug-placed.xml" "$none_fixture/kdebug.xml"
 STUB_TRACE_DIR="$none_fixture" \
     run_script "render-trace fails on a recording with none of the app's bodies" \
         "$render_trace" --report "$none_run"
-if expect_status 1 \
-    && expect_contains "$output" "the recording holds 9 SwiftUI bodies and none of them is the app's" "the error" \
-    && expect_absent "$output" "Report:" "the output"; then
-    pass
-fi
+check 1 \
+    output+ "the recording holds 9 SwiftUI bodies and none of them is the app's" \
+    output- "Report:"
 
 # The script writes down how busy the CPU was while it records, and the report
 # averages the readings in each test's window: here 20 and 90, from the launch
@@ -437,12 +435,10 @@ fi
 STUB_TRACE_DIR="$trace_fixture" STUB_TRACE_EXPORT_FAIL=kdebug \
     run_script "render-trace names the export that failed and what the tool said" \
         "$render_trace" --report "$filtered_run"
-if expect_status 1 \
-    && expect_contains "$output" "export of kdebug" "the error" \
-    && expect_contains "$output" "Export failed: the stand-in table could not be read" "the error" \
-    && expect_absent "$output" "Report:" "the output"; then
-    pass
-fi
+check 1 \
+    output+ "export of kdebug" \
+    output+ "Export failed: the stand-in table could not be read" \
+    output- "Report:"
 
 # The report reads each table by its schema's name, and an export gives every
 # table of that name, so the package has to ask for each the report reads, and
@@ -461,29 +457,21 @@ fi
 
 run_script "render-trace refuses to run without being told what to run" \
     "$render_trace" --device "iPhone 17 Pro"
-if expect_status 2 \
-    && expect_contains "$output" "Name what to run" "the error" \
-    && expect_absent "$calls" "xctrace" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "Name what to run" \
+    calls- "xctrace"
 
 run_script "render-trace --report refuses a test selection it would ignore" \
     "$render_trace" --report "$trace_run" --test testOne
-if expect_status 2 && expect_contains "$output" "does not take a test selection" "the error"; then
-    pass
-fi
+check 2 output+ "does not take a test selection"
 
 run_script "render-trace --report refuses a directory that holds no recording" \
     "$render_trace" --report "$work"
-if expect_status 2 && expect_contains "$output" "holds no render.trace and run.xcresult" "the error"; then
-    pass
-fi
+check 2 output+ "holds no render.trace and run.xcresult"
 
 run_script "render-trace refuses a baseline that is not there" \
     "$render_trace" --report "$trace_run" --baseline "$work/no-such.tsv"
-if expect_status 2 && expect_contains "$output" "No baseline at" "the error"; then
-    pass
-fi
+check 2 output+ "No baseline at"
 
 # A second recording on a machine fails to start, but only after posting the
 # notice the script waits for, so a process that reads as a recording, here a
@@ -495,11 +483,9 @@ STUB_DEVICES="$work/devices-two-booted.txt" \
         "$render_trace" --test "$recording_test" --device "iPhone 17 Pro" --output "$work/second-recording"
 kill "$stand_in" 2>/dev/null || true
 wait "$stand_in" 2>/dev/null || true
-if expect_status 1 \
-    && expect_contains "$output" "Another Instruments recording is running" "the error" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "Another Instruments recording is running" \
+    calls- "xcodebuild"
 
 # Setting the log to keep SwiftUI's signposts rewrites the rest of what it was
 # told about SwiftUI, so whatever was there is put back as it was, here by a
@@ -538,9 +524,7 @@ fi
 STUB_DEVICES="$work/devices-two-booted.txt" \
     run_script "render-trace refuses an output that already holds a recording" \
         "$render_trace" --test "$recording_test" --device "iPhone 17 Pro" --output "$trace_run"
-if expect_status 2 \
-    && expect_contains "$output" "already holds a recording" "the error" \
-    && expect_absent "$calls" "xctrace record" "the recorded calls" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "already holds a recording" \
+    calls- "xctrace record" \
+    calls- "xcodebuild"

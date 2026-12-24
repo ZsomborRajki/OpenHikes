@@ -493,6 +493,26 @@ expect_absent() {
     fi
 }
 
+# Passes the case when the script exited with this status and all that follows
+# holds, and fails it at the first that does not: `output+` or `calls+` and a text
+# that `$output` or `$calls` has to contain, `output-` or `calls-` and one that it
+# must not. A case that asks for more is written with the functions above.
+check() {
+    expect_status "$1" || return 0
+    shift
+    while (( $# )); do
+        case "$1" in
+            output+) expect_contains "$output" "$2" "the output" ;;
+            output-) expect_absent "$output" "$2" "the output" ;;
+            calls+) expect_contains "$calls" "$2" "the recorded calls" ;;
+            calls-) expect_absent "$calls" "$2" "the recorded calls" ;;
+            *) fail "check does not know '$1'"; false ;;
+        esac || return 0
+        shift 2
+    done
+    pass
+}
+
 # Every way out of a file. One that stopped part of the way, as `set -e` stops
 # it, has failed whatever it had passed. Scripts/run-script-tests.sh reads the
 # count from the file SCRIPT_TESTS_TALLY names.

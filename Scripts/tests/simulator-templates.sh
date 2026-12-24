@@ -32,5 +32,5 @@ for listing in "" "not a listing" '{"runtimes": [{"ident' "{}" "$listed"; do
             identifier="$(simulator_device_type_identifier "iPhone 18 Pro")"
             echo "found [$runtime$identifier]"' _ \
         "$repository_root/Scripts/lib/simulator-templates.sh"
-    if expect_status 0 && expect_contains "$output" "found []" "the output"; then pass; fi
+    check 0 output+ "found []"
 done

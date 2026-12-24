@@ -18,11 +18,9 @@ export STUB_DEVICES="$work/devices-two-booted.txt"
 
 run_script "screenshots refuses a frame it does not know, before touching a device" \
     "$screenshots" --frame 12 --device "$pro_udid"
-if expect_status 2 \
-    && expect_contains "$output" "Unknown frame: 12" "the error" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "Unknown frame: 12" \
+    calls- "simctl erase"
 
 # The next option is not a value.
 run_script "screenshots needs a value with --output" \
@@ -73,20 +71,16 @@ fi
 run_script "screenshots skips the library frames when there is no library" \
     "$screenshots" --frame 1 --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 0 \
-    && expect_contains "$output" "nothing left to shoot" "the output" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "nothing left to shoot" \
+    calls- "xcodebuild"
 
 run_script "screenshots refuses unsupported dimensions before preparing or building" \
     "$screenshots" --frame 3 --device-type 'iPhone 18 Pro'
-if expect_status 2 \
-    && expect_contains "$output" "Unsupported screenshot device type" "the error" \
-    && expect_absent "$calls" "simctl" "the recorded calls" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "Unsupported screenshot device type" \
+    calls- "simctl" \
+    calls- "xcodebuild"
 
 screens_prepared="$work/devices-screens-prepared.txt"
 screens_template_udid="EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE"
@@ -105,50 +99,48 @@ export STUB_DEVICES="$screens_prepared"
 run_script "screenshots uses an acquired pool device without erasing it" \
     "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_contains "$calls" "simctl bootstatus $pro_udid -b" "the recorded calls" \
-    && expect_contains "$calls" "simctl ui $pro_udid appearance dark" "the recorded calls" \
-    && expect_contains "$calls" "-skipPackagePluginValidation" "the recorded calls" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls" \
-    && expect_absent "$calls" "simctl shutdown" "the recorded calls" \
-    && expect_absent "$calls" "simctl clone" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    calls+ "simctl bootstatus $pro_udid -b" \
+    calls+ "simctl ui $pro_udid appearance dark" \
+    calls+ "-skipPackagePluginValidation" \
+    calls- "simctl erase" \
+    calls- "simctl shutdown" \
+    calls- "simctl clone"
 
 run_script "screenshots refuses a template as a prepared device" \
     "$screenshots" --prepared-device "$screens_template_udid" --pool-owner screenshot-tests
-if expect_status 2 \
-    && expect_contains "$output" "is not a device in the" "the error" \
-    && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
+check 2 \
+    output+ "is not a device in the" \
+    calls- "simctl bootstatus"
 
 # One English set serves the listing in every language, so the locale is pinned.
 run_script "screenshots pins the simulator and the runner to English" \
     "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_contains "$calls" "AppleLocale -string en_IE" "the recorded calls" \
-    && expect_contains "$calls" "AppleLanguages -array en-IE" "the recorded calls" \
-    && expect_contains "$calls" "-testLanguage en -testRegion IE" "the recorded calls"; then pass; fi
+check 1 \
+    calls+ "AppleLocale -string en_IE" \
+    calls+ "AppleLanguages -array en-IE" \
+    calls+ "-testLanguage en -testRegion IE"
 
 run_script "screenshots refuses an unknown option before preparing or building" \
     "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --not-a-real-option --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 2 \
-    && expect_contains "$output" "Unknown option: --not-a-real-option" "the error" \
-    && expect_absent "$calls" "simctl" "the recorded calls" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then pass; fi
+check 2 \
+    output+ "Unknown option: --not-a-real-option" \
+    calls- "simctl" \
+    calls- "xcodebuild"
 
 run_script "screenshots refuses another owner's prepared device" \
     "$screenshots" --prepared-device "$pro_udid" --pool-owner another-session
-if expect_status 2 \
-    && expect_contains "$output" "needs an active pool claim" "the error" \
-    && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
+check 2 \
+    output+ "needs an active pool claim" \
+    calls- "simctl bootstatus"
 
 run_script "screenshots refuses a prepared device with the wrong type" \
     "$screenshots" --prepared-device "$pro_udid" --device-type 'iPhone Duo' --pool-owner screenshot-tests
-if expect_status 2 \
-    && expect_contains "$output" "expected iPhone Duo" "the error" \
-    && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
+check 2 \
+    output+ "expected iPhone Duo" \
+    calls- "simctl bootstatus"
 
 # A pool iPad's identifier is not its name with dashes: simctl calls an
 # `iPad Pro 13-inch (M5)` `iPad-Pro-13-inch-M5-12GB`.
@@ -158,51 +150,46 @@ run_script "screenshots takes a pool iPad, whose type identifier is not its name
     "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --device-type 'iPad Pro 13-inch (M5)' --pool-owner screenshot-tests \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_absent "$output" "expected iPad Pro 13-inch (M5)" "the output" \
-    && expect_contains "$calls" "simctl bootstatus $pro_udid -b" "the recorded calls"; then pass; fi
+check 1 \
+    output- "expected iPad Pro 13-inch (M5)" \
+    calls+ "simctl bootstatus $pro_udid -b"
 
 printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-16GB"}' \
     > "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid/device.plist"
 run_script "screenshots refuses the 16 GB iPad for the one whose name it begins with" \
     "$screenshots" --prepared-device "$pro_udid" --device-type 'iPad Pro 13-inch (M5)' \
     --pool-owner screenshot-tests
-if expect_status 2 \
-    && expect_contains "$output" "expected iPad Pro 13-inch (M5)" "the error" \
-    && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
+check 2 \
+    output+ "expected iPad Pro 13-inch (M5)" \
+    calls- "simctl bootstatus"
 printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max"}' \
     > "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid/device.plist"
 
 STUB_DEVICE_TYPES=/dev/null \
     run_script "screenshots refuses a prepared device when simctl names no such device type" \
     "$screenshots" --prepared-device "$pro_udid" --pool-owner screenshot-tests
-if expect_status 2 \
-    && expect_contains "$output" "no device type named iPhone 18 Pro Max" "the error" \
-    && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
+check 2 \
+    output+ "no device type named iPhone 18 Pro Max" \
+    calls- "simctl bootstatus"
 
 printf 'owner=screenshot-tests\nreleased=1\n' > "$OPENHIKES_SIM_POOL_DIR/$pro_udid.claim"
 run_script "screenshots refuses a released pool claim" \
     "$screenshots" --prepared-device "$pro_udid" --pool-owner screenshot-tests
-if expect_status 2 \
-    && expect_contains "$output" "needs an active pool claim" "the error" \
-    && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
+check 2 \
+    output+ "needs an active pool claim" \
+    calls- "simctl bootstatus"
 printf 'owner=screenshot-tests\npid=\nstarted=\nclaimed=0\n' > "$OPENHIKES_SIM_POOL_DIR/$pro_udid.claim"
 
 run_script "screenshots refuses a prepared device that is not a UDID" \
     "$screenshots" --prepared-device 'OpenHikes Pool 1'
-if expect_status 2 \
-    && expect_contains "$output" "--prepared-device needs a pool device’s UDID" "the error"; then
-    pass
-fi
+check 2 output+ "--prepared-device needs a pool device’s UDID"
 
 run_script "screenshots refuses an unavailable prepared device before changing a simulator" \
     "$screenshots" --prepared-device FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF
-if expect_status 2 \
-    && expect_contains "$output" "No available prepared iOS simulator" "the error" \
-    && expect_absent "$calls" "simctl bootstatus" "the recorded calls" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "No available prepared iOS simulator" \
+    calls- "simctl bootstatus" \
+    calls- "simctl erase"
 
 run_script "screenshots selects a repeated frame only once" \
     "$screenshots" --frame 5 --frame 05 --no-photos --no-retry --prepared-device "$pro_udid" \
@@ -217,11 +204,9 @@ STUB_XCODEBUILD_TEST_STATUS=65 \
     run_script "screenshots rejects a failed process even when its summary says passed" \
     "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_contains "$output" "failed (xcodebuild 65, log 0)" "the error" \
-    && expect_absent "$calls" "xcresulttool export attachments" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "failed (xcodebuild 65, log 0)" \
+    calls- "xcresulttool export attachments"
 export STUB_DEVICES="$work/devices-two-booted.txt"
 
 # A device named rather than given by UDID starts clean as a clone of a settled
@@ -243,19 +228,14 @@ STUB_CREATED_UDID="$screens_template" STUB_CLONED_UDID="$screens_clone" \
     "$screenshots" --frame 1 --no-photos --device "OpenHikes Screenshots Test" \
     --derived-data "$screens_dd" --output "$work/screens-out"
 template_name="OpenHikes Template (iPhone 18 Pro Max, iOS 27.0)"
-if expect_status 0 \
-    && expect_contains "$calls" \
-        "simctl create $template_name iPhone 18 Pro Max com.apple.CoreSimulator.SimRuntime.iOS-27-0" \
-        "the recorded calls" \
-    && expect_contains "$calls" "simctl clone $screens_template OpenHikes Screenshots Test (replacing)" \
-        "the recorded calls" \
-    && expect_contains "$calls" "simctl delete $screens_old" "the recorded calls" \
-    && expect_contains "$calls" "simctl rename $screens_clone OpenHikes Screenshots Test" "the recorded calls" \
-    && expect_contains "$calls" "simctl ui $screens_clone appearance dark" "the recorded calls" \
-    && expect_contains "$output" "Simulator: OpenHikes Screenshots Test ($screens_clone)" "the output" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl create $template_name iPhone 18 Pro Max com.apple.CoreSimulator.SimRuntime.iOS-27-0" \
+    calls+ "simctl clone $screens_template OpenHikes Screenshots Test (replacing)" \
+    calls+ "simctl delete $screens_old" \
+    calls+ "simctl rename $screens_clone OpenHikes Screenshots Test" \
+    calls+ "simctl ui $screens_clone appearance dark" \
+    output+ "Simulator: OpenHikes Screenshots Test ($screens_clone)" \
+    calls- "simctl erase"
 
 # A clone that was never made leaves the device where it was, to be erased.
 cat > "$work/devices-screens.txt" <<EOF
@@ -268,11 +248,9 @@ STUB_DEVICES="$work/devices-screens.txt" STUB_CREATED_UDID="$screens_made" \
     run_script "screenshots erases its device when it cannot be cloned" \
     "$screenshots" --frame 1 --no-photos --device "OpenHikes Screenshots Test" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 0 \
-    && expect_contains "$calls" "simctl erase $screens_old" "the recorded calls" \
-    && expect_absent "$calls" "simctl create" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl erase $screens_old" \
+    calls- "simctl create"
 
 # The rename is the last step, so the device the run started from is gone.
 cat > "$work/devices-screens.txt" <<EOF
@@ -286,12 +264,10 @@ STUB_CREATED_UDID="$screens_made" STUB_CLONED_UDID="$screens_clone" \
     run_script "screenshots makes its device again when its clone cannot take the name" \
     "$screenshots" --frame 1 --no-photos --device "OpenHikes Screenshots Test" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 0 \
-    && expect_contains "$calls" "simctl delete $screens_clone" "the recorded calls" \
-    && expect_contains "$output" "Simulator: OpenHikes Screenshots Test ($screens_made)" "the output" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl delete $screens_clone" \
+    output+ "Simulator: OpenHikes Screenshots Test ($screens_made)" \
+    calls- "simctl erase"
 
 # Xcode 27.1's iOS 27.1 runtime runs the iPhone Duo and nothing else, so each
 # device type gets the newest runtime that lists it, not the newest there is.
@@ -309,13 +285,9 @@ STUB_CREATED_UDID="$screens_template" STUB_CLONED_UDID="$screens_clone" \
     run_script "screenshots builds its template on the newest runtime that runs the device" \
     "$screenshots" --frame 1 --no-photos --device "OpenHikes Screenshots Test" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 0 \
-    && expect_contains "$calls" \
-        "simctl create $template_name iPhone 18 Pro Max com.apple.CoreSimulator.SimRuntime.iOS-27-0" \
-        "the recorded calls" \
-    && expect_absent "$calls" "iOS-27-1" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl create $template_name iPhone 18 Pro Max com.apple.CoreSimulator.SimRuntime.iOS-27-0" \
+    calls- "iOS-27-1"
 
 # An iPhone Duo's set opens the device, and Scripts/duo-pose.sh opens only a
 # booted one, so the clone is listed as it stands once the run has booted it.
@@ -331,13 +303,9 @@ STUB_DISPLAYS="$work/displays-sideways.json" \
     run_script "screenshots builds an iPhone Duo's template on the runtime that runs one" \
     "$screenshots" --frame 1 --no-photos --device "OpenHikes Screenshots Test" \
     --device-type "iPhone Duo" --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 0 \
-    && expect_contains "$calls" \
-        "simctl create OpenHikes Template (iPhone Duo, iOS 27.1) iPhone Duo com.apple.CoreSimulator.SimRuntime.iOS-27-1" \
-        "the recorded calls" \
-    && expect_contains "$output" "open, the inner display showing, landscape" "the output"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl create OpenHikes Template (iPhone Duo, iOS 27.1) iPhone Duo com.apple.CoreSimulator.SimRuntime.iOS-27-1" \
+    output+ "open, the inner display showing, landscape"
 
 # Each device type's set claims a simulator of its own when --device names
 # none, so one type's run never replaces the device another's is on.
@@ -355,24 +323,20 @@ STUB_DISPLAYS="$work/displays-sideways.json" \
     run_script "screenshots claims the iPhone Duo's own simulator when none is named" \
     "$screenshots" --frame 1 --no-photos --device-type "iPhone Duo" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 0 \
-    && expect_contains "$calls" "simctl delete $screens_duo" "the recorded calls" \
-    && expect_contains "$calls" "simctl rename $screens_clone OpenHikes Screenshots Duo" "the recorded calls" \
-    && expect_contains "$output" "Simulator: OpenHikes Screenshots Duo ($screens_clone)" "the output" \
-    && expect_absent "$calls" "simctl delete $screens_old" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl delete $screens_duo" \
+    calls+ "simctl rename $screens_clone OpenHikes Screenshots Duo" \
+    output+ "Simulator: OpenHikes Screenshots Duo ($screens_clone)" \
+    calls- "simctl delete $screens_old"
 
 # See *The iPad* at the top of Scripts/lib/screenshots.sh.
 run_script "screenshots shoots an iPad upright, into a set named for the device alone" \
     "$screenshots" --frame 5 --no-photos --no-retry --device "$pro_udid" \
     --device-type 'iPad Pro 13-inch (M5)' --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_contains "$calls" "xcodebuild test-without-building" "the recorded calls" \
-    && expect_contains "$output" "ipad_pro_13_inch_m5_en_ie_$screenshot_test_date" "the output" \
-    && expect_absent "$calls" "hinge -d" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    calls+ "xcodebuild test-without-building" \
+    output+ "ipad_pro_13_inch_m5_en_ie_$screenshot_test_date" \
+    calls- "hinge -d"
 
 # The stubbed devicectl lists no displays unless a case gives it some, which is
 # what a phone looks like to Scripts/duo-pose.sh — and a Duo that cannot be
@@ -380,11 +344,9 @@ fi
 run_script "screenshots stops before building when the device cannot be opened" \
     "$screenshots" --frame 5 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_contains "$output" "it is not an iPhone Duo" "the output" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "it is not an iPhone Duo" \
+    calls- "xcodebuild"
 
 # Open and upright, where the set is shot on its side: the orientation has
 # to reach Scripts/duo-pose.sh, whose read-back then stops the run before it
@@ -393,11 +355,9 @@ STUB_DISPLAYS="$work/displays-open.json" \
     run_script "screenshots opens the Duo on its side, and stops when it does not turn" \
     "$screenshots" --frame 5 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_contains "$output" "The inner display did not turn to landscape" "the output" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "The inner display did not turn to landscape" \
+    calls- "xcodebuild"
 
 # Opening needs hinge, and a machine without it skips the Duo's set: saying
 # so, and before a device is erased or anything is built.
@@ -405,14 +365,11 @@ OPENHIKES_HINGE="$work/no-hinge" \
     run_script "screenshots skips the Duo's set without hinge, before touching a device" \
     "$screenshots" --frame 5 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 0 \
-    && expect_contains "$output" "skipped, the open iPhone Duo needs hinge: hinge is not installed" \
-        "the output" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls" \
-    && expect_absent "$calls" "simctl create" "the recorded calls" \
-    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "skipped, the open iPhone Duo needs hinge: hinge is not installed" \
+    calls- "simctl erase" \
+    calls- "simctl create" \
+    calls- "xcodebuild"
 unset OPENHIKES_DUO_POSE_SETTLE_SECONDS OPENHIKES_DUO_POSE_TURN_SECONDS
 
 echo "App Store frame fitting"
@@ -523,22 +480,19 @@ fi
 run_script "screenshots accepts a fitted App Store frame" \
     bash -c 'source "$1"; fit_screenshot_frame "$2"' _ \
     "$repository_root/Scripts/lib/screenshots.sh" "$fit_work/inner-portrait.png"
-if expect_status 0; then pass; fi
+check 0
 
 run_script "screenshots rejects a capture from a device with the wrong dimensions" \
     bash -c 'source "$1"; fit_screenshot_frame "$2"' _ \
     "$repository_root/Scripts/lib/screenshots.sh" "$fit_work/phone.png"
-if expect_status 1 \
-    && expect_contains "$output" "is not an App Store screenshot size" "the error"; then
-    pass
-fi
+check 1 output+ "is not an App Store screenshot size"
 
 mkdir -p "$fit_work/pixel captures"
 cp "$fit_work/inner-portrait.png" "$fit_work/pixel captures/frame.png"
 run_script "screenshots reads dimensions when the image path contains pixel and spaces" \
     bash -c 'source "$1"; fit_screenshot_frame "$2"' _ \
     "$repository_root/Scripts/lib/screenshots.sh" "$fit_work/pixel captures/frame.png"
-if expect_status 0; then pass; fi
+check 0
 
 screens_attachments="$work/screens-attachments"
 mkdir -p "$screens_attachments"
@@ -740,9 +694,9 @@ STUB_SCREENSHOT_ATTACHMENTS="$screens_attachments" \
     run_script "screenshots rejects attachments from tests that did not pass despite a green process" \
     "$screenshots" --frame 3 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 \
-    && expect_contains "$output" "FAILED — not shot: 03" "the output" \
-    && expect_absent "$calls" "xcresulttool export attachments" "the recorded calls"; then pass; fi
+check 1 \
+    output+ "FAILED — not shot: 03" \
+    calls- "xcresulttool export attachments"
 
 for unreadable in "" 'not a test result' '{"testNodes": ' '{"devices": []}' \
     '{"testNodes":{"a":{"nodeType":"Test Case","nodeIdentifier":"ScreenshotUITests/testA()","result":"Passed"}}}'; do
@@ -751,9 +705,9 @@ for unreadable in "" 'not a test result' '{"testNodes": ' '{"devices": []}' \
         run_script "screenshots refuses unreadable structured test results ($unreadable)" \
         bash -c 'set -o pipefail; source "$1"; export_screenshot_frames "$2" "$2-staging"' _ \
         "$repository_root/Scripts/lib/screenshots.sh" "$work/screens-invalid"
-    if expect_status 0 \
-        && expect_contains "$output" "Could not read screenshot test results" "the error" \
-        && expect_absent "$calls" "xcresulttool export attachments" "the recorded calls"; then pass; fi
+    check 0 \
+        output+ "Could not read screenshot test results" \
+        calls- "xcresulttool export attachments"
 done
 
 # Every frame of every test that passed, past a test that shot nothing, an

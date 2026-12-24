@@ -139,18 +139,14 @@ catalog_hashes_before="$(shasum -a 256 \
     "$repository_root"/{OpenHikes,OpenWidget,OpenHikesWatch,OpenHikesWatchWidgets}/Localizable.xcstrings)"
 run_script "sync-string-catalogs --check passes when every catalog is current" \
     "$catalog_check" --check "$catalog_dd"
-if expect_status 0 \
-    && expect_contains "$output" "current OpenHikes/Localizable.xcstrings" "the output" \
-    && expect_contains "$calls" "swiftc -c -emit-localized-strings" "the shared extraction" \
-    && expect_contains "$calls" "SharedTargetStrings.stringsdata" "the shared strings passed to sync"; then
-    pass
-fi
+check 0 \
+    output+ "current OpenHikes/Localizable.xcstrings" \
+    calls+ "swiftc -c -emit-localized-strings" \
+    calls+ "SharedTargetStrings.stringsdata"
 
 STUB_CATALOG_BEHIND=1 run_script "sync-string-catalogs --check exits 2 and names a catalog that is behind" \
     "$catalog_check" --check "$catalog_dd"
-if expect_status 2 && expect_contains "$output" "OpenHikes/Localizable.xcstrings is out of date" "the output"; then
-    pass
-fi
+check 2 output+ "OpenHikes/Localizable.xcstrings is out of date"
 
 run_script "sync-string-catalogs --check changes no catalog in the checkout" \
     shasum -a 256 \
@@ -162,8 +158,6 @@ fi
 
 STUB_SHARED_EXTRACTION_FAIL=1 run_script "sync refuses a failed shared extraction" \
     "$catalog_check" --check "$catalog_dd"
-if expect_status 1 \
-    && expect_contains "$output" "shared localized strings could not be extracted" "the error" \
-    && expect_absent "$calls" "xcstringstool sync" "the rejected sync"; then
-    pass
-fi
+check 1 \
+    output+ "shared localized strings could not be extracted" \
+    calls- "xcstringstool sync"

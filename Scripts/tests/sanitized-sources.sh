@@ -138,6 +138,4 @@ fi
 
 run_script "sanitized-sources refuses a call with no suite" \
     "$sanitized_sources" --xcconfig "$sources_config"
-if expect_status 2; then
-    pass
-fi
+check 2

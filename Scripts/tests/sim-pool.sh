@@ -56,46 +56,37 @@ fi
 
 run_script "sim-pool gives an owner back its own device, data and all" \
     "$sim_pool" acquire --owner alpha
-if expect_status 0 \
-    && expect_contains "$output" "$pool_one" "the output" \
-    && expect_absent "$calls" "simctl create" "the recorded calls" \
-    && expect_absent "$calls" "simctl clone" "the recorded calls" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls" \
-    && expect_contains "$calls" "simctl privacy $pool_one grant photos tappium.com.OpenHikes" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "$pool_one" \
+    calls- "simctl create" \
+    calls- "simctl clone" \
+    calls- "simctl erase" \
+    calls+ "simctl privacy $pool_one grant photos tappium.com.OpenHikes"
 
 STUB_CLONED_UDID="$pool_two" \
     run_script "sim-pool clones the next number from the settled template" \
     "$sim_pool" acquire --owner beta
-if expect_status 0 \
-    && expect_contains "$calls" "simctl clone $pool_template OpenHikes Pool 2" "the recorded calls" \
-    && expect_contains "$output" "$pool_two" "the output" \
-    && expect_absent "$calls" "simctl create" "the recorded calls" \
-    && expect_absent "$calls" "simctl bootstatus $pool_template" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl clone $pool_template OpenHikes Pool 2" \
+    output+ "$pool_two" \
+    calls- "simctl create" \
+    calls- "simctl bootstatus $pool_template"
 
 OPENHIKES_SIM_POOL_MAX=2 \
     run_script "sim-pool refuses to grow past its cap" \
     "$sim_pool" acquire --owner gamma
-if expect_status 1 \
-    && expect_contains "$output" "at its cap of 2" "the error" \
-    && expect_contains "$output" "$pool_template_name  $pool_template  Shutdown settled 0d ago" \
-        "the status it printed" \
-    && expect_absent "$calls" "simctl create" "the recorded calls" \
-    && expect_absent "$calls" "simctl clone" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "at its cap of 2" \
+    output+ "$pool_template_name  $pool_template  Shutdown settled 0d ago" \
+    calls- "simctl create" \
+    calls- "simctl clone"
 
 # The next option is not the owner's name.
 run_script "sim-pool needs a value with --owner" \
     "$sim_pool" acquire --owner --keep-data
-if expect_status 2 \
-    && expect_contains "$output" "Missing value for --owner" "the error" \
-    && expect_absent "$calls" "simctl" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "Missing value for --owner" \
+    calls- "simctl"
 
 run_script "sim-pool release gives the device back" \
     "$sim_pool" release --owner alpha
@@ -109,13 +100,11 @@ fi
 # its owner left it.
 run_script "sim-pool gives a released device back to its last owner untouched" \
     "$sim_pool" acquire --owner alpha
-if expect_status 0 \
-    && expect_contains "$output" "$pool_one" "the output" \
-    && expect_absent "$calls" "simctl clone" "the recorded calls" \
-    && expect_absent "$calls" "simctl delete" "the recorded calls" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "$pool_one" \
+    calls- "simctl clone" \
+    calls- "simctl delete" \
+    calls- "simctl erase"
 pool_step release --owner alpha || true
 
 pool_one_clone="A0000000-0000-4000-8000-000000000003"
@@ -147,22 +136,18 @@ wait "$dead_pid"
 printf 'owner=gamma\npid=%s\nstarted=\nclaimed=0\n' "$dead_pid" > "$OPENHIKES_SIM_POOL_DIR/$pool_one.claim"
 run_script "sim-pool takes over a claim whose process has exited" \
     "$sim_pool" acquire --owner delta --keep-data
-if expect_status 0 \
-    && expect_contains "$output" "$pool_one" "the output" \
-    && expect_absent "$calls" "simctl clone" "the recorded calls" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "$pool_one" \
+    calls- "simctl clone" \
+    calls- "simctl erase"
 
 pool_one_clone="A0000000-0000-4000-8000-000000000004"
 OPENHIKES_SIM_POOL_TTL_MINUTES=0 STUB_CLONED_UDID="$pool_one_clone" \
     run_script "sim-pool takes over a claim left idle past its lease" \
     "$sim_pool" acquire --owner epsilon
-if expect_status 0 \
-    && expect_contains "$output" "$pool_one_clone" "the output" \
-    && expect_contains "$calls" "simctl delete $pool_one" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "$pool_one_clone" \
+    calls+ "simctl delete $pool_one"
 pool_one="$pool_one_clone"
 
 # Neither device has a claim, but each has a run on it: a process naming Pool
@@ -181,49 +166,38 @@ OPENHIKES_SIM_POOL_MAX=2 \
 echo > "$holder_fifo"
 wait "$holder_pid" 2>/dev/null || true
 rm -rf "$OPENHIKES_UI_TEST_LOCK_DIR/$pool_two.lock"
-if expect_status 1 \
-    && expect_contains "$output" "busy" "the status it printed" \
-    && expect_absent "$calls" "simctl clone" "the recorded calls" \
-    && expect_absent "$calls" "simctl delete" "the recorded calls" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "busy" \
+    calls- "simctl clone" \
+    calls- "simctl delete" \
+    calls- "simctl erase"
 
 mkdir "$OPENHIKES_UI_TEST_LOCK_DIR/$pool_two.lock"
 run_script "sim-pool reads a UI test lock that names no process yet as held" \
     "$sim_pool" status
 rmdir "${OPENHIKES_UI_TEST_LOCK_DIR:?}/${pool_two:?}.lock"
-if expect_status 0 \
-    && expect_contains "$output" "OpenHikes Pool 2  $pool_two  Shutdown busy" "the status"; then
-    pass
-fi
+check 0 output+ "OpenHikes Pool 2  $pool_two  Shutdown busy"
 
 run_script "sim-pool prune keeps the lowest free devices and deletes the rest" \
     "$sim_pool" prune --keep 1
-if expect_status 0 \
-    && expect_contains "$calls" "simctl delete $pool_two" "the recorded calls" \
-    && expect_absent "$calls" "simctl delete $pool_one" "the recorded calls" \
-    && expect_absent "$calls" "simctl delete $pool_template" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl delete $pool_two" \
+    calls- "simctl delete $pool_one" \
+    calls- "simctl delete $pool_template"
 
 run_script "sim-pool refuses to adopt a booted simulator" \
     "$sim_pool" adopt "iPhone 18 Pro"
-if expect_status 1 \
-    && expect_contains "$output" "only an idle, shut-down simulator" "the error" \
-    && expect_absent "$calls" "simctl rename" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "only an idle, shut-down simulator" \
+    calls- "simctl rename"
 
 # Idle and shut down, which is everything adopt asks of a device — and the one
 # simulator whose loss would cost the next hand-off its download again.
 run_script "sim-pool refuses to adopt a template" \
     "$sim_pool" adopt "$pool_template_name"
-if expect_status 1 \
-    && expect_contains "$output" "is a template the pool clones from" "the error" \
-    && expect_absent "$calls" "simctl rename" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "is a template the pool clones from" \
+    calls- "simctl rename"
 
 # A refresh age of no days makes the template due, which a week does for real.
 pool_one_clone="A0000000-0000-4000-8000-000000000005"
@@ -255,14 +229,12 @@ OPENHIKES_SIM_TEMPLATE_REFRESH_DAYS=0 OPENHIKES_SIM_TEMPLATE_SETTLE_SECONDS=0 \
 STUB_CLONED_UDID="$pool_one_clone" \
     run_script "sim-pool clones a template whose refresh runs out of time" \
     "$sim_pool" acquire --owner theta
-if expect_status 0 \
-    && expect_contains "$output" "still catching up" "the output" \
-    && expect_contains "$output" "$pool_one_clone" "the output" \
-    && expect_contains "$calls" "simctl shutdown $pool_template" "the recorded calls" \
-    && expect_contains "$calls" "simctl clone $pool_template OpenHikes Pool 1 (replacing)" "the recorded calls" \
-    && expect_absent "$calls" "simctl erase" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "still catching up" \
+    output+ "$pool_one_clone" \
+    calls+ "simctl shutdown $pool_template" \
+    calls+ "simctl clone $pool_template OpenHikes Pool 1 (replacing)" \
+    calls- "simctl erase"
 pool_one="$pool_one_clone"
 pool_step release --owner theta || true
 
@@ -272,14 +244,12 @@ rm -f "$OPENHIKES_SIM_TEMPLATE_DIR/$pool_template.settled"
 OPENHIKES_SIM_TEMPLATE_SETTLE_SECONDS=0 \
     run_script "sim-pool erases as before when no template settles" \
     "$sim_pool" acquire --owner iota
-if expect_status 0 \
-    && expect_contains "$output" "still downloading" "the output" \
-    && expect_contains "$output" "Without a template" "the output" \
-    && expect_contains "$calls" "simctl shutdown $pool_template" "the recorded calls" \
-    && expect_contains "$calls" "simctl erase $pool_one" "the recorded calls" \
-    && expect_absent "$calls" "simctl clone" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    output+ "still downloading" \
+    output+ "Without a template" \
+    calls+ "simctl shutdown $pool_template" \
+    calls+ "simctl erase $pool_one" \
+    calls- "simctl clone"
 
 # Both locks an acquire takes, the pool's and the templates', left by a run
 # that was killed holding them.
@@ -366,21 +336,16 @@ leftover_fixture ""
 STUB_DEVICES="$leftovers" STUB_RENAME_FAILS=1 STUB_DELETE_FAILS="$(leftover 8)" \
     run_script "sim-pool prune fails when it leaves a clone behind" \
     "$sim_pool" prune --owner phi --keep 5
-if expect_status 1 \
-    && expect_contains "$output" "could not clear $(leftover 8)" "the error"; then
-    pass
-fi
+check 1 output+ "could not clear $(leftover 8)"
 
 leftover_fixture "    OpenHikes Pool 1 ($(leftover 0)) (Shutdown)
 "
 STUB_DEVICES="$leftovers" STUB_LISTS_BEFORE_FAILING=1 \
     run_script "sim-pool prune does not take a list it cannot read for a device that is gone" \
     "$sim_pool" prune --owner phi --keep 5
-if expect_status 1 \
-    && expect_absent "$calls" "simctl rename" "the recorded calls" \
-    && expect_absent "$calls" "simctl delete" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    calls- "simctl rename" \
+    calls- "simctl delete"
 
 # Two runs meet an acquire that has its clone and has not renamed it, which is
 # when it lets go of the template lock: `rm` is a stub that then starts the
@@ -408,19 +373,15 @@ stopped_clone="A0000000-0000-4000-8000-00000000000b"
 STUB_CLONED_UDID="$stopped_clone" STUB_ONCE_CLONED="$work/kill-the-acquire" \
     run_script "sim-pool replaces nothing once the acquire is killed" \
     "$sim_pool" acquire --owner sigma
-if expect_status 137 \
-    && expect_contains "$calls" "simctl clone $pool_template OpenHikes Pool 1 (replacing)" "the recorded calls" \
-    && expect_absent "$calls" "simctl delete" "the recorded calls" \
-    && expect_absent "$calls" "simctl rename" "the recorded calls"; then
-    pass
-fi
+check 137 \
+    calls+ "simctl clone $pool_template OpenHikes Pool 1 (replacing)" \
+    calls- "simctl delete" \
+    calls- "simctl rename"
 run_script "sim-pool prune clears the clone of an acquire that was killed" \
     "$sim_pool" prune --owner sigma --keep 5
-if expect_status 0 \
-    && expect_contains "$calls" "simctl delete $stopped_clone" "the recorded calls" \
-    && expect_absent "$calls" "simctl delete $pool_one" "the recorded calls"; then
-    pass
-fi
+check 0 \
+    calls+ "simctl delete $stopped_clone" \
+    calls- "simctl delete $pool_one"
 
 # The second is a prune, to which that clone looks the same as one left behind:
 # only the pool lock says that it is not. The acquire goes on once the prune

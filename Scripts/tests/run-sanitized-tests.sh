@@ -105,19 +105,13 @@ fi
 
 run_script "run-sanitized-tests needs a value with --logs" \
     "$sanitized_runner" --logs --result-bundle "$work/unused.xcresult" -- true
-if expect_status 2 && expect_contains "$output" "Missing value for --logs" "the error"; then
-    pass
-fi
+check 2 output+ "Missing value for --logs"
 
 # The `--` before the command is not a value either.
 run_script "run-sanitized-tests needs a value with --result-bundle" \
     "$sanitized_runner" --logs "$work/tsan-unused" --result-bundle -- true
-if expect_status 2 && expect_contains "$output" "Missing value for --result-bundle" "the error"; then
-    pass
-fi
+check 2 output+ "Missing value for --result-bundle"
 
 run_script "run-sanitized-tests refuses a call with no command" \
     "$sanitized_runner" --logs "$work/tsan-unused"
-if expect_status 2; then
-    pass
-fi
+check 2

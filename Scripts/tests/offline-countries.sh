@@ -9,10 +9,7 @@ offline_countries="$repository_root/Scripts/offline-countries.sh"
 export OPENHIKES_OFFLINE_COUNTRIES_BUILD="$work/offline-countries"
 run_script "offline-countries selftest cuts an archive with the app's reader and reads it back" \
     "$offline_countries" selftest
-if expect_status 0 \
-    && expect_contains "$output" "offline-countries: selftest passed" "the output"; then
-    pass
-fi
+check 0 output+ "offline-countries: selftest passed"
 
 # Natural Earth's files for the cases below: two whole countries, and a region
 # or two of each country Scripts/lib/offline-countries.json splits, all the same
@@ -43,41 +40,29 @@ offline_tool="$OPENHIKES_OFFLINE_COUNTRIES_BUILD/offline-countries"
 for margin in 5,5 "5 km" ""; do
     run_script "offline-countries refuses a margin of '$margin' for the map" \
         "$offline_tool" build --planet "$work/no-archive.pmtiles" --margin-km "$margin"
-    if expect_status 1 \
-        && expect_contains "$output" "--margin-km is $margin, not a number of kilometres" "the error"; then
-        pass
-    fi
+    check 1 output+ "--margin-km is $margin, not a number of kilometres"
 done
 for margin in 3 5.5; do
     run_script "offline-countries takes a margin of $margin for the map" \
         "$offline_tool" build --planet "$work/no-archive.pmtiles" --margin-km "$margin" "${area_options[@]}"
-    if expect_status 1 \
-        && expect_absent "$output" "not a number of kilometres" "the error" \
-        && expect_contains "$output" "no-archive.pmtiles" "the error"; then
-        pass
-    fi
+    check 1 \
+        output- "not a number of kilometres" \
+        output+ "no-archive.pmtiles"
 done
 # One value is enough to show that a set's margin is read as the map's is.
 for margin_of in trails elevation routing places; do
     run_script "offline-countries refuses a margin of '5,5' for the $margin_of" \
         "$offline_tool" "$margin_of" "--$margin_of" "$work/no-archive.pmtiles" "--$margin_of-margin-km" 5,5
-    if expect_status 1 \
-        && expect_contains "$output" "--$margin_of-margin-km is 5,5, not a number of kilometres" "the error"; then
-        pass
-    fi
+    check 1 output+ "--$margin_of-margin-km is 5,5, not a number of kilometres"
 done
 run_script "offline-countries names the map's margin when it is not given" \
     "$offline_tool" build --planet "$work/no-archive.pmtiles"
-if expect_status 1 && expect_contains "$output" "--margin-km is required" "the error"; then
-    pass
-fi
+check 1 output+ "--margin-km is required"
 for cut_command in "build --margin-km 3" trails; do
     # shellcheck disable=SC2086
     run_script "offline-countries ${cut_command%% *} names a set's margin when it is not given" \
         "$offline_tool" $cut_command --planet "$work/no-archive.pmtiles" --trails "$work/no-archive.pmtiles"
-    if expect_status 1 && expect_contains "$output" "--trails-margin-km is required" "the error"; then
-        pass
-    fi
+    check 1 output+ "--trails-margin-km is required"
 done
 
 # A code that is no area's stops every cut before its archive is opened, named,
@@ -99,18 +84,15 @@ for cut_command in build trails elevation routing places; do
     fi
     run_script "offline-countries $cut_command names every code it has nothing to cut for" \
         "$offline_tool" "${cut_arguments[@]}" --only "$only"
-    if expect_status 1 && expect_contains "$output" "$refusal" "the error"; then pass; fi
+    check 1 output+ "$refusal"
     run_script "offline-countries $cut_command takes a split country's code" \
         "$offline_tool" "${cut_arguments[@]}" --only US
-    if expect_status 1 && expect_contains "$output" "no-archive.pmtiles" "the error"; then pass; fi
+    check 1 output+ "no-archive.pmtiles"
 done
 
 run_script "offline-countries prints its usage for a command it does not know" \
     "$offline_countries" upload-everything
-if expect_status 2 \
-    && expect_contains "$output" "Scripts/offline-countries.sh selftest" "the usage"; then
-    pass
-fi
+check 2 output+ "Scripts/offline-countries.sh selftest"
 
 # The upload publishes each file's SHA-256 in the manifest, and the app throws
 # away a download that does not match it, so a name already in the bucket is
@@ -160,97 +142,77 @@ cp "$r2_keys" "$countries_work/r2.env"
 OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_MIB_PER_SECOND=40 \
     run_script "offline-countries upload names a new archive's SHA-256 beside it, no faster than it is told" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 0 \
-    && expect_contains "$calls" "-H x-amz-meta-sha256: $country_sha256 -T $countries_work/out/SI-20261117.pmtiles" \
-        "the upload" \
-    && expect_contains "$calls" "--limit-rate 41943040" "the upload" \
-    && expect_contains "$output" "wrote countries/manifest.json" "the output"; then
-    pass
-fi
+check 0 \
+    calls+ "-H x-amz-meta-sha256: $country_sha256 -T $countries_work/out/SI-20261117.pmtiles" \
+    calls+ "--limit-rate 41943040" \
+    output+ "wrote countries/manifest.json"
 
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
     run_script "offline-countries upload reuses an archive the bucket names the same SHA-256 for" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 0 \
-    && expect_contains "$output" "countries/SI-20261117.pmtiles is already there" "the output" \
-    && expect_absent "$calls" "-T $countries_work/out/SI-20261117.pmtiles" "the requests" \
-    && expect_absent "$calls" "-f https://" "the requests" \
-    && expect_contains "$output" "wrote countries/manifest.json" "the output"; then
-    pass
-fi
+check 0 \
+    output+ "countries/SI-20261117.pmtiles is already there" \
+    calls- "-T $countries_work/out/SI-20261117.pmtiles" \
+    calls- "-f https://" \
+    output+ "wrote countries/manifest.json"
 
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n" STUB_CURL_BODY="archive" \
     run_script "offline-countries upload reads back an archive put there without its SHA-256, and reuses the same bytes" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 0 \
-    && expect_contains "$calls" "-f https://stub-account.r2.cloudflarestorage.com/stub-bucket/countries/SI-20261117.pmtiles" \
-        "the requests" \
-    && expect_contains "$output" "countries/SI-20261117.pmtiles is already there" "the output"; then
-    pass
-fi
+check 0 \
+    calls+ "-f https://stub-account.r2.cloudflarestorage.com/stub-bucket/countries/SI-20261117.pmtiles" \
+    output+ "countries/SI-20261117.pmtiles is already there"
 
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n" STUB_CURL_BODY="ARCHIVE" \
     run_script "offline-countries upload refuses an archive the bucket holds with other bytes of the same size" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 1 \
-    && expect_contains "$output" "countries/SI-20261117.pmtiles is in the bucket with other bytes" "the error" \
-    && expect_absent "$calls" "manifest.json" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "countries/SI-20261117.pmtiles is in the bucket with other bytes" \
+    calls- "manifest.json"
 
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: 0000\r\n\r\n" \
     run_script "offline-countries upload refuses an archive the bucket names another SHA-256 for" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 1 \
-    && expect_contains "$output" "countries/SI-20261117.pmtiles is in the bucket with other bytes" "the error" \
-    && expect_absent "$calls" "manifest.json" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "countries/SI-20261117.pmtiles is in the bucket with other bytes" \
+    calls- "manifest.json"
 
 # HTTP/2 names its headers in lower case and gives its status no words.
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="HTTP/2 200 \r\ncontent-length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
     run_script "offline-countries upload reads an answer over HTTP/2" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 0 \
-    && expect_contains "$output" "countries/SI-20261117.pmtiles is already there" "the output" \
-    && expect_absent "$calls" "-T $countries_work/out/SI-20261117.pmtiles" "the requests"; then
-    pass
-fi
+check 0 \
+    output+ "countries/SI-20261117.pmtiles is already there" \
+    calls- "-T $countries_work/out/SI-20261117.pmtiles"
 
 busy="HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n"
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="${busy}HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
     run_script "offline-countries upload goes by R2's last answer to a HEAD it had to ask again" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 0 \
-    && expect_contains "$output" "countries/SI-20261117.pmtiles is already there" "the output" \
-    && expect_absent "$calls" "-T $countries_work/out/SI-20261117.pmtiles" "the requests"; then
-    pass
-fi
+check 0 \
+    output+ "countries/SI-20261117.pmtiles is already there" \
+    calls- "-T $countries_work/out/SI-20261117.pmtiles"
 
 OPENHIKES_R2_ENV="$countries_work/r2.env" STUB_CURL_HEADERS="${busy}HTTP/1.1 403 Forbidden\r\n\r\n" \
     run_script "offline-countries upload stops at a HEAD that R2 refuses once asked again" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 1 \
-    && expect_contains "$output" "R2 answered 403 when asked for countries/SI-20261117.pmtiles" "the error" \
-    && expect_absent "$calls" " -T " "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "R2 answered 403 when asked for countries/SI-20261117.pmtiles" \
+    calls- " -T "
 
 # The bucket's answer without the size the caller needs is no match.
 OPENHIKES_R2_ENV="$countries_work/r2.env" STUB_CURL_HEADERS="HTTP/1.1 200 OK\r\n\r\n" \
     run_script "offline-countries upload refuses an answer that names no size" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 1 \
-    && expect_contains "$output" "is in the bucket at  bytes" "the error" \
-    && expect_absent "$calls" " -T " "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "is in the bucket at  bytes" \
+    calls- " -T "
 
 # R2 answers a 500 now and then across a world of uploads. The upload asks
 # again, and gives up only on a server that keeps failing.
@@ -286,20 +248,16 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_RETRY_SECONDS=0 STUB_CURL
     STUB_CURL_HEADERS_THEN="HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
     run_script "offline-countries upload takes a retry's 412 as its own attempt landing when the digest is this file's" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 0 \
-    && expect_contains "$output" "uploaded countries/SI-20261117.pmtiles" "the output" \
-    && expect_contains "$output" "wrote countries/manifest.json" "the output"; then
-    pass
-fi
+check 0 \
+    output+ "uploaded countries/SI-20261117.pmtiles" \
+    output+ "wrote countries/manifest.json"
 
 OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_RETRY_SECONDS=0 STUB_CURL_PUTS="500" \
     run_script "offline-countries upload gives up on a server that keeps failing" \
     "$offline_countries" upload "$countries_work/out"
-if expect_status 1 \
-    && expect_contains "$output" "R2 answered 500 to the upload of countries/SI-20261117.pmtiles" "the error" \
-    && expect_absent "$calls" "manifest.json" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "R2 answered 500 to the upload of countries/SI-20261117.pmtiles" \
+    calls- "manifest.json"
 
 # A cut that adds a file to a build already up (`trails`) lists the build's
 # other files without holding them, so the bucket has to hold each of those
@@ -321,24 +279,19 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS_THEN="HTTP/1.1 404 Not Found\r\n\r\n" \
     run_script "offline-countries upload puts up the file a cut adds, beside the build's others in the bucket" \
     "$offline_countries" upload "$countries_work/trails"
-if expect_status 0 \
-    && expect_contains "$output" "countries/SI-20261117.pmtiles is already there" "the output" \
-    && expect_contains "$calls" "-H x-amz-meta-sha256: $trails_sha256 -T $countries_work/trails/SI-trails-20261117.pmtiles" \
-        "the upload" \
-    && expect_contains "$output" "wrote countries/manifest.json" "the output"; then
-    pass
-fi
+check 0 \
+    output+ "countries/SI-20261117.pmtiles is already there" \
+    calls+ "-H x-amz-meta-sha256: $trails_sha256 -T $countries_work/trails/SI-trails-20261117.pmtiles" \
+    output+ "wrote countries/manifest.json"
 
 for answer in "HTTP/1.1 404 Not Found\r\n\r\n" \
     "HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: 0000\r\n\r\n"; do
     OPENHIKES_R2_ENV="$countries_work/r2.env" STUB_CURL_HEADERS="$answer" \
         run_script "offline-countries upload refuses to list a file it does not hold that the bucket lacks or holds otherwise" \
         "$offline_countries" upload "$countries_work/trails"
-    if expect_status 1 \
-        && expect_contains "$output" "SI-20261117.pmtiles" "the error" \
-        && expect_absent "$calls" " -T " "the requests"; then
-        pass
-    fi
+    check 1 \
+        output+ "SI-20261117.pmtiles" \
+        calls- " -T "
 done
 
 # The upload merges its build into the server's manifest, where an area's
@@ -445,13 +398,11 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_OFFLINE_COUNTRIES_BUILD="$pu
     "$offline_countries" publish --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles" \
     --trails "$publish_build/trails.pmtiles" --elevation "$publish_build/elevation.pmtiles" \
     --routing "$publish_build/routing.pmtiles" --places "$publish_build/places.pmtiles" --margin-km 5
-if expect_status 1 \
-    && expect_contains "$output" "lists areas put up with other settings than these" "the error" \
-    && expect_contains "$output" "margin 5 km" "the error" \
-    && expect_contains "$output" "margin 3 km" "the error" \
-    && expect_absent "$output" "areas to publish" "the output"; then
-    pass
-fi
+check 1 \
+    output+ "lists areas put up with other settings than these" \
+    output+ "margin 5 km" \
+    output+ "margin 3 km" \
+    output- "areas to publish"
 
 rm "$publish_list/settings.txt"
 OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_OFFLINE_COUNTRIES_BUILD="$publish_build" \
@@ -459,11 +410,9 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_OFFLINE_COUNTRIES_BUILD="$pu
     "$offline_countries" publish --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles" \
     --trails "$publish_build/trails.pmtiles" --elevation "$publish_build/elevation.pmtiles" \
     --routing "$publish_build/routing.pmtiles" --places "$publish_build/places.pmtiles"
-if expect_status 1 \
-    && expect_contains "$output" "(none recorded)" "the error" \
-    && expect_absent "$output" "areas to publish" "the output"; then
-    pass
-fi
+check 1 \
+    output+ "(none recorded)" \
+    output- "areas to publish"
 
 printf '%s\n' "$publish_settings" > "$publish_list/settings.txt"
 printf '#!/bin/sh\nexit 1\n' > "$stub_bin/swiftc"
@@ -474,12 +423,10 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_OFFLINE_COUNTRIES_BUILD="$pu
     --trails "$publish_build/trails.pmtiles" --elevation "$publish_build/elevation.pmtiles" \
     --routing "$publish_build/routing.pmtiles" --places "$publish_build/places.pmtiles"
 rm "$stub_bin/swiftc"
-if expect_status 1 \
-    && expect_contains "$output" "the tool did not compile" "the error" \
-    && expect_contains "$output" "could not list the areas; nothing was published" "the error" \
-    && expect_absent "$output" "every area is up" "the output"; then
-    pass
-fi
+check 1 \
+    output+ "the tool did not compile" \
+    output+ "could not list the areas; nothing was published" \
+    output- "every area is up"
 
 # Which file and which margin of each set reach the tool, from `publish`
 # through `build`, and from the command that adds a set to the areas already
@@ -580,18 +527,14 @@ if expect_status 0 \
 fi
 
 run_cut "offline-countries publish takes the code of an area it has put up already" "${publish_command[@]}" --only US,SI
-if expect_status 0 \
-    && expect_contains "$output" "0 areas to publish, 4 already up" "the output" \
-    && expect_absent "$calls" "tool build" "the calls"; then
-    pass
-fi
+check 0 \
+    output+ "0 areas to publish, 4 already up" \
+    calls- "tool build"
 run_cut "offline-countries publish refuses a code no area goes by beside one it has put up already" \
     "${publish_command[@]}" --only SI,ZZ
-if expect_status 1 \
-    && expect_contains "$output" 'no area goes by "ZZ";' "the error" \
-    && expect_absent "$output" "every area is up" "the output"; then
-    pass
-fi
+check 1 \
+    output+ 'no area goes by "ZZ";' \
+    output- "every area is up"
 
 # The next option is not a value: taken as one, `--out --batch` would cut into
 # a directory of that name.
@@ -618,15 +561,11 @@ for role_margin in trails:50 elevation:5 routing:5 places:15; do
         && expect_contains "$calls" " --out $cut_work/$role " "the cut"; then
         run_cut "offline-countries $role takes a margin of its own" \
             "$offline_countries" "$role" "--$role" "$publish_build/$role.pmtiles" "--$role-margin-km" 8.5
-        if expect_status 0 && expect_contains "$calls" " --$role-margin-km 8.5 " "the cut"; then
-            pass
-        fi
+        check 0 calls+ " --$role-margin-km 8.5 "
     fi
     run_cut "offline-countries $role refuses the map's options" \
         "$offline_countries" "$role" --planet "$publish_build/planet.pmtiles"
-    if expect_status 2 && expect_absent "$calls" "tool" "the calls"; then
-        pass
-    fi
+    check 2 calls- "tool"
 done
 rm "$stub_bin/swiftc" "$stub_bin/shasum"
 
@@ -679,21 +618,16 @@ fi
 rm "$STUB_BUCKET/countries/SI-20261118.pmtiles"
 run_script "offline-countries prune deletes nothing while the manifest lists an archive the bucket lacks" \
     "$offline_countries" prune
-if expect_status 1 \
-    && expect_contains "$output" "lists countries/SI-20261118.pmtiles, which the bucket does not hold" "the error"; then
-    pass
-fi
+check 1 output+ "lists countries/SI-20261118.pmtiles, which the bucket does not hold"
 
 # Only an upload goes on without a manifest on the server: it writes the first.
 mv "$STUB_BUCKET/countries/manifest.json" "$bucket_work/countries-manifest.json"
 run_script "offline-countries prune deletes nothing while the server has no manifest" \
     "$offline_countries" prune
 mv "$bucket_work/countries-manifest.json" "$STUB_BUCKET/countries/manifest.json"
-if expect_status 1 \
-    && expect_contains "$output" "R2 answered 404 for countries/manifest.json" "the error" \
-    && expect_absent "$calls" "DELETE" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "R2 answered 404 for countries/manifest.json" \
+    calls- "DELETE"
 
 # A file over what R2 takes in one request (Antarctica's heights are 5.7 GB)
 # goes up in parts, naming its SHA-256 beside it as a single request does, and

@@ -52,30 +52,24 @@ export STUB_SERVED_MANIFEST="$archives_work/served.json"
 OPENHIKES_R2_ENV="$archives_work/r2.env" STUB_MISSING_ARCHIVES="extras-20261119" \
     run_script "vector-archives publish refuses a manifest naming an archive the server does not have" \
     "$vector_archives" publish
-if expect_status 1 \
-    && expect_contains "$output" "answered 410 for extras-20261119" "the error" \
-    && expect_absent "$calls" " -T " "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "answered 410 for extras-20261119" \
+    calls- " -T "
 
 OPENHIKES_R2_ENV="$archives_work/r2.env" \
     run_script "vector-archives publish puts the manifest in the bucket and reads it back through the server" \
     "$vector_archives" publish
-if expect_status 0 \
-    && expect_contains "$calls" "-H Content-Type: application/json -T $archives_work/manifest.json" "the upload" \
-    && expect_contains "$calls" "stub-account.r2.cloudflarestorage.com/stub-bucket/manifest.json" "the upload" \
-    && expect_contains "$output" "published revision 2 to https://tiles.example.invalid" "the output"; then
-    pass
-fi
+check 0 \
+    calls+ "-H Content-Type: application/json -T $archives_work/manifest.json" \
+    calls+ "stub-account.r2.cloudflarestorage.com/stub-bucket/manifest.json" \
+    output+ "published revision 2 to https://tiles.example.invalid"
 
 OPENHIKES_R2_ENV="$archives_work/r2.env" \
     run_script "vector-archives publish leaves alone a manifest the server already has" \
     "$vector_archives" publish
-if expect_status 0 \
-    && expect_contains "$output" "already has revision 2" "the output" \
-    && expect_absent "$calls" " -T " "the requests"; then
-    pass
-fi
+check 0 \
+    output+ "already has revision 2" \
+    calls- " -T "
 
 # An app never moves to a lower revision than it has read, so a manifest that
 # is not above the server's would reach none of them.
@@ -83,20 +77,15 @@ sed 's/"extras-20261119"/"extras-20261120"/' "$archives_work/manifest.json" > "$
 OPENHIKES_R2_ENV="$archives_work/r2.env" OPENHIKES_VECTOR_ARCHIVE_MANIFEST="$archives_work/next.json" \
     run_script "vector-archives publish refuses a revision no higher than the server's" \
     "$vector_archives" publish
-if expect_status 1 \
-    && expect_contains "$output" "revision 2 is not above 2" "the error" \
-    && expect_absent "$calls" " -T " "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "revision 2 is not above 2" \
+    calls- " -T "
 
 sed 's/"planet-20261117"/"Planet-20261117"/' "$archives_work/manifest.json" > "$archives_work/unsafe.json"
 OPENHIKES_VECTOR_ARCHIVE_MANIFEST="$archives_work/unsafe.json" \
     run_script "vector-archives check refuses a name the app would not read" \
     "$vector_archives" check
-if expect_status 1 \
-    && expect_contains "$output" "'Planet-20261117' is not a name the app reads" "the error"; then
-    pass
-fi
+check 1 output+ "'Planet-20261117' is not a name the app reads"
 unset OPENHIKES_VECTOR_ARCHIVE_MANIFEST OPENHIKES_TILE_SERVER STUB_SERVED_MANIFEST
 
 # It also copies Protomaps' build into the bucket, `use` names an archive in the
@@ -162,12 +151,10 @@ fi
 rm -rf "$OPENHIKES_VECTOR_ARCHIVES_CACHE"
 run_script "vector-archives basemap leaves alone a build the bucket holds under Protomaps' ETag, and downloads nothing" \
     "$vector_archives" basemap
-if expect_status 0 \
-    && expect_contains "$output" "already has planet-20261118 as $basemap_etag" "the output" \
-    && expect_absent "$calls" "-C -" "the requests" \
-    && expect_absent "$calls" "?uploads" "the requests"; then
-    pass
-fi
+check 0 \
+    output+ "already has planet-20261118 as $basemap_etag" \
+    calls- "-C -" \
+    calls- "?uploads"
 
 # A copy that does not come to the source's ETag is abandoned before it is
 # completed, so the bucket never holds it under the name the manifest would
@@ -194,25 +181,20 @@ fi
 
 run_script "vector-archives basemap refuses a build whose parts could have been cut at more than one size" \
     "$vector_archives" basemap 20261116
-if expect_status 1 \
-    && expect_contains "$output" "parts could each be 2 to 3 MiB" "the error" \
-    && expect_absent "$calls" "-C -" "the requests" \
-    && expect_absent "$calls" "?uploads" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "parts could each be 2 to 3 MiB" \
+    calls- "-C -" \
+    calls- "?uploads"
 
 # The bucket already holds that day's name with other bytes, which would
 # refuse the copy only once it was downloaded.
 printf 'others' > "$STUB_BUCKET/planet-20261115.pmtiles"
 run_script "vector-archives basemap refuses a name the bucket holds other bytes under, before downloading" \
     "$vector_archives" basemap 20261115
-if expect_status 1 \
-    && expect_contains "$output" "already has planet-20261115 as $(md5 -q "$STUB_BUCKET/planet-20261115.pmtiles")" \
-        "the error" \
-    && expect_absent "$calls" "-C -" "the requests" \
-    && expect_absent "$calls" "?uploads" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "already has planet-20261115 as $(md5 -q "$STUB_BUCKET/planet-20261115.pmtiles")" \
+    calls- "-C -" \
+    calls- "?uploads"
 rm "$STUB_BUCKET/planet-20261115.pmtiles"
 
 cp "$STUB_PROTOMAPS/builds.json" "$bucket_work/builds.json"
@@ -220,20 +202,15 @@ for builds in '{"error": "unavailable"}' '[{"key": "20261118.pm' "" \
     '{"latest": {"key": "20261118.pmtiles", "size": 7, "version": "4.15.2"}}'; do
     printf '%s' "$builds" > "$STUB_PROTOMAPS/builds.json"
     run_script "vector-archives basemap refuses an index that lists no builds ($builds)" "$vector_archives" basemap
-    if expect_status 1 \
-        && expect_contains "$output" "$OPENHIKES_PROTOMAPS_INDEX is not a list of builds" "the error" \
-        && expect_absent "$calls" "curl -sI" "the requests"; then
-        pass
-    fi
+    check 1 \
+        output+ "$OPENHIKES_PROTOMAPS_INDEX is not a list of builds" \
+        calls- "curl -sI"
 done
 cp "$bucket_work/builds.json" "$STUB_PROTOMAPS/builds.json"
 
 run_script "vector-archives basemap refuses a day Protomaps built in a schema the app does not read" \
     "$vector_archives" basemap 20261119
-if expect_status 1 \
-    && expect_contains "$output" "Protomaps built 20261119 with basemaps 5.0.0, and the app reads schema 4" "the error"; then
-    pass
-fi
+check 1 output+ "Protomaps built 20261119 with basemaps 5.0.0, and the app reads schema 4"
 
 # `use` puts the new basemap first, drops the one of its schema behind it,
 # which no build would draw from any more, and keeps the first of another
@@ -308,10 +285,7 @@ fi
 
 run_script "vector-archives use leaves a manifest alone where the archive is first and nothing is behind it" \
     "$vector_archives" use extras-20261120
-if expect_status 0 \
-    && expect_contains "$output" "extras-20261120 is already the manifest's first of its extras" "the output"; then
-    pass
-fi
+check 0 output+ "extras-20261120 is already the manifest's first of its extras"
 
 STUB_MISSING_ARCHIVES="extras-20261121" \
     run_script "vector-archives use refuses an archive the tile server does not serve" \
@@ -606,11 +580,9 @@ for key in planet-20261001.pmtiles planet-20261117.pmtiles planet-20261125.pmtil
     printf 'bytes' > "$STUB_BUCKET/$key"
 done
 run_script "vector-archives prune --dry-run deletes nothing" "$vector_archives" prune --dry-run
-if expect_status 0 \
-    && expect_contains "$output" "would delete planet-20261117.pmtiles (5 bytes)" "the output" \
-    && expect_absent "$calls" "-X DELETE" "the requests"; then
-    pass
-fi
+check 0 \
+    output+ "would delete planet-20261117.pmtiles (5 bytes)" \
+    calls- "-X DELETE"
 
 run_script "vector-archives prune deletes the archives the server has moved past that neither manifest names" \
     "$vector_archives" prune
@@ -631,11 +603,9 @@ fi
 rm "$STUB_BUCKET/planet-20261118.pmtiles"
 run_script "vector-archives prune deletes nothing while the server's manifest names an archive the bucket lacks" \
     "$vector_archives" prune
-if expect_status 1 \
-    && expect_contains "$output" "names planet-20261118, which stub-bucket does not hold" "the error" \
-    && expect_absent "$calls" "-X DELETE" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "names planet-20261118, which stub-bucket does not hold" \
+    calls- "-X DELETE"
 
 # Each manifest names extras the other does not, and one of the two is not a
 # whole manifest. Read as naming nothing, or no extras, it would have prune
@@ -674,12 +644,10 @@ for whose in server checkout; do
             "with routes that are no list") jq '.routes = "none"' <<< "$whole" > "$file"; reason="$what has no routes" ;;
         esac
         run_script "vector-archives prune deletes nothing when the $whose's manifest is $broken" "$vector_archives" prune
-        if expect_status 1 \
-            && expect_contains "$output" "$reason" "the error" \
-            && expect_contains "$output" "prune nothing without it" "the error" \
-            && expect_absent "$calls" "-X DELETE" "the requests"; then
-            pass
-        fi
+        check 1 \
+            output+ "$reason" \
+            output+ "prune nothing without it" \
+            calls- "-X DELETE"
     done
 done
 cp "$bucket_work/checkout.json" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"

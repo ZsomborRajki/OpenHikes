@@ -25,33 +25,28 @@ fi
 
 run_script "run-script-tests runs the file it is given and no other, and shows what its scripts print" \
     "$suite/Scripts/run-script-tests.sh" --verbose second
-if expect_status 0 \
-    && expect_contains "$output" "All 1 cases passed." "the output" \
-    && expect_contains "$output" "spoken" "the output" \
-    && expect_absent "$output" "the first case" "the output"; then
-    pass
-fi
+check 0 \
+    output+ "All 1 cases passed." \
+    output+ "spoken" \
+    output- "the first case"
 
 # A name it does not know must not be read as none, which is all of them.
 for unknown in third "" support "first second"; do
     run_script "run-script-tests refuses '$unknown', which it has no file for" \
         "$suite/Scripts/run-script-tests.sh" first "$unknown"
-    if expect_status 64 \
-        && expect_contains "$output" "no file for '$unknown'" "the error" \
-        && expect_absent "$output" "the first case" "the output"; then
-        pass
-    fi
+    check 64 \
+        output+ "no file for '$unknown'" \
+        output- "the first case"
 done
 
 run_script "run-script-tests refuses an unknown option" "$suite/Scripts/run-script-tests.sh" first --quiet
-if expect_status 2 \
-    && expect_contains "$output" "unknown option '--quiet'" "the error" \
-    && expect_absent "$output" "the first case" "the output"; then
-    pass
-fi
+check 2 \
+    output+ "unknown option '--quiet'" \
+    output- "the first case"
 
-# Four ways a file can be wrong, each beside one that is not. The one that is
-# killed clears its own folder first, since nothing runs after that.
+# Four ways a file can be wrong, each beside one that is not. The first fails
+# once for each thing `check` asks. The one that is killed clears its own folder
+# first, since nothing runs after that.
 while IFS='|' read -r what body reason; do
     write_file second "$body"
     run_script "run-script-tests fails a file that $what" "$suite/Scripts/run-script-tests.sh"
@@ -61,7 +56,7 @@ while IFS='|' read -r what body reason; do
         pass
     fi
 done <<'FILES'
-has a failed case|run_script "a case" false; if expect_status 0; then pass; fi|0 1 failed
+has a failed case|run_script "a case" bash -c 'echo said; echo called > "$STUB_CALL_LOG"'; check 1; check 0 output+ called; check 0 output- said; check 0 calls+ said; check 0 calls- called; check 0 outputs+ said|0 6 failed
 stops before its end|run_script "a case" true; pass; false; pass|1 1 failed
 is killed|rm -rf "$work"; kill -9 $$|0 stopped before its end
 runs no case|true|0 ran no case
