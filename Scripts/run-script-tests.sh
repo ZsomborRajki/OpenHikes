@@ -86,7 +86,7 @@ trap 'rm -rf "$results"' EXIT
 # <results> <tests> <--verbose or nothing> <name>
 run_file() {
     printf '\n%s\n' "$4"
-    SCRIPT_TESTS_TALLY="$1/$4" bash "$2/$4.sh" ${3:+"$3"}
+    SCRIPT_TESTS_TALLY="$1/$4" bash -c 'source "$0" "$@"; at_end=true' "$2/$4.sh" ${3:+"$3"}
 }
 
 # One file prints as it runs. Of several, four at once, each is printed whole

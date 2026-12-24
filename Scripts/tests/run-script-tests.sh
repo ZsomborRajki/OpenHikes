@@ -57,7 +57,7 @@ while IFS='|' read -r what body reason; do
     fi
 done <<'FILES'
 has a failed case|run_script "a case" bash -c 'echo said; echo called > "$STUB_CALL_LOG"'; check 1; check 0 output+ called; check 0 output- said; check 0 calls+ said; check 0 calls- called; check 0 outputs+ said|0 6 failed
-stops before its end|run_script "a case" true; pass; false; pass|1 1 failed
+stops before its end|run_script "a case" true; pass; check 0 output+; pass|1 1 failed
 is killed|rm -rf "$work"; kill -9 $$|0 stopped before its end
 runs no case|true|0 ran no case
 FILES
