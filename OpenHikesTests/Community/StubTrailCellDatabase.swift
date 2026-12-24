@@ -29,6 +29,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
         var requests: [[String]] = []
         var manifest: TrailCellFetch.Manifest
         var cells: [String: TrailCellFetch.Cell]
+        let mayBeKept: Bool
         var failure: (any Error)?
         var cancelsCaller = false
         var answersCancelledCaller = false
@@ -38,8 +39,12 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
 
     /// - Parameter cells: What the server holds, by square name. A square
     ///   asked about and not named here is one it has no tile for.
-    init(manifest: TrailCellFetch.Manifest = .complete, cells: [String: TrailCellFetch.Cell] = [:]) {
-        state = Mutex(State(manifest: manifest, cells: cells))
+    init(
+        manifest: TrailCellFetch.Manifest = .complete,
+        cells: [String: TrailCellFetch.Cell] = [:],
+        mayBeKept: Bool = true
+    ) {
+        state = Mutex(State(manifest: manifest, cells: cells, mayBeKept: mayBeKept))
     }
 
     /// The names each request asked about, in order.
@@ -92,7 +97,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
         for name in names {
             cells[name] = asked.cells[name] ?? .absent
         }
-        return TrailCellFetch(manifest: asked.manifest, cells: cells)
+        return TrailCellFetch(manifest: asked.manifest, cells: cells, mayBeKept: asked.mayBeKept)
     }
 }
 

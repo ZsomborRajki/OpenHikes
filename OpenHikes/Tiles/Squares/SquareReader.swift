@@ -138,17 +138,23 @@ nonisolated extension SquareReader {
         }
         // Asked before any square is looked at, so that every kept square came
         // out of a set that was the whole world.
-        return switch answer.manifest {
-        case .complete: sort(answer, named: names)
-        case .absent: Reading(shortfall: .uncovered)
-        case .unread: Reading(shortfall: .unreachable)
+        switch answer.manifest {
+        case .complete:
+            return sort(answer, named: names)
+
+        case .absent:
+            return Reading(shortfall: .uncovered)
+
+        case .unread:
+            logger.error("Which archive holds the \(set.rawValue, privacy: .public) squares now could not be read.")
+            return Reading(shortfall: .unreachable)
         }
     }
 
     /// The squares named `names` out of `answer`, from a set that is the whole
     /// world. One with no tile is kept as any other is, or every search beside a
     /// lake would ask for it again.
-    func sort(_ answer: TrailCellFetch, named names: [String]) -> Reading {
+    private func sort(_ answer: TrailCellFetch, named names: [String]) -> Reading {
         var reading = Reading()
         var fresh: [(name: String, value: Data)] = []
         for name in names {

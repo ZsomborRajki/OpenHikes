@@ -70,9 +70,9 @@ struct SquareReaderTests {
     @Test("an answer a later build may be about to replace is read, and not kept")
     func anAnswerNotToBeKept() async throws {
         try await Self.withStore { store in
-            let answer = TrailCellFetch(manifest: .complete, cells: ["sea": .absent], mayBeKept: false)
+            let database = StubTrailCellDatabase(mayBeKept: false)
 
-            let reading = Self.reader(StubTrailCellDatabase(), store: store).sort(answer, named: ["sea"])
+            let reading = try await Self.reader(database, store: store).fetch(["sea"])
 
             #expect(reading.files == ["sea": nil])
             #expect(store.value(named: "sea") == nil)
