@@ -24,6 +24,11 @@ private struct SidecarFetchFailure: Error {}
 struct LaunchWalkRestoreFailureTests {
     nonisolated private static let fixedNow = Date(timeIntervalSince1970: 1_750_000_000)
 
+    /// Which of a restore's two reads throws.
+    enum Unreadable: CaseIterable, Sendable {
+        case hike, sidecar
+    }
+
     private func openWalk(in context: ModelContext, ageSeconds: TimeInterval) -> (Hike, HikeLocalState) {
         let hike = Fixture.hike(in: context)
         let record = TrailWalkRecord(
@@ -81,19 +86,71 @@ struct LaunchWalkRestoreFailureTests {
         #expect(none == .absent)
     }
 
-    /// The same refusal from the session's side: a restore that cannot read
-    /// the sidecar adopts nothing and writes nothing.
-    @Test("the session adopts nothing it could not read")
+    /// The same refusal from the session's side.
+    @Test("the session adopts nothing it could not read, and writes nothing")
     func sessionRefusesOnAnUnreadableSidecar() throws {
         let context = try Fixture.modelContext()
         let (hike, _) = openWalk(in: context, ageSeconds: 3600)
+        try context.save()
         let before = hike.walkInProgress
         let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
+        session.fetchLocalStates = { _ in throw SidecarFetchFailure() }
 
-        // Healthy: the walk is adopted from the same sidecar.
         session.restoreAtLaunch()
+
+        #expect(session.walkedHikeID == nil)
+        #expect(hike.walkInProgress == before, "the open walk is left exactly as it was found")
+        #expect(!context.hasChanges)
+    }
+
+    /// Asked of the saves too: the same record written again is a write no
+    /// comparison sees.
+    @Test("adopting a walk rewrites nothing")
+    func adoptionRewritesNothing() throws {
+        let context = try Fixture.modelContext()
+        let (hike, _) = openWalk(in: context, ageSeconds: 3600)
+        try context.save()
+        let before = hike.walkInProgress
+        var saves = 0
+        let session = TrailWalkSession(context: context, clock: { Self.fixedNow }, save: { context in
+            saves += 1
+            try context.save()
+        })
+
+        session.restoreAtLaunch()
+
         #expect(session.walkedHikeID == hike.id)
-        #expect(hike.walkInProgress == before, "adopting a walk rewrites nothing")
+        #expect(hike.walkInProgress == before)
+        #expect(saves == 0)
+        #expect(!context.hasChanges)
+    }
+
+    @Test("the next fix takes up the walk once its record can be read", arguments: [false, true])
+    func nextFixTakesUpTheWalk(inBackground: Bool) throws {
+        let context = try Fixture.modelContext()
+        let (hike, _) = openWalk(in: context, ageSeconds: 3600)
+        let profile = RouteProfile(route: hike.route)
+        var walk = try #require(hike.walkInProgress)
+        walk.coverage.record(distance: profile.distances[0])
+        walk.coverage.record(distance: profile.distances[2])
+        hike.walkInProgress = walk
+        let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
+        let readable = session.fetchLocalStates
+        session.fetchLocalStates = { _ in throw SidecarFetchFailure() }
+        session.restoreAtLaunch()
+        #expect(session.walkedHikeID == nil, "precondition: the read failed")
+
+        session.fetchLocalStates = readable
+        if inBackground {
+            session.recordBackgroundMatch(hike: hike, distance: profile.distances[3], at: Self.fixedNow)
+        } else {
+            session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[3])
+        }
+
+        walk.coverage.record(distance: profile.distances[3])
+        #expect(session.walkedHikeID == hike.id)
+        #expect(session.record?.startedAt == walk.startedAt, "the saved walk, and not a new one")
+        #expect(session.record?.coverage == walk.coverage, "which the fix has carried on")
     }
 
     /// The step after the sidecar keeps its promise too: a walked hike whose
@@ -125,16 +182,16 @@ struct LaunchWalkRestoreFailureTests {
     }
 
     /// A walk left as found is still the hiker's, so nothing starts a walk
-    /// over it until the restore can read its hike: not Start on the same
-    /// hike, which would write a fresh record over the saved progress, not
-    /// Start on another, which would open a second walk for the next launch
-    /// to choose between, and not matched fixes. Once the read answers, the
-    /// first of them takes the saved walk up instead.
+    /// over it until the restore can read both it and its hike: not Start on
+    /// the same hike, which would write a fresh record over the saved
+    /// progress, not Start on another, which would open a second walk for the
+    /// next launch to choose between, and not matched fixes. Once the read
+    /// answers, the first of them takes the saved walk up instead.
     @Test(
-        "nothing starts a walk over one whose hike could not be read",
-        arguments: [false, true]
+        "nothing starts a walk over one that could not be read",
+        arguments: [false, true], Unreadable.allCases
     )
-    func owedRestoreHoldsEveryStart(stale: Bool) throws {
+    func owedRestoreHoldsEveryStart(stale: Bool, unreadable: Unreadable) throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: Fixture.outAndBackRoute)
         let age = stale ? TrailWalkPolicy.staleAtLaunchAfter * 2 : 3600
@@ -148,25 +205,25 @@ struct LaunchWalkRestoreFailureTests {
         let profile = RouteProfile(route: hike.route)
         let otherProfile = RouteProfile(route: other.route)
         let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
-        var readable = false
-        session.fetchWalkedHike = { context, id in
-            guard readable else { throw SidecarFetchFailure() }
-            return try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
+        let readable = (sidecar: session.fetchLocalStates, hike: session.fetchWalkedHike)
+        switch unreadable {
+        case .hike: session.fetchWalkedHike = { _, _ in throw SidecarFetchFailure() }
+        case .sidecar: session.fetchLocalStates = { _ in throw SidecarFetchFailure() }
         }
         session.restoreAtLaunch()
 
-        #expect(!session.start(hike: hike, profile: profile), "Start on the same hike is refused")
-        #expect(!session.start(hike: other, profile: otherProfile), "so is Start on another")
-        for point in profile.distances.indices.prefix(4) {
-            session.recordForegroundMatch(
-                hike: other, profile: otherProfile, distance: otherProfile.distances[point], accuracy: 5
-            )
+        for (trail, line) in [(hike, profile), (other, otherProfile)] {
+            #expect(!session.start(hike: trail, profile: line), "Start is refused on either hike")
+            for distance in line.distances.prefix(4) {
+                session.recordForegroundMatch(hike: trail, profile: line, distance: distance, accuracy: 5)
+            }
         }
         #expect(session.walkedHikeID == nil, "and matched fixes start nothing")
         #expect(hike.walkInProgress == before, "the saved walk is untouched")
         #expect(other.walkInProgress == nil, "and no second walk was opened")
 
-        readable = true
+        session.fetchLocalStates = readable.sidecar
+        session.fetchWalkedHike = readable.hike
         let started = session.start(hike: other, profile: otherProfile)
         if stale {
             #expect(hike.walkInProgress == nil, "the settled restore closes a stale walk first")

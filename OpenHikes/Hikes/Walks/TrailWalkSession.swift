@@ -99,8 +99,12 @@ final class TrailWalkSession {
     @ObservationIgnored private var endedHikeIDs: Set<UUID> = []
     /// The walk a matched fix has proposed and movement not yet confirmed.
     @ObservationIgnored private var pendingStart: ProposedWalk?
-    /// How the launch's restore reads the walked hike. A suite replaces it with
-    /// one that throws, because nothing makes a `ModelContext` throw on demand.
+    /// How the launch's restore finds the open walk, and then its hike. A suite
+    /// replaces either with one that throws, because nothing makes a
+    /// `ModelContext` throw on demand.
+    @ObservationIgnored var fetchLocalStates: (ModelContext) throws -> [HikeLocalState] = { context in
+        try context.fetch(FetchDescriptor<HikeLocalState>())
+    }
     @ObservationIgnored var fetchWalkedHike: (ModelContext, UUID) throws -> Hike? = TrailWalkSession.fetchHike(in:id:)
     /// Whether the launch's restore is still to be done, because a read it
     /// needed threw: see ``settleOwedLaunchRestore()``.
@@ -475,9 +479,7 @@ final class TrailWalkSession {
     func restoreAtLaunch(now launch: Date? = nil) {
         let now = launch ?? clock()
         owesLaunchRestore = false
-        switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: {
-            try context.fetch(FetchDescriptor<HikeLocalState>())
-        }) {
+        switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: { try fetchLocalStates(context) }) {
         case .absent:
             return
         case .unreadable:
