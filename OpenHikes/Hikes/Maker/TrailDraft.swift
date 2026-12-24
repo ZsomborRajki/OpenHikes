@@ -344,7 +344,8 @@ final class TrailDraft {
     /// offered in its place. Where the router found no way, the leg says so but
     /// is **still drawn along the way chosen**: Save keeps the line on screen,
     /// and a drawing reopened with no signal must not come back as straight
-    /// lines.
+    /// lines. An end of that way whose access is unchecked is said instead of
+    /// the missing path.
     func apply(_ route: TrailLegRoute, to ends: TrailLegEnds) {
         guard isAwaitingRoute(ends) else { return }
         let chosen = choices[ends]
@@ -364,6 +365,7 @@ final class TrailDraft {
                 leg.coordinates = chosen.coordinates
                 leg.distanceMeters = chosen.distanceMeters
                 leg.travelTime = chosen.travelTime
+                if chosen.hasUncheckedAccess, !route.snap.isRetryable { leg.snap = .unmapped(.endpointOffNetwork) }
             }
         }
     }

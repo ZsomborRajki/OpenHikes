@@ -42,8 +42,9 @@ nonisolated protocol TrailLegRouting: Sendable {
     /// drawing.
     @concurrent
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute?
-    /// Which of `legs` an area has come down over since ``route(_:)`` answered
-    /// about them. Asks nothing of the network.
+    /// Which of `legs`, all left with no mapped path, are to be asked about
+    /// again: an area has come down over them since ``route(_:)`` answered.
+    /// Asks nothing of the network.
     @concurrent
     func outdated(among legs: [TrailLegEnds]) async -> [TrailLegEnds]
 }
@@ -152,7 +153,11 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     /// counts as worked out with no area down.
     func outdated(among legs: [TrailLegEnds]) -> [TrailLegEnds] {
         legs.filter { ends in
-            let before = cache[ends]?.ground ?? [:]
+            let settled = cache[ends]
+            // *Edit Route* asks this router too, and can have been told of a
+            // path since the maker was.
+            if let settled, settled.route.snap != .unmapped(.noPathBetween) { return true }
+            let before = settled?.ground ?? [:]
             return ground(of: ends).contains { region, arrival in
                 before[region].map { arrival > $0 } ?? true
             }
