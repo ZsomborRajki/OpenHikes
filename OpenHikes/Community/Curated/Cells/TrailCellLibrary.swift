@@ -77,6 +77,18 @@ nonisolated struct TrailCellLibrary: Sendable {
     static let requestTimeout: TimeInterval = 15
     static let resourceTimeout: TimeInterval = 30
 
+    /// One widest search (``maximumCellsPerSearch``) and more: with fewer, a
+    /// search would push out squares it had just kept.
+    ///
+    /// Hungary's median square is 5 KB and its largest 168 KB, and a third more
+    /// as a file here. On the densest ground measured, around Stuttgart, 500
+    /// files would be about 50 MB.
+    static let maximumFiles = 500
+
+    static func defaultDirectory() -> URL? {
+        OverpassCache.folder("TrailCells")
+    }
+
     private let reader: SquareReader<TrailCellFile>
 
     /// - Parameter downloads: The squares downloaded areas hold. `nil` for a
@@ -86,7 +98,7 @@ nonisolated struct TrailCellLibrary: Sendable {
     init(
         server: any TrailCellFetching,
         downloads: (any DownloadedSquares)? = nil,
-        directory: URL? = TrailCellStore.defaultDirectory(),
+        directory: URL? = Self.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         let empty = TrailCellFile(relations: [])
@@ -94,7 +106,7 @@ nonisolated struct TrailCellLibrary: Sendable {
             set: .trails,
             server: server,
             downloads: downloads,
-            store: directory.map { TrailCellStore(directory: $0, clock: clock) },
+            store: directory.map { OverpassFileStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
             maximumPerRequest: Self.maximumCellsPerRequest,
             empty: (file: empty, bytes: empty.encoded()),
             logger: Self.logger

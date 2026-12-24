@@ -70,7 +70,7 @@ nonisolated struct PlaceSquareLibrary: Sendable {
             set: .places,
             server: server,
             downloads: downloads,
-            store: directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
+            store: directory.map { OverpassFileStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
             empty: (file: empty, bytes: empty.encoded()),
             logger: Self.logger
         ) { _, bytes in try PlaceSquareFile(decoding: bytes) }

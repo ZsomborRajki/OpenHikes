@@ -106,7 +106,7 @@ struct OverpassFileStoreFormatTests {
         let folders = [
             CuratedTrailStore.defaultDirectory(),
             CommonsPhotoStore.defaultDirectory(),
-            TrailCellStore.defaultDirectory(),
+            TrailCellLibrary.defaultDirectory(),
             TrailPointStore.defaultDirectory(),
             PlaceSquareLibrary.defaultDirectory(),
             ElevationSquareLibrary.defaultDirectory(),
@@ -257,16 +257,16 @@ extension OverpassFileStoreFormatTests {
         let scratch = try Scratch(at: Self.fetchedAt)
         try scratch.lay("routes1_z7_36_46", #"{"bytes":"T0hSUwEABAEAAAA=","fetchedAt":817494663.424847}"#)
         try scratch.lay("elevation1_0_0", #"{"bytes":"","fetchedAt":817494663.424847}"#)
-        let store = TrailCellStore(directory: scratch.directory, clock: scratch.clock.read)
+        let store = OverpassFileStore<Data>(directory: scratch.directory, maximumFiles: 10, clock: scratch.clock.read)
         let square = Data([0x4F, 0x48, 0x52, 0x53, 1, 0, 4, 1, 0, 0, 0])
 
         scratch.clock.advance(by: OverpassCache.lifetime - Self.day)
-        #expect(store.bytes(ofCellNamed: "routes1_z7_36_46") == square)
-        #expect(store.cell(named: "routes1_z7_36_46")?.fetchedAt == Self.fetchedAt)
-        #expect(store.bytes(ofCellNamed: "elevation1_0_0") == Data())
+        #expect(store.value(named: "routes1_z7_36_46") == square)
+        #expect(store.entry(named: "routes1_z7_36_46")?.fetchedAt == Self.fetchedAt)
+        #expect(store.value(named: "elevation1_0_0") == Data())
 
         scratch.clock.advance(by: 2 * Self.day)
-        #expect(store.bytes(ofCellNamed: "routes1_z7_36_46") == nil)
+        #expect(store.value(named: "routes1_z7_36_46") == nil)
     }
 
     @Test("a place 1.8.1 kept is read")
