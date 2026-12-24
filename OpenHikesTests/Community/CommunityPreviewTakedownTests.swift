@@ -27,6 +27,9 @@ struct CommunityPreviewTakedownTests {
         queue = CommunityReviewQueue(transport: transport)
     }
 
+    /// What holds the menu's button. Left on, nobody could try again.
+    private var isTakingDown: Bool { listing.submissionID.map(queue.isDeciding) ?? true }
+
     @Test("an unlisting that left its submission behind is kept on the visit")
     func unlistedIsKeptOnTheVisit() async {
         transport.takeDownResult = .success(.unlisted(cleanupFailure: .unavailable("submission")))
@@ -37,6 +40,7 @@ struct CommunityPreviewTakedownTests {
         #expect(outcome == .unlisted(cleanupFailure: .unavailable("submission")))
         #expect(session.unlistedCleanupFailure == .unavailable("submission"))
         #expect(session.takeDownFailure == nil)
+        #expect(!isTakingDown)
         #expect(transport.recording.takenDown == [listing.id])
     }
 
@@ -67,6 +71,7 @@ struct CommunityPreviewTakedownTests {
         #expect(outcome == nil)
         #expect(session.takeDownFailure == .notPermitted)
         #expect(session.unlistedCleanupFailure == nil)
+        #expect(!isTakingDown)
     }
 
     @Test("a complete take-down leaves nothing to report")

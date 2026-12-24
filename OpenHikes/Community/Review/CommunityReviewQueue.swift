@@ -61,8 +61,8 @@ final class CommunityReviewQueue {
     /// The submissions dropped since the last read went out, whose answer can
     /// still hold them.
     @ObservationIgnored private var droppedSinceRead: Set<String> = []
-    /// Published records that are gone while the submission behind them is not,
-    /// by record name.
+    /// The submissions whose last decision was a takedown that left them
+    /// behind.
     @ObservationIgnored private var unlisted: Set<String> = []
     /// Whether this launch has asked, and not been left without an answer.
     @ObservationIgnored private var hasAsked = false
@@ -170,7 +170,10 @@ final class CommunityReviewQueue {
     /// already. ``endDecision(about:)`` has to follow however it ends, or the
     /// row cannot be opened for the rest of the launch.
     func beginDecision(about submissionID: String) -> Bool {
-        deciding.insert(submissionID).inserted
+        guard deciding.insert(submissionID).inserted else { return false }
+        // This one may publish it again.
+        unlisted.remove(submissionID)
+        return true
     }
 
     func endDecision(about submissionID: String) {
@@ -202,7 +205,7 @@ final class CommunityReviewQueue {
     func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome? {
         // A curated route has none, and no record to delete.
         guard let submissionID = listing.submissionID else { return nil }
-        return try await takeDown(listing.id, publishedFrom: submissionID) { transport in
+        return try await takeDown(publicationOf: submissionID) { transport in
             try await transport.takeDown(listing)
         }
     }
@@ -214,21 +217,20 @@ final class CommunityReviewQueue {
     /// the first delete lands, and never on a throw, which says that nothing
     /// was removed.
     func takeDown(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome? {
-        let id = contribution.contributionID
-        let outcome = try await takeDown(id, publishedFrom: contribution.photoSubmissionID) { transport in
+        let outcome = try await takeDown(publicationOf: contribution.photoSubmissionID) { transport in
             try await transport.takeDownPhotos(contribution)
         }
-        if outcome != nil { takenDownContributions.insert(id) }
+        if outcome != nil { takenDownContributions.insert(contribution.contributionID) }
         return outcome
     }
 
     /// A second try after an unlisting never throws: whichever delete it failed
     /// at, only the cleanup is left.
     private func takeDown(
-        _ publishedID: String,
-        publishedFrom submissionID: String,
+        publicationOf submissionID: String,
         sending request: (any CommunityTransporting) async throws -> CommunityTakedownOutcome
     ) async throws -> CommunityTakedownOutcome? {
+        let wasUnlisted = unlisted.contains(submissionID)
         guard let transport, beginDecision(about: submissionID) else { return nil }
         defer { endDecision(about: submissionID) }
         do {
@@ -236,12 +238,15 @@ final class CommunityReviewQueue {
             switch outcome {
             case .complete:
                 // A publish whose answer was lost has left its row here.
+                let before = waiting
                 drop(submissionID)
+                if waiting != before { spendTheLaunchsQuestion() }
             case .unlisted:
-                unlisted.insert(publishedID)
+                unlisted.insert(submissionID)
             }
             return outcome
-        } catch where unlisted.contains(publishedID) {
+        } catch where wasUnlisted {
+            unlisted.insert(submissionID)
             return .unlisted(cleanupFailure: CommunityFailure(error))
         }
     }
