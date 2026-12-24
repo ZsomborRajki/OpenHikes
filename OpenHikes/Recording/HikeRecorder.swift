@@ -146,6 +146,8 @@ final class HikeRecorder: NSObject {
     /// The subscription to ``PowerStateMonitor/state``, held so that `deinit`
     /// can cancel it.
     @ObservationIgnored var powerStateObservation: Task<Void, Never>?
+    /// Whether a Start is waiting for its answer. The session it makes clears
+    /// it, so it says nothing about a recording under way.
     @ObservationIgnored var startRequested = false {
         didSet { releaseStartWaiters() }
     }
@@ -521,7 +523,7 @@ extension HikeRecorder {
     /// that asked, after this returns, and ending the panel here would take
     /// that reason, and the walk, off a locked phone. The panel still offers
     /// Resume and Stop, so both have to work: see ``reopenRefusedResume()``.
-    private func refuseResume(_ failure: RecordingFailure) {
+    func refuseResume(_ failure: RecordingFailure) {
         fail(failure, endsActivity: false)
         failureIsRefusedResume = true
     }

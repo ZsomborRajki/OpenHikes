@@ -137,7 +137,7 @@ extension HikeRecorder {
     /// still wanted, and one that is not leaves nothing behind: no failure, no
     /// draft, no sensors, and no journal of its own.
     func activateSessionIfPossible() async {
-        guard startRequested, sessionID == nil, activationID == nil else { return }
+        guard startRequested, activationID == nil else { return }
         let activation = UUID()
         activationID = activation
         defer {
@@ -196,7 +196,7 @@ extension HikeRecorder {
     /// Whether the activation that began as `activation` is still the one a
     /// Start is waiting for.
     private func isActivationWanted(_ activation: UUID) -> Bool {
-        activationID == activation && startRequested && sessionID == nil
+        activationID == activation && startRequested
     }
 
     /// Removes the journal an activation began, and only that one: a newer
@@ -522,7 +522,6 @@ extension HikeRecorder {
                 ?? session.metadata.startedAt
         )
         let recoveryLastUpdatedAt = session.metadata.lastUpdatedAt
-        startRequested = true
         try deleteOrphanedRecordingHikes(except: session.metadata.sessionID)
         let recoveredHike = try ensureRecordingHike(
             sessionID: session.metadata.sessionID,
@@ -573,19 +572,34 @@ extension HikeRecorder: CLLocationManagerDelegate {
     ) {
         // A task, because the authorized branch awaits.
         Task { @MainActor [weak self] in
-            guard let self, startRequested else { return }
+            // Running or paused, or a Start waiting for its answer, whose
+            // phase is `.waitingForFix`. A recovery asks for itself once the
+            // journal is read, a save needs no location, and a discard leaves
+            // the phase as it was until its end.
+            guard let self, isCapturingFixes || phase == .paused, !isDiscarding else { return }
             switch source.authorization {
             case .notDetermined: return
-            case .denied: fail(.locationDenied, endLocationUpdates: sessionID != nil)
+            case .denied: locationWasTakenAway(.locationDenied)
             case .authorized:
                 if sessionID != nil {
                     if !source.hasFullAccuracy {
-                        fail(.preciseLocationRequired)
+                        locationWasTakenAway(.preciseLocationRequired)
                     }
                     return
                 }
                 await activateSessionIfPossible()
             }
+        }
+    }
+
+    /// Fails the recording, or refuses the Resume that is waiting: the change
+    /// can be heard inside one tapped on the Lock Screen, whose panel has to
+    /// stay up to say why. See ``refuseResume(_:)``.
+    private func locationWasTakenAway(_ failure: RecordingFailure) {
+        if resumeID == nil {
+            fail(failure, endLocationUpdates: sessionID != nil)
+        } else {
+            refuseResume(failure)
         }
     }
 }

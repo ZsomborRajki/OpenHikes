@@ -562,6 +562,7 @@ extension HikeRecorder {
         clearSessionScopedState()
         unclaimedSeed = nil
         sessionID = id
+        startRequested = false
         sessionStartedAt = startedAt
         fixWindow = RecordingFixWindow(opensAt: startedAt)
         sessionUptimeBase = uptime()
