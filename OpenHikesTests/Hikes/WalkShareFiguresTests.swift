@@ -20,6 +20,7 @@ struct WalkShareFiguresTests {
     private static let metric = Locale(identifier: "de_DE")
 
     private func figures(
+        title: String = "Ridge Loop",
         coveredMeters: Double = 5000,
         walkedMeters: Double = 5000,
         activeSeconds: Double = 3600,
@@ -27,7 +28,7 @@ struct WalkShareFiguresTests {
         completion: Double = 0.5
     ) -> WalkShareFigures {
         WalkShareFigures(
-            title: "Ridge Loop",
+            title: title,
             coveredMeters: coveredMeters,
             walkedMeters: walkedMeters,
             activeSeconds: activeSeconds,
@@ -111,6 +112,7 @@ struct WalkShareFiguresTests {
             card.spokenSummary(of: [.distance], showsDate: true, locale: Self.metric)
                 == "Ridge Loop, \(card.dateText(locale: Self.metric)), Distance \(distance)"
         )
+        #expect(figures(title: "").spokenSummary(of: [.distance], locale: Self.metric) == "Distance \(distance)")
     }
 
     /// Over the whole route the walk's climb is the trail's, through the same

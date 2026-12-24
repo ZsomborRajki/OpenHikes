@@ -114,9 +114,11 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
         showsDate: Bool = false,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        let lead = [title] + (showsDate ? [dateText(locale: locale)] : [])
-        return (lead + shown.compactMap { stat in value(of: stat, locale: locale).map { "\(stat.name) \($0)" } })
-            .joined(separator: ", ")
+        // An imported file can leave a hike without a name.
+        let name = title.isEmpty ? [] : [title]
+        let day = showsDate ? [dateText(locale: locale)] : []
+        let printed = shown.compactMap { stat in value(of: stat, locale: locale).map { "\(stat.name) \($0)" } }
+        return (name + day + printed).joined(separator: ", ")
     }
 }
 

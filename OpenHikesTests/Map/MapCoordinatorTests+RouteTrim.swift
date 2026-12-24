@@ -159,16 +159,30 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    /// The two handles' views, on a map with nothing else on it.
+    private func handleViews(
+        of session: RouteTrimSession,
+        by coordinator: MapView.Coordinator,
+        on map: MKMapView
+    ) throws -> (start: MKAnnotationView, end: MKAnnotationView) {
+        coordinator.applyRouteTrim(session, on: map)
+        let start = try #require(coordinator.routeTrimMap.startHandle)
+        let end = try #require(coordinator.routeTrimMap.endHandle)
+        return (
+            try #require(coordinator.routeTrimHandleView(for: start, on: map)),
+            try #require(coordinator.routeTrimHandleView(for: end, on: map))
+        )
+    }
+
     /// On a loop, where nothing but what they say tells the two apart.
-    @Test("a handle says which end it is and how far along it stands, after each of VoiceOver's steps too")
+    @Test("a handle says which end it is and how far along it stands, after VoiceOver's steps too")
     func aHandleSaysWhereItStands() async throws {
+        let session = RouteTrimSession()
+        await session.load(Fixture.loopRoute)
         let coordinator = MapView.Coordinator()
-        let (map, session) = await trimming(coordinator, route: Fixture.loopRoute)
-        defer { detach(map) }
-        let startHandle = try #require(coordinator.routeTrimMap.startHandle)
-        let endHandle = try #require(coordinator.routeTrimMap.endHandle)
-        let start = try #require(coordinator.mapView(map, viewFor: startHandle))
-        let end = try #require(coordinator.mapView(map, viewFor: endHandle))
+        let map = MKMapView()
+        defer { coordinator.applyRouteTrim(nil, on: map) }
+        let (start, end) = try handleViews(of: session, by: coordinator, on: map)
         let whole = HikeFormat.length(session.totalMeters)
 
         #expect(start.accessibilityLabel == "Start of route")
@@ -179,10 +193,34 @@ extension MapCoordinatorTests {
         // Enough steps for the figure to change however it is rounded.
         for _ in 0..<10 { end.accessibilityDecrement() }
 
-        #expect(session.endMeters < session.totalMeters)
-        #expect(end.accessibilityValue == HikeFormat.length(session.endMeters))
-        #expect(end.accessibilityValue != whole)
         #expect(start.accessibilityValue == HikeFormat.length(0))
+        #expect(end.accessibilityValue != whole)
+        #expect(end.accessibilityValue == HikeFormat.length(session.endMeters))
+    }
+
+    @Test("the handles say they mark a stretch while they pick one out, and the route again after")
+    func theHandlesSayWhatTheyPickOut() async throws {
+        let session = RouteTrimSession()
+        await session.load(Fixture.ridgeRoute)
+        let coordinator = MapView.Coordinator()
+        let map = MKMapView()
+        defer { coordinator.applyRouteTrim(nil, on: map) }
+
+        await session.beginStretch()
+        let picking = try handleViews(of: session, by: coordinator, on: map)
+        let handle = coordinator.routeTrimMap.endHandle
+
+        #expect(picking.start.accessibilityLabel == "Start of stretch")
+        #expect(picking.start.accessibilityValue == HikeFormat.length(session.startMeters))
+        #expect(picking.end.accessibilityLabel == "End of stretch")
+        #expect(picking.end.accessibilityValue == HikeFormat.length(session.endMeters))
+
+        await session.endStretch()
+        let after = try handleViews(of: session, by: coordinator, on: map)
+
+        #expect(coordinator.routeTrimMap.endHandle !== handle, "a handle is named as its view is made")
+        #expect(after.start.accessibilityLabel == "Start of route")
+        #expect(after.end.accessibilityLabel == "End of route")
     }
 
     /// A hike trimmed before has less of a line on the map than a handle can
