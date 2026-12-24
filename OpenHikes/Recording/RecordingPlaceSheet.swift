@@ -100,7 +100,7 @@ struct RecordingPlaceSheet: View {
         }
         .task {
             guard let source, let coordinate else { return }
-            finder.start(around: coordinate, excluding: hike.places, from: source)
+            finder.start(around: coordinate, held: hike.places, from: source)
         }
         .onDisappear { finder.cancel() }
         .accessibilityIdentifier("recording-place-sheet")
@@ -108,29 +108,39 @@ struct RecordingPlaceSheet: View {
 
     private func mappedSection(at coordinate: CLLocationCoordinate2D) -> some View {
         Section {
-            ForEach(finder.suggestions) { place in
-                Button { add(place) } label: {
-                    HStack(spacing: 12) {
-                        TrailPlaceRowView(row: TrailPlaceRow(place: place, anchor: nil))
-                        Text(Self.distance(from: coordinate, to: place))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
+            ForEach(finder.suggestions) { entry in
+                if entry.isAdded {
+                    mappedRow(entry, from: coordinate)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("recording-place-added")
+                } else {
+                    Button { add(entry.row.place) } label: { mappedRow(entry, from: coordinate) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("recording-place-suggestion")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("recording-place-suggestion")
             }
-            if finder.suggestions.isEmpty { noSuggestionsRow }
+            if !finder.offersPlace { searchRow }
         } header: {
             Text("Mapped Here")
         } footer: {
-            if case .failed(let outage) = finder.phase, !finder.suggestions.isEmpty {
+            if case .failed(let outage) = finder.phase, finder.offersPlace {
                 Text(TrailPointNotice.outage(outage).caption.text)
             }
         }
     }
 
-    @ViewBuilder private var noSuggestionsRow: some View {
+    private func mappedRow(_ entry: TrailPlaceAroundEntry, from coordinate: CLLocationCoordinate2D) -> some View {
+        HStack(spacing: 12) {
+            TrailPlaceRowView(row: entry.row)
+            Text(Self.distance(from: coordinate, to: entry.row.place))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            if entry.isAdded { PlaceOnHikeMark() }
+        }
+    }
+
+    /// How the search stands, while the list has nothing to add.
+    @ViewBuilder private var searchRow: some View {
         switch finder.phase {
         case .idle, .searching:
             HStack(spacing: 8) {
@@ -138,8 +148,10 @@ struct RecordingPlaceSheet: View {
                 Text("Looking on OpenStreetMap…").foregroundStyle(.secondary)
             }
         case .found:
-            Text("Nothing mapped right here.")
-                .foregroundStyle(.secondary)
+            if finder.suggestions.isEmpty {
+                Text("Nothing mapped right here.")
+                    .foregroundStyle(.secondary)
+            }
         case .failed(let outage):
             Text(TrailPointNotice.outage(outage).caption.text)
                 .foregroundStyle(.secondary)

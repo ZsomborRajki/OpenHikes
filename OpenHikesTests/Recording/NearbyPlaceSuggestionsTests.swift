@@ -3,7 +3,7 @@
 //  OpenHikesTests
 //
 //  What the recording screen's *Add Place* offers from OpenStreetMap: what is
-//  within reach of where the hiker stands, nearest first, and nothing the
+//  within reach of where the hiker stands, nearest first, and which of it the
 //  walk already has.
 //
 
@@ -40,19 +40,49 @@ struct NearbyPlaceSuggestionsTests {
         let nearer = Self.place(2, metersNorth: 5)
         let far = Self.place(3, metersNorth: NearbyPlaceSuggestions.matchRadiusMeters + 50)
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: [near, far, nearer], around: Self.here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: [near, far, nearer], around: Self.here, held: [])
 
-        #expect(offered.map(\.osm?.elementID) == [2, 1])
+        #expect(offered.map(\.row.place.osm?.elementID) == [2, 1])
     }
 
-    @Test("an element the walk already has is not offered again, but its neighbour is")
-    func heldElementIsLeftOut() {
+    @Test("an element the walk already has keeps its place on the list, marked, and its neighbour is offered")
+    func heldElementIsMarked() {
         let hut = Self.place(1, metersNorth: 10)
         let spring = Self.place(2, metersNorth: 12)
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: [hut, spring], around: Self.here, excluding: [hut])
+        let offered = NearbyPlaceSuggestions.suggestions(from: [spring, hut], around: Self.here, held: [hut])
 
-        #expect(offered.map(\.osm?.elementID) == [2])
+        #expect(offered.map(\.row.place.osm?.elementID) == [1, 2])
+        #expect(offered.map(\.isAdded) == [true, false])
+    }
+
+    @Test("a place is marked from the moment it is added, and offered again once it is removed")
+    func addedAndRemovedAgain() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let hut = Self.place(1, metersNorth: 10)
+        func marks() -> [Bool] {
+            NearbyPlaceSuggestions.suggestions(from: [hut], around: Self.here, held: hike.places).map(\.isAdded)
+        }
+        #expect(marks() == [false])
+
+        try HikePlaceChange.add(hut, to: hike, in: context)
+        #expect(marks() == [true])
+
+        try HikePlaceChange.remove(id: hut.id, from: hike, in: context)
+        #expect(marks() == [false])
+    }
+
+    /// A place the hiker made is not the map's, wherever it stands.
+    @Test("a place of the hiker's own at the same spot neither marks the mapped one nor joins the list")
+    func ownPlaceMarksNothing() {
+        let hut = Self.place(1, metersNorth: 0, name: "Hut")
+        let own = TrailPlace(coordinate: Self.here, name: "Hut", symbol: .shelter)
+
+        let offered = NearbyPlaceSuggestions.suggestions(from: [hut], around: Self.here, held: [own])
+
+        #expect(offered.map(\.row.place.osm?.elementID) == [1])
+        #expect(offered.map(\.isAdded) == [false])
     }
 
     @Test("one element answered twice is offered once, and a place with no element is not a suggestion")
@@ -60,7 +90,7 @@ struct NearbyPlaceSuggestionsTests {
         let hut = Self.place(1, metersNorth: 10)
         let handMade = TrailPlace(coordinate: Self.here, name: "Mine")
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: [hut, hut, handMade], around: Self.here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: [hut, hut, handMade], around: Self.here, held: [])
 
         #expect(offered.count == 1)
     }
@@ -79,9 +109,9 @@ struct NearbyPlaceSuggestionsTests {
             Self.place(2, metersNorth: 1, name: "B again"),
         ]
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, held: [])
 
-        #expect(offered.map(\.name) == ["B", "C", "A"])
+        #expect(offered.map(\.row.place.name) == ["B", "C", "A"])
     }
 
     /// An element is claimed before its distance is measured, so a first
@@ -96,9 +126,9 @@ struct NearbyPlaceSuggestionsTests {
             Self.place(2, metersNorth: 20, name: "Other"),
         ]
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, held: [])
 
-        #expect(offered.map(\.name) == ["Other"])
+        #expect(offered.map(\.row.place.name) == ["Other"])
     }
 
     @Test("a node and a way with the same number are two elements")
@@ -110,28 +140,31 @@ struct NearbyPlaceSuggestionsTests {
         let offered = NearbyPlaceSuggestions.suggestions(
             from: [node, way, relation],
             around: Self.here,
-            excluding: [Self.place(7, metersNorth: 0, type: "way")]
+            held: [Self.place(7, metersNorth: 0, type: "way")]
         )
 
-        #expect(offered.map(\.name) == ["Node", "Relation"])
+        #expect(offered.map(\.row.place.name) == ["Node", "Way", "Relation"])
+        #expect(offered.map(\.isAdded) == [false, true, false])
     }
 
     /// An element is its type and number, not what the map says about it. The
-    /// walk's copy of the hut was read when it was marked, and the map may say
-    /// more about the hut today; a repeat that says more is still a repeat.
+    /// walk's copy of the hut was read when it was marked, and the map may call
+    /// the hut something else today; a repeat that says more is still a repeat.
     @Test("what the map says about an element does not make it another one")
     func factsAreNotPartOfTheElement() {
         let water = [TrailPlaceFact(kind: .drinkingWater, value: "yes")]
-        let marked = Self.place(1, metersNorth: 10, name: "Hut")
+        var marked = Self.place(1, metersNorth: 10, name: "Hut")
+        marked.symbol = .camp
         let found = [
-            Self.place(1, metersNorth: 10, name: "Hut", facts: water),
+            Self.place(1, metersNorth: 10, name: "New Hut", facts: water),
             Self.place(2, metersNorth: 12, name: "Spring"),
             Self.place(2, metersNorth: 12, name: "Spring again", facts: water),
         ]
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, excluding: [marked])
+        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, held: [marked])
 
-        #expect(offered.map(\.name) == ["Spring"])
+        #expect(offered.map(\.row.place.name) == ["New Hut", "Spring"])
+        #expect(offered.map(\.isAdded) == [true, false])
     }
 
     /// The hut and its spring mapped on the same spot are two things to
@@ -141,11 +174,22 @@ struct NearbyPlaceSuggestionsTests {
         let hut = Self.place(1, metersNorth: 10, name: "Hut")
         let spring = Self.place(2, metersNorth: 10, name: "Spring")
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: [hut, spring], around: Self.here, excluding: [])
-        let reversed = NearbyPlaceSuggestions.suggestions(from: [spring, hut], around: Self.here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: [hut, spring], around: Self.here, held: [])
+        let reversed = NearbyPlaceSuggestions.suggestions(from: [spring, hut], around: Self.here, held: [])
 
-        #expect(offered.map(\.name) == ["Hut", "Spring"])
-        #expect(reversed.map(\.name) == ["Spring", "Hut"])
+        #expect(offered.map(\.row.place.name) == ["Hut", "Spring"])
+        #expect(reversed.map(\.row.place.name) == ["Spring", "Hut"])
+    }
+
+    @Test("of two elements at one spot, only the one on the walk is marked, and neither moves")
+    func samePositionMarksOnlyTheHeldElement() {
+        let hut = Self.place(1, metersNorth: 10, name: "Hut")
+        let spring = Self.place(2, metersNorth: 10, name: "Spring")
+
+        let offered = NearbyPlaceSuggestions.suggestions(from: [spring, hut], around: Self.here, held: [hut])
+
+        #expect(offered.map(\.row.place.name) == ["Spring", "Hut"])
+        #expect(offered.map(\.isAdded) == [false, true])
     }
 
     /// Equally near, the first answered are offered and the rest are cut,
@@ -154,32 +198,37 @@ struct NearbyPlaceSuggestionsTests {
     func equallyNearKeepAnswerOrder() {
         let found = (1...12).reversed().map { Self.place(Int64($0), metersNorth: 10) }
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: found, around: Self.here, held: [])
 
-        #expect(offered.compactMap(\.osm?.elementID) == Array((5...12).reversed()))
+        #expect(offered.compactMap(\.row.place.osm?.elementID) == Array((5...12).reversed()))
     }
 
     @Test("repeats do not use up the short list")
     func repeatsDoNotSpendTheCap() {
         let repeats = Array(repeating: Self.place(1, metersNorth: 1), count: 20)
         let others = (2...20).map { Self.place(Int64($0), metersNorth: Double($0)) }
-
-        let offered = NearbyPlaceSuggestions.suggestions(from: repeats + others, around: Self.here, excluding: [])
-
-        #expect(offered.compactMap(\.osm?.elementID) == Array(1...Int64(NearbyPlaceSuggestions.maximumSuggestions)))
-    }
-
-    /// What the walk already has is left out before the list is cut, so
-    /// holding the nearest few still leaves a full list of the rest.
-    @Test("held elements do not use up the short list")
-    func heldElementsDoNotSpendTheCap() {
-        let held = (1...3).map { Self.place(Int64($0), metersNorth: Double($0)) }
-        let others = (4...20).map { Self.place(Int64($0), metersNorth: Double($0)) }
         let cap = Int64(NearbyPlaceSuggestions.maximumSuggestions)
 
-        let offered = NearbyPlaceSuggestions.suggestions(from: held + others, around: Self.here, excluding: held)
+        let offered = NearbyPlaceSuggestions.suggestions(from: repeats + others, around: Self.here, held: [])
 
-        #expect(offered.compactMap(\.osm?.elementID) == Array(4...(3 + cap)))
+        #expect(offered.compactMap(\.row.place.osm?.elementID) == Array(1...cap))
+    }
+
+    /// The walk has the nearest few and one past the last that can be added,
+    /// where the list has ended.
+    @Test("held elements do not use up the short list")
+    func heldElementsDoNotSpendTheCap() {
+        let found = (1...20).map { Self.place(Int64($0), metersNorth: Double($0)) }
+        let cap = NearbyPlaceSuggestions.maximumSuggestions
+
+        let offered = NearbyPlaceSuggestions.suggestions(
+            from: found,
+            around: Self.here,
+            held: Array(found.prefix(3) + found.suffix(1))
+        )
+
+        #expect(offered.compactMap(\.row.place.osm?.elementID) == Array(1...Int64(3 + cap)))
+        #expect(offered.map(\.isAdded) == Array(repeating: true, count: 3) + Array(repeating: false, count: cap))
     }
 
     // MARK: The finder
@@ -191,9 +240,9 @@ struct NearbyPlaceSuggestionsTests {
         let finder = NearbyPlaceFinder()
 
         let source = NearbySource(stored: [stored], live: [live])
-        await finder.start(around: Self.here, excluding: [], from: source).value
+        await finder.start(around: Self.here, held: [], from: source).value
 
-        #expect(finder.suggestions.map(\.osm?.elementID) == [2])
+        #expect(finder.suggestions.map(\.row.place.osm?.elementID) == [2])
         #expect(finder.phase == .found)
     }
 
@@ -202,7 +251,7 @@ struct NearbyPlaceSuggestionsTests {
         let finder = NearbyPlaceFinder()
         #expect(finder.phase == .idle)
 
-        let search = finder.start(around: Self.here, excluding: [], from: NearbySource())
+        let search = finder.start(around: Self.here, held: [], from: NearbySource())
         #expect(finder.phase == .searching)
 
         await search.value
@@ -223,11 +272,11 @@ struct NearbyPlaceSuggestionsTests {
     func refusalWithNothingStored(error: any Error, outage: CuratedTrailOutage) async {
         let finder = NearbyPlaceFinder()
 
-        await finder.start(around: Self.here, excluding: [], from: NearbySource(refusal: error)).value
+        await finder.start(around: Self.here, held: [], from: NearbySource(refusal: error)).value
         #expect(finder.suggestions.isEmpty)
         #expect(finder.phase == .failed(outage))
 
-        let again = finder.start(around: Self.here, excluding: [], from: NearbySource())
+        let again = finder.start(around: Self.here, held: [], from: NearbySource())
         #expect(finder.phase == .searching)
         await again.value
         #expect(finder.phase == .found)
@@ -240,16 +289,44 @@ struct NearbyPlaceSuggestionsTests {
 
         let refusal = TrailGraphProviderError.server(statusCode: NearbySource.gatewayTimeout)
         let source = NearbySource(stored: [stored], refusal: refusal)
-        await finder.start(around: Self.here, excluding: [], from: source).value
+        await finder.start(around: Self.here, held: [], from: source).value
 
-        #expect(finder.suggestions.map(\.osm?.elementID) == [1])
+        #expect(finder.suggestions.map(\.row.place.osm?.elementID) == [1])
         #expect(finder.phase == .failed(.busy))
+    }
+
+    @Test(
+        "a spot whose only place is on the walk has nothing to add, and is not a spot with nothing mapped",
+        arguments: [nil, URLError(.notConnectedToInternet)]
+    )
+    func onlyHeldPlacesFound(refusal: URLError?) async {
+        let hut = Self.place(1, metersNorth: 10)
+        let finder = NearbyPlaceFinder()
+
+        let source = NearbySource(stored: [hut], live: [hut], refusal: refusal)
+        await finder.start(around: Self.here, held: [hut], from: source).value
+
+        #expect(finder.suggestions.map(\.isAdded) == [true])
+        #expect(!finder.offersPlace)
+        #expect(finder.phase == (refusal == nil ? .found : .failed(.unavailable)))
+    }
+
+    @Test("a list with a place to add offers one, whatever else on it the walk has")
+    func offersThePlaceTheWalkLacks() async {
+        let hut = Self.place(1, metersNorth: 10)
+        let spring = Self.place(2, metersNorth: 12)
+        let finder = NearbyPlaceFinder()
+        #expect(!finder.offersPlace)
+
+        await finder.start(around: Self.here, held: [hut], from: NearbySource(live: [hut, spring])).value
+
+        #expect(finder.offersPlace)
     }
 
     @Test("the list is short")
     func listIsCapped() {
         let many = (1...20).map { Self.place(Int64($0), metersNorth: Double($0)) }
-        let offered = NearbyPlaceSuggestions.suggestions(from: many, around: Self.here, excluding: [])
+        let offered = NearbyPlaceSuggestions.suggestions(from: many, around: Self.here, held: [])
         #expect(offered.count == NearbyPlaceSuggestions.maximumSuggestions)
     }
 }

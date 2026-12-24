@@ -191,11 +191,11 @@ struct PlaceSearchOfflineTests {
                 limit: TrailPointQuery.maximumStoredResults
             )
             let finder = NearbyPlaceFinder()
-            await finder.start(around: Self.atTheHut, excluding: [], from: network.source).value
+            await finder.start(around: Self.atTheHut, held: [], from: network.source).value
 
             #expect(before.compactMap(\.osm?.elementID) == [2], "what is offered before the search answers")
-            #expect(finder.suggestions.map(\.name) == ["Triglavski dom na Kredarici"])
-            #expect(finder.suggestions.first?.osm?.elementType == "way")
+            #expect(finder.suggestions.map(\.row.place.name) == ["Triglavski dom na Kredarici"])
+            #expect(finder.suggestions.first?.row.place.osm?.elementType == "way")
             #expect(finder.phase == .found)
             #expect(await network.overpass.requestCount == 0)
         }

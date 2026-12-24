@@ -55,7 +55,7 @@ enum TrailPlaceReach: Hashable, Identifiable {
     }
 }
 
-struct TrailPlaceAroundEntry: Identifiable, Equatable {
+nonisolated struct TrailPlaceAroundEntry: Identifiable, Equatable {
     let row: TrailPlaceRow
     let isAdded: Bool
 
