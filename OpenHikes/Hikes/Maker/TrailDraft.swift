@@ -32,31 +32,6 @@ import OpenHikesData
 
 @Observable
 final class TrailDraft {
-    /// Starts the one task that ranks the places. See ``rankPlaces()``.
-    init() {
-        let (requests, continuation) = AsyncStream.makeStream(
-            of: PlaceRanking.self,
-            // Only the newest matters: a leg that lands while a ranking runs
-            // has put that ranking's line out of date.
-            bufferingPolicy: .bufferingNewest(1)
-        )
-        rankings = continuation
-        Task { [weak self] in
-            for await request in requests {
-                let rows = await TrailPlaceOrder.rows(request.places, along: request.legs)
-                guard let self else { return }
-                // A ranking asked for since, or a draft with nothing left to
-                // rank, has the last word.
-                guard request.revision == rankRevision else { continue }
-                placeRows = rows
-            }
-        }
-    }
-
-    /// Non-isolated, so that releasing the last reference never requires the
-    /// main actor. Finishing the rankings ends the task that reads them.
-    nonisolated deinit { rankings.finish() }
-
     /// The points, in route order.
     private(set) var waypoints: [TrailWaypoint] = []
 
@@ -97,12 +72,9 @@ final class TrailDraft {
     /// edit.
     private(set) var placeRows: [TrailPlaceRow] = []
 
-    /// Where rankings are asked for. See ``init()``.
-    private let rankings: AsyncStream<PlaceRanking>.Continuation
-
-    /// Which ranking was asked for last. An older one that finishes after it is
-    /// not published.
-    @ObservationIgnored private var rankRevision = 0
+    /// The ranking asked for last. Readable because a cancelled one finishes
+    /// with no effect a suite could wait on.
+    @ObservationIgnored private(set) var ranking: Task<Void, Never>?
 
     /// The point under a finger. **Untracked, deliberately**: see the file
     /// header.
@@ -496,13 +468,24 @@ final class TrailDraft {
     /// thousand points is over a hundred thousand projections, asked again for
     /// every leg that lands. With no places or no line there is nothing to
     /// project, and it is settled here.
+    ///
+    /// **One at a time**: a cancelled ranking already under way runs to its
+    /// end, so the next waits for it. Side by side, thirty legs answered in a
+    /// row took up to eight times the processor time.
     private func rankPlaces() {
-        rankRevision &+= 1
+        let overtaken = ranking
+        overtaken?.cancel()
         guard !places.isEmpty, !legs.isEmpty else {
             placeRows = places.map { TrailPlaceRow(place: $0, anchor: nil) }
             return
         }
-        rankings.yield(PlaceRanking(places: places, legs: legs, revision: rankRevision))
+        ranking = Task { [weak self, places, legs] in
+            await overtaken?.value
+            guard !Task.isCancelled else { return }
+            let rows = await TrailPlaceOrder.rows(places, along: legs)
+            guard !Task.isCancelled else { return }
+            self?.placeRows = rows
+        }
     }
 
     /// One running total per waypoint: `0` for the first point, then the total
@@ -809,13 +792,6 @@ extension TrailDraft {
         drag = nil
         dragRevision &+= 1
     }
-}
-
-/// One ranking asked of the task in ``TrailDraft/init()``.
-nonisolated struct PlaceRanking: Sendable {
-    let places: [TrailPlace]
-    let legs: [TrailLeg]
-    let revision: Int
 }
 
 nonisolated extension TrailPlaceOrder {
