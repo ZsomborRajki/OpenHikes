@@ -48,7 +48,7 @@ struct HikeDeleteRow: View {
             Button(prompt?.confirmTitle ?? "", role: .destructive) { onDelete(hike) }
             // Above Cancel, as in the list's question.
             ForEach(prompt?.removalRequests ?? []) { request in
-                Button(request.askFirstTitle) { onWithdraw(request) }
+                Button(request.askFirstTitle) { onWithdraw(request.current(on: hike)) }
             }
             Button("Cancel", role: .cancel) { /* intentionally empty */ }
         } message: {

@@ -162,7 +162,7 @@ struct MapSheetHikes: View, Equatable {
             // Above Cancel: the way out of this dialog that keeps the record
             // names a request needs, which are on the `Hike` row and nowhere else.
             ForEach(prompt?.removalRequests ?? []) { request in
-                Button(request.askFirstTitle) { onWithdraw(request) }
+                Button(request.askFirstTitle) { onWithdraw(request.current(on: hike)) }
             }
             Button("Cancel", role: .cancel) { /* intentionally empty */ }
         } message: { _ in
