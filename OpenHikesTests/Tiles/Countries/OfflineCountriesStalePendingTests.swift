@@ -8,7 +8,7 @@
 //  and the entry goes, with no failed download offering Try Again for what
 //  is already drawn. An entry for a newer build, or for a part the hiker
 //  added, is still a download owed, and is picked up as one. A file the build
-//  gained, which nobody asked for, is `OfflineCountriesGainedFileTests`'.
+//  gained, which nobody asked for, is `OfflineCountriesUnaskedFileTests`'.
 //
 
 import Foundation

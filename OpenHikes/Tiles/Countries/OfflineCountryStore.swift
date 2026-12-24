@@ -122,6 +122,11 @@ nonisolated struct OfflineCountryStore: Sendable {
         stagingDirectory.appending(path: file.fileName)
     }
 
+    /// Whether `file` has landed whole in staging, still to be checked.
+    func isStaged(_ file: OfflineCountryManifest.File) -> Bool {
+        FileManager.default.fileExists(atPath: stagedURL(for: file).path)
+    }
+
     // MARK: - Changes
 
     /// Moves staged files into place, all or none. Call only once every one has
