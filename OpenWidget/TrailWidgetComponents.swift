@@ -59,7 +59,7 @@ struct TrailWidgetLayout: Equatable {
 /// chips and the temperature share about 131 points, and truncate. Hidden from
 /// VoiceOver, because the widget's one element speaks
 /// ``TrailWidgetMetric/accessibilityPhrase`` for each.
-struct TrailWidgetMetricRow: View {
+struct TrailWidgetMetricColumn: View {
     let metrics: [TrailWidgetMetric]
     let onMap: Bool
 
@@ -123,7 +123,7 @@ struct TrailWidgetHeaderRow<Leading: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: HeaderMetrics.spacing) {
             leading
             Spacer(minLength: 0)
-            TrailWidgetMetricRow(metrics: metrics, onMap: onMap)
+            TrailWidgetMetricColumn(metrics: metrics, onMap: onMap)
         }
         .lineLimit(1)
         .minimumScaleFactor(HeaderMetrics.minimumScale)

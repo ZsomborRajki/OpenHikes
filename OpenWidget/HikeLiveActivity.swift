@@ -115,8 +115,11 @@ struct HikeLiveActivity: Widget {
                     onMap: false
                 )
             }
-            TrailWidgetMetricRow(metrics: presentation.metrics, onMap: false)
+            HikeActivityMetricRow(metrics: presentation.metrics)
         }
+        // For the chips, as on the banner for the headline.
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, HikeActivityLayout.expandedBottomPadding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
         .accessibilityValue(presentation.accessibilityValue)
