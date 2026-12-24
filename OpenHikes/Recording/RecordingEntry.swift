@@ -23,8 +23,7 @@
 //
 //  The recording screen's own Start goes through here as well — see
 //  ``RecordingCard`` — because that screen can be up with nothing recording
-//  on this phone: a row carrying another device's draft opens it. Asking the
-//  recorder from there began a recording beside a paused walk (#1310). Its
+//  on this phone: a row carrying another device's draft opens it. Start's
 //  request for the screen then asks for the one already up, which a widget
 //  tap on it does too, and which selects the recording just started.
 //

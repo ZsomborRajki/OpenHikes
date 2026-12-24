@@ -10,9 +10,7 @@
 //  behind it is (``WeatherSky``). `colorScheme` is set for everything here, and
 //  nothing asks the system which appearance it is in.
 //
-//  Presented from inside the map sheet's contents, or from a place card over
-//  them, because a sheet attached to the badge or the map never appears: see
-//  ``MapControlModals``.
+//  Attached to the sheet's contents or a place card: see ``MapControlModals``.
 //
 
 import Foundation

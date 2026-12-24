@@ -10,9 +10,7 @@
 import SwiftUI
 
 extension View {
-    /// Attaches *Map Modes* to `presenter`, the map sheet's contents or a place
-    /// card, and never to the view that presents the sheet: see
-    /// ``MapControlModals``.
+    /// Attached to the sheet's contents or a place card: see ``MapControlModals``.
     func mapModesSheet(
         _ modals: MapControlModals,
         from presenter: MapControlModals.Presenter,
