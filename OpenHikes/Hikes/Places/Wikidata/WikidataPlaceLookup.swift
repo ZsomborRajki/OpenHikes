@@ -78,7 +78,7 @@ final class WikidataPlaceLookup {
             return nil
         } catch {
             Self.logger.info(
-                "Wikidata could not be asked about a place: \(String(describing: error), privacy: .public)"
+                "Wikidata could not be asked about a place: \(error.publicLogText, privacy: .public)"
             )
             return nil
         }

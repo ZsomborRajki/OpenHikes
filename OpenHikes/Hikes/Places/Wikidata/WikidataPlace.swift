@@ -85,8 +85,9 @@ nonisolated protocol WikidataPlaceSourcing: Sendable {
     func place(_ item: String) async throws -> WikidataPlace?
 }
 
-/// Why asking produced nothing usable. Logged, and never shown to a hiker.
-nonisolated enum WikidataPlaceFailure: Error, Equatable {
+/// Why asking produced nothing usable.
+nonisolated enum WikidataPlaceFailure: LogOnlyError, Equatable {
+    /// MediaWiki's code alone, because its `info` names the item asked about.
     case refused(code: String)
     case server(statusCode: Int)
 }
