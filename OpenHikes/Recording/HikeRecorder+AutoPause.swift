@@ -244,7 +244,8 @@ extension HikeRecorder {
             at: lastAcceptedPoint?.coordinate,
             on: clock()
         )
-        // The notice stops saying the recording resumes by itself.
+        // Redraws ``energyNotice``: the phase stays, and `autoPause` is not
+        // observed.
         _ = resolvedEnergyProfile()
         // Behind whatever the journal is still writing of the pause.
         journalQueue.enqueue { [weak self] in

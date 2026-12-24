@@ -95648,118 +95648,6 @@
         }
       }
     },
-    "Paused — checking now and then in case you set off again." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pozastaveno – průběžně se kontroluje, zda jste znovu vyrazili."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausiert – prüft ab und zu, ob du wieder losgehst."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Σε παύση – γίνεται έλεγχος κατά διαστήματα σε περίπτωση που ξεκινήσετε ξανά."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa: se comprueba de vez en cuando por si vuelves a ponerte en marcha."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pause – vérification de temps en temps au cas où vous repartiriez."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pauzirano – povremeno se provjerava jeste li ponovno krenuli."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Szüneteltetve – időnként ellenőrzi, hogy elindult-e újra."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In pausa – con un controllo di tanto in tanto, nel caso tu riparta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一時停止中。再び歩き出したときのために、ときどき確認しています。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gepauzeerd – af en toe wordt gecontroleerd of je weer vertrekt."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wstrzymano – OpenHikes sprawdza co jakiś czas, czy ruszasz dalej."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausada — verificando de vez em quando se você voltou a andar."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Em pausa — a verificar de vez em quando se voltou a andar."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "În pauză – se verifică din când în când dacă porniți din nou."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На паузе — время от времени проверяется, не двинулись ли вы дальше."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausad – kontrollerar då och då om du går vidare."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duraklatıldı – yeniden yola koyulmanız ihtimaline karşı ara sıra denetleniyor."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Призупинено — час від часу перевіряється, чи ви не рушили далі."
-          }
-        }
-      }
-    },
     "Pauses a recording when you stop somewhere for five minutes, and resumes it when you walk on." : {
       "localizations" : {
         "cs" : {
@@ -112251,114 +112139,114 @@
         }
       }
     },
-    "Resume it, stop to save it, or discard it below." : {
+    "Resume it, or stop it if your hike is over." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokračujte v něm, zastavte ho a uložte, nebo ho níže zahoďte."
+            "value" : "Pokračujte v něm, nebo ho zastavte, pokud je túra u konce."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze sie fort, beende sie zum Speichern oder verwirf sie unten."
+            "value" : "Setze sie fort oder beende sie, wenn deine Wanderung vorbei ist."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Συνεχίστε την, διακόψτε την για να αποθηκευτεί ή απορρίψτε την παρακάτω."
+            "value" : "Συνεχίστε την ή διακόψτε την αν η πεζοπορία σας τελείωσε."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reanúdala, detenla para guardarla o descártala abajo."
+            "value" : "Reanúdala, o detenla si has terminado la excursión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reprenez-le, arrêtez-le pour le sauvegarder ou supprimez-le ci-dessous."
+            "value" : "Reprenez-le, ou arrêtez-le si votre randonnée est terminée."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nastavite je, zaustavite kako biste je spremili ili je odbacite u nastavku."
+            "value" : "Nastavite je ili je zaustavite ako je tura gotova."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Folytathatja, a mentéshez leállíthatja, vagy alább elvetheti."
+            "value" : "Folytassa, vagy állítsa le, ha a túrája véget ért."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Riprendila, interrompila per salvarla oppure scartala qui sotto."
+            "value" : "Riprendila, oppure interrompila se l’escursione è finita."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再開するか、停止して保存するか、下で破棄してください。"
+            "value" : "再開するか、ハイキングが終わった場合は停止してください。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hervat haar, stop om haar te bewaren of verwijder haar hieronder."
+            "value" : "Hervat haar, of stop haar als je wandeling voorbij is."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wznów je, zatrzymaj, aby je zapisać, albo odrzuć poniżej."
+            "value" : "Wznów je albo zatrzymaj, jeśli to koniec wędrówki."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retome, pare para salvar ou descarte abaixo."
+            "value" : "Retome, ou pare se sua trilha terminou."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retome, pare para guardar ou elimine abaixo."
+            "value" : "Retome, ou pare se a sua caminhada terminou."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuați-o, opriți-o pentru a o salva sau abandonați-o mai jos."
+            "value" : "Continuați-o sau opriți-o, dacă drumeția s-a încheiat."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Возобновите ее, остановите, чтобы сохранить, или удалите ниже."
+            "value" : "Возобновите ее или остановите, если поход окончен."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Återuppta den, stoppa för att spara den eller kasta den nedan."
+            "value" : "Återuppta den, eller stoppa den om din vandring är slut."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sürdürün, kaydetmek için durdurun ya da aşağıdan silin."
+            "value" : "Sürdürün ya da yürüyüşünüz bittiyse durdurun."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поновіть його, зупиніть, щоб зберегти, або видаліть нижче."
+            "value" : "Поновіть його або зупиніть, якщо похід завершено."
           }
         }
       }

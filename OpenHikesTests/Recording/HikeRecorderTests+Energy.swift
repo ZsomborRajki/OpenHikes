@@ -21,11 +21,7 @@ import Testing
 extension HikeRecorderTests {
     @Test("A session starts at the profile the conditions call for")
     func startAppliesTheCurrentProfile() async throws {
-        let monitor = PowerStateMonitor(
-            read: { PowerState(isLowPowerModeEnabled: true) },
-            observesNotifications: false
-        )
-        let hikeRecorder = makeRecorder(powerMonitor: monitor)
+        let hikeRecorder = makeRecorder(powerMonitor: Self.lowPowerMonitor())
 
         await hikeRecorder.start()
 
@@ -33,7 +29,7 @@ extension HikeRecorderTests {
         #expect(applied.desiredAccuracy == RecordingEnergyPolicy.conservingAccuracy)
         #expect(hikeRecorder.energyProfile == applied)
         #expect(
-            hikeRecorder.energyProfile.reason != nil,
+            hikeRecorder.energyNotice != nil,
             "the recording screen has nothing to show the hiker otherwise"
         )
     }
@@ -116,5 +112,92 @@ extension HikeRecorderTests {
 
         #expect(hikeRecorder.isCapturingFixes == false)
         #expect(hikeRecorder.resolvedEnergyProfile() == .precise)
+    }
+
+    // MARK: - What the screen says of it
+
+    private static func lowPowerMonitor() -> PowerStateMonitor {
+        PowerStateMonitor(
+            read: { PowerState(isLowPowerModeEnabled: true) },
+            observesNotifications: false
+        )
+    }
+
+    /// With reminders on, the pause's own watch still delivers, and none of it
+    /// reaches the track.
+    @Test("A pause by hand takes the notice down, and Resume puts it back", arguments: [true, false])
+    func aPauseByHandSaysNothingOfTheFeed(remindersEnabled: Bool) async {
+        let harness = MovementReminderHarness.harness(remindersEnabled: remindersEnabled)
+        let hikeRecorder = makeRecorder(
+            movementReminders: harness.controller,
+            powerMonitor: Self.lowPowerMonitor()
+        )
+        await hikeRecorder.start()
+        source.deliver(fix(latitude: 47.63))
+        #expect(hikeRecorder.energyNotice != nil, "precondition: the recording says it conserves")
+
+        hikeRecorder.pause()
+        #expect(hikeRecorder.energyNotice == nil)
+        await hikeRecorder.journalQueue.drain()
+        #expect(source.movementWatchStarts == (remindersEnabled ? 1 : 0), "precondition: which feed the pause left")
+        #expect(hikeRecorder.energyNotice == nil)
+
+        await hikeRecorder.resume()
+        #expect(hikeRecorder.phase == .recording)
+        #expect(hikeRecorder.energyNotice != nil)
+    }
+
+    @Test("A recording that lost its location says nothing of the feed, nor does the pause it goes back to")
+    func aFailureSaysNothingOfTheFeed() async {
+        let hikeRecorder = makeRecorder(powerMonitor: Self.lowPowerMonitor())
+        await hikeRecorder.start()
+        source.deliver(fix(latitude: 47.63))
+
+        source.authorization = .denied
+        hikeRecorder.locationManagerDidChangeAuthorization(CLLocationManager())
+        await settleDelegateHop(until: "the lost permission to fail the recording") {
+            hikeRecorder.phase == .failed(.locationDenied)
+        }
+        #expect(hikeRecorder.energyNotice == nil)
+
+        hikeRecorder.dismissFailure()
+        #expect(hikeRecorder.phase == .paused)
+        #expect(hikeRecorder.energyNotice == nil)
+    }
+
+    @Test("A recording being saved says nothing of the feed")
+    func aSaveSaysNothingOfTheFeed() async throws {
+        let sharedStore = BlockingClearRecordingSharedStateStore()
+        let hikeRecorder = makeRecorder(
+            sharedStateStore: sharedStore,
+            powerMonitor: Self.lowPowerMonitor()
+        )
+        await hikeRecorder.start()
+        source.deliver(fix(latitude: 47.63))
+        clock.advance(by: 10)
+        source.deliver(fix(latitude: 47.6302))
+
+        // The id rather than the hike: a model does not cross out of a task.
+        let stop = Task { try await hikeRecorder.stop().id }
+        await sharedStore.waitForClearToStart()
+        #expect(hikeRecorder.phase == .saving)
+        #expect(hikeRecorder.energyNotice == nil)
+
+        await sharedStore.releaseClear()
+        _ = try await stop.value
+    }
+
+    @Test("A Start still waiting for its permission says nothing of the last recording's feed")
+    func aWaitingStartSaysNothingOfTheLastFeed() async {
+        let hikeRecorder = makeRecorder(powerMonitor: Self.lowPowerMonitor())
+        await hikeRecorder.start()
+        #expect(hikeRecorder.energyNotice != nil, "precondition: the last recording had something to say")
+        await hikeRecorder.discard()
+
+        source.authorization = .notDetermined
+        await hikeRecorder.start()
+
+        #expect(hikeRecorder.phase == .waitingForFix)
+        #expect(hikeRecorder.energyNotice == nil)
     }
 }

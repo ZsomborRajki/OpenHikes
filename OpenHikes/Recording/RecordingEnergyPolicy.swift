@@ -22,7 +22,7 @@ nonisolated struct RecordingEnergyProfile: Equatable, Sendable {
     let desiredAccuracy: CLLocationAccuracy
     let distanceFilter: CLLocationDistance
     /// Why this profile and not the precise one, phrased for the recording
-    /// screen. `nil` when nothing is being given up.
+    /// screen. `nil` when there is nothing to tell the hiker.
     let reason: String?
 
     /// The default: what a hike is recorded at when nothing is asking for less.
@@ -39,10 +39,13 @@ nonisolated struct RecordingEnergyProfile: Equatable, Sendable {
     /// (``MovementReminderPolicy``), so it is the cheapest configuration that
     /// can. With Always authorization significant location changes watch
     /// instead, which cost nothing.
+    ///
+    /// It gives no reason: only the hiker ends this pause, and a line about
+    /// watching for them to set off reads as Auto-Pause's promise to resume.
     static let pausedWatch = Self(
         desiredAccuracy: RecordingEnergyPolicy.pausedWatchAccuracy,
         distanceFilter: RecordingEnergyPolicy.pausedWatchDistanceFilter,
-        reason: String(localized: "Paused — checking now and then in case you set off again.")
+        reason: nil
     )
 }
 
